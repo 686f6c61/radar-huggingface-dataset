@@ -1,97 +1,106 @@
 # Logn001/oscillation-driven-precision-expansion
 
 ## Resumen
-Oscillation-Driven Precision Expansion (ODPE) es un método de cuantización progresiva desarrollado por Levon Ginosyan (`Logn001`) que invierte el flujo habitual: en lugar de entrenar en alta precisión y comprimir después, inicializa los pesos en precisión ultrabaja (1 bit en FFN, entre 1,585 y 2 bits en atención, 4 bits en la cabeza de salida) y expande la precisión únicamente en las neuronas críticas que oscilan durante el entrenamiento.
 
-El repositorio de Hugging Face (`Logn001/oscillation-driven-precision-expansion`) agrupa la implementación, la librería PyPI `odpe` y una serie de experimentos que van de 10,85 M a 100 M de parámetros sobre tareas NLI multilingüe y modelos de chat generativo. La propuesta se sitúa en la línea de BitNet 1,58 bits y la cuantización mixta dinámica, con resultados publicados de hasta 26,89× de compresión de pesos (1,19 bits de media) a 100 M de parámetros manteniendo o mejorando la precisión del modelo FP32 de referencia.
+ODPE (Oscillation-Driven Precision Expansion) es un metodo de cuantizacion progresiva acompanado de una libreria en PyPI (`odpe`) y de una familia de checkpoints entrenados que invierte el flujo habitual del entrenamiento con baja precision. En lugar de partir de pesos en FP32 o BF16 y comprimirlos hacia abajo, inicializa los pesos en baja precision (FFN de 1 bit, atencion de 1,585–2 bits, cabeza de 4 bits) y expande la precision unicamente de aquellas neuronas cuyo signo oscila durante el entrenamiento, aplicando reasignacion de bloques homogeneos, penalizaciones de rollback causal y calibracion en dos etapas.
 
-Es relevante ahora porque aborda el cuello de botella de memoria de la inferencia y el entrenamiento de modelos sub-bit en GPU de consumo, y porque demuestra escalado limpio de 10 M a 100 M, incluyendo exportación directa a GGUF para despliegue local.
+El autor, Levon Ginosyan (Logn001), documenta una prueba de escalado de 10 M a 100 M parametros sobre tareas de inferencia de lenguaje natural (NLI) multilingue en ruso e ingles, y ramas generativas de chatbot construidas sobre una arquitectura tipo Llama. La afirmacion central es que la relacion de compresion y la exactitud mejoran simultaneamente al crecer la escala: en 100 M parametros reporta 1,19 bits de peso (26,89x de compresion) con 54,79 % de exactitud BestVal en NLI, por encima de la linea base en FP32.
+
+Es relevante porque propone una alternativa operativa a BitNet y a la cuantizacion post-entrenamiento para modelos pequenos de despliegue local: checkpoints sub-byte en `.safetensors` de unos 30 MiB, routers jerarquicos de bajo coste y cuantizacion ternaria de 1,58 bits, todo bajo licencia Apache 2.0 con terminos comerciales adicionales.
 
 ## Especificaciones tecnicas
 
-| Parametros | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo Llama (`RMSNorm + RoPE + QK-Norm + SwiGLU`) con cuantización progresiva de precisión dinámica (ODPE); el modelo de 100 M usa `d_model=768`, `n_layers=12`, `n_heads=12`, `d_ff=2240` |
-| Parametros totales | 10,85 M (serie V1–V5.9, 10,67 M en V5.1–V5.8) y 99,17 M / 99,50 M (serie V6–V7 en NLI y chat) |
-| Parametros activos | No es MoE; no disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Sub-byte/rung dinámico `1,0 → 1,585 → 2 → 4 → 8 → 16 → 32` bits. Precisión efectiva medida: 1,19–1,94 bits de peso. Escalas de grupo `group_size=64` en FP16. Sin pesos en 16b/FP32. Exportación a GGUF `F16` y `Q8_0` |
-| Idiomas soportados | Ruso (`ru`) e inglés (`en`); el tokenizador BPE de 16.384 tokens cubre RU/EN/código |
-| Licencia | Apache 2.0 (con términos comerciales adicionales citados en `COMMERCIAL_LICENSE.md`) |
-| Formato de pesos | PyTorch, `.safetensors` sub-byte empaquetado (checkpoints de 30,87–32,61 MiB a 100 M) y `.gguf` |
+| Arquitectura | Transformer tipo Llama con RMSNorm, RoPE, QK-Norm y SwiGLU; cuantizacion progresiva por niveles |
+| Parametros totales | 99,50 M (V7/V7.1), 86,92 M (V7.2 FP16 con weight tying); 10,85 M en las configuraciones V1–V5 y 10,67 M en V5.8. Alcance del recuento sin verificar por el autor |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Escalera ternaria BitNet de 1,585 bits (1,0 → 1,585 → 2 → 4 → 8 → 16 → 32), niveles de 1 a 32 bits, mezcla sub-byte y FP16; escalas FP16 con group_size 64 |
+| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Licencia | Apache 2.0, con terminos comerciales adicionales en `licenses/COMMERCIAL_LICENSE.md` |
+| Formato de pesos | PyTorch (`.safetensors` sub-byte y GGUF) |
 
 ## Arquitectura y entrenamiento
-La arquitectura base es un transformer causal de estilo Llama con normalización RMS, RoPE, QK-Norm y SwiGLU. Sobre esa base se aplica ODPE: un enrutador de precisión (`PrecisionRouter` en V1–V5, `LocalRouterNode` jerárquicos bajo un `Master Arbiter` en V7) decide qué neuronas requieren subir de escalón de bits cuando detecta oscilación de signo en sus pesos. V5.9 introduce `Sign-EMA` como estado del enrutador (unos 1,92 MiB en 100 M, frente al historial completo de pesos previos) y mecanismos de anti ping-pong con enfriamiento por neurona. El entrenamiento usa calibración en dos etapas (restauración del mejor checkpoint de Stage 1 y EMA en Stage 2), penalizaciones de rollback causal, SAM en Stage 2, consolidación salience-gated hacia abajo y cuotas de bits por grupo y por nivel. V7 añade AMP en BF16 y routers locales por bloque/capa (`+5,23 KiB` por bloque, `+29,45 KiB` por capa en 100 M) sin duplicar buffers de peso.
 
-Los datos de entrenamiento incluyen `facebook/xnli`, `MoritzLaurer/multilingual-NLI-26lang-2mil7` y `stanfordnlp/snli` para NLI; para la rama generativa, `IlyaGusev/saiga_scored`, `HuggingFaceH4/ultrachat_200k` y `HuggingFaceH4/CodeAlpaca_20K` con dos fases de 24,32 M tokens únicos (48,64 M exposiciones totales). No se documenta RLHF ni DPO; los objetivos son entrenamiento supervisado con métricas de Accuracy, ECE y Perplexity.
+La arquitectura base es un transformer decoder-only de estilo Llama con normalizacion RMSNorm, embeddings rotatorios (RoPE), QK-Norm y capas feed-forward SwiGLU. En la configuracion de 100 M, `d_model=768`, `n_layers=12`, `n_heads=12` y `d_ff=2240`. Cada peso se asigna a un nivel de precision gestionado por un `PrecisionRouter`; el enrutado se decide a partir de la oscilacion del signo de la neurona, con penalizaciones de rollback causal y reversion estricta durante la verificacion. Las variantes V5 introducen escalas de nivel aprendibles, consolidacion por saliencia, SAM en la segunda etapa y regularizacion asimetrica de embeddings. Las variantes V5.9 sustituyen el historial completo de pesos por `Sign-EMA` (estado de router de unos 1,92 MiB en 100 M) y anaden arbitraje global y enfriamiento anti ping-pong por neurona. La rama V7 distribuye routers locales (`LocalRouterNode`, de 5,23 KiB por bloque y 29,45 KiB por capa en 100 M) bajo un Master Arbiter con cuotas de bits, y la V7.2 anade weight tying entre `tok_emb` y `lm_head` (ahorro de 12,58 M parametros), `PackedEmbeddingRuntime` en FP16, cache KV nativa en CUDA con INT8/INT4 y una cabeza borrador EAGLE para decodificacion especulativa.
+
+El entrenamiento cubre dos regimens. La rama NLI se entrena con `facebook/xnli`, `MoritzLaurer/multilingual-NLI-26lang-2mil7` y `stanfordnlp/snli` (50.000 ejemplos en 10 M y 200.000 ejemplos multiorigen en 100 M). La rama generativa usa datos de conversacion, codigo y matematicas en ruso e ingles: `IlyaGusev/saiga_scored`, `HuggingFaceH4/ultrachat_200k`, `HuggingFaceH4/CodeAlpaca_20K`, `Vikhrmodels/GrandMaster-PRO-MAX`, `Den4ikAI/russian_instructions_2`, `HuggingFaceTB/smol-smoltalk`, `OpenCoder-LLM/opc-sft-stage2`, `ise-uiuc/Magicoder-OSS-Instruct-75K`, `d0rj/MathInstruct-ru`, `d0rj/orca-math-word-problems-200k-ru`, `s85io/math-logic-ru`, `TIGER-Lab/MathInstruct`, `openai/gsm8k` y `d0rj/gsm8k-ru`. Las metricas registradas son exactitud y perplejidad, junto con ECE en una variante basada en calibracion.
 
 ## Capacidades
-- Clasificación de inferencia de lenguaje natural multilingüe (RU/EN) con calibración de probabilidades documentada (ECE de 0,0080 a 0,0146 en 100 M).
-- Generación de texto causal en ruso e inglés mediante `LlamaODPETransformer`.
-- Generación de código: el fine-tuning incluye `CodeAlpaca_20K` y el tokenizador cubre código (Code PPL de 9,40 en el modelo cuantizado frente a 8,49 en FP32).
-- Entrenamiento con precisión dinámica sub-bit y rollback automático ante degradación de métricas.
-- Exportación a GGUF `F16` y `Q8_0` para inferencia con llama.cpp.
-- Cuantización progresiva de cualquier transformer sin necesidad de recalibrar desde FP32 completo.
-- No se documenta tool calling, function calling, capacidades de visión, audio ni modo de razonamiento con etiquetas think.
+
+- Generacion de texto conversacional y clasificacion de pares de frases (NLI) en ruso e ingles.
+- Razonamiento de sentido comun y logica supervisada con datos de NLI y NLI multilingue.
+- Pregunta-respuesta matematica de tipo escolar, con entrenamiento en GSM8K y sus variantes en ruso.
+- Generacion de codigo e instrucciones tecnicas, con `CodeAlpaca_20K`, `Magicoder` y `opr-sft-stage2`.
+- Seguimiento de instrucciones en formato chat multi-turno.
+- Decodificacion especulativa mediante cabeza borrador EAGLE en la rama V7.2.
+- Cache KV en INT8/INT4 como opcion de inferencia en CUDA.
+- Capacidades de agente y multi-step reasoning: no documentadas en la informacion disponible.
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
-- Despliegue de modelos NLI en GPU de consumo: con 30,87 MiB de checkpoint sub-byte y 71,15 MiB de VRAM residente en GPU en el modelo de chat de 100 M, encaja en tarjetas RTX de gama baja para filtrado semántico y clasificación de pares de frases en producción.
-- Chat local en ruso e inglés: el modelo de 99,5 M genera a 118,6 tok/s en decodificación KV con 71,15 MiB residentes, apto para asistentes en portátil o Raspberry Pi vía llama.cpp con el `.gguf` exportado.
-- Evaluación rápida de estrategias de cuantización: la librería `odpe` permite comparar rutas de precisión (`1,0 → 1,585 → 2 → 4 → 8 → 16 → 32` bits) sobre modelos pequeños antes de escalar a arquitecturas mayores.
-- Prototipado de investigación sobre entrenamiento sub-bit: el código reproducible con `seed=42` y las métricas por fase (BestVal, Stress 20k, ECE, rollbacks) sirven de base para experimentos de precisión dinámica.
-- Clasificación de toxicidad o moderación en foros bilingües ruso/inglés: la calibración ECE (<0,015 en 100 M) facilita umbrales fiables en clasificación binaria.
-- Generación de código auxiliar en IDE: el modelo cubre CodeAlpaca y alcanza Code PPL 9,40, útil para autocompletado de baja latencia en entornos con poca VRAM.
-- Inferencia en entornos edge con presupuesto de memoria <100 MiB: los checkpoints empaquetados (<33 MiB en disco) y la VRAM reducida permiten desplegar en Jetson, relojes o dispositivos embebidos con llama.cpp.
+
+- Clasificacion NLI de produccion en ruso: el modelo V7 Layer de 100 M alcanza 54,62 % en un Stress set de 20.000 ejemplos con 1,19 bits de peso, lo que permite desplegar inferencia por pair en CPU o GPU pequeña con un checkpoint de 30,87 MiB.
+- Moderacion de contenido por par frase-hipotesis: usa la tarea de implicacion para comprobar si una afirmacion contradice una politica ya etiquetada, con coste de almacenamiento minimo.
+- Chatbot bilingue ruso-ingles de borde: la rama generativa de 100 M, entrenada con Saiga, GrandMaster-PRO-MAX y smol-smoltalk, permite conversacion multi-turno con checkpoints sub-byte aptos para dispositivos con poca memoria.
+- Generacion asistida de codigo en editor local: la inclusion de `CodeAlpaca_20K` y `Magicoder-OSS-Instruct-75K` habilita completado de instrucciones tecnicas sin salida a la red, integrable via libreria `odpe`.
+- Resolucion de problemas matematicos escolares en ruso: el entrenamiento con `d0rj/orca-math-word-problems-200k-ru` y `s85io/math-logic-ru` lo hace adecuado como tutor de practicas aritmeticas.
+- Investigacion en cuantizacion: los routers `LocalRouterNode` y el Master Arbiter ofrecen un banco de pruebas reproducible para estudiar escalado de precision, con metricas de compresion, rollbacks y ECE ya reportadas.
+- Prototipado de despliegue mixto: la combinacion de GGUF y `.safetensors` sub-byte permite cargar el mismo modelo en `odpe.prepare` para CUDA o en runtimes de cuantizacion ligera.
 
 ## Benchmarks y rendimiento
 
-| Configuracion | Parametros | Bits de peso | Compresion | BestVal Test | Stress 20k | ECE Stress | Rollbacks | Tiempo entreno | VRAM pico |
-|---|---|---|---|---|---|---|---|---|---|
-| Adaptive V5.8 (10M) | 10,67 M | 1,94 | 16,48× | 51,93% | 52,04% (Ep. 8) | No disponible | 30.798 | 1.078,9 s | No disponible |
-| Adaptive V5.9.1 (10M) | 10M | 1,56 | 20,56× | 52,23% | No disponible | No disponible | 10.682 | 442,6 s | No disponible |
-| Adaptive V7 Block (10M) | 10M | 1,25 | 25,63× | 53,07% (Layer) | No disponible | No disponible | 418 | 355,6 s | 4.311,7 MiB |
-| Classical FP32 clon (100M) | 99,50 M | 32 (FP32) | 1× | No disponible | 50,40% (Stress 20k ref.) | No disponible | No disponible | 8.963,4 s (ref. V6) | 13.815,9 MiB |
-| Adaptive V6 (100M) | 99,17 M | 1,23 | 26,07× | No disponible | 54,51% (Ep. 4) | No disponible | 17.535 | 8.963,4 s | 13.815,9 MiB |
-| Adaptive V5.9.1 (100M) | 100M | 1,35 | 23,74× | 54,48% (BestVal Stress) | No disponible | 0,0080 (Test) | No disponible | 5.283,0 s | 10.241,4 MiB |
-| Adaptive V7 Layer (100M, NLI) | 100M | 1,19 | 26,89× | 54,79% (BestVal) | 54,62% | 0,0146 | 1.762 | 3.799,2 s | 8.212,1 MiB |
+| Configuracion | Parametros | Bits de peso | Compresion | Exactitud Stress o BestVal | ECE | Rollbacks | Tiempo de entrenamiento | VRAM pico |
+|---|---|---|---|---|---|---|---|---|
+| Adaptive V5.8 (10 M) | 10,67 M | 1,94 | 16,48x | 52,04 % (Stress Ep. 8) | no disponible | 30.798 | 1.078,9 s | no disponible |
+| Adaptive V5.9.1 (10 M) | ~10 M | 1,56 | 20,56x | 52,23 % Test | no disponible | 10.682 | 442,6 s | no disponible |
+| Adaptive V6 (100 M) | 99,17 M | 1,23 | 26,07x (21,66x con escalas g64) | 54,51 % (Stress 20k Ep. 4) | no disponible | 17.535 | 8.963,4 s | 13.815,9 MiB |
+| Adaptive V5.9.1 (100 M) | ~100 M | 1,35 | 23,74x | 54,48 % (BestVal Stress 20k) | 0,0080 (Test) | no disponible | 5.283,0 s | 10.241,4 MiB |
+| Adaptive V7 Layer (10 M) | ~10 M | 1,37 | 23,42x | 53,07 % (BestVal Test) | no disponible | no disponible | no disponible | no disponible |
+| Adaptive V7 Block (10 M) | ~10 M | 1,25 | 25,63x | no disponible | no disponible | 418 | 355,6 s | 4.311,7 MiB |
+| Adaptive V7 Layer (100 M) | ~100 M | 1,19 (1,44 con escalas) | 26,89x (22,22x con escalas) | 54,79 % BestVal / 54,62 % Final Stress 20k | 0,0146 (Stress) | 1.762 | 3.799,2 s | 8.212,1 MiB |
+| Classical FP32 (100 M) | 100,51 M | 32 (FP32) | 1x | ~50,1 % (base de comparacion) | no disponible | no disponible | no disponible | no disponible |
 
-Rama de chat generativo (`LlamaODPETransformer`, 99,50 M, `seed=42`, mismos datos): `Adaptive V7` alcanza 1,625 bits lineales (19,69×), checkpoint empaquetado de 43,78 MiB frente a 381,36 MiB en FP32 (8,71× menor), 71,15 MiB de VRAM de inferencia frente a 387,34 MiB (5,45×), velocidad de decodificación KV de 118,6 tok/s frente a 129,2 tok/s, perplexity en chat RU de 33,08 frente a 29,76 y perplexity en código de 9,40 frente a 8,49.
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible. Los datos proceden de los conjuntos internos de evaluacion del autor (Stress 20k, BestVal) y no son directamente comparables con las cifras publicas de otros modelos.
 
 ## Requisitos de hardware
-- VRAM de inferencia en el modelo de chat de 100 M: 71,15 MiB residentes en GPU para el modelo cuantizado frente a 387,34 MiB en FP32.
-- En modelos NLI de 100 M: checkpoints de 30,87–32,61 MiB en disco, aptos para GB de VRAM o menos.
-- Cabe en cualquier GPU de consumo: RTX 4090, RTX 3090, RTX 3060, incluso GTX 1660 (6 GB), ya que el pico de entrenamiento medido en 100 M es 8,2–13,8 GiB según variante.
-- Para entrenamiento a 100 M con la variante V7, se requiere aproximadamente 8,2 GiB de VRAM, compatible con RTX 3080 10 GB o superior; V6 requiere unos 13,8 GiB (RTX 4080 16 GB o A4000).
-- Opciones de despliegue: `llama.cpp` para los `.gguf` `F16`/`Q8_0`, PyTorch directo con `odpe.to_cuda`, y la librería `odpe` de PyPI (`odpe.prepare`, `odpe.ODPE`, `odpe.save_packed`). No se documenta soporte para vLLM, Ollama o TGI.
-- Throughput: 118,6 tok/s en decodificación KV en GPU para el modelo de chat de 100 M cuantizado. Para NLI no se reporta latencia de inferencia, solo tiempos de entrenamiento (355,6 s en V7 Block a 10 M; 3.799,2 s en V7 Layer a 100 M).
+
+- El autor advierte explicitamente de que no se infiera el tamano de pesos ni la VRAM a partir del recuento de parametros sin verificar. Los pesos sub-byte ocuparian aproximadamente 0,15 bytes por parametro en 1,19 bits, pero no se ha publicado el presupuesto de inferencia real.
+- El tamano de repositorio es de 9,8 GiB, dominado por los artefactos de entrenamiento y variantes, no por un unico checkpoint de inferencia.
+- VRAM pico de entrenamiento documentada: 8.212,1 MiB en Adaptive V7 Layer (100 M) y 13.815,9 MiB en Adaptive V6 (100 M); 4.311,7 MiB en V7 Block (10 M).
+- Una GPU consumer de 16 GB (RTX 4080 o 4090) seria suficiente para entrenar el modelo de 100 M en V7 Layer, segun los datos de VRAM pico; para inferencia no hay cifras publicadas.
+- Opciones de despliegue: libreria `odpe` en PyPI (`odpe.prepare`, `odpe.ODPE`, `odpe.save_packed`, `odpe.to_cuda`), formato GGUF para llama.cpp y Ollama, y checkpoints `.safetensors` sub-byte con `PackedEmbeddingRuntime` en FP16.
+- Latencia y throughput de inferencia: no disponibles. Solo se reporta el tiempo de entrenamiento, util como referencia relativa de coste (3.799,2 s en V7 Layer frente a 8.963,4 s en V6).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Bits de peso | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Precision o cuantizacion | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ODPE Adaptive V7 (este modelo) | ~100 M | 1,19–1,88 | No disponible | Apache 2.0 + términos comerciales | Hugging Face + PyPI `odpe` |
-| BitNet b1.58 (referencia de la línea) | Escala variable (no disponible) | 1,585 ternary | No disponible | MIT (según repositorio público) | Repositorios de referencia |
-| Llama 3.2 1B | 1,24 B | 16 (BF16) | 128k | Llama Community License | Hugging Face / Ollama |
-| Qwen2.5 0.5B | 0,49 B | 16 (BF16) | 32k | Apache 2.0 | Hugging Face / Ollama |
+| ODPE V7 Layer (100 M) | ~100 M | 1,19 bits | no disponible | Apache 2.0 con terminos comerciales | Hugging Face y PyPI |
+| BitNet b1.58 | 1.585-bit ternario | 1,58 bits | no disponible | MIT | Repositorio de investigacion |
+| LLM con PTQ INT4 (por ejemplo, Llama 3.2 1B INT4) | ~1 B | 4 bits | no disponible | licencia del modelo original | Hugging Face y llama.cpp |
+| Qwen 2.5 0.5B | 0,5 B | FP16 / BF16 / GGUF | no disponible | Apache 2.0 | Hugging Face |
 
-La ventaja de ODPE frente a los modelos de ~0,5–1 B es el tamaño (100 M) a cambio de menor contexto y menor capacidad generalista; frente a BitNet b1.58, ODPE opera en escala sustancialmente menor (100 M) y documenta el escalado 10 M → 100 M, pero BitNet se centra en pesos ternarios fijos y no en precisión dinámica por neurona.
+La comparacion es orientativa: ODPE es un metodo de entrenamiento-cuantizacion con modelos acompanantes, mientras que las alternativas son familias de modelos ya cuantizables. No hay cifras de contexto ni benchmarks comunes en la informacion proporcionada que permitan una comparacion numerica homogenea.
 
 ## Limitaciones y advertencias
-- El tamaño (99,5–100 M) limita la capacidad de razonamiento y conocimiento del mundo frente a modelos de miles de millones; es un modelo de investigación, no un asistente generalista.
-- Solo se documentan ruso e inglés; el rendimiento en otros idiomas no está medido.
-- En la rama de chat la cuantización degrada la perplexity: 33,08 frente a 29,76 en chat RU y 9,40 frente a 8,49 en código, lo que implica mayor riesgo de alucinación y texto menos fiel.
-- No se documenta RLHF, DPO ni filtrado de seguridad, por lo que pueden aparecer sesgos en los datos (SNLI, XNLI, ultrachat, CodeAlpaca) y contenido inapropiado en generación abierta.
-- La licencia es Apache 2.0 pero el README referencia `COMMERCIAL_LICENSE.md` con "términos comerciales"; conviene revisar ese documento antes de uso comercial en producto.
-- La longitud de contexto y el detalle de la atención no están documentados en la información disponible.
-- La cuantización sub-byte depende de kernels y utilidades de la librería `odpe` (PyPI), lo que puede limitar el soporte fuera del ecosistema PyTorch/llama.cpp.
-- La verificación de rollback introduce coste de entrenamiento extra; en inferencia no hay rollback, pero el modelo depende de las escalas FP16 por grupo y de los buffers de enrutador.
-- Los experimentos de chat usan `seed=42` y el mismo dataset para FP32 y cuantizado; la reproducibilidad fuera de esa configuración no está garantizada.
+
+- Alcance del recuento de parametros sin verificar por el autor: no usar esas cifras para estimar memoria de inferencia.
+- Los benchmarks publicados (52–55 % de exactitud sobre NLI y datos Stress propios) indican un modelo de capacitad limitada, adecuado a tareas acotadas y no a razonamiento abierto de proposito general.
+- El soporte linguistico confirmado se reduce a ruso e ingles; el comportamiento fuera de esos idiomas no esta documentado.
+- La longitud de contexto no esta publicada, lo que impide planificar despliegues con ventanas largas.
+- Los resultados comparativos frente a una linea base FP32 proceden de configuraciones internas del autor y no de suites estandar reproducibles como MMLU o HumanEval.
+- La licencia es Apache 2.0 pero el README enlaza un documento `licenses/COMMERCIAL_LICENSE.md` con terminos comerciales adicionales: revisar las condiciones antes de uso comercial.
+- El metodo introdujo rutas de precision adaptativa durante el entrenamiento: fallos de verificacion o desviaciones de routers pueden afectar a la reproducibilidad de los resultados entre versiones (V5.8, V5.9, V7).
+- La rama generativa V7.2 es comentada en el README con un protocolo que aparece truncado en la informacion disponible; no se han publicado sus metricas finales.
+- Riesgo de alucinacion no evaluado en la informacion disponible; no hay analisis de sesgos publicado.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Logn001/oscillation-driven-precision-expansion
-- PyPI: https://pypi.org/project/odpe/
-- Paper (referenciado en la model card): `PAPER.md` dentro del repositorio
-- Licencia comercial: `licenses/COMMERCIAL_LICENSE.md` dentro del repositorio
-- Dataset XNLI: https://huggingface.co/datasets/facebook/xnli
-- Dataset SinLI: https://huggingface.co/datasets/stanfordnlp/snli
-- Repositorio PyTorch: https://pytorch.org/
+
+- Modelo en Hugging Face: https://huggingface.co/Logn001/oscillation-driven-precision-expansion
+- Paquete PyPI: https://pypi.org/project/odpe/
+- PyTorch: https://pytorch.org/
+- Licencia comercial: licenses/COMMERCIAL_LICENSE.md (relativo al repositorio)
+- Dataset `facebook/xnli`: https://huggingface.co/datasets/facebook/xnli

@@ -2,107 +2,115 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-qtensor-GGUF es una cuantizacion post-entrenamiento (PTQ) del modelo MoE openbmb/MiniCPM5-15B-A2.5B, publicada por el usuario Qtensor en formato GGUF para llama.cpp. El modelo base tiene 15.000 millones de parametros totales con 2.500 millones activos por token, arquitectura de mezcla de expertos con 160 expertos enrutados mas 1 compartido, atencion con compuerta (Gated Attention) y una ventana de contexto de 524.000 tokens.
+MiniCPM5-15B-A2.5B-qtensor-GGUF es una familia de cuantizaciones GGUF en formato llama.cpp del modelo base openbmb/MiniCPM5-15B-A2.5B, un transformer MoE de 15.002.556.640 parámetros totales con 2,5B activos, 160 expertos enrutados más uno compartido, Gated Attention con 2 cabezas KV y 524K tokens de contexto. Lo publica el usuario Qtensor, que aplica su método propietario Scale-Normalized Fisher-MILP como asignador de precisión por tensor (PTQ puro, sin QAT ni fine-tuning), y lo acompaña de un drafter de decodificación especulativa propio, DSpark-Q8_0.
 
-La relevancia de esta publicacion radica en su asignador de cuantizacion basado en Fisher-MILP con normalizacion de escala, que reserva precision alta a tensores criticos (attn_kv en Q8_0 y moe_router en F32) para evitar el colapso de calidad que provoca cuantizar esas capas. Se distribuye en tres niveles (16G-Pro, 12G-Speed y 8G-Turbo) mas un borrador especulativo DSpark-Q8_0, todos ejecutables nativamente en llama.cpp sin forks ni QAT.
+La relevancia de esta release está en tres hallazgos concretos y medibles: primero, un "acantilado de precisión" de 30 MiB en attn_k/attn_v, cuyo paso a IQ3_S degrada el KLD (0,05179) más que cuantizar los 15B completos a Q4_K_M (0,04607), por lo que todos los niveles fijan attn_kv en Q8_0 y moe_router en F32; segundo, la variante QTensor-12G-Speed (8,36 GiB) reduce el KLD general de generación un 41,2% respecto al Q4_K_M oficial y ocupa 135 MiB menos; tercero, la variante QTensor-16G-Pro (11,48 GiB) alcanza un KLD de 0,00923 (PPL 9,808 frente a 9,784 en BF16) con 14,76 GiB de VRAM pico a 128K de contexto.
 
-El objetivo practico es permitir inferencia de un modelo de 15B en GPU de consumo de 8, 12 y 16 GB con contexto largo (hasta 128K en 16 GB) y decodificacion especulativa, manteniendo una divergencia KL muy reducida respecto a BF16.
+El repositorio ocupa 28,0 GB y acumula 3.985 descargas con licencia Apache 2.0. Todos los ficheros se ejecutan en llama.cpp upstream (>= b12847 / v1.1.1+) sin forks, y el modelo está orientado a inferencia en el borde: con la variante 8G-Turbo más DSpark cabe en 7,80 GiB de VRAM con 32K de contexto a 412,7 tok/s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Gated Attention (160 expertos enrutados + 1 compartido, 2 cabezas KV) |
-| Parametros totales | 15.002.556.640 (~15B) |
-| Parametros activos | ~2.5B por token |
-| Longitud de contexto | 524.000 tokens (modelo base); configuraciones verificadas de 8K, 32K y 128K en llama.cpp |
-| Tipos de cuantizacion | Q5_K_M (16G-Pro, 11.48 GiB), Q4_K_S (12G-Speed, 8.36 GiB), IQ3_XS (8G-Turbo, 5.80 GiB), DSpark-Q8_0 (439 MiB); attn_kv en Q8_0 y moe_router en F32 en todos los niveles |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp >= b12847 / v1.1.1+) |
+| Arquitectura | Transformer MoE con Gated Attention (2 cabezas KV); 160 expertos enrutados + 1 experto compartido |
+| Parametros totales | 15.002.556.640 (15B) |
+| Parametros activos | 2,5B |
+| Longitud de contexto | Hasta 524.000 tokens (524K) en el modelo base; configuraciones verificadas de 8K, 32K y 128K en este repo |
+| Tipos de cuantizacion | GGUF: Q5_K_M (16G-Pro), Q4_K_S (12G-Speed), IQ3_XS (8G-Turbo); drafter DSpark en Q8_0 (conf_proj.weight en BF16 sin pérdida); attn_kv fijado en Q8_0 y moe_router en F32 en todos los niveles |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+
+Tamaños por archivo: MiniCPM5-15B-A2.5B-QTensor-16G-Q5_K_M.gguf (11,48 GiB), MiniCPM5-15B-A2.5B-QTensor-12G-Q4_K_S.gguf (8,36 GiB), MiniCPM5-15B-A2.5B-QTensor-8G-IQ3_XS.gguf (5,80 GiB) y MiniCPM5-15B-A2.5B-DSpark-Q8_0.gguf (439 MiB). Cada GGUF incluye un manifiesto de asignación por tensor (.milp-allocation.txt) y verificación SHA-256.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 160 expertos enrutados y un experto compartido, con un total de 15B parametros y 2,5B activos por token. Emplea Gated Attention con 2 cabezas KV, lo que reduce el coste de la cache KV y permite ventanas de contexto de hasta 524.000 tokens. La cuantizacion de Qtensor se ha realizado exclusivamente mediante PTQ con asignacion Fisher-MILP normalizada por escala, sin QAT ni ajuste fino, y con manifiestos de asignacion por tensor y verificacion SHA-256.
+El modelo base MiniCPM5-15B-A2.5B es un transformer con mezcla de expertos (160 especialistas enrutados más uno compartido) que activa 2,5B parámetros por token, y una capa Gated Attention con solo 2 cabezas de clave/valor, lo que explica su contexto de hasta 524K tokens con un coste de caché KV reducido. Esta release no entrena nada: es cuantización posentrenamiento pura con el asignador Scale-Normalized Fisher-MILP, que trata cada tensor por separado y decide su formato (Q5_K_M, Q4_K_S, IQ3_XS, Q8_0 o F32 según su papel) a partir de una métrica normalizada de sensibilidad.
 
-La innovacion principal documentada es la identificacion de un "acantilado de precision" en las capas attn_kv: cuantizar solo 30 MiB de pesos attn_k/attn_v a IQ3_S degrada la KLD (0.05179) mas que cuantizar el modelo completo a Q4_K_M (0.04607). Por ello todos los niveles fijan attn_kv en Q8_0 y moe_router en F32. El borrador especulativo DSpark-Q8_0 (439 MiB) mantiene conf_proj.weight en BF16 sin perdida y se usa con decodificacion especulativa nativa (--spec-type draft-dspark). Los datos de entrenamiento del modelo base no estan disponibles en la informacion proporcionada.
+La parte de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF/DPO, innovaciones como decodificación especulativa en el propio modelo) no está detallada en la información proporcionada. Lo que sí documenta esta ficha técnica es la ablación que motivó los niveles publicados: cuantizar tan solo 30 MiB de pesos attn_k/attn_v a IQ3_S lleva el KLD a 0,05179, peor que cuantizar todo el modelo a Q4_K_M (0,04607), de ahí que attn_kv quede bloqueado a Q8_0 y moe_router a F32 en todas las variantes. El repositorio incluye además el drafter DSpark (base_model: openbmb/MiniCPM5-15B-A2.5B-DSpark) cuantizado a Q8_0 manteniendo conf_proj.weight en BF16, que actúa como modelo borrador para decodificación especulativa con --spec-type draft-dspark.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento matematico y resolucion de problemas (modo thinking activable; MATH-500 con evaluacion SymPy).
-- Generacion de codigo (HumanEval) y depuracion multi-paso.
-- Llamada a herramientas y function calling (se reportan 19/20 llamadas agenticas sin bucles en el tier 8G-Turbo).
-- Razonamiento agente multi-paso con modo thinking.
-- Soporte de contexto largo (hasta 128K verificado en 16 GB con KV q8_0).
-- Decodificacion especulativa mediante el borrador DSpark-Q8_0.
-- Plantillas de chat con --jinja y modo razonamiento conmutable (--reasoning off).
+- Generación de texto conversacional multi-turno, al estilo de un asistente con modo thinking opcional (--reasoning on/off).
+- Razonamiento matemático en varias etapas: MATH-500 con verificación SymPy reporta 85,05% en el nivel 8G-Turbo.
+- Generación de código: HumanEval 89,93% en el nivel 12G-Speed, con despliegue vía llama-server.
+- Uso de herramientas y agentes: 19/20 llamadas a herramientas en pruebas agénticas con 0 bucles según el autor.
+- Razonamiento de múltiples pasos en modo thinking, con ajustes de muestreo específicos recomendados (temp 1,0, top_p 0,95, min_p 0; en modo directo temp 0,7, top_p 0,80, top_k 20, presence_penalty 1,5).
+- Decodificación especulativa con DSpark-Q8_0 (hasta 7 tokens borrador, -spec-draft-n-max 7), que eleva la longitud media de aceptación τ.
+- Caché KV cuantizada en q8_0 para clave y valor, con -fa on (flash attention).
+- Multilingüe limitado: inglés y chino (en, zh).
+- Compatibilidad con endpoints: el repo está marcado como endpoints_compatible y con soporte de plantilla --jinja.
 
 ## Casos de uso
 
-- Asistente de programacion en local: el tier 16G-Pro (11.48 GiB) permite contexto de 128K con KV q8_0 y DSpark, adecuado para revisar repositorios completos y tareas de depuracion multi-archivo en una RTX 5080 o 4080 de 16 GB.
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo (hasta 32K en 8 GB) y tool calling para consultar sistemas externos, con licencia Apache-2.0 que permite uso comercial.
-- Agentes autonomos en produccion: soporta razonamiento multi-paso y function calling con bajas tasas de bucle (19/20 llamadas sin bucles en pruebas del autor), integrable via llama-server con API compatible con OpenAI.
-- Generacion de codigo en CI/CD: el tier 12G-Speed obtiene 89.93% en HumanEval y decodifica a 445.8 tok/s con DSpark a 32K, lo que permite usarlo como servicio de autocompletado o revision de parches en pipelines.
-- Inferencia en dispositivos de borde: el tier 8G-Turbo (5.80 GiB) mas DSpark cabe en 7.80 GiB de VRAM con 32K de contexto, apto para estaciones de trabajo con GPU de 8 GB o portatiles con GPU de 6 GB usando contexto reducido.
-- Analisis de documentos largos en chino e ingles: la ventana de 524K del modelo base y las configuraciones de 128K permiten resumir y extraer informacion de contratos, informes o codigo extenso.
-- Razonamiento matematico asistido: el modo thinking con temperatura 1.0 y top_p 0.95 mantiene 85.05% en MATH-500 SymPy (81.47% estricto) en el tier de 8 GB, util para tutoria o verificacion de calculos.
+- Asistente de código en el puesto de trabajo: con la variante 12G-Speed en una GPU de 12-16 GB se obtienen 445,8 tok/s con DSpark a 32K de contexto, lo que permite autocompletado y refactorizaciones en el editor sin esperas perceptibles.
+- Agentes con llamadas a herramientas: el nivel 8G-Turbo mantiene 19/20 llamadas correctas con 0 bucles, suficiente para orquestar APIs externas en un bucle agéntico sobre una GPU de 8 GB.
+- Análisis de documentos largos en local: los 128K de contexto verificados en 16G-Pro (14,76 GiB de VRAM pico con -np 4) permiten resumir expedientes o libros enteros en una máquina de un solo usuario.
+- Razonamiento matemático y depuración en modo thinking: MATH-500 SymPy al 85,05% en 8G-Turbo a 412,7 tok/s, útil para tutores interactivos o verificación de derivaciones paso a paso.
+- Inferencia en el borde con presupuesto de 8 GB: 8G-Turbo más DSpark en 7,80 GiB con 32K de KV q8_0 demuestra que un MoE de 15B cabe en tarjetas de consumo y en estaciones de trabajo pequeñas.
+- Servidor de pruebas de baja latencia para investigación: los manifiestos de asignación por tensor y la verificación SHA-256 permiten reproducir exactamente la cuantización usada en experimentos, algo poco habitual en repos GGUF.
+- Despliegue en pipelines CI/CD con llama-server: el servidor HTTP expone /v1/chat/completions en --port 8080, de modo que se puede lanzar como contenedor y consumir desde scripts de revisión de código o generación de documentación (con la advertencia de pasar --min-p 0).
+- Modelo borrador para acelerar inferencia en entornos sin GPU grande: DSpark-Q8_0 ocupa 439 MiB y ahorra aproximadamente 463 MiB de VRAM frente a BF16 con τ igual o superior.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la cuantizacion (evaluacion determinista, temp=0.0, seed=42, modo thinking, sin decodificacion especulativa, N=614, sin solapamiento con datos de calibracion):
+Los datos publicados por el autor en la model card, medidos con llama.cpp en RTX 5080 (16 GB), flags -ngl 99 -fa on -ctk q8_0 -ctv q8_0 --min-p 0 --jinja, en modo solo (--spec-type none) para las evaluaciones de precisión:
 
-| Metrica | QTensor-16G-Pro | QTensor-12G-Speed | QTensor-8G-Turbo | Referencia Q4_K_M oficial |
-|---|---|---|---|---|
-| Tamano | 11.48 GiB | 8.36 GiB | 5.80 GiB | 8.49 GiB |
-| KLD general | 0.00923 | 0.02708 | no disponible | 0.04607 |
-| Perplejidad | 9.808 (BF16: 9.784) | no disponible | no disponible | no disponible |
-| HumanEval (139) | no disponible | 89.93% | no disponible | 89.21% |
-| MATH-500 SymPy (475) | no disponible | no disponible | 85.05% (81.47% estricto) | no disponible |
-| Precision combinada held-out | 88.11% | no disponible | no disponible | no disponible |
-| Sobrepensamiento MATH-500 (length-cap) | no disponible | 4.42% | no disponible | 7.37% |
-| VRAM pico verificada | 14.76 GiB (128K + DSpark) | 10.32 GiB (32K + DSpark) | 7.80 GiB (32K + DSpark) | no disponible |
-| Velocidad con DSpark (tau) | 362.8 tok/s (5.05) | 445.8 tok/s (5.02); 530+ a 8K | 412.7 tok/s (4.83) | 442.9 tok/s (tau no disponible) |
+| Metrica | QTensor-16G-Pro (Q5_K_M, 11,48 GiB) | QTensor-12G-Speed (Q4_K_S, 8,36 GiB) | QTensor-8G-Turbo (IQ3_XS, 5,80 GiB) | Referencia oficial Q4_K_M (8,49 GiB) | BF16 |
+|---|---|---|---|---|---|
+| KLD general de generación | 0,00923 | 0,02708 (-41,2%) | no disponible | 0,04607 | referencia |
+| Perplejidad | 9,808 (BF16: 9,784) | no disponible | no disponible | no disponible | 9,784 |
+| Precisión conjunta en retenido (N=614) | 88,11% | no disponible | no disponible | no disponible | no disponible |
+| HumanEval | no disponible | 89,93% | no disponible | 89,21% | no disponible |
+| MATH-500 SymPy | no disponible | no disponible | 85,05% (81,47% estricto) | no disponible | no disponible |
+| MATH-500 volcados por tope de longitud | no disponible | 4,42% (vs 7,37% oficial) | no disponible | 7,37% | no disponible |
+| Llamadas a herramientas agénticas | no disponible | no disponible | 19/20, 0 bucles | no disponible | no disponible |
+| VRAM pico | 14,76 GiB @ 128K + DSpark | 10,32 GiB @ 32K + DSpark | 7,80 GiB @ 32K + DSpark | no disponible | no disponible |
+| Velocidad con DSpark (τ) | 362,8 tok/s (5,05) | 445,8 tok/s (5,02); 530+ @ 8K | 412,7 tok/s (4,83) | 442,9 tok/s (445,8 vs 442,9 con τ, ver card) | no disponible |
 
-Mediciones realizadas en RTX 5080 (16 GB) con llama-server, -ngl 99 -fa on -ctk q8_0 -ctv q8_0 --min-p 0 --jinja. El tier 12G-Speed reduce la KLD un 41.2% respecto a Q4_K_M oficial y el 16G-Pro un 80.0%.
+El KLD de 8G-Turbo y las cifras de BF16 para HumanEval/MATH-500 no se dan en la información disponible; el autor también documenta un 30 MiB attn_kv a IQ3_S con KLD 0,05179 como evidencia de la ablación que motivó el bloqueo a Q8_0.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7.80 GiB (8G-Turbo + DSpark, 32K KV), 10.32 GiB (12G-Speed + DSpark, 32K KV), 14.76 GiB (16G-Pro + DSpark, 128K KV). El borrador DSpark-Q8_0 ocupa 439 MiB y ahorra unos 463 MiB frente a BF16.
-- GPU recomendadas: RTX 5080, 4080 o 5060 Ti de 16 GB para el tier 16G-Pro; GPU de 12 GB o mas para 12G-Speed; GPU de 8 GB (o 6 GB con contexto de 8K-16K y sin DSpark) para 8G-Turbo.
-- Cabe en GPU de consumo: si, en todos los niveles descritos; el autor verifico las cifras en una RTX 5080.
-- Opciones de despliegue: llama.cpp (>= b12847 / v1.1.1+) con llama-server o llama-cli; descarga directa via -hf/-hff; no se mencionan otros motores como vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: 530+ tok/s a 8K en tareas de matematicas y codigo con 12G-Speed + DSpark; 445.8 tok/s a 32K; 412.7 tok/s en 8G-Turbo; 362.8 tok/s en 16G-Pro a 128K.
-- Flag critico: usar siempre --min-p 0; el valor por defecto (0.05) de llama.cpp puede provocar bucles de repeticion.
-- Muestreo recomendado: modo thinking con temp=1.0, top_p=0.95, min_p=0.0; modo directo con temp=0.7, top_p=0.80, top_k=20, presence_penalty=1.5.
+- VRAM pico verificada (RTX 5080, nvidia-smi, llama-server): 7,80 GiB para 8G-Turbo a 32K + DSpark (-np 1); 10,32 GiB para 12G-Speed a 32K + DSpark (-np 4); 14,76 GiB para 16G-Pro a 128K + DSpark (-np 4).
+- Cabe en GPUs de consumo: 16G-Pro en RTX 5080, 4080 y 5060 Ti de 16 GB; 12G-Speed en GPUs de 12 GB o más; 8G-Turbo en GPUs de 8 GB con DSpark y 32K de KV, o en GPUs de 6 GB en modo solo con 8K-16K de KV.
+- El drafter DSpark-Q8_0 ocupa 439 MiB y ahorra unos 463 MiB de VRAM respecto a BF16.
+- El repositorio completo pesa 28,0 GB, pero basta descargar el GGUF del nivel elegido más DSpark (por ejemplo, 8,36 GiB + 439 MiB).
+- Despliegue: llama.cpp upstream >= b12847 (v1.1.1+) con llama-server, soporte minicpm5_moe y --spec-type draft-dspark. También se puede usar vía -hf/-hff para descarga directa desde Hugging Face. Otros runtimes (vLLM, Ollama, TGI) no están confirmados en la información disponible.
+- Flags de referencia: -ngl 99 -fa on -ctk q8_0 -ctv q8_0 --min-p 0 --jinja; con DSpark añadir -md <drafter.gguf> --spec-type draft-dspark --spec-draft-n-max 7 -ngld 99.
+- Throughput medido en RTX 5080: 530+ tok/s a 8K en matemáticas y código con 12G-Speed; 445,8 tok/s a 32K; 362,8 tok/s a 128K con 16G-Pro.
+- Muestreo recomendado: modo thinking temp 1,0 / top_p 0,95 / min_p 0; modo directo temp 0,7 / top_p 0,80 / top_k 20 / min_p 0 / presence_penalty 1,5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-qtensor-GGUF (esta ficha) | 15B totales / 2.5B activos | 524K (base); 128K verificado en 16 GB | Apache-2.0 | GGUF | Tres niveles 8/12/16 GB + DSpark; KLD 0.00923 en 16G-Pro |
-| openbmb/MiniCPM5-15B-A2.5B (base) | 15B / 2.5B activos | 524K | Apache-2.0 | safetensors (presumible) | Modelo original sin cuantizar; referencia BF16 (PPL 9.784) |
-| Q4_K_M oficial de MiniCPM5-15B-A2.5B | 15B / 2.5B activos | 524K | Apache-2.0 | GGUF | 8.49 GiB; KLD 0.04607, HumanEval 89.21%; superado por 12G-Speed en KLD y tamano |
-| openbmb/MiniCPM5-15B-A2.5B-DSpark | 15B / 2.5B activos | 524K | Apache-2.0 | safetensors (borrador) | Borrador especulativo original; DSpark-Q8_0 ahorra ~463 MiB de VRAM |
+| MiniCPM5-15B-A2.5B-qtensor-GGUF (este repo) | 15B totales / 2,5B activos | 524K (base); 128K verificado | KLD 0,00923 (16G-Pro); HumanEval 89,93% (12G-Speed); MATH-500 SymPy 85,05% (8G-Turbo) | Apache 2.0 | GGUF en Hugging Face, llama.cpp >= b12847 |
+| openbmb/MiniCPM5-15B-A2.5B (modelo base en safetensors) | 15B totales / 2,5B activos | 524K | No cuantizado; BF16 PPL 9,784 | Apache 2.0 | Hugging Face |
+| openbmb/MiniCPM5-15B-A2.5B-DSpark | Modelo borrador (drafter) | No disponible | No disponible (acelera decodificación) | Apache 2.0 | Hugging Face; aquí en Q8_0 |
+| Q4_K_M oficial de MiniCPM5-15B-A2.5B (referencia de la card) | 15B totales / 2,5B activos | 524K (base) | KLD 0,04607; HumanEval 89,21%; MATH-500 tope 7,37% | Apache 2.0 | GGUF estándar, 8,49 GiB |
+| Otros modelos MoE comparables de 15B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de modelos de terceros en la informacion proporcionada para comparar con otros MoE de tamano similar.
+No se dispone en la información proporcionada de comparativas frente a modelos de otros autores (por ejemplo, MoE de tamaño similar); la única referencia cuantizada con cifras es el Q4_K_M oficial citado en la propia model card.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles y chino; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion: no se documentan tasas de alucinacion; como todo modelo generativo, requiere verificacion en tareas factuales.
-- Sesgos: no se dispone de informacion sobre sesgos conocidos del modelo base.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y el borrador DSpark son de openbmb y conviene revisar sus terminos adicionales si los hubiera.
-- Modo thinking: las evaluaciones de precision se hicieron con thinking activado y sin decodificacion especulativa; el autor advierte de posible deriva en la verificacion por lotes con especulacion cuantizada.
-- Flag obligatorio --min-p 0: omitirlo puede causar bucles de repeticion.
-- Version de llama.cpp: requiere >= b12847 (v1.1.1+) para minicpm5_moe y --spec-type draft-dspark.
-- La cuantizacion IQ3_XS (8G-Turbo) no tiene KLD publicado; su calidad es inferior a los niveles superiores y debe validarse en la tarea concreta.
-- Datos de entrenamiento del modelo base no disponibles en la informacion proporcionada.
+- Sesgos conocidos: no documentados en la información disponible; el modelo base está expuesto a los sesgos típicos de los datos de entrenamiento en inglés y chino, que la cuantización no corrige.
+- Riesgo de alucinación: la cuantización a IQ3_XS (8G-Turbo) introduce pérdida frente a BF16 (KLD no publicado para ese nivel), mayor que en 12G-Speed (0,02708) y 16G-Pro (0,00923); a mayor compresión, más deriva.
+- La documentación del autor advierte de un comportamiento específico de llama.cpp: sin --min-p 0 se pueden producir bucles de repetición; es un parámetro obligatorio, no opcional.
+- Las evaluaciones de precisión se hicieron en modo solo (--spec-type none) para evitar la deriva de verificación por lotes de la decodificación especulativa; en producción con DSpark activo el comportamiento puede diferir de las cifras publicadas.
+- Contexto: aunque el modelo base soporta 524K, solo hay configuración verificada hasta 128K (16G-Pro); por encima no hay datos de VRAM ni de calidad.
+- Multilingüe: solo inglés y chino; el castellano no está entre los idiomas declarados.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar avisos de copyright y licencia; no impone restricciones adicionales de uso según la información disponible.
+- Requiere llama.cpp >= b12847 (v1.1.1+) para el tipo de arquitectura minicpm5_moe y para --spec-type draft-dspark; versiones anteriores no cargan los GGUF correctamente.
+- Compatibilidad: vLLM, Ollama y TGI no están confirmados en la información disponible; el soporte documentado es llama.cpp y llama-server.
+- Los manifiestos de asignación por tensor son parte del valor añadido (reproducibilidad y verificación SHA-256), pero el método Fisher-MILP de QTensor no tiene un paper ni una especificación pública referenciada en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Qtensor/MiniCPM5-15B-A2.5B-qtensor-GGUF
+- Repositorio GGUF: https://huggingface.co/Qtensor/MiniCPM5-15B-A2.5B-qtensor-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Borrador especulativo original: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark
-- Manifiestos de asignacion (en el repo): MiniCPM5-15B-A2.5B-QTensor-16G-Q5_K_M.milp-allocation.txt, MiniCPM5-15B-A2.5B-QTensor-12G-Q4_K_S.milp-allocation.txt, MiniCPM5-15B-A2.5B-QTensor-8G-IQ3_XS.milp-allocation.txt
-- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.
+- Modelo borrador base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark
+- Archivos GGUF por nivel: MiniCPM5-15B-A2.5B-QTensor-16G-Q5_K_M.gguf, MiniCPM5-15B-A2.5B-QTensor-12G-Q4_K_S.gguf, MiniCPM5-15B-A2.5B-QTensor-8G-IQ3_XS.gguf, MiniCPM5-15B-A2.5B-DSpark-Q8_0.gguf (todos dentro del repositorio anterior)
+- Manifiestos de asignación por tensor: MiniCPM5-15B-A2.5B-QTensor-16G-Q5_K_M.milp-allocation.txt, MiniCPM5-15B-A2.5B-QTensor-12G-Q4_K_S.milp-allocation.txt, MiniCPM5-15B-A2.5B-QTensor-8G-IQ3_XS.milp-allocation.txt (dentro del repositorio)
+- Paper, blog, demo o repositorio de llama.cpp: no disponible en la información proporcionada

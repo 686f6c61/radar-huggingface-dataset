@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/LFM2.5-VL-3B-QC",
   "created_at": "2026-12-16T17:58:10.000Z",
-  "updated_at": "2026-12-24T16:28:53.000Z",
+  "updated_at": "2026-12-29T00:50:56.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",

@@ -1,90 +1,76 @@
 # zouyee/Inkling-2-Mini-DSpine
 
 ## Resumen
+Inkling-2-Mini-DSpine es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por el usuario zouyee y disenado para acelerar la inferencia de thinkingmachines/Inkling-2-Mini en Apple Silicon mediante MLX. El modelo no genera respuestas finales por si mismo: su funcion es proponer bloques de tokens candidatos que el modelo objetivo valida en paralelo, reduciendo el coste por token generado.
 
-Inkling-2-Mini-DSpine es un modelo borrador (draft model) para decodificacion especulativa, publicado por el usuario zouyee para el modelo objetivo `thinkingmachines/Inkling-2-Mini`. No es un modelo conversacional completo, sino un componente auxiliar que propone secuencias de tokens que el modelo objetivo valida en paralelo, con el fin de reducir la latencia de generacion en hardware Apple Silicon.
+La arquitectura combina una espina dorsal (backbone) de 5 capas causales GQA con 490.402.304 parametros totales, un puente de codigos de 512 entradas con rango 256, top-k de cabeza de 16 y tamano de bloque 8. Se distribuye como pesos safetensors en formato MLX dentro de un repositorio de 3,9 GB, bajo licencia Apache 2.0.
 
-La propuesta tecnica combina la arquitectura DSpine de bloques causales adyacentes en paralelo con un esquema de destilacion en dos pasadas que alinea al borrador con la distribucion del modelo objetivo. El resultado son 490.402.304 parametros (unos 490 millones) en formato safetensors para la libreria MLX, con un tamano de repositorio de 1,0 GB y licencia Apache 2.0.
-
-La relevancia practica es acotada pero concreta: permite desplegar decodificacion especulativa nativa en Metal (`is_dspine=1`) con el runtime dmlx, manteniendo compatibilidad con el contrato de checkpoint de Tencent DSpine (`dspine_mlx` / `sglang_dspine`). Su utilidad dependera de la aceptacion del lado objetivo en el modelo Inkling-2-Mini, dato que no se publica en la informacion disponible.
+Su relevancia actual radica en que implementa el contrato de checkpoints de Tencent DSpine (dspine_mlx / sglang_dspine) con soporte Metal nativo (is_dspine=1), lo que permite integrarlo en pipelines de decodificacion especulativa por bloques en equipos con memoria unificada. El modelo se publico el 26 de diciembre de 2026 y no cuenta con descargas ni valoraciones destacadas en el Hub (85 descargas, 0 likes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DSpine: bloques causales adyacentes en paralelo; backbone borrador de 5 capas causales GQA (H=2304, I=6912, nh=32, nkv=8, hd=128) con puente de codigo (`code_size=512`, `rank=256`, `head_topk=16`, `block_size=8`) |
-| Parametros totales | 490.402.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se detallan variantes cuantizadas en el repo; pesos en safetensors, tamano de 1,0 GB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal tipo draft model con decodificacion especulativa por bloques paralelos adyacentes (DSpine); backbone de 5 capas GQA + puente de codigos |
+| Parametros totales | 490.402.304 (~490 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); contrato compatible con checkpoints DSpine de Tencent |
-| Modelo objetivo | `thinkingmachines/Inkling-2-Mini`, con `target_layer_ids = [5, 23, 41, 48]` |
-| Libreria / runtime | MLX con Metal nativo (`is_dspine=1`) via dmlx |
+| Formato de pesos | safetensors (formato MLX) |
+
+Detalles arquitectonicos adicionales presentes en la model card:
+- Modelo objetivo: thinkingmachines/Inkling-2-Mini, con target_layer_ids = [5, 23, 41, 48].
+- Backbone borrador: 5 capas causales GQA con H=2304, I=6912, nh=32, nkv=8, hd=128.
+- Puente de codigos: code_size=512, rank=256, head_topk=16, block_size=8.
 
 ## Arquitectura y entrenamiento
+El modelo es un borrador de decodificacion especulativa basado en la arquitectura DSpine (arXiv:2609.36173), que propone bloques paralelos con causalidad adyacente: en lugar de predecir un token cada vez, el borrador genera un bloque de tokens candidatos de tamano 8 que el modelo objetivo verifica en paralelo. La espina dorsal consta de 5 capas causales con atencion GQA (32 cabezas de consulta y 8 de clave/valor, dimension 128, oculta 2304, intermedia 6912) y se conecta al modelo objetivo mediante un puente de codigos de 512 entradas con rango 256 y top-k de cabeza 16, alineado con cuatro capas del objetivo (5, 23, 41 y 48).
 
-El modelo es un borrador especulativo de cinco capas causales de tipo GQA con dimension de modelo 2304 y dimension de feed-forward 6912 (32 cabezas de atencion, 8 cabezas KV y cabeza de 128 dimensiones). Sobre ese backbone se acopla un puente de codigo (`code_size=512`, `rank=256`, `head_topk=16`) que opera con bloques de 8 tokens, siguiendo la formulacion DSpine de bloques causales adyacentes en paralelo descrita en el paper arXiv:2609.36173. El borrador extrae senales de las capas 5, 23, 41 y 48 del modelo objetivo.
-
-El entrenamiento consistio en una destilacion en dos pasadas: una primera pasada con entropia cruzada causal en paralelo (Pass-1 parallel causal CE) y una segunda pasada de refinamiento con entropia cruzada exact-sender y teacher-forcing sobre la ultima escritura (Pass-2 last-write refinement CE). La pipeline de destilacion y el runtime de inferencia Metal estan implementados en el repositorio dmlx del autor. No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF, DPO o similares.
+El entrenamiento se realizo con un 100 % de autogeneraciones on-policy sobre la plantilla de chat y una destilacion en dos pasadas: la primera pasada aplica entropia cruzada causal paralela y la segunda realiza un refinado con teacher forcing exacto del emisor, con entropia cruzada de ultima escritura. No se indica el numero de tokens de entrenamiento, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El runtime de destilacion e inferencia en Metal es dmlx (github.com/zouyee/dmlx), con soporte nativo is_dspine=1, y el checkpoint es compatible con el contrato de Tencent DSpine (dspine_mlx / sglang_dspine).
 
 ## Capacidades
-
-- Generacion de propuestas de tokens por bloques de 8 para decodificacion especulativa (no genera texto final de forma autonoma).
-- Aceleracion de la inferencia del modelo objetivo `thinkingmachines/Inkling-2-Mini` en Apple Silicon mediante Metal nativo.
-- Integracion con el contrato de checkpoint DSpine, lo que permite cargarlo en `dspine_mlx` y `sglang_dspine`.
-- Compatibilidad con el runtime `dmlx` del autor, con soporte marcado como `is_dspine=1`.
-- No dispone de capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento: es un componente interno del pipeline de inferencia, no un asistente.
-- Capacidades multilingues no disponibles.
+- Decodificacion especulativa por bloques paralelos: genera candidatos de bloque (block_size=8) para que el modelo objetivo thinkingmachines/Inkling-2-Mini los verifique y acepte.
+- Aceleracion de inferencia en Apple Silicon mediante MLX y Metal nativo (is_dspine=1).
+- Integracion con el contrato de checkpoints DSpine (dspine_mlx y sglang_dspine).
+- Uso de caracteristicas intermedias de cuatro capas del modelo objetivo (5, 23, 41, 48) mediante el puente de codigos.
+- Compatibilidad con la plantilla de chat del modelo objetivo durante el entrenamiento on-policy.
+- No es un modelo generativo autonomo: no se documentan capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingueismo propias.
 
 ## Casos de uso
-
-- Aceleracion de inferencia local en Mac: usar el borrador junto al modelo objetivo para reducir la latencia por token en portatiles y equipos de escritorio con chip Apple Silicon, donde el runtime MLX aprovecha Metal y evita la dependencia de CUDA.
-- Servidores de desarrollo sin GPU NVIDIA: en flotas de Mac Studio o Mac Mini dedicadas a prototipado, el endpoint de generacion puede ejecutarse con MLX y el borrador DSpine para mejorar el throughput respecto a una generacion autoregresiva pura.
-- Evaluacion experimental de decodificacion especulativa: investigadores que quieran medir tasas de aceptacion (acceptance rate) y speedups del esquema DSpine en un modelo pequeno y de accesible replicacion.
-- Integracion en el servidor SGLang: al ser compatible con el checkpoint contract de `sglang_dspine`, puede incorporarse a despliegues que ya usen esa ruta de servido, siempre que el modelo objetivo este soportado.
-- Reproduccion de la pipeline de destilacion: sirve como referencia practica para reproducir el objetivo de dos pasadas (CE causal en paralelo mas refinamiento exact-sender) sobre otros modelos objetivos.
-- Pruebas de regresion de runtime: el modelo permite validar la ruta Metal `is_dspine=1` de dmlx en integracion continua, comprobando que la decodificacion produce resultados coherentes con el modelo objetivo.
+- Aceleracion de inferencia local en Mac: el modelo actua como borrador en un pipeline de decodificacion especulativa junto a Inkling-2-Mini, reduciendo la latencia por token en equipos con memoria unificada de Apple Silicon gracias a su soporte Metal nativo.
+- Servicios de chat con presupuesto de latencia estricto: el borrador de 490 M parametros propone bloques de 8 tokens que el objetivo verifica, permitiendo aumentar el throughput de una API de generacion de texto sin cambiar el modelo de calidad.
+- Despliegue en servidores con sglang_dspine: al respetar el contrato de checkpoints DSpine, el modelo puede cargarse en entornos servidos con dspine_mlx o sglang_dspine para paralelizar la generacion de tokens.
+- Entornos de investigacion sobre decodificacion especulativa: sirve como referencia reproducible para estudiar el impacto de diferentes configuraciones de bloques, top-k de cabeza y seleccion de capas objetivo (target_layer_ids).
+- Desarrollo de aplicaciones de escritorio en Mac: integracion en runtimes basados en MLX (biblioteca mlx) para asistentes locales que requieren respuesta de baja latencia sin GPU dedicada.
+- Evaluacion comparativa de tecnicas de draft modeling: permite medir emparejamientos entre el borrador DSpine y el objetivo Inkling-2-Mini, observando tasas de aceptacion de bloques y ganancias de velocidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. No constan tasas de aceptacion, speedups, perplejidad ni metricas de calidad en la model card del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Peso del checkpoint en disco: 1,0 GB en safetensors; los pesos completos son 490.402.304 parametros, lo que supone aproximadamente 1,96 GB en BF16 si se almacenan sin compresion adicional.
-- VRAM/unified memory estimada: no disponible de forma explicita en la informacion del repositorio. Por tamano de parametros, un despliegue en BF16 exige del orden de 2 GB de memoria mas la memoria de trabajo de activaciones; con cuantizacion de 8 bits se situaria alrededor de 0,5 GB y con 4 bits alrededor de 0,25 GB de pesos (estimaciones basadas en el numero de parametros, no publicadas por el autor).
-- GPU recomendadas: el modelo esta orientado a Apple Silicon con Metal via MLX; no se documentan requisitos para A100, H100 ni RTX 4090.
-- Consumer GPU: cabe teoricamente en cualquier GPU de consumo actual por tamano, pero el formato y el runtime MLX con `is_dspine=1` estan pensados para Apple Silicon; no se documenta soporte CUDA.
-- Opciones de despliegue: MLX con dmlx (ruta principal documentada); `dspine_mlx`; servidor `sglang_dspine`. No se mencionan llama.cpp, vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. Cualquier ganancia depende de la tasa de aceptacion del modelo objetivo y no se publica.
+- VRAM estimada para inferencia: no disponible de forma oficial. El repo ocupa 3,9 GB; con 490 M parametros, una carga en precision completa rondaria 1 GB en pesos (2 bytes/parametro) mas estado de KV y overhead, aunque no se proporcionan cifras oficiales.
+- GPU recomendadas: no se especifican GPU NVIDIA. El modelo esta orientado a Apple Silicon con MLX y Metal nativo (is_dspine=1).
+- Cabe en GPU de consumo: si, en principio por tamano (490 M parametros), aunque la ruta soportada es Apple Silicon via MLX; no hay informacion sobre compatibilidad con CUDA ni con GPU consumer NVIDIA.
+- Opciones de despliegue: biblioteca mlx, runtime dmlx (github.com/zouyee/dmlx) y el contrato DSpine de Tencent (dspine_mlx / sglang_dspine). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Rol | Parametros | Contexto | Runtime | Licencia |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-DSpine (este) | Borrador especulativo para Inkling-2-Mini | 490,4 M | no disponible | MLX/dmlx, dspine_mlx, sglang_dspine | Apache 2.0 |
-| thinkingmachines/Inkling-2-Mini | Modelo objetivo | no disponible | no disponible | no disponible | no disponible |
-| Otros borradores EAGLE/Medusa para modelos Qwen | Borrador especulativo | habitualmente 100 M-1 B | depende del objetivo | vLLM, SGLang, TensorRT-LLM | variable |
-| Tencent DSpine (referencia arquitectonica) | Familia de borradores DSpine | no disponible | no disponible | dspine_mlx, sglang_dspine | no disponible |
-
-La comparativa directa con borradores EAGLE o Medusa no puede cuantificarse porque no hay datos de rendimiento publicados para este checkpoint. La diferencia diferencial es el empaquetado para MLX/Metal y la compatibilidad declarada con el contrato de DSpine de Tencent.
+No disponible. La informacion proporcionada no incluye modelos comparables del mismo tipo (borradores de decodificacion especulativa para Apple Silicon o DSpine) ni sus metricas.
 
 ## Limitaciones y advertencias
-
-- Es un modelo borrador: no debe usarse como generador de texto autonomo, sino unicamente junto al modelo objetivo `thinkingmachines/Inkling-2-Mini`.
-- Su rendimiento efectivo depende por completo de la tasa de aceptacion del modelo objetivo; no se publican mediciones, por lo que no hay garantia de ganancia de latencia.
-- Riesgo de alucinacion no aplicable en el sentido conversacional, pero si lo es un desajuste de distribucion entre borrador y objetivo, que degradaria la calidad de las propuestas.
-- No hay informacion sobre sesgos, idiomas soportados, datos de entrenamiento ni composicion del dataset de destilacion.
-- El repo se creo el 26 de diciembre de 2026 con 0 descargas y 0 likes: es un checkpoint recien publicado y sin validacion comunitaria.
-- No se documentan restricciones adicionales a la licencia Apache 2.0, pero el modelo base (`thinkingmachines/Inkling-2-Mini`) debe evaluarse con su propia licencia antes de uso comercial.
-- La ruta de inferencia documentada es MLX/Metal en Apple Silicon; en entornos con GPU NVIDIA u otras plataformas no hay soporte declarado.
-- No se detallan cuantizaciones probadas, por lo que desplegar en precision reducida es una via experimental.
+- No es un modelo autonomo: no produce respuestas finales de calidad por si mismo; requiere thinkingmachines/Inkling-2-Mini como modelo objetivo y el framework dmlx o un servidor compatible con DSpine.
+- Dependencia de hardware: la implementacion principal esta ligada a MLX y Metal, por lo que su uso en entornos CUDA/NVIDIA no esta documentado ni garantizado.
+- Sin datos de rendimiento: no se publican tasas de aceptacion de tokens, speedups ni benchmarks; el impacto real en latencia debe medirse por el usuario.
+- Contexto e idiomas: la longitud de contexto soportada y los idiomas no estan documentados, por lo que no se puede asumir una ventana concreta.
+- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion, pero es obligatorio conservar el aviso de derechos de autor y la obtencion de atribucion a la pipeline dmlx y al paper de DSpine (arXiv:2609.36173).
+- Adopcion muy baja: 85 descargas y 0 likes; la validacion por parte de la comunidad es practicamente inexistente.
+- Riesgo de incompatibilidad entre versiones: al depender del contrato de checkpoints DSpine y de la version de MLX/Metal, pueden aparecer roturas de compatibilidad con futuras actualizaciones del runtime.
+- No se documenta soporte de tool calling, agentes, vision ni multilingueismo; estas capacidades recaerian en el modelo objetivo, no en el borrador.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/zouyee/Inkling-2-Mini-DSpine
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del runtime y la pipeline de destilacion (dmlx): https://github.com/zouyee/dmlx
-- Paper de la arquitectura DSpine: https://arxiv.org/abs/2609.36173
+- Repositorio dmlx (pipeline de destilacion y runtime Metal): https://github.com/zouyee/dmlx
+- Paper DSpine: https://arxiv.org/abs/2609.36173
+- Modelo base: thinkingmachines/Inkling-2-Mini

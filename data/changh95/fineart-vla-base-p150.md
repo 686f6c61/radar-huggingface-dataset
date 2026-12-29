@@ -2,98 +2,100 @@
 
 ## Resumen
 
-fineart-vla-base-p150 es un paquete de megakernel persistente y modular para Tenstorrent Blackhole (`p150` y QuietBox 2 `p300c`) que implementa el modelo FineART-VLA, una arquitectura jerárquica de vision-language-action (VLA) con dos sistemas: System 1 (política de acciones basada en PaliGemma-3B más un expert de flow-matching de 18 capas) y System 2 (planificador de subtareas autorregresivo sobre el `lm_head` completo de 257 152 tokens de PaliGemma). Lo publica el usuario `changh95` como puerto de `lerobot/FineART-VLA-subtask-midtrained` sobre el stack `ttnn`/`tt-metal` de Tenstorrent.
+fineart-vla-base-p150 es un paquete de despliegue de un megakernel persistente para el modelo FineART-VLA sobre un unico chip Tenstorrent Blackhole (p150 o QuietBox 2 p300c, con rejilla Tensix escalable de 11×10). Lo publica el usuario changh95 como port del modelo base lerobot/FineART-VLA-subtask-midtrained, un VLA jerarquico bimodal orientado a robotica bimanual con camaras ALOHA.
 
-El modelo resuelve la inferencia de robótica de extremo a extremo (tres cámaras ALOHA: `cam_high`, `cam_left_wrist`, `cam_right_wrist`) fusionando visión, prefijo multimodal y decodificación de acciones y subtareas en un único megakernel persistente sobre una rejilla escalable de workers `tensix` de 11 × 10. Los pesos no se empaquetan en el repositorio: se descargan en tiempo de ejecución desde el modelo base en Hugging Face.
+El paquete implementa en un solo chip dos sistemas: un System 2 de planificacion de subtareas mediante decodificacion autoregresiva sobre el cabezal PaliGemma de 257.152 tokens, y un System 1 de politica de acciones bimanuales con un experto Flow-Matching de 18 capas que produce salidas 50×14 con N configurable entre 1 y 16 pasos de Euler.
 
-Es relevante ahora porque demuestra una alternativa de hardware no-GPU (Blackhole) para VLA con latencias y determinismo medidos: 44,89–45,06 ms para System 1 con `N=10`, 44,07 ms de prefill y 6,096 ms por token en la decodificación de subtareas (437,6 GB/s de ancho de banda efectivo de DRAM), con paridad casi exacta frente a la referencia en PyTorch.
+Su relevancia radica en la eficiencia y el determinismo del despliegue: el System 1 tarda 44,82 ms por inferencia con N=10 (196,6× frente a CPU FP32) y el System 2 decodifica a 6,096 ms/token con un ancho de banda de 437,6 GB/s, manteniendo coincidencia exacta con la referencia PyTorch FP32 en evaluacion abierta sobre el dataset real FineART.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA jerárquica (System 1: PaliGemma-3B + action expert de flow-matching de 18 capas; System 2: decodificación autorregresiva sobre PaliGemma) implementada como megakernel persistente en Tenstorrent Blackhole |
-| Parámetros totales | No disponible (el prefijo se describe como PaliGemma-3B; no se detalla el total del conjunto) |
-| Parámetros activos | No disponible (no es MoE; se describe un expert de flow-matching de 18 capas) |
-| Longitud de contexto | No disponible en tokens, aunque System 2 decodifica sobre un `lm_head` de 257 152 tokens; `prefill_bucket=32` |
-| Tipos de cuantización | `bfp8` con 8 bancos en `WIDTH_SHARDED` para el `lm_head`; no se detallan otros formatos |
-| Idiomas soportados | No disponible |
-| Licencia | `gemma` (enlace a los términos de Google en la model card) |
-| Formato de pesos | Pesos referenciados en Hugging Face (`lerobot/FineART-VLA-subtask-midtrained`), descargados en runtime; no se empaquetan en este repo |
+| Arquitectura | VLA jerarquico dual-system: PaliGemma-3B (prefix y lm_head) + experto de acciones Flow-Matching de 18 capas (System 1) y decodificacion autoregresiva de subtareas (System 2) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (vocabulario del lm_head: 257.152 tokens) |
+| Tipos de cuantizacion | bfp8 con sharding en 8 bancos (WIDTH_SHARDED) para el lm_head del System 2; no se detallan otras cuantizaciones |
+| Idiomas soportados | no disponible |
+| Licencia | gemma (https://ai.google.dev/gemma/terms) |
+| Formato de pesos | no disponible como fichero suelto; pesos descargados desde lerobot/FineART-VLA-subtask-midtrained en cache local por el servidor FastAPI |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLA jerárquico con dos subsistemas ejecutados dentro de un único megakernel persistente de doble sistema (`VISION` + `PREFIX` + `FINEART_EXPERT` + `SUBTASK_DECODE`). System 1, o política de acción, consume las imágenes de las tres cámaras ALOHA, construye un prefijo con PaliGemma-3B y ejecuta un expert de flow-matching de 18 capas para muestrear acciones (`50 × 14`, con `N` configurable entre 1 y 16 sin recaptura en tiempo de ejecución). System 2, o planificador de subtareas, realiza decodificación autorregresiva greedy sobre el `lm_head` completo de PaliGemma (257 152 tokens) y produce la subtarea a ejecutar.
+El modelo sigue un diseno jerarquico de dos sistemas integrados en un megakernel persistente con cuatro etapas ttnn.generic_op ejecutadas sobre un chip Blackhole. El System 1 combina tres camaras ALOHA (cam_high, cam_left_wrist y cam_right_wrist) con un prefix de PaliGemma-3B y un experto de acciones Flow-Matching de 18 capas que genera trayectorias bimanuales de dimension 50×14. El System 2 realiza decodificacion autoregresiva greedy sobre el lm_head completo de PaliGemma (257.152 tokens) para predecir subtareas en lenguaje. El numero de pasos de Euler del experto (N entre 1 y 16, por defecto 10) se controla en tiempo de ejecucion mediante ctrl_buf sin recapturar el grafo.
 
-La innovación técnica es el empaquetado en anillos ELF de 5 RISC por debajo de 128 KiB (`VISION/PREFIX` 87,0 KiB, `FINEART_EXPERT` 81,0 KiB, `SUBTASK_DECODE` 78,5 KiB) con digest de kernel `360c443d762d0d76`, lo que permite un grafo persistente sobre la rejilla escalable de workers `tensix` de 11 × 10 en Blackhole. El modelo base se describe como fino-tuneado a partir de `lerobot/FineART-VLA-subtask-midtrained`; la model card no detalla volúmenes de datos de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+No se ha publicado en la informacion disponible el detalle de los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo parte del finetuning de lerobot/FineART-VLA-subtask-midtrained y el port se documenta con el digest del kernell 360c443d762d0d76, compuesto por anillos ELF de 5 RISC con tamanos de 87,0 / 81,0 / 78,5 KiB, todos por debajo del limite de 128 KiB. La evaluacion se ha realizado en modo abierto sobre episodios reales del dataset lerobot/FineART con 384 llamadas en vivo al System 1 y 24 al System 2.
 
 ## Capacidades
 
-- Política de acción robótica sobre tres cámaras ALOHA (`cam_high`, `cam_left_wrist`, `cam_right_wrist`).
-- Decodificación de subtareas planificadas de forma autorregresiva y greedy sobre el vocabulario completo de 257 152 tokens de PaliGemma.
-- Inferencia multi-paso para manipulación de horizonte largo (18 capas de flow-matching, muestreo `N=1..16`).
-- Determinismo bit-exacto en System 1 (máxima diferencia 0,0) y paridad casi exacta con la referencia de PyTorch (PCC mínimo de 0,99945 en 14 dimensiones).
-- Ejecución persistente sobre hardware Tenstorrent Blackhole sin recarga de kernel entre pasos.
-- Capacidad de planificación jerárquica: descomposición en subtareas y generación de acciones por separado.
-- No se documentan capacidades de diálogo, tool calling, agentes de texto ni multilingüismo.
+- Generacion de subtareas en lenguaje mediante decodificacion autoregresiva (System 2) sobre un vocabulario de 257.152 tokens.
+- Prediccion de acciones roboticas bimanuales de 14 grados de libertad y 50 pasos temporales con un experto Flow-Matching.
+- Procesamiento multimodal de tres camaras simultaneas ALOHA mas prefix de texto/vision con PaliGemma-3B.
+- Razonamiento jerarquico multi-paso: el System 2 descompone la tarea en subtareas y el System 1 ejecuta las acciones continuas.
+- Control de numero de pasos de integracion en inferencia (N de 1 a 16) sin recompilacion.
+- Ejecucion determinista en chip: determinismo 0,0 respecto a la referencia.
+- Soporte de evaluacion en tiempo real en modo abierto sobre episodios reales de robot.
+- Capacidad de planificacion y prediccion solo en ingles segun los ejemplos de la demo; idiomas adicionales: no disponibles.
 
 ## Casos de uso
 
-- Manipulación robótica en laboratorio con brazos ALOHA: el modelo consume las tres cámaras a 44,89–45,06 ms por bloque de `N=10` acciones, lo que permite bucles de control de 20 Hz aproximadamente con muestreo de acciones en un solo chip.
-- Estaciones de cocina automática y tareas de montaje de horizonte largo: la jerarquía System 2 (subtareas) + System 1 (acciones) reduce el coste de replanificar cada paso, decodificando sólo cuando se agota la subtarea.
-- Servicio de inferencia de política en producción: el repositorio incluye un servidor HTTP con endpoint `/predict` (`code/server/app.py --port 20000`) para integrar el modelo en un middleware de control de robots.
-- Prototipado en grupos de investigación sin GPU: el puerto `tt-lerobot` permite evaluar un VLA completo sobre hardware Tenstorrent Blackhole (`p150` o QuietBox 2 `p300c`), lo que amplía las opciones de despliegue fuera de CUDA.
-- Verificación de reproducción científica: la paridad reportada (100 % de tokens exactos en System 2, PCC de 0,99945 en System 1) facilita comparaciones repetibles entre ejecuciones en Blackhole y en PyTorch.
-- Evaluación de megakernels y anillos ELF: sirve como caso de referencia para medir uso de `tensix` y ancho de banda de DRAM (437,6 GB/s efectivos) en tareas de inferencia multimodal.
+- Planificacion jerarquica de tareas bimanuales: descomposicion automatica de instrucciones en subtareas con el System 2 y ejecucion de las trayectorias con el System 1 sobre ALOHA.
+- Control de robots bimanuales en laboratorio: inferencia en tiempo real a 44,82 ms por llamada con N=10, adecuada para lazos de control a decenas de hercios.
+- Despliegue en hardware Tenstorrent Blackhole: ejecucion de un VLA completo en un unico chip p150 o p300c sin GPU dedicada, util en entornos de investigacion con restricciones de energia o de espacio.
+- Evaluacion de datasets de robotica: el paquete permite reproducir el benchmark oficial de lerobot/FineART con coincidencia exacta de tokens y predicciones de subtareas verificables.
+- Investigacion en VLA: el control del numero de pasos de Euler (1 a 16) facilita estudiar el equilibrio entre latencia y precision del experto Flow-Matching.
+- Integracion via servidor HTTP: el servidor FastAPI expone /health, /info y /predict para conectar el modelo a infraestructura de robotica existente.
+- Prototipado de robots en entornos con pocos recursos: el despliegue en un chip unico reduce la complejidad frente a soluciones GPU multi-nodo.
 
 ## Benchmarks y rendimiento
 
-| Modo / preset (3 cámaras ALOHA) | Mediana | p10 | p90 | Notas |
-|---|---:|---:|---:|---|
-| System 1 `c3_l32_s64` (`N=10`) | 44,89 ms | 44,75 ms | 45,02 ms | Traza unificada |
-| System 1 `c3_l64_s64` (`N=10`) | 44,95 ms | 44,90 ms | 45,15 ms | Traza unificada |
-| System 1 `c3_l128_s64` (`N=10`) | 45,06 ms | 44,96 ms | 45,19 ms | `VISION 11,40 / PREFIX 21,03 / EXPERT 13,27 ms` |
-| System 2 prefill (`VISION + 18L`) | 44,07 ms | 43,95 ms | 44,29 ms | `prefill_bucket=32` |
-| System 2 `SUBTASK_DECODE` (por token) | 6,096 ms/tok | — | — | 437,6 GB/s efectivos; `18L 4,857` + `lm_head 257k 1,239 ms` |
+| Modo / preset (3 camaras ALOHA) | Latencia mediana | p10 | p90 | Notas |
+|---|---|---|---|---|
+| System 1 c3_l32_s64 (N=10) | 44,82–44,89 ms | 44,75 ms | 45,02 ms | 196,6× frente a CPU FP32 |
+| System 1 c3_l64_s64 (N=10) | 44,95 ms | 44,90 ms | 45,15 ms | Traza unificada |
+| System 1 c3_l128_s64 (N=10) | 45,06 ms | 44,96 ms | 45,19 ms | VISION 11,40 / PREFIX 21,03 / EXPERT 13,27 ms |
+| System 2 prefill (VISION + 18L) | 44,07 ms | 43,95 ms | 44,29 ms | prefill_bucket=32 |
+| System 2 SUBTASK_DECODE (por token) | 6,096 ms/token | no disponible | no disponible | 437,6 GB/s sobre lm_head de 257.152 tokens |
 
-Paridad: PCC mínimo de 0,99945 en 14 dimensiones para System 1 (`N=1/5/10`) con diferencia máxima 0,0; 5 de 5 cadenas de subtareas exactas (50 de 50 tokens, 100,0 %) en System 2 frente a la referencia en PyTorch.
-
-No se han publicado resultados de benchmarks en la información disponible para métricas estándar de texto (MMLU, HumanEval, GSM8K) ni de manipulación (tasas de éxito por tarea).
+Resultados de calidad de la evaluacion en modo abierto: System 2 con 24/24 subtareas exactas y 255/255 coincidencias exactas de token (100,0 %) frente a PyTorch FP32 (22/24 coincidencias palabra por palabra con la verdad humana); System 1 con PCC_14 = 0,999654, MAE 14-DoF de 0,0523 rad y determinismo 0,0.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: una única Blackhole de Tenstorrent (`p150`) o QuietBox 2 (`p300c`) con rejilla escalable de workers `tensix` de 11 × 10.
-- VRAM/DRAM: los pesos se cargan desde Hugging Face en tiempo de ejecución; no se proporciona la huella de memoria total. El rendimiento de `lm_head` indica 437,6 GB/s de ancho de banda efectivo de DRAM durante la decodificación.
-- GPU: no aplica; el paquete no se ejecuta en CUDA según la documentación disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: stack Tenstorrent `ttnn`/`tt-metal`, repositorio `changh95/tt-lerobot`, servidor HTTP `/predict` (`code/server/app.py`) y scripts de entorno `scripts/tt_env.sh 1chip 0`.
-- Latencia y throughput: 44,89–45,06 ms por bloque de acciones (`N=10`), 44,07 ms de prefill y 6,096 ms por token en System 2 sobre un chip.
+- Un unico chip Tenstorrent Blackhole: p150 o QuietBox 2 p300c, con rejilla Tensix escalable de 11×10.
+- No es compatible con GPU convencionales: el paquete esta compilado para ttnn y tt-metal.
+- Memoria: no se especifica el consumo de VRAM/HBM en la documentacion; el lm_head se reparte en bfp8 con sharding en 8 bancos.
+- Despliegue: servidor FastAPI incluido en el repo tt-lerobot (puertos 20000); el entorno se inicializa con scripts/tt_env.sh 1chip 0.
+- Parametros compilados: worker_grid 11×10, num_cameras 3, prompt_buckets (32, 64, 128). Parametros en tiempo de ejecucion: num_steps 1..16 (por defecto 10).
+- Latencia: 44,82 ms por inferencia en System 1 con N=10 y 6,096 ms por token en System 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| fineart-vla-base-p150 | No disponible (prefijo PaliGemma-3B) | No disponible (vocabulario 257 152 tokens) | 45,06 ms por bloque (`N=10`); 6,096 ms/token en subtarea; PCC ≥ 0,99945 | Gemma | Hugging Face (`changh95/fineart-vla-base-p150`) | Megakernel para Blackhole |
-| lerobot/FineART-VLA-subtask-midtrained | No disponible | No disponible | No disponible | No disponible | Hugging Face | Modelo base del que deriva este puerto |
-| PaliGemma-3B | 3 000 millones aproximados (según descripción del prefijo) | No disponible | No disponible | Gemma | Hugging Face | Componente de prefijo de visión-lenguaje |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fineart-vla-base-p150 | no disponible | no disponible | 44,82 ms System 1 (N=10); 6,096 ms/token System 2 | gemma | Repo HF, 0 descargas, 0 likes |
+| lerobot/FineART-VLA-subtask-midtrained (modelo base) | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han documentado comparaciones frente a otros VLA (por ejemplo, políticas basadas en ALOHA) en la información disponible.
+No se dispone en la informacion proporcionada de datos de otros modelos VLA para una comparacion cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware exclusiva: el paquete está escrito para Tenstorrent Blackhole (`ttnn`/`tt-metal`); no se documenta ejecución en GPU o CPU.
-- Los pesos no están incluidos en el repositorio: requieren descarga en runtime desde `lerobot/FineART-VLA-subtask-midtrained`, con la disponibilidad y los términos de ese repositorio.
-- Licencia Gemma: cualquier uso comercial queda sujeto a los términos de Google enlazados en la model card; conviene revisarlos antes de producción.
-- Repositorio muy reciente y sin tracción pública: 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia independiente de robustez.
-- No se detallan datasets de entrenamiento, sesgos conocidos ni tasas de éxito en tareas de manipulación reales.
-- No se documentan idiomas soportados; el modelo es de robótica y no se describe un uso conversacional.
-- La decodificación de System 2 es greedy, lo que limita la diversidad de planes de subtareas.
-- Riesgo de alucinación no evaluado en la información disponible; el modelo no está orientado a generación de texto abierto.
+- La evaluacion declarada es en modo abierto sobre datasets reales de ALOHA, no en bucle cerrado de simulacion; el rendimiento en lazo cerrado no esta documentado.
+- El modelo esta compilado exclusivamente para Tenstorrent Blackhole (p150/p300c) con ttnn y tt-metal; no se indica soporte para GPU, CPU o otras plataformas.
+- La licencia es gemma y remite a los terminos de Google; es necesario revisar las restricciones para uso comercial antes de desplegar.
+- No se han publicado detalles de sesgos, datos de entrenamiento, idiomas soportados ni riesgo de alucinacion.
+- El repo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que la comunidad de usuarios y el soporte son limitados.
+- El System 2 realiza decodificacion greedy autoregresiva; no se documentan estrategias de muestreo alternativas ni manejo de errores en subtareas.
+- La prediccion de subtareas parece centrada en ingles (ejemplos de la demo); no hay evidencia de soporte multilingue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/changh95/fineart-vla-base-p150
+- Hugging Face: https://huggingface.co/changh95/fineart-vla-base-p150
 - Modelo base: https://huggingface.co/lerobot/FineART-VLA-subtask-midtrained
-- Puerto LeRobot para Blackhole: https://github.com/changh95/tt-lerobot
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
-- Documentación de servicio y presets (referenciada en la model card): `SERVING.md` y `PERF_PRESETS.md` dentro del repositorio `tt-lerobot`.
+- Dataset: https://huggingface.co/datasets/lerobot/FineART
+- Paper: https://arxiv.org/abs/2609.36416
+- Port y codigo: https://github.com/changh95/tt-lerobot
+- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Demo: https://huggingface.co/changh95/fineart-vla-base-p150/resolve/main/demo/fineart_vla_benchmark.mp4
+- Poster de la demo: https://huggingface.co/changh95/fineart-vla-base-p150/resolve/main/demo/fineart_vla_benchmark_poster.png

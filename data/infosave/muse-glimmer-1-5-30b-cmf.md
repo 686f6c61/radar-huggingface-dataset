@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-cmf es una cuantización en formato CMF del modelo denso Muse Glimmer 1.5 30B de Meta, orientado a agentes y generación de código, con capacidad de lectura de imágenes. El repositorio, publicado por infosave, empaqueta el modelo en ficheros CMF individuales para `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python, junto con un drafter DFlash-2 para decodificación especulativa y un codificador de visión independiente.
+Muse-Glimmer-1.5-30B-cmf es una versión cuantizada del modelo denso Muse Glimmer 1.5 30B de Meta, orientado a agentes y programación, con 29,6 mil millones de parámetros y 52 capas. Esta ficha corresponde al repositorio de infosave, que distribuye el modelo en archivos únicos CMF preparados para `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python.
 
-El modelo base tiene 29,6 mil millones de parámetros y 52 capas, con un nivel de razonamiento configurable por petición (`low`, `medium`, `high`, `xhigh`). Esta versión cuantizada ofrece ficheros de 4 bits (q4tp) y 2 bits (q2tp), lo que permite ejecutarlo en tarjetas de 24 GB e incluso de 12 GB con tasas de generación de código de 32,5 y 57,1 tok/s respectivamente, según los datos del autor.
+Además de los pesos cuantizados (formatos Q4TP y Q2TP), el repositorio incluye un borrador DFlash-2 para decodificación especulativa y un codificador de visión independiente que permite procesar texto e imágenes. El modelo admite un nivel de razonamiento configurable por petición y está disponible en inglés, chino y ruso.
 
-Su relevancia actual radica en que demuestra que un modelo de ~30B con visión y modo de razonamiento puede desplegarse en hardware de consumo mediante cuantización agresiva con pérdida de perplejidad moderada (1,2 % en 4 bits y 15,2 % en 2 bits sobre 30 720 tokens de cinco tipos de texto), todo bajo licencia Apache 2.0.
+Su relevancia práctica reside en la eficiencia: con la cuantización de 4 bits en una NVIDIA L4 de 24 GB genera código a 32,5 tok/s (14,4 sin el borrador), y la versión de 2 bits permite ejecutar el modelo en una RTX 3060 de 12 GB a 57,1 tok/s. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Muse Glimmer 1.5 30B, 52 capas) |
-| Parametros totales | 29,6B |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4tp (4 bits calibrado, GPTQ) y q2tp (2 bits); formato CMF |
-| Idiomas soportados | en, zh, ru |
+| Arquitectura | Transformer denso (52 capas), con codificador de visión |
+| Parámetros totales | 29,6B |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4TP y Q2TP (CMF); tags de GPTQ |
+| Idiomas soportados | Inglés (en), chino (zh), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (ficheros `.cmf` para cortiq); drafter `.dflash.cmf`; codificador de visión `.vision.cmf` |
-| Tamano del repositorio | 67,0 GB |
+| Formato de pesos | CMF (archivos `.cmf`), con `.dflash.cmf` para el borrador y `.vision.cmf` para visión |
+| Biblioteca | cortiq |
+| Tamaño del repositorio | 67,0 GB |
 | Pipeline | image-text-to-text |
-| Libreria | cortiq |
-| Backends | CUDA, Vulkan, DX12 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 29,6B parámetros y 52 capas desarrollado por Meta para tareas de agentes y programación. Incorpora un modo de razonamiento obligatorio antes de responder, con esfuerzo configurable por petición mediante `--reasoning-effort` (`low`, `medium`, `high`, `xhigh`, siendo `xhigh` el valor por defecto). El muestreo recomendado por el autor es temperatura 1.0, top-p 0.95 y top-k 64.
+El modelo base es un transformer denso de 29,6B parámetros y 52 capas, diseñado por Meta para tareas de agentes y programación, con un nivel de razonamiento ajustable por petición (`low`, `medium`, `high`, `xhigh`). Esta distribución cuantizada mantiene dos variantes de precisión reducida: 4 bits (Q4TP) y 2 bits (Q2TP), generadas mediante un proceso de calibración propio del proyecto CMF.
 
-La versión CMF añade dos componentes técnicos destacables: un drafter DFlash-2 para decodificación especulativa, que se carga automáticamente cuando reside junto al modelo y la GPU tiene capacidad para ambos, y un codificador de visión compartido entre cuantizaciones. La cuantización q4tp está calibrada y emplea GPTQ; la q2tp es más agresiva. El autor no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovación principal del repositorio es el empaquetado con un borrador DFlash-2 que habilita decodificación especulativa, acelerando la generación entre un 40 % y un 120 % según el caso (por ejemplo, de 14,4 a 32,5 tok/s en una L4 con la cuantización de 4 bits). El codificador de visión se distribuye como archivo separado compartido por todas las cuantizaciones, con tokens de imagen calculados a razón de un token por cada 28 × 28 píxeles y un máximo de 4096 tokens por imagen. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con nivel de esfuerzo configurable (`low`, `medium`, `high`, `xhigh`).
-- Generación de código: el autor reporta 32,5 tok/s en q4tp y 57,1 tok/s en q2tp sobre RTX 3060 en tareas de código.
-- Generación de JSON estructurado: 81,4 tok/s en q2tp sobre RTX 3060.
-- Comprensión de imágenes (image-text-to-text): lectura de gráficos, facturas, fotografías y preguntas de conteo; admite varias imágenes por petición mediante `--image` repetible o partes `image_url` en la API.
-- Procesamiento de imágenes con presupuesto de tokens: 1 token por cada 28 × 28 píxeles, máximo 4 096 tokens por imagen, reducible con `--image-max-pixels` o `CMF_MUSE_IMAGE_MAX_PIXELS`.
-- Multilingüe en inglés, chino y ruso, incluyendo preguntas sobre imágenes en ruso.
-- Modo servidor compatible con la API `/v1/chat/completions` (formato OpenAI) con soporte de `image_url` como `data:` URL, enlace `http(s)://` o ruta local.
-- Decodificación especulativa con drafter DFlash-2 para acelerar la generación.
+- Generación de texto y razonamiento con nivel de esfuerzo configurable (`low`, `medium`, `high`, `xhigh`); el modelo razona siempre antes de responder.
+- Generación de código en lenguajes como Python, con ejemplos documentados de funciones de algoritmos.
+- Comprensión de imágenes: gráficos, facturas, fotografías, conteo y preguntas sobre múltiples imágenes simultáneas.
+- Conversaciones multiturno con imágenes (se documenta una prueba con una segunda vuelta).
+- Capacidad multilingüe en inglés, chino y ruso, incluidas preguntas sobre imágenes en ruso.
+- Salidas estructuradas tipo JSON (se mencionan pruebas con generación de JSON a 81,4 tok/s en una RTX 3060).
+- Integración en servidor compatible con la API `/v1/chat/completions` con partes `image_url` (data URL, enlace HTTP o ruta local).
+- Decodificación especulativa mediante el borrador DFlash-2 incluido.
+- Soporte de aceleración por CUDA y Vulkan/DX12.
 
 ## Casos de uso
 
-- Extracción de datos de facturas y documentos: el modelo lee facturas A4 con letra pequeña y responde preguntas verificables sobre número de factura, importe, moneda y líneas de pedido, como demuestra el ejemplo del autor con la factura 48213 (total 648,29 EUR, 14 cajas de conexión).
-- Generación de código en producción: con 32,5 tok/s en q4tp sobre una L4 de 24 GB y soporte de razonamiento configurable, puede integrarse en pipelines de asistencia a programadores o generación de funciones aisladas como `merge_intervals`.
-- Generación de JSON estructurado a alta velocidad: los 81,4 tok/s en q2tp sobre una RTX 3060 lo hacen adecuado para tareas de extracción y formateo de datos en entornos con GPU de consumo.
-- Análisis de gráficos y visualizaciones: responde preguntas como qué barra es la más alta y su valor, útil para informes automáticos o asistentes de business intelligence.
-- Atención al cliente multimodal: el servidor expone `/v1/chat/completions` con partes `image_url`, permitiendo conversaciones multi-turno con imágenes (el autor verifica un segundo turno en sus pruebas de visión).
-- Despliegue en hardware de consumo: con el fichero q2tp cabe en una tarjeta de 12 GB (RTX 3060) y mantiene 57,1 tok/s en código, lo que habilita prototipos y demos locales sin infraestructura de datacenter.
-- Procesamiento multilingüe de documentos en ruso y chino: el ejemplo de la factura incluye una pregunta en ruso respondida correctamente en un solo turno.
+- Atención al cliente automatizada: el modelo mantiene conversaciones multiturno y puede procesar imágenes adjuntas por parte del usuario (documentos, capturas), con niveles de razonamiento ajustables para equilibrar calidad y latencia.
+- Análisis de documentación financiera o administrativa: extracción de datos de facturas A4 con letra pequeña (número de factura, importes, cantidades) validada en las pruebas del autor.
+- Generación de código en producción: integración en pipelines de CI/CD o entornos de desarrollo para funciones, pruebas unitarias o transformaciones de datos, con soporte de salida JSON estructurada.
+- Agentes de automatización: el perfil «de agentes y coding» del modelo base y el razonamiento multi-paso lo hacen adecuado para asistentes que encadenan acciones con tool calling en lenguajes en/zh/ru.
+- Extracción de información de gráficos e informes visuales: interpretación de gráficos de barras y tablas mediante el codificador de visión, útil en informes empresariales.
+- Despliegue en hardware modesto: el tamaño de 2 bits cabe en tarjetas de 12 GB (RTX 3060) con velocidades de 57,1 tok/s en código y 81,4 tok/s en JSON, lo que permite prototipado local sin infraestructura de centro de datos.
+- Procesamiento de documentos en ruso o chino: el modelo admite estos idiomas tanto en texto como en preguntas sobre imágenes.
+- Inferencia de longitudes extensas: el autor recomienda su variante Turbo para textos que crecen mucho (39,3 tok/s tras 124 000 tokens en A100 frente a 31,4 tok/s de esta), por lo que este repositorio es más adecuado para contextos moderados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta métricas propias de velocidad y calidad de cuantización:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos publicados por el autor son mediciones internas de rendimiento y calidad de cuantización:
 
-| Metrica | q4tp | q2tp | Contexto |
-|---|---|---|---|
-| Velocidad de código con drafter | 32,5 tok/s | 37,3 tok/s | NVIDIA L4 (24 GB) |
-| Velocidad de código sin drafter | 14,4 tok/s | 17,1 tok/s | NVIDIA L4 (24 GB) |
-| Velocidad de código | no disponible | 57,1 tok/s | RTX 3060 (12 GB), cortiq 0.9.61, CUDA, `CMF_HYB_INT=1` |
-| Velocidad de JSON | no disponible | 81,4 tok/s | RTX 3060 (12 GB) |
-| Perplejidad vs. original | +1,2 % | +15,2 % | 30 720 tokens de cinco tipos de texto |
-| Preguntas de visión acertadas | 15/15 | 15/15 | 15 preguntas con respuesta verificable, CUDA y Vulkan |
-| Similitud coseno de filas de imagen | ≥0,9994 (CUDA), ≥0,9996 (Vulkan) | no disponible | 12 imágenes, comparado con `transformers` en f32; bf16 del release da 0,965–0,989 |
+| Prueba | Resultado |
+|---|---|
+| Velocidad, L4 24 GB, q4tp, CUDA | 32,5 tok/s (14,4 sin borrador) |
+| Velocidad, L4 24 GB, q2tp, CUDA | 37,3 tok/s (17,1 sin borrador) |
+| Perplejidad q4tp frente al original (30 720 tokens, 5 tipos de texto) | +1,2 % |
+| Perplejidad q2tp frente al original | +15,2 % |
+| Velocidad, RTX 3060 12 GB, q2tp, código (CUDA, `CMF_HYB_INT=1`) | 57,1 tok/s (JSON: 81,4 tok/s) |
+| Velocidad, A100, tras 124 000 tokens | 31,4 tok/s (variante Turbo: 39,3 tok/s) |
+| Preguntas visuales verificables (15 preguntas) | 15/15 en q4tp y q2tp, en CUDA y Vulkan |
+| Similitud coseno de filas de imagen frente a `transformers` en f32 (media, 12 imágenes) | ≥ 0,9994 en CUDA, ≥ 0,9996 en Vulkan |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero q4tp está pensado para tarjetas de 24 GB (probado en NVIDIA L4); el q2tp cabe en tarjetas de 12 GB (probado en RTX 3060). El repositorio completo ocupa 67,0 GB, pero solo se descargan los ficheros necesarios.
-- GPU recomendadas: NVIDIA L4 (24 GB) para q4tp con drafter; RTX 3060 (12 GB) para q2tp con `CMF_HYB_INT=1` y cortiq 0.9.61 o superior.
-- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB con el fichero q2tp.
-- Opciones de despliegue: `cortiq` (motor Rust) con backend CUDA (`cargo install --locked cortiq-cli --features cuda`) o Vulkan/DX12 (build sin CUDA). Incluye servidor HTTP compatible con `/v1/chat/completions`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 32,5 tok/s (q4tp) y 37,3 tok/s (q2tp) en código sobre L4 con drafter; 57,1 tok/s en código y 81,4 tok/s en JSON sobre RTX 3060 con q2tp. El drafter se carga solo si la GPU puede contener ambos ficheros.
-- El codificador de visión (`muse-glimmer-1.5-30b.vision.cmf`) es un fichero único compartido por todas las cuantizaciones y debe colocarse junto al modelo.
+- VRAM estimada: no disponible de forma explícita; el autor indica ejecución en L4 de 24 GB (q4tp) y RTX 3060 de 12 GB (q2tp).
+- GPU recomendadas: NVIDIA L4 24 GB; en el resto de la documentación se cita A100 para textos largos y RTX 3060 12 GB para 2 bits.
+- Compatibilidad con tarjetas de consumo: sí, RTX 3060 de 12 GB con q2tp y cortiq 0.9.61 o superior vía CUDA con `CMF_HYB_INT=1`. También hay soporte Vulkan/DX12 mediante compilación sin CUDA.
+- Opciones de despliegue: motor `cortiq` (CLI `cortiq-cli` con `--features cuda` o sin CUDA para Vulkan/DX12), servidor HTTP compatible con `/v1/chat/completions`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este formato CMF.
+- Versiones mínimas recomendadas: cortiq 0.9.55+, 0.9.56+ para imágenes y 0.9.61+ para el borrador en 12 GB.
+- Latencia y rendimiento: ver la tabla de benchmarks (32,5 a 81,4 tok/s según configuración).
+- El borrador DFlash-2 se carga solo si la tarjeta aloja ambos archivos; la imagen se limita a 4096 tokens (configurable con `--image-max-pixels` o `CMF_MUSE_IMAGE_MAX_PIXELS`).
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia interna, el propio autor compara ambas cuantizaciones frente al modelo original en perplejidad (+1,2 % para q4tp y +15,2 % para q2tp) y frente a la implementación en `transformers` en f32 para las filas de imagen (coseno ≥0,9994 en CUDA y ≥0,9996 en Vulkan, frente a 0,965–0,989 del bf16 original). No hay datos de comparación con otros modelos de ~30B de la competencia.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-cmf | 29,6B | No disponible | Apache 2.0 | Cuantizado CMF (q4tp/q2tp), cortiq, visión incluida |
+| Muse-Glimmer-1.5-30B-Turbo-cmf | No disponible | No disponible | Apache 2.0 | Variante del mismo proyecto con menor degradación en textos largos (39,3 frente a 31,4 tok/s tras 124k tokens en A100) |
+| Muse-Glimmer-1.5-30B (base, meta-models) | 29,6B | No disponible | No disponible | Modelo original bf16 en el que se basa |
+| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | No hay alternativas detalladas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantización q2tp incrementa la perplejidad un 15,2 % respecto al original, lo que puede degradar tareas sensibles a la precisión; el q4tp solo sube un 1,2 %.
-- El modelo siempre razona antes de responder, lo que añade latencia y consumo de tokens incluso en peticiones simples; el nivel `xhigh` es el valor por defecto.
-- Idiomas soportados limitados a inglés, chino y ruso; no se declara soporte para castellano.
-- La longitud de contexto no está documentada en la información disponible.
-- El despliegue depende del motor `cortiq` (Rust), con versiones mínimas específicas: 0.9.55 para el modelo, 0.9.56 para imágenes y 0.9.61 para el drafter en tarjetas de 12 GB con CUDA.
-- La decodificación especulativa con drafter solo se activa si la GPU puede alojar ambos ficheros; en GPUs justas de VRAM puede no aprovecharse.
-- Las imágenes se truncan a 4 096 tokens (1 token por 28 × 28 píxeles); imágenes grandes se reducen, lo que puede perder detalle en documentos densos.
-- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks de visión del autor son 15 preguntas propias, no un conjunto estándar.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta por si difieren.
-- El repositorio tiene 191 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- Sesgos conocidos: no se documentan sesgos específicos; al ser un modelo de Meta con entrenamiento en tres idiomas, no hay evaluación de sesgos publicada en esta ficha.
+- Alucinación: el modelo razona antes de responder y dispone de nivel de esfuerzo configurable, pero no hay datos de tasas de alucinación; la cuantización de 2 bits incrementa la perplejidad un 15,2 %, lo que puede degradar la fiabilidad en tareas exigentes.
+- Idiomas: solo se declaran inglés, chino y ruso; no hay soporte documentado de español, por lo que el rendimiento en castellano no está garantizado.
+- Contexto: la longitud de contexto del modelo no está publicada en la información disponible; el autor recomienda la variante Turbo para textos muy largos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta (la información disponible no incluye sanciones o restricciones adicionales).
+- Dependencia del ecosistema: los archivos CMF requieren el motor cortiq; no hay conversión documentada a GGUF u otros formatos que permitan usar herramientas estándar como llama.cpp o vLLM.
+- Visión: las imágenes se recortan a un máximo de 4096 tokens; las imágenes de resolución elevada se reescalan, lo que puede afectar a texto muy pequeño.
+- El repositorio pesa 67 GB, por lo que la descarga y el almacenamiento local son considerables pese a la reducción de precisión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/infosave/Muse-Glimmer-1.5-30B-cmf
+- Hugging Face: https://huggingface.co/infosave/Muse-Glimmer-1.5-30B-cmf
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Motor CMF (GitHub): https://github.com/infosave2007/cmf
-- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Variante Turbo: https://huggingface.co/infosave/Muse-Glimmer-1.5-30B-Turbo-cmf
+- Repositorio CMF: https://github.com/infosave2007/cmf
 - Perfil del autor: https://huggingface.co/infosave
-- Imagen de ejemplo (factura): https://huggingface.co/infosave/Muse-Glimmer-1.5-30B-cmf/resolve/main/assets/example_invoice.png
+- Crate del motor cortiq: https://crates.io/crates/cortiq-core
+- Ejemplo de factura usado en las pruebas: https://huggingface.co/infosave/Muse-Glimmer-1.5-30B-cmf/resolve/main/assets/example_invoice.png

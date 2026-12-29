@@ -2,115 +2,110 @@
 
 ## Resumen
 
-IteraCoder-4B-v4-GGUF es la distribucion cuantizada en formato GGUF del modelo IteraCompute/IteraCoder-4B-v4, un modelo de 4 326 350 848 parametros (aproximadamente 4,3 B) orientado a generacion de codigo, tool calling y agentes de programacion, desarrollado por IteraCompute a partir del modelo base Qwen/Qwen3.5-4B.
+IteraCoder-4B-v4-GGUF es la distribucion en formato GGUF del modelo IteraCoder-4B-v4 de IteraCompute, un modelo de 4.326.350.848 parametros derivado de Qwen/Qwen3.5-4B y especializado en generacion de codigo y uso de herramientas (tool use). La release GGUF incluye tres cuantizaciones (Q4_K_M, Q6_K y Q8_0) pensadas para inferencia local en una unica GPU de 4 GB o menos, con soporte directo para Ollama, llama.cpp y LM Studio.
 
-El modelo se ha entrenado mediante destilacion de un modelo profesor y un pipeline de tres etapas que combina rsLoRA+ SFT, un ajuste ORPO ligero y RLVR con KL sobre 96 tareas de programacion. La model card declara un 63,89 % de Pass@1, un 100,00 % de Tool-Use y una mejora de velocidad de 1,22x, con el objetivo de ejecutarse en una unica GPU de 4 GB (RTX 3050 o equipos portatiles).
+El modelo se presenta como un "coding agent" destilado de un modelo profesor y entrenado en tres fases (SFT, ORPO ligero y RLVR con KL sobre 96 tareas). El autor declara un 63,89 % de Pass@1 y un 100,00 % de exito en tool use, con una mejora de velocidad de 1,22x atribuida a una reduccion de las etiquetas think.
 
-La relevancia de esta release reside en que ofrece pesos cuantizados listos para Ollama, LM Studio y llama.cpp en tres niveles (Q4_K_M, Q6_K y Q8_0), con licencia Apache 2.0 y soporte declarado de ingles y chino, lo que facilita su despliegue local en entornos con recursos muy limitados.
+Es relevante ahora porque cubre el nicho de agentes de codigo locales de bajo coste: un modelo de 4B con soporte de function calling, licencia Apache 2.0 y pesos listos para arrancar con `ollama run`, lo que permite integrarlo en flujos de desarrollo sin depender de APIs externas. La model card tambien menciona compatibilidad con endpoints tipo OpenAI y una arquitectura base "adaptive" heredada de la familia IteraCoder.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivada de Qwen/Qwen3.5-4B; arquitectura exacta no detallada en la model card |
-| Parametros totales | 4 326 350 848 (aproximadamente 4,3 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B (detalle de capas y atencion no disponible) |
+| Parametros totales | 4.326.350.848 (~4,33B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q4_K_M (2685,4 MiB), Q6_K (3398,0 MiB), Q8_0 (4397,0 MiB) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo: 11,0 GB; Q4_K_M 2685,4 MiB, Q6_K 3398,0 MiB, Q8_0 4397,0 MiB) |
+| Formato de pesos | GGUF (el modelo base IteraCompute/IteraCoder-4B-v4 no indica formato en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only heredada de Qwen/Qwen3.5-4B, aunque la model card no detalla el numero de capas, cabezas de atencion, mecanismo de atencion ni parametros de contexto. El peso total de 4 326 350 848 parametros corresponde al checkpoint IteraCompute/IteraCoder-4B-v4 antes de la cuantizacion.
+IteraCoder-4B-v4-GGUF es una cuantizacion del modelo IteraCompute/IteraCoder-4B-v4, construido sobre Qwen/Qwen3.5-4B. La model card no detalla la configuracion interna de la arquitectura (numero de capas, dimensiones, tipo de atencion ni ventana de contexto); unicamente indica que es un modelo denso de ~4,33B parametros y que la familia IteraCoder se denomina "Adaptive". El pipeline de entrenamiento documentado combina tres etapas: destilacion desde un modelo profesor, SFT, un ajuste ORPO ligero y una fase de RLVR (refuerzo con verificacion) con regularizacion KL sobre 96 tareas orientadas a agentes de codigo. La model card enlaza el repositorio `iteracoder-4b-adaptive` y un "3-stage SFT + ORPO + KL-RLVR pipeline" como referencia abierta del proceso.
 
-El entrenamiento consta de tres etapas segun la model card: destilacion desde un modelo profesor, SFT con rsLoRA+, un paso de alineacion ORPO ligero y un refuerzo RLVR con penalizacion KL sobre 96 tareas. Esta release GGUF es una conversion cuantizada del checkpoint original y se distribuye con el tag `base_model:quantized`, sin reentrenamiento adicional. La model card menciona tambien la reduction del uso de etiquetas think en variantes relacionadas, aunque no se aporta una cifra concreta para esta version v4.
+El dato de entrenamiento mas citado es la reduccion de las etiquetas think del razonamiento: la familia IteraCoder reporta porcentajes de reduccion como -61,4 % en el 27B, -36,5 % en el 9B y -55,6 % en el 2B; para el 4B la model card solo afirma "1,22x faster" sin cifra exacta de reduccion de etiquetas. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni el volumen de datos de RLVR. La cuantizacion GGUF se ha realizado con llama.cpp y esta orientada a consumo en GPU de 4 GB.
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles y chino.
-- Resolucion de tareas de programacion con evaluacion tipo Pass@1 (63,89 % declarado).
-- Tool calling / function calling con una tasa declarada de 100,00 % de exito en la evaluacion del autor.
-- Modo conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Soporte de agentes mediante tool use y razonamiento de varios pasos, segun los tags `tool-use` y `coding`.
-- Ejecucion local en Ollama y llama.cpp mediante los perfiles GGUF suministrados.
-- Compatible con endpoints tipo OpenAI (tag `endpoints_compatible`).
-- Capacidades de vision o audio: no disponible (no se declaran).
-- Capacidades multilingues adicionales fuera de en y zh: no disponible.
+- Generacion de codigo y respuesta a prompts de programacion en contexto conversacional.
+- Tool calling / function calling, con un 100,00 % declarado en tareas de invocacion de herramientas.
+- Comportamiento de agente de codigo de varios pasos, entrenado especificamente con KL-RLVR sobre 96 tareas.
+- Modo de razonamiento con etiquetas think, con una sobrecarga reducida respecto a la version base (1,22x de aceleracion declarada frente a la variante original).
+- Multilingue limitado al ingles y al chino; no se declarado soporte de espanol.
+- Compatibilidad con endpoints tipo OpenAI (tag `endpoints_compatible`).
+- Sin capacidades declaradas de vision, audio ni embeddings.
+- Uso en streaming conversacional a traves de `llama-cli -cnv` y de Ollama.
 
 ## Casos de uso
 
-- **Autocompletado y generacion de codigo en IDE local**: el modelo puede integrarse en extensiones o en un servidor local compatible con la API de OpenAI, con el perfil Q4_K_M de 2,62 GiB para equipos de 4 GB de VRAM.
-- **Agentes de desarrollo con tool calling**: gracias a la tasa de tool use declarada, puede orquestar llamadas a funciones en flujos de varios pasos, por ejemplo, para consultar repositorios, ejecutar pruebas o editar archivos desde un agente local.
-- **Asistente de programacion en escritorio con Ollama**: la instalacion con `ollama run hf.co/IteraCompute/IteraCoder-4B-v4-GGUF:Q4_K_M` permite disponer de un asistente conversacional de codigo sin salida a la nube.
-- **Integracion en pipelines de CI/CD**: puede emplearse para generar parches, resumir errores de compilacion o redactar mensajes de commit en un runner con GPU modesta o en un contenedor con llama.cpp.
-- **Generacion de tests unitarios y refactorizacion**: admite instrucciones conversacionales y puede convertir funciones en pruebas o refactorizar fragmentos en ingles y chino, util para equipos que trabajan con documentacion en ambos idiomas.
-- **Prototipado de herramientas para entornos con GPU de 4 GB**: su tamano cuantizado y su objetivo declarado de ejecutarse en RTX 3050 o laptop lo hacen adecuado para laboratorios o puestos de trabajo sin aceleradores de gama alta.
-- **Traduccion y asistencia bilingue tecnica**: con soporte de en y zh, puede asistir en la documentacion y comentarios de codigo en proyectos bilingues.
+- Autocompletado y asistencia de codigo en IDE local: el modelo puede cargarse en una GPU de 4 GB con Q4_K_M (2,62 GiB) y servir sugerencias y refactorizaciones sin enviar codigo a la nube, adecuado para entornos con requisitos de confidencialidad.
+- Agente de parcheo de repositorios: con soporte de tool calling al 100 % declarado, se puede conectar a herramientas de lectura de ficheros, ejecucion de tests y creacion de PRs en un bucle multi-paso gestionado por un orquestador.
+- Integracion en pipelines de CI/CD: el modelo puede invocarse en un paso de revision para generar o reparar tests unitarios, invocar linters mediante function calling y devolver un parche estructurado; su tamano permite desplegarlo en runners con GPU modestas.
+- Chat interno de soporte a desarrolladores: la variante conversacional de llama.cpp y Ollama permite mantener sesiones sobre APIs internas del proyecto usando tool calling para consultar documentacion o logs.
+- Automatizacion de tareas de shell controladas: combinado con un sandbox de ejecucion y esquemas de funciones restringidos, el modelo puede planificar y lanzar comandos acotados, aprovechando su entrenamiento especifico en tool use.
+- Evaluacion y prototipado de agentes de investigacion: los investigadores pueden comparar agentes pequenos contra modelos mayores en un entorno completamente reproducible (greedy, sin llamadas a API), dado que la model card referencia harnesses publicos EvalPlus, BFCL y LiveCodeBench.
+- Despliegue en portatiles y edge: la cuantizacion Q6_K (3,32 GiB) y Q8_0 (4,29 GiB) permiten ejecutar el modelo en equipos con 8 GB de RAM/VRAM sin depender de un servidor.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | IteraCoder-4B-v4-GGUF |
-|---|---|
-| Pass@1 (agregado declarado) | 63,89 % |
-| Tool-Use | 100,00 % |
-| Mejora de velocidad declarada | 1,22x |
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
+La model card indica la existencia de benchmarks deterministas de terceros (modo greedy, presupuesto estandar de 4096 tokens), pero los valores completos no aparecen en la informacion proporcionada. Los unicos datos numericos explicitos son:
 
-No se han publicado resultados desglosados por benchmark (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. Las cifras anteriores proceden de la model card y corresponden al checkpoint base antes de la cuantizacion; su traslado exacto a Q4_K_M, Q6_K y Q8_0 no se documenta.
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| Pass@1 | 63,89 % | Declarado por el autor en la portada de la model card |
+| Tool-Use | 100,00 % | Declarado por el autor en la portada de la model card |
+| Velocidad | 1,22x mas rapido | Relativo a la variante base, atribuido a la reduccion de etiquetas think |
+
+No se publican en la informacion disponible valores de MMLU, HumanEval, GSM8K ni de los harnesses EvalPlus, BFCL o LiveCodeBench con los que el autor dice evaluar; no se enumeran resultados comparativos con modelos similares.
 
 ## Requisitos de hardware
 
-- **VRAM para inferencia**: Q4_K_M ocupa 2685,4 MiB (2,62 GiB); Q6_K ocupa 3398,0 MiB (3,32 GiB); Q8_0 ocupa 4397,0 MiB (4,29 GiB). A estas cifras debe sumarse la memoria de la KV cache y del runtime, cuyo valor no se especifica.
-- **GPU objetivo**: la model card apunta a una GPU de 4 GB (RTX 3050 o portatil). Q4_K_M deberia caber en 4 GB con margen ajustado; Q6_K y Q8_0 requieren entorno a 4 a 6 GB.
-- **GPU de gamas superiores**: no se documentan pruebas en RTX 4090, A100 ni H100; el modelo esta disenado para hardware de consumo.
-- **Mac y CPU**: no se especifican requisitos para Apple Silicon; la model card de la familia menciona 8 GB en variantes hermanas, pero no para esta ficha.
-- **Opciones de despliegue**: Ollama (`ollama run hf.co/IteraCompute/IteraCoder-4B-v4-GGUF:Q4_K_M`), llama.cpp/llama-cli (`llama-cli -hf IteraCompute/IteraCoder-4B-v4-GGUF:Q4_K_M -cnv`), LM Studio (etiqueta explicita) y librerias GGUF con soporte de endpoints compatibles con OpenAI.
-- **Latencia y throughput**: la model card afirma una mejora de 1,22x respecto a la linea base del autor, pero no se publican cifras absolutas de tokens por segundo ni latencia por peticion.
+- VRAM estimada para inferencia: ~2,6 GiB con Q4_K_M, ~3,3 GiB con Q6_K y ~4,3 GiB con Q8_0 (solo pesos; anadir overhead de contexto KV).
+- GPU objetivo declarada: 1 GPU de 4 GB (RTX 3050 o portatil similar).
+- Cabe en GPU de consumo: si; cualquier GPU con 4-6 GB de VRAM (RTX 3050, 3060, 4060, GTX 1660) o Apple Silicon con 8 GB unificados.
+- No apto para despliegue en A100/H100 en terminos economicos, aunque puede ejecutarse en ellos sin aprovechar la capacidad.
+- Opciones de despliegue: Ollama (`ollama run hf.co/IteraCompute/IteraCoder-4B-v4-GGUF:Q4_K_M`), llama.cpp (`llama-cli -hf ... -cnv`) y LM Studio; la libreria es GGUF y no se documenta soporte de vLLM o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; la unica cifra proporcionada es la mejora relativa de 1,22x frente a la variante base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
 |---|---|---|---|---|---|
-| IteraCoder-4B-v4-GGUF | 4,33 B | no disponible | 63,89 % Pass@1, 100 % Tool-Use | Apache 2.0 | HF (GGUF) |
-| IteraCoder-4B-v2 | no disponible | no disponible | 69,4 % Pass@1, 2,58x mas rapido | no disponible | HF, 2,62 GiB GGUF |
-| IteraCoder-9B-v2 | no disponible (familia 9 B) | no disponible | 91,7 % Pass@1, 91,7 % SWE, 83,3 % Math | no disponible | HF, 5,43 GiB GGUF |
-| IteraCoder-2B-v2 | no disponible (familia 2 B) | no disponible | 47,2 % Pass@1 | no disponible | HF, 1,23 GiB GGUF |
-| Qwen/Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | HF (modelo base) |
+| IteraCoder-4B-v4-GGUF | ~4,33B | No disponible | Apache 2.0 | GGUF | 63,89 % Pass@1, 100 % Tool-Use (autodeclarado) |
+| IteraCoder-2B-v3-GGUF | ~2B (detalle no disponible) | No disponible | No indicada en la informacion disponible | GGUF (1,23 GiB Q4_K_M) | 86,1 % closure, 1,33x faster |
+| IteraCoder-9B-v3-GGUF | ~9B (detalle no disponible) | No disponible | No indicada en la informacion disponible | GGUF (5,43 GiB Q4_K_M) | 100 % tool-use tight-budget, 1,26x faster |
+| IteraCoder-27B-v4-GGUF | ~27B (detalle no disponible) | No disponible | No indicada en la informacion disponible | GGUF (15,84 GiB Q4_K_M) | -61,4 % think, 1,95x faster |
 
-Las cifras de la fila IteraCoder-4B-v4-GGUF corresponden al autor del modelo. Los resultados de Pass@1 no son estrictamente comparables entre releases porque la model card indica conjuntos de tareas distintas (96 tareas RLVR en v4 frente a 48 en el 9B). No se dispone de comparativas frente a modelos de terceros como Qwen2.5-Coder-3B, Llama-3.2-3B-Instruct o Gemma-2-2B en la informacion proporcionada.
+La comparativa con modelos de terceros (otras familias Qwen o coders de 4B) no esta disponible en la informacion proporcionada. La tabla se limita a los hermanos de la misma familia, cuyas cifras no son directamente comparables porque cada release reporta metricas distintas (closure, tool-use, reduccion de etiquetas).
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks (63,89 % Pass@1, 100 % Tool-Use) son autoresportados por IteraCompute; no se aportan scripts de evaluacion ni conjuntos de test publicos.
-- La model card no detalla la longitud de contexto, la arquitectura interna ni los datos de entrenamiento, por lo que no es posible evaluar el riesgo de perdida de calidad en contextos largos.
-- El soporte linguistico declarado se limita a ingles y chino; el rendimiento en castellano no esta documentado.
-- La cuantizacion Q4_K_M introduce degradacion respecto al modelo en precision completa; el impacto no se cuantifica en la model card.
-- Riesgo de alucinacion de codigo y de APIs no verificado; conviene validar todo resultado antes de llevarlo a produccion.
-- Sesgos: no disponibles; la model card no aporta analisis de sesgo ni evaluaciones de seguridad.
-- Licencia Apache 2.0 permite uso comercial con las obligaciones habituales (aviso de licencia y de cambios). La procedencia del modelo base se cita como Qwen/Qwen3.5-4B, cuyos terminos y datos de entrenamiento deben revisarse por separado, ya que no se documentan en esta ficha.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que no permite inferir un uso en produccion ni la tasa de fallos observada.
-- No se declara soporte de vision, audio ni de capacidades multimodales; no asumirlas.
-- La model card incluye gran cantidad de material promocional del ecosistema del autor (API, IteraBot, otras releases); los datos citados de otras versiones no deben tomarse como verificado en esta release.
+- Sesgos conocidos: no se documentan en la model card; el entrenamiento en codigo heredado de Qwen/Qwen3.5-4B puede reproducir los sesgos de idioma (en/zh) y de distribucion de codigo de la base.
+- Riesgo de alucinacion: como modelo de 4B destilado, el riesgo de inventar APIs, rutas de importacion o argumentos de funciones es relevante; se recomienda validacion con ejecucion de tests antes de aplicar parches.
+- Limites de contexto: no se publica la longitud de contexto soportada, por lo que no se puede garantizar el comportamiento mas alla de prompts cortos.
+- Cobertura de idiomas: solo en y zh; no hay soporte declarado de espanol, por lo que las respuestas en castellano pueden degradarse.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero no se aclara si el modelo base Qwen/Qwen3.5-4B impone condiciones adicionales; conviene revisar la licencia del modelo base antes de un despliegue comercial.
+- Cifras no verificables: las metricas (Pass@1 63,89 %, Tool-Use 100 %, 1,22x) son autodeclaradas por el autor y no se publica la configuracion completa de evaluacion en la informacion disponible.
+- Cuantizacion: las cuantizaciones Q4_K_M reducen precision; para tareas de tool calling con esquemas estrictos se recomienda Q6_K o Q8_0.
+- Uso de etiquetas think: la model card reduce la verbosidad del razonamiento; si se necesita razonamiento extendido, el modelo puede producir respuestas menos detalladas que la variante base.
+- Integracion: no se documenta soporte de vLLM/TGI; para cargas de servidor de alto throughput habria que verificar la madurez de GGUF en esos motores.
 
 ## Enlaces
 
-- [Hugging Face: IteraCompute/IteraCoder-4B-v4-GGUF](https://huggingface.co/IteraCompute/IteraCoder-4B-v4-GGUF)
-- [Modelo base: IteraCompute/IteraCoder-4B-v4](https://huggingface.co/IteraCompute/IteraCoder-4B-v4)
-- [Modelo base de Qwen: Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
-- [Coleccion IteraCoder Adaptive Family](https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb)
-- [Coleccion de cuantizaciones NVFP4 y MXFP4](https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775)
-- [Organizacion IteraCompute en Hugging Face](https://huggingface.co/IteraCompute)
-- [Repositorio IteraCoder-4B-adaptive](https://github.com/IteraCompute/iteracoder-4b-adaptive)
-- [Repositorio qwen4-35b-a3b-quant](https://github.com/IteraCompute/qwen4-35b-a3b-quant)
-- [Repositorio agent-skills-mcp](https://github.com/IteraCompute/agent-skills-mcp)
-- [IteraBot Releases](https://github.com/IteraCompute/IteraBot-Releases)
-- [IteraCompute: catalogo de modelos](https://iteracompute.com/models/)
-- [IteraCompute: documentacion de API](https://iteracompute.com/docs.html)
-- [IteraCompute: pricing](https://iteracompute.com/pricing/)
-- [IteraCompute: Auto Routing](https://iteracompute.com/auto/)
-- [IteraBot](https://iteracompute.com/harness/)
-- [IteraBot en Microsoft Store](https://apps.microsoft.com/detail/9MT45W3LQC6N)
+- Hugging Face (este modelo): https://huggingface.co/IteraCompute/IteraCoder-4B-v4-GGUF
+- Modelo base: https://huggingface.co/IteraCompute/IteraCoder-4B-v4
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-4B
+- Plataforma IteraCompute: https://iteracompute.com/
+- Catalogo de modelos: https://iteracompute.com/models/
+- API y documentacion: https://iteracompute.com/docs.html
+- Auto routing: https://iteracompute.com/auto/
+- Precios: https://iteracompute.com/pricing/
+- IteraBot (asistente de escritorio): https://iteracompute.com/harness/
+- Repo analogo IteraCoder-4B-adaptive: https://github.com/IteraCompute/iteracoder-4b-adaptive
+- Toolkit de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Skills MCP: https://github.com/IteraCompute/agent-skills-mcp
+- Coleccion familia IteraCoder: https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb
+- Coleccion cuantizaciones NVFP4/MXFP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Organizacion IteraCompute: https://huggingface.co/IteraCompute

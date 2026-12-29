@@ -2,98 +2,127 @@
 
 ## Resumen
 
-Loyal Puli 30B GGUF es una conversión cuantizada en formato GGUF del modelo Loyal Puli 30B de LoyalAI, orientada a su ejecución en CPU con llama.cpp. La conversión, realizada por el usuario paulccg en el proyecto "Which GGUF?", restaura la base de entrada de cada proyección empaquetada del modelo base y recuantiza los pesos a una mezcla Q4_K_M, de modo que el modelo de texto de 52 capas pueda ejecutarse en una build sin modificar de llama.cpp.
+Loyal-Puli-30B-GGUF es una conversión independiente a cuantización GGUF del modelo Loyal Puli 30B, publicado por el usuario paulccg (proyecto "Which GGUF?") a partir del checkpoint original de LoyalAI. El objetivo de esta release es doble: ofrecer un archivo Q4_K_M de 19,25 GB consumible directamente por llama.cpp en un equipo estándar y hacer ejecutable un modelo de 27.854.794.240 parámetros sin depender de una GPU de datacenter.
 
-El modelo base, `LoyalAI/Loyal-Puli-30B`, fue construido por Loyal (loyal.ai) a partir de Muse Glimmer 30B, y cuenta con 27 854 794 240 parámetros según los metadatos del Hub. Esta conversión ocupa 19,25 GB y está pensada para máquinas con 24 GiB de RAM, donde se midieron 18,16 GiB de memoria pico en ocho prompts cortos en CPU con contexto de 2K. Existe una versión posterior del modelo base, Loyal Puli 1.5 30B, construida sobre Muse Glimmer 1.5 30B, que no es la que cubre esta ficha.
+El modelo subyacente, Loyal Puli 30B, fue construido por Loyal (loyal.ai) sobre Muse Glimmer 30B y es un transformer de 52 capas orientado a generación de texto conversacional con modo de razonamiento controlable (el parámetro `reasoning_strength` acepta valores como `low`). La conversión requirió restaurar la base de entrada de cada proyección empaquetada antes de recuantizar a Q4_K_M mixto, de modo que el modelo corre en una build sin modificar de llama.cpp (b13638 en las pruebas del autor).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~27,9 mil millones de parámetros en hardware sin GPU, usando pesos cuantizados y la infraestructura estándar de llama.cpp, con un servidor local compatible con la API de Chat Completions documentado por el autor de la conversión.
+La relevancia práctica está en el consumo de memoria: con prompts cortos y contexto de 2K, el proceso pico medido es de 18,16 GiB en CPU, lo que sitúa el despliegue en máquinas de 24 GiB de RAM. Existen alternativas más ligeras del mismo autor para equipos de 16 GiB (un layout AVX2 de 8,51 GB y el checkpoint original empaquetado de 7 GB ejecutado con un runner propio), detalladas en la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de texto de 52 capas (modelo base derivado de Muse Glimmer 30B) |
-| Parametros totales | 27.854.794.240 (27,85 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en metadatos; los planes de memoria de la conversión cubren de 2K a 128K, con pruebas reales a 2K |
-| Tipos de cuantizacion | Q4_K_M (mezcla) |
-| Idiomas soportados | no disponible |
-| Licencia | no-anthropic-license-v1.0 (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF (un único archivo `Loyal-Puli-30B-Q4_K_M.gguf` de 19,25 GB) |
+| Arquitectura | Transformer, 52 capas (declarado en la model card del autor de la conversión) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2.048 tokens en las pruebas publicadas (el archivo admite pruebas a 32K según el propio autor) |
+| Tipos de cuantizacion | Q4_K_M mixto; cache KV en F16 o Q4_0 según configuración |
+| Idiomas soportados | No disponible |
+| Licencia | no-anthropic-license-v1.0 (licencia "other", archivo LICENSE-NAL.txt) |
+| Formato de pesos | GGUF (library_name: gguf), compatible con llama.cpp |
+| Modelo base | LoyalAI/Loyal-Puli-30B |
+| Tamano del repositorio | 19,2 GB |
+| Version de llama.cpp probada | b13638 |
+| Entorno de prueba declarado | Linux x86-64, 4 hilos de CPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de texto de 52 capas, según la model card de la conversión, construido sobre Muse Glimmer 30B. Los pesos empaquetados del checkpoint original conservan la base de entrada de sus proyecciones; la conversión de paulccg restaura esa base y recuantiza a una mezcla Q4_K_M para que llama.cpp pueda ejecutar el grafo sin repacking (`--no-repack`). No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
+La model card de esta conversión indica que el modelo es un transformer de 52 capas ("52-layer text model") y que las proyecciones están empaquetadas (packed projections). El proceso de conversión consistió en restaurar la base de entrada de cada proyección empaquetada y recuantizar los pesos a un esquema Q4_K_M mixto, de modo que un binario estándar de llama.cpp, sin parches, pueda ejecutarlo. No se indica en la información disponible si las proyecciones empaquetadas corresponden a un esquema MoE; los metadatos del Hub solo confirman el total de 27.854.794.240 parámetros.
 
-La model card menciona un parámetro de plantilla de chat (`reasoning_strength`, con valor "low" en los ejemplos) y un modo de respuesta directa en el que el asistente se coloca explícitamente en modo respuesta. No se especifican innovaciones técnicas adicionales del modelo base en la información disponible. Tampoco se documentan la arquitectura de atención ni detalles de la ventana de contexto más allá de los planes de memoria que cubren de 2K a 128K.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF, DPO o instrucción supervisada en el modelo base. La model card sí menciona un control de razonamiento expuesto a través de los kwargs de plantilla de chat (`reasoning_strength`, con valor `low` en los ejemplos), lo que sugiere entrenamiento con modo de razonamiento configurable, pero no detalla cómo se implementó. Loyal explica en su propio README la diferencia entre Puli 1.0 (Muse Glimmer 30B) y Puli 1.5 (Muse Glimmer 1.5 30B); esta release corresponde a Puli 1.0.
 
 ## Capacidades
 
-- Generación de texto conversacional de un solo turno con plantilla de chat integrada, verificada en llama-cli con razonamiento de baja intensidad.
-- Modo de respuesta directa: la conversación puede configurarse para que el asistente responda sin razonamiento extendido; en las pruebas, los ocho prompts alcanzaron el token de fin en 16 tokens.
-- Razonamiento configurable mediante `reasoning_strength` en las kwargs de la plantilla de chat.
-- Servicio local con API de Chat Completions mediante `llama-server`, con respuestas directas, respuestas en streaming y preguntas de seguimiento con historial.
-- Ejecución en CPU sin GPU mediante llama.cpp, con soporte de hilos y ajuste de memoria (`-c`, `-fa`, `-t`, `-tb`, `-b`, `-ub`).
-- Capacidad de seguir instrucciones sencillas, aunque con fallos documentados: en las pruebas, las tres variantes (GGUF y los dos layouts de CPU) acertaron siete objetivos e incumplieron la instrucción de copiar código.
-- Capacidades multilingües: no disponible.
-- Tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
+- Generación de texto conversacional multi-turno, con plantilla de chat incrustada en el GGUF.
+- Modo de razonamiento controlable mediante `reasoning_strength` en los kwargs de la plantilla (los ejemplos usan `low`).
+- Respuestas en streaming y sin streaming a través de una API local de Chat Completions basada en llama-server (verificadas en la versión 0.1.0 del servidor con tres comprobaciones: respuesta directa, respuesta en streaming y pregunta de seguimiento con historial).
+- Ejecución completamente en CPU (probada en Linux x86-64 con cuatro hilos).
+- Posibilidad de dividir el modelo entre GPU y RAM ajustando el número de capas descargadas a GPU (`-ngl`).
+- Capacidades de código, matemáticas, tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
+- Multilingüismo: no disponible (no se declaran idiomas en los metadatos ni en la model card).
 
 ## Casos de uso
 
-- Inferencia local en CPU sin GPU: el modelo puede ejecutarse en un equipo Linux x86-64 con AVX2 y FMA usando llama.cpp b13638, cuatro hilos y un contexto de 2K, con un pico medido de 18,16 GiB de memoria en proceso. Es adecuado para estaciones de trabajo con 24 GiB de RAM que no dispongan de GPU.
-- Servicio de API local de chat: mediante `llama-server` se expone una API compatible con Chat Completions en localhost, lo que permite integrar el modelo en aplicaciones Python que envían peticiones con historial de conversación.
-- Prototipado de asistentes conversacionales: la plantilla de chat integrada y el ajuste de `reasoning_strength` permiten probar respuestas directas o con razonamiento extendido en un flujo de chat de un solo turno.
-- Evaluación de cuantización y de layouts de memoria: el repositorio documenta planes de memoria de 2K a 128K con cachés F16, Q8_0 y Q4_0 y comparativas con los layouts de CPU alternativos, lo que lo hace útil para quienes necesitan elegir entre distintas opciones de despliegue en memoria.
-- Entornos con espacio en disco limitado: el archivo GGUF de 19,25 GB y los layouts alternativos de 8,51 GB o 7,00 GB permiten seleccionar el compromiso entre huella de memoria y formato de ejecución (por ejemplo, pesos mapeados en memoria para máquinas de 16 GiB).
-- Despliegue en pipelines de texto sin aceleración por hardware: para tareas de generación de texto sensible a coste donde no se requiere baja latencia y se acepta el rendimiento de la ejecución en CPU descrito (una comprobación de chat simple tardó unos 100 segundos incluyendo el arranque).
+- Asistente conversacional local en estación de trabajo: con 18,16 GiB de proceso pico medido y un contexto de 2K, el modelo puede atender sesiones de chat de un solo turno o de seguimiento mediante llama-server y una API compatible con Chat Completions, sin salida a red si se usa `--offline`.
+- Despliegue en servidores sin GPU: el autor reporta funcionamiento completo en CPU (Linux x86-64, 4 hilos) con llama.cpp b13638, lo que permite montar el modelo en máquinas de 24 GiB de RAM o en nodos con GPU escasa.
+- Reparto híbrido GPU/CPU en equipos con VRAM limitada: con `-ngl 36` y caché F16 a 32K, el autor midió 11 GiB de VRAM utilizable y 13 GiB de RAM utilizable en una prueba con Vulkan; útil para portátiles o estaciones con 12-16 GB de VRAM.
+- Integración en aplicaciones Python mediante API local: el proyecto publica un servidor y cliente Linux sobre llama-server con contexto de 2K y verificación de respuestas directas, streaming e historial, adecuado para prototipos que necesitan un endpoint local sin servicios gestionados.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye mediciones (`inference.json`) y una página de comparación de layouts (Q4_K_M, contexto, RAM disponible, reserva de memoria y tipo de caché KV), lo que permite decidir el archivo a descargar antes de consumir disco.
+- Investigación sobre modelos con razonamiento configurable en CPU: la combinación de `reasoning_strength` y ejecución local facilita experimentar con modos de razonamiento en entornos con recursos restringidos.
+- Auditoría de requisitos de memoria: las mediciones publicadas (7,90 GiB con los archivos originales, 7,73 GiB con pesos mapeados en memoria, 18,16 GiB en llama.cpp) permiten dimensionar máquinas y decidir entre este GGUF y el layout AVX2 de 8,51 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son pruebas cualitativas del autor de la conversión: una suma simple respondida correctamente en unos 100 segundos incluyendo el arranque en CPU, y ocho prompts cortos en los que todas las variantes acertaron siete objetivos y fallaron uno (copiar código). El autor indica expresamente que ocho prompts no permiten establecer calidad general ni equivalencia.
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni tablas comparativas de evaluación en la model card ni en los metadatos).
+
+Sí se incluyen mediciones de inferencia, que se recogen a continuación porque son datos verificables del autor:
+
+| Medicion | Valor |
+|---|---|
+| Memoria pico de proceso en llama.cpp (8 prompts cortos, contexto 2K, CPU) | 18,16 GiB |
+| Memoria pico con archivos originales (mismo conjunto de pruebas) | 7,90 GiB |
+| Memoria pico con pesos mapeados en memoria | 7,73 GiB |
+| Estimacion para 16 GiB de RAM con caché Q4 a 2K | 18,06 GiB (insuficiente) |
+| Prueba de chat de un turno (suma simple, razonamiento bajo) | ~100 s incluyendo arranque, en la CPU de pruebas |
+| Reparto GPU/RAM con `-ngl 36`, contexto 32K, caché F16 | 11 GiB de VRAM utilizable + 13 GiB de RAM utilizable |
+| Ajuste alternativo inmediatamente superior | 23 MiB por encima del presupuesto del dispositivo |
 
 ## Requisitos de hardware
 
-- VRAM: no disponible; la conversión está orientada a ejecución en CPU. En caso de ejecutarse en GPU, el tamaño del archivo es de 19,25 GB y habría que sumar la caché KV del contexto elegido.
-- GPU recomendadas: no disponible en la información proporcionada. El despliegue documentado usa explícitamente `-ngl 0` (sin capas en GPU) sobre CPU Linux x86-64 con AVX2 y FMA y cuatro hilos.
-- Memoria RAM: 18,16 GiB de pico medido en proceso con llama.cpp a 2K de contexto, con un punto de partida razonable de 24 GiB. Para máquinas de 16 GiB existen el layout mapeado en memoria de 8,51 GB y el checkpoint original de 7,00 GB, ambos por debajo de 8 GiB en tareas cortas.
-- Opciones de despliegue: llama.cpp b13638 (`llama-cli` y `llama-server`), Hugging Face CLI para la descarga; los layouts alternativos se ejecutan con los runners de CPU publicados en el repositorio `which-gguf`.
-- Latencia y throughput: no disponibles como medidas sistemáticas; la referencia documentada es de unos 100 segundos para una suma simple incluyendo el arranque, y una longitud de respuesta limitada a 16 tokens en modo respuesta directa en las pruebas de ocho prompts.
+- VRAM: no hay cifra única; la medición más cercana es el reparto con `-ngl 36` y contexto 32K con caché F16, que consumió 11 GiB de VRAM utilizable junto a 13 GiB de RAM.
+- CPU: 18,16 GiB de memoria pico de proceso con ocho prompts cortos a 2K; el autor recomienda una máquina de 24 GiB como punto de partida, con margen extra para el sistema operativo y el runtime.
+- 16 GiB de RAM: insuficiente para este GGUF incluso con caché Q4 a 2K (estimación de 18,06 GiB). Alternativas del mismo autor: layout AVX2 de 8,51 GB o checkpoint original de 7 GB con el runner de CPU del proyecto.
+- GPU recomendadas: no se publican recomendaciones de modelo concreto (A100, H100, RTX 4090, etc.) en la información disponible; la model card describe pruebas con Vulkan y con CPU y enlaces a una herramienta para comprobar la GPU del usuario antes de descargar.
+- Escritorio de consumo: no confirmado para esta release; las pruebas documentadas son en CPU y en un reparto Vulkan con 11 GiB de VRAM utilizable.
+- Opciones de despliegue: llama.cpp b13638 (llama-cli, llama-server), API local de Chat Completions del proyecto Which GGUF, runner de CPU propio para el checkpoint original empaquetado. No hay indicios de soporte en la información disponible para vLLM, Ollama o TGI.
+- Ajustes documentados: `-ngl 0` para CPU pura, `-c 2048`, `-fa on`, `-t 4`, `-tb 4`, `-b 512`, `-ub 128`, `--temp 0`, `--seed 44`, `--offline --no-repack --fit off`.
+- Almacenamiento: al menos 20 GiB de disco libre para la descarga y verificación del archivo de 19,25 GB.
+- Requisito legal: los ejemplos de la model card exigen imprimir en cada ejecución una línea de crédito ("Based on Loyal Puli 30B by Loyal (https://loyal.ai). Converted to mixed Q4_K_M GGUF by Which GGUF?").
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion/formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Loyal-Puli-30B-GGUF (esta ficha) | 27,85 mil millones | no disponible (planes de 2K a 128K) | GGUF Q4_K_M, 19,25 GB | no-anthropic-license-v1.0 | Hugging Face (paulccg) |
-| Loyal-Puli-30B (checkpoint original) | no disponible | no disponible | Checkpoint empaquetado compacto, 7,00 GB | misma licencia del modelo base | Hugging Face (LoyalAI) |
-| Loyal-Puli-30B-AVX2 | no disponible | no disponible | Layout mapeado en memoria, 8,51 GB | no disponible | Hugging Face (paulccg) |
-| Loyal-Puli-1.5-30B-GGUF | no disponible | no disponible | GGUF Q4_K_M, 19,25 GB | no disponible | Hugging Face (paulccg) |
+| Loyal-Puli-30B-GGUF (esta release) | 27.854.794.240 (metadatos Hub) | 2K probado; pruebas a 32K documentadas | Q4_K_M mixto, GGUF, 19,25 GB | no-anthropic-license-v1.0 | Hugging Face, llama.cpp |
+| Loyal Puli 1.0 original (LoyalAI/Loyal-Puli-30B) | No disponible en la informacion | No disponible | Checkpoint empaquetado, 7,00 GB | no disponible | Hugging Face; runner de CPU propio |
+| Loyal Puli 1.5 30B (LoyalAI/Loyal-Puli-1.5-30B) | No disponible en la informacion | No disponible | No disponible; la conversion comparable de Which GGUF pesa 19,25 GB (la de Loyal, 16,94 GB) | no disponible | Hugging Face |
+| paulccg/Loyal-Puli-30B-AVX2 | No disponible en la informacion | No disponible | Layout mapeado en memoria, 8,51 GB | no especificada | Hugging Face |
 
-La primera opción de la tabla es la conversión que se documenta aquí; la segunda es el checkpoint original del modelo base; la tercera es el layout alternativo de paulccg para máquinas de 16 GiB; la cuarta es la conversión GGUF de la versión posterior del modelo. No se describe la existencia de otros modelos comparables en la información disponible.
+Todas las alternativas comparten la misma familia (Puli) y base Muse Glimmer; no se dispone de resultados comparativos de calidad entre ellas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La conversión es independiente del autor original del modelo; la model card acredita la fuente ("Based on Loyal Puli 30B by Loyal") y exige imprimir una línea de crédito al ejecutar.
-- La licencia no-anthropic-license-v1.0 no es una licencia permisiva estándar y está etiquetada como "other"; debe leerse `LICENSE-NAL.txt` y `USAGE_POLICY.md` antes de cualquier uso, y no se confirmó si permite uso comercial.
-- La evaluación de calidad es muy limitada: ocho prompts no permiten concluir nada sobre calidad general ni equivalencia con el modelo base; el autor lo indica explícitamente.
-- Las pruebas documentadas se realizaron en CPU Linux x86-64 con AVX2 y FMA, cuatro hilos y contexto de 2K; no se documentan pruebas en GPU, Windows, macOS ni con contextos largos reales (los planes de memoria de hasta 128K son solo estimaciones de buffers).
-- No se dispone de información sobre idiomas soportados, sesgos, riesgo de alucinación ni rendimiento en tareas multilingües.
-- Debe cumplirse la versión de llama.cpp indicada (b13638) y los parámetros de ejecución documentados, incluido `--offline --no-repack --fit off -ngl 0`, para reproducir los resultados.
-- El repositorio ocupa 19,2 GB y la descarga requiere al menos 20 GiB de espacio libre en disco.
-- El modelo base corresponde a Puli 1.0, aunque exista una versión 1.5 sobre Muse Glimmer 1.5 30B; no son intercambiables, aunque comparten nombre de archivo en su versión GGUF.
+- Licencia restrictiva: la licencia `no-anthropic-license-v1.0` remite a un archivo `LICENSE-NAL.txt` y a una `USAGE_POLICY.md` que la model card insta a leer antes de usar el modelo; no hay confirmación disponible de que permita uso comercial.
+- Aviso de ejecución: la model card exige imprimir la línea de crédito a Loyal y a Which GGUF en cada ejecución; si se omite, debe mantenerse al menos esa atribución.
+- Contexto limitado en configuración de referencia: el servidor local del proyecto usa 2K de contexto; las pruebas a 32K se hicieron con un reparto de capas específico y un tipo de caché concreto.
+- Memoria: no cabe en máquinas de 16 GiB de RAM con este GGUF; la propia model card lo indica de forma explícita.
+- Compatibilidad de versiones: las pruebas se hicieron con llama.cpp b13638; el comportamiento con otras builds no está validado en la información disponible.
+- Razonamiento y habilidades no verificadas: no se documentan resultados de benchmarks ni evaluación de calidad; no hay datos sobre código, matemáticas, tool calling, agentes, visión o audio.
+- Idiomas: no declarados; el comportamiento multilingüe no está verificado.
+- Riesgo de alucinación y sesgos: no hay datos publicados en la model card sobre sesgos, tasas de alucinación ni filtros de seguridad.
+- Entorno de prueba acotado: las mediciones son de Linux x86-64 con 4 hilos de CPU y de una prueba de Vulkan; los drivers pueden colocar los pesos de forma distinta y alterar los presupuestos de memoria.
+- Confusión de versiones: la model card advierte de que este archivo corresponde a Puli 1.0 y que existe un modelo 1.5 con archivos de nombre idéntico pero tamaños distintos (16,94 GB frente a 19,25 GB); conviene comprobar el tamaño y el `SHA256SUMS` antes de descargar.
+- Verificación de integridad: la descarga se acompaña de `SHA256SUMS`, que debe validarse antes de ejecutar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/paulccg/Loyal-Puli-30B-GGUF
+- Repositorio Hugging Face (esta release): https://huggingface.co/paulccg/Loyal-Puli-30B-GGUF
 - Modelo base: https://huggingface.co/LoyalAI/Loyal-Puli-30B
 - Licencia: https://huggingface.co/paulccg/Loyal-Puli-30B-GGUF/blob/main/LICENSE-NAL.txt
-- Puli 1.5 (versión posterior): https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B
-- Conversión GGUF de Puli 1.5: https://huggingface.co/paulccg/Loyal-Puli-1.5-30B-GGUF
-- Muse Glimmer 30B: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Layout AVX2 para 16 GiB de RAM: https://huggingface.co/paulccg/Loyal-Puli-30B-AVX2
-- Proyecto "Which GGUF?": https://paul-cch.github.io/which-gguf/loyal-puli-30b/
+- Puli 1.5: https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B
+- Alternativa AVX2: https://huggingface.co/paulccg/Loyal-Puli-30B-AVX2
+- Conversión de Puli 1.5: https://huggingface.co/paulccg/Loyal-Puli-1.5-30B-GGUF
+- Comparador de GGUF Q4_K_M: https://paul-cch.github.io/which-gguf/loyal-puli-1-5/
+- Comparador de reparto GPU/RAM: https://paul-cch.github.io/which-gguf/loyal-puli-1-5/split/
+- Configurador de memoria: https://paul-cch.github.io/which-gguf/loyal-puli-30b/
+- Guía rápida de memoria a 16 GiB: https://paul-cch.github.io/which-gguf/quick/
+- Mediciones de inferencia: https://huggingface.co/paulccg/Loyal-Puli-30B-GGUF/blob/main/inference.json
+- Verificaciones de la API local: https://huggingface.co/paulccg/Loyal-Puli-30B-GGUF/blob/main/puli-api.json
+- Repositorio del proyecto en GitHub: https://github.com/paul-cch/which-gguf
 - Fuente de la conversión: https://github.com/paul-cch/which-gguf/tree/puli-cpu-v0.3.1/tools/puli
 - Runner de CPU: https://github.com/paul-cch/which-gguf/tree/puli-cpu-v0.3.1/puli-cpu
-- Servidor y cliente Linux: https://github.com/paul-cch/which-gguf/tree/puli-api-v0.2.0/tools/puli/server
-- Build de llama.cpp: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
-- Protocolo de pruebas: https://github.com/paul-cch/which-gguf/blob/main/tools/puli/probes.md
-- Colección de paulccg: https://huggingface.co/collections/paulccg/loyal-puli-30b-on-a-cpu-6b2b78a10ef3b914a535b43a
+- Servidor y cliente de la API: https://github.com/paul-cch/which-gguf/tree/puli-api-v0.2.0/tools/puli/server
+- Datos de la API v0.2.0: https://github.com/paul-cch/which-gguf/blob/puli-api-v0.2.0/data/puli-api-v0.2.0.json
+- Build de llama.cpp usada: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
+- Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Colección de Puli 30B en CPU: https://huggingface.co/collections/paulccg/loyal-puli-30b-on-a-cpu-6b2b78a10ef3b914a535b43a

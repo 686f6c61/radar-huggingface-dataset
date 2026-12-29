@@ -2,117 +2,92 @@
 
 ## Resumen
 
-`ProtonKicker/glm-ocr-1blk-tq1` es una exportacion en formato GGUF para `llama.cpp` del modelo de vision-lenguaje `zai-org/GLM-OCR`, orientado a reconocimiento optico de caracteres (OCR) y extraccion de informacion estructurada a partir de imagenes de documentos. El repositorio lo mantiene el usuario ProtonKicker y no es un modelo entrenado desde cero, sino una cuantizacion experimental del modelo base de Z.ai (zai-org), con licencia Apache 2.0 heredada del upstream.
+ProtonKicker/glm-ocr-1blk-tq1 es un repositorio de cuantizaciones GGUF de `zai-org/GLM-OCR`, un modelo de vision-lenguaje (pipeline `image-text-to-text`) pensado para tareas de OCR y extraccion de texto estructurado a partir de imagenes de documentos. Lo publica el usuario ProtonKicker en formato llama.cpp para poder ejecutar el modelo en local con cuantizaciones de distinto nivel de compresion.
 
-La variante principal de este repositorio, `GLM-OCR.1blk.gguf`, aplica una cuantizacion mixta: todos los pesos del decodificador de texto se mantienen en q8_0 salvo un unico bloque (el bloque 8 de 16), que se cuantiza a ternario TQ1_0. El autor lo presenta explicitamente como un experimento de compresion, no como la configuracion recomendada, ya que la familia de modelos degrada hacia bucles o estructuras corruptas cuando mas de un bloque se lleva a TQ1_0.
+El repositorio no contiene un modelo nuevo, sino una barrida de compresion (compression sweep) del modelo base: incluye decoders GGUF en cuantizaciones que van desde `Q8_0` y `Q4_K_M` hasta `IQ2_XS` e `IQ1_S`, ademas de un fichero `mmproj` para el encoder de vision. La model card recomienda como pareja por defecto `GLM-OCR.Q4_K_M.nomtp.gguf` junto con `mmproj/GLM-OCR.mmproj.q5_k_m.gguf` (~728 MiB en total), y senala que por debajo de aproximadamente 2,3 bits por peso (bpw) la calidad del decoder colapsa.
 
-El interes practico del repo reside en que proporciona, junto al modelo, el fichero de overrides por tensor (`tensor_types_1blk.txt`), la configuracion exacta de `llama-server`, y dos conjuntos de benchmarks (OCRBench subset de 80 imagenes y FUNSD+SROIE de 45 documentos escaneados) que comparan todas las variantes GGUF frente a un export BF16 pristino. Los metadatos del Hub indican 673.285.632 parametros totales y un tamano de repo de 2,3 GB.
+Es relevante ahora porque permite desplegar un modelo OCR multimodal de ~673 M de parametros en hardware modesto (incluso CPU o GPUs de consumo) mediante llama.cpp, con la flexibilidad de elegir el equilibrio entre tamano y calidad, y con resultados de benchmark publicados para cada cuantizacion en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de vision-lenguaje (GLM-OCR, familia glm4 en llama.cpp); encoder de vision + proyector + decoder de texto de 16 bloques |
-| Parametros totales | 673.285.632 (metadatos del Hub, pesos completos) |
-| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible (la configuracion de ejemplo usa `--image-max-tokens 4096`) |
-| Tipos de cuantizacion | q8_0 (encoder vision y proyector), q4_k_m, q8_0 completo y mixta con 1 bloque en TQ1_0 (ternario) |
+| Arquitectura | No disponible en la model card; el repositorio usa la arquitectura GLM4 soportada por llama.cpp (los comandos de ejecucion pasan `glm4.block_count`) |
+| Parametros totales | 673.285.632 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible explicitamente; el ejemplo de ejecucion usa `--image-max-tokens 4096` para los tokens de imagen |
+| Tipos de cuantizacion | Decoder: Q8_0, Q4_K_M, Q3_K_S, Q2_K, IQ3_XXS, IQ2_XS, IQ2_XS_LMHEAD8, IQ1_S, IQ2_XXS; encoder de vision (mmproj): q5_k_m y q8_0 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); ficheros separados de decoder de texto y `mmproj` de vision |
+| Licencia | apache-2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano del repositorio | 6,7 GB |
+| Tarea (pipeline) | image-text-to-text |
+| Modelo base | zai-org/GLM-OCR |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `zai-org/GLM-OCR` es un modelo multimodal de tipo imagen-a-texto con pipeline `image-text-to-text`. Su despliegue en `llama.cpp` separa la pila en dos componentes: un encoder de vision mas proyector multimodal empaquetado en `GLM-OCR.q8_0-mmproj.gguf` (cuantizado a q8_0) y un decoder de texto de 16 bloques (`glm4.block_count=int:16`) con `nextn_predict_layers=0` en la configuracion de inferencia. La arquitectura del decoder sigue el esquema glm4 que implementa `llama.cpp`.
+Los metadatos del Hub y de la model card solo indican que el modelo base es `zai-org/GLM-OCR`, con arquitectura GLM4 segun las opciones de llama.cpp que aparecen en el ejemplo de ejecucion (`glm4.block_count` y `glm4.nextn_predict_layers`), y que usa un encoder de vision separado empaquetado en ficheros `mmproj`. No se proporciona informacion sobre numero de capas, dimensiones de atencion, datos de entrenamiento, tokens vistos, ni si hubo RLHF o DPO. Los parametros totales registrados en el Hub son 673.285.632.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base. La innovacion tecnica documentada en este repositorio no esta en el entrenamiento, sino en tecnicas de cuantizacion y experimentacion en inferencia:
-
-- **Cuantizacion ternaria selectiva**: byte-copia y re-cuantizacion a nivel de tensor, con override por tensor para llevar unicamente `blk.8` a TQ1_0 y mantener el resto en q8_0.
-- **Experimento de looped transformer sin reentrenamiento**: `tie_gguf_blocks.py` sobrescribe los datos de tensores de un bloque origen sobre otros bloques destino conservando los nombres, de modo que `llama.cpp` carga un modelo de 16 bloques en el que varios bloques calculan funciones identicas (equivalente a repetir un bloque N veces). El autor lo plantea como un test barato de "pensamiento en tiempo de test" aplicado a OCR, aunque los resultados completos de ese experimento no estan resumidos en la informacion disponible.
+El foco de este repositorio no es el entrenamiento del modelo base, sino la cuantizacion para llama.cpp. La model card documenta una barrida experimental de compresion con artefactos de benchmark (`benchmark_comparison.svg`, `compression_sweep.svg`) y conclusiones tecnicas: la cuantizacion del encoder de vision tiene poco coste en calidad (el mmproj `q5_k_m` resulto el mejor compromiso practico), `Q4_K_M` es la opcion mas segura para el decoder y `Q3_K_S` es el decoder mas pequeno que sigue siendo utilizable. Por debajo de ~2,3 bpw el decoder colapsa. Una de las variantes (`GLM-OCR.1blk.gguf`) modifica el numero de capas del bloque via `--override-kv`, con `block_count` a 16 y `nextn_predict_layers` a 0, y esta marcada como solo para investigacion.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagenes de documentos: texto regular, texto artistico, cadenas de digitos, texto no semantico e texto irregular.
-- Reconocimiento de escritura manuscrita (`Handwriting Recognition`, char accuracy 0,955 en BF16) y de expresiones matematicas manuscritas (0,563 en BF16, tarea claramente mas dificil).
-- Extraccion de informacion clave (Key Information Extraction) sobre formularios y recibos, con char accuracy de 0,748 en BF16.
-- Procesamiento de documentos escaneados reales con ruido y paginas largas, evaluado en FUNSD y SROIE.
-- Interfaz conversacional compatible con la API OpenAI de `llama-server` (`/v1/chat/completions`) aceptando `image_url` como data URL o URL HTTP.
-- Soporte en `llama-mtmd-cli` para inferencia local por linea de comandos.
-- No hay evidencia en la informacion disponible de soporte de tool calling, agentes, modo thinking ni audio.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos, segun el pipeline declarado `image-text-to-text`.
+- Extraccion de texto estructurado (la model card menciona "structured extraction" al valorar las cuantizaciones).
+- Entrada multimodal imagen + texto y generacion de texto conversacional (tag `conversational`).
+- Ejecucion en llama.cpp via `llama-server`, con API compatible con endpoints (tag `endpoints_compatible`).
+- Control del numero de tokens de imagen (`--image-max-tokens 4096` en el ejemplo).
+- Soporte de cuantizaciones agresivas (hasta IQ1/IQ2) para entornos con memoria muy limitada, con la advertencia de calidad documentada.
 
 ## Casos de uso
 
-- **Digitalizacion de archivo administrativo**: el modelo puede procesar paginas escaneadas de formularios (FUNSD) y devolver el texto en orden de lectura, util para pipelines de recuperacion documental donde el OCR clasico falla con layout complejo.
-- **Extraccion de campos de facturas y recibos**: SROIE evalua exactamente la concatenacion de valores de campos (empresa, direccion, fecha, total) sobre 24 recibos reales; el modelo obtiene un word recall de 0,981 en BF16, lo que lo hace viable para extraccion asistida con revision humana posterior.
-- **Lectura de manuscritos en entornos de bajo recurso**: con ~866 MiB en q4_k_m + mmproj q8_0, puede desplegarse en portatiles o mini-PC para digitalizar notas manuscritas sin enviar datos a la nube.
-- **Reconocimiento de expresiones matematicas manuscritas**: util en herramientas de conversion de apuntes a LaTeX, aunque la metrica de esta tarea (0,561 en q4_k_m) exige validacion humana o un segundo paso de correccion.
-- **Servicio OCR self-hosted con API OpenAI-compatible**: mediante `llama-server` con `-ngl 99 -fa 1` y `--image-max-tokens 4096`, se expone como endpoint HTTP sustituible por servicios OCR comerciales en arquitecturas ya basadas en el SDK de OpenAI.
-- **Experimentacion en cuantizacion de modelos multimodales**: el repositorio incluye el override por tensor y los scripts de benchmark, por lo que sirve como banco de pruebas reproducible para estudiar el impacto de cuantizaciones ternarias en tareas estructuradas.
-- **Investigacion sobre looped transformers aplicados a OCR**: el experimento de weight tying permite probar hipotesis de refinamiento iterativo sin coste de entrenamiento.
+- Digitalizacion de documentos escaneados en local: usando el par `Q4_K_M` + `mmproj q5_k_m` (~728 MiB) se puede procesar un volumen alto de imagenes de documentos en una maquina sin GPU dedicada, alimentando un pipeline de OCR con llama.cpp.
+- Extraccion estructurada de formularios y facturas: el modelo recibe la imagen del formulario y devuelve texto estructurado; la reduction a ~700 MiB permite desplegarlo cerca del almacenamiento donde residen los documentos.
+- Prototipado de aplicaciones de vision-lenguaje para desarrolladores: la disponibilidad de cuantizaciones de Q8 (referencia casi sin perdida, ~1,15 GiB) a Q3_K_S permite iterar rapido y elegir el punto de calidad tamano sin reentrenar nada.
+- Despliegue en entornos sin red (air-gapped): al ser ficheros GGUF ejecutables con llama-server, el sistema completo (modelo + encoder) cabe en un contenedor pequeno y funciona offline.
+- Benchmarking de cuantizacion como referencia tecnica: el repositorio publica graficos de comparacion y una barrida de compresion que sirven para evaluar hasta donde se puede comprimir un modelo OCR sin degradar la calidad (limite documentado en ~2,3 bpw).
+- Educacion e investigacion: las variantes marcadas como "research only" permiten reproducir experimentos de compresion extrema y observar el punto de colapso de la calidad con modelos de ~673 M de parametros.
+- Sistemas de accesibilidad o lectura asistida: procesar capturas o fotografias para obtener su texto en local con requisitos de memoria muy bajos.
 
 ## Benchmarks y rendimiento
 
-Subconjunto estratificado de OCRBench (80 imagenes), exactitud de caracteres por tarea:
-
-| Tarea | BF16 | q8full | q4_k_m | 1blk_tq1 |
-|---|---:|---:|---:|---:|
-| Artistic Text Recognition | 0,989 | 0,989 | 0,989 | 0,989 |
-| Digit String Recognition | 1,000 | 1,000 | 1,000 | 1,000 |
-| Handwriting Recognition | 0,955 | 0,955 | 0,955 | 0,930 |
-| Handwritten Mathematical Expression Recognition | 0,563 | 0,563 | 0,561 | 0,468 |
-| Irregular Text Recognition | 1,000 | 1,000 | 1,000 | 1,000 |
-| Key Information Extraction | 0,748 | 0,748 | 0,769 | 0,232 |
-| Non-Semantic Text Recognition | 1,000 | 1,000 | 1,000 | 1,000 |
-| Regular Text Recognition | 1,000 | 1,000 | 1,000 | 1,000 |
-| **Media (todas las tareas)** | **0,907** | **0,907** | **0,909** | **0,827** |
-
-FUNSD + SROIE (45 documentos escaneados reales):
-
-| Dataset | Metrica | BF16 | q8full | q4_k_m | 1blk_tq1 |
-|---|---|---:|---:|---:|---:|
-| FUNSD | char_acc | 0,637 | 0,637 | 0,629 | 0,539 |
-| FUNSD | word_recall | 0,851 | 0,847 | 0,862 | 0,802 |
-| SROIE | char_acc | 0,146 | 0,146 | 0,146 | 0,154 |
-| SROIE | word_recall | 0,981 | 0,981 | 0,981 | 0,892 |
-
-Conclusiones del autor: `q8full` empata con BF16 en el subconjunto OCRBench; `q4_k_m` iguala o supera ligeramente a BF16 de media; `1blk_tq1` degrada significativamente en tareas estructuradas, en especial en Key Information Extraction (0,232 frente a 0,769). No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card solo incluye graficos de comparacion y de la barrida de compresion (`benchmark_comparison.svg`, `compression_sweep.svg`) y afirmaciones cualitativas: `q5_k_m` en el mmproj fue el mejor fichero de vision practico, `Q4_K_M` es la eleccion de decoder mas segura, `Q3_K_S` es el decoder mas pequeno que sigue pareciendo "healthly", por debajo de ~2,3 bpw la calidad colapsa, e `IQ1_S` e `IQ2_XXS` colapsaron en la evaluacion (no deben usarse). No se proporcionan valores de OCRBench ni de otros conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (decoder + mmproj, cifras del autor): ~866 MiB con `q4_k_m` + `q8_0-mmproj`, ~1148 MiB con `q8full` + `q8_0-mmproj`, ~1123 MiB con `1blk_tq1` + `q8_0-mmproj`.
-- Con esos tamanos, el modelo cabe con holgura en cualquier GPU de consumo actual (RTX 3060 12 GB, RTX 4070, RTX 4090) e incluso en GPUs de 4-6 GB, dejando margen para el cache KV y los tokens de imagen.
-- Tamano de repo en el Hub: 2,3 GB (incluye todas las variantes GGUF y los ficheros de benchmark).
-- Despliegue soportado: `llama-server` (API OpenAI-compatible) y `llama-mtmd-cli`. No hay informacion de soporte en vLLM, Ollama ni TGI.
-- Opciones de inferencia recomendadas por el autor: `-ngl 99 -fa 1` (todos los layers en GPU con flash attention) y `--image-max-tokens 4096`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Para CPU-only: no se documenta, aunque el formato GGUF y los ~866 MiB del build q4_k_m lo hacen tecnicamente viable en CPU.
+- VRAM para la pareja recomendada (`Q4_K_M` + `mmproj q5_k_m`): aproximadamente 728 MiB de pesos, por lo que cabe holgadamente en cualquier GPU de consumo, incluso en GPUs integradas.
+- Opcion de referencia (`q8full` + `q8_0-mmproj`): ~1,15 GiB en total, con calidad casi sin perdida.
+- Opcion mas pequena utilizable (`Q3_K_S` + `mmproj q5_k_m`): ~640 MiB en total.
+- El repositorio completo (todas las cuantizaciones) ocupa 6,7 GB en disco; no es necesario descargarlo entero para inferencia.
+- GPU: el ejemplo de la model card usa `-ngl 99 -fa 1` para descargar todas las capas en GPU con flash attention; el modelo esta pensado tambien para ejecucion en CPU via llama.cpp.
+- Despliegue: llama.cpp (`llama-server` en el ejemplo, con `--mmproj` para el encoder de vision). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ProtonKicker/glm-ocr-1blk-tq1 | ~673 M | No disponible | OCR multimodal cuantizado (experimento ternario) | Apache 2.0 | GGUF en Hugging Face |
-| zai-org/GLM-OCR (base) | ~673 M (metadatos del Hub) | No disponible | OCR multimodal sin cuantizar | Apache 2.0 | Modelo base en Hugging Face |
-| Variantes GGUF del mismo repo (q4_k_m, q8full) | ~673 M | No disponible | OCR multimodal cuantizado estandar | Apache 2.0 | GGUF en Hugging Face |
+No se han proporcionado datos de modelos comparables en la informacion disponible. Los unicos puntos de referencia internos al repositorio son las propias cuantizaciones del mismo modelo:
 
-No hay informacion disponible sobre otros modelos de OCR comparables (por ejemplo de la familia PaddleOCR, Donut o Qwen-VL) en la documentacion proporcionada.
+| Variante | Decoder | Vision | Tamano total | Uso recomendado |
+|---|---|---|---|---|
+| Safest default | Q4_K_M.nomtp | mmproj q5_k_m | ~728 MiB | Mejor equilibrio tamano/calidad |
+| Smaller option | Q3_K_S | mmproj q5_k_m | ~640 MiB | Mas pequeno, pero peor en OCRBench y extraccion estructurada |
+| Reference | q8full | q8_0-mmproj | ~1,15 GiB | Baseline casi sin perdida |
+| Research only | 1blk, Q2_K, IQ3_XXS, IQ2_XS, IQ2_XS_LMHEAD8 | - | no disponible | Solo investigacion |
+| Do not use | IQ1_S, IQ2_XXS | - | no disponible | Colapsaron en evaluacion; solo para reproducibilidad |
 
 ## Limitaciones y advertencias
 
-- La variante `1blk_tq1` degrada de forma severa en extraccion de informacion clave (0,232 frente a 0,769 en BF16) y en expresiones matematicas manuscritas (0,468 frente a 0,563); no es recomendable para produccion.
-- El propio autor indica que la familia de modelos colapsa en bucles o estructura degradada cuando mas de un bloque del decoder se lleva a TQ1_0, lo que limita la exploracion de cuantizaciones ternarias mas agresivas.
-- El char accuracy en SROIE es de solo 0,146 en todas las variantes: la metrica de caracteres sobre ese GT es practicamente inutil como senal de calidad, aunque el word recall (0,981) sea alto. Conviene validar con metricas de campo, no de caracter.
-- Requiere overrides explicitos en la linea de comandos (`--override-kv glm4.block_count=int:16,glm4.nextn_predict_layers=int:0`); sin ellos el modelo puede no cargar correctamente en `llama.cpp`.
-- Riesgo de alucinacion en OCR no cuantificado en la informacion disponible; los benchmarks miden exactitud de caracteres y recall de palabras, no fidelidad semantica.
-- Idiomas soportados no disponibles: no hay evidencia en la informacion de cobertura multilingue.
-- La licencia Apache 2.0 es permisiva para uso comercial, pero este repositorio es un derivado de cuantizacion y no constituye una auditoria legal del modelo base `zai-org/GLM-OCR`.
-- El benchmark OCRBench usa solo 80 imagenes y FUNSD+SROIE 45 documentos; los tamanos de muestra son pequenos para conclusiones estadisticamente robustas.
+- Los ficheros marcados como "Do not use" (`IQ1_S`, `IQ2_XXS`) colapsaron en evaluacion y se publican solo para reproducibilidad; no deben emplearse en produccion.
+- Por debajo de ~2,3 bpw la calidad del decoder se degrada hasta el colapso, segun la propia model card.
+- El fichero `GLM-OCR.1blk.gguf` es una variante experimental de solo investigacion que requiere `--override-kv` para forzar `block_count=16` y `nextn_predict_layers=0`; su comportamiento en produccion no esta validado.
+- La model card no indica idiomas soportados; el comportamiento multilingue no esta documentado.
+- No se publican numeros de benchmark, por lo que las recomendaciones de calidad son cualitativas y proceden del barrido del autor.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Licencia Apache-2.0 heredada del modelo base `zai-org/GLM-OCR`: permite uso comercial con las obligaciones del texto de la licencia; conviene verificar la licencia efectiva de los pesos distribuidos.
+- El repositorio corresponde a un espacio de usuario personal (ProtonKicker), no al autor original del modelo; los ficheros son cuantizaciones comunitarias, no lanzamientos oficiales.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ProtonKicker/glm-ocr-1blk-tq1
 - Modelo base: https://huggingface.co/zai-org/GLM-OCR
-- Dataset OCRBench citado: https://huggingface.co/datasets/echo840/OCRBench
-- Ficheros de benchmark: `benchmarks/ocrbench_80_summary.json` y `benchmarks/funsd_sroie_45_summary.json` dentro del repositorio
-- Override por tensor: `tensor_types_1blk.txt` dentro del repositorio
-- Script de weight tying citado en la model card: `tie_gguf_blocks.py` (no se proporciona URL independiente)
+- Repositorio GitHub con experimentos y tablas: https://github.com/ProtonKicker/OCR-Experiment

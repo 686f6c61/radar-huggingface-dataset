@@ -2,102 +2,112 @@
 
 ## Resumen
 
-SongyanASR v4.3 es un sistema de reconocimiento automático del habla (ASR) orientado a la inferencia 100 % en dispositivo (on-device), desarrollado por Suzukaa-a. Cubre reconocimiento de mandarín, cantonés, inglés y cambio de código (code-switching) entre chino/cantonés e inglés, e incluye un postprocesador de texto hablado orientado a evitar alucinaciones. Se distribuye en tres niveles de tamaño (S, M y L) en un formato propietario `.syasr`, más un módulo compartido `.sypost`.
+Songyan ASR es un paquete de modelos de reconocimiento automatico del habla (ASR) offline y on-device, junto con pesos de post-procesado de texto, desarrollado por Suzukaa-a para el metodo de entrada Songyan Input Method (Android e iOS). El paquete esta construido como fine-tuning y cuantizacion de FireRedASR2-AED de FireRedTeam y cubre mandarin, ingles, cantoness y cambio de codigo mandarin-ingles. El repositorio pesa 2,0 GB y contiene el modelo acustico cuantizado `mandarin.syad`, un detector de actividad de voz (`voice.syav`) y un modelo de puntuacion, limpieza de repeticiones y formateo numerico (`voice.sypost`).
 
-El modelo se publica como pesos puros sin código de inferencia estándar (no hay safetensors ni GGUF), lo que implica que el usuario debe disponer del runtime SongyanASR para cargarlos. Su relevancia radica en la combinación de reconocimiento multilingüe con cambio de código en un tamaño reducido (desde 325 MiB), apto para dispositivos con recursos limitados, y en la inclusión de un postprocesador que reduce inserciones espurias en silencios.
+Su relevancia radica en el compromiso entre precision y huella: con cuantizacion de 4 bits y un tamano de 662 MB, consigue un MER macro medio del 9,69 % en un conjunto de siete pruebas publicas multilingues, frente al 10,39 % del modelo base en FP16 y aproximadamente 2,3 GB. La inferencia es 100 % offline con un runtime C++20 y `mmap`, lo que le permite caber en extensiones de teclado de iOS y Android con un pico de memoria sucia de 33-36 MB en audio continuo de 32 segundos.
 
-No se dispone de información sobre la arquitectura interna (transformer, conformer, etc.), el número de parámetros ni los datos de entrenamiento más allá de la declaración de que las fuentes son permisivas comercialmente.
+El modelo esta publicado bajo AGPL-3.0-only, se apoya en el trabajo previo de FireRedTeam y se distribuye como pesos propietarios en un formato empaquetado (`.syad`, `.syav`, `.sypost`) con verificacion SHA-256 mediante `manifest.json`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (formato propietario `.syasr`) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuyen tres niveles S/M/L en tamaños fijos) |
-| Idiomas soportados | Chino mandarín (zh), cantonés (yue), inglés (en) y cambio de código CN/YUE–EN |
-| Licencia | GPL-3.0-only |
-| Formato de pesos | `.syasr` (ASR) y `.sypost` (postprocesador), formato propietario |
-
-Tamaños de los ficheros publicados:
-
-| Fichero | Nivel | Tamano |
-|---|---|---|
-| `songyan_asr_l_1312mb.syasr` | L (Flagship) | 1.431 MiB |
-| `songyan_asr_m_567mb.syasr` | M (Balanced) | 567 MiB |
-| `songyan_asr_s_315mb.syasr` | S (Compact) | 325 MiB |
-| `songyan_postproc_v1.sypost` | Compartido | 22,3 MiB |
+| Arquitectura | Encoder-decoder acustico (basado en FireRedASR2-AED, modelo de tipo AED) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4G32, W8, KV cache Q4G32 |
+| Idiomas soportados | zh (mandarin), en (ingles), yue (cantoness); cambio de codigo mandarin-ingles |
+| Licencia | AGPL-3.0-only |
+| Formato de pesos | Pack propietario `.syad` (acustico), `.syav` (VAD), `.sypost` (post-procesado) y `manifest.json` con tamano y SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura del modelo (no se especifica si es un transformer, conformer, híbrido o SSM), ni el número de parámetros, ni la longitud de contexto de audio, ni el volumen o composición del corpus de entrenamiento. Tampoco se indica si hubo ajuste por RLHF, DPO u otras técnicas de alineación.
+El modelo acustico `mandarin.syad` es un fine-tuning de FireRedASR2-AED, un modelo de reconocimiento del habla con arquitectura encoder-decoder cuyos detalles internos (numero de capas, atencion, dimensiones) no se especifican en la documentacion disponible. Sobre esa base se aplica cuantizacion de cadenas de pesos en W4G32 y W8, ademas de una cache KV en Q4G32, lo que reduce el tamano del modelo a 662 MB y lo hace apto para inferencia en movil. El runtime lo proporciona el proyecto `Suzukaa-a/songyan-asr`, escrito en C++20 con operadores especificos y carga mediante `mmap`.
 
-Lo único documentado es que todos los modelos base, profesores y corpus de entrenamiento declarados son 100 % permisivos comercialmente (`Apache-2.0`, `MIT`, `CC-BY`, `CC0`). El sistema se acompaña de un postprocesador `.sypost` v2 descrito como "zero-hallucination spoken post-processor", con una latencia declarada de aproximadamente 2,8 ms y métricas de conservación de precisión (`keep_acc = 95,86 %`) y compuesta (`composite = 0,9289`).
+El paquete se completa con dos modulos auxiliares: `voice.syav`, una puerta ligera de actividad de voz, y `voice.sypost`, un modelo de post-procesado que aplica puntuacion, limpieza de repeticiones y formateo de numeros. No se publican datos sobre el corpus de fine-tuning, el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La deteccion de idioma es automatica, sin pistas oracle.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en mandarín, cantonés e inglés, con soporte de cambio de código CN/YUE–EN.
-- Reconocimiento de cantonés con caracteres específicos (`佢`, `喺`, `唔`, `嘅`, `咗`).
-- Inferencia 100 % en dispositivo (on-device), sin dependencia de servicios en la nube.
-- Postprocesado de texto hablado orientado a evitar alucinaciones, con una tasa declarada de 0/20 inserciones en silencio para los tres niveles.
-- Soporte de hotwords con métricas separadas de positivos y negativos (`pos` / `neg`).
-- Tres niveles de compromiso tamaño/precisión (S, M, L) seleccionables según recursos.
-- No se documenta soporte de tool calling, agentes, visión ni audio de salida.
+- Reconocimiento automatico del habla offline para mandarin, ingles y cantoness.
+- Cambio de codigo mandarin-ingles dentro de una misma locucion.
+- Deteccion automatica de idioma por locucion, sin indicacion externa.
+- Deteccion de actividad de voz para segmentar y descartar silencio o ruido ambiente.
+- Post-procesado de texto: puntuacion, eliminacion de repeticiones y formateo de numeros.
+- Inferencia 100 % on-device, sin conexion de red y con memoria de trabajo reducida.
+- Verificacion de integridad de los pesos mediante SHA-256 antes de la carga.
+- No se documentan capacidades de tool calling, agentes, vision, audio bidireccional ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado y transcripción offline en dispositivos móviles o embebidos: el nivel S (325 MiB) permite ejecutar ASR local sin conexión en terminales con memoria limitada, útil para notas de voz, grabaciones de reuniones o transcripción de audio en movilidad.
-- Atención al cliente en Hong Kong y regiones con bilingüismo cantonés-inglés: el soporte de cambio de código CN/YUE–EN y de caracteres cantonés específicos permite transcribir conversaciones reales donde el hablante alterna idiomas dentro de la misma frase.
-- Generación de subtítulos para contenido audiovisual en mandarín y cantonés: el nivel L (1.431 MiB) ofrece la menor tasa de error en `FLEURS` (3,62 % en `cmn`, 4,65 % en `yue`), adecuado para postproducción donde la precisión prima sobre el tamaño.
-- Dictado por voz en aplicaciones de productividad: el postprocesador `.sypost` con 0/20 inserciones en silencio reduce el texto espurio en pausas, un problema habitual en dictado continuo.
-- Sistemas de transcripción con vocabulario específico: el soporte de hotwords permite sesgar el reconocimiento hacia nombres propios, marcas o términos técnicos con métricas de positivos y negativos documentadas.
-- Procesamiento de audio en entornos sin conectividad o con requisitos de privacidad: al ser on-device y con pesos puros, el audio no sale del dispositivo, lo que encaja en escenarios sanitarios, legales o industriales con restricciones de confidencialidad.
-- Evaluación e integración en pipelines de investigación en ASR multilingüe: los tres niveles permiten comparar compromisos de tamaño y precisión en un mismo conjunto de pruebas (`FLEURS`, `hk8545`, `seame_dev_man`).
+- Metodos de entrada en movil: el paquete esta disenado para teclados de Android e iOS que necesitan dictado offline con mandarin, ingles y cambio de codigo sin depender de la nube, con una huella de 662 MB en disco y 33-36 MB de memoria sucia.
+- Dictado en entornos sin cobertura: al ejecutarse por completo offline, sirve para apps de notas de voz en aviones, metro o zonas rurales, donde la deteccion de actividad de voz reduce transcripciones espurias sobre silencio.
+- Transcripcion de audio comprimido y ruidoso: los resultados con Opus a 12 kbps y mezclas de metro/carretera a +5 dB muestran un MER medio del 17,61 %, lo que lo hace adecuado para grabaciones de mensajeria o llamadas comprimidas.
+- Subtitulado local de grabaciones cortas: soporta audio continuo de al menos 32 segundos con manejo estable de memoria, util para transcripcion de notas, entrevistas breves o mensajes de voz.
+- Asistentes de accesibilidad: usuarios que necesitan dictado sin conexion en aplicaciones de terceros pueden integrar el runtime C++20 con enlace `mmap` en extensiones del sistema.
+- Procesamiento en dispositivos con memoria limitada: por el bajo pico de memoria fisica sucia, encaja en entornos con presupuestos de memoria estrictos, como extensiones de teclado sujetas a limites de Jetsam en iOS.
+- Evaluacion y prototipado de ASR multilingue: disponible como referencia cuantizada para estudios de cambio de codigo zh-en y cantoness, con la advertencia de la licencia AGPL.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card (tasas de error, presumiblemente WER/CER, en porcentaje; menor es mejor):
+MER macro (%) por locucion con el mismo normalizador de texto y deteccion automatica de idioma (menor es mejor).
 
-| Nivel | FLEURS `cmn` | FLEURS `yue` | FLEURS `en` | `hk8545` (HK real) | `seame_dev_man` (CSW) | Hotwords `pos` / `neg` | Silencio |
-|---|---:|---:|---:|---:|---:|---|---:|
-| L (Flagship) | 3,62 % | 4,65 % | 5,72 % | 4,08 % | 33,03 % | 5,03 % / 4,40 % | 0/20 |
-| M (Balanced) | 5,05 % | 6,36 % | 7,56 % | 8,16 % | 38,55 % | 6,19 % / 4,40 % | 0/20 |
-| S (Compact) | 7,24 % | 8,20 % | 9,04 % | 8,16 % | 38,07 % | 10,06 % / 4,40 % | 0/20 |
-| Postprocesador `.sypost` | — | — | — | — | — | — | `keep_acc = 95,86 %`, `composite = 0,9289`, ~2,8 ms |
+| Modelo | Precision / tamano | ASCEND CSW (250) | CS-Dialogue (350) | ASCEND ZH (111) | WenetSpeech-Yue (500) | WenetSpeech-Chuan (120) | ContextASR ZH (200) | ContextASR EN (200) | Media 7 splits |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Songyan ASR | 4-bit / 662 MB | 11,38 % | 9,95 % | 8,12 % | 5,10 % | 14,41 % | 4,42 % | 14,44 % | 9,69 % |
+| FireRedASR2-AED (upstream) | FP16 / ~2,3 GB | 13,38 % | 11,67 % | 9,40 % | 5,00 % | 14,82 % | 4,04 % | 14,43 % | 10,39 % |
+| Qwen3-ASR-0.6B | BF16 / ~1,2 GB | 15,38 % | 13,30 % | 11,73 % | 8,40 % | 17,69 % | 2,70 % | 7,23 % | 10,92 % |
+| Qwen3-ASR-1.7B | BF16 / ~3,4 GB | 14,64 % | 14,09 % | 8,08 % | 6,34 % | 15,48 % | 1,22 % | 3,85 % | 9,10 % |
+| Whisper-large-v3-turbo | FP16 / ~1,6 GB | 22,64 % | 33,69 % | 57,12 % | 47,14 % | 85,70 % | 18,85 % | 9,99 % | 39,30 % |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) en la información disponible.
+Robustez ante ruido y codec de baja tasa: mezcla offline de grabaciones reales de metro y carretera mas Opus a 12 kbps sobre ASCEND, CS-Dialogue, WenetSpeech-Yue y WenetSpeech-Chuan (1.360 locuciones publicas x 5 condiciones, MER macro %).
+
+| Modelo | Precision / tamano | Metro +10 dB | Carretera +10 dB | Opus 12 kbps | Metro +5 dB + Opus | Carretera +5 dB + Opus | Media 5 escenas |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Songyan ASR | 4-bit / 662 MB | 16,05 % | 16,56 % | 17,87 % | 19,26 % | 18,34 % | 17,61 % |
+| FireRedASR2-AED (upstream) | FP16 / ~2,3 GB | 17,06 % | 18,57 % | 19,14 % | 25,27 % | 25,11 % | 21,03 % |
+| Qwen3-ASR-1.7B | BF16 / ~3,4 GB | 19,23 % | 20,29 % | 20,44 % | 25,77 % | 25,31 % | 22,21 % |
+| Qwen3-ASR-0.6B | BF16 / ~1,2 GB | 19,51 % | 21,94 % | 21,48 % | 25,77 % | 28,97 % | 23,53 % |
+
+Los evaluadores advierten que Whisper-large-v3-turbo se evaluo con deteccion automatica de idioma y conversion tradicional a simplificado con OpenCC; sin pistas oracle, las locuciones cortas en chino, cantoness o sichuan producen confusiones de idioma y bucles de repeticion que elevan el MER macro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, el tamaño de los pesos es de 325 MiB (S), 567 MiB (M) y 1.431 MiB (L), más 22,3 MiB del postprocesador. La memoria total dependerá del runtime y del búfer de audio.
-- GPU recomendadas: no disponible. El modelo está etiquetado como `on-device`, por lo que el objetivo declarado son dispositivos locales más que GPUs de datacenter.
-- Compatibilidad con GPU de consumo: no se documenta; por tamaño de pesos, los tres niveles caben holgadamente en cualquier GPU de consumo moderna, pero no hay confirmación del runtime.
-- Opciones de despliegue: no disponibles en la información proporcionada. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato `.syasr`/`.sypost` es propietario y requiere el runtime SongyanASR.
-- Latencia y throughput: solo se documenta la latencia del postprocesador (~2,8 ms). No hay datos de latencia ni throughput del ASR.
+- Inferencia on-device en Apple Silicon ARM64 con runtime C++20 y `mmap` de un solo hilo: pico de memoria fisica sucia de 33-36 MB en audio continuo de 32 segundos.
+- Tamano en disco del pack: 662 MB (`mandarin.syad` + `voice.syav` + `voice.sypost`); el repositorio completo ocupa 2,0 GB.
+- Cabe en dispositivos moviles contemporaneos dentro de los limites de memoria de extensiones de teclado; no se detallan requisitos de GPU de escritorio.
+- Soporte de despliegue: runtime propio `Suzukaa-a/songyan-asr` (C++20). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tasa de alucinacion sobre ausencia de voz: 0/18 en silencio puro y 4/130 (3,1 %) en audio ambiente no vocal.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa con otros modelos en la documentación proporcionada. Como referencia estructural, el modelo se posiciona en la categoría de ASR multilingüe on-device con cambio de código, pero no se han publicado comparaciones directas con alternativas en la información disponible.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Tamano / precision | Media 7 splits (MER) | Media 5 escenas (MER) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SongyanASR v4.3 (S/M/L) | No disponible | No disponible | zh, yue, en + CSW | GPL-3.0-only | `.syasr` / `.sypost` |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Songyan ASR | 662 MB / 4-bit | 9,69 % | 17,61 % | AGPL-3.0-only | Hugging Face (Suzukaa-a/songyan-asr) |
+| FireRedASR2-AED | ~2,3 GB / FP16 | 10,39 % | 21,03 % | No disponible en la informacion | Hugging Face (FireRedTeam) |
+| Qwen3-ASR-1.7B | ~3,4 GB / BF16 | 9,10 % | 22,21 % | No disponible en la informacion | No disponible en la informacion |
+| Qwen3-ASR-0.6B | ~1,2 GB / BF16 | 10,92 % | 23,53 % | No disponible en la informacion | No disponible en la informacion |
+
+En contexto largo en chino (ContextASR ZH), Qwen3-ASR-1.7B obtiene 1,22 % frente al 4,42 % de Songyan, y en ingles (ContextASR EN) 3,85 % frente a 14,44 %; en cambio, Songyan lidera en CSW, CS-Dialogue, WenetSpeech-Chuan y en las cinco escenas de ruido y codec.
 
 ## Limitaciones y advertencias
 
-- La licencia GPL-3.0-only impone obligaciones de copyleft: cualquier distribución de software que integre el modelo debe publicarse bajo GPL-3.0, lo que puede ser incompatible con productos propietarios.
-- El formato de pesos es propietario (`.syasr`, `.sypost`), lo que limita la portabilidad y obliga a depender del runtime SongyanASR; no hay conversión documentada a safetensors, GGUF u otros formatos estándar.
-- No se documenta la arquitectura, el número de parámetros ni el corpus de entrenamiento, lo que dificulta la auditoría técnica y la reproducibilidad.
-- La tasa de error en cambio de código (`seame_dev_man`) es notablemente alta (33,03 % en el nivel L, 38,55 % en M, 38,07 % en S) en comparación con el resto de métricas; el rendimiento en habla code-switched real es sensiblemente peor que en habla monolingüe.
-- El nivel S iguala al M en `hk8545` (8,16 %) pero empeora en `FLEURS` y en hotwords positivos (10,06 % frente a 6,19 %), por lo que la elección de nivel afecta de forma desigual según la tarea.
-- No hay información sobre sesgos lingüísticos, acentos no cubiertos, ruido ambiental ni dominios de aplicación; el riesgo de alucinación se mitiga con el postprocesador, pero no se documenta su comportamiento fuera de los conjuntos de prueba indicados.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y ausencia de validación comunitaria.
-- No se documentan requisitos de hardware, latencia del ASR ni opciones de despliegue estándar, lo que dificulta la planificación en producción.
+- Licencia AGPL-3.0-only: cualquier uso en red o producto distribuido obliga a liberar el codigo fuente correspondiente; debe revisarse antes de integrarlo en un producto comercial.
+- El rendimiento en ingles es inferior al de Qwen3-ASR: 14,44 % frente a 3,85 % en ContextASR EN.
+- En chino con contexto, Qwen3-ASR-1.7B es mas preciso (1,22 % frente a 4,42 % en ContextASR ZH).
+- El pack esta orientado a mandarin, ingles y cantoness; no se documenta cobertura de otras lenguas.
+- El runtime y los operadores son propietarios del proyecto (`Suzukaa-a/songyan-asr`); no hay integracion estandar con frameworks genericos de inferencia.
+- La longitud de contexto, el numero de parametros y los detalles de entrenamiento no estan disponibles, lo que dificulta un dimensionamiento preciso de recursos.
+- Existe riesgo de transcripciones espurias en audio ambiente no vocal (4 de 130 casos) y de confusiones de idioma en locuciones muy cortas sin pistas.
+- No hay evidencia publicada de comportamiento con tool calling, razonamiento multietapa ni capacidades multimodales.
+- El repositorio tiene 0 descargas y 1 like en Hugging Face, por lo que su adopcion y madurez de produccion son limitadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Suzukaa-a/songyan-asr
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Suzukaa-a/songyan-asr
+- Modelo base: https://huggingface.co/FireRedTeam/FireRedASR2-AED
+- Escritorio de FireRedTeam: https://huggingface.co/FireRedTeam
+- Repositorio FireRedASR2S: https://github.com/FireRedTeam/FireRedASR2S
+- Aplicacion Songyan Input Method: https://github.com/Suzukaa-a/songyan-android
+- Runtime y operadores C++20: https://github.com/Suzukaa-a/songyan-asr

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-QTensor v0.03 (`V3-Pro`) es una compresión multimodal en FP8, sin reentrenamiento, del modelo `google/gemma-4-12B-it` desarrollada por Qtensor (equipo ZeroFold). El objetivo es ejecutar el modelo nativo en PyTorch/Safetensors dentro de un presupuesto de VRAM de 12 GiB en GPU, manteniendo el 100 % de los proyectores multimodales de visión y audio en BF16 nativo. El checkpoint ocupa 12,1 GB en el Hub y declara 11.977.699.376 parámetros.
+QTensor v0.03 (V3-Pro) es una cuantizacion FP8 sin reentrenamiento de google/gemma-4-12B-it, el modelo multimodal de Google de aproximadamente 12.000 millones de parametros. Lo desarrolla Trent Ian Parsons, que opera bajo la marca QTensor (ABN 67 960 245 395, Launceston, Tasmania, Australia), y se distribuye en formato safetensors con codigo personalizado en el Hub.
 
-La relevancia técnica está en que combina cuantización FP8 de las 48 capas de atención y los 48 bloques GeGLU con kernels Triton fusionados (GEMV Split-K y un `lm_head` INT8 group-64 con pesos atados), logrando 11,255 GiB de VRAM estática y 11,956 GiB de pico con caché de 4K, sin RAM de host. El pipeline es `any-to-any` (texto, imagen y audio de entrada), con licencia Apache 2.0 y soporte de `AutoModelForCausalLM` y `AutoModelForImageTextToText`.
+El modelo resuelve un problema concreto de despliegue: ejecutar un Gemma 4 de 12B con capacidades multimodales completas (vision y audio) dentro de un presupuesto de 12 GiB de VRAM, algo inalcanzable con los pesos en BF16 originales. Para ello comprime las 48 capas de atencion y los 48 bloques FFN a float8_e4m3fn con kernels Triton de GEMV aceleradas, mientras mantiene en bfloat16 nativo los 11 tensores de proyeccion multimodal.
 
-El modelo está orientado a despliegue en GPU de gama alta con presupuesto ajustado de memoria y a entornos air-gapped; el autor ofrece además variantes GGUF para llama.cpp, Ollama y LM Studio.
+Es relevante ahora porque propone una alternativa de inferencia en PyTorch puro frente a los GGUF de llama.cpp, que en este tamano suelen descartar los proyectores multimodales. El repositorio ocupa 12,1 GB y tiene un volumen de descargas muy bajo (95 descargas, 0 likes en el momento de la consulta), por lo que debe tratarse como una publicacion emergente y poco contrastada por terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal "unified" (Gemma 4 Unified): 48 capas de atención (40 de ventana deslizante + 8 globales `k_eq_v`), 48 bloques FFN GeGLU, 339 capas `Gemma4UnifiedRMSNorm`, proyectores de visión y audio encoder-free |
-| Parametros totales | 11.977.699.376 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha; el benchmark usa caché de 4.608 slots y prompts de 4K |
-| Tipos de cuantizacion | FP8 (`float8_e4m3fn`) por canal de salida en atención y FFN; `lm_head` INT8 group-64 atado; proyectores multimodales en BF16; cuantización NVFP4 solo en una ablación interna no publicada |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (enlace a la licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license) |
-| Formato de pesos | safetensors (checkpoint fragmentado, `custom_code`, librería `transformers`) |
+| Arquitectura | Transformer multimodal con atencion hibrida: 40 capas de ventana deslizante y 8 capas globales k_eq_v; FFN GeGLU; codificador eliminado (encoder-free) para vision y audio |
+| Parametros totales | 11.977.699.376 (segun metadatos del Hub, sobre el modelo base google/gemma-4-12B-it) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la model card; los benchmarks se ejecutan hasta 4.608 tokens de cache y contexto declarado de 4K en la ventana de VRAM |
+| Tipos de cuantizacion | Pesos lineales a float8_e4m3fn por canal de salida; lm_head INT8 agrupado en 64 (GEMV Triton fusionada); proyectores multimodales en bfloat16; KV cache en f16/bf16 por defecto |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (con license_link a la licencia oficial de Gemma 4) |
+| Formato de pesos | safetensors con codigo custom_code (qtensor_gemma4_unified); el autor publica ademas variantes GGUF en su perfil de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/gemma-4-12B-it` (revisión fijada `43c9d014b231474fa7212dbb48a762566c2b255d`), un transformer multimodal con 48 capas de atención —40 de ventana deslizante y 8 globales con `k_eq_v`— y 48 bloques FFN GeGLU, es decir, 328 proyecciones lineales cuantizadas. La cuantización de QTensor es training-free y sin QAT: comprime atención y FFN a `float8_e4m3fn` con escalas por canal de salida y acelera la inferencia mediante kernels Triton Split-K GEMV. Los 11 tensores de los proyectores de visión (`embed_vision`) y audio (`embed_audio`) permanecen en `bfloat16` nativo dentro del mismo safetensors, sin fichero `mmproj` separado.
+Sobre el backbone de Gemma 4 12B-it, el editor QTensor aplica una compresion sin entrenamiento (cero QAT y cero reentrenamiento): las 48 capas de atencion y los 48 bloques FFN GeGLU, con 328 proyecciones lineales, pasan a float8_e4m3fn con escalas por canal de salida. La salida de la cabeza lm_head se ejecuta con una unica GEMV Triton INT8 agrupada en 64, que sustituye la descompresion BF16 troceada por un buffer de salida de solo 0,50 MiB. Las 339 capas de Gemma4UnifiedRMSNorm (289 con pesos y 50 sin pesos) usan un kernel Triton basado en la raiz cuadrada IEEE tl.sqrt_rn.
 
-Las innovaciones declaradas incluyen un `lm_head` INT8 group-64 atado con un único lanzamiento Triton (1,13–1,16 ms/token, 916 GB/s, 95,4 % del pico GDDR7 de una RTX 5080), RMSNorm en Triton con `tl.sqrt_rn` IEEE para las 339 capas, y un `DualStaticGraphDecoderV3` opcional que cubre los grafos de decodificación de relleno (<1024) y de ventana deslizante (>=1024) con paridad greedy verificada 100/100. La divergencia KL media frente a BF16 exacto es 0,0833, con 95,36 % de top-1 y 8/8 de coincidencia en el siguiente token. Existen fallbacks portables a descompresión PyTorch para prefill por lotes (M > 1), GPUs con `sm < 80` y CPU. No se detallan en la información disponible los datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
+Los 11 proyectores encoder-free de vision (parches de imagen) y de audio (ventanas de 40 ms), que suman 99,91 MiB, permanecen en bfloat16 dentro del mismo checkpoint sharded, por lo que no hace falta un archivo mmproj separado. El autor incorpora un modo dual CUDA Graph opcional (DualStaticGraphDecoderV3) que cubre tanto la fase de relleno por debajo de 1.024 tokens como la decodificacion con ventana deslizante por encima, y una ruta de respaldo automatica a descompresion PyTorch portable para prefill batcheado (M mayor que 1), GPUs anteriores a sm_80 y CPU.
+
+No se detalla en la informacion disponible el dataset de entrenamiento del modelo base ni si este incluyo RLHF o DPO; el trabajo del editor es exclusivamente de cuantizacion, con una divergencia KL media declarada de 0,0833 y un 95,36 % de coincidencia en top-1 frente al BF16 descargado a CPU.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento controlable mediante la plantilla de chat (`enable_thinking`, desactivado por defecto).
-- Entrada multimodal: texto, imagen y audio (`image-text-to-text`, pipeline `any-to-any`), con proyectores de visión y audio en BF16.
-- Razonamiento matemático y resolución de problemas: 83/100 en MATH-500 (niveles 3–5) en la evaluación del autor.
-- Generación de código: 49/50 en HumanEval en la evaluación del autor.
-- Estabilidad en cadenas de razonamiento largas: 5/5 en prompts CoT de 4K sin bucles ni NaN.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no declarados en la ficha).
+- Generacion de texto y razonamiento de multiples pasos, con plantilla de chat del modelo base y modo thinking activable (por defecto desactivado, `enable_thinking=False` en los benchmarks).
+- Entrada multimodal cualquier-a-cualquiera (pipeline any-to-any): texto, imagen y audio, gestionados por los proyectores BF16 de vision y audio.
+- Generacion de codigo, evaluada en HumanEval con 49/50 aciertos segun el autor.
+- Resolucion de problemas matematicos tipo MATH-500, con 83/100 en los niveles 3 a 5.
+- Cadenas de razonamiento largas, con estabilidad verificada en 5 de 5 pruebas de CoT a 4K.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada; no se menciona ni se excluye.
 
 ## Casos de uso
 
-- Asistente multimodal en GPU de 12 GiB: el modelo procesa imagen, audio y texto en un único checkpoint safetensors con 11,956 GiB de pico a 4K, lo que permite desplegar un asistente que responde a capturas de pantalla o notas de voz en una RTX 5080 o A10 sin offload a RAM.
-- Generación de código asistida en IDE: con 49/50 en HumanEval y 49,77 tok/s de decodificación pura con caché de 512, es adecuado para autocompletado y refactorización interactiva en local.
-- Tutor de matemáticas con razonamiento extendido: 83/100 en MATH-500 niveles 3–5 y estabilidad 5/5 en CoT de 4K permiten cadenas de razonamiento largas sin bucles, activando `enable_thinking` en la plantilla de chat.
-- Análisis de documentos con imagen y texto: el pipeline `any-to-any` y los proyectores BF16 permiten extraer información de capturas, diagramas o páginas escaneadas junto a texto en una sola pasada.
-- Procesamiento de audio en local: los tensores `embed_audio` en BF16 permiten transcribir o interpretar audio de 40 ms por fragmento sin servidor externo, útil en entornos air-gapped.
-- Despliegue en entornos sin conexión: el checkpoint no requiere descargas adicionales de `mmproj` ni de código remoto en el flujo PyTorch; para entornos sin Python, el autor publica GGUF para llama.cpp, Ollama y LM Studio.
-- Evaluación comparativa de cuantización: al mantener paridad 1:1 de tokens (216/216) y KL media 0,0833 frente a BF16, sirve como referencia reproducible para validar pipelines de cuantización FP8 en modelos multimodales.
+- Atencion al cliente multimodal en GPU unica de 12 GiB: el modelo procesa texto, imagenes adjuntas y audio de 40 ms en el mismo checkpoint, de modo que un despliegue con flag de 12 GiB atendera tanto consultas escritas como envios de capturas de pantalla o notas de voz.
+- Asistente tecnicos sobre documentacion con imagenes: al conservar los proyectores de vision en BF16, sirve para tareas de comprension de diagramas, capturas de error y documentacion escaneada sin perder la calidad del codificador.
+- Razonamiento matematico asistido en entornos academicos: se ha medido 83/100 en MATH-500 niveles 3 a 5, lo que lo hace adecuado para tutoria o generacion de soluciones paso a paso, con la caveat de que el benchmark lo publica el propio editor.
+- Generacion de codigo en pipelines de CI: HumanEval 49/50 sugiere calidad competitiva; el modelo puede usarse para completar funciones o generar tests, siempre con revision humana y tests automaticos obligatorios en cada PR.
+- Investigacion en cuantizacion y kernels: el codigo abre rutas de GEMV Triton, RMSNorm IEEE y CUDA Graph estatico, lo que lo convierte en una base reproducible para estudiar cuantizacion FP8 sin reentrenamiento.
+- Despliegue en entornos air-gapped: el autor recomienda sus publicaciones GGUF para casos con cero Python y cero trust_remote_code en llama.cpp, Ollama o LM Studio, pensados para equipos enterprise con restricciones de ejecucion de codigo arbitrario.
+- Evaluacion comparativa de formatos: el checkpoint sirve para medir el equilibrio entre VRAM y latencia frente a Q8_0 y Q4_K_XL de llama.cpp en el mismo 12B, util al decidir arquitectura de despliegue.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor en RTX 5080, decodificación greedy (`do_sample=False`, `top_k=1`, `seed=42`), caché KV `f16`/`bf16` sin cuantizar, `enable_thinking=False`:
+Los resultados que aparecen a continuacion son los publicados por el autor en la model card. No hay verificacion independiente disponible.
 
-| Variante | Runtime | Multimodal | VRAM estática (GiB) | Pico 4K (GiB) | RAM host (GiB) | Decode bs=1 (tok/s) | MATH-500 (100) | HumanEval (50) | Estabilidad CoT 4K |
+| Variante | Runtime | Multimodal | VRAM estatica (GiB) | VRAM pico 4K (GiB) | RAM host (GiB) | Decodificacion bs=1 (tok/s) | MATH-500 (100) | HumanEval (50) | CoT 4K |
 |---|---|---|---|---|---|---|---|---|---|
-| V3-Pro (esta release, all-FP8) | PyTorch + Triton + DualCG | Sí (11 params BF16) | 11,255 | 11,956 (11,656 eager) | 0,000 | 36,92 (49,77 a 512) | 83/100 | 49/50 | 5/5 |
-| G12-Q8_0 (`unsloth/gemma-4-12B-it-GGUF`) | llama.cpp CUDA 13.5 | No (solo texto) | 12,771 | 12,785 | 1,036 | 60,60 | 79/100 | 49/50 | 5/5 |
-| G12-UD-Q4_K_XL (`unsloth/gemma-4-12B-it-GGUF`) | llama.cpp CUDA 13.5 | No (solo texto) | 7,834 | 7,849 | 0,684 | 91,95 | 82/100 | 49/50 | 4/5 |
-| V3-Compact-NVFP4 (ablación interna, no publicada) | PyTorch + Triton + DualCG | Sí (11 params BF16) | 8,060 | 8,972 (8,594 eager) | 0,000 | 38,22 (58,43 a 512) | 75/100 | 49/50 | 4/5 |
+| V3-Pro (esta release, all-FP8) | PyTorch + Triton + DualCG | Si (11 params BF16) | 11,255 | 11,956 | 0,000 | 36,92 (49,77 a 512) | 83/100 | 49/50 | 5/5 |
+| G12-Q8_0 (unsloth, llama.cpp) | llama.cpp CUDA 13.5 | No (solo texto) | 12,771 | 12,785 | 1,036 | 60,60 | 79/100 | 49/50 | 5/5 |
+| G12-UD-Q4_K_XL (unsloth, llama.cpp) | llama.cpp CUDA 13.5 | No (solo texto) | 7,834 | 7,849 | 0,684 | 91,95 | 82/100 | 49/50 | 4/5 |
+| V3-Compact-NVFP4 (ablation, no publicado) | PyTorch + Triton + DualCG | Si | 8,060 | 8,972 | 0,000 | 38,22 | 75/100 | 49/50 | 4/5 |
 
-Notas de metodología del autor: el throughput de V3-Pro depende del ancho de slot de `StaticCache` (49,77 tok/s a 512 slots, 39,86 tok/s a 2.688 slots, 36,92 tok/s a 4.608 slots, 18,40 tok/s en eager sin CUDA Graph). La paridad de tokenización entre `AutoTokenizer` y `llama-server /tokenize` es 216/216. No hay datos de benchmarks independientes ni de MMLU, GSM8K u otros conjuntos en la información disponible.
+Metricas adicionales declaradas: 833-857 GB/s en GEMV Split-K Triton en frio, 916 GB/s en la GEMV fusionada de lm_head (95,4 % del pico GDDR7 de una RTX 5080), 1,13-1,16 ms por token en esa operacion, y 18,40 tok/s sin CUDA Graph en ruta eager. La comparacion se hizo con una cohorte fija de 100 problemas MATH-500 de niveles 3-5 (hasta 2.048 tokens nuevos), 50 problemas HumanEval (512 tokens nuevos) y 5 prompts de CoT de 4K (4.096 tokens nuevos), con decodificacion greedy (temperatura 0,0), seed 42 y cache KV por defecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,255 GiB estática, 11,656 GiB pico eager y 11,956 GiB pico con `DualStaticGraphDecoderV3` y caché de 4.608 slots; 0,000 GiB de RAM de host según el autor.
-- GPU objetivo: RTX 5080 (GDDR7, `sm_120`), donde se midieron 916 GB/s en el `lm_head` y 833–857 GB/s en los GEMV FP8 en frío.
-- GPUs compatibles con los kernels Triton: requieren `sm >= 80`; para `sm < 80` existe fallback portable a descompresión PyTorch, con menor rendimiento.
-- GPU de consumo: sí cabe en una GPU de 12 GiB (RTX 5080, RTX 4070 Ti de 12 GiB, RTX 3060 de 12 GiB) siempre que se cumpla `sm >= 80` para los kernels acelerados; en `sm < 80` el fallback puede exceder el presupuesto.
-- Despliegue: PyTorch con `transformers` (`AutoModelForCausalLM`, `AutoModelForImageTextToText`), kernels Triton propios y `DualStaticGraphDecoderV3` opcional. Para llama.cpp, Ollama o LM Studio el autor remite a sus releases GGUF (esta release FP8 no es un GGUF).
-- Latencia y throughput: 49,77 tok/s con caché de 512 slots, 39,86 tok/s con 2.688 slots y 36,92 tok/s con 4.608 slots en RTX 5080; 18,40 tok/s en modo eager sin CUDA Graph. El `lm_head` consume 1,13–1,16 ms por token.
+- VRAM estimada: 11,26 GiB estaticos y hasta 11,96 GiB de pico con cache de 4.608 tokens; 0,000 GiB de RAM host segun el autor. El presupuesto minimo realista es de 12 GiB.
+- GPUs recomendadas: RTX 5080 para el caso medido (pico GDDR7 de 916 GB/s); otras Blackwell y Ada con sm_80 o superior son el objetivo, pero no hay pruebas publicadas de latencia en otras tarjetas.
+- GPUs consumer compatibles: tarjetas de 16 GiB como la RTX 4080 o la RTX 4060 Ti de 16 GB entran con holgura; en 12 GiB (RTX 3060 de 12 GB, RTX 4070) el margen depende del sistema y no se ha medido; las GPUs anteriores a sm_80 pierden la ruta Triton y caen al respaldo PyTorch.
+- Velocidad de memoria: la model card no fija un minimo, pero el rendimiento se apoya en el ancho de banda de GDDR7, de modo que tarjetas con mucho mas ancho de banda que la RTX 5080 (5090, H100, A100) rendiran mas sin ajuste de codigo.
+- Opciones de despliegue: transformers con AutoModelForCausalLM o AutoModelForImageTextToText cargando qtensor_gemma4_unified y codigo remoto; las variantes GGUF publicadas por el autor cubren llama.cpp, Ollama y LM Studio (b13171, -ngl 99). No se mencionan soporte en vLLM ni TGI.
+- Latencia y throughput: 36,92 tok/s en decodificacion pura con cache de 4.608 tokens y 49,77 tok/s con 512 tokens, ambos greedy y bs=1; el equivalente en llama.cpp Q8_0 alcanza 60,60 tok/s a costa de 1,52 GiB mas de VRAM y sin proyectores multimodales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (MATH-500 / HumanEval) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| QTensor gemma-4-12b-it-qtensor (V3-Pro) | 11,98 B | no disponible (caché de 4.608 slots en benchmark) | 83/100 / 49/50 | Apache 2.0 | Hugging Face, safetensors, multimodal |
-| unsloth/gemma-4-12B-it-GGUF Q8_0 | 11,98 B (base) | no disponible | 79/100 / 49/50 | Apache 2.0 | Hugging Face, GGUF, solo texto (sin `mmproj`) |
-| unsloth/gemma-4-12B-it-GGUF UD-Q4_K_XL | 11,98 B (base) | no disponible | 82/100 / 49/50 | Apache 2.0 | Hugging Face, GGUF, solo texto (sin `mmproj`) |
-| Qtensor/gemma-4-e2b-it-qtensor | no disponible (variante E2B, <4 GiB) | no disponible | no disponible | Apache 2.0 | Hugging Face, safetensors |
-
-Frente a las variantes GGUF, V3-Pro conserva los proyectores multimodales en BF16 y reduce la VRAM frente a Q8_0 en 1,52 GiB, a costa de menor throughput de decodificación (36,92 frente a 60,60 tok/s). Frente a UD-Q4_K_XL, V3-Pro usa 4,1 GiB más de VRAM pero mantiene multimodalidad y mejor estabilidad en CoT de 4K (5/5 frente a 4/5).
+| Modelo | Parametros | Contexto | Formato | Multimodal | Licencia | Rendimiento (autor) |
+|---|---|---|---|---|---|---|
+| QTensor gemma-4-12b-it-qtensor (V3-Pro) | 11,98B | No disponible (4K medido) | safetensors FP8 | Si | Apache-2.0 | 83/100 MATH-500, 49/50 HumanEval |
+| unsloth/gemma-4-12B-it-GGUF Q8_0 | 12B | No disponible | GGUF Q8_0 | No | Apache-2.0 | 79/100 MATH-500, 49/50 HumanEval |
+| unsloth/gemma-4-12B-it-GGUF UD-Q4_K_XL | 12B | No disponible | GGUF Q4_K_XL | No | Apache-2.0 | 82/100 MATH-500, 49/50 HumanEval |
+| Qtensor/gemma-4-e2b-it-qtensor (E2B) | No disponible | No disponible | safetensors FP8 | Si | Apache-2.0 | No disponible (variante edge de menos de 4 GiB) |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; hereda los del modelo base `google/gemma-4-12B-it`.
-- Riesgo de alucinación: no cuantificado en la información disponible; la divergencia KL media de 0,0833 frente a BF16 indica una degradación pequeña pero no nula en la distribución de salida.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están declarados en la ficha; el benchmark solo valida hasta 4K con caché de 4.608 slots.
-- Restricciones de licencia: el campo `license` es Apache 2.0, pero el `license_link` apunta a la licencia de Gemma 4; conviene revisar los términos de uso de Gemma 4 antes de un despliegue comercial.
-- Dependencia de kernels propios: el rendimiento y el presupuesto de VRAM declarados asumen Triton y `sm >= 80`; en GPUs anteriores o en CPU se usa el fallback PyTorch, con throughput mucho menor y posible consumo de memoria distinto.
-- Prefill por lotes: el camino acelerado no cubre `M > 1`; los prefill por lotes caen al fallback portable.
-- Reproducibilidad: los benchmarks son del autor, en una única RTX 5080 y con prompts deterministas; no hay validación independiente.
-- Multimodalidad en GGUF: las variantes GGUF comparadas en la tabla del autor no incluyen `mmproj`, por lo que no son equivalentes funcionalmente a esta release.
-- Estado del arte del repositorio: 58 descargas y 0 likes en el momento de la consulta; es una release reciente (creada el 2026-12-13) sin adopción pública contrastada.
+- Los resultados de benchmarks y de memoria los publica el propio autor; no hay evaluaciones independientes y la ado ya poca traccion del repositorio (95 descargas, 0 likes) limita la confianza inicial.
+- La cuantizacion a FP8 introduce una divergencia KL media de 0,0833 frente al BF16 exacto, lo que produce aproximadamente un 4,6 % de discrepancias en top-1; tareas sensibles a la precision exacta deberian validarse contra el modelo base.
+- Depende de codigo personalizado (qtensor_gemma4_unified) ejecutado via trust_remote_code; en entornos regulados conviene auditar el codigo o usar las variantes GGUF.
+- Los kernels Triton estan optimizados para GPU con sm_80 o superior; en hardware antiguo o CPU se activa un respaldo PyTorch que reduce notablemente el rendimiento y no presenta mediciones publicadas.
+- La comparacion frente a llama.cpp es a bs=1 y greedy; en llama.cpp el texto es mas rapido (60,60 frente a 36,92 tok/s), de modo que la ventaja de QTensor es la menor VRAM y el soporte multimodal, no la latencia.
+- Las variantes GGUF de los otros proveedores de la comparativa no incluyen proyectores de vision y audio, por lo que no sustituyen al modelo FTQ en tareas multimodales.
+- No se informa de idiomas soportados ni de sesgos especificos; el modelo hereda los sesgos del modelo base google/gemma-4-12B-it.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad ni de calibracion en la informacion disponible.
+- La licencia declarada en el repositorio es Apache-2.0, pero la model card enlaza a la licencia oficial de Gemma 4; antes de un uso comercial conviene verificar las condiciones que se aplican realmente al modelo base.
+- El pack ha sido adiestrado o comprimido por un tercero independiente que se identifica por ABN: no es una publicacion de Google y no cuenta con el respaldo del desarrollador del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Qtensor/gemma-4-12b-it-qtensor
+- Modelo en Hugging Face: https://huggingface.co/Qtensor/gemma-4-12b-it-qtensor
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Variante E2B: https://huggingface.co/Qtensor/gemma-4-e2b-it-qtensor
-- Releases GGUF del autor: https://huggingface.co/Qtensor
-- Variante GGUF de referencia citada: https://huggingface.co/unsloth/gemma-4-12B-it-GGUF
+- Perfil del editor (publicaciones GGUF): https://huggingface.co/Qtensor
+- Variante edge E2B: https://huggingface.co/Qtensor/gemma-4-e2b-it-qtensor
+- Licencia oficial de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Variantes GGUF comparadas: https://huggingface.co/unsloth/gemma-4-12B-it-GGUF

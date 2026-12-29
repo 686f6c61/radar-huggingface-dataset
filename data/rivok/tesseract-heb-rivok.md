@@ -2,114 +2,118 @@
 
 ## Resumen
 
-`heb_rivok` es un modelo de reconocimiento óptico de caracteres (OCR) para Tesseract 5, desarrollado por Rivok Labs, que mejora la lectura de hebreo impreso, incluyendo texto con signos vocálicos (niqqud). No es un modelo de lenguaje neuronal en el sentido habitual, sino un archivo `.traineddata` de Tesseract: una red LSTM de reconocimiento de líneas que se copia junto a los modelos nativos de Tesseract y funciona en cualquier entorno donde este opere, incluidos OCRmyPDF y Paperless-ngx. Su relevancia radica en que los modelos hebreos estándar de Tesseract (el `heb` de Ubuntu y el `script/Hebrew` de Google) cometen entre un 7,8% y un 11,3% de errores de carácter en texto impreso antiguo, mientras que `heb_rivok` 2.0 reduce esa tasa al 2,6%.
+`heb_rivok` es un conjunto de modelos de reconocimiento óptico de caracteres (OCR) para Tesseract 5, desarrollado por Rivok Labs, que mejora la lectura de texto hebreo impreso, incluyendo documentos modernos, libros antiguos y texto con puntos vocálicos (niqqud). No es una red neuronal nueva entrenada desde cero: son dos modelos `traineddata` afinados a partir de los modelos hebreos de Google (`script/Hebrew` y `heb` de tessdata_best) y empaquetados como un único fichero que se copia en la carpeta `tessdata` de Tesseract sin dependencias adicionales.
 
-El proyecto se distribuye en dos variantes: `heb_rivok`, que integra hebreo, inglés y dígitos en un único modelo y está afinado desde `script/Hebrew` de Google (tessdata_best), y `heb_rivok_lite`, afinado desde el modelo `heb` de Google, más rápido y que requiere `+eng` para el inglés. La versión 2.2 (diciembre de 2026) se reentrenó sin el texto de la Mishná de Torat Emet, cuya licencia CC BY-NC-SA 2.5 impedía el uso comercial, y se publica bajo CC BY-SA 4.0.
+La versión 2.2, publicada el 9 de diciembre de 2026, se reentrenó sin el texto de la Mishná de la versión 2.0/2.1 (cuya licencia Torat Emet, CC BY-NC-SA 2.5, no permite uso comercial) y se distribuye bajo CC BY-SA 4.0, la licencia de la mayor parte de su texto de entrenamiento. Según los datos del autor, sobre 1.087 líneas de cuatro libros hebreos impresos entre 1872 y 1922, `heb_rivok` 2.0 comete un 2,6 % de errores de carácter frente al 7,8 % del modelo `script/Hebrew` de Google y el 11,3 % del `heb` de Ubuntu. El repositorio ocupa 0,1 GB y el fichero de reconocimiento principal pesa 5,7 MB (int8) o 12,4 MB (float).
 
-El modelo resuelve un problema concreto: la digitalización de documentos hebreos modernos, libros antiguos (1872-1922) y textos vocalizados como libros de oración, Biblia y poesía, donde los filtros de ruido de Tesseract descartaban líneas densas en niqqud. La versión 2.1 desactiva ese filtro dentro del propio archivo del modelo, lo que reduce la tasa de error de carácter del 66% al 9% en un libro de Selichot de 1885 leído línea a línea.
+Es relevante ahora porque resuelve dos problemas concretos de quien digitaliza corpus hebreos con Tesseract: el filtro de ruido de Tesseract descarta líneas densas en niqqud (oraciones, Biblia, poesía), y la licencia inicial impedía el uso comercial. La versión 2.1 desactiva ese filtro dentro del propio fichero del modelo y la 2.2 elimina la dependencia no comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Red LSTM de Tesseract 5 (reconocimiento de líneas de texto, formato `.traineddata`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (OCR por líneas; se controla con `--psm`) |
-| Tipos de cuantización | int8 (tessdata) y float (tessdata_best) |
-| Idiomas soportados | hebreo (he) e inglés (en); `heb_rivok_lite` requiere `+eng` para inglés |
-| Licencia | CC BY-SA 4.0 (versión 2.2); versiones 2.0 y 2.1 con licencia no comercial |
-| Formato de pesos | `.traineddata` (Tesseract); tamaños de 3,5 MB a 12,4 MB según variante |
-| Pipeline | image-to-text |
-| Tamaño del repositorio | 0,1 GB |
+| Arquitectura | Red neuronal de reconocimiento de Tesseract 5 (modelo `traineddata` afinado desde LSTM de tessdata_best) |
+| Parámetros totales | No disponible (el autor no publica el recuento de parámetros) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (OCR línea a línea; el autor recomienda `--psm 7` para líneas y `--psm 13` para recortes de una línea) |
+| Tipos de cuantización | int8 (ficheros de `tessdata`, 5,7 MB y 3,5 MB) y float (ficheros de `tessdata_best`, 12,4 MB y 6,1 MB) |
+| Idiomas soportados | Hebreo (`he`) e inglés (`en`); `heb_rivok` incluye hebreo, inglés y dígitos en un solo modelo; `heb_rivok_lite` cubre hebreo y dígitos y requiere `+eng` para inglés |
+| Licencia | CC BY-SA 4.0 (versión 2.2) |
+| Formato de pesos | `traineddata` de Tesseract (no hay safetensors ni GGUF) |
+
+Variantes publicadas en la versión 2.2:
+
+| Fichero | Tamaño | Uso | SHA-256 |
+|---|---:|---|---|
+| `tessdata/heb_rivok.traineddata` | 5,7 MB | reconocimiento (int8) | `48119fd81f779b3644103b5726f7e08bedfd33cc7f34fa33e13d8cc13ec56d3e` |
+| `tessdata/heb_rivok_lite.traineddata` | 3,5 MB | reconocimiento (int8), con `+eng` | `d606c41338b838c6c7b43a4659c64b497d6b27125894808735cdd4c2df242840` |
+| `tessdata_best/heb_rivok.traineddata` | 12,4 MB | máxima precisión (float); reentrenamiento | `b4d3bcfc235a0ea28d911f7f91d1f822a849e324070352eac9ed1c051fbc03af` |
+| `tessdata_best/heb_rivok_lite.traineddata` | 6,1 MB | reentrenamiento (float) | `231e7e2e4785ba69a2e44b12e0ea3ae1da76deecf68821d335be33f81ade48fb` |
 
 ## Arquitectura y entrenamiento
 
-`heb_rivok` es un modelo de reconocimiento de Tesseract 5 basado en una red LSTM que procesa líneas de texto completas, no páginas. Se obtiene por fine-tuning de los modelos hebreos de Google: `heb_rivok` parte de `script/Hebrew` (tessdata_best) y `heb_rivok_lite` parte de `heb` (tessdata_best). El entrenamiento se documenta en los scripts `training/v2/train_v2.sh` y `train_2.2.sh` del repositorio de GitHub; la versión 2.2 replica la receta de 2.0 eliminando una única fuente, la Mishná de Torat Emet, por restricciones de licencia. No se especifica en la información disponible el número de tokens ni la composición exacta del dataset, salvo que la mayor parte del texto de entrenamiento está bajo CC BY-SA 4.0.
+Los modelos son ficheros `traineddata` de Tesseract 5 obtenidos por ajuste fino (*fine-tuning*) de los modelos hebreos de Google: `heb_rivok` parte de `script/Hebrew` (tessdata_best) y `heb_rivok_lite` parte de `heb` (tessdata_best). No se describe en la información disponible un cambio de arquitectura respecto a la red base de Tesseract; lo que sí se documenta es que la versión 2.1 incorpora en el propio fichero la desactivación del filtro de ruido de Tesseract, de modo que las líneas densas en marcas vocálicas, que antes se descartaban antes de llegar al modelo, pasan a procesarse con solo usar `-l heb_rivok`. La versión 2.0 y la 2.1 comparten red; la 2.2 usa una red distinta.
 
-La innovación técnica destacable es la incorporación de ajustes internos en el propio archivo del modelo: la versión 2.1 desactiva el filtro de ruido de Tesseract dentro del `.traineddata`, de modo que las líneas densas en niqqud que antes se descartaban como manchas se procesan correctamente con solo invocar `-l heb_rivok`. Además, Tesseract aplica los ajustes integrados en un modelo solo para el primer idioma de la combinación, por lo que el orden en `-l` importa (`heb_rivok_lite+eng`, no `eng+heb_rivok_lite`). La versión float de `heb_rivok` lee algo mejor los signos vocálicos que la int8, a costa de aproximadamente 1,3 veces el tiempo por línea.
+El entrenamiento de la versión 2.2 emplea la misma receta que la 2.0 (`training/v2/train_2.2.sh` es `train_v2.sh` con la Mishná excluida) y se apoya en texto hebreo impreso entre 1872 y 1922, además de documentos modernos; la mayor parte de ese texto está bajo CC BY-SA 4.0, licencia con la que se publica el resultado. El autor no detalla en la información disponible el número de tokens, la composición exacta del dataset ni si hubo fases de RLHF o DPO, que en un modelo de OCR de este tipo no son de aplicación habitual.
 
 ## Capacidades
 
-- OCR de hebreo impreso moderno, con tasas de error de carácter inferiores a los modelos estándar de Tesseract.
-- Lectura de texto hebreo antiguo (libros impresos entre 1872 y 1922).
-- Reconocimiento de signos vocálicos (niqqud) en texto vocalizado: libros de oración, Biblia y poesía.
-- Reconocimiento de inglés y dígitos integrado en `heb_rivok` (sin necesidad de `+eng`).
-- Compatibilidad con combinaciones de idiomas en Tesseract (`heb_rivok_lite+eng`, `heb_rivok+deu`).
-- Integración directa con OCRmyPDF y Paperless-ngx sin instalación adicional.
-- Ajuste de segmentación de página mediante `--psm` (por ejemplo, `--psm 7` para líneas y `--psm 13` para recortes de una sola línea).
-- Distribución como archivo único copiable en el directorio `tessdata`, con hashes SHA-256 publicados para verificación.
-- Instalación vía pip (`pip install tesseract-heb-rivok`) para usar el modelo con `--tessdata-dir`.
+- Reconocimiento de texto hebreo impreso, tanto en documentos modernos como en libros antiguos (el conjunto de evaluación abarca impresos de 1872 a 1922).
+- Lectura de puntos vocálicos (niqqud): en un libro de oraciones de 1885 con vocales, la versión 2.0 lee el 82 % de las marcas vocálicas frente al 56 % del modelo de Google; en el Selichot de 1885 leído línea a línea (`--psm 7`, fichero float, Tesseract 5.5.0), la tasa de error de carácter de la versión 2.1 baja del 66 % al 9 %.
+- Multilingüe dentro del mismo fichero: `heb_rivok` integra hebreo, inglés y dígitos, por lo que no necesita `+eng`; `heb_rivok_lite` cubre hebreo y dígitos y se combina con `+eng` para inglés.
+- Integración directa con el ecosistema Tesseract: funciona en cualquier entorno donde funcione Tesseract 5, incluidos OCRmyPDF y Paperless-ngx.
+- Dos perfiles de rendimiento: `heb_rivok` (más preciso, basado en `script/Hebrew`) y `heb_rivok_lite` (aproximadamente tan rápido como el `heb` de Ubuntu).
+- Dos precisiones numéricas: int8 para producción y float (`tessdata_best`) para mayor exactitud en vocales o para reentrenamiento.
+- No dispone de tool calling, modo agente, razonamiento multi-paso, visión generativa ni modo de pensamiento: es un motor de OCR, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos hebreos: bibliotecas y archivos pueden procesar libros impresos entre 1872 y 1922 con una tasa de error de carácter del 2,6% frente al 7,8% del modelo de Google, reduciendo la corrección manual posterior.
-- OCR de textos vocalizados para estudios religiosos: libros de oración, Biblias y poesía con niqqud se leen con un 82% de los signos vocálicos reconocidos (frente al 56% del modelo de Google), lo que permite indexar y buscar estos textos.
-- Digitalización de documentos modernos en hebreo: actas, contratos y correspondencia administrativa se procesan con `heb_rivok` en un solo paso, ya que el modelo incluye inglés y dígitos sin necesidad de combinar idiomas.
-- Pipeline de búsqueda documental con OCRmyPDF: al ser un `.traineddata` estándar, se integra en flujos existentes de generación de PDF con capa de texto buscable mediante `ocrmypdf -l heb_rivok`.
-- Gestión documental personal con Paperless-ngx: los usuarios pueden sustituir el modelo hebreo por defecto sin cambiar la configuración de la aplicación, mejorando la calidad del texto extraído en facturas y correspondencia.
-- Procesamiento por lotes de recortes de línea: con `--psm 13` y la variante lite, se pueden transcribir líneas individuales en sistemas de bajo consumo, como raspado de textos o anotación de corpus.
-- Investigación lingüística sobre hebreo vocalizado: la mejora en la lectura de niqqud facilita la creación de corpus anotados con vocales a partir de ediciones impresas.
-- Fine-tuning posterior: las variantes float de `tessdata_best` (12,4 MB y 6,1 MB) están pensadas para reentrenamiento sobre dominios específicos.
+- Digitalización de libros hebreos antiguos: el modelo está afinado sobre impresos de 1872-1922 y reduce la tasa de error de carácter al 2,6 % frente al 7,8 % del modelo de Google, por lo que es adecuado para proyectos de preservación de corpus históricos.
+- OCR de libros de oraciones, Biblia y poesía con niqqud: la versión 2.1 y posteriores procesan líneas densas en marcas vocálicas que Tesseract descartaba; en el Selichot de 1885 la tasa de error baja del 66 % al 9 % con `--psm 7`.
+- Búsqueda de PDF escaneados con OCRmyPDF: `ocrmypdf -l heb_rivok scanned.pdf searchable.pdf` genera PDF con capa de texto buscable sin instalar nada nuevo más allá de copiar el fichero en `tessdata`.
+- Gestión documental con Paperless-ngx: al ser un `traineddata` estándar, se sustituye el modelo hebreo de la carpeta de Tesseract y el sistema de indexación documental mejora la extracción de texto hebreo sin cambios de código.
+- Procesamiento de documentos mixtos hebreo-inglés: `heb_rivok` incluye ambos idiomas en un solo fichero, lo que evita la combinación `heb+eng` y sus conflictos de configuración en páginas con vocales.
+- Pipelines de extracción de texto en servidores sin GPU: el fichero int8 de 5,7 MB se ejecuta en CPU con Tesseract 5 y es desplegable en contenedores o instalaciones existentes mediante `pip install tesseract-heb-rivok`.
+- Reentrenamiento y ajuste fino posterior: los ficheros float de `tessdata_best` (12,4 MB y 6,1 MB) están pensados explícitamente para seguir afinando el modelo con corpus propios.
+- Digitalización de colecciones con requisitos de licencia comercial: la versión 2.2, bajo CC BY-SA 4.0 y sin el texto de la Mishná de licencia no comercial, es apta para productos y servicios comerciales siempre que se respete la atribución y la compartición bajo la misma licencia.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card comparan sobre 1.087 líneas de cuatro libros hebreos impresos entre 1872 y 1922, y sobre un libro de oración vocalizado de 1885:
+Datos publicados por el autor en la model card (no se han publicado resultados de benchmarks adicionales en la información disponible):
 
-| Prueba | Modelo | Métrica | Resultado |
-|---|---|---|---|
-| 1.087 líneas, libros 1872-1922 | Google `script/Hebrew` (tessdata_best) | Tasa de error de carácter | 7,8% |
-| 1.087 líneas, libros 1872-1922 | `heb_rivok` 2.0 | Tasa de error de carácter | 2,6% |
-| 1.087 líneas, libros 1872-1922 | `heb_rivok` 2.0 int8 | Tasa de error de carácter | 2,7% |
-| 1.087 líneas, libros 1872-1922 | `heb` de Ubuntu | Tasa de error de carácter | 11,3% |
-| Libro de oración vocalizado 1885 | Google `script/Hebrew` | Signos vocálicos reconocidos | 56% |
-| Libro de oración vocalizado 1885 | `heb_rivok` 2.0 | Signos vocálicos reconocidos | 82% |
-| Libro de oración vocalizado 1885 | `heb` de Ubuntu | Signos vocálicos reconocidos | 23% |
-| Selichot 1885, línea a línea (`--psm 7`, float, Tesseract 5.5.0) | `heb_rivok` 2.0 | Tasa de error de carácter | 66% |
-| Selichot 1885, línea a línea (`--psm 7`, float, Tesseract 5.5.0) | `heb_rivok` 2.1 | Tasa de error de carácter | 9% |
+| Prueba | Modelo | Resultado |
+|---|---|---|
+| 1.087 líneas de cuatro libros hebreos (1872-1922), error de carácter | `heb_rivok` 2.0 (float) | 2,6 % |
+| 1.087 líneas de cuatro libros hebreos (1872-1922), error de carácter | `heb_rivok` 2.0 (int8) | 2,7 % |
+| 1.087 líneas de cuatro libros hebreos (1872-1922), error de carácter | Google `script/Hebrew` (tessdata_best) | 7,8 % |
+| 1.087 líneas de cuatro libros hebreos (1872-1922), error de carácter | `heb` de Ubuntu | 11,3 % |
+| Libro de oraciones con vocales de 1885, marcas vocálicas leídas | `heb_rivok` 2.0 | 82 % |
+| Libro de oraciones con vocales de 1885, marcas vocálicas leídas | Google `script/Hebrew` | 56 % |
+| Libro de oraciones con vocales de 1885, marcas vocálicas leídas | `heb` de Ubuntu | 23 % |
+| Selichot de 1885 con vocales, línea a línea (`--psm 7`, float, Tesseract 5.5.0), error de carácter | Versión 2.1 | 9 % (antes 66 %) |
 
-No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K) en la información disponible, ya que no se trata de un modelo de lenguaje.
+El autor indica además que el fichero float de `heb_rivok` lee las vocales algo mejor que el int8 a aproximadamente 1,3 veces su tiempo por línea. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de modelos de lenguaje, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- No requiere GPU: Tesseract 5 ejecuta estos modelos en CPU; el OCR es una tarea de inferencia LSTM ligera.
-- VRAM estimada para inferencia: no aplica (ejecución en CPU); el archivo del modelo ocupa entre 3,5 MB y 12,4 MB en disco.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. No se documentan aceleraciones por GPU específicas para estos modelos.
-- Cabe en cualquier equipo consumer: el requisito es Tesseract 5 instalado y el archivo copiado en el directorio `tessdata`.
-- Opciones de despliegue: Tesseract 5 directamente (`tesseract page.png out -l heb_rivok`), OCRmyPDF (`ocrmypdf -l heb_rivok`), Paperless-ngx, y el paquete pip `tesseract-heb-rivok` con `--tessdata-dir`.
-- Latencia y throughput: no se publican cifras absolutas; la model card indica que la variante float de `heb_rivok` tarda aproximadamente 1,3 veces el tiempo por línea de la int8, y que `heb_rivok_lite` es aproximadamente tan rápida como el `heb` de Ubuntu.
+- No requiere GPU: Tesseract 5 ejecuta estos modelos en CPU.
+- VRAM estimada para inferencia: 0 GB (ejecución en CPU); no se dispone de datos de consumo de memoria RAM.
+- GPU recomendadas: no aplica; no hay soporte GPU documentado para Tesseract en la información disponible.
+- Cabe en cualquier equipo consumer, incluidos portátiles y Raspberry Pi, dado el tamaño de 3,5 a 12,4 MB del fichero de modelo.
+- Opciones de despliegue: binario `tesseract` (Tesseract 5), `ocrmypdf`, Paperless-ngx y el paquete `pip install tesseract-heb-rivok` con `--tessdata-dir "$(python -m tesseract_heb_rivok)"`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un `traineddata`.
+- Latencia y throughput: el autor indica que `heb_rivok_lite` es aproximadamente tan rápido como el `heb` de Ubuntu y que el fichero float de `heb_rivok` tarda unas 1,3 veces más por línea que el int8; no se publican cifras absolutas de líneas por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Origen | Idiomas | Niqqud | Tasa de error de carácter (libros 1872-1922) | Licencia |
-|---|---|---|---|---|---|
-| `heb_rivok` 2.2 | Rivok Labs (fine-tuning de `script/Hebrew`) | he, en, dígitos | Sí | 2,6% (2.0) | CC BY-SA 4.0 |
-| `heb_rivok_lite` 2.2 | Rivok Labs (fine-tuning de `heb`) | he, dígitos (inglés con `+eng`) | Sí | no disponible | CC BY-SA 4.0 |
-| Google `script/Hebrew` (tessdata_best) | Google | he | Parcial (56% de vocales) | 7,8% | no disponible en la información |
-| `heb` de Ubuntu | Ubuntu | he | Parcial (23% de vocales) | 11,3% | no disponible en la información |
+| Modelo | Origen | Idiomas | Niqqud | Error de carácter (1.087 líneas, 1872-1922) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `heb_rivok` 2.2 (int8) | Rivok Labs, afinado desde `script/Hebrew` | he, en, dígitos en un solo fichero | Sí (82 % de marcas en el libro de 1885, dato de 2.0) | 2,7 % (dato de 2.0 int8) | CC BY-SA 4.0 | Hugging Face, GitHub, pip |
+| `heb_rivok_lite` 2.2 | Rivok Labs, afinado desde `heb` | he, dígitos; requiere `+eng` | Sí | No disponible | CC BY-SA 4.0 | Hugging Face, GitHub, pip |
+| Google `script/Hebrew` (tessdata_best) | Google | he (con `+eng` para inglés) | Sí, 56 % de marcas | 7,8 % | Licencia de tessdata_best (Apache 2.0 según la distribución de Tesseract) | tessdata_best |
+| `heb` de Ubuntu | Tesseract/Ubuntu | he | Sí, 23 % de marcas | 11,3 % | Apache 2.0 | Paquete de Ubuntu |
+| Versiones 2.0 y 2.1 de `heb_rivok` | Rivok Labs | he, en | Sí | 2,6 % (2.0 float) | No comercial (CC BY-NC-SA 2.5 por el texto de la Mishná) | Releases v2.0 y v2.1 en GitHub |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no razona ni responde preguntas; su única función es transcribir imágenes de texto a caracteres.
-- Riesgo de error en texto vocalizado: incluso la mejor variante reconoce el 82% de los signos vocálicos, por lo que un 18% se pierde o se confunde; en textos con niqqud denso la revisión humana sigue siendo necesaria.
-- El filtro de ruido desactivado en 2.1 puede hacer que líneas con marcas o manchas se procesen como texto, con posible ruido adicional en documentos no vocalizados.
-- En páginas vocalizadas con `heb_rivok_lite`, no debe combinarse con `+eng`: en las pruebas, `+eng` escribió letras latinas sobre líneas vocalizadas.
-- El orden de idiomas en `-l` importa: los ajustes integrados del modelo solo se aplican al primer idioma de la combinación.
-- Para recortes de una sola línea debe usarse `--psm 13`; otros modos de segmentación pueden degradar el resultado.
-- Sesgos conocidos: no se documentan sesgos específicos, pero el rendimiento depende del tipo de imprenta y de la calidad del escaneo; el modelo se entrenó principalmente con textos impresos entre 1872 y 1922 y documentos modernos.
-- Restricciones de licencia: la versión 2.2 es CC BY-SA 4.0, lo que permite uso comercial pero obliga a compartir las obras derivadas bajo la misma licencia y a atribuir a Rivok Labs. Las versiones 2.0 y 2.1 tienen licencia no comercial y no deben usarse en producción comercial.
-- La atribución es un requisito del autor: debe incluirse la línea "Uses heb_rivok by Rivok Labs" en README, documentación o páginas "Acerca de".
-- Los hashes SHA-256 publicados deben verificarse antes de copiar el archivo, ya que el modelo se distribuye como archivo binario sin firma.
-- No se dispone de datos sobre latencia absoluta ni throughput en la información proporcionada.
+- Ámbito restringido a texto impreso: el propio autor etiqueta el modelo como `printed-text`; no hay datos sobre manuscritos ni escritura a mano.
+- Riesgo de alucinación de caracteres: como todo OCR, puede producir texto plausible pero incorrecto, especialmente en líneas con vocales o en escaneos de baja calidad; las tasas de error publicadas son del 2,6-2,7 % en el conjunto de evaluación del autor, no en cualquier corpus.
+- Filtro de ruido: la desactivación del filtro de líneas densas en niqqud está incorporada en el fichero del modelo y Tesseract solo aplica la configuración integrada del primer idioma, por lo que el modelo debe colocarse primero en la combinación (`-l heb_rivok_lite+eng`, no `eng+heb_rivok_lite`).
+- Páginas con vocales y modelo lite: el autor advierte de que `+eng` escribió letras latinas sobre líneas con vocales en su prueba; en ese caso debe usarse `heb_rivok_lite` solo.
+- Recortes de línea: para imágenes que contienen una sola línea se recomienda `--psm 13`.
+- Licencia: la versión 2.2 es CC BY-SA 4.0, lo que exige atribución («Uses heb_rivok by Rivok Labs») y compartir las obras derivadas bajo la misma licencia; las versiones 2.0 y 2.1 no permiten uso comercial por incluir texto de la Mishná bajo CC BY-NC-SA 2.5.
+- Idioma: fuera de hebreo e inglés (y dígitos) no hay cobertura documentada; para otros idiomas hay que combinar con modelos adicionales de Tesseract y respetar el orden de colocación.
+- Modelo de nicho con métricas limitadas: las cifras proceden de un conjunto de evaluación del propio autor (1.087 líneas de cuatro libros y un libro de oraciones de 1885); no hay evaluación independiente publicada en la información disponible.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de adopción comunitaria ni de soporte continuado más allá del historial de versiones publicado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rivok/tesseract-heb-rivok
 - Artículo con ejemplos: https://rivoklabs.com/research/tesseract-hebrew?ref=hf
 - Benchmark de OCR hebreo (11 motores gratuitos comparados): https://rivoklabs.com/research/hebrew-ocr-benchmark?ref=hf
-- Release en GitHub v2.2: https://github.com/RivoksLab/tesseract-heb-rivok/releases/tag/v2.2
-- Release v2.0: https://github.com/RivoksLab/tesseract-heb-rivok/releases/tag/v2.0
-- Release v2.1: https://github.com/RivoksLab/tesseract-heb-rivok/releases/tag/v2.1
+- Release v2.2 en GitHub: https://github.com/RivoksLab/tesseract-heb-rivok/releases/tag/v2.2
+- Release v2.1 en GitHub: https://github.com/RivoksLab/tesseract-heb-rivok/releases/tag/v2.1
+- Release v2.0 en GitHub: https://github.com/RivoksLab/tesseract-heb-rivok/releases/tag/v2.0
 - Repositorio GitHub: https://github.com/RivoksLab/tesseract-heb-rivok
-- CITATION.cff: https://github.com/RivoksLab/tesseract-heb-rivok/blob/main/CITATION.cff
+- Fichero de citación: https://github.com/RivoksLab/tesseract-heb-rivok/blob/main/CITATION.cff
 - Rivok Labs: https://rivoklabs.com/?ref=hf
+- Paquete pip: `pip install tesseract-heb-rivok`

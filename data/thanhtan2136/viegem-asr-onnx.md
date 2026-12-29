@@ -1,76 +1,81 @@
 # thanhtan2136/viegem-asr-onnx
 
 ## Resumen
-VieGem-ASR ONNX es una exportación a formato ONNX (FP32, opset 18) del checkpoint vietnamita de reconocimiento automático de habla `5CD-AI/VieGem-ASR`, publicado por el usuario `thanhtan2136`. El modelo resuelve la transcripción de audio en vietnamita (`vi`) mediante un esquema híbrido formado por un codificador tipo Conformer causal, un lector transformer y una cabeza CTC, todo empaquetado dentro de un único grafo ONNX que acepta WAV mono a 16 kHz y devuelve logits CTC por trama.
+VieGem-ASR ONNX es la exportación a formato ONNX (opset 18) del checkpoint `5CD-AI/VieGem-ASR`, un sistema de reconocimiento automático de voz (ASR) especializado en vietnamita con soporte para cambio de código vietnamita-inglés. Lo publica el usuario de Hugging Face `thanhtan2136` (Thanh Tân) y está pensado para servir reconocimiento de voz en tiempo real o por lotes sin dependencia de frameworks de Python pesados: todo el pipeline acústico (LogMel, encoder, reader y cabeza CTC) reside dentro del grafo.
 
-El interés práctico radica en que integra el preprocesado LogMel, el codificador, el lector y la cabeza CTC en un solo grafo, lo que simplifica el despliegue en entornos sin PyTorch y permite inferencia en CPU mediante ONNX Runtime. La arquitectura emplea atención causal por fragmentos de 480 ms con 8 fragmentos de contexto izquierdo y sin look-ahead, lo que facilita una ruta de streaming aunque esta exportación concreta corresponde únicamente al modo offline.
+El modelo no contiene decoder autorregresivo: recibe audio raw a 16 kHz mono y devuelve logits CTC por frame en una sola pasada. Esto lo hace adecuado para despliegues ligeros con un servidor en Go (QUAN-Transcribe) que expone una API compatible con OpenAI, además de SSE y WebSocket para streaming. El repo incluye variantes FP32, FP16 e INT8, un vocabulario de 21031 unidades y un modelo de lenguaje KenLM 4-gram opcional para decodificación con beam search.
 
-Se trata de un modelo de autor individual, sin descargas ni valoraciones registradas en el momento de la consulta, con licencia MIT y vocabulario CTC de 21.031 unidades derivado del tokenizador de Gemma.
+Su relevancia radica en la escasez de modelos ASR open source de calidad para vietnamita en formato ONNX listo para producción, con licencia MIT y soporte de code-switching, lo que facilita la integración en aplicaciones de transcripción, subtitulado y asistentes de voz sin grandes infraestructuras.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador Conformer causal (torre gemma4_audio) + lector transformer + cabeza CTC |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Atencion causal por fragmentos de 480 ms, 8 fragmentos de contexto izquierdo, sin look-ahead |
-| Tipos de cuantizacion | Solo FP32 en la exportacion publicada (FP16 no soportado por desbordamiento de la mascara de atencion con -1e9) |
-| Idiomas soportados | Vietnamita (`vi`) |
+| Arquitectura | Encoder Conformer causal + reader transformer + cabeza CTC (sin decoder autorregresivo) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | Chunks de 480 ms con 8 chunks de contexto izquierdo (aprox. 3,84 s de contexto) y sin look-ahead |
+| Tipos de cuantización | FP32, FP16 e INT8 |
+| Idiomas soportados | Vietnamita y cambio de código vietnamita-inglés |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 18, FP32) y `vocab.json` con 21.031 entradas |
+| Formato de pesos | ONNX (opset 18); `vocab.json` y KenLM (`viegem_lm.bin`) como artefactos auxiliares |
 
 ## Arquitectura y entrenamiento
-El codificador es una torre de audio `gemma4_audio` con 12 capas Conformer, dimensión oculta 1024 y atención causal por fragmentos de 480 ms con 8 fragmentos de contexto izquierdo y sin look-ahead. El lector está formado por 6 capas transformer con pre-norm y dimensión 768, a las que se añade una única convolución depthwise causal con kernel 15. La cabeza es una CTC sobre 21.031 unidades, donde 0 es blank, 1 es unk y 2+i corresponde a la pieza i del tokenizador de Gemma.
+El grafo se compone de tres bloques. El encoder es una torre de audio tipo `gemma4_audio`, definida como un Conformer de 12 capas con dimensión oculta 1024 y atención causal por chunks (480 ms por chunk, 8 chunks de contexto izquierdo, sin look-ahead). El reader añade 6 capas de transformer pre-norm con d=768 y una única convolución causal depthwise (kernel 15). La cabeza final es una CTC sobre 21031 unidades: índice 0 para blank, 1 para unk y 2+i para el i-ésimo token del tokenizer de Gemma.
 
-El grafo ONNX incluye LogMel, codificador, lector y cabeza CTC, y produce dos salidas: `logits (B, T, V)` en float32 y `logit_lens (B,)` en int64 con el número de tramas válidas por elemento. La decodificación es voraz: argmax por trama, colapso de repeticiones, eliminación de blank y mapeo de unidades a texto mediante `vocab.json`. No se han publicado datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. La model card declara que la exportación es numéricamente paritaria con el checkpoint PyTorch original.
+La salida son `logits (B, T, V)` en float32 y `logit_lens (B,)` en int64, que indican el número de frames válidos por ítem. El pipeline completo (LogMel, encoder, reader y CTC) se ejecuta en una sola pasada ONNX, sin decoding autoregresivo. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card reporta paridad con el checkpoint de PyTorch: los logits por ítem coinciden a 4e-5, no hay fuga de padding y una ventana de 10/15 chunks reproduce exactamente el argmax del chunk más reciente.
 
 ## Capacidades
-- Reconocimiento automático de voz en vietnamita sobre audio mono a 16 kHz.
-- Salida de logits CTC por trama, apta para decodificación voraz o para integrarse con decodificadores externos.
-- Diseño causal con contexto izquierdo acotado en fragmentos de 480 ms, base para una ruta de streaming (no incluida en esta exportación).
-- Inclusión de LogMel dentro del grafo, lo que elimina dependencias de preprocesado externo.
-- Inferencia mediante ONNX Runtime en CPU o GPU sin necesidad de PyTorch.
-- No dispone de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento extendido.
+- Reconocimiento automático de voz en vietnamita con audio de entrada a 16 kHz mono.
+- Manejo de code-switching vietnamita-inglés dentro de la misma emisión.
+- Salida a nivel de frame mediante logits CTC, apta para decodificación greedy o beam search con KenLM.
+- Decodificación greedy integrada en el grafo (colapso de repeticiones, eliminación de blank y mapeo de unidades con `vocab.json`).
+- Fusión opcional con un modelo de lenguaje KenLM 4-gram word-level para reducir el WER.
+- Streaming en el servidor mediante recomputación por ventanas (no nativo dentro del grafo).
+- API compatible con OpenAI para transcripciones (`/v1/audio/transcriptions`), además de SSE y WebSocket.
+- No dispone de capacidades de texto generativo, razonamiento, visión ni tool calling.
 
 ## Casos de uso
-- Transcripción de llamadas de atención al cliente en vietnamita: el modelo procesa audio mono a 16 kHz y devuelve texto mediante decodificación voraz, suficiente para generar actas y registros posteriores.
-- Subtitulado y transcripción de vídeo en vietnamita: al integrar LogMel en el grafo, el pipeline se reduce a extraer audio a 16 kHz y ejecutar una inferencia ONNX Runtime por segmento.
-- Despliegue en servidores sin PyTorch: la exportación ONNX permite usar `CPUExecutionProvider` en contenedores ligeros con dependencias mínimas.
-- Prototipado y evaluación de decodificadores CTC: la salida de logits por trama permite acoplar decodificadores beam search o modelos de lenguaje externos sin modificar la red.
-- Investigación en ASR streaming: la arquitectura causal por fragmentos de 480 ms con 8 fragmentos de contexto facilita el estudio de métodos de decodificación incremental, aunque habría que generar una exportación específica para streaming.
-- Alineación y segmentación temporal de audio: las tramas con `logit_lens` válido permiten localizar palabras o fragmentos en el audio a partir de las transiciones de la salida CTC.
+- Subtitulado de vídeo y transcripción de reuniones en vietnamita: el modelo procesa audio de 16 kHz en una sola pasada y su cabeza CTC permite transcripción en streaming. La ventana causal con 8 chunks de contexto izquierdo (~3,84 s) mantiene coherencia local sin look-ahead.
+- Atención al cliente con grabaciones mixtas vietnamita-inglés: soporta code-switching, lo que resulta habitual en sectores bilingües como comercio electrónico y soporte técnico en Vietnam.
+- Integración en pipelines de datos para fine-tuning de modelos de lenguaje: transcripción masiva de audio en ONNX INT8 sobre CPU abarata la generación de datasets en vietnamita.
+- Despliegue edge o en servidores modestos: el grafo INT8 cabe en CPU sin GPU, y el servidor Go (QUAN-Transcribe) evita el stack de Python, reduciendo footprint y latencia.
+- Transcripción bancaria o de seguros con vocabulario específico: el KenLM 4-gram opcional permite ajustar el vocabulario al dominio y penalizar palabras desconocidas en la decodificación con beam search.
+- Voicebots y asistentes de voz en streaming: la combinación de recomputación por ventanas en el servidor con WebSocket facilita transcripciones incrementales para agentes conversacionales.
+- Búsqueda y archivado de llamadas: la decodificación greedy integrada hace viable la indexación batch de grandes volúmenes de audio sin entrenar ni gestionar pipelines adicionales.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pruebas de paridad numérica frente al checkpoint PyTorch: los logits de un elemento coinciden con tolerancia de 4e-5, el elemento 0 de un lote coincide exactamente con la inferencia individual en ONNX, el padding no se filtra a la salida y una ventana de 10/15 fragmentos reproduce exactamente el argmax del fragmento más reciente.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la paridad numérica frente al checkpoint original en PyTorch (diferencia máxima de 4e-5 en logits, coincidencia exacta del argmax por chunk). No hay WER, MMLU ni cifras comparativas con otros modelos ASR vietnamitas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible el número de parámetros, por lo que no se puede estimar con precisión. El único formato publicado es FP32, lo que implica mayor footprint de memoria que una versión FP16 o cuantizada.
-- GPU recomendadas: no disponible. Al estar en ONNX y sin datos de tamaño, cualquier GPU con soporte de ONNX Runtime podría ejecutarlo, pero no hay cifras para recomendar modelos concretos.
-- GPU de consumo: no se dispone de datos que confirmen si cabe en tarjetas como RTX 4090 o similares. La ejecución en CPU es viable según el ejemplo de la model card.
-- Opciones de despliegue: ONNX Runtime es la vía oficial. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo ASR.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita. El repo ocupa 2,6 GB y contiene FP32, FP16 e INT8; la model card no publica tamaño por variante. Como referencia, un checkpoint de tres grafos sumando 2,6 GB sugiere variantes del orden de 1,2 GB (FP32), 600 MB (FP16) y 300 MB (INT8), pero es una estimación no confirmada.
+- GPU recomendadas: cualquier GPU CUDA con soporte del ExecutionProvider de ONNX Runtime; la model card no ofrece lista específica.
+- GPU de consumo: previsiblemente cabe en GPUs consumer (RTX 30/40) por el reducido tamaño del grafo, aunque no hay confirmación oficial.
+- Opciones de despliegue: ONNX Runtime (CPU o CUDA), servidor Go QUAN-Transcribe con API compatible con OpenAI, imágenes Docker `phamthanhtanlop92/quan-asr:latest-onnx` (CPU) y `latest-gpu-onnx` (CUDA), y manifiesto de backend para GPUStack (`deploy/gpustack-backend.yaml`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VieGem-ASR ONNX (este) | Conformer + lector transformer + CTC | Fragmentos de 480 ms con 8 de contexto izquierdo | MIT | Hugging Face (`thanhtan2136/viegem-asr-onnx`) |
-| VieGem-ASR original (`5CD-AI/VieGem-ASR`) | Conformer + lector transformer + CTC | Igual, según el checkpoint base | no disponible en la informacion proporcionada | Hugging Face |
-| `google/embeddinggemma-2` (base_model listado) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Tipo | Idiomas | Contexto/ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VieGem-ASR ONNX (este) | CTC, Conformer causal + transformer | vi, en (code-switching) | Chunks 480 ms, 8 de contexto | MIT | HF + Docker + Go server |
+| 5CD-AI/VieGem-ASR | Modelo base original (no ONNX) | vi, en (code-switching) | Mismo encoder Conformer | no disponible | HF |
+| Otros ASR vietnamitas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al checkpoint original del que deriva esta exportación. No se dispone de datos sobre su licencia, tamaño ni benchmarks en la información proporcionada, por lo que no es posible establecer un ranking de rendimiento.
+No se dispone de datos suficientes en la información proporcionada para comparar con alternativas publicadas de la misma tarea.
 
 ## Limitaciones y advertencias
-- Solo FP32: la máscara de atención usa -1e9, lo que desborda en FP16, por lo que no se puede convertir directamente a media precisión.
-- La exportación corresponde únicamente al modo offline; la ruta de streaming requiere una exportación separada.
-- Cobertura lingüística restringida al vietnamita; no se documenta soporte para otros idiomas.
-- Riesgo de alucinación y errores de transcripción inherente a un modelo CTC voraz sin modelo de lenguaje de corrección; conviene aplicar normalización y verificación en producción.
-- Sin benchmarks públicos de calidad (WER/CER) en la información disponible, por lo que no se recomienda asumir un nivel de precisión concreto en producción.
-- Licencia MIT, que permite uso comercial y modificación con atribución y sin garantía.
-- Modelo de autor individual con 0 descargas y 0 likes en el momento de la consulta; se recomienda validar la reproducibilidad del grafo antes de integrarlo en producción.
+- La decodificación greedy es inferior al beam search con KenLM; sin la fusión LM el WER puede ser notablemente mayor.
+- Las variantes FP16 e INT8 sacrifican precisión frente a FP32; el servidor las selecciona automáticamente en función del backend y conviene validar el impacto en el dominio concreto.
+- El streaming no es nativo: el grafo ejecuta por ventanas y el servidor se encarga de la recomputación, con la latencia y el solapamiento asociados.
+- El modelo cubre vietnamita e inglés; no hay evidencia de soporte de otras lenguas ni de calidad garantizada en dialectos regionales.
+- No se han publicado evaluaciones de sesgos, robustez ante ruido o desviaciones en audio telefónico (8 kHz) o de baja calidad.
+- No se reportan benchmarks externos ni comparaciones con otros ASR vietnamitas, por lo que la calidad real frente a alternativas no está documentada.
+- Tratamiento de datos personales en audio de clientes: aunque la licencia MIT permite uso comercial, quien despliegue el modelo es responsable del cumplimiento normativo sobre las grabaciones procesadas.
+- El repo tiene 0 descargas y 0 likes al momento de la consulta; conviene revisar la actividad y posibles actualizaciones del autor.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/thanhtan2136/viegem-asr-onnx
-- Checkpoint base: https://huggingface.co/5CD-AI/VieGem-ASR
-- Modelo base adicional listado: https://huggingface.co/google/embeddinggemma-2
+- Hugging Face: https://huggingface.co/thanhtan2136/viegem-asr-onnx
+- Repositorio del servidor Go (QUAN-Transcribe): https://github.com/tanpham380/QUAN-Transcribe
+- Imágenes Docker (CPU): https://hub.docker.com/r/phamthanhtanlop92/quan-asr
+- Modelo base original: https://huggingface.co/5CD-AI/VieGem-ASR

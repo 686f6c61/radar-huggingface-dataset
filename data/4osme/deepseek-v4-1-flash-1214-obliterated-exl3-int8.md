@@ -1,84 +1,93 @@
 # 4osme/DeepSeek-V4.1-Flash-1214-OBLITERATED-EXL3-INT8
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-OBLITERATED-EXL3-INT8 es una cuantizacion mixta de precision publicada por el usuario 4osme (repo 4osme) sobre el checkpoint base DeepSeek-V4.1-Flash-1214-OBLITERATED, una variante del modelo DeepSeek-V4.1-Flash-1214. El autor aplica un esquema hibrido de cuantizacion EXL3-INT8 (formato mul24) para los expertos enrutados del MoE y Q8_0 para las capas densas y la LM head, con el objetivo de comprimir drásticamente un modelo MoE de gran tamano para que pueda ejecutarse en hardware de consumo (RDNA4 e Intel Arc Xe2) y en configuraciones con VRAM limitada.
 
-La ficha del repo destaca por incluir un diseno de un solo branch con activos compartidos deduplicados via Xet (engram/, shared/, dspark/, vision/) entre niveles de cuantizacion. El tier 1.69bpw ocupa unos 128,2 GB sin contar las tablas N-gram de Engram (203,07 GB adicionales en FP8, que se sirven por streaming desde NVMe), para un total de 331,27 GB en 47 safetensors. La cuantizacion reduce el promedio de los expertos enrutados a 1,61 bpw manteniendo capas densas y cabecera en Q8_0.
+DeepSeek-V4.1-Flash-1214-OBLITERATED-EXL3-INT8 es una cuantización de precisión reducida del modelo base DeepSeek-V4.1-Flash-1214-OBLITERATED, publicada por el usuario 4osme en Hugging Face el 26 de diciembre de 2026. No se trata de un modelo entrenado desde cero, sino de un empaquetado cuantizado con EXL3-INT8, LDLQ por bloques de Hessian y refit por columna `svh`, pensado para reducir el espacio en disco y hacer viable la inferencia de un modelo Mixture-of-Experts (MoE) de gran tamaño sobre hardware de consumo y aceleradores Intel Arc Xe2.
 
-Es relevante ahora porque demuestra una via practica de ejecutar arquitecturas MoE muy grandes con contexto nominal de 1M tokens en GPU de gama alta con 44 GB de VRAM mas 96 GB de RAM, usando cuantizacion de baja precision selectiva y streaming de tablas de memoria.
+El modelo conserva la modalidad image-text-to-text del original y se distribuye en una estructura de repositorio con carpetas compartidas y niveles de cuantización (`IQ1_M/` disponible y `IQ1_S/` previsto). En el nivel disponible `IQ1_M/`, las matrices de expertos enrutados promedian 1,6458 bpw y el tamaño activo excluyendo las tablas Engram es de 130,7 GB, con un total de repositorio de 609,0 GB. La licencia declarada es MIT.
+
+Su relevancia actual radica en que demuestra una técnica de cuantización agresiva (hasta 1,5 bpw en matrices críticas y ninguna capa a 1,0 bpw) para modelos MoE multimodales, con perfil de sensibilidad por capa tomado de ISTA-DASLab y formato compatible con `exllamav3` 1.6 y `project-maya`, lo que permite offload de RAM y decodificación especulativa con el drafter MTP incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deepseek_v41) con YOCO de 4 capas fuente (2, 8, 14, 20), MTP/DSpark y tablas Engram N-gram |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer; el repo menciona capas densas, expertos enrutados, tablas Engram N-gram, visión y MTP/DSpark (arquitectura exacta del base no disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M), segun la model card |
-| Tipos de cuantizacion | EXL3-INT8 (mul24) en expertos enrutados; Q8_0 en capas densas y LM head; BF16/F32 en no-enrutados; FP8 E4M3+E8M0 en tablas Engram; BF16 en vision |
-| Idiomas soportados | no disponibles |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3-INT8 con tasas `k2 ∈ {3, 4, 5}` (1,5 / 2,0 / 2,5 bpw) en expertos enrutados; Q8_0 en capas densas y LM head; Q6_K en tablas Engram; BF16 en torre de visión; MTP a 4,0 bpw (por defecto) o 2,0 bpw (opcional) |
+| Idiomas soportados | no disponible (el calibrado incluye texto multilingüe, pero no se enumeran idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (47 archivos; 46 en modo sin vision) |
+| Formato de pesos | safetensors (empaquetado propietario de tiles EXL3-INT8 con `mul24 = 0x00DCD12D`); no se distribuye GGUF en este repo |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE (deepseek_v41) con 384 expertos enrutados por capa principal (matrices de 5120 x 2304) a lo largo de 40 capas (L00-L39), y 128 expertos por capa MTP en el bloque DSpark/MTP (MTP 0-2). La model card cita una arquitectura YOCO de 4 capas fuente (2, 8, 14, 20) y una cache KV comprimida en FP4 con indexer (ckv = 288 B/row, ik = 72 B/row), lo que reduce el consumo de contexto de 1M tokens a unos 1,12 GB de VRAM adicionales (aproximadamente 0,93 GB en la GPU principal y 0,19 GB en una secundaria).
 
-La cuantizacion es un diseno mixto: EXL3-INT8 (mul24) para expertos enrutados con un promedio de 1,61 bpw en L00-L39 (15.360 expertos, incluidas matrices F16 suh/svh de 0,70 GB) y 4,00 bpw en los expertos MTP enrutados; Q8_0 para capas densas (Attention, Shared, proyecciones Engram, MTP denso; 656 matrices) y la LM head (129280 x 5120, con RMSE relativo de 5,37e-3 frente a BF16). Los tensores no-enrutados (embed, router, HC, Markov, normas) se mantienen en BF16/F32. Las tablas Engram N-gram se almacenan en FP8 (E4M3 + E8M0, 203,07 GB) y se sirven por streaming bajo demanda desde NVMe mediante la cache de paginas del sistema operativo. El concepto de cuantizacion EXL3-INT8/mixta proviene de kusuriya-labs/shelf (orientado a RDNA4/GPU de consumo), aunque segun el autor shelf no incluye soporte de runtime especifico para DeepSeek-V4.1.
+El modelo base es un MoE multimodal (DeepSeek-V4.1-Flash-1214) con 40 capas enrutadas identificadas en el índice (`model-layer-00-routed` a `model-layer-39-routed`), tablas Engram N-gram de gran tamaño, torre de visión separada y un módulo MTP/DSpark para decodificación especulativa. Este repositorio no contiene entrenamiento nuevo: su aportación es la cuantización. El perfil de asignación de bits RCO se toma directamente de ISTA-DASLab (`tensor-allocation/IQ1_M.txt`), traduciendo los umbrales de GGUF a tasas EXL3-INT8: 90 matrices a 1,5 bpw (`k2=3`), 25 matrices a 2,0 bpw (`k2=4`) y 5 matrices críticas a 2,5 bpw (`k2=5`), entre ellas los `down_proj` YOCO/Indexer en las capas L08, L11, L20, L24 y L39. No queda ninguna matriz enrutada a 1,0 bpw.
 
-No se detalla informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o tecnicas de alineamiento. No se mencionan tecnicas de decodificacion especulativa mas alla del bloque MTP/DSpark (MTP 0-2).
+La calibración se realizó sobre 16.384 tokens que cubren código, documentación técnica, C4, Wikipedia, texto multilingüe y diálogos de tool-calling DSML. Para `w1`/`w3` se usa un Hessian amortiguado compartido de 5120×5120 en FP64 (regularización `sigma_reg = 0,025`), descomposición Block-LDL en FP64 con bloques de tamaño 16, LDLQ en GPU (`g_scale = 0,90`) y refit exacto `svh` por columna. Para `w2` se calcula un Hessian SwiGLU por experto de 2304×2304 de forma progresiva a partir de las salidas cuantizadas de `w1_q`/`w3_q`, con encogimiento diagonal Ledoit-Wolf (`alpha = n/(n+4096)`, `sigma_reg = 0,10`). Las tablas Engram se empaquetan en superbloques GGML Q6_K de 256 valores y 210 bytes, reduciéndolas de 203,07 GB en FP8 a 161,28 GB.
 
 ## Capacidades
-- Generacion de texto en un modelo backbone MoE con ventana nominal de 1M tokens y cache KV FP4 comprimida.
-- Razonamiento y generacion de codigo y matematicas: no disponible (no hay evaluaciones ni capacidades detalladas en la informacion).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-step: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades multimodales: la model card incluye un vision encoder BF16 opcional (model-vision.safetensors, 0,97 GB, 266 tensores vision.*, aligner.*, image_*), activable o no mediante los packs pack/ y pack-novision/.
-- Capacidad especial: bloque MTP/DSpark (MTP 0-2) con 384 expertos enrutados que puede desactivarse en VRAM con la opcion --dspark none; tablas Engram N-gram con streaming desde SSD y perfil de 43 capas nativo (expert-profile.bin).
-- Formato de cuantizacion orientado a GPU de consumo (etiquetas intel-arc, xe2, rdna4).
+
+- Generación de texto y conversación multimodal (image-text-to-text): el pipeline declarado es `image-text-to-text` y el repositorio incluye torre de visión opcional de 0,97 GB en BF16.
+- Razonamiento y generación de código, según lo indicado por la composición del calibrado (código, documentación técnica).
+- Tool calling y diálogos de agentes: el calibrado emplea diálogos DSML de tool-calling y terminación.
+- Decodificación especulativa mediante el módulo MTP/DSpark incluido (4,0 bpw por defecto, 2,0 bpw opcional).
+- Capacidad de memoria extendida mediante tablas Engram N-gram transmitidas desde SSD (161,28 GB en Q6_K).
+- Capacidades multilingües presumibles por el corpus de calibrado, si bien no hay lista de idiomas soportados.
+- No se dispone de datos sobre modo thinking, audio u otras capacidades especiales.
 
 ## Casos de uso
-- Ejecucion local de un modelo MoE de gran tamano en una estacion con GPU de 44 GB de VRAM y 96 GB de RAM: la cuantizacion mixta reduce el subtotal sin Engram a 128,2 GB (127,23 GB sin vision) y la cache de contexto a unos 1,12 GB para 1M tokens, permitiendo cargar el modelo en memoria e inferir con el streaming de Engram desde NVMe.
-- Procesamiento de documentos extensos con contexto de 1M tokens: la arquitectura YOCO de 4 capas fuente y la cache KV FP4 hacen viable tareas de resumen o analisis de documentos muy largos (codigos, expedientes, repositorios) sin truncar.
-- Integracion en entornos con GPU AMD RDNA4 o Intel Arc Xe2: el paquete esta etiquetado y estructurado para estos targets, de modo que se puede desplegar en estaciones de trabajo consumer con esos aceleradores.
-- Experimentacion en investigacion sobre cuantizacion de MoE: permite estudiar el efecto de precisiones mixtas (1,61 bpw en expertos vs Q8_0 en densas) comparando con el checkpoint base DeepSeek-V4.1-Flash-1214.
-- Prototipado multimodal opcional: el pack con vision (pack/) permite pruebas de descripcion de imagenes o tareas vision-lenguaje; el pack text-only (pack-novision/) ahorra 0,97 GB cuando no se necesita.
-- Evaluacion de arquitecturas con memoria externa via streaming: las tablas Engram N-gram servidas por NVMe permiten analizar el rendimiento de inferencia con memoria de largo alcance apoyada en SSD.
-- Despliegue en pipelines de inferencia offline por lotes: la disponibilidad de safetensors individuales por capa (model-layer-00..39-routed.safetensors) permite paralelizar la descarga y la carga, y el index JSON facilita el ensamblado del modelo.
+
+- Servicio de asistencia multimodal en producción: el modelo procesa imagen y texto en una misma conversación y puede desplegarse con `exllamav3` 1.6, usando la torre de visión del paquete (`pack/`); la variante `pack-novision/` ahorra 0,97 GB si solo se requiere texto.
+- Agentes con tool calling: el calibrado incluye diálogos DSML de herramientas, y la compatibilidad con `project-maya` facilita integrar el modelo en bucles de agente con múltiples pasos y terminación explícita.
+- Generación de código asistida sobre documentación técnica: el modelo ha sido calibrado con código y documentación, y el empaquetado EXL3-INT8 permite ejecutarlo en estaciones con GPUs de consumo o Intel Arc Xe2 donde el modelo base en BF16 no cabría.
+- Despliegue con decodificación especulativa de baja latencia: el drafter MTP de 2,0 bpw (3,41 GB) cabe completo en VRAM de Intel B70 y acelera la generación con `reconstruct_rows` en prefill, según la documentación del repositorio.
+- Investigación en cuantización extrema de MoE: el repositorio documenta asignación RCO, Hessian LDLQ, refit `svh` por columna y formato Q6_K para tablas Engram, lo que lo convierte en material reproducible para estudiar pérdida de precisión a 1,5–2,5 bpw.
+- Recuperación de conocimiento factual desde disco: las tablas Engram Q6_K se transmiten por streaming desde SSD en una sola lectura por fila, útil en escenarios con memoria masiva y GPU limitada.
+- Evaluación comparada frente a las cuantizaciones GGUF de ISTA-DASLab: el perfil RCO replica el de `ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF`, permitiendo comparar calidad entre EXL3-INT8 y GGUF IQ1_M.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un gráfico de throughput con offload a RAM en B70 + B580 (`assets/benchmark_b70_b580.png`), pero no se proporcionan cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
-- VRAM estimada: el subtotal sin Engram (128,20 GB) cabe en el perfil declarado de 44 GB de VRAM + 96 GB de RAM; la cache KV completa de 1M tokens suma unos 1,12 GB de VRAM (0,93 GB en la GPU principal, 0,19 GB en una secundaria).
-- Almacenamiento: 331,27 GB totales (330,30 GB sin vision); las tablas Engram (203,07 GB) se transmiten por streaming desde NVMe SSD con cache de paginas del sistema operativo.
-- GPU recomendadas: segun las etiquetas del repo, Intel Arc Xe2 y AMD RDNA4; no se publican configuraciones especificas (A100, H100, RTX 4090) en la informacion disponible.
-- Cabe en GPU de consumo: si, en el sentido de la model card, con 44 GB de VRAM y 96 GB de RAM; el autor no detalla modelos concretos de tarjeta.
-- Opciones de despliegue: runtime propio guiado por los packs 1.69bpw/pack/ds4.txt y 1.69bpw/pack-novision/ds4.txt (model_dir configurable); la model card no menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la card si indica que el bloque MTP/DSpark se puede omitir en VRAM con --dspark none.
+
+- Tamaño de despliegue: el paquete `IQ1_M/` ocupa 130,7 GB activos excluyendo Engram (129,8 GB en la variante solo texto), más 161,28 GB de tablas Engram transmitidas desde SSD, 10,39 GB en `shared/`, 0,97 GB de visión y 6,81 GB de MTP a 4,0 bpw.
+- No cabe íntegramente en una GPU de consumo; el diseño asume offload a RAM y streaming de Engram desde SSD.
+- VRAM estimada para inferencia: no disponible; el autor indica que el drafter MTP de 2,0 bpw (3,41 GB) cabe con residencia completa (384/384) en VRAM de Intel Arc B70.
+- GPUs recomendadas: el repositorio cita Intel Arc Xe2 (B70 y B580) con decodificación ESIMD `dp4a` nativa y prefill `reconstruct_rows`; para NVIDIA/AMD no hay recomendaciones en la información disponible.
+- Opciones de despliegue: `exllamav3` 1.6 / `project-maya` con los packs `ds4.txt` del repositorio (`pack/`, `pack-novision/`, `pack-mtp2bpw/`, `pack-novision-mtp2bpw/`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato EXL3-INT8.
+- Latencia y throughput: no disponibles más allá de la existencia del gráfico B70 + B580.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-OBLITERATED-EXL3-INT8 (este) | no disponible | 1M | EXL3-INT8 + Q8_0 + BF16 | MIT | Hugging Face, repo 4osme |
-| DeepSeek-V4.1-Flash-1214-OBLITERATED (base) | no disponible | no disponible | pesos BF16 presumiblemente | no disponible | no disponible |
-| DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Formato | Tamaño | BPW expertos enrutados | Capas a 1,0 bpw | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este repo (IQ1_M) | EXL3-INT8 (safetensors, tiles EXL3) | 130,7 GB activos + 161,28 GB Engram | 1,6458 (1,5 / 2,0 / 2,5) | 0 | MIT | Disponible |
+| Este repo (IQ1_S, planificado) | EXL3-INT8 | ~112,3 GB activos | 1,375 | 52 | MIT | Previsto |
+| ISTA-DASLab DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF | GGUF IQ1_M / IQ1_S | no disponible | perfil RCO de referencia | no disponible | no disponible | Disponible |
+| DeepSeek-V4.1-Flash-1214 (base) | safetensors | no disponible | no disponible | no disponible | no disponible | Referenciado como modelo base |
 
-No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada; la comparativa se limita a los modelos referenciados en la propia tarjeta.
+No se dispone de datos de contexto, benchmarks ni parámetros totales para completar una comparación de rendimiento con alternativas.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles; no hay informacion sobre sesgos del modelo base ni de la cuantizacion.
-- Riesgo de alucinacion: no cuantificado; los benchmarks y evaluaciones no se publican, por lo que no se puede estimar el impacto de la cuantizacion a 1,61 bpw en la fidelidad.
-- Limitaciones de idioma: la lista de idiomas soportados no esta disponible.
-- Restricciones de licencia: todo el repo se declara bajo MIT, lo que permite uso comercial; sin embargo, la licencia de terceros subyacentes y la del modelo base no se detallan y conviene verificarlas antes de usar en produccion.
-- Caveat de runtime: el runtime propietario de los packs ds4 no esta documentado en detalle; el soporte de DeepSeek-V4.1 en shelf no existe segun el autor, asi que la ejecucion depende de las herramientas que acompanan al repo.
-- Requisito de SSD NVMe: el flujo de tablas Engram (203,07 GB) se sirve por streaming; el rendimiento depende del almacenamiento y de la cache de paginas del sistema.
-- Compatibilidad limitada: las etiquetas apuntan solo a Intel Arc Xe2 y AMD RDNA4; no hay garantia de soporte para GPUs NVIDIA en el repo.
-- Vision opcional: si se usa el pack sin vision (pack-novision/) no estan disponibles las capacidades multimodales.
-- Estado del repo: creado el 2026-12-26 con 0 descargas y 0 likes; el tier 1.46bpw esta marcado como planificado (TBD), por lo que este tier 1.69bpw es el unico disponible.
+
+- La cuantización a 1,5–2,5 bpw en expertos enrutados implica pérdida de calidad no cuantificada: no hay benchmarks publicados que validen la degradación frente al modelo base.
+- El paquete `IQ1_S/` está solo planificado y no disponible; además deja 52 capas a 1,0 bpw, lo que introduce mayor riesgo de degradación.
+- El repositorio ocupa 609 GB en total y requiere streaming de tablas Engram de 161,28 GB desde SSD, por lo que el espacio y el ancho de banda de disco son un requisito operativo, no opcional.
+- Solo se documenta compatibilidad con `exllamav3` 1.6 / `project-maya` y hardware Intel Arc Xe2; el despliegue en otras stacks o GPUs no está soportado en la información disponible.
+- La licencia MIT se aplica al repositorio de cuantización; la licencia del modelo base DeepSeek-V4.1-Flash-1214-1214 debe verificarse antes de uso comercial, ya que no se indica en la información disponible.
+- No se enumeran idiomas soportados ni longitud de contexto máxima, lo que impide garantizar comportamiento en produccion en estos ejes.
+- El modelo es una derivación de un proyecto comunitario ("OBLITERATED") de origen no oficial respecto de DeepSeek; el calibrado y la cuantización no han pasado por una validación formal del desarrollador original.
+- Riesgo de alucinación y sesgos: no disponible; no se documentan evaluaciones de seguridad ni filtros de contenido.
+- El repositorio no incluye GGUF; usuarios de llama.cpp u otras herramientas que esperen GGUF deben usar la cuantización de ISTA-DASLab en su lugar.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/4osme/DeepSeek-V4.1-Flash-1214-OBLITERATED-EXL3-INT8
-- Repositorio de origen del concepto de cuantizacion: https://github.com/kusuriya-labs/shelf
-- No se han encontrado mas enlaces en la informacion disponible.
+
+- Repositorio Hugging Face: https://huggingface.co/4osme/DeepSeek-V4.1-Flash-1214-OBLITERATED-EXL3-INT8
+- Cuantización GGUF de referencia (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Gráfico de rendimiento B70 + B580: `assets/benchmark_b70_b580.png` dentro del repositorio
+- Asignación por capa: `tensor-allocation/IQ1_M.txt` dentro del repositorio
+- Modelo base referenciado: DeepSeek-V4.1-Flash-1214 (sin URL proporcionada en la información disponible)
+- Papers, blogs, demos o repositorios adicionales: no disponibles en la información proporcionada

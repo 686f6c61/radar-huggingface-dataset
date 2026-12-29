@@ -5,7 +5,7 @@
   "author": "OpenMed",
   "url": "https://huggingface.co/OpenMed/Qwen3.5-2B-WSP-Clinical-GGUF",
   "created_at": "2026-12-26T09:58:57.000Z",
-  "updated_at": "2026-12-29T00:18:46.000Z",
+  "updated_at": "2026-12-29T00:47:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

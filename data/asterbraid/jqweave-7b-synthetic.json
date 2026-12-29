@@ -5,7 +5,7 @@
   "author": "asterbraid",
   "url": "https://huggingface.co/asterbraid/jqweave-7b-synthetic",
   "created_at": "2026-12-21T15:45:19.000Z",
-  "updated_at": "2026-12-21T17:07:47.000Z",
+  "updated_at": "2026-12-28T15:00:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1602,
+  "downloads_30d": 1617,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

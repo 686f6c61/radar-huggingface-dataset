@@ -1,110 +1,100 @@
 # NukeTorch/GR00T-N1.7-LIBERO-10
 
 ## Resumen
+GR00T-N1.7-LIBERO-10 es un paquete de inferencia para Apple Silicon publicado por NukeTorch que combina la política robótica NVIDIA GR00T N1.7 fine-tuneada sobre el conjunto de tareas LIBERO-10 (repositorio `nvidia/gr00t17-lerobot-libero_10-640`) con los ficheros auxiliares que su runtime necesita. No modifica los pesos originales de NVIDIA: reempaqueta el checkpoint, sus preprocesadores y postprocesadores, el `model_config.json` del modelo base GR00T-N1.7-3B y el tokenizador de Qwen3-VL-2B-Instruct en un único árbol de ficheros que descarga una sola orden.
 
-GR00T-N1.7-LIBERO-10 es un paquete de inferencia para Apple Silicon que reúne los pesos de la política robótica GR00T N1.7 de NVIDIA, afinada sobre el conjunto de tareas LIBERO-10, junto con los ficheros auxiliares que el motor NukeTorch 1.0.5 necesita para cargarla. El autor del empaquetado es NukeTorch y el modelo base es nvidia/gr00t17-lerobot-libero_10-640, un fine-tune del modelo fundacional GR00T-N1.7-3B. Los pesos no se han modificado: el repositorio es una distribución lista para descargar con un solo comando.
+El modelo resuelve el problema de desplegar políticas de manipulación robótica (visión-lenguaje-acción) en hardware de consumo: los Mac con M4 Max o M5 Max, sin GPU NVIDIA. Los metadatos del Hub registran 3.144.016.000 parámetros en los pesos y un repositorio de 12,6 GB en formato safetensors. Es relevante ahora porque traslada a ordenadores personales la inferencia de políticas que NVIDIA publica normalmente para H100, y porque NukeTorch acompaña el paquete con mediciones reproducibles (latencia de un solo chunk de acciones y throughput con múltiples clientes concurrentes).
 
-El modelo resuelve el problema de ejecutar políticas robóticas visión-lenguaje-acción (VLA) sobre hardware de consumo Apple en lugar de depender de GPUs de centro de datos. Con 3.144.016.000 parámetros en safetensors y un repositorio de 12,6 GB, la política se sirve junto a un modelo de texto (Qwen3.6-35B-A3B-4bit-DFlash2 en el flujo de referencia) y expone el endpoint `POST /v1/nuketorch/policy/act`.
-
-Su relevancia actual es doble: por un lado, demuestra que una política VLA de 3B puede responder a decenas de milisegundos por petición en un MacBook Pro con M5 Max; por otro, el empaquetado incluye el tokenizador de Qwen3-VL-2B-Instruct y los ficheros de preprocesado y postprocesado de política, lo que simplifica la reproducibilidad del pipeline completo.
+La licencia del modelo es la NVIDIA Open Model License, mientras que el propio runtime NukeTorch 1.0.5 exigido para ejecutarlo tiene una licencia propia con límites para entidades gubernamentales y organizaciones internacionales y un techo de 10 millones de dólares de facturación para uso gratuito en empresas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | política robótica visión-lenguaje-acción (VLA) derivada de GR00T N1.7, construida sobre NVIDIA Cosmos |
-| Parametros totales | 3.144.016.000 |
+| Arquitectura | política visión-lenguaje-acción (GR00T N1.7 de NVIDIA, red neuronal de difusión/comportamiento sobre backbone multimodal; según el modelo base GR00T-N1.7-3B construido sobre NVIDIA Cosmos) |
+| Parametros totales | 3.144.016.000 según metadatos del Hub |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; el benchmark de referencia se ejecuta en FP16) |
-| Idiomas soportados | no disponible (modelo orientado a instrucciones de tarea en robótica) |
-| Licencia | NVIDIA Open Model License (etiqueta del repo: other) |
-| Formato de pesos | safetensors (`model.safetensors`, `policy_*_step_*.safetensors`) |
+| Tipos de cuantizacion | no disponible en el paquete; el benchmark incluido en la model card usa FP16 |
+| Idiomas soportados | no disponible |
+| Licencia | nvidia-open-model-license (modelo); licencia propia de NukeTorch para el runtime |
+| Formato de pesos | safetensors (`model.safetensors`, `policy_*_step_*.safetensors`), configuraciones JSON, `tokenizer/tokenizer.json` |
+| Entrada | dos cámaras de 256×256 píxeles más vector de estado e instrucción en lenguaje natural |
+| Salida | chunks de acciones a través de `POST /v1/nuketorch/policy/act` |
+| Tamano del repositorio | 12,6 GB |
+| Modelo base | nvidia/gr00t17-lerobot-libero_10-640 (revisión 5ee08ab09fac5c5ef2388a14c882ea825ac861db) |
+| Requisitos de ejecución | NukeTorch 1.0.5, macOS 27.2 o posterior, Apple M5 Max o M4 Max |
 
 ## Arquitectura y entrenamiento
+El paquete contiene la política robótica GR00T N1.7 de NVIDIA fine-tuneada sobre LIBERO-10 (el repositorio de tareas de manipulación con longitud de horizonte 10 y resolución 640). Según la model card, el `model.safetensors`, `config.json`, `policy_preprocessor.json`, `policy_postprocessor.json`, los dos ficheros `policy_*_step_*.safetensors` y `train_config.json` proceden de `nvidia/gr00t17-lerobot-libero_10-640`, etiquetado como apache-2.0 por NVIDIA. El `model_config.json` es el `config.json` del modelo base `nvidia/GR00T-N1.7-3B` sin modificar un solo byte, y el tokenizador se toma de `Qwen/Qwen3-VL-2B-Instruct` (Apache-2.0). NukeTorch declara explícitamente que "nada en los pesos se cambia".
 
-La política sigue la línea GR00T N1.7 de NVIDIA, un modelo fundacional para control robótico que combina percepción visual, comprensión de instrucciones en lenguaje natural y generación de secuencias de acciones (chunks de acciones). El paquete incluye `config.json`, `policy_preprocessor.json`, `policy_postprocessor.json`, `train_config.json` y dos ficheros `policy_*_step_*.safetensors`, lo que refleja un pipeline de preprocesado de observaciones (dos cámaras de 256×256, vector de estado e instrucción) y postprocesado de acciones. El tokenizador proviene de Qwen3-VL-2B-Instruct (Apache-2.0), reutilizado para el componente lingüístico.
-
-El fine-tune se realizó sobre LIBERO-10, un conjunto de tareas de manipulación de largo horizonte. El autor del empaquetado no documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; esa información correspondería a la model card original de NVIDIA, no incluida en la información disponible. La innovación práctica del repositorio no está en los pesos sino en el runtime: NukeTorch 1.0.5 permite servir la política junto a un modelo de texto con decodificación especulativa (`--draft-model`) y paralelismo de pipeline multi-máquina en la edición Enterprise.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La model card menciona únicamente que el modelo está "construido sobre NVIDIA Cosmos" y que la política se usa junto a un modelo de texto en la arquitectura de servido de NukeTorch (decodificación especulativa con un modelo borrador `DFlash2` para el modelo de texto, aunque ese detalle afecta al modelo de texto y no a la política). No hay más innovaciones técnicas descritas para la política.
 
 ## Capacidades
-
-- Generación de chunks de acciones robóticas a partir de observaciones visuales (dos cámaras), un vector de estado y una instrucción en lenguaje natural.
-- Control de manipulación de largo horizonte, entrenado específicamente sobre las tareas de LIBERO-10.
-- Percepción visual integrada: procesa fotogramas de 256×256 píxeles por cámara.
-- Servicio HTTP con endpoint dedicado `POST /v1/nuketorch/policy/act`.
-- Ejecución conjunta con un modelo de texto servido en el mismo proceso, con soporte de modelo borrador para decodificación especulativa.
-- Soporte de múltiples clientes concurrentes (hasta 48 clientes por Mac en las pruebas del autor; 192 políticas concurrentes en cuatro máquinas).
-- Despliegue en Apple Silicon (M4 Max y M5 Max) con macOS 27.2 o superior.
-- No se documentan capacidades de tool calling, agentes multi-paso ni multilingüismo general.
+- Política de manipulación robótica visión-lenguaje-acción: genera chunks de acciones a partir de dos cámaras de 256×256, un vector de estado y una instrucción de tarea.
+- Consumo de instrucciones en lenguaje natural como condicionamiento de la acción.
+- Inferencia concurrente: la model card reporta 192 políticas concurrentes simultáneas en cuatro M5 Max y 48 clientes por máquina en el benchmark.
+- Exposición vía API HTTP (`POST /v1/nuketorch/policy/act`) a través del servidor `nuketorch-serve`.
+- Ejecución en Apple Silicon (M4 Max y M5 Max) exclusivamente, sin GPU NVIDIA.
+- No se documentan capacidades de tool calling, agentes, visión general fuera del condicionamiento por cámara, ni generación de texto.
 
 ## Casos de uso
-
-- Investigación en manipulación robótica: replicar los resultados de LIBERO-10 sobre hardware Apple sin acceso a GPU NVIDIA, usando el endpoint de política para evaluar políticas VLA en entornos simulados.
-- Prototipado rápido de políticas VLA en un portátil: un investigador puede descargar el paquete con `hf download` y levantar el servidor en minutos para probar variaciones de instrucciones y observaciones.
-- Servicio de inferencia de bajo coste para laboratorios: con 37,2 chunks de acciones por segundo a 16 clientes concurrentes en un solo M5 Max, es viable atender a varios robots o simuladores desde una única máquina.
-- Despliegue multi-robot en clúster de Macs: la edición Enterprise reparte el modelo en pipeline paralelo y alcanza 152,07 chunks/s con cuatro M5 Max y 192 políticas concurrentes.
-- Integración en pipelines de evaluación automatizada: el benchmark integrado genera sus propias observaciones (dos fotogramas de ruido, vector de estado e instrucción), lo que permite medir latencia y throughput sin depender de un dataset externo.
-- Comparación de runtimes: sirve como referencia para medir la eficiencia de NukeTorch frente a despliegues en H100 (43,7 chunks/s publicados por NVIDIA frente a 53,2 chunks/s del autor en un M5 Max con Nubotics 1.7B).
-- Docencia y formación: al ser gratuito para escuelas y universidades, permite montar prácticas de robótica con hardware de consumo.
+- Evaluación de políticas robóticas en LIBERO-10: el paquete incluye los ficheros de política y los config de pre/post-procesado de NVIDIA, por lo que permite reproducir el comportamiento de `nvidia/gr00t17-lerobot-libero_10-640` sin depender de una GPU NVIDIA, siempre que se disponga de las observaciones de la tarea.
+- Pruebas de latencia y escalabilidad en Apple Silicon: el benchmark integrado (`nuketorch-serve bench`) genera observaciones sintéticas (dos fotogramas de ruido 256×256, vector de estado e instrucción) y mide chunks de acción por segundo, lo que permite comparar M4 Max frente a M5 Max antes de invertir en hardware.
+- Prototipado de control robótico en mesa de trabajo: con un MacBook Pro M5 Max, la model card reporta 53,2 chunks/s y 18,81 ms por llamada con un robot a la vez, suficiente para ciclos de control de decenas de milisegundos en un entorno de laboratorio.
+- Servicio multiusuario de políticas (por ejemplo, un laboratorio con varios robots o bancos de pruebas): con 48 clientes por Mac y 192 políticas concurrentes en cuatro máquinas, el paquete permite servir políticas compartidas en una red local.
+- Reutilización del tokenizador y del config base para trabajar con GR00T N1.7: al incluir `model_config.json` heredado de `nvidia/GR00T-N1.7-3B` y el tokenizador de Qwen3-VL-2B-Instruct, el árbol de ficheros sirve como referencia de las dependencias exactas del checkpoint de LIBERO-10.
+- Integración en un servidor multimodal junto a un modelo de texto: NukeTorch exige que la política se sirva al lado de un modelo de texto (por ejemplo `Qwen3.6-35B-A3B-4bit-DFlash2`), así que el caso de uso natural es un asistente que interpreta instrucciones en lenguaje y emite acciones de robot desde el mismo proceso.
 
 ## Benchmarks y rendimiento
+Los datos disponibles provienen del informe de NukeTorch sobre el propio servidor, no de evaluaciones de éxito en LIBERO-10. No se han publicado tasas de éxito de tareas en la información proporcionada.
 
-Datos publicados por el autor del empaquetado en el informe enlazado y en la model card. Las cifras de H100 son resultados publicados por NVIDIA, medidas con una petición a la vez.
-
-| Prueba | Configuracion | Resultado |
+| Prueba | Configuración | Resultado |
 |---|---|---|
-| Una petición, un M5 Max | NukeTorch 1.0.5 | 44,34 ms |
-| 16 clientes concurrentes, un M5 Max | NukeTorch 1.0.5 | 37,2 chunks/s; mediana 428 ms |
-| Cuatro M5 Max, 192 políticas concurrentes | NukeTorch Enterprise | 152,07 chunks/s |
-| Cuatro M5 Max, ejecución más larga | NukeTorch Enterprise | 136,83 chunks/s |
-| Reproducción de observaciones grabadas (episodio 0 de LIBERO-10, 48 clientes) | Un M5 Max | 38,4 chunks/s; 45,0 ms por petición |
-| Nubotics 1.7B, un M5 Max, un robot | NukeTorch | 53,2 chunks/s (18,81 ms por llamada) |
-| GR00T N1.7 en H100, una petición (referencia NVIDIA) | — | 43,7 chunks/s (22,9 ms) |
-| GR00T N1.7 en H100, mejor resultado publicado | — | 62,2 chunks/s |
+| Latencia de una petición | 1 M5 Max, 48 GB, NukeTorch 1.0.5 | 44,34 ms |
+| Throughput con concurrencia | 4 MacBook Pro M5 Max, 192 políticas concurrentes, 48 clientes/Mac, FP16 | 152,07 chunks/s (medición larga: 136,83 chunks/s) |
+| Throughput con concurrencia | 1 M5 Max, 16 clientes simultáneos | 37,2 chunks/s |
+| Latencia mediana bajo carga | 1 M5 Max, 16 clientes | 428 ms |
+| Réplica de episodio LIBERO-10 | 1 M5 Max, episodio 0, dos cámaras, 48 clientes | 38,4 chunks/s y 45,0 ms por petición |
+| Comparativa con Nubotics 1.7B | 1 MacBook Pro M5 Max, un robot a la vez | 53,2 chunks/s (18,81 ms) frente a 43,7 chunks/s (22,9 ms) de NVIDIA en H100 para GR00T N1.7 en LIBERO-10 |
 
-No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible; el modelo es una política robótica y no un modelo de lenguaje general.
+Advertencias declaradas por el autor: los números miden la velocidad de respuesta de la política; no se mueve ningún robot ni se ejecuta simulador. La cifra de 152,07 chunks/s se compara con el mejor resultado publicado en H100 (62,2 chunks/s) pero este último es de una petición a la vez, no de concurrencia. La velocidad junto al modelo de texto Qwen3.6-35B no se midió en esta versión.
 
 ## Requisitos de hardware
-
-- VRAM/unified memory estimada: no disponible de forma explícita; el benchmark se ejecutó en un M5 Max con 48 GB de memoria unificada, cargando la política junto a un modelo de texto adicional.
-- GPU recomendadas: Apple Silicon M4 Max o M5 Max (requisito del runtime NukeTorch 1.0.5). No se documenta soporte para GPU NVIDIA, AMD o Intel.
-- Cabe en GPU de consumo: sí, en MacBook Pro con M4 Max o M5 Max; no se documenta compatibilidad con Macs de gama inferior.
-- Sistema operativo: macOS 27.2 o superior.
-- Opciones de despliegue: exclusivamente NukeTorch 1.0.5 (`nuketorch-serve`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 44,34 ms por petición única en un M5 Max; 37,2 chunks/s con 16 clientes concurrentes; 152,07 chunks/s con cuatro M5 Max y 192 políticas concurrentes (FP16, 48 clientes por Mac).
-- Nota del autor: la política no se sirve sola en esta versión; requiere un modelo de texto cargado en paralelo.
+- VRAM/memoria unificada: no se indica un mínimo explícito; el benchmark se hizo en un M5 Max con 48 GB de memoria unificada. El repositorio ocupa 12,6 GB en disco.
+- GPU recomendadas: Apple M5 Max y Apple M4 Max, según la model card, con macOS 27.2 o posterior. No soporta GPUs NVIDIA en esta versión.
+- Cabe en GPU de consumo: sí, en los SoC Apple citados; no se documenta compatibilidad con RTX, A100, H100 ni otros aceleradores.
+- Opciones de despliegue: exclusivamente `nuketorch-serve` (NukeTorch 1.0.5, binario macOS arm64). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Servido: la política no se sirve sola; debe arrancarse junto a un modelo de texto mediante `--policy-model` y `--model`.
+- Latencia y throughput: ver la tabla de benchmarks; 44,34 ms por petición en M5 Max y 37,2 chunks/s con 16 clientes, con 428 ms de latencia mediana bajo esa carga.
+- Nota de medición: el autor advierte de que hay que dejar reposar el Mac antes de medir, porque en caliente rinde menos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GR00T-N1.7-LIBERO-10 (este) | 3,14 B | no disponible | 44,34 ms por petición; 37,2 chunks/s a 16 clientes en M5 Max | NVIDIA Open Model License | Hugging Face, runtime NukeTorch |
-| nvidia/gr00t17-lerobot-libero_10-640 (base) | no disponible | no disponible | no disponible en la información | etiquetado apache-2.0 por NVIDIA | Hugging Face |
-| nvidia/GR00T-N1.7-3B | ~3 B | no disponible | 43,7 chunks/s en H100 (una petición) | NVIDIA Open Model License | Hugging Face |
-| Nubotics 1.7B | 1,7 B | no disponible | 53,2 chunks/s en un M5 Max | no disponible | no disponible en la información |
-
-La comparación directa con otros modelos VLA de tamaño similar (OpenVLA, π0, RDT) no está disponible en la información proporcionada.
+| GR00T-N1.7-LIBERO-10 (NukeTorch) | 3.144.016.000 | no disponible | 44,34 ms por petición en M5 Max; 152,07 chunks/s en 4 M5 Max con 192 políticas | NVIDIA Open Model License (pesos); licencia NukeTorch para el runtime | Hugging Face, descarga libre; runtime gratuito con condiciones |
+| nvidia/gr00t17-lerobot-libero_10-640 | no disponible | no disponible | no disponible | etiquetado apache-2.0 por NVIDIA según la model card | Hugging Face |
+| nvidia/GR00T-N1.7-3B | "3B" en el nombre; 3,144 mil millones según el paquete | no disponible | no disponible | NVIDIA Open Model License | Hugging Face |
+| Nubotics 1.7B | 1,7B | no disponible | 53,2 chunks/s (18,81 ms) en M5 Max | no disponible | producto de NukeTorch (no se indica si es abierto) |
 
 ## Limitaciones y advertencias
-
-- El repositorio es un empaquetado de inferencia, no un modelo nuevo: los pesos son idénticos a los del modelo base y cualquier mejora de rendimiento proviene del runtime NukeTorch.
-- Requiere hardware muy específico: Mac con M4 Max o M5 Max y macOS 27.2 o posterior; no se puede ejecutar en GPU NVIDIA, AMD ni en Macs de gama inferior.
-- La política no funciona de forma aislada: necesita un modelo de texto cargado en paralelo, lo que incrementa los requisitos de memoria.
-- Licencia NVIDIA Open Model License: es necesario revisar sus términos para uso comercial; el runtime NukeTorch es gratuito para uso personal, escuelas y universidades, y empresas con menos de 10 millones de dólares de facturación, pero excluye entidades gubernamentales y organizaciones internacionales.
-- El autor advierte explícitamente que el usuario es responsable del uso seguro del modelo con un robot real; no se documentan mecanismos de seguridad física.
-- Los benchmarks miden velocidad de respuesta de la política, no éxito de tarea: no se publican tasas de éxito en LIBERO-10 en la información disponible.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al ser una política de control, el fallo se manifiesta como acciones incorrectas, no como texto inventado.
-- Idiomas soportados: no documentados; las instrucciones de tarea se asumen en inglés por el origen del dataset LIBERO.
-- La comparación con H100 del autor mezcla regímenes de concurrencia distintos (una petición frente a muchas), por lo que las cifras de speedup deben interpretarse con cautela.
+- La política no se sirve de forma aislada en esta versión: requiere un modelo de texto cargado al lado, lo que aumenta el consumo de memoria y la complejidad del despliegue.
+- Compatibilidad restringida: solo Apple Silicon (M4 Max y M5 Max) con macOS 27.2 o posterior y NukeTorch 1.0.5. No hay rutas alternativas documentadas para Linux o GPUs NVIDIA.
+- La licencia NVIDIA Open Model License impone condiciones adicionales que deben revisarse antes de uso comercial; el runtime NukeTorch es gratuito para particulares, escuelas y universidades y para empresas por debajo de 10 millones de dólares, pero excluye entidades gubernamentales y organizaciones internacionales.
+- No se publican tasas de éxito en LIBERO-10 ni resultados de benchmarks de tarea; los números disponibles son exclusivamente de latencia y throughput, y el propio autor aclara que no implican ejecución real de robots ni simulador.
+- Las cifras de throughput comparadas con H100 no son equivalentes: la medición en H100 es de una petición a la vez, mientras que la de NukeTorch es con 192 políticas concurrentes.
+- No hay datos sobre sesgos, idiomas soportados, longitud de contexto, cuantizaciones disponibles ni riesgo de alucinación; al ser una política de acciones y no un modelo generativo de texto, el riesgo relevante es la ejecución de acciones incorrectas.
+- La responsabilidad del uso seguro con un robot real recae en el usuario, según la model card.
+- La licencia de los pesos de `nvidia/gr00t17-lerobot-libero_10-640` aparece como apache-2.0 en la tabla de la model card, mientras que la del paquete completo es la NVIDIA Open Model License; conviene verificar cuál prevalece según el uso previsto.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/NukeTorch/GR00T-N1.7-LIBERO-10
-- Modelo base: https://huggingface.co/nvidia/gr00t17-lerobot-libero_10-640
-- Modelo fundacional: https://huggingface.co/nvidia/GR00T-N1.7-3B
-- Tokenizador: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
+- Hugging Face: https://huggingface.co/NukeTorch/GR00T-N1.7-LIBERO-10
+- Repositorio de la política base: https://huggingface.co/nvidia/gr00t17-lerobot-libero_10-640
+- Modelo base GR00T-N1.7-3B: https://huggingface.co/nvidia/GR00T-N1.7-3B
+- Tokenizador de origen: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
 - Vídeo de demostración: https://youtu.be/A4xSc33-w7s
 - Informe de benchmarks: https://nuketorch.ai/reports/groot-four-m5-max.pdf
+- Instalador de NukeTorch 1.0.5: https://github.com/NukeTorch/nuketorch/releases/download/1.0.5/install.sh
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Repositorio del runtime: https://github.com/NukeTorch/nuketorch
+- Contacto para licencia de evaluación de NukeTorch Enterprise: mailto:contact@nuketorch.ai

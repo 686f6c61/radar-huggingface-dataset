@@ -2,106 +2,121 @@
 
 ## Resumen
 
-pi05-base-p150 es un paquete de despliegue del modelo VLA (vision-language-action) Pi-0.5 de Physical Intelligence, adaptado para ejecutarse en una sola tarjeta Tenstorrent Blackhole p150a. No se trata de un modelo nuevo entrenado desde cero, sino de un port optimizado del checkpoint `lerobot/pi05_base` que empaqueta los pesos y los kernels necesarios para inferencia de control robótico sobre hardware Tenstorrent, usando la pila `ttnn`/`tt-metal`. El autor del paquete es changh95, y el trabajo se apoya en el código upstream de Physical Intelligence (openpi) y en el paper arXiv:2504.16054.
+pi05-base-p150 es un paquete de inferencia optimizado para el modelo de robótica Pi-0.5 (π0.5), un modelo de acción vision-lenguaje (VLA) basado en flow matching desarrollado originalmente por Physical Intelligence y disponible en Hugging Face como `lerobot/pi05_base`. Este repositorio, publicado por changh95, no contiene pesos nuevos: empaqueta el modelo base en un contenedor OCI con un megakernel persistente para los aceleradores Tenstorrent Blackhole (tarjetas p150 y QuietBox 2 p300c), de modo que el modelo puede ejecutarse íntegramente en un chip Blackhole con latencias de decenas de milisegundos.
 
-El modelo subyacente combina un backbone de visión SigLIP, un modelo de lenguaje Gemma-2B para el prefill del contexto y un "action expert" que genera acciones mediante flow matching. La innovación del paquete es la fusión de operaciones en megakernels: visión y proyector, prefill del lenguaje y experto de acciones se ejecutan como programas de dispositivo agrupados, lo que reduce el overhead de despacho y permite latencias de decenas de milisegundos. Con la configuración por defecto (2 cámaras, chunk de 50 acciones, 10 pasos de flow matching) la inferencia tarda 55,2 ms en perfil no escalable y 56,5 ms en perfil escalable.
+El paquete resuelve un problema de despliegue: llevar un VLA de ~3.000 millones de parámetros a hardware de inferencia de bajo consumo y sin GPU, con un grafo compilado de tres etapas persistentes (visión SigLIP-SO400M, prefijo PaliGemma-2B de 18 capas y experto de acción Gemma-300M de 18 capas con flow matching) que se reproduce desde una traza sellada de tt-metal. El modelo base se descarga en tiempo de ejecución desde `lerobot/pi05_base`, por lo que el contenedor incluye únicamente el runtime, los kernels compilados y las configuraciones de dispatch.
 
-Es relevante ahora porque demuestra que modelos VLA de tamaño medio pueden servirse en aceleradores no-GPU con latencias compatibles con control robótico en bucle cerrado. El paquete expone un servidor HTTP con contrato de petición definido, perfiles de servicio y presets de configuración, lo que facilita su evaluación en entornos de investigación robótica.
+Es relevante ahora porque demuestra inferencia VLA en tiempo real (hasta ~40 Hz en Meta-World y ~32 Hz en LIBERO-Spatial con una sola tarjeta Blackhole) con paridad numérica alta frente a FP32 (PCC ≥ 0,998 en los tres benchmarks cerrados publicados), lo que abre la puerta a despliegues robóticos fuera de ecosistemas CUDA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA: SigLIP (visión) + Gemma-2B (prefill de lenguaje) + action expert con flow matching |
-| Parametros totales | no disponible (repo de 24,4 GB; incluye pesos y artefactos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | prompt bucket de 32/64/128/224 tokens (PaliGemma token ids, máximo 224 tokens reales) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | no disponible (pesos descargados desde `lerobot/pi05_base`; el paquete usa tt-model-manager, manifest schema 5.1) |
+| Arquitectura | VLA con flow matching: visión SigLIP-SO400M + proyector multimodal, prefijo PaliGemma-2B (18 capas) y experto de acción Gemma-300M (18 capas) |
+| Parámetros totales | no disponible (el modelo base combina SigLIP-SO400M, PaliGemma-2B y un experto de ~300M; el repositorio no declara el total exacto) |
+| Parámetros activos | no disponible (no es MoE; el experto de acción se ejecuta en cada paso Euler) |
+| Longitud de contexto | no disponible (buckets de prompt de 32, 64, 128 y 224 tokens; horizontes de acción de 32 o 64 pasos) |
+| Tipos de cuantización | Inferencia en precisión de Tenstorrent Blackhole con `bfloat8_b` en el experto (8 bancos); no se listan formatos GGUF/AWQ/GPTQ |
+| Idiomas soportados | no disponible (modelo orientado a instrucciones robóticas en inglés; no se declaran idiomas) |
+| Licencia | Gemma (enlace a los términos de Google: https://ai.google.dev/gemma/terms) |
+| Formato de pesos | Pesos del modelo base en `lerobot/pi05_base` (descarga en runtime); el paquete distribuye runtime compilado, kernels ELF de 5-RISC y trazas de tt-metal, no safetensors propios |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un VLA compuesto por tres bloques que se ejecutan como programas de dispositivo fusionados. El bloque VISION agrupa SigLIP y el proyector, con un programa por cada grupo de dos cámaras. El bloque PREFIX ejecuta el embedding de lenguaje y el prefill de Gemma-2B, escribiendo las cachés KV. El bloque EXPERT ejecuta el action expert (N pasos × 18 capas) con condicionamiento temporal adaRMS, las proyecciones de entrada y salida de acciones y los pasos de Euler del flow matching. La generación de acciones es determinista por defecto, con semilla opcional para el ruido inicial del flow matching.
+El modelo sigue la arquitectura π0.5 de flow matching: un codificador visual SigLIP-SO400M procesa hasta cuatro cámaras RGB de 224×224, un proyector multimodal alinea las características visuales con el prefijo de lenguaje PaliGemma-2B (18 capas, con KV cache residente en memoria L1 en el megakernel), y un experto de acción Gemma-300M de 18 capas genera una trayectoria de acciones mediante integración de Euler con flow matching (entre 1 y 16 pasos, por defecto 10). El experto usa adaRMS empaquetado en 4 capas `wc` (ahorro de −1,27 GB de DRAM) y 8 bancos `bfloat8_b`.
 
-El paquete no entrena el modelo: parte del checkpoint `lerobot/pi05_base` y lo porta a Tenstorrent. La optimización principal es la fusión de operaciones principales en un único `ttnn.generic_op` por grupo, siguiendo el principio de megakernel. Se ofrecen dos perfiles de servicio: `non-scalable` (por defecto), en el que los núcleos Ethernet hacen el despacho y los programas de visión y prefijo disponen de una rejilla de trabajadores de 12 × 10, impidiendo unirse a una fabric multi-chip; y `scalable`, en el que el despacho lo hacen núcleos Tensix con rejilla de 11 × 10 y los Ethernet quedan libres para multi-chip. Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+En cuanto al entrenamiento, no se aportan detalles en la información disponible (número de tokens, composición del dataset, RLHF/DPO). El repositorio es un port de inferencia sobre `lerobot/pi05_base`, con checkpoints finetuneados en LIBERO, RoboCasa y Meta-World usados en las demos. La innovación técnica destacable es el megakernel persistente: tres etapas `ttnn.generic_op` (VISION, PREFIX, EXPERT) reproducidas desde una única traza sellada de Metal por bucket de prompt, con 32 presets compilados (1–4 cámaras × buckets de prompt 32/64/128/224 × buckets de acción 32/64), dos perfiles de dispatch (`eth` 12×10 no escalable y `tensix` 11×10 escalable) y digest de código de kernel `f92adcc094d034c6` (tag `pi05-megakernel-opt-v2`, commit `77e7a37`).
 
 ## Capacidades
 
-- Control robótico por imitación: genera chunks de acciones (1 a 64 acciones) a partir de imágenes de cámara, prompt de tarea y estado proprioceptivo opcional.
-- Entrada multimodal de visión: soporta 1, 2, 3 o 4 cámaras, en orden `[base/exterior, wrist, ...]`.
-- Condicionamiento por lenguaje natural: prompt de tarea en texto o tokens PaliGemma (hasta 224 tokens reales).
-- Estado proprioceptivo: hasta 32 floats normalizados en el rango [-1, 1]; por defecto ceros.
-- Flow matching configurable: de 1 a 16 pasos de denoising (N).
-- Servidor HTTP con endpoints `/predict`, `/health` e `/info`; `/info` expone configuración, digest del kernel y número de programas de dispositivo por llamada.
-- Presets de configuración: 32 combinaciones (cámaras 1-4, prompt bucket 32/64/128/224, action-row bucket 32/64).
-- Salida determinista por defecto mediante ruido inicial fijo, con semilla opcional.
-- No se documentan capacidades de tool calling, agentes, matemáticas, código ni audio.
+- Predicción de acciones robóticas (policy) en bucle cerrado a partir de observaciones visuales e instrucciones de lenguaje, con hasta 4 cámaras RGB de 224×224.
+- Inferencia de flow matching con 1 a 16 pasos Euler (10 por defecto) y horizontes de acción configurables de 1 a 64 pasos (buckets 32 o 64).
+- Condicionamiento por prompt de lenguaje en buckets de 32, 64, 128 y 224 tokens.
+- Ejecución en un único chip Tenstorrent Blackhole con perfil de dispatch seleccionable (`eth` 12×10 o `tensix` 11×10).
+- Compatibilidad con checkpoints finetuneados de LeRobot: `lerobot/pi05_libero_finetuned`, `lerobot/pi05_robocasa`, `tiantianx/pi05_metaworld`.
+- Despliegue encapsulado en contenedor OCI con caché de modelo (`tt-model-cache`, `tt-model-catalog`, `tt-dit-server`).
+- No se documentan capacidades de generación de texto libre, tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Manipulación robótica en bucle cerrado: el servidor responde en torno a 49-56 ms por llamada, lo que permite control reactivo con políticas VLA en un brazo robótico real con cámaras base y de muñeca.
-- Evaluación en simulación tipo LIBERO: el autor demuestra 99/100 de éxito en LIBERO-Spatial con MuJoCo usando los pesos fine-tuned `lerobot/pi05_libero`, lo que sirve como banco de pruebas antes de desplegar en hardware.
-- Investigación en aceleradores no-GPU: permite estudiar el rendimiento de VLA sobre Tenstorrent Blackhole p150a y comparar perfiles `non-scalable` y `scalable` con la misma política.
-- Prototipado de tareas pick-and-place: con prompt de texto como "pick up the cube" y estado proprioceptivo, se puede integrar en pipelines de recogida y colocación con chunk de 50 acciones.
-- Servicio multi-cámara en laboratorio: configuraciones de 1 a 4 cámaras permiten adaptar el servidor a montajes con vistas exterior, muñeca y cámaras adicionales sin reentrenar.
-- Despliegue en fabric multi-chip: el perfil `scalable` libera los núcleos Ethernet para integrar la p150a en una fabric de varios chips, útil para escalar a políticas más grandes o a múltiples instancias.
-- Integración en stacks de robótica existentes: el contrato HTTP con base64 de imágenes y JSON de estado facilita conectarlo a clientes ROS 2 o scripts de control propios.
+- **Manipulación de laboratorio en simulación**: ejecutar políticas LIBERO-Spatial en bucle cerrado con 20/20 de éxito y ~29,5 ms por paso en una sola tarjeta Blackhole, útil para validar policy antes de pasar a hardware físico.
+- **Robótica doméstica en cocina fotorrealista**: usar el checkpoint RoboCasa365 con tres cámaras (izquierda, muñeca y derecha) para tareas como abrir nevera, cajón o quemador a ~25 Hz, un régimen adecuado para control de manipulación de precisión media.
+- **Evaluación multi-tarea de manipulación**: Meta-World MT50 con 15/20 y 9/10 tareas icónicas a ~39,6 Hz permite barridos de hiperparámetros y comparativas reproducibles sin GPU.
+- **Edge robotics sin CUDA**: integrar el contenedor en un robot con QuietBox 2 (p300c) o p150 para inferencia local sin dependencia de NVIDIA, con el modelo base descargado y cacheado en el dispositivo.
+- **Prototipado de políticas VLA finetuneadas**: sustituir el checkpoint en `PI05_NUM_IMAGES`, `PI05_ACTION_HORIZON` o `PI05_NUM_STEPS` y reutilizar los 32 presets compilados para iterar sobre datos propios.
+- **Interfaz de servicio `tt-dit-server`**: exponer la política como servicio de inferencia a través de `tt-dit-server` con un modelo residente en memoria y latencia determinista (p10–p90 dentro de ±0,2 ms en la mayoría de presets).
+- **Investigación en flow matching robótico**: estudiar efectos de pasos Euler (1–16) y buckets de prompt/acción sobre tasa de éxito usando el harness y la paridad numérica publicados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Tasa de exito LIBERO-Spatial | 99/100 | Perfil `non-scalable`, N = 10, pesos `lerobot/pi05_libero`, MuJoCo |
-| Latencia mediana de politica | 49,3 ms | Servidor p150a, p10 49,1 ms, p90 49,8 ms, 85 llamadas |
-| Tiempo de inferencia por defecto | 55,2 ms | 2 cámaras, chunk 50, 10 pasos, prompt 142 tokens, perfil `non-scalable` |
-| Tiempo de inferencia perfil escalable | 56,5 ms | Misma configuración, perfil `scalable` |
+Demos en bucle cerrado con un chip Blackhole (grid `tensix` 11×10):
 
-No se han publicado resultados de benchmarks del checkpoint base `lerobot/pi05_base` en la información disponible; los datos anteriores corresponden al fine-tuned LIBERO y a mediciones de latencia del port.
+| Benchmark | Modo | Checkpoint | Tasa de éxito | Latencia en dispositivo | Paridad PCC vs FP32 |
+|---|---|---|---|---|---|
+| RoboCasa365 (cocina fotorrealista, 3 cámaras) | Simulación bucle cerrado | `lerobot/pi05_robocasa` | 9/20 (45,0 %) en 6 tareas de cocina | 39,81 ms (25,1 Hz) | 0,998599 |
+| Meta-World MT50 (10 tareas) | Simulación bucle cerrado | `tiantianx/pi05_metaworld` | 15/20 (75,0 %), 9/10 tareas | 25,28 ms (39,6 Hz) | 0,997965 |
+| LIBERO-Spatial (10 tareas × 2 episodios) | Simulación bucle cerrado | `lerobot/pi05_libero_finetuned` | 20/20 (100,0 %), IC Wilson 95 % [83,9 %, 100,0 %] | 29,47 ms mediana; 31,25 ms E2E (32 Hz) | 0,999401 |
+
+Latencia por etapa aislada (preset `c2_l32_s32`): VISION 6,34 ms, PREFIX 12,27 ms, EXPERT 9,82 ms (338,1 GB/s de ancho de banda efectivo de DRAM), overhead de host 0,35 ms.
+
+Replay mediano por preset (grid `tensix` 11×10):
+
+| Preset | Mediana | p10 | p90 |
+|---|---|---|---|
+| `c1_l32_s32` | 23,83 ms | 23,76 ms | 23,91 ms |
+| `c2_l32_s32` | 28,43 ms | 28,33 ms | 28,51 ms |
+| `c2_l64_s32` | 28,48 ms | 28,41 ms | 28,55 ms |
+| `c2_l128_s32` | 28,83 ms | 28,79 ms | 28,90 ms |
+| `c2_l224_s32` | 29,31 ms | 29,22 ms | 29,39 ms |
+| `c2_l32_s64` | 29,28 ms | 29,19 ms | 29,38 ms |
+| `c2_l64_s64` | 29,30 ms | 29,23 ms | 29,40 ms |
+| `c2_l128_s64` | 29,79 ms | 29,74 ms | 29,87 ms |
+| `c2_l224_s64` | 30,34 ms | 30,25 ms | 30,46 ms |
+
+No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: una tarjeta Tenstorrent Blackhole p150a (mesh `P150`); no se soportan GPUs convencionales con este paquete.
-- VRAM: no aplica; la memoria es la del dispositivo Blackhole, no disponible en la información proporcionada.
-- GPU recomendadas: no aplica (el paquete es específico de Tenstorrent).
-- ¿Cabe en GPU consumer? No con este paquete; requeriría el stack original de openpi sobre GPU, cuyos requisitos no se detallan aquí.
-- Despliegue: `tt-model pull changh95/pi05-base-p150 --with-weights` y `tt-model serve changh95/pi05-base-p150`; también `tt serve` con `tt-cli`. Puerto por defecto 20000, con fallback al siguiente libre.
-- Perfiles: `non-scalable` (por defecto, despacho por Ethernet, rejilla 12 × 10) y `scalable` (despacho por Tensix, rejilla 11 × 10, Ethernet libres para multi-chip).
-- Latencias: 49,3 ms mediana en servidor; 55,2-56,5 ms de inferencia por defecto según perfil.
-- Throughput: no disponible (batch fijo a 1).
+- **Acelerador objetivo**: un chip Tenstorrent Blackhole, en tarjeta p150 o QuietBox 2 p300c; no se contempla ejecución en GPU.
+- **VRAM**: no aplica; el paquete apunta a la memoria del Blackhole con KV cache residente en L1 (18 cachés L1) y `bfloat8_b` del experto ahorrando 1,27 GB de DRAM.
+- **GPU recomendadas**: ninguna; no es compatible con A100, H100, RTX 4090 ni otras GPU NVIDIA/AMD.
+- **Consumer GPU**: no cabe ni se soporta.
+- **Despliegue**: contenedor OCI con `tt-dit-server`, `tt-model-cache`, `tt-model-catalog` y runtime `tt-metal`/`ttnn`; no hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
+- **Variables de configuración**: `PI05_DISPATCH` (`eth` 12×10 o `tensix` 11×10; por defecto `eth`, perfil `scalable` cambia a `tensix`), `PI05_NUM_IMAGES` (1–4, por defecto 2), `PI05_ACTION_HORIZON` (1–64, por defecto 50), `PI05_NUM_STEPS` (1–16, por defecto 10) y el bucket de prompt.
+- **Latencia y throughput**: 23,8–30,3 ms por paso de replay según preset (es decir, ~33–42 Hz de bucle de acción), con p10–p90 dentro de ~0,2 ms; el overhead de host es de 0,35 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| pi05-base-p150 (este paquete) | no disponible (Gemma-2B en el prefijo) | prompt bucket 32-224 tokens | 99/100 LIBERO-Spatial; 49,3 ms mediana | gemma | Tenstorrent Blackhole p150a |
-| lerobot/pi05_base | no disponible | no disponible | no disponible | no disponible | Hugging Face (checkpoint base) |
-| lerobot/pi05_libero | no disponible | no disponible | 99/100 LIBERO-Spatial (demo del autor) | no disponible | Hugging Face (fine-tune LIBERO) |
-| openpi (Physical Intelligence) | no disponible | no disponible | no disponible | no disponible | GitHub (código upstream) |
+| Modelo | Tipo | Parámetros | Contexto / horizonte | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| pi05-base-p150 (este paquete) | VLA flow matching en Blackhole | ~2.3B + experto 300M (total exacto no disponible) | buckets de prompt 32–224; horizonte 1–64 | LIBERO 100 %, Meta-World 75 %, RoboCasa 45 % (simulación cerrada) | Gemma | Hugging Face y GitHub (`changh95/tt-pi-0.5`) |
+| `lerobot/pi05_base` (modelo base) | VLA flow matching | no disponible | no disponible | no disponible en la información proporcionada | Gemma | Hugging Face |
+| Alternativas de otra familia VLA (p. ej. RT-2, OpenVLA) | VLA | no disponible | no disponible | no disponible | no disponible | no evaluadas en esta ficha |
 
-No se dispone de datos de benchmarks comparables de otros VLA de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para comparar con alternativas numéricas fiables; la fila del modelo base es referencia directa y las demás alternativas quedan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- El paquete está atado al hardware Tenstorrent Blackhole p150a; no es portable a GPU sin recurrir al stack original de openpi.
-- Batch fijo a 1: no hay soporte documentado para inferencia por lotes, lo que limita el throughput en servidores compartidos.
-- El prompt bucket máximo es de 224 tokens reales; tareas con instrucciones largas no caben.
-- El estado proprioceptivo se limita a 32 floats normalizados en [-1, 1]; valores fuera de rango o dimensiones distintas requieren adaptación en el cliente.
-- El servidor rechaza cámaras enmascaradas y un número incorrecto de imágenes; hay que arrancar una instancia por configuración de cámaras.
-- La configuración (cámaras, horizonte de acciones, pasos de denoising) queda fijada al arrancar el servidor; solo el prompt bucket puede cambiarse por petición.
-- La demo con 99/100 usa pesos distintos (`lerobot/pi05_libero`) de los que apunta el repositorio (`lerobot/pi05_base`); es necesario sustituir los pesos para reproducirla.
-- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use, que imponen restricciones y obligaciones de atribución; conviene revisarlos antes de producción.
-- No se documentan sesgos, riesgos de alucinación ni cobertura idiomática del modelo base en la información disponible.
-- El perfil `non-scalable` impide unir el chip a una fabric multi-chip; para escalar hay que usar el perfil `scalable`.
+- Los resultados (45 %, 75 %, 100 %) provienen de simulaciones en bucle cerrado (MuJoCo, RoboCasa, Meta-World), no de robots físicos; la transferencia a hardware real no está garantizada.
+- La tarea RoboCasa365, con 9/20 de éxito en 6 tareas, es la más débil y sugiere fragilidad en tareas de cocina fotorrealistas con múltiples cámaras.
+- El modelo base se descarga en tiempo de ejecución; sin conexión o con el checkpoint correcto fallará la inferencia. El contenedor no incluye los pesos.
+- Solo es ejecutable en Tenstorrent Blackhole (p150 o p300c); no hay backend CUDA ni CPU.
+- La licencia Gemma impone restricciones de uso comercial y de redistribución según los términos de Google; revisar antes de desplegar en producción.
+- Al ser un modelo de política robótica, no debe usarse para generación de texto general ni se documentan capacidades de tool calling, agentes o multilingüismo.
+- Los horizontes de acción (hasta 64) y los buckets de prompt (32–224) son límites duros del grafo compilado; entradas fuera de rango requieren otro preset o recompilación.
+- Riesgo de alucinación en el sentido de acciones no válidas o inseguras: los benchmarks no cubren seguridad física; el control debe incluir límites de fuerza, parada de emergencia y validación de trayectorias.
+- El repositorio tiene 0 descargas y 1 like; es un proyecto reciente (creado 2026-09-11) sin validación comunitaria amplia, por lo que conviene auditar el código fuente antes de uso en producción.
+- No se declaran sesgos de idioma ni de dominio; los idiomas soportados figuran como no disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/changh95/pi05-base-p150
+- Modelo en Hugging Face: https://huggingface.co/changh95/pi05-base-p150
 - Modelo base: https://huggingface.co/lerobot/pi05_base
 - Paper: https://arxiv.org/abs/2504.16054
-- Código upstream: https://github.com/Physical-Intelligence/openpi
-- Port del autor: https://github.com/changh95/tt-pi-0.5
-- Gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
-- Licencia Gemma: https://ai.google.dev/gemma/terms
-- Demo (vídeo): https://huggingface.co/changh95/pi05-base-p150/resolve/main/demo/pi05_libero_spatial.mp4
+- Código fuente: https://github.com/changh95/tt-pi-0.5
+- Port a LeRobot: https://github.com/changh95/tt-lerobot
+- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Demo LIBERO-Spatial: https://huggingface.co/changh95/pi05-base-p150/resolve/main/demo/pi05_libero_spatial.mp4
+- Detalles LIBERO: demo/README.md y demo/manifest.json en el repositorio de Hugging Face
+- Detalles RoboCasa: demo/robocasa/README.md y demo/robocasa/manifest.json
+- Detalles Meta-World: demo/metaworld/README.md y demo/metaworld/manifest.json

@@ -1,117 +1,97 @@
 # MaxiWb/HiReMRI-PC96
 
 ## Resumen
+HiReMRI-PC96 es un códec neuronal de compresion de imagen medica desarrollado por AliSajedifar y publicado en el Hub bajo el usuario MaxiWb. Comprime de forma conjunta cuatro contrastes de resonancia magnetica cerebral (t1n, t1c, t2w y t2f) alineados entre si sobre volumenes NIfTI-1 3D de 240 × 240 × 155, en lugar de tratar cada contraste por separado.
 
-HiReMRI-PC96 es un conjunto de pesos neuronales para compresión de resonancia magnética cerebral 3D con cuatro contrastes co-registrados (t1n, t1c, t2w, t2f), desarrollado por MaxiWb a partir del proyecto HiReMRI (Hierarchical Residual MRI Compression). El sistema combina un modelo hiperprior 3D que reconstruye un volumen base con dos transformadas residuales que corrigen el error a escalas progresivamente más finas (rejillas latentes de cuarto y medio de resolución).
+La aproximacion combina un modelo de hiperprior 3D que reconstruye un volumen base con dos transformadas residuales que corrigen el error a escalas sucesivamente mas finas, mas una cabeza condicional que predice la probabilidad del segundo residual. Es relevante porque los volumenes de RM multimodales son muy voluminosos y la compresion conjunta de contrastes co-registrados explota la redundancia cruzada, algo que los codecs genericos de imagen no aprovechan.
 
-El repositorio publica únicamente los pesos evaluados (11.442.228 parámetros aprendidos más 206.855 elementos en 12 buffers persistentes, 11.649.083 valores almacenados en total) y los buffers de entropía base en un único archivo Safetensors. No es un modelo de lenguaje ni un pipeline de Hugging Face ejecutable: es un componente de un códec de imagen médica cuyo flujo completo de codificación y decodificación requiere código y artefactos externos (perfiles de cuantización residual, tablas de probabilidad, búsqueda de símbolos, workers productor/receptor, etc.).
-
-Su relevancia radica en que documenta un resultado medido de compresión con pérdida sobre 189 exploraciones de 170 pacientes del dataset BraTS 2023: 0,2083 bits por escalar original, 40,03 dB de Full PSNR y 0,9896 de Full SSIM en la configuración central. Es un caso de estudio útil para investigadores en compresión de imagen médica y modelos generativos 3D, no para despliegue clínico.
+El peso publicado contiene 11.442.228 parametros aprendidos mas 206.855 elementos en 12 buffers persistentes (11.649.083 valores en total), ocupa unos 46,6 MB en `model.safetensors` y se distribuye junto a un fichero de tablas estaticas de 33.106 bytes. Es un modelo de inferencia, no generativo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo hiperprior 3D con transformadas residuales jerárquicas (parent, side4, side2, head) |
-| Parametros totales | 11.442.228 parámetros aprendidos (11.649.083 valores almacenados, incluyendo 206.855 en 12 buffers) |
+| Arquitectura | Codec neuronal de imagen 3D con hiperprior, dos transformadas residuales y cabeza de probabilidad condicional (bloques `parent.`, `side4.`, `side2.` y `head.`) |
+| Parametros totales | 11.442.228 aprendidos (11.649.083 valores contando 206.855 elementos en 12 buffers persistentes) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre volúmenes 3D) |
-| Tipos de cuantizacion | Cuantización dura en el modelo base y latentes continuos en las transformadas residuales (según el ejemplo); no se documentan formatos GGUF/AWQ/GPTQ |
-| Idiomas soportados | No disponible (no aplica; entrada de imagen médica) |
-| Licencia | Pesos sin licencia de reutilización separada, cedidos para investigación no comercial; el software fuente es Apache 2.0; los datos BraTS son CC BY-NC 4.0 |
-| Formato de pesos | Safetensors (archivo único `model.safetensors`) con `config.json` de mapeo de prefijos |
+| Longitud de contexto | No aplica (modelo de compresion, sin contexto de texto); entrada de 1 × 4 × 32 × 32 × 32 en el ejemplo sintetico y volumenes objetivo de 240 × 240 × 155 |
+| Tipos de cuantizacion | No disponible; los pesos se almacenan y ejecutan en FP32 segun el ejemplo de CPU |
+| Idiomas soportados | No disponible (no es un modelo linguistico) |
+| Licencia | No disponible en la informacion proporcionada |
+| Formato de pesos | safetensors (`model.safetensors`, 46.604.892 bytes) mas tablas binarias `pc96-tables-v1.bin` (33.106 bytes) |
 
-Desglose de parámetros por módulo:
+Desglose de parametros por prefijo segun la model card:
 
-| Prefijo | Rol | Parámetros |
+| Prefijo | Rol | Parametros |
 |---|---|---:|
-| `parent.` | Análisis conjunto, hiperprior, modelos de entropía y síntesis | 11.243.652 |
-| `side4.` | Primera corrección sobre rejilla latente a cuarto de resolución | 43.328 |
-| `side2.` | Segunda corrección sobre rejilla latente a media resolución | 29.376 |
-| `head.` | Predicción de probabilidad condicional para el segundo residual | 125.872 |
+| `parent.` | Analisis conjunto, hiperprior, modelos de entropia y sintesis | 11.243.652 |
+| `side4.` | Primera correccion en rejilla latente a cuarto de resolucion | 43.328 |
+| `side2.` | Segunda correccion en rejilla latente a media resolucion | 29.376 |
+| `head.` | Prediccion de probabilidad condicional del segundo residual | 125.872 |
 
 ## Arquitectura y entrenamiento
+La arquitectura sigue el esquema de compresion aprendida con hiperprior, adaptado a volumenes 3D multicanal. El modulo `parent.` realiza el analisis conjunto de los cuatro contrastes, modela el prior latente (hiperprior), estima la probabilidad para la codificacion aritmetica y sintetiza la reconstruccion base. Sobre ella actuan dos transformadas residuales, `side4.` sobre una rejilla latente a cuarto de resolucion y `side2.` a media resolucion, y una cabeza `head.` que predice la distribucion condicional del segundo residual. El ejemplo de CPU ejecuta la base con cuantizacion dura sobre un tensor sintetico no nulo de dimensiones 1 × 4 × 32 × 32 × 32 y aplica ambos codificadores y decodificadores residuales con latentes continuos, ademas de ejercitar `head.` con un contexto de 113 canales en la primera pasada de codificacion.
 
-La arquitectura es un códec de compresión neuronal de imagen 3D basado en hiperprior. Un módulo `parent` realiza el análisis conjunto de los cuatro contrastes, modela el hiperprior y las distribuciones de entropía, y sintetiza un volumen base. Sobre ese volumen actúan dos transformadas residuales: `side4` corrige a resolución de cuarto sobre una rejilla latente de 8³ con 16 canales, y `side2` corrige a media resolución sobre una rejilla de 16³ con 16 canales. Un módulo `head` predice la probabilidad condicional del segundo residual a partir de un contexto de 113 canales en la primera pasada de codificación. Las entradas del ejemplo tienen forma `1 × 4 × 32 × 32 × 32` (batch, canal, profundidad, altura, anchura).
-
-El entrenamiento utilizó la release de entrenamiento de glioma adulto de BraTS 2023. La variante PC96 empareja el codificador del segundo residual en el update 96 con la transformada de síntesis original; la configuración central emplea un factor de paso final de 1.0 y comparte pesos entre las cuatro tasas medidas. No se documentan el número de tokens ni la composición detallada del dataset, ni si hubo RLHF/DPO (no aplica a este tipo de modelo). El autor advierte que algunos componentes heredados tienen registros de exposición de entrenamiento incompletos, por lo que no puede certificarse la independencia de la cohorte.
+El codec opera sobre volumenes NIfTI-1 XYZ de 240 × 240 × 155 en milimetros, registrados y finitos, en el orden de canales t1n, t1c, t2w, t2f. La cabecera publica v1 sustituye los enlaces historicos de estudio por geometria local, informacion de decodificacion y comprobaciones de integridad. Los cuatro factores de tasa 1.25, 1.125, 1.0 y 0.8 comparten los mismos pesos, y la tasa exacta depende de la entrada. El fichero `pc96-tables-v1.bin` contiene cinco secciones consecutivas con centroides de canal y pasos finos para SIDE4 y SIDE2 (132 bytes cada una), asignacion unity (104 bytes), banco checkerboard (16.432 bytes) y banco de medias fraccionales (16.298 bytes). No se ha publicado informacion sobre el conjunto de entrenamiento, el numero de tokens o de cortes, la composicion del dataset ni el uso de tecnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
-
-- Compresión con pérdida de volúmenes de resonancia magnética cerebral 3D con cuatro contrastes co-registrados en el orden t1n, t1c, t2w, t2f.
-- Reconstrucción de un volumen base mediante modelo hiperprior 3D con cuantización dura.
-- Corrección jerárquica del error mediante dos transformadas residuales a escalas de cuarto y medio de resolución.
-- Predicción de probabilidad condicional para el segundo residual mediante un módulo `head` con contexto de 113 canales.
-- Ejecución en CPU con PyTorch 2.9.1+cpu, torchvision 0.24.1+cpu, NumPy 1.26.4, compressai 1.2.8 y safetensors 0.8.0.
-- Carga estricta de los cuatro módulos con verificación de digest de pesos, eliminación de prefijos, restauración de la tabla de escalas y dimensionado de los buffers de entropía.
-- Modo `--residual-only` para ejecutar solo las dos transformadas residuales con PyTorch, NumPy y Safetensors.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión general ni capacidades multilingües: no es un modelo de lenguaje.
+- Compresion y descompresion conjunta de cuatro contrastes de RM cerebral (t1n, t1c, t2w, t2f) en un unico flujo codificado.
+- Codificacion de volumenes NIfTI-1 3D de 240 × 240 × 155 con geometria en milimetros.
+- Soporte de cuatro factores de tasa (1.25, 1.125, 1.0, 0.8) con los mismos pesos.
+- Reconstruccion en dos etapas con refinamiento residual a cuarto y media resolucion del latente.
+- Modelado probabilista de latentes mediante hiperprior y modelo de entropia, compatible con compresion aritmetica.
+- Verificacion de integridad mediante SHA-256 de fichero completo y de seccion, con cabecera v1 autodescriptiva.
+- Ejecucion en CPU; la model card indica que la cuantizacion y los kernels estan pensados para funcionar en x86-64 con glibc 2.34 o superior y AVX-512 en el host del ejemplo en GPU L4.
+- No ofrece generacion de texto, razonamiento, codigo, tool calling, capacidades de agentes ni soporte multilingue.
 
 ## Casos de uso
-
-- Investigación en compresión de imagen médica: el modelo sirve como referencia reproducible para comparar tasas de bits y métricas de reconstrucción (bits por escalar, Full PSNR, Full SSIM) frente a otros códecs neuronales sobre BraTS 2023.
-- Prototipado de códecs jerárquicos: los cuatro módulos permiten estudiar el efecto de las transformadas residuales a distintas resoluciones latentes sin necesidad de datos reales, usando tensores sintéticos como en el ejemplo.
-- Evaluación de modelos de entropía: el módulo `head` con contexto de 113 canales permite experimentar con predicción de probabilidad condicional en la primera pasada de codificación.
-- Docencia y formación en compresión neuronal: el ejemplo en CPU, sin dependencia de GPU ni de datos clínicos, facilita explicar hiperpriors, cuantización y residuales en un entorno controlado.
-- Base para pipelines de almacenamiento de estudios de neuroimagen: en un entorno de investigación no comercial, los pesos podrían integrarse en un flujo de compresión de estudios multicontraste, siempre que se implementen los artefactos externos de codificación.
-- Validación de reproducibilidad: el repositorio incluye `SHA256SUMS` y un procedimiento de instalación fijado a una revisión concreta del código fuente, útil para auditorías de resultados publicados.
-- Estudio de transferencia a otros contrastes o modalidades: al estar los módulos separados por prefijo, es posible analizar qué componente concentra la capacidad (el `parent` con 11,24 M de parámetros frente a los 43,3 K y 29,4 K de los residuales).
+- Archivo hospitalario a largo plazo: los volumenes de RM multimodal se almacenan comprimidos con una tasa controlable (factores 1.25 a 0.8) y se pueden descomprimir sin conexion, lo que encaja con requisitos de retencion prolongada de imagen radiologica.
+- Investigacion multitcentro: la compresion conjunta de los cuatro contrastes reduce el coste de transferencia de cohortes en estudios colaborativos, manteniendo la geometria local y las comprobaciones de integridad en la cabecera.
+- Integracion en pipelines PACS: el codec acepta NIfTI-1 en milimetros y expone un formato v1 con informacion de decodificacion, lo que permite encapsularlo como paso de archivo antes de almacenar en sistemas de informacion de imagen.
+- Reduccion de costes de almacenamiento en modelos de IA medica: antes de entrenar o realizar inferencia sobre grandes colecciones de RM cerebral, la compresion reduce el volumen en disco y el ancho de banda de lectura, con reconstruccion posterior para preprocesado.
+- Validacion de calidad de reconstruccion: el cuaderno de ejemplo compara la rebanada original, su reconstruccion y el error absoluto, lo que sirve para auditorias de distorsion antes de liberar datos comprimidos a terceros.
+- Experimentos de codificacion aprendida: investigadores de compresion neuronal pueden reutilizar los cuatro modulos y las tablas binarias para evaluar variantes de hiperprior o de refinamiento residual sobre datos sinteticos, sin necesidad de disponer de RM real.
 
 ## Benchmarks y rendimiento
-
-Resultados medidos por el autor sobre 189 exploraciones de 170 pacientes (configuración central, factor de paso final 1.0):
-
-| Metrica | Valor |
-|---|---:|
-| Bits por escalar original | 0,2083 |
-| Full PSNR | 40,03 dB |
-| Full SSIM | 0,9896 |
-
-No se han publicado resultados comparativos frente a otros códecs en la información disponible. El autor advierte que estas son mediciones históricas del sistema completo y que el ejemplo de componentes no puede reproducirlas.
+No se han publicado resultados de benchmarks en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con 11,44 M de parámetros en fp32 el modelo ocupa aproximadamente 46 MB en memoria, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el ejemplo oficial está pensado para CPU (ruedas `torch==2.9.1+cpu` y `torchvision==0.24.1+cpu`).
-- Cabe en GPU consumer: sí, por tamaño de parámetros; no se documentan requisitos de VRAM para volúmenes completos.
-- Opciones de despliegue: carga directa con PyTorch y Safetensors mediante `load_components(checkout)` del `example.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia y throughput: no disponibles.
-- Entorno probado: Linux x86-64 con glibc 2.34 o superior, Python 3.12 con `venv` y pip, Git, curl y `sha256sum`.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 11,44 M de parametros y un ejemplo cuantizado sobre un tensor de 1 × 4 × 32 × 32 × 32, la huella es muy inferior a la de un modelo de lenguaje de tamano equivalente, pero el volumen objetivo de 240 × 240 × 155 eleva la memoria de activaciones.
+- GPU recomendadas: NVIDIA L4 es la mencionada en el cuaderno de ejemplo para la ida y vuelta sintetica completa con host AVX-512.
+- Cabida en GPU de consumo: no confirmada en la documentacion; por tamano de pesos (46,6 MB) y estructura CNN 3D es probable que quepa en GPU de consumo con 8 GB o mas, aunque no hay datos verificados.
+- Opciones de despliegue: el paquete Linux `hiremri` con `hiremri fetch --output weights` y el ejemplo de Python 3.12 con PyTorch 2.9.1+cpu, torchvision 0.24.1+cpu, numpy 1.26.4, compressai 1.2.8 y safetensors 0.8.0. No hay soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles. El repositorio menciona kernels compilados y un flujo compatible con CPU x86-64.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los códecs neuronales de imagen médica con hiperprior (familia compressai y derivados) son la categoría natural de comparación, pero no se incluyen métricas de terceros en la model card.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HiReMRI-PC96 | 11,44 M aprendidos | No aplica (volumen 3D) | 0,2083 bpp-escalar, 40,03 dB PSNR, 0,9896 SSIM | Pesos para investigación no comercial; software Apache 2.0 | Hugging Face + GitHub |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| HiReMRI-PC96 | Codec neuronal 3D con hiperprior para 4 contrastes de RM | 11,44 M aprendidos | Volumen 240 × 240 × 155 | No disponible | Hub de Hugging Face y repositorio GitHub |
+| CompressAI (referencia de la dependencia) | Libreria de codecs neuronales 2D | Variable segun codec | Imagenes 2D | No disponible en esta informacion | Publica en GitHub/PyPI |
+| Codecs clasicos de imagen (JPEG 2000, JPEG-LS) | Compresion sin perdida o con perdida no aprendida | No aplica | Imagen 2D, requiere apilar volumenes | Estancia segun implementacion | Ampliamente disponible |
+
+No se dispone de informacion detallada sobre licencias ni sobre metricas comparativas (PSNR, MS-SSIM, tasa tasa-distorcion) de HiReMRI-PC96 frente a alternativas, por lo que no se pueden dar cifras comparativas fiables.
 
 ## Limitaciones y advertencias
-
-- El método es con pérdida; no se ha evaluado la seguridad diagnóstica ni la equivalencia clínica.
-- Los pesos se ceden para investigación no comercial y no se concede una licencia de reutilización separada; el software fuente es Apache 2.0 y los datos BraTS están sujetos a CC BY-NC 4.0.
-- El repositorio no incluye exploraciones, máscaras, flujos de examen ni registros de pacientes.
-- La codificación completa y la decodificación independiente requieren artefactos y código externos: perfiles de cuantización residual, asignaciones y tablas de probabilidad, búsqueda de símbolos del codificador y selección de bitstream, helpers de codificación nativa y máscaras de soporte, workers productor y receptor, paquete receptor compartido, constructor de contexto causal, registros de admisión de entrada y runtime numérico fijado.
-- Algunos componentes heredados tienen registros de exposición de entrenamiento incompletos, por lo que no puede certificarse la independencia de la cohorte de evaluación.
-- El ejemplo incluido no produce ningún archivo comprimido ni requiere datos de RM; solo imprime formas y valores absolutos medios.
-- El pipeline de Hugging Face no está disponible y la model card marca `inference: false`.
-- No hay información sobre sesgos, alucinación o cobertura idiomática porque el modelo no genera texto.
-- El tamaño del repo figura como 0.0 GB en los metadatos del Hub, aunque el archivo Safetensors contiene 11.649.083 valores.
+- La model card no declara licencia; el uso comercial debe consultarse con el autor antes de incorporar el modelo o las tablas binarias a un producto.
+- Solo se admite la geometria 240 × 240 × 155 en NIfTI-1 con unidades en milimetros y los cuatro contrastes en el orden exacto t1n, t1c, t2w, t2f; entradas fuera de ese formato no estan soportadas de forma documentada.
+- El modelo esta marcado como `inference: false` en su model card, lo que indica que no se distribuye el codigo de entrenamiento; los pesos no son reentrenables con lo publicado.
+- La cuantizacion descrita es dura sobre la base y continua en los latentes residuales; no hay informacion sobre cuantizacion a int8 o fp16 ni sobre estabilidad en dichos regimenes.
+- Los ficheros codificados contienen informacion derivada de datos clinicos y deben protegerse con las mismas medidas que los datos originales, segun advierte el autor.
+- El repositorio y las tablas dependen de un revision fijada con hashes SHA-256; usar revisiones no verificadas puede romper la compatibilidad del flujo v1.
+- No es un modelo de lenguaje: no ofrece contexto conversacional, razonamiento, tool calling, agentes ni capacidades multilingues.
+- No hay datos publicados de evaluacion (PSNR, tasa media) ni de sesgos; el rendimiento real sobre volumenes clinicos no esta documentado.
+- Riesgo de alucinacion en reconstruccion asistida: en un codec con perdida, los detalles finos pueden generarse de forma plausible pero inexacta, lo que exige revision radiologica si el uso es diagnostico.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/MaxiWb/HiReMRI-PC96
-- Pesos: https://huggingface.co/MaxiWb/HiReMRI-PC96/blob/main/model.safetensors
-- Configuración: https://huggingface.co/MaxiWb/HiReMRI-PC96/blob/main/config.json
-- Ejemplo en CPU: https://huggingface.co/MaxiWb/HiReMRI-PC96/blob/main/example.py
-- Código fuente (revisión fijada): https://github.com/AliSajedifar/HiReMRI/tree/eb0e7b81d76447ee6d66a9a1725c8d5052e78413
-- Documentación de método: https://github.com/AliSajedifar/HiReMRI/blob/eb0e7b81d76447ee6d66a9a1725c8d5052e78413/docs/METHOD.md
-- Benchmarks: https://github.com/AliSajedifar/HiReMRI/blob/eb0e7b81d76447ee6d66a9a1725c8d5052e78413/docs/BENCHMARKS.md
-- Licencia del software: https://github.com/AliSajedifar/HiReMRI/blob/eb0e7b81d76447ee6d66a9a1725c8d5052e78413/LICENSE
-- Release v0.1.0: https://github.com/AliSajedifar/HiReMRI/releases/tag/v0.1.0
-- BraTS 2023 (Synapse): https://www.synapse.org/Synapse:syn51514132.1
-- Términos de acceso BraTS: https://www.synapse.org/Synapse:syn51156910/wiki/627000
-- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
-- BraTS 2023 Cluster of Challenges (Zenodo): https://zenodo.org/records/7837974
-- MedPerf (2023): https://doi.org/10.1038/s42256-023-00652-2
+- Modelo en Hugging Face: https://huggingface.co/MaxiWb/HiReMRI-PC96
+- Peso `model.safetensors`: https://huggingface.co/MaxiWb/HiReMRI-PC96/resolve/8d7e10cdde2bcf68036526d1a7b012237aedec06/model.safetensors
+- Tablas `pc96-tables-v1.bin`: https://huggingface.co/MaxiWb/HiReMRI-PC96/resolve/8d7e10cdde2bcf68036526d1a7b012237aedec06/pc96-tables-v1.bin
+- Configuracion del componente neural: https://huggingface.co/MaxiWb/HiReMRI-PC96/blob/05db64b16fa8fbd027ca8316c71d8eafcdc2b8c3/config.json
+- Ejemplo de CPU: https://huggingface.co/MaxiWb/HiReMRI-PC96/blob/05db64b16fa8fbd027ca8316c71d8eafcdc2b8c3/example.py
+- Cuaderno de Colab: https://colab.research.google.com/github/AliSajedifar/HiReMRI/blob/v0.2.0/examples/HiReMRI_PC96.ipynb
+- Repositorio GitHub: https://github.com/AliSajedifar/HiReMRI
+- Guia de inicio rapido: https://github.com/AliSajedifar/HiReMRI/blob/923965963ab3c255e84bd1b2e6c86ab67ea0f3d0/docs/QUICKSTART.md
+- Notas de metodo y formato: https://github.com/AliSajedifar/HiReMRI/blob/923965963ab3c255e84bd1b2e6c86ab67ea0f3d0/docs/METHOD.md#pc96-public-v1-stream
+- Manifiesto de assets de la v0.2.0: https://github.com/AliSajedifar/HiReMRI/blob/v0.2.0/src/hiremri/assets.json
+- Release v0.2.0: https://github.com/AliSajedifar/HiReMRI/releases/tag/v0.2.0

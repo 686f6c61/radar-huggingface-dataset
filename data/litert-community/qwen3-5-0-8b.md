@@ -1,104 +1,99 @@
 # litert-community/Qwen3.5-0.8B
 
 ## Resumen
+Qwen3.5-0.8B en formato LiteRT-LM es la conversión del modelo base Qwen/Qwen3.5-0.8B de Alibaba (Qwen) realizada por la comunidad litert-community para su ejecución en dispositivo (on-device) con el runtime LiteRT-LM de Google, el sucesor de TensorFlow Lite. El paquete proporciona los pesos en formato `.litertlm` listos para usar en CPU, GPU móvil y Apple Silicon, con variantes de cuantización int8, int8 dinámico y mixta (mixed48).
 
-Qwen3.5-0.8B en formato LiteRT-LM es la conversion del checkpoint base Qwen/Qwen3.5-0.8B de Alibaba a `.litertlm`, el formato de ejecucion on-device de Google para LiteRT (antiguo TensorFlow Lite). El paquete lo mantiene la comunidad `litert-community` y esta pensado para inferencia en telefono, Mac y CPU sin depender de un servidor: el repositorio incluye variantes de 0,49 GB (CPU/GPU de Mac), 0,89 GB (GPU de movil) y 1,30 GB (variante con vision).
+La relevancia de esta conversión es técnica: se trata, según la propia model card, de la primera variante de Qwen3.5 en formato LiteRT y del primer híbrido GatedDeltaNet servido por LiteRT-LM, además de la primera implementación capaz de ejecutar el escaneo delta-rule en GPU móvil (verificado en Metal en macOS e iPhone 17 Pro). El objetivo es ofrecer un modelo de 0,8B parámetros con memoria casi constante respecto a la longitud de contexto, adecuado para despliegues en teléfono o portátil sin conexión.
 
-El modelo emplea la arquitectura hibrida de Qwen3.5: bloques de atencion lineal GatedDeltaNet intercalados con bloques de atencion completa con compuerta. En esta variante de 0,8B hay 18 capas de atencion lineal y 6 de atencion completa; las primeras mantienen un estado recurrente de tamano constante en lugar de una KV cache creciente, de modo que el consumo de memoria permanece casi plano respecto a la longitud de contexto. El paquete es solo el decodificador de texto: la torre de vision y las cabezas MTP del checkpoint original se descartan.
+El repositorio incluye también una variante VL (vision-language) de 1,30 GB para entrada de imágenes. El checkpoint original de Qwen3.5-0.8B es multimodal, pero este paquete es únicamente el decodificador de texto, con la torre de visión y las cabezas MTP eliminadas.
 
-Su relevancia actual es practica: es, segun sus autores, el primer Qwen3.5 en formato LiteRT y el primer hibrido gated-delta-net servido por el runtime LiteRT-LM publicado, y desde la actualizacion del 13 de agosto de 2026 tambien el primero que ejecuta su escaneo delta-rule completo en GPU movil. Las mediciones publicadas muestran 35,1 tok/s de decode en un Galaxy S26 y 126,2 tok/s en un Mac Studio M4 Max.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: GatedDeltaNet (atencion lineal con regla delta con compuerta) + atencion completa con compuerta; 18 capas lineales y 6 de atencion |
-| Parametros totales | 0,8B (segun nombre del modelo y checkpoint base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Presupuesto de 4096 tokens para las 6 capas de atencion completa; las capas lineales usan estado recurrente de tamano constante |
-| Tipos de cuantizacion | int8 dinamico, fp32 en activaciones, variante mixta `mixed48_h1024`; variantes concretas en el repo: `mixed48_h1024`, `dynamic_wi8_afp32`, `int8_gpu_composite` (v0190 y v0200), `int8_fast_prefill_gpu_composite_v0200`, `VL_int8` |
-| Idiomas soportados | no disponible |
+| Arquitectura | Híbrida: bloques GatedDeltaNet (atención lineal con gated delta rule) intercalados con bloques de atención completa con compuerta (18 capas de atención lineal + 6 capas de atención) |
+| Parametros totales | 0,8B (según nombre del modelo base; no se detalla desglose en la información disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Presupuesto de KV cache de 4096 tokens para las 6 capas de atención; el estado recurrente de las capas lineales es de tamaño constante |
+| Tipos de cuantizacion | int8, int8 dinámico (wi8 + activaciones fp32), mixed48 (mixta), int8 con prefill rápido para GPU |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); el checkpoint base esta en safetensors |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base upstream usa safetensors |
+| Libreria / runtime | litert-lm (requiere LiteRT-LM ≥ 0.15; varias variantes exigen ≥ 0.20.0) |
+| Tamano del repositorio | 17,7 GB (múltiples variantes del fichero `.litertlm`) |
+| Descargas | 18.380 |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Relacion con base | Cuantizado (base_model_relation: quantized) |
+| Fecha de creación | 2026-08-06 (última actualización 2026-12-27) |
 
 ## Arquitectura y entrenamiento
+Qwen3.5 es la arquitectura híbrida de Alibaba: bloques GatedDeltaNet (atención lineal con gated delta rule) intercalados con un número reducido de bloques de atención completa con compuerta. En esta variante 0,8B hay 18 capas de atención lineal y 6 capas de atención completa. Las capas lineales mantienen un estado recurrente de tamaño constante por capa (convolución + estado recurrente) en lugar de una KV cache creciente, por lo que el consumo de memoria permanece prácticamente plano con la longitud del contexto; solo las 6 capas de atención completa conservan KV cache, con un presupuesto de 4096 tokens.
 
-Qwen3.5 es la arquitectura hibrida de Alibaba: bloques GatedDeltaNet (atencion lineal con regla delta con compuerta) intercalados con un numero reducido de bloques de atencion completa con compuerta. En el modelo de 0,8B son 18 capas lineales y 6 de atencion. Las capas lineales almacenan un estado recurrente de convolucion mas estado recurrente por capa, de tamano constante, en lugar de una KV cache que crece con el contexto; solo las 6 capas de atencion conservan KV cache, con un presupuesto de 4096 tokens en este paquete.
+El proceso de conversión a LiteRT-LM es el principal valor añadido del repositorio. El 2026-08-13 se reconvirtieron los mismos pesos reescribiendo el kernel de chunk del gated-delta-rule en una forma con todos los rangos ≤ 4 y sin padding, que el delegado GPU ejecuta correctamente; esto permitió delegar todo el grafo a la GPU y obtener un decode en GPU de unas 2,8 veces la velocidad de CPU en macOS e iPhone 17 Pro (Metal). La ejecución en GPU requiere activaciones fp32, lo que declara el paquete, con el coste de memoria correspondiente.
 
-La conversion a LiteRT-LM no modifica pesos. El 13 de agosto de 2026 se reconvirtio el mismo checkpoint reexpresando el kernel de chunk de la regla delta con compuerta en una forma de rango menor o igual a 4 y sin padding, que el delegate de GPU ejecuta correctamente; el grafo se delega por completo a GPU y requiere activaciones en fp32, lo que incrementa el uso de memoria. La conversion con `litert_torch.convert` del modelo PyTorch sin modificar coincidio con el original con un error de 4e-7 en un Galaxy S26 (LiteRT 2.2.0, Android 16). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+No hay datos en la información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La única anotación funcional relevante en la model card es que Qwen3.5 usa tokens distintos para el fin de turno del chat (`<|im_end|>`) y el `eos_token_id` de `config.json`; desde el 2026-08-07 se declara `<|im_end|>` como stop token adicional.
 
 ## Capacidades
-
-- Generacion de texto en modo decoder-only, con soporte de razonamiento mediante presupuesto de thinking (`--thinking-budget 256` en `litert-lm run` para evitar respuestas sin cierre).
-- Conversacion multi-turno, con historial gestionado por el runtime y tokens de parada `[|im_end|]` y `[|endoftext|]` declarados.
-- Inferencia on-device en CPU y GPU (delegate de GPU con activaciones fp32; decodificacion en GPU aproximadamente 2,8 veces mas rapida que en CPU en Metal).
-- Variante multimodal de imagenes: el archivo `Qwen3.5-0.8B-VL_int8.litertlm` (1,30 GB) anade vision; el paquete de texto principal descarta la torre de vision.
-- Ejecucion en Android (via LiteRT-LM y la libreria `com.google.ai.edge.litert:litert`), macOS (Metal) y CPU de escritorio.
-- No hay informacion sobre tool calling, function calling ni capacidades de agente en la documentacion disponible.
+- Generación de texto en decodificador causal (text-generation), con soporte de modo thinking (la model card menciona `--thinking-budget 256` para LiteRT-LM).
+- Razonamiento multi-turno con historial de conversación limpio tras la corrección de stop tokens.
+- Capacidades de visión en la variante `Qwen3.5-0.8B-VL_int8.litertlm` (1,30 GB) para entrada de imágenes.
+- Ejecución en dispositivo en CPU, GPU móvil (Android, con y sin composición GPU) y Apple Silicon (Metal).
+- Soporte de prefill acelerado en GPU (`fast_prefill_gpu_composite`).
+- No se documentan explícitamente en la información disponible: tool calling / function calling, capacidades de agente, multilingüismo ni audio.
 
 ## Casos de uso
-
-- Asistente conversacional offline en movil: el modelo cabe en 0,89 GB y se ejecuta en la GPU de un telefono con 35,1 tok/s de decode y 400 ms de TTFT en un Galaxy S26, lo que permite turnos de chat locales sin conexion y sin coste de servidor.
-- Generacion de texto en aplicaciones de escritorio para Mac: con 126,2 tok/s de decode y 1891 tok/s de prefill en un Mac Studio M4 Max, es adecuado para autocompletado, resumenes y borradores en local dentro de una app nativa.
-- Razonamiento con presupuesto acotado: el modo thinking con `--thinking-budget 256` permite obtener respuestas razonadas en dispositivos con recursos limitados sin caer en generaciones sin cierre.
-- Clasificacion y etiquetado de texto en el borde: el estado recurrente de tamano constante de las 18 capas lineales mantiene el consumo de memoria casi plano, lo que facilita procesar lotes de documentos cortos en dispositivos embebidos.
-- Prototipado de pipelines de IA en Android: la libreria `litert-lm` y los archivos `v0200` permiten integrar el modelo en una app Android con el delegate de GPU y aceleracion completa de operaciones (25.703 operaciones delegadas en el Galaxy S26).
-- Extraccion de informacion de imagenes en dispositivos con la variante VL: el archivo de 1,30 GB con vision sirve para tareas de descripcion de imagen o lectura de documentos en telefono, aunque con las limitaciones de un modelo de 0,8B.
-- Evaluacion comparativa de runtimes on-device: el historial de mediciones publicadas (CPU frente a GPU, LiteRT frente a otros runtimes) lo convierte en una referencia util para decidir backend en proyectos de borde.
+- Asistente de texto sin conexión en teléfono Android: el paquete ofrece una variante de 0,89 GB con prefill acelerado para GPU móvil y un mecanismo de memoria casi constante, adecuado para chats locales sin red.
+- Aplicación de escritorio en Mac (Apple Silicon): con el fichero `mixed48_h1024` (0,49 GB) y LiteRT-LM ≥ 0,20.0, se puede integrar un asistente de texto local en aplicaciones nativas usando el delegado Metal, con decode en torno a 126 tok/s en Mac Studio M4 Max.
+- Análisis de imágenes en dispositivo: la variante VL int8 permite clasificar o describir capturas desde el propio teléfono sin enviar datos a la nube, útil en escenarios de privacidad (documentos, entornos médicos o industriales).
+- Generación asistida de borradores y resúmenes offline: un modelo de 0,8B encaja como "draft model" o para resumir notas en aplicaciones de productividad sin conexión.
+- Prototipado e investigación en runtime LiteRT-LM: es el primer Qwen3.5 en formato `.litertlm` y el primer híbrido GatedDeltaNet servido por este runtime, por lo que sirve como referencia para probar kernels de atención lineal en GPU móvil.
+- Aplicaciones de voz/accesibilidad en tiempo real en móvil, gracias a los tiempos de primer token (TTFT) medidos en torno a 400 ms en Galaxy S26 con GPU (LiteRT-LM 0.16.0, variante VL temprana).
+- Evaluación de memoria en contextos largos: al mantener memoria casi constante con la longitud del contexto, permite experimentar con entradas largas en dispositivos con VRAM limitada.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se han publicado métricas de rendimiento en dispositivo (edge-compat, sobre una variante VL anterior, sha256 `e3360b65…`, LiteRT-LM 0.16.0):
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos publicados son mediciones de rendimiento en dispositivo:
+| Dispositivo | Backend | Decode (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|---|
+| Galaxy S26 | GPU (25703 ops delegadas) | 35,1 | 551 | 400 ms |
+| iPhone 17 Pro | GPU (Metal) | 45,7 | 588 | 1,68 s |
+| Mac Studio M4 Max | GPU (Metal) | 126,2 | 1891 | 154 ms |
 
-| Dispositivo | Runtime y backend | Decode (tok/s) | Prefill (tok/s) | TTFT | Fecha |
-|---|---|---|---|---|---|
-| Galaxy S26 | LiteRT-LM 0.16.0, GPU | 35,1 | 551 | 400 ms | 2026-09-05 |
-| iPhone 17 Pro | LiteRT-LM 0.16.0, GPU | 45,7 | 588 | 1,68 s | 2026-08-28 |
-| Mac Studio M4 Max | LiteRT-LM 0.16.0, GPU | 126,2 | 1891 | 154 ms | 2026-08-28 |
-
-Las mediciones se tomaron sobre el archivo VL antes de su recuantizacion del 12 de octubre de 2026 (sha256 `e3360b65…`). En el Galaxy S26 se delegaron todas las operaciones (25.703) a la GPU.
+Se informa también de que el decode en GPU corre a ~2,8× la velocidad de CPU en macOS e iPhone 17 Pro tras la reconversión del kernel gated-delta-rule, y que `litert_torch.convert` reproduce el original con una diferencia de 4e-7 en un Galaxy S26 (LiteRT 2.2.0, Android 16).
 
 ## Requisitos de hardware
-
-- Memoria: el archivo ligero `Qwen3.5-0.8B_mixed48_h1024.litertlm` ocupa 0,49 GB en disco; el de GPU de movil, 0,89 GB; la variante VL, 1,30 GB. No se publica el pico de VRAM en ejecucion, pero el estado recurrente de tamano constante evita el crecimiento de memoria con el contexto; la ejecucion en GPU exige activaciones fp32 y por tanto mas memoria que en CPU.
-- GPU recomendadas: GPU de movil (verificado en Galaxy S26 con Snapdragon), GPU de iPhone 17 Pro (Metal) y GPU de Mac Studio M4 Max (Metal). No se mencionan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en GPU integradas de Apple Silicon y en la GPU de telefonos modernos; en PC con grafica dedicada no hay datos.
-- Opciones de despliegue: runtime LiteRT-LM (`litert-lm run`), paquete Python `litert-lm-api` y libreria Android `com.google.ai.edge.litert:litert`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: ver tabla de benchmarks; TTFT de 154 ms a 1,68 s segun dispositivo, decode entre 35,1 y 126,2 tok/s.
-- Versiones del runtime: los archivos `v0200` requieren LiteRT-LM 0.20.0 o superior; `mixed48_h1024` y `dynamic_wi8_afp32` requieren LiteRT-LM 0.20.0 o superior; `int8_gpu_composite_v0190` esta hecho para 0.19.0; el resto requiere litert-lm 0.15 o superior.
+- VRAM / almacenamiento: los ficheros van de 0,49 GB (`mixed48_h1024`) a 1,30 GB (VL int8); la KV cache de las 6 capas de atención completa tiene un presupuesto de 4096 tokens y el estado recurrente de las 18 capas lineales es constante.
+- GPU recomendadas: GPU móvil con soporte de delegates de LiteRT (Snapdragon Galaxy S26 comprobado), GPU de Apple Silicon (Mac Studio M4 Max comprobado), GPU de iPhone 17 Pro (Metal).
+- Cabe en hardware de consumo: sí, en teléfonos Android de gama alta y en cualquier Mac con Apple Silicon; también en CPU de sobremesa.
+- Despliegue: runtime LiteRT-LM (`litert-lm run`), versión ≥ 0.15 en general, con variantes que exigen ≥ 0.20.0; también existe el paquete Python `litert-lm-api` comprobado en LiteRT-LM 0.21.0. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; en Mac Studio M4 Max se logran 154 ms de TTFT y 126,2 tok/s de decode.
+- Coste de memoria: la ejecución en GPU requiere activaciones fp32 (declarado por el paquete), con el impacto de memoria asociado.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de otros modelos de la misma categoria (Qwen3.5 en otros formatos o modelos on-device de 0,8B) en la informacion disponible, por lo que no es posible construir una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Arquitectura | Rendimiento (decode) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-0.8B (LiteRT-LM, este repo) | 0,8B | 4096 tokens KV (atención lineal constante) | Híbrida GatedDeltaNet + atención completa | 35,1 tok/s en Galaxy S26 GPU; 126,2 tok/s en Mac Studio M4 Max | Apache 2.0 | Paquete `.litertlm` en Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | Igual | No disponible en la información | Apache 2.0 | Upstream en Hugging Face, safetensors |
+| Otros modelos 0,8B on-device (p. ej. TinyLlama, Qwen2-0.5B, Gemma 2B) | No disponible | No disponible | Transformer estándar | No disponible | Variable | No disponible en la información |
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-0.8B (LiteRT-LM) | 0,8B | 4096 en capas de atencion (estado constante en lineales) | `.litertlm` | Apache 2.0 | Hugging Face, 16.095 descargas |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | safetensors | Apache 2.0 | Hugging Face (checkpoint base) |
-| Otros modelos on-device comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+Solo se dispone del modelo base upstream y de este paquete; no se han encontrado comparativas contra alternativas en la información proporcionada. Respecto al base, la diferencia principal es el runtime (LiteRT-LM frente a inferencia con safetensors), la cuantización a `.litertlm` y la variante VL.
 
 ## Limitaciones y advertencias
-
-- Es un paquete de solo texto en su archivo principal: la torre de vision y las cabezas MTP del checkpoint original se descartan; para imagenes hay que usar el archivo VL especifico.
-- El presupuesto de contexto de las capas de atencion completa es de 4096 tokens; las capas lineales no crecen, pero la atencion completa si esta acotada.
-- La ejecucion en GPU requiere activaciones fp32, con un coste de memoria mayor que la ejecucion en CPU.
-- Se detecto un fallo en el delegate de GPU de LiteRT que calculaba mal una forma de operacion (reportado como LiteRT#9272); el kernel se reescribio para evitar esa forma, pero conviene fijar versiones del runtime.
-- Los archivos `int8_gpu_composite_v0200` y `int8_fast_prefill_gpu_composite_v0200` estan atados a versiones concretas de LiteRT-LM (0.19.0 a 0.21.0); usar una version distinta puede fallar.
-- El archivo `mixed48_h1024` puede entrar en bucle de thinking sin respuesta si no se pasa `--thinking-budget 256`.
-- Riesgo de alucinacion: no se publican evaluaciones de calidad ni tasas de alucinacion; con 0,8B de parametros y sin benchmarks, el uso en produccion para tareas factuales exige validacion propia.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible; no se puede asumir soporte multilingue sin verificacion.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantia; el mantenimiento del paquete lo hace la comunidad `litert-community`, no Alibaba ni Google.
-- El repositorio ocupa 17,7 GB por acumulacion de variantes; hay que descargar solo el archivo correspondiente al runtime y backend.
+- Sesgos: no se documentan sesgos específicos en la información disponible.
+- Alucinación: no hay datos evaluados; como modelo de 0,8B, cabe esperar fluidez limitada y mayor propensión a errores en tareas complejas.
+- Contexto: solo las 6 capas de atención completa mantienen KV cache, con presupuesto de 4096 tokens; el estado recurrente no crece, pero el contexto efectivo está acotado por ese presupuesto.
+- Idiomas: la información disponible no especifica qué idiomas soporta.
+- Licencia: Apache 2.0 permite uso comercial, pero los modelos derivados pueden heredar restricciones del modelo base (Qwen/Qwen3.5-0.8B declara Apache 2.0 en la info del repo; procede verificar la licencia upstream de forma independiente).
+- Riesgos de producción: el paquete es una conversión comunitaria (litert-community), no oficial de Alibaba; se han encontrado problemas upstream en LiteRT (issue #9272 sobre el delegado GPU), y la ejecución en GPU exige activaciones fp32.
+- Requiere versiones específicas del runtime: LiteRT-LM ≥ 0,15; algunas variantes exigen ≥ 0,20.0; verificar compatibilidad con la versión instalada.
+- El paquete es solo texto (torre de visión y cabezas MTP eliminadas), salvo la variante VL explícita.
+- La variante VL se midió sobre un fichero anterior (sha256 `e3360b65…`), no necesariamente el actual.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Qwen3.5-0.8B
-- Checkpoint base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/Qwen3.5-0.8B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Incidencia reportada en LiteRT: https://github.com/google-ai-edge/LiteRT/issues/9272
-- Medicion de conversion en Galaxy S26: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
-- Ficha de rendimiento edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/qwen35-0.8b-vl-int8/CARD.md
-- Archivo `Qwen3.5-0.8B_mixed48_h1024.litertlm`: https://huggingface.co/litert-community/Qwen3.5-0.8B/blob/main/Qwen3.5-0.8B_mixed48_h1024.litertlm
-- Archivo `Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm`: https://huggingface.co/litert-community/Qwen3.5-0.8B/blob/main/Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm
-- Archivo `Qwen3.5-0.8B-VL_int8.litertlm`: https://huggingface.co/litert-community/Qwen3.5-0.8B/blob/main/Qwen3.5-0.8B-VL_int8.litertlm
+- Issue reportado upstream: https://github.com/google-ai-edge/LiteRT/issues/9272
+- Benchmarks edge-compat (card Qwen3.5-0.8B VL int8): https://github.com/john-rocky/edge-compat/blob/main/cards/qwen35-0.8b-vl-int8/CARD.md
+- Benchmarks Android (apple-silicon-llm-bench): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

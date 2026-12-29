@@ -1,102 +1,86 @@
 # SZLHOLDINGS/szl-khipu
 
 ## Resumen
+SZLHOLDINGS/szl-khipu no es un modelo de pesos ni un checkpoint entrenado: es un repositorio de software que aloja código Python/NumPy para kernels de inspección, fixtures de referencia pequeños y recibos (*receipts*) encadenados por hash. Según la propia auditoría publicada en la model card (2026-12-21), el repositorio contiene 66 archivos y 1.101.878 bytes, ninguno de los cuales son pesos; los nombres y la documentación describen trabajo realizado en otro lugar y dentro de este namespace no existe ningún modelo descargable.
 
-`SZLHOLDINGS/szl-khipu` no es un modelo de lenguaje entrenado, sino un paquete de software en Python/NumPy publicado por SZL Holdings en Hugging Face. El propio repositorio advierte en su model card que no contiene pesos: aloja 66 ficheros y 1.101.878 bytes en total, ninguno de ellos un checkpoint. La etiqueta `szl-kind:card-only` y la auditoría del 21 de diciembre de 2026 confirman que el nombre y la tarjeta describen trabajo realizado en otro lugar.
+El componente más cercano a un "modelo" es **TinyKhipu-Nano**, descrito como una silueta de decisión NAVIGATE/ABSTAIN con unos pocos miles de floats y un filtro de identificadores (*hard ID filter*). Junto a él aparecen un gate Λ advisory (media geométrica ponderada sobre 13 ejes Yuyay, con `proven_trust=false` permanente) y una propuesta de diseño de investigación llamada Flagship55 Khipu, explícitamente etiquetada como "NOT A TRAINED MODEL".
 
-El paquete implementa lo que el autor denomina "governed-AI khipu": un gate advisory llamado Λ (media geométrica ponderada sobre 13 ejes Yuyay), una variante de atención por canales contiguos llamada YARQA, un silueteado NAVIGATE/ABSTAIN denominado TinyKhipu-Nano de unos pocos miles de flotantes y un sistema de recibos encadenados por hash con `sha256` de pesos, semilla, pasos y pérdida. También define `ReceiptAgent-Nano` con clases 0=ALLOW, 1=WARN, 2=BLOCKED y 3=ESCALATE, aunque la decisión determinista `rule_check` sigue siendo la autoritativa.
-
-Su relevancia actual es limitada para desarrolladores que buscan un modelo utilizable: no hay pesos, no hay benchmarks, CUDA está declarado como UNAVAILABLE y `proven_trust` es siempre `false`. Resulta útil únicamente como referencia de diseño de software de auditoría y trazabilidad, no como modelo de generación de texto pese a figurar con pipeline `text-generation`.
+Su relevancia para desarrolladores e investigadores es negativa pero informativa: sirve como caso claro de cómo un repositorio de Hugging Face con licencia Apache-2.0 y el pipeline `text-generation` puede no contener ningún modelo, y advierte de que los fixtures Nano no cualifican a un checkpoint de 1,5B. Sirve también como ejemplo de trazabilidad documental (auditoría org-wide de 401 repositorios, binding de blobs Git y verificación de lectura inmutable), aunque no de inferencia de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: paquete Python/NumPy con kernels advisory; no contiene pesos de red neuronal entrenada |
-| Parametros totales | No disponible (repositorio sin checkpoints; 0,0 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el campo de idiomas del Hub figura vacío) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No aplica: sin safetensors, sin GGUF, sin binarios de pesos |
+| Arquitectura | no disponible (no es un modelo neuronal entrenado; el paquete contiene kernels NumPy, un gate Λ advisory y una silueta TinyKhipu-Nano de "unos pocos miles de floats") |
+| Parametros totales | no disponible (el repositorio declara 0 pesos y 1,0 GB de tamaño de repo, con 1.101.878 bytes de archivos de software) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (la tarjeta declara "Idiomas: no disponibles") |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (ningún archivo de pesos: 66 archivos de software, Python/NumPy, README, LICENSE y pyproject.toml) |
 
 ## Arquitectura y entrenamiento
+No hay arquitectura de modelo que describir. El repositorio contiene el paquete Python `szl_khipu`, que implementa: un gate Λ advisory calculado como media geométrica ponderada sobre 13 ejes Yuyay; un mecanismo denominado YARQA de "atención por canales" (canales contiguos, atención restringida dentro del compartimento, con la fuga como cota); la silueta TinyKhipu-Nano para decisiones NAVIGATE/ABSTAIN; y `ReceiptAgent-Nano` (definido en `szl_khipu/train/receipt_agent.py`), que mapea `0=ALLOW`, `1=WARN`, `2=BLOCKED` y `3=ESCALATE`, manteniendo la decisión determinista `rule_check` como autoridad frente a cualquier predicción aprendida.
 
-No existe una red neuronal entrenada en este repositorio. La model card describe componentes conceptuales: un gate Λ advisory definido como media geométrica ponderada sobre 13 ejes Yuyay, una atención YARQA de "canales contiguos" que restringe la atención al interior de un compartimento y mide la fuga como cota, y un clasificador TinyKhipu-Nano con salida binaria NAVIGATE/ABSTAIN construido con "unos pocos miles de flotantes" y un filtro de ID duro.
-
-La sección "Flagship55 Khipu research design" declara explícitamente "NOT A TRAINED MODEL". Propone un diseño con tres adaptadores (YACHAY como teacher, WILLAY como guide y KHIPU como skeptic), de los cuales ninguno está entrenado, cargado ni desplegado. El manifiesto incluye 13 ejemplos de dataset en revisión y un índice aparte con 91 referencias públicas de datasets fijadas por procedencia; ni el índice ni el paquete conceden derechos sobre datos, autoridad de entrenamiento ni cualificación de producción. No se informa de número de tokens de entrenamiento, composición del corpus, RLHF ni DPO.
+No hay datos de entrenamiento publicados: no se informa de número de tokens, composición del dataset, ni fases de RLHF o DPO. El diseño Flagship55 Khipu, que propone un estudiante con roles de profesor YACHAY, guía WILLAY y adaptador escéptico KHIPU, se declara explícitamente no entrenado, no cargado y no desplegado; su manifiesto contiene 13 ejemplos de revisión y un índice separado con 91 referencias a datasets públicos fijadas por *commit*, sin que ello otorgue derechos de dataset ni autoridad de entrenamiento. La tarjeta afirma que el entorno CPU con NumPy está operativo ("LIVE") mientras CUDA y la medición de energía están marcados como no disponibles.
 
 ## Capacidades
-
-- Auditoría de ejecuciones: genera recibos encadenados por hash (`sha256` de pesos, semilla, pasos y pérdida) y falla de forma cerrada ante un eje a cero o una cadena rota.
-- Clasificación advisory de tres o cuatro estados mediante `ReceiptAgent-Nano` (ALLOW, WARN, BLOCKED, ESCALATE), supeditada a la decisión determinista `rule_check`.
-- Silueteado de decisión NAVIGATE/ABSTAIN con TinyKhipu-Nano, con filtro de ID duro.
-- Gate Λ advisory: media geométrica ponderada sobre 13 ejes Yuyay; nunca marca `proven_trust=true`.
-- Vinculación de software a blobs inmutables de Git mediante `MODEL_SOURCE_BINDING.json` y verificación de lectura posterior byte a byte.
-- Generación de texto: no aplica, aunque el pipeline del Hub esté etiquetado como `text-generation`.
-- Tool calling, function calling, razonamiento multi-paso, visión, audio y capacidades multilingües: no disponibles.
+- No genera texto: no es un modelo de lenguaje, aunque el campo `pipeline` de la ficha indique `text-generation`.
+- No soporta *tool calling*, *function calling* ni agentes de múltiples pasos más allá de la máquina de estados determinista `rule_check` con cuatro decisiones de recibo (ALLOW, WARN, BLOCKED, ESCALATE).
+- Registro y verificación de recibos encadenados por hash: "knot the run, hash the proof, fail closed".
+- Fallo cerrado ante un eje a cero o una cadena rota.
+- Filtro de identificadores duro en TinyKhipu-Nano (NAVIGATE / ABSTAIN).
+- Las etiquetas think no aparecen en la model card; no hay modo de razonamiento ni capacidades de visión, audio o multilingüismo declaradas.
+- Trazabilidad documental: `MODEL_SOURCE_BINDING.json` registra commit, árbol Git y digest de cada archivo, y la publicación solo se confirma tras verificar la lectura inmutable byte a byte.
 
 ## Casos de uso
-
-- Trazabilidad de pipelines de datos o modelos: el paquete puede encadenar recibos con `sha256` de entradas y parámetros para reconstruir qué se ejecutó y con qué configuración, gracias a su implementación pura de NumPy sin dependencias pesadas.
-- Validación de integridad en CI: `MODEL_SOURCE_BINDING.json` permite comprobar en un workflow que los ficheros publicados coinciden byte a byte con los blobs de Git antes de promover un artefacto.
-- Diseño de sistemas de seguridad fail-closed: los estados ALLOW/WARN/BLOCKED/ESCALATE de `ReceiptAgent-Nano`, con `rule_check` como autoridad, sirven como referencia para implementar capas de decisión que no dependan de un modelo aprendido.
-- Prototipado de gates de confianza advisory: el gate Λ sobre 13 ejes ofrece un patrón concreto (media geométrica ponderada, nunca promovida a confianza probada) para experimentar en entornos académicos.
-- Documentación de contratos de inferencia: el aviso de que el paquete y los fixtures Nano "no cualifican un checkpoint de 1,5B" es un ejemplo reutilizable de separación entre artefacto de software y contrato de inferencia.
-- Reproducción offline en CPU: al operar con NumPy puro en CPU, puede ejecutarse en contenedores sin GPU para verificar recibos y kernels de referencia.
-- Investigación sobre atención compartimentada: la descripción de YARQA (atención restringida al compartimento con la fuga como cota) puede servir como base conceptual a estudiar, aunque no hay pesos ni evaluación publicada.
+- Verificación de integridad de ejecuciones: usar el encadenado de hashes para registrar cada paso de un pipeline y detectar manipulación o cadenas rotas antes de continuar.
+- Bloqueo fail-closed en automatización: integrar el gate Λ advisory como comprobación previa que aborta la ejecución cuando algún eje de evaluación queda a cero.
+- Investigación sobre gobernanza de IA ("governed AI"): estudiar el diseño Λ con `proven_trust=false` como patrón de registro auditable de confianza no demostrada.
+- Auditoría de repositorios de modelos: reutilizar el flujo de auditoría org-wide (401 repositorios, con informe en `SZLHOLDINGS/wave-logs`) para identificar tarjetas que declaran modelos inexistentes en el namespace.
+- Validación de manifiestos de datos y modelos: aplicar `validate_manifest.py` y las referencias de 91 datasets públicos fijadas por *commit* como lista de control en revisiones de cumplimiento.
+- Bases de pruebas y CI: usar los kernels NumPy y los fixtures de referencia como pruebas deterministas y ligeras en CPU en entornos donde CUDA no está disponible.
+- Enseñanza de estado de máquina con decisión determinista: emplear `ReceiptAgent-Nano` para ilustrar cómo una política aprendida no puede sobrescribir reglas deterministas (`rule_check`).
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara el estado CUDA como UNAVAILABLE, la medición de energía como UNAVAILABLE y `proven_trust=false` en todo momento; no hay cifras de longitud de contexto, latencia ni throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM: 0 GB; no hay pesos que cargar en memoria de GPU.
-- GPU recomendadas: no aplica; el repositorio se declara "CPU numpy is LIVE" y "CUDA is UNAVAILABLE".
-- GPU de consumo: no procede, al no existir checkpoint; cualquier CPU x86 o ARM con Python y NumPy es suficiente para ejecutar el paquete.
-- Opciones de despliegue: instalación como paquete Python (`pyproject.toml` incluido) desde el repositorio de GitHub; vLLM, llama.cpp, Ollama y TGI no aplican al no haber formato de pesos.
-- Latencia y throughput: no disponibles; el paquete ocupa 1.101.878 bytes en 66 ficheros, ninguno de ellos un modelo.
+- VRAM para inferencia: no aplica; no hay pesos que cargar. El repositorio ocupa en disco aproximadamente 1,1 MB (66 archivos) y el tamaño de repo que declara la ficha es de 0,0 GB.
+- GPU recomendadas: no disponible. La tarjeta indica que CUDA y la medición de energía están marcados como no disponibles; el único *backend* declarado es CPU con NumPy.
+- Cabe en GPU de consumo: no hay modelo que situar; la ejecución es de software en CPU.
+- Opciones de despliegue: instalación del paquete Python `szl_khipu` (con `pyproject.toml` en el repositorio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no tendrían nada que cargar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `SZLHOLDINGS/szl-khipu` | Paquete Python/NumPy, sin pesos | No disponible | No disponible | Apache 2.0 | Repositorio de 0,0 GB, card-only |
-| Modelos comparables de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se identifican alternativas equivalentes de "governed-AI con recibos encadenados" en la informacion disponible; el propio autor distingue entre este paquete de software y sus artefactos hermanos (por ejemplo `SZLHOLDINGS/szl-khipu-kernels`), que tampoco se presentan como checkpoints entrenados.
+No disponible: no existe una categoría comparable porque el repositorio no contiene un modelo entrenado, ni parámetros, ni ventana de contexto que medir. Frente a un modelo de lenguaje convencional con licencia Apache-2.0, la diferencia no es de rendimiento sino de naturaleza del artefacto (software de auditoría y recibos frente a pesos entrenados).
 
 ## Limitaciones y advertencias
-
-- No contiene pesos: cualquier uso como modelo de generación de texto es inviable; el pipeline `text-generation` del Hub resulta engañoso.
-- La auditoría del autor (21 de diciembre de 2026) indica explícitamente que "los pesos no están en este namespace" y que el nombre y la tarjeta describen trabajo realizado en otro sitio.
-- Λ es advisory: la "Conjecture 1" está marcada como OPEN y `proven_trust` es siempre `false`; no debe interpretarse como garantía de fiabilidad.
-- CUDA y la medición de energía figuran como UNAVAILABLE; la vinculación de código fuente no establece un despliegue de producción.
-- El paquete y los fixtures Nano no cualifican un checkpoint de 1,5B; cada artefacto tiene su propio contrato de inferencia que debe verificarse por separado.
-- La model card deja como UNKNOWN si el paquete es no clínico; no se declara política de datos de pacientes, PHI ni datos sintéticos.
-- Licencia Apache 2.0: permite uso comercial del código, pero no hay entrenamiento ni evaluación independiente asociados que respalden afirmaciones de rendimiento.
-- El índice de 91 datasets y el paquete de trío son solo de revisión: no conceden derechos sobre datos ni autoridad de entrenamiento, publicación o cualificación en producción.
-- Las obsoletas entradas del Hub fuera del ámbito de software están preservadas y no atestadas por la vinculación de origen.
-- Riesgo de sesgo y de alucinación: no evaluable, al no existir modelo entrenado ni evaluación publicada.
+- El repositorio no contiene pesos; la audiencia debe entender que el campo `pipeline: text-generation` no implica que exista un modelo de generación de texto.
+- La model card advierte de que el paquete y los fixtures Nano no cualifican a un checkpoint de 1,5B y que cada artefacto debe verificarse junto a su contrato de inferencia independiente.
+- Λ es advisory: la "Conjetura 1" figura como OPEN y `proven_trust` es siempre falso; no debe usarse como garantía de fiabilidad.
+- CUDA y la medición de energía no están disponibles; el binding de código fuente no establece un despliegue de producción.
+- El estado respecto a datos clínicos es UNKNOWN: no se declara política sobre datos de pacientes, PHI ni restricción de datos sintéticos.
+- El índice de 91 datasets y el paquete de revisión no otorgan derechos sobre los datasets, autoridad de entrenamiento, evaluación independiente, publicación ni cualificación para producción.
+- Los archivos históricos del Hub fuera del alcance de software están preservados y no cuentan con la atestación del binding.
+- La licencia Apache-2.0 se aplica al software, no a un modelo; el arte de Orbit se distribuye aparte con CC BY 4.0 y aviso de marca registrada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-khipu
-- Kernels: https://huggingface.co/SZLHOLDINGS/szl-khipu-kernels
-- Repositorio GitHub: https://github.com/szl-holdings/szl-khipu
-- README de evidencia (commit fijo): https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/README.md
-- Documento de diseño Flagship55: https://github.com/szl-holdings/szl-khipu/blob/main/docs/FLAGSHIP55_KHIPU_FABRIC.md
-- Manifiesto metadata-only: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/manifest.v0.json
-- Validador fail-closed: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/validate_manifest.py
-- Paquete offline de trío: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/triad_packet.py
-- Índice de 91 datasets públicos: https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/public_dataset_index.v1.json
-- Auditoría de organización: https://huggingface.co/SZLHOLDINGS/wave-logs (ruta `mesh/2026-12-21/org-model-audit/`)
-- Demo Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
-- Organización en GitHub: https://github.com/szl-holdings
-- Identidad de marca: https://github.com/szl-holdings/szl-brand/blob/4309f6fce89179331b0b3ed8c99494e76c5be256/kit/LICENSE
-- Aviso de marca: https://github.com/szl-holdings/szl-brand/blob/4309f6fce89179331b0b3ed8c99494e76c5be256/NOTICE
-- Producto: https://a-11-oy.com
-- Pruebas: https://a11oy.net
-- Paper citado en las etiquetas: arXiv:2412.05496
+- [Ficha del repositorio en Hugging Face: SZLHOLDINGS/szl-khipu](https://huggingface.co/SZLHOLDINGS/szl-khipu)
+- [Fuente canónica en GitHub: szl-holdings/szl-khipu](https://github.com/szl-holdings/szl-khipu)
+- [Evidencia: README del repositorio en el commit fijado](https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/README.md)
+- [Kernels: SZLHOLDINGS/szl-khipu-kernels](https://huggingface.co/SZLHOLDINGS/szl-khipu-kernels)
+- [Demostración: espacio SZLHOLDINGS/szl-command-lab](https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab)
+- [Informe de auditoría org-wide: SZLHOLDINGS/wave-logs](https://huggingface.co/SZLHOLDINGS/wave-logs)
+- [Diseño Flagship55 Khipu (no entrenado)](https://github.com/szl-holdings/szl-khipu/blob/main/docs/FLAGSHIP55_KHIPU_FABRIC.md)
+- [Manifiesto de solo metadatos](https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/manifest.v0.json)
+- [Validador fail-closed](https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/validate_manifest.py)
+- [Paquete triad offline](https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/triad_packet.py)
+- [Índice de 91 referencias públicas de datasets](https://github.com/szl-holdings/szl-khipu/blob/main/research/flagship55/public_dataset_index.v1.json)
+- [Identidad de marca: szl-brand (LICENSE CC BY 4.0)](https://github.com/szl-holdings/szl-brand/blob/4309f6fce89179331b0b3ed8c99494e76c5be256/kit/LICENSE)
+- [Aviso de marca registrada](https://github.com/szl-holdings/szl-brand/blob/4309f6fce89179331b0b3ed8c99494e76c5be256/NOTICE)
+- [Organización en GitHub](https://github.com/szl-holdings)
+- [Producto: a-11-oy.com](https://a-11-oy.com)
+- [Prueba: a11oy.net](https://a11oy.net)
+- [Referencia arXiv 2412.05496 (etiqueta de la ficha)](https://arxiv.org/abs/2412.05496)

@@ -1,76 +1,91 @@
 # ZiAnwang/EviScene
 
 ## Resumen
-EviScene es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por ZiAnwang (publicado bajo su cuenta de Hugging Face) que aborda la verificacion de hechos en imagenes desde una perspectiva mas profunda que la mera deteccion de imagenes generadas por IA. En lugar de recibir una afirmacion del usuario, el modelo actua como un agente que, dada una imagen, inspecciona sus detalles visuales, busca evidencia externa y emite un veredicto acompanado de un informe fundamentado en dicha evidencia.
 
-El modelo se presenta como una politica compacta entrenada mediante ajuste supervisado (SFT) sobre trayectorias de profesores revisadas, seguido de destilacion auto-on-policy privilegiada (PSD) para refinar decisiones durante el entrenamiento. Se distribuye bajo el pipeline `image-text-to-text`, con soporte de transformers y compatibilidad con endpoints, y el repositorio ocupa 73,3 GB, lo que apunta a un modelo de escala grande aunque no se detalla la cifra exacta de parametros.
+EviScene es un agente multimodal desarrollado por ZiAnwang que aborda la verificacion de la factualidad de imagenes: no se limita a determinar si una imagen fue generada por IA, sino que evalúa si los hechos que la imagen representa están respaldados por evidencia. Dado un imagen, el agente inspecciona los detalles visuales, busca evidencia externa y produce un veredicto acompañado de un informe fundamentado en pruebas. No se requiere una afirmación escrita por el usuario en el momento de la inferencia.
 
-Su relevancia actual radica en la creciente necesidad de evaluar factualidad visual en un contexto en el que las imagenes sinteticas o manipuladas son habituales, y en el que el agente puede operar sin que el usuario redacte una afirmacion previa, reduciendo asi la dependencia de un pipeline manual de verificacion.
+El modelo se distribuye como un checkpoint multimodal para la librería transformers, con un tamaño de repositorio de 68,9 GB, lo que sugiere un modelo de escala grande con pesos en safetensors. La política del agente se basa en un único bucle ReAct que elige entre inspección visual, búsqueda web, recuperación de imágenes e inspección de evidencia según lo que quede por resolver. El entrenamiento combina SFT sobre trayectorias revisadas de un modelo profesor con destilación proactiva privilegiada (PSD), que refina decisiones seleccionadas con pistas disponibles solo en entrenamiento.
+
+Su relevancia actual reside en que propone un enfoque de verificación factual más allá de la detección de deepfakes, evaluando también la calidad de la fundamentación del informe final mediante el conjunto de evaluación EviLens. Soporta inglés y chino, y su licencia es "other", lo que obliga a revisar los términos concretos antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer multimodal de tipo ReAct agent, sin detalle explicito) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text); política de agente tipo ReAct sobre un modelo multimodal servido vía endpoint compatible con OpenAI |
+| Parametros totales | no disponible (repositorio de 68,9 GB, sin desglose de parámetros en la información disponible) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | other (condiciones no especificadas) |
-| Formato de pesos | no disponible (compatible con transformers y endpoints) |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | other |
+| Formato de pesos | safetensors (inferido del pipeline transformers y del tamaño del repo; no confirmado explícitamente) |
 
 ## Arquitectura y entrenamiento
-EviScene se estructura como un agente multimodal basado en una politica ReAct que decide, en funcion de lo que queda por resolver, si realizar una inspeccion visual, una busqueda web, una recuperacion de imagenes o una inspeccion de evidencia. La arquitectura concreta del modelo subyacente no se detalla en la informacion disponible, aunque se describe como una politica compacta y entrenada, lo que sugiere un diseno optimizado para tomar decisiones de herramienta en lugar de un modelo de proposito general de gran escala sin especializacion.
 
-El entrenamiento sedivide en dos fases: primero, ajuste supervisado (SFT) a partir de trayectorias de profesores revisadas; despues, destilacion auto-on-policy privilegiada (PSD), que refina determinadas decisiones mediante pistas disponibles solo durante el entrenamiento y no en el despliegue. El estudiante final no recibe dichas pistas, lo que mantiene la inferencia alineada con un escenario sin informacion privilegiada. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
+EviScene combina un modelo multimodal con una política de agente que opera en un bucle ReAct: en cada paso elige una acción entre inspección visual, búsqueda web de texto, búsqueda y recuperación de imágenes, e inspección de evidencia, de acuerdo con lo que permanezca sin resolver. Las herramientas externas se integran mediante proveedores configurables: Serper para búsqueda de texto e imágenes, Jina Reader para obtener contenido legible de páginas web, OSS para subir imágenes y permitir búsqueda inversa, y OCR mediante la API de Baidu.
+
+El entrenamiento tiene dos fases. Primero, supervisión fina (SFT) sobre trayectorias revisadas de un modelo profesor. Después, destilación proactiva privilegiada (PSD), que utiliza pistas de entrenamiento para refinar decisiones seleccionadas; el estudiante desplegado no recibe dichas pistas en inferencia. La evaluación se realiza con EviLens, que mide tanto la precisión de clasificación de la factualidad de la imagen como si el informe final tiene fundamento factual suficiente. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO más allá de la SFT y la PSD descritas.
 
 ## Capacidades
-- Generacion de texto e investigacion multimodal imagen-texto-a-texto, tomando la imagen como entrada y produciendo un informe textual fundamentado.
-- Verificacion de factualidad de imagenes: inspecciona detalles visuales y contrasta con evidencia externa.
-- Agente multi-paso: planificacion iterativa con seleccion entre distintas herramientas segun lo que quede sin resolver.
-- Soporte de busqueda web, recuperacion y busqueda inversa de imagenes, e inspeccion de evidencia web.
-- Inspeccion de texto en imagenes mediante OCR a traves de la API de Baidu (dependencia externa, no local).
-- Operacion sin afirmacion previa del usuario: el propio modelo determina que verificar a partir de la imagen.
-- Soporte multilingue en ingles (en) y chino (zh).
-- Compatibilidad con servidores de chat-completions de tipo OpenAI con soporte de imagenes.
+
+- Análisis de imágenes para evaluar la factualidad de su contenido, sin necesidad de una afirmación del usuario.
+- Inspección iterativa de detalles visuales mediante una política de agente ReAct.
+- Búsqueda web de texto e imágenes y recuperación de imágenes para contrastar evidencia externa.
+- Búsqueda inversa de imágenes previa subida a almacenamiento OSS.
+- OCR de texto presente en la imagen mediante la API de Baidu.
+- Inspección de evidencia recuperada y generación de un veredicto con informe fundamentado.
+- Razonamiento multi-paso orientado a agentes.
+- Soporte multilingüe en inglés y chino.
+- Integración con servidores multimodales compatibles con el endpoint de chat-completions de OpenAI.
 
 ## Casos de uso
-- Verificacion de noticias con imagenes: el agente inspecciona una fotografia virica, busca cobertura en fuentes web y emite un veredicto con informe de evidencia, util en redacciones y equipos de fact-checking.
-- Moderacion de contenidos visuales en plataformas: integrado en un pipeline de revision, analiza imagenes sospechosas y emite un veredicto de factualidad para priorizar revision humana.
-- Seguros y pericias: a partir de fotografias de un siniestro, el agente inspecciona detalles y recupera informacion externa para apoyar la evaluacion de un caso.
-- Comercio electronico: verificacion de imagenes de producto frente a descripciones y catalogos para detectar informacion enganosa.
-- Investigacion periodistica acelerada: reduccion del tiempo de comprobacion mediante la seleccion automatica de busqueda web, recuperacion y busqueda inversa de imagenes.
-- Analisis de desinformacion en redes sociales: clasificacion de imagenes compartidas y generacion de informes fundamentados para equipos de analisis.
-- Educacion y alfabetizacion mediatica: generacion de informes explicativos sobre si la informacion de una imagen es consistente con la evidencia disponible.
+
+- Verificación de imágenes en medios informativos: dado un imagen publicada, el agente inspecciona detalles, busca la fuente original y evidencia relacionada, y emite un veredicto con informe sobre si los hechos representados son sostenibles.
+- Moderación de contenido en plataformas: integrado como paso de revisión sobre imágenes subidas por usuarios, el agente puede señalar imágenes con contenido factual dudoso y adjuntar la evidencia consultada para revisión humana.
+- Análisis de imágenes en redes sociales: el agente puede contrastar imágenes virales con búsqueda web e inversa para determinar si el contexto afirmado se corresponde con la evidencia disponible.
+- Flujos de fact-checking periodístico: sirve como asistente de investigación que reúne y cita evidencia de fuentes abiertas antes de que un redactor emita una conclusión.
+- Auditoría de imágenes en contextos de seguros o reclamaciones: el agente puede inspeccionar visualmente detalles relevantes, aplicar OCR a documentos o carteles en la imagen y buscar evidencia externa para fundamentar una evaluación.
+- Detección de contenido engañoso en catálogos o comercio electrónico: al combinar OCR y búsqueda inversa, puede detectar imágenes reutilizadas o manipuladas y generar un informe con las pruebas encontradas.
+- Investigación sobre verificación multimodal: el repositorio incluye el runtime del agente, las integraciones de herramientas y el código de entrenamiento SFT y PSD, lo que permite reproducir o adaptar el pipeline para experimentos académicos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona la evaluacion EviLens para factualidad de imagenes y codigo de evaluacion que mide tanto el rendimiento de clasificacion como si el informe final cuenta con fundamento factico suficiente, pero no se adjuntan cifras concretas.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona la existencia de una sección de resultados y del conjunto de evaluación EviLens, pero no incluye cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 73,3 GB, lo que impide inferencia en GPU de consumo para pesos sin cuantizar.
-- GPU recomendadas: no disponibles en la informacion (depende del checkpoint concreto, no especificado).
-- Viabilidad en GPU de consumo: no confirmable con los datos proporcionados; los 73,3 GB del repo apuntan a requisitos propios de centros de datos.
-- Opciones de despliegue: servidor compatible con chat-completions de tipo OpenAI con soporte de imagenes; soporte de la libreria transformers. El paquete `eviscene` expone puntos de entrada para inferencia y `eviscene-train` para preparacion de entrenamiento.
-- Latencia y throughput: no disponibles.
-- Dependencias externas: requisitos de entorno Python 3.11 o 3.12, ademas de APIs de busqueda (Serper), Jina Reader, almacenamiento OSS y OCR de Baidu.
+
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 68,9 GB, lo que implica pesos de gran tamaño y requiere GPU de alta capacidad; no se especifica el desglose por cuantización.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del checkpoint se anticipan GPU de clase A100 u H100, pero no hay confirmación.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio hace improbable su ejecución en GPU de consumo sin cuantización, dato no disponible.
+- Opciones de despliegue: el agente requiere un servidor multimodal con endpoint compatible con OpenAI chat-completions e imágenes. El repositorio ofrece los comandos `eviscene` para inferencia y `eviscene-train` para preparación de entrenamiento. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-No se dispone de datos comparativos en la informacion proporcionada. El modelo se diferencia de clasificadores binarios de imagenes por IA en que produce un informe fundamentado en evidencia con un agente multi-paso, pero no se han publicado cifras que permitan una comparacion cuantitativa con alternativas concretas; se indica, por tanto, "no disponible".
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EviScene (ZiAnwang) | no disponible (repo 68,9 GB) | no disponible | Agente multimodal de verificación factual de imágenes | other | Hugging Face, código en GitHub |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia "other": las condiciones de uso comercial no estan detalladas en la informacion disponible y requieren consulta directa al autor.
-- El agente depende de servicios externos de pago y de terceros (Serper, Jina, OSS, OCR de Baidu), lo que condiciona la operativa y la privacidad: el OCR envia imagenes a Baidu, sin modelo local ni alternativa de proveedor.
-- Idiomas limitados exclusivamente a ingles y chino.
-- No se especifican parametros totales, contexto ni cuantizaciones, lo que dificulta el dimensionamiento en produccion.
-- Existe riesgo de alucinacion en el informe de evidencia y en la busqueda web: cualquier despliegue requiere verificacion humana en dominios criticos.
-- Las recomendaciones de cuantizacion y despliegue no estan disponibles en la informacion publicada.
-- No se han publicado benchmarks que respalden el rendimiento en tareas concretas.
+
+- Riesgo de alucinación: el veredicto final depende de la evidencia recuperada mediante herramientas externas; la calidad y disponibilidad de esa evidencia condicionan el resultado.
+- Dependencia de servicios externos: el agente requiere claves y disponibilidad de Serper, Jina Reader, OSS y la API de Baidu OCR. El OCR envía contenido de imagen a Baidu y no utiliza un modelo OCR local ni alternativas.
+- Idiomas limitados a inglés y chino, según los metadatos.
+- Licencia "other": deben revisarse los términos concretos antes de cualquier uso comercial o redistribución.
+- No se especifican la longitud de contexto, la cuantización ni requisitos de hardware, lo que dificulta planificar despliegues de producción.
+- Sesgos conocidos: no disponible.
+- Restricciones de contexto o idioma más allá de los dos idiomas indicados: no disponible.
+- El aula de herramientas no incluye un motor de inferencia cuantizado documentado; la ejecución requiere un servidor multimodal compatible con el formato de chat-completions de OpenAI.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/ZiAnwang/EviScene
-- Repositorio de codigo: https://github.com/wangzian828/EVISCENE
+- Repositorio de código: https://github.com/wangzian828/EVISCENE
 - Sitio del proyecto: https://wangzian828.github.io/EVISCENE/
 - Paper en arXiv: https://arxiv.org/abs/2610.14609
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2610.14609
-- Version en chino de la model card: https://huggingface.co/ZiAnwang/EviScene/blob/main/README_zh-CN.md
+- Página del paper en Hugging Face: https://huggingface.co/papers/2610.14609
+- README en chino: https://huggingface.co/ZiAnwang/EviScene/blob/main/README_zh-CN.md

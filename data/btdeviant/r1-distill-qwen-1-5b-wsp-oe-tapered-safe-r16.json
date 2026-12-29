@@ -5,7 +5,7 @@
   "author": "btdeviant",
   "url": "https://huggingface.co/btdeviant/r1-distill-qwen-1.5b-wsp-oe-tapered-safe-r16",
   "created_at": "2026-12-28T05:44:33.000Z",
-  "updated_at": "2026-12-28T06:36:45.000Z",
+  "updated_at": "2026-12-28T06:51:46.000Z",
   "license": "mitnc-1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 18464768,
   "parameters_human": "18.5M",

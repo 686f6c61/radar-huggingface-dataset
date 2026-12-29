@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-STQ-Basalt es una coleccion de cuantizaciones de alta compresion del modelo MoE Qwen4-35B-A3B (desarrollado por Qwen/Alibaba), publicada por el usuario florian862-art sobre la libreria Basalt. El modelo original es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, orientado a tareas multimodales de imagen-texto. Esta publicacion no es un modelo nuevo, sino una re-cuantizacion completa (denominada v3) mediante el formato propietario STQ PAIR1 con codificacion trellis sobre tiles de pesos rotados con transformada de Hadamard.
+Qwen4-35B-A3B-STQ-Basalt es una familia de cuantizaciones del modelo Qwen4-35B-A3B (un modelo MoE multimodal de Qwen) publicada por el usuario de Hugging Face florian862-art. El repositorio no contiene pesos en formatos convencionales (safetensors o GGUF), sino paquetes STQ (`PAIR1` v8) diseñados para cargarse con el motor Basalt, una librería de inferencia de terceros. El modelo base es de tipo image-text-to-text, con 35.000 millones de parámetros totales y 3.000 millones activos (MoE).
 
-La relevancia actual de esta ficha radica en que permite ejecutar un modelo de 35.000 millones de parametros en GPUs consumer de 6 a 24 GB de VRAM gracias a la asignacion de precision por experto y a la ubicacion integra de los expertos en memoria. La version insignia de 4,000 bpw para 24 GB reporta un KLD respecto a BF16 de 0,0628 y un Top-1 del 94,03 %, frente a 0,0721 y 93,71 % del pack oficial NVFP4, con 1,7 GiB menos de memoria.
+La propuesta es reducir el requisito de VRAM del modelo original hasta niveles de GPU de consumo mediante una técnica de compresión propietaria (trellis coding sobre tiles de pesos rotados con Hadamard, asignación de bits por experto y compensación de error). El autor publica varias variantes segmentadas por presupuesto de VRAM (24, 16, 12, 8 y 6–8 GB) y reporta métricas de fidelidad frente al modelo en BF16 (KLD y Top-1) en lugar de benchmarks de tareas.
 
-La ficha se actualiza periodicamente: la version v3 se publico en diciembre de 2026 con mejoras de hasta el 22 % en KLD a igual tamano de fichero, y el repositorio acumula mas de un millon de descargas. Requiere Basalt 0.7.3 o superior para cargar los ficheros.
+La relevancia práctica es alta para quien quiera ejecutar un MoE multimodal de 35B en una sola GPU de consumo, pero depende por completo de Basalt v0.7.3 o superior y no ofrecerá los mecanismos habituales del ecosistema (llama.cpp, vLLM, Ollama). El repositorio acumula unas 1,3 millones de descargas y una licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), cuantizado con STQ PAIR1 / trellis |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (segun el identificador A3B del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | STQ PAIR1 con trellis y rotacion Hadamard; tiers de 2,000 bpw (6-8 GB), 2,500 bpw (8 GB), 2,750 bpw (12 GB), 3,000 bpw (16 GB) y 4,000 bpw (24 GB) |
-| Idiomas soportados | Ingles, aleman, chino y multilingue |
+| Arquitectura | MoE (mezcla de expertos) con compresión STQ `PAIR1` v8 sobre trellis; detalles finos de la arquitectura del modelo base no disponibles |
+| Parametros totales | 35.000 millones (según el identificador del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3.000 millones (MoE) |
+| Longitud de contexto | no disponible (se menciona estabilidad en pruebas de bucle de 16k, sin especificar si es la ventana oficial) |
+| Tipos de cuantizacion | STQ `PAIR1` v8 (trellis), con variantes por tasa de bits y presupuesto de VRAM: 4.000 bpw / 24 GB, 3.000 bpw / 16 GB, 2.750 bpw / 12 GB, 2.500 bpw / 8 GB y 2.000 bpw / 6–8 GB |
+| Idiomas soportados | en, de, zh y multilingüe (según etiquetas del modelo; no se detalla la lista completa) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | STQ PAIR1 (nativo de Basalt), no safetensors ni GGUF |
+| Formato de pesos | Paquetes STQ propietarios para la librería Basalt (no safetensors, no GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos, capacitado para imagen-texto segun la etiqueta de pipeline `image-text-to-text`. El proceso de cuantizacion emplea codificacion trellis estructurada sobre tiles de pesos rotados con transformada de Hadamard, asignacion de bitrate mixta por experto (mayor precision en expertos de alto impacto y menor en expertos frios) y compensacion de error sensible a activaciones. El autor afirma que este enfoque se aproxima al limite teorico de compresion de Shannon.
+El modelo base es una mezcla de expertos de Qwen, con 35B parámetros totales de los que 3B se activan por token, y con entrada multimodal (pipeline `image-text-to-text`). El repositorio no distribuye el modelo reentrenado, sino una cuantización: los pesos han pasado por un pipeline de calibratción y codificación denominado STQ, que aplica codificación trellis estructurada sobre tiles de pesos rotados con Hadamard, reparte distinto número de bits por experto en función de su impacto y compensa el error considerando las activaciones. Según el autor, el proceso opera cerca del límite de Shannon.
 
-No se dispone de datos sobre el entrenamiento original del modelo base: ni volumen de tokens, ni composicion del dataset, ni uso de RLHF o DPO, ni detalles de la atencion. La cuantizacion v3 se calibro de nuevo con un pipeline de calibracion STQ de nueva generacion, y las mejoras reportadas son de hasta un 22 % menos de KLD a igual tamano. La integracion del formato STQ PAIR1 en Basalt incluye kernels CUDA y AVX2 de decodificacion ancha.
+El recalibrado v3 (diciembre de 2026) se compara con la versión v2 del mismo repositorio: en el pack de 16 GB (3.000 bpw) se reporta una KLD respecto a BF16 de 0,1117 frente a 0,1330 (−16,0 %) y un Top-1 de 91,95 % frente a 91,22 %. El pack insignia de 24 GB (4.000 bpw) reporta KLD 0,0628 y Top-1 94,03 %, frente a KLD 0,0721 y Top-1 93,71 % del pack NVFP4 de Basalt, con 1,7 GiB menos de memoria. El nivel de entrada de 6–8 GB (2.000 bpw) reporta KLD 0,2624 y Top-1 87,32 %, con 7,65 GiB de expertos enrutados. No se detallan los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto multilingue en ingles, aleman y chino, con soporte adicional multilingue.
-- Procesamiento multimodal de imagen y texto (`image-text-to-text`).
-- Razonamiento, codigo y matematicas por procedencia del modelo base Qwen4-35B-A3B, aunque no se detallan en la informacion disponible.
-- Soporte de herramientas en paralelo (el autor indica "Parallel Tools verified" en el tier de 6-8 GB).
-- Vision verificada en el tier de 6-8 GB.
-- Modo de pensamiento y decodificacion especulativa: no se confirma su disponibilidad en la informacion proporcionada.
-- Ejecucion completa en GPU consumer mediante asignacion de expertos a VRAM por tiers.
+- Generación de texto y de imágenes a texto (pipeline `image-text-to-text`), con entrada de imágenes verificada hasta el nivel de 6–8 GB según el autor.
+- Razonamiento y generación de código heredados del modelo base Qwen4-35B-A3B; no detallados en la ficha.
+- Llamada a herramientas (tool calling): el autor indica que el "Parallel Tools" está verificado en el nivel de 6–8 GB.
+- Soporte multilingüe declarado en inglés, alemán, chino y "multilingual" genérico.
+- Enrutamiento MoE con expertos cuantizados a distinto bitrate según su relevancia.
+- Ejecución en una sola GPU desde 6–8 GB de VRAM hasta 24 GB y superiores, con varios niveles de calidad.
 
 ## Casos de uso
 
-- Inferencia local en workstation con GPU de 24 GB: el pack 4,000bpw-24GB mantiene el 100 % de los expertos en VRAM con un KLD de 0,0628 respecto a BF16, utilizandose en tareas de apoyo a la escritura, analisis y generacion de codigo sin latencia de red.
-- Despliegue en portatiles con GPU de 16 GB: el tier 3,000bpw-16GB ubica el 100 % de los expertos en VRAM y admite 32 GB de RAM de sistema, ideal para inferencia interactiva en local.
-- Prototipado de modelos multimodales en estaciones de trabajo de 12 GB y 8 GB: el tier 2,750bpw-12GB y el 2,500bpw-8GB permiten evaluar capacidades imagen-texto con un coste de hardware bajo y con la misma licencia Apache 2.0.
-- Analisis de documentos multipagina: el contexto largo del modelo base y la naturaleza MoE reducen el coste de computo por token activo, adecuado para resumen y extraccion de entidades.
-- Automatizacion con herramientas paralelas: el modelo verificado con tool calling en paralelo se integra en agentes que consultan APIs externas y ejecutan cadenas multi-paso.
-- Entorno de pruebas de cuantizacion: las metricas publicadas (KLD, Top-1 y estabilidad de bucle a 16k) sirven como referencia para comparar pipelines de cuantizacion sobre modelos MoE.
-- Uso educativo e investigacion: la licencia Apache 2.0 permite redistribuir y modificar los pesos para experimentos dentro de una institucion sin restricciones adicionales.
+- Asistente multimodal en una estación de trabajo con GPU de consumo: el pack de 12 o 16 GB permite ejecutar el MoE completo en memoria con menos de 1 GPU de gama media, manteniendo calidad cercana al BF16 según las métricas KLD reportadas.
+- Chat y análisis de documentos en inglés, alemán y chino: el modelo base soporta varios idiomas y el cuantizado conserva el Top-1 en el rango del 87–94 % según el pack, adecuado para tareas de extracción de información y resumen.
+- Agentes y flujos con llamada a herramientas: el soporte de tool calling y de herramientas en paralelo, mediante motores Basalt, permite montar flujos de automatización con respuestas basadas en imágenes y en valores de texto.
+- Integración en pipelines locales de procesamiento de imágenes y texto: por el pipeline `image-text-to-text`, se pueden usar para describir, clasificar o etiquetar imágenes sin enviar datos a la nube.
+- Prototipado de aplicaciones MoE de 35B en hardware limitado (16 GB de RAM/VRAM): el pack de 2.000 bpw permite experimentar con un MoE de esa escala en un portátil con GPU de 6–8 GB.
+- Evaluación de cuantizaciones en investigación: el repositorio incluye métricas de KLD y Top-1 sobre 417 conversaciones, lo que permite usarlo como referencia para estudiar cuantizaciones MoE.
+- Servidores de baja concurrencia con 24 GB: el pack insignia de 24 GB puede residir entero en VRAM en una RTX 4090 o A10, sirviendo una carga moderada.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de la cuantizacion respecto a BF16 en funcion del tier (KLD y Top-1), medidas sobre 417 conversaciones, y estabilidad en bucle a 16k, aunque esta ultima no se desglosa numericamente.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica, en su lugar, métricas de fidelidad frente al modelo en BF16:
 
-| Tier STQ | bpw | KLD vs BF16 | Top-1 | Memoria | Referencia comparada |
-|---|---|---|---|---|---|
-| 4,000bpw-24GB | 4,000 | 0,0628 | 94,03 % | ~1,7 GiB menos que NVFP4 | NVFP4 oficial: KLD 0,0721, Top-1 93,71 % |
-| 3,000bpw-16GB | 3,000 | 0,1117 | 91,95 % | 100 % expertos en 16 GB | v2: KLD 0,1330, Top-1 91,22 % |
-| 2,750bpw-12GB | 2,750 | No disponible (mejora del 21,8 % frente a v2) | No disponible | 12 GB | v2 3,000bpw como referencia |
-| 2,500bpw-8GB | 2,500 | No disponible (mejora del 21,8 % frente a v2) | No disponible | 8 GB | v2 2,750bpw |
-| 2,000bpw-6GB-8GB | 2,000 | 0,2624 | 87,32 % | 7,65 GiB de expertos enrutados | - |
+| Pack (bpw) | VRAM objetivo | KLD BF16 | Top-1 | Notas |
+|---|---|---|---|---|
+| 4.000bpw-24GB | 24 GB y superior | 0,0628 | 94,03 % | −13,0 % KLD frente a NVFP4 de Basalt (0,0721 / 93,71 %) y 1,7 GiB menos de memoria |
+| 3.000bpw-16GB | 16 GB | 0,1117 | 91,95 % | Mejora de −16,0 % KLD y +0,73 pp Top-1 frente a v2 |
+| 2.750bpw-12GB | 12 GB | no disponible numéricamente | no disponible | Mejora de −21,8 % KLD frente a v2 |
+| 2.500bpw-8GB | 8 GB | no disponible numéricamente | no disponible | Mejora de −21,8 % KLD frente a v2 |
+| 2.000bpw-6GB-8GB | 6–8 GB | 0,2624 | 87,32 % | 7,65 GiB de expertos enrutados |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las pruebas referidas se basan en 417 conversaciones; el autor indica que la estabilidad se comprobó con pruebas de bucle de 16k.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6-8 GB para el tier 2,000bpw; 8 GB para 2,500bpw; 12 GB para 2,750bpw; 16 GB para 3,000bpw (100 % en VRAM); 24 GB para 4,000bpw (100 % en VRAM). Tambien funciona en 16 GB de GPU con 32 GB de RAM de sistema.
-- GPU recomendadas: cualquier GPU NVIDIA consumer con al menos 6 GB de VRAM; el autor menciona el soporte de modo multi-GPU `--gpu-mode peer` con slots compactos.
-- Cabe en GPU consumer: si, con GPU de 6 GB o superior (tiers concretos segun VRAM).
-- Opciones de despliegue: Basalt 0.7.3 o superior (obligatorio; versiones 0.7.2 o anteriores no pueden cargar estos ficheros). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que la reduccion de expertos alivia el cuello de botella de ancho de banda de memoria en MoE y reduce el trafico PCIe en GPUs de 8-12 GB.
-- RAM de sistema: 32 GB recomendados para el funcionamiento por defecto de Basalt (`--ple-io direct`).
+- VRAM estimada: desde 6–8 GB para el pack de 2.000 bpw, 8 GB para 2.500 bpw, 12 GB para 2.750 bpw, 16 GB para 3.000 bpw y 24 GB para 4.000 bpw; el repo ocupa 271,5 GB por contener todos los packs.
+- GPU recomendadas: NVIDIA con soporte CUDA; el autor cita tarjetas de 24 GB o más para el pack insignia, y el repositorio indica soporte de GPUs de 16 GB, 12 GB, 8 GB y 6 GB.
+- En GPU de consumo: sí, el autor indica que el pack de 16 GB cabe completamente en VRAM en tarjetas de 16 GB, y el de 24 GB en tarjetas de 24 GB o más (RTX 4090, A10, etc.).
+- RAM de sistema: el autor indica que todos los packs v3 funcionan con 32 GB de RAM usando el modo por defecto de Basalt (`--ple-io direct`), y que el pack de 24 GB se ejecuta en GPU de 16 GB o más con 32 GB de RAM de sistema sin desbordamiento a NVMe.
+- Opciones de despliegue: únicamente la librería Basalt 0.7.3+ (con kernel nativo STQ `PAIR1` / `# experts v8`). No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor argumenta que, al ser un MoE, el cuello de botella es el ancho de banda de memoria y que los kernels CUDA y AVX2 desarrollados desempaquetan pesos al vuelo, pero no cuantifica latencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-STQ-Basalt (4,000bpw) | 35B totales, 3B activos | No disponible | STQ PAIR1 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (NVFP4 oficial) | 35B totales, 3B activos | No disponible | NVFP4 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-STQ-Basalt v2 | 35B totales, 3B activos | No disponible | STQ PAIR1 v2 | Apache 2.0 | Etiqueta `v2` del repo |
+| Modelo | Parámetros | Contexto | Formato | Rendimiento | Licencia | Motor |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-STQ-Basalt (este) | 35B totales / 3B activos | no disponible | STQ `PAIR1` v8 | KLD 0,0628–0,2624; Top-1 94,03 %–87,32 % según pack | Apache 2.0 | Basalt 0.7.3+ |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors | referencia BF16 | Apache 2.0 (según repo) | originales |
+| Pack NVFP4 de Basalt (mismo autor) | 35B totales / 3B activos | no disponible | NVFP4 | KLD 0,0721; Top-1 93,71 % | Apache 2.0 | Basalt |
+| Qwen4-35B-A3B-STQ-Basalt v2 (misma serie) | 35B totales / 3B activos | no disponible | STQ v2 | KLD 0,1330 y Top-1 91,22 % en el nivel de 16 GB | Apache 2.0 | Basalt |
 
-Frente al pack NVFP4 oficial, la variante 4,000bpw de STQ reduce el KLD un 13,0 % (0,0628 frente a 0,0721) y mejora el Top-1 en 0,32 puntos porcentuales (94,03 % frente a 93,71 %), ocupando 1,7 GiB menos de memoria. Frente al v2, la version v3 reduce el KLD un 16 % en el tier de 16 GB (0,1330 a 0,1117) y sube el Top-1 de 91,22 % a 91,95 %. No se dispone de datos de modelos similares de otros autores.
+No hay disponibles comparaciones con modelos de otras familias (Llama, DeepSeek, Mistral) ni con cuantizaciones GGUF de terceros.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de Basalt 0.7.3 o superior; las versiones anteriores no cargan los ficheros STQ PAIR1.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual del modelo base en la informacion disponible; las metricas del autor son de distancia a BF16, no de calidad factual.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de idioma: solo ingles, aleman y chino con cobertura confirmada; el castellano no aparece explicitamente soportado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la obligacion de atribucion y el aviso de cambios aplican; se desconoce si el modelo base impone condiciones adicionales.
-- Contexto y estabilidad: no se especifica la longitud de contexto maxima; el autor menciona pruebas de estabilidad de bucle a 16k sin valores publicados.
-- Disponibilidad de kernels: las optimizaciones de decodificacion CUDA y AVX2 estan ligadas a Basalt, por lo que el rendimiento fuera de esa libreria no esta garantizado.
-- Formato propietario: los pesos no son safetensors ni GGUF, lo que impide usarlos con herramientas estandar como llama.cpp, vLLM o Ollama sin conversion adicional.
+- Dependencia total de Basalt v0.7.3+; versiones anteriores (0.7.2 o inferiores) no pueden cargar los archivos y no hay soporte en motores estándar.
+- El formato de pesos es propietario: no se puede usar con llama.cpp, Ollama, vLLM ni TGI, lo que limita su integración en producción.
+- El autor no publica benchmarks de tareas (MMLU, HumanEval, GSM8K); las métricas de KLD y Top-1 no sustituyen a la evaluación funcional del modelo.
+- El pack de 6–8 GB baja hasta Top-1 de 87,32 % y KLD 0,2624, más alejado del BF16 que los packs superiores.
+- El repositorio ocupa 271,5 GB por contener todos los niveles y versiones, lo que exige planificar el espacio en disco antes de descargarlo.
+- No se detalla en la información disponible la longitud de contexto real ni si la ventana de 16k mencionada es la del modelo base.
+- No se detallan sesgos, riesgos de alucinación ni restricciones adicionales del modelo base; la licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del modelo base Qwen4-35B-A3B.
+- Las comparativas de rendimiento las publica el propio autor del cuantizado, sin revisión independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt
+- Hugging Face: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt
+- Perfil del autor: https://huggingface.co/florian862-art
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de Basalt: https://github.com/jesdga95/basalt
+- Repositorio Basalt: https://github.com/jesdga95/basalt
 - Release Basalt 0.7.3: https://github.com/jesdga95/basalt/releases/tag/v0.7.3
-- PR 1887 (soporte STQ): https://github.com/jesdga95/basalt/pull/1887
-- PR 1793 (integracion STQ PAIR1): https://github.com/jesdga95/basalt/pull/1793
-- PR 2215 (multi-GPU peer): https://github.com/jesdga95/basalt/pull/2215
-- PR 2422 (kernels AVX2 y tiers de VRAM): https://github.com/jesdga95/basalt/pull/2422
-- Pesos archivados v2: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/tree/v2
-- Licencia: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/blob/main/LICENSE
-- Apoyo al autor (Ko-fi): https://ko-fi.com/florian862art
+- Pull request #1793: https://github.com/jesdga95/basalt/pull/1793
+- Pull request #1887: https://github.com/jesdga95/basalt/pull/1887
+- Pull request #4462: https://github.com/jesdga95/basalt/pull/4462
+- Pull request #2215: https://github.com/jesdga95/basalt/pull/2215
+- Licencia en el repositorio: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/blob/main/LICENSE
+- Árbol de la versión v2: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/tree/v2
+- Ko-fi del autor: https://ko-fi.com/florian862art

@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Solstice Morrigan Aensland LoRA es un adaptador LoRA de bajo rango para generacion de imagenes en estilo pixel art, desarrollado por ThalisAI sobre su modelo base ThalisAI/solstice-62m-pixel-art (62 millones de parametros). El adaptador incorpora el personaje Morrigan Aensland (de la saga Darkstalkers de Capcom) al modelo base, permitiendo generar sprites y retratos de 32x32 pixeles con cinco conjuntos de ropa distintos y dos proporciones corporales (game y film).
+Solstice Morrigan Aensland es un LoRA de bajo rango (rank 6 tras reducción) entrenado sobre el modelo base Solstice 62M Pixel Art de ThalisAI, un generador de texto a imagen especializado en sprites y retratos en pixel art a resolución 32x32. El LoRA incorpora el personaje Morrigan Aensland con cinco conjuntos de ropa predefinidos y dos proporciones corporales ("game proportions" y "film proportions"), funcionando tanto con la variante Regular como con la variante Turbo del modelo base.
 
-El LoRA se entrena con 105 sprites sinteticos (incluidos 35 retratos) generados con Krea 2, con rango y alpha de 16 en capas de atencion y MLP, y un 50% de preservacion previa. Funciona tanto con el modo Regular como con Turbo del modelo base, y se distribuye en formato safetensors (fp32 y bf16). Su relevancia radica en que demuestra un flujo completo de personalizacion de personajes sobre un modelo generativo pequeno (62M) orientado a pixel art, con pesos abiertos bajo licencia Apache 2.0.
+El problema que resuelve es la incorporación consistente de un personaje concreto en un generador de pixel art de muy bajo presupuesto paramétrico (62 millones de parámetros), algo poco habitual en modelos de difusión de texto a imagen, que suelen estar en el orden de miles de millones. Su relevancia radica en que demuestra que adaptadores LoRA de rank bajo (16 durante entrenamiento, reducido a 6) permiten especializar modelos pequeños con pérdida mínima de deriva sobre prompts no relacionados (+0.4% de variación de pérdida en 156 sprites de validación sin el nombre del personaje).
+
+La ficha se publica sin datos de idiomas, benchmarks estándar ni requisitos de hardware documentados por el autor, por lo que varias celdas quedan marcadas como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base text-to-image Solstice 62M |
-| Parametros totales | No disponible (adaptador LoRA; modelo base de 62M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; pesos en fp32 y bf16 |
-| Idiomas soportados | No disponible (prompts en ingles en los ejemplos) |
-| Licencia | Apache 2.0 (pesos del adaptador) |
-| Formato de pesos | safetensors (fp32 y bf16) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base Solstice 62M Pixel Art, pipeline text-to-image |
+| Parametros totales | No disponible (adaptador LoRA de rank 6; el modelo base tiene 62 millones de parámetros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp32 y bf16 (archivos `morrigan-aensland.safetensors` y `morrigan-aensland.bf16.safetensors`) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M, un modelo text-to-image de 62 millones de parametros especializado en pixel art. El entrenamiento se realizo sobre 120 sprites sinteticos generados con Krea 2: 105 usados para entrenamiento (35 de ellos retratos) y 15 reservados para validacion. Se aplico un 50% de preservacion previa (prior preservation) para reducir el olvido del modelo base.
+El adaptador se aplica sobre capas de atención y MLP del modelo base Solstice 62M Pixel Art, con rank 16 y alpha 16 durante el entrenamiento, y posteriormente se reduce a rank 6 mediante el comando `reduce` del trainer de la versión publicada. El entrenamiento usa AdamW con tasa de aprendizaje 2e-4 (100 pasos de warmup y después constante), batch de 16, espejado activado y un 50% de preservación de conocimiento previo (prior preservation) con sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje.
 
-El entrenamiento se detuvo en el paso 1.500 de 2.000. La perdida de validacion descendio de 0,2298 a 0,1196. Sobre 256 sprites ordinarios sin el nombre del personaje, la perdida cambio un +3,77% respecto al modelo base, metrica que el autor presenta como medida de deriva y no de parecido. No se especifica el numero total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO, algo esperable en un adaptador de generacion de imagenes.
+Se entrenó hasta el paso 5.000 de 5.000 sobre sprites sintéticos generados con Krea 2, con aproximadamente un octavo reservado para validación. La pérdida de validación pasó de 0.2254 (modelo base) a 0.1221 con el guardado publicado, con mínimo de 0.1103 en el paso 2.000. Sobre 156 sprites ordinarios de validación sin el trigger, la pérdida cambió solo un +0.4% respecto al base, lo que indica deriva mínima. Existe también una versión beta (`d62-1211`) entrenada hasta el paso 1.500 de 2.000 con configuración propia en su subdirectorio.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image en estilo pixel art a resolucion de 32x32 pixeles.
-- Generacion de sprites de cuerpo completo y retratos de busto del personaje Morrigan Aensland.
-- Cinco conjuntos de ropa predefinidos: bodysuit negro con ribete de plumas, vestido de noche morado oscuro, blazer marfil, chaqueta de moto roja y conjunto azul medianoche.
-- Dos proporciones corporales: "game proportions" (cabeza mas grande, cuerpo mas corto) y "film proportions" (figura mas alta).
-- Control de vistas: frontal, tres cuartos, trasera y poses de pie o sentado (aunque las poses de caminar y sentado a veces se confunden con estar de pie).
-- Compatible con los modos Regular y Turbo del modelo base.
-- Soporte de prompts descriptivos en ingles con el nombre del personaje al inicio.
-- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, vision, audio ni modo thinking, por ser un modelo text-to-image.
+- Generación de texto a imagen especializada en pixel art a 32x32 píxeles, tanto sprites de cuerpo completo como retratos.
+- Representación de un personaje concreto (Morrigan Aensland) con rasgos consistentes entre generaciones cuando el nombre aparece primero en el prompt.
+- Cinco conjuntos de ropa documentados (bodysuit negro, vestido morado, blazer marfil, cazadora roja de moto, top azul medianoche), cada uno con prompts de cuerpo completo y de retrato.
+- Dos proporciones corporales seleccionables por prompt: "game proportions" (cabeza más grande y cuerpo más corto) y "film proportions" (figura más alta).
+- Generación de alas por defecto en todas las ropas, cuyo color sigue al conjunto de ropa; en el caso del top azul, el pelo verde también cambia a azul.
+- Compatibilidad con variantes Regular y Turbo del modelo base, con strength recomendado de 1.0.
+- No dispone de: tool calling, capacidades de agente, razonamiento multi-paso, visión de entrada, audio o modo thinking.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos retro: el modelo produce sprites de 32x32 con vistas frontales y traseras, adecuado para prototipado rapido de personajes en juegos 2D con estetica pixel art.
-- Creacion de retratos de personaje para fichas o dialogos: los 35 retratos del conjunto de entrenamiento permiten generar bustos coherentes con el estilo del personaje para interfaces de juego o narrativa visual.
-- Variaciones de vestuario para un mismo personaje: los cinco conjuntos de ropa permiten generar al personaje en contextos distintos (formal, casual, accion) manteniendo coherencia visual entre escenas.
-- Pruebas de concepto de direccion artistica: un estudio puede evaluar rapidamente como luce un personaje en pixel art antes de encargar arte final, gracias a la baja huella computacional del modelo base de 62M.
-- Generacion de assets para prototipos de moda o cosplay digital: los prompts de ropa detallados permiten explorar combinaciones de prendas sobre el personaje sin necesidad de modelado 3D.
-- Educacion y demostracion de LoRA: el adaptador sirve como ejemplo didactico de entrenamiento de LoRA con preservacion previa y evaluacion de deriva, con configuracion de entrenamiento publicada.
-- Generacion de material para fan art no comercial: siempre que se respeten los derechos del personaje, el adaptador permite crear ilustraciones de aficionado en estilo pixel art.
+- Generación de sprites de personaje para juegos 2D pixel art: el LoRA produce sprites de 32x32 en vistas frontal y trasera, con proporciones de juego, integrables directamente en pipelines de arte de videojuego retro.
+- Creación de retratos de diálogo para personajes no jugadores: el prompt de retrato a tres cuartos con cualquiera de las cinco ropas permite poblar cajas de diálogo con un personaje consistente.
+- Variación de vestuario en un mismo personaje: los cinco conjuntos documentados permiten cambios de ropa sin perder la identidad del personaje, útil para escenas o estados de juego.
+- Prototipado rápido de assets en Game Jams: al ser un modelo de 62M con LoRA de rank 6, la generación puede ejecutarse en equipos modestos, y el strength de 1.0 reduce la curva de ajuste.
+- Comparación de proporciones "game" vs "film": útil para decidir la estética del proyecto antes de encargar arte final o para generar variantes estilísticas de un mismo personaje.
+- Investigación sobre adaptación de modelos de difusión pequeños: la documentación de métricas (pérdida de validación, deriva sobre prompts no relacionados, reducción de rank) sirve como referencia para experimentos de LoRA en modelos de bajo presupuesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible. El autor reporta unicamente metricas de entrenamiento:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible. Las métricas de entrenamiento publicadas por el autor son:
 
-| Metrica | Valor |
+| Metric | Value |
 |---|---|
-| Perdida de validacion inicial | 0,2298 |
-| Perdida de validacion final (paso 1.500/2.000) | 0,1196 |
-| Deriva sobre 256 sprites sin nombre | +3,77% vs. modelo base |
-| Sprites de entrenamiento | 105 (35 retratos) |
-| Sprites de validacion | 15 |
+| Published save | 5,000 steps of a 5,000-step run |
+| LoRA size | rank 6 (entrenado a rank 16, alpha 16 y luego reducido) |
+| Learning rate, batch | 2e-4, batch 16 |
+| Prior images | 0.5 of every batch (sprites ordinarios del mismo modelo base) |
+| Validation loss | 0.2254 para el modelo base, 0.1221 con el guardado publicado (mínimo 0.1103 en el paso 2.000) |
+| Drift without trigger | +0.4% (pérdida sobre 156 sprites ordinarios de validación generados por el base 1.0 sin el nombre del personaje) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 62M de parametros, la huella es muy reducida (del orden de cientos de MB en fp32 y menos en bf16), aunque el autor no publica cifras.
-- GPU recomendadas: no disponible; por el tamano del modelo, cualquier GPU consumer moderna deberia ser suficiente.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM, aunque no se especifica.
-- Opciones de despliegue: el autor proporciona un script `generate.py` en el repositorio del modelo base y un nodo LoRA para ComfyUI mediante el repositorio `comfyui-pixel-art-nodes`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo text-to-image).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el adaptador LoRA de rank 6 es muy pequeño, y el requisito dominante corresponde al modelo base de 62 millones de parámetros (no documentado aquí).
+- GPU recomendadas: no disponibles; por tamaño del modelo base (62M), es previsible que funcione en GPU consumer, pero el autor no publica requisitos.
+- Cabe en GPU consumer: previsiblemente sí (modelo base de 62M), pero sin confirmación del autor.
+- Opciones de despliegue: nodo LoRA en Pixel Art Nodes (extensión de ComfyUI, `comfyui-pixel-art-nodes`) y el script `generate.py` del repositorio del modelo base con el flag `--lora`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de modelos comparables directos en la informacion proporcionada. Como referencia estructural:
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Morrigan Aensland LoRA | LoRA text-to-image sobre Solstice 62M | Adaptador sobre base de 62M | No aplica | Apache 2.0 (adaptador) | Hugging Face |
-| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoría (LoRA de personaje sobre generadores de pixel art de 62M); el único punto de referencia documentado es el propio modelo base Solstice 62M Pixel Art sin adaptador, frente al cual se reporta la comparación de deriva (+0.4%) y pérdida de validación.
 
 ## Limitaciones y advertencias
 
-- Derechos de personaje: Morrigan Aensland es un personaje de Darkstalkers propiedad de Capcom. La licencia Apache 2.0 cubre los pesos del adaptador, pero no otorga derechos sobre el personaje, su nombre ni su semejanza. El uso comercial requiere verificar las reglas aplicables.
-- Proyecto independiente: no esta afiliado ni respaldado por los titulares de los derechos.
-- Deriva del modelo base: el autor reporta un +3,77% de cambio de perdida en sprites sin el nombre del personaje, lo que indica cierta interferencia sobre prompts no relacionados.
-- Poses limitadas: las poses de caminar y sentado a veces se renderizan como poses de pie.
-- Resolucion fija: los sprites son de 32x32 pixeles; no se indica soporte para resoluciones mayores.
-- Idiomas: no se especifican idiomas soportados; los ejemplos de prompt estan en ingles.
-- Sin benchmarks publicados: no hay metricas objetivas de calidad (FID, CLIP) que permitan comparar con alternativas.
-- Dependencias externas: el uso requiere el modelo base Solstice 62M y, para ComfyUI, el repositorio de nodos de pixel art; las licencias de Krea 2 y del LoRA de pixel art aplican por separado.
-- Datos sinteticos: todo el entrenamiento se realizo con imagenes sinteticas generadas por Krea 2, sin frames de juego ni material original.
+- Las poses de caminar y sentarse a veces se generan como poses de pie, según advierte el propio autor.
+- La aparición de alas es por defecto en todas las ropas; no se documenta cómo desactivarlas salvo por la variación de color que introduce cada conjunto.
+- El trigger ("Morrigan Aensland") debe ir primero en el prompt; el autor no detalla el comportamiento con el trigger en otra posición.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinación: no aplica como en modelos de lenguaje, pero sí existe riesgo de generar rasgos del personaje fuera de las cinco ropas documentadas.
+- Restricciones de licencia: licencia Apache 2.0 declarada en la metadata y el README, sin caveat adicional visible; conviene revisar la licencia del modelo base y de las imágenes sintéticas (Krea 2) usadas en el entrenamiento, no detallada aquí.
+- Producción: el autor advierte que la métrica de drift mide deriva, no parecido; el parecido del personaje se validó por inspección visual de hojas fijas de semillas, no mediante métrica objetiva. La versión publicada es el paso 5.000 aunque la pérdida mínima fue en el paso 2.000.
+- Idiomas soportados no disponibles; el prompt de ejemplo está en inglés y no hay indicación de soporte multilingüe.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-morrigan-aensland-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=morrigan-aensland
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos ComfyUI de pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRA de pixel art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- [Modelo en Hugging Face](https://huggingface.co/ThalisAI/solstice-morrigan-aensland-lora)
+- [Modelo base Solstice 62M Pixel Art](https://huggingface.co/ThalisAI/solstice-62m-pixel-art)
+- [Solstice LoRA Atlas (explorador de LoRAs)](https://thalismind.github.io/solstice-lora-atlas/#lora=morrigan-aensland)
+- [Solstice Embedding Atlas](https://thalismind.github.io/solstice-embedding-atlas/)
+- [Pixel Art Nodes para ComfyUI](https://github.com/thalismind/comfyui-pixel-art-nodes)
+- Configuración de entrenamiento del LoRA: `train-config.json` (en el repositorio)
+- Versión beta: subdirectorio `d62-1211/` con su `train-config.json` (en el repositorio)
+- Prompts exactos de las hojas de comparación: `prompts.txt` (en el repositorio)
+- Archivos de pesos: `morrigan-aensland.safetensors` (fp32) y `morrigan-aensland.bf16.safetensors` (bf16)

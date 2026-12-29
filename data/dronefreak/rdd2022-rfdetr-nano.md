@@ -2,124 +2,125 @@
 
 ## Resumen
 
-`dronefreak/rdd2022-rfdetr-nano` es un modelo de detección de objetos basado en RF-DETR Nano y ajustado por el usuario dronefreak sobre el dataset RDD2022 de daños en carreteras. Detecta cuatro tipos de deterioro del pavimento: grieta longitudinal, grieta transversal, grieta piel de cocodrilo y bache. El modelo tiene 30,5 millones de parámetros y trabaja a 384 píxeles de resolución de entrada, lo que le permite alcanzar 1,21 ms por imagen (828 FPS) en una RTX 4070 SUPER con TensorRT en bf16.
+`dronefreak/rdd2022-rfdetr-nano` es un modelo de detección de objetos especializado en daños en la calzada (grietas longitudinales, transversales, tipo cocodrilo y baches), obtenido mediante fine-tuning de `Roboflow/rf-detr-nano` sobre el conjunto de datos RDD2022. Lo publica el usuario dronefreak dentro de su proyecto DetectionBench, una receta y banco de evaluación comunes para comparar arquitecturas de detección sobre el mismo dato.
 
-El ajuste se realizó con la receta de DetectionBench durante 50 épocas (detenidas en la 35), con batch 7, optimizador AdamW y tasa de aprendizaje 0,0001. Sobre el split de test propio del autor obtiene 60,85 de mAP@50 y 33,22 de mAP@50-95, con 65,49 de precisión y 54,3 de recall, resultados competitivos frente a YOLOv8s (61,45 mAP@50) y superiores a YOLOv8n (58,8 mAP@50) en la misma evaluación.
+El modelo resuelve la inspección automática de firmes mediante visión por computador: recibe una imagen de carretera y devuelve cajas delimitadoras con la clase de daño correspondiente. Su relevancia práctica radica en que ofrece cifras de detección competitivas con solo 30,5 M de parámetros y una latencia de red de 1,21 ms en TensorRT bf16 sobre una RTX 4070 SUPER, lo que lo sitúa en el rango de despliegue en tiempo real sobre hardware de gama media, incluso embarcado en vehículos o drones.
 
-Su relevancia radica en que ofrece una alternativa ligera y de licencia Apache 2.0 para inspección automatizada de infraestructura viaria, con latencia compatible con despliegue en tiempo real sobre cámaras de vehículo, dron o sistemas embebidos. El repositorio ocupa 0,2 GB y el checkpoint se distribuye en formato PyTorch (`checkpoint_best_total.pth`) dentro de un repositorio etiquetado como safetensors.
+Arquitectura RF-DETR (Real-Time Detection Transformer) en su variante Nano, entrenada a 384 píxeles de resolución de entrada con una taxonomía de cuatro clases. Los pesos se distribuyen bajo licencia Apache 2.0, aunque los datos de origen RDD2022 están bajo CC BY-SA 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Nano (Detection Transformer en tiempo real, base Roboflow/rf-detr-nano) |
+| Arquitectura | RF-DETR Nano (Real-Time Detection Transformer, familia DETR con backbone DINOv2) |
 | Parametros totales | 30,5 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada de 384 px) |
-| Tipos de cuantizacion | no disponible (evaluado en TensorRT bf16; el checkpoint se publica en PyTorch) |
-| Idiomas soportados | no disponible (modelo de vision, sin componente textual) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `checkpoint_best_total.pth` (PyTorch); repo etiquetado como safetensors |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de visión; resolución de entrada de 384 px) |
+| Tipos de cuantizacion | bf16 (motor TensorRT usado para medir latencia); otras cuantizaciones no disponibles |
+| Idiomas soportados | no disponible (tarea de visión, sin componente de lenguaje) |
+| Licencia | Apache 2.0 (pesos); datos de entrenamiento CC BY-SA 4.0 |
+| Formato de pesos | safetensors y checkpoint `.pth` (PyTorch); biblioteca `rfdetr` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Roboflow/rf-detr-nano`, la variante más pequeña de la familia RF-DETR (Real-Time Detection Transformer), presentada en ICLR 2026. RF-DETR emplea un backbone basado en DINOv2 y un decoder de tipo DETR, lo que elimina la necesidad de NMS posterior y permite inferencia de extremo a extremo. El ajuste se realizó sobre el dataset RDD2022 con la receta de DetectionBench: 50 épocas planificadas (detenidas en la 35 por paciencia 10), batch 7, resolución 384 px, optimizador AdamW con lr 0,0001 y semilla 42.
+El modelo es un detector de la familia DETR en tiempo real: transformador de detección con asignación bipartita de cajas que no requiere supresión no máxima (NMS) en inferencia. La variante Nano emplea un backbone derivado de DINOv2 y una entrada de 384 píxeles. El autor indica que el modelo mide 30,5 M de parámetros y una latencia de 1,21 ms (828 FPS) de red en TensorRT bf16 con batch 1 sobre RTX 4070 SUPER.
 
-Los datos de entrenamiento provienen de RDD2022, un dataset multinacional con imágenes capturadas mediante smartphone, cámara de salpicadero y dron en seis países. El autor descarta la quinta categoría "other" del dataset original (~6,5k cajas) para ceñirse a las cuatro clases que puntúa el reto CRDDC2022. La distribución está desbalanceada: `longitudinal_crack` representa el 44,0% de las cajas, mientras que `pothole` (18,1%) y `alligator_crack` (17,9%) son las clases más raras. El split de test es un 15% retenido de las imágenes con etiquetas públicas (reparto 70/15/15), por lo que los resultados no son comparables con el leaderboard oficial de CRDDC2022.
+El fine-tuning se realizó sobre el conjunto RDD2022 (imágenes de carretera de seis países, con capturas de smartphone, cámara de salpicadero y dron) usando la receta DetectionBench: 50 épocas con parada temprana en la época 36 (paciencia 10), batch 7, resolución 384 px, optimizador AdamW con lr 0,0001 y semilla 42. El conjunto público etiquetado se dividió 70/15/15; la partición de test es un 15 % reservado y no el test oficial de CRDDC2022 (sin etiquetas públicas). La taxonomía se limitó a cuatro clases, descartando la categoría «other» del dato original (~6,5 k cajas). No se documentan procesos de RLHF, DPO ni técnicas de decodificación especulativa, por no ser aplicables a un modelo de detección.
 
 ## Capacidades
 
-- Detección de objetos en imágenes con cuatro clases de daño vial: `longitudinal_crack`, `transverse_crack`, `alligator_crack` y `pothole`.
-- Inferencia en tiempo real a 384 px con 1,21 ms por imagen en TensorRT bf16 (828 FPS, batch 1, RTX 4070 SUPER).
-- Detección de extremo a extremo sin NMS (post-procesado simplificado respecto a detectores YOLO).
-- Uso mediante la librería `rfdetr` con API `predict(image, threshold=...)`.
-- Evaluado con métricas estándar de detección: mAP@50, mAP@50-95, precisión y recall (mejor F1 a IoU 0,5).
-- Modelo de visión sin componente de texto, tool calling, agentes ni capacidades multilingües.
+- Detección de objetos en imágenes de carretera con cuatro clases: `longitudinal_crack`, `transverse_crack`, `alligator_crack` y `pothole`.
+- Salida de cajas delimitadoras con puntuación de confianza por clase; umbral configurable en la llamada a `predict` (por ejemplo, `threshold=0.25`).
+- Inferencia rápida en PyTorch y exportable a TensorRT bf16 (sin NMS).
+- Integración con la biblioteca `rfdetr` y descarga de pesos mediante `huggingface_hub`.
+- Capacidad multilingüe: no disponible (no procesa texto).
+- Tool calling, agentes, razonamiento multi-paso, visión generalista, audio o modo «thinking»: no disponibles; es un detector de una sola pasada.
 
 ## Casos de uso
 
-- Inspección de carreteras desde vehículos: montado sobre una cámara de salpicadero o dron, el modelo procesa fotogramas a 828 FPS en una RTX 4070 SUPER, permitiendo identificar grietas y baches en tiempo real durante el recorrido.
-- Mantenimiento predictivo de infraestructura: integrado en pipelines de procesamiento por lotes de ortofotos y capturas de dron para inventariar el estado del pavimento por tramos y priorizar reparaciones.
-- Sistemas de conducción autónoma: la detección de baches y grietas a baja latencia (1,21 ms) permite alimentar módulos de planificación de trayectoria o alertas al conductor.
-- Aplicaciones móviles de reporte ciudadano: al ser un modelo de 30,5 M de parámetros y 0,2 GB de repositorio, puede desplegarse en dispositivos de borde para que los usuarios reporten daños viales con una foto.
-- Monitorización de flotas de reparto: análisis continuo de imágenes de cámaras de vehículos para generar mapas de deterioro de rutas urbanas.
-- Evaluación comparativa en investigación: útil como baseline ligero frente a YOLOv8n, YOLOv8s o RF-DETR Small en estudios sobre daños viales, dado que comparte receta de evaluación con el resto del Model Zoo del autor.
-- Análisis geoespacial de activos viales: combinación de las detecciones con metadatos GPS para construir capas GIS de daños por país o tipo de captura.
+- Inspección automatizada de carreteras con dron: procesar fotogramas a 384 px y geolocalizar los daños detectados para generar mapas de baches y grietas por tramo; la latencia de 1,21 ms en TensorRT permite procesar vídeo a velocidad superior a tiempo real incluso a 828 FPS de red.
+- Escaneo embarcado en vehículo de mantenimiento: ejecutar el detector en un equipo con GPU de gama media para marcar daños conforme circula el vehículo, dada su baja huella de parámetros (30,5 M) y ausencia de NMS.
+- Priorización de obras municipales: volcar detecciones por clase y confianza sobre imágenes de inventario vial para ordenar reparaciones, con mAP@50 de 72,71 en baches como clase mejor detectada.
+- Control de calidad en procesos de repavimentación: comparar detecciones antes y después de una intervención para verificar reducción de grietas, usando la taxonomía de cuatro clases.
+- Sistemas de percepción para conducción autónoma o ADAS: señalizar firme degradado como entrada adicional de planificación de trayectoria, aprovechando la compatibilidad con motores TensorRT y el bajo coste por fotograma.
+- Aplicación móvil de reporte ciudadano: procesar fotos de calzada tomadas con smartphone y clasificar el daño detectado, condicionado al aviso de que el modelo es sensible al dominio de captura y puede degradar fuera de los países de entrenamiento.
+- Benchmarking de arquitecturas de detección: reutilizar la receta y partición de DetectionBench para comparar RF-DETR Nano con YOLOv8n/s/m y YOLO26s/m bajo el mismo protocolo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de RDD2022 (15% retenido, imágenes con etiquetas públicas, 384 px, Supervisión mAP; precisión y recall en el umbral de confianza que maximiza F1 a IoU 0,5):
+Métricas declaradas por el autor (no verificadas por Hugging Face) sobre el split de test de `dronefreak/RDD2022`, a 384 px, con mAP de Supervision; precisión y recall medidos en la confianza que maximiza F1 (IoU 0,5):
 
 | Metrica | Valor |
-|---|---:|
+|---|---|
 | mAP@50 | 60,85 |
 | mAP@50-95 | 33,22 |
 | Precision | 65,49 |
 | Recall | 54,30 |
+| Latencia (red, TensorRT bf16, batch 1, RTX 4070 SUPER) | 1,21 ms (828 FPS) |
 
 Resultados por clase:
 
 | Clase | mAP@50 | mAP@50-95 |
-|---|---:|---:|
+|---|---|---|
 | longitudinal_crack | 51,24 | 26,12 |
 | transverse_crack | 55,01 | 26,95 |
 | alligator_crack | 64,45 | 34,20 |
 | pothole | 72,71 | 45,60 |
 
-Model Zoo del autor en la misma receta y split de test (latencia TensorRT bf16, batch 1, RTX 4070 SUPER):
+Comparativa del zoo RDD2022 del autor (misma receta y split de test; latencias en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red):
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
-|---|---:|---:|---:|---:|---:|
+|---|---|---|---|---|---|
 | RF-DETR Medium | 65,08 | 36,02 | 71,18 | 55,98 | 2,22 |
 | RF-DETR Small | 64,71 | 35,73 | 65,69 | 59,41 | 1,64 |
 | YOLOv8m | 62,03 | 34,08 | 65,61 | 57,42 | 1,93 |
 | YOLOv8s | 61,45 | 33,53 | 64,55 | 57,18 | 0,79 |
 | YOLO26s | 61,27 | 33,30 | 64,42 | 57,13 | 0,85 |
 | YOLO26m | 61,24 | 33,38 | 63,70 | 57,27 | 1,73 |
-| **RF-DETR Nano (este modelo)** | **60,85** | **33,22** | **65,49** | **54,30** | **1,21** |
+| **RF-DETR Nano** | **60,85** | **33,22** | **65,49** | **54,30** | **1,21** |
 | YOLOv8n | 58,80 | 32,05 | 62,03 | 56,08 | 0,44 |
 
-Latencia medida sobre el motor bf16 solo de red (sin NMS); YOLO a 640 px y RF-DETR Nano/Small/Medium a 384/512/576 px. La precisión declarada se midió en PyTorch, no sobre el motor bf16.
+Nota del autor: las latencias de YOLO se midieron a 640 px y las de RF-DETR Nano/Small/Medium a 384/512/576 px respectivamente, y la latencia de YOLO no incluye NMS. La precisión se midió en PyTorch, no sobre el motor bf16. Las cifras no son comparables con el leaderboard oficial de CRDDC2022.
 
 ## Requisitos de hardware
 
-- 30,5 M de parámetros en el checkpoint (`checkpoint_best_total.pth`); el tamaño del repositorio es de 0,2 GB.
-- Latencia medida en red: 1,21 ms por imagen a batch 1 con TensorRT bf16 en una RTX 4070 SUPER (828 FPS), sin NMS.
-- Al ser un modelo de 30,5 M y entrada de 384 px, cabe con holgura en GPU de consumo como RTX 4070 SUPER, RTX 4090 o cualquier GPU con soporte TensorRT; el autor no publica requisitos mínimos ni cifras de VRAM.
-- Opciones de despliegue: librería oficial `rfdetr` en PyTorch y motor TensorRT bf16. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de visión).
-- Latencia y throughput declarados: 1,21 ms/imagen y 828 FPS en RTX 4070 SUPER con TensorRT bf16.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. No deben inferirse tamaños a partir del recuento de parámetros, que el propio repositorio marca como no verificado.
+- GPU recomendadas: no disponible de forma explícita; la latencia de referencia se midió en una RTX 4070 SUPER con TensorRT bf16.
+- Encaje en GPU de consumo: no disponible como afirmación del autor; el experimento de latencia se realizó en una GPU de consumo (RTX 4070 SUPER), lo que indica que el modelo es ejecutable en ese hardware.
+- Opciones de despliegue: biblioteca `rfdetr` en PyTorch; exportación a TensorRT bf16 (usada en las mediciones). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas y no son aplicables a un detector visual.
+- Latencia y throughput: 1,21 ms por imagen (828 FPS) solo de red, batch 1, TensorRT bf16, RTX 4070 SUPER, sin NMS.
 
 ## Comparativa con modelos similares
 
-En el mismo Model Zoo y evaluación del autor:
+| Modelo | Parametros | Contexto / entrada | mAP@50 (RDD2022 test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RF-DETR Nano (este) | 30,5 M | 384 px | 60,85 | Apache 2.0 | Hugging Face, biblioteca `rfdetr` |
+| RF-DETR Small | no disponible | 512 px | 64,71 | no disponible | Zoo del mismo autor |
+| YOLOv8n | no disponible | 640 px | 58,80 | no disponible en la información | Zoo del mismo autor |
+| YOLOv8s | no disponible | 640 px | 61,45 | no disponible en la información | Zoo del mismo autor |
+| YOLO26s | no disponible | 640 px | 61,27 | no disponible en la información | Zoo del mismo autor |
 
-| Modelo | Parametros | mAP@50 | mAP@50-95 | Latencia (ms) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| RF-DETR Medium | no disponible | 65,08 | 36,02 | 2,22 | no disponible | Model Zoo DetectionBench |
-| RF-DETR Small | no disponible | 64,71 | 35,73 | 1,64 | no disponible | Model Zoo DetectionBench |
-| YOLOv8s | no disponible | 61,45 | 33,53 | 0,79 | no disponible | Model Zoo DetectionBench |
-| YOLOv8n | no disponible | 58,80 | 32,05 | 0,44 | no disponible | Model Zoo DetectionBench |
-| RF-DETR Nano (este modelo) | 30,5 M | 60,85 | 33,22 | 1,21 | Apache 2.0 | Hugging Face |
-
-Frente a YOLOv8n gana 2,05 puntos de mAP@50 y 1,17 de mAP@50-95, aunque es más lento (1,21 ms frente a 0,44 ms). Frente a YOLOv8s pierde 0,60 puntos de mAP@50 pero es un 35% más lento en la medición del autor. RF-DETR Small y Medium obtienen más precisión a costa de mayor latencia y mayor resolución de entrada (512 y 576 px).
+Los parámetros y licencias de los modelos comparados no se detallan en la información disponible. Todos comparten la misma receta de entrenamiento y el mismo split de test, por lo que sus cifras son comparables entre sí según el autor.
 
 ## Limitaciones y advertencias
 
-- Los resultados no son comparables con el leaderboard oficial de CRDDC2022: el test aquí es un 15% retenido de las imágenes con etiquetas públicas (reparto 70/15/15), fusionadas entre países; solo son comparables dentro del Model Zoo del autor.
-- Taxonomía restringida a cuatro clases: se descartó la categoría "other" del dataset original (~6,5k cajas), que incluía grietas en bloque, reparaciones y códigos específicos de país, por lo que esos tipos de daño no se detectan.
-- Desequilibrio de clases: `longitudinal_crack` concentra el 44,0% de las cajas, frente a `pothole` (18,1%) y `alligator_crack` (17,9%); el rendimiento por clase difiere notablemente (mAP@50 de 51,24 en grietas longitudinales frente a 72,71 en baches).
-- Objetivos dispersos y finos: aproximadamente un tercio de las imágenes no contiene daños de la taxonomía (1,5 cajas por imagen de media) y las grietas son estructuras finas que se pierden al reducir fotogramas de más de 4000 píxeles a 384 px.
-- Mezcla desigual de países y dispositivos de captura (smartphone, cámara de salpicadero, dron); la generalización a regiones o criterios de etiquetado no vistos no está probada.
-- Datos con licencia CC BY-SA 4.0: el uso del dataset de entrenamiento exige atribución y compartición bajo la misma licencia; verificar términos completos en el dataset card.
-- Licencia del modelo Apache 2.0, sin restricciones conocidas para uso comercial; el autor no declara sesgos específicos más allá del desequilibrio de datos.
-- Riesgo de falsos negativos en grietas finas por la baja resolución de entrada; el recall global es del 54,3%, inferior a la precisión (65,49%).
+- Las métricas declaradas no están verificadas (`verified: false` en el model-index) y proceden de un split de test reservado del 15 %, no del test oficial de CRDDC2022, cuyas etiquetas no son públicas.
+- Desbalanceo de clases: `longitudinal_crack` representa el 44,0 % de las cajas, frente al 18,1 % de `pothole` y el 17,9 % de `alligator_crack`; el rendimiento por clase varía notablemente (mAP@50 de 51,24 en grietas longitudinales frente a 72,71 en baches).
+- Taxonomía limitada a cuatro clases: se descartó la categoría «other» (~6,5 k cajas), por lo que no detecta grietas en bloque, reparaciones ni códigos específicos de país.
+- Objetos escasos y finos: alrededor de un tercio de las imágenes no contiene daños de la taxonomía y hay 1,5 cajas por imagen de media; las grietas son estructuras delgadas que se pierden al reducir fotogramas de más de 4000 px a 384 px.
+- Mezcla desigual de países y dispositivos de captura (smartphone, cámara de salpicadero, dron): el rendimiento puede variar sustancialmente por país y la generalización a regiones o convenciones de daño no vistas no está evaluada.
+- Riesgo de falsos positivos y omisiones en imágenes fuera de dominio; no se documentan sesgos específicos más allá del desbalanceo y la mezcla de países.
+- Licencia de uso: los pesos son Apache 2.0 y permiten uso comercial, pero los datos RDD2022 son CC BY-SA 4.0, por lo que se debe respetar la atribución y las condiciones share-alike del conjunto de datos.
+- El recuento de parámetros del repositorio está marcado como no verificado.
+- Las comparativas de latencia con YOLO no son homogéneas (resolución de entrada distinta, NMS excluido).
+- El tamaño del repositorio es de 0,2 GB.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dronefreak/rdd2022-rfdetr-nano
-- Dataset RDD2022: https://huggingface.co/datasets/dronefreak/RDD2022
-- DetectionBench (receta de evaluación): https://github.com/dronefreak/DetectionBench
-- Modelo base: https://huggingface.co/Roboflow/rf-detr-nano
+- Modelo en Hugging Face: https://huggingface.co/dronefreak/rdd2022-rfdetr-nano
+- Conjunto de datos: https://huggingface.co/datasets/dronefreak/RDD2022
+- Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
 - Paper RDD2022: https://arxiv.org/abs/2209.08538
-- Paper RF-DETR (ICLR 2026): https://arxiv.org/abs/2511.09554
+- Paper RF-DETR: https://arxiv.org/abs/2511.09554
 - Paper DINOv2: https://arxiv.org/abs/2304.07193
+- Modelo base: https://huggingface.co/Roboflow/rf-detr-nano

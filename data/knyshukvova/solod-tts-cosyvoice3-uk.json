@@ -5,7 +5,7 @@
   "author": "knyshukvova",
   "url": "https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK",
   "created_at": "2026-12-27T04:38:22.000Z",
-  "updated_at": "2026-12-27T05:02:04.000Z",
+  "updated_at": "2026-12-28T23:32:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -28,7 +28,7 @@
     "dataset:knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions",
     "dataset:Yehor/opentts-uk",
     "base_model:FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
-    "base_model:quantized:FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+    "base_model:finetune:FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
     "license:apache-2.0",
     "region:us"
   ],
@@ -37,8 +37,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 5967393162,
-  "storage_human": "6.0 GB",
+  "storage_bytes": 8547143373,
+  "storage_human": "8.5 GB",
   "context_length": null,
   "base_model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
   "formats": [

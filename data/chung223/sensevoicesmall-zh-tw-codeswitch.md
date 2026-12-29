@@ -2,110 +2,108 @@
 
 ## Resumen
 
-SenseVoiceSmall-zh-TW-CodeSwitch es un ajuste fino de SenseVoiceSmall, el modelo de reconocimiento automático del habla (ASR) no autorregresivo de FunASR/FunAudioLLM (laboratorio Tongyi de Alibaba). Lo publica el usuario chung223 y está especializado en mandarín de Taiwán con alternancia de código chino-inglés (code-switching), es decir, frases donde se intercalan términos en inglés como "commit", "iPad" o "Google Drive" dentro de una oración en chino.
+SenseVoiceSmall-zh-TW-CodeSwitch es un ajuste fino (fine-tune) de SenseVoiceSmall, el modelo de reconocimiento automático del habla de FunASR/FunAudioLLM (Alibaba Tongyi Lab), especializado en mandarín de Taiwán con alternancia de código (code-switching) entre chino e inglés. Lo publica el usuario chung223 en Hugging Face y está pensado para dictado cercano al micrófono, donde el hablante introduce términos en inglés como "commit", "iPad" o "Google Drive" dentro de frases en chino.
 
-El problema que resuelve es concreto: el SenseVoiceSmall original tiende a degradar la transcripción de palabras en inglés cuando aparecen embebidas en habla china. Este ajuste se entrenó con unas 46 horas de audio etiquetado (Common Voice zh-TW, ASCEND, subconjuntos de YODAS y unos 3000 enunciados sintéticos de BreezyVoice) y reduce la tasa de error en pruebas de lectura con code-switching de un 7,7 % a un 4,9 %, y en Common Voice zh-TW de un 8,03 % a un 5,58 %.
+La versión 2 (29 de diciembre de 2026) amplía la anterior con nombres propios taiwaneses (topónimos, empresas, instituciones y comida) y añade 20 horas de grabaciones de reuniones públicas (AISHELL-4 y AliMeeting) para reducir la pérdida de palabras en habla lejana. Se distribuye en tres formatos: FunASR/PyTorch en semiprecisión, sherpa-onnx int8 (Windows, Linux, Android) y Core ML int8 (iPhone y Mac).
 
-Se distribuye en tres formatos: PyTorch/FunASR (semiprecisión), sherpa-onnx int8 y Core ML int8, lo que permite desplegarlo en Windows, Linux, Android, iPhone y Mac. Está pensado para dictado cercano al micrófono, no para reuniones en campo lejano.
+Es relevante porque resuelve un problema concreto del ecosistema taiwanés de ASR: el modelo base maneja mal los términos en inglés incrustados en mandarín, y este ajuste reduce la tasa de error de caracteres/palabras de forma sustancial en varios conjuntos de evaluación, manteniendo la compatibilidad directa con el pipeline de sherpa-onnx y Core ML.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No autorregresiva tipo SenseVoice (encoder SAN-M con atención lineal y decoder CTC), según el modelo base FunAudioLLM/SenseVoiceSmall |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio; el preprocesador Core ML se evalúa en tramos de 1 a 20 segundos) |
-| Tipos de cuantizacion | FP16 (PyTorch), int8 (sherpa-onnx), int8 (Core ML) |
-| Idiomas soportados | zh (mandarín de Taiwán) y en (inglés embebido); el modelo base cubre además ja, ko y yue, pero este ajuste solo se entrenó y evaluó en zh y en |
-| Licencia | funasr-model-license (FunASR Model Open Source License v1.1) |
-| Formato de pesos | PyTorch (model.pt + config.yaml), ONNX (sherpa-onnx/model.int8.onnx), Core ML (coreml/) |
-| Tamano del repositorio | 0.9 GB |
-| Pipeline | automatic-speech-recognition |
-| Librería | funasr |
+| Arquitectura | SenseVoiceSmall (encoder Transformer/ASR de FunASR), ajustado por fine-tune completo |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio efectiva no documentada; la model card indica que en Core ML se corrigió el cálculo de características más allá de ~5 segundos) |
+| Tipos de cuantizacion | FP16 (PyTorch), INT8 (sherpa-onnx y Core ML) |
+| Idiomas soportados | zh, en (evaluado en mandarín de Taiwán; el modelo base cubre también cantonés, japonés y coreano, pero no fueron evaluados en este fine-tune) |
+| Licencia | funasr-model-license (FunASR Model License v1.1) |
+| Formato de pesos | PyTorch (`model.pt`), ONNX (`sherpa-onnx/model.int8.onnx`), Core ML (`coreml/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de SenseVoiceSmall: un encoder SAN-M (Self-Attention with Memory) que sustituye la atención cuadrática por atención lineal, seguido de una cabeza CTC para decodificación no autorregresiva. Esta combinación permite inferencia de baja latencia sin bucle autoregresivo, adecuada para dictado en tiempo real. El vocabulario usa un tokenizador BPE multilingüe (`chn_jpn_yue_eng_ko_spectok.bpe.model`) del modelo base.
+El modelo parte de SenseVoiceSmall, el modelo ASR no autorregresivo de FunASR/FunAudioLLM, y se ajusta con fine-tune completo. La versión 1 se entrenó sobre aproximadamente 46 horas de audio durante 2 épocas, con una composición de datos que combina: Common Voice zh-TW (CC0), ASCEND (diálogos espontáneos chino-inglés, CC BY-SA 4.0, ~8,8 horas de entrenamiento), el subconjunto de code-switching de YODAS (CC BY 3.0, filtrado comparando con subtítulos mediante Breeze-ASR-25) y unas 3.000 frases sintéticas generadas con BreezyVoice (Apache-2.0) con muestras de hablantes de Common Voice.
 
-El ajuste fino se realizó sobre el modelo completo durante aproximadamente 46 horas de audio, con dos pasadas sobre los datos: Common Voice zh-TW (CC0), ASCEND (CC BY-SA 4.0, unas 8,8 horas de conversación espontánea chino-inglés), un subconjunto de YODAS filtrado con Breeze-ASR-25 para retener solo segmentos con code-switching, y unos 3000 enunciados sintéticos generados con BreezyVoice. No se emplearon grabaciones privadas. El entrenamiento se limitó al modo sin conversión de números (`use_itn=False`), lo que condiciona el uso en producción.
+La versión 2 continúa el entrenamiento desde la versión 1 durante 5.000 pasos adicionales con aproximadamente 73 horas de material: se añaden 20 horas de reuniones públicas (AISHELL-4, 12 horas; AliMeeting, 5 horas de campo lejano y 3 de campo cercano, ambos CC BY-SA 4.0) y frases con nombres propios taiwaneses (1.576 frases sintéticas con BreezyVoice que cubren 896 nombres sacados de Wikidata, datos abiertos gubernamentales de municipios y una lista elaborada a mano de marcas, instituciones y comida, más ~2,4 horas de frases reales de Common Voice que contienen esos nombres). Al terminar, los parámetros nuevos se promedian al 50 % con los de la versión 1. No se emplearon grabaciones privadas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en mandarín de Taiwán con términos en inglés intercalados (code-switching).
-- Transcripción no autorregresiva de baja latencia, apta para dictado en tiempo real.
-- Salida en caracteres simplificados y sin puntuación, igual que el modelo base; la conversión a tradicional se hace con OpenCC (`s2twp`) y la puntuación debe añadirse por separado.
-- Despliegue multiplataforma mediante tres formatos: FunASR/PyTorch para Python y reentrenamiento, sherpa-onnx int8 para Windows, Linux y Android, y Core ML int8 para iPhone y Mac.
-- Compatible con el reemplazo directo del modelo oficial `sherpa-onnx-sense-voice-zh-en-ja-ko-yue` int8 en pipelines sherpa-onnx.
-- Preprocesador Core ML corregido para tramos de 1 a 20 segundos, con resultados equivalentes a FunASR en CPU de Mac.
-- No soporta tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Reconocimiento automático del habla en mandarín de Taiwán con alternancia de código chino-inglés.
+- Dictado cercano al micrófono con términos técnicos y cotidianos en inglés (commit, iPad, Google Drive, etc.).
+- Mejora en nombres propios taiwaneses (topónimos, empresas, instituciones, comida) respecto al modelo base.
+- Salida en chino simplificado y sin puntuación (igual que el modelo base); la conversión a tradicional requiere OpenCC `s2twp` y la puntuación debe añadirse aparte.
+- Modo sin inversión de texto normalizado (`use_itn=False`/woitn) obligatorio: el ajuste solo se entrenó en ese modo.
+- Compatibilidad directa con sherpa-onnx (sustitución directa del modelo int8 oficial) y con Core ML/FluidAudio (misma disposición de archivos que `FluidInference/sensevoice-small-coreml`).
+- No soporta tool calling, agentes, visión ni audio generativo (es un modelo ASR puro).
 
 ## Casos de uso
 
-- Dictado de desarrollo de software en Taiwán: el modelo transcribe frases como "等一下 commit 之前先跑一次 test" con una tasa de error del 4,9 % en el conjunto de lectura A, lo que lo hace adecuado para entrada de voz en editores e IDEs.
-- Asistentes de voz en apps móviles iOS y Android: el formato Core ML int8 y el ONNX int8 permiten ejecución local en dispositivo sin conexión, con latencia baja gracias a la decodificación CTC no autorregresiva.
-- Subtitulado de contenido técnico en YouTube con code-switching: el conjunto YODAS de prueba baja del 40,7 % al 24,8 % de error, útil para vídeos donde se mezclan términos técnicos en inglés.
-- Transcripción de notas de voz personales cercanas al micrófono: el modelo está optimizado para dictado close-talk, escenario donde supera al original en Common Voice zh-TW (5,58 % frente a 8,03 %).
-- Integración en pipelines sherpa-onnx existentes: al ser un reemplazo directo del modelo int8 oficial, se puede sustituir sin cambiar el código de integración, solo la ruta de los archivos.
-- Procesamiento por lotes de audios cortos (1 a 20 segundos) en Mac con Core ML: el preprocesador corregido garantiza consistencia con FunASR en CPU, útil para transcripción offline de grabaciones de voz.
-- Base para nuevos ajustes finos en FunASR: al distribuirse en PyTorch con config.yaml, am.mvn y tokenizador, sirve como punto de partida para adaptar el modelo a otros acentos o dominios.
+- Dictado de notas para desarrolladores: transcripción de frases como "espera, antes del commit ejecuta el test" en entornos de desarrollo, aprovechando el ajuste específico en términos técnicos en inglés.
+- Integración en aplicaciones Windows, Linux o Android mediante sherpa-onnx: sustitución directa del modelo int8 oficial de SenseVoice para obtener mejor precisión en code-switching sin cambiar el pipeline.
+- Aplicaciones iOS y macOS con Core ML: el preprocesador corregido permite transcripciones coherentes con FunASR en segmentos de 1 a 20 segundos, adecuado para apps de dictado en dispositivo.
+- Transcripción de entrevistas o notas de voz cercanas al micrófono en mandarín de Taiwán, convirtiendo la salida a caracteres tradicionales con OpenCC `s2twp` y añadiendo puntuación posteriormente.
+- Procesamiento de contenido audiovisual taiwanés (YouTube, pódcast cercanos al micrófono) con mezcla chino-inglés, como el subconjunto YODAS evaluado.
+- Base para nuevos ajustes finos: al distribuirse en FunASR/PyTorch con `config.yaml`, `am.mvn` y tokenizador BPE, se puede continuar el entrenamiento con datos propios.
 
 ## Benchmarks y rendimiento
 
-Tasa de error (caracteres para chino, palabras para inglés; conversión previa a simplificado; menor es mejor):
+| Prueba | SenseVoiceSmall original | Versión 1 | Versión 2 |
+|---|---|---|---|
+| Lectura A (45 frases chino-inglés, 1 hablante) | 7,7 %; inglés 34/44 | 4,9 %; 37/44 | 4,6 %; 38/44 |
+| Lectura B (100 frases, 1 hablante, grabación real) | 6,0 %; inglés 72/92 | 3,3 %; 84/92 | 3,1 %; 83/92 |
+| Common Voice zh-TW (1.000 frases) | 8,05 % | 5,66 % | 5,37 % |
+| ASCEND (test) | 13,58 % | 10,90 % | 10,73 % |
+| YODAS chino-inglés (YouTube, 245 frases) | 40,7 % | 24,8 % | 24,4 % |
+| AISHELL-4 (reunión, 400 frases) | 12,35 % | 13,95 % | 12,23 % |
+| AliMeeting campo lejano (reunión, 400 frases) | 7,50 % | 8,22 % | 7,32 % |
+| Diálogo lejano multipartícipe (48 frases internas, reloj) | 34,9 % (98 % de palabras emitidas) | 49,3 % (60 %) | 44,6 % (66 %) |
+| Nombres propios taiwaneses (1.113 frases sintéticas) | 42,7 % exactos | 44,8 % | 49,2 % (23 % en nombres vistos en entrenamiento frente a 14 %) |
 
-| Prueba | SenseVoiceSmall original | Este modelo |
-|---|---|---|
-| Lectura A (45 frases con code-switching, 1 hablante) | 7,7 % (34/44 palabras en inglés correctas) | 4,9 % (37/44) |
-| Lectura B (100 frases, 1 hablante, grabación real) | 6,0 % (72/92 palabras en inglés correctas) | 3,3 % (84/92) |
-| Common Voice zh-TW (1000 frases) | 8,03 % | 5,58 % |
-| ASCEND test set | 13,58 % | 10,90 % |
-| YODAS code-switching (YouTube) | 40,7 % | 24,8 % |
-| Reunión en campo lejano multihablante (48 frases internas) | 34,9 % | 49,3 % (solo emite ~60 % de los caracteres) |
-
-Advertencia del autor: las pruebas de lectura A y B provienen de un único hablante taiwanés; los conjuntos de ASCEND y YODAS comparten fuente con los datos de entrenamiento; en Common Voice se excluyeron los hablantes usados en entrenamiento. En reuniones en campo lejano el modelo empeora claramente respecto al original.
+Todas las medidas se obtuvieron en un mismo Mac, con FunASR en CPU y `language="zh"`. Las métricas son tasa de error de caracteres en chino y tasa de error de palabras en inglés, previa conversión a simplificado. Los tres formatos (PyTorch, ONNX int8, Core ML int8) se verificaron con la lectura A obteniendo 38/44 palabras en inglés correctas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,9 GB y el modelo base SenseVoiceSmall es de tamaño pequeño, apto para CPU.
-- GPU recomendadas: no se especifican; el ejemplo oficial de FunASR usa `device="cpu"`.
-- Cabe en GPU de consumo: sí, por el tamaño del modelo; el formato int8 de sherpa-onnx y Core ML está pensado para ejecución en dispositivo.
-- Opciones de despliegue: FunASR (PyTorch), sherpa-onnx (int8), Core ML (int8) para iPhone y Mac; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; la arquitectura no autorregresiva con atención lineal está orientada a baja latencia.
+- VRAM estimada para inferencia: no disponible explícitamente; el repositorio ocupa 1,9 GB y la versión PyTorch es semiprecisión, mientras que ONNX y Core ML son int8.
+- GPU recomendadas: no documentadas; la evaluación publicada se realizó en CPU (Mac) con FunASR.
+- Compatibilidad con GPU de consumo: no confirmada; por tamaño del repo debería ser viable en tarjetas con varios GB de VRAM en cuantizaciones int8, pero no hay datos publicados.
+- Opciones de despliegue: FunASR (Python/PyTorch, CPU o GPU), sherpa-onnx (Windows, Linux, Android), Core ML/FluidAudio (iPhone, Mac).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en zh-TW / code-switching | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / ventana | Rendimiento en zh-TW | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseVoiceSmall (original) | No disponible | No disponible | 7,7 % / 8,03 % / 40,7 % (lectura A / Common Voice / YODAS) | FunASR Model License v1.1 | Hugging Face |
-| SenseVoiceSmall-zh-TW-CodeSwitch (este) | No disponible | No disponible | 4,9 % / 5,58 % / 24,8 % | FunASR Model License v1.1 | Hugging Face |
-| Breeze-ASR-25 (MediaTek Research) | No disponible | No disponible | Usado como filtro de calidad en el entrenamiento; sin cifras comparativas en la información disponible | No disponible en la información proporcionada | Hugging Face |
+| SenseVoiceSmall (original, FunAudioLLM) | no disponible | no disponible | Mejor en habla lejana y reuniones (AISHELL-4 12,35 %, AliMeeting 7,50 %, diálogo lejano 34,9 %) | FunASR Model License | Hugging Face / ModelScope |
+| SenseVoiceSmall-zh-TW-CodeSwitch v2 | no disponible | no disponible | Mejor en dictado cercano y code-switching (Lectura A 4,6 %, YODAS 24,4 %, nombres propios 49,2 %) | FunASR Model License | Hugging Face (21 descargas) |
+| Breeze-ASR-25 (MediaTek Research) | no disponible | no disponible | Usado como filtro de datos; cifras comparativas directas no disponibles | no disponible en la información | Hugging Face |
 
-No se dispone de más datos comparativos en la información proporcionada.
+La comparativa detallada con otros modelos ASR específicos para mandarín taiwanés no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- En grabaciones de reuniones en campo lejano y con varios hablantes el modelo pierde palabras: la tasa de error sube del 34,9 % al 49,3 % y solo emite alrededor del 60 % de los caracteres. El autor recomienda usar el modelo original para ese escenario.
-- Solo se entrenó y evaluó en chino (`zh`) y en modo sin conversión de números (`use_itn=False`); activar la conversión de números provoca la pérdida de muchas palabras en inglés.
-- Los idiomas del modelo base (cantonés, japonés, coreano) no se evaluaron y pueden rendir peor que el original.
-- Palabras inglesas poco frecuentes siguen transcribiéndose mal: el autor cita sprint, TestFlight, Docker, widget y refactor.
-- La evaluación se hizo con muy pocos hablantes; el comportamiento con otros acentos o micrófonos no está medido de forma completa.
-- La salida es en caracteres simplificados y sin puntuación; requiere posprocesado (OpenCC `s2twp` y puntuación) para obtener texto en tradicional con signos.
-- Licencia FunASR Model Open Source License v1.1: obliga a atribuir el origen y conservar el nombre SenseVoiceSmall al usar, modificar o distribuir el modelo; revisar los términos antes de uso comercial.
-- Los datos de entrenamiento tienen licencias propias (ASCEND CC BY-SA 4.0, YODAS CC BY 3.0, Common Voice CC0) cuyos términos deben respetarse.
-- El modelo no está respaldado ni publicado por Alibaba, MediaTek ni los autores de los conjuntos de datos.
-- Riesgo de alucinación y sesgos: no hay datos publicados en la información proporcionada; al ser un ASR no generativo, el riesgo se manifiesta como sustituciones y omisiones de palabras.
+- Habla lejana y reuniones multipartícipe: la versión 2 sigue perdiendo muchas palabras respecto al original (44,6 % CER con 66 % de palabras emitidas); el autor recomienda usar el modelo original para grabaciones de reuniones.
+- Nombres propios: solo alrededor del 20 % de los nombres vistos en entrenamiento se escriben correctamente en frases nuevas; no se entrenó con nombres de persona por riesgo de degradar otros aciertos. Deben tratarse con diccionarios personalizados en la aplicación.
+- Solo se entrenó para `zh` y sin inversión de texto normalizado; cantonés, japonés y coreano no se evaluaron y pueden rendir peor que el original.
+- Palabras inglesas poco frecuentes siguen confundiéndose (sprint, TestFlight, Docker, widget, invoice, Notion).
+- Evaluación con muy pocos hablantes; no hay medición completa de otros acentos o micrófonos, y las pruebas internas usan voz sintética de macOS, que difiere de voz humana real.
+- Salida en simplificado y sin puntuación; se requiere conversión posterior (OpenCC `s2twp`) y puntuación externa.
+- Licencia FunASR Model License v1.1: al usar, modificar o distribuir hay que atribuir el origen y mantener el nombre SenseVoiceSmall. No es un modelo publicado ni respaldado por Alibaba, MediaTek ni los autores de los conjuntos de datos.
+- Riesgo de errores de transcripción que propaguen contenido incorrecto en aplicaciones de producción sin revisión humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chung223/SenseVoiceSmall-zh-TW-CodeSwitch
+- Hugging Face: https://huggingface.co/chung223/SenseVoiceSmall-zh-TW-CodeSwitch
 - Modelo base SenseVoiceSmall: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-- Licencia FunASR Model Open Source License v1.1: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
-- Paper FunAudioLLM (arXiv:2407.04051): https://arxiv.org/abs/2407.04051
-- Dataset Common Voice zh-TW: https://huggingface.co/datasets/JacobLinCool/common_voice_19_0_zh-TW
-- Dataset ASCEND: https://huggingface.co/datasets/CAiRE/ASCEND
-- Dataset YODAS code-switching: https://huggingface.co/datasets/georgechang8/code_switch_yodas_zh
+- Licencia FunASR: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+- Paper FunAudioLLM: https://arxiv.org/abs/2407.04051
+- Common Voice zh-TW: https://huggingface.co/datasets/JacobLinCool/common_voice_19_0_zh-TW
+- ASCEND: https://huggingface.co/datasets/CAiRE/ASCEND
+- YODAS code-switch: https://huggingface.co/datasets/georgechang8/code_switch_yodas_zh
+- YODAS: https://huggingface.co/datasets/espnet/yodas
 - Breeze-ASR-25: https://huggingface.co/MediaTek-Research/Breeze-ASR-25
 - BreezyVoice: https://huggingface.co/MediaTek-Research/BreezyVoice
 - FluidInference/sensevoice-small-coreml: https://huggingface.co/FluidInference/sensevoice-small-coreml
-- Common Voice (Mozilla): https://commonvoice.mozilla.org/
+- AISHELL-4: https://www.openslr.org/111/
+- AliMeeting: https://www.openslr.org/119/
+- Common Voice: https://commonvoice.mozilla.org/

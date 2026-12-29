@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nurbozkurt/turkish-pivot-lora-turkic",
+  "renamed_at": "2026-12-29T12:53:17.040Z",
   "benchmarks": [],
   "sources": []
 }

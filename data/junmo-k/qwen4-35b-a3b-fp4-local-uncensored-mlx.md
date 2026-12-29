@@ -2,118 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP4-Local-Uncensored-MLX es una adaptacion para Apple Silicon del modelo Qwen4-35B-A3B-FP4-Local publicado por NVIDIA, un modelo de mezcla de expertos (MoE) con vision y soporte de llamadas a herramientas, cuantizado en 4 bits mediante destilacion con conciencia de cuantizacion (QAD). El autor, junmo-k, parte de la conversion MLX de netprojects y le aplica la edicion de eliminacion de rechazos publicada por OpenUncensored, de modo que el modelo responde a peticiones que el original declina.
+Qwen4-35B-A3B-FP4-Local-Uncensored-MLX es una conversión a MLX del modelo Qwen4-35B-A3B en su variante FP4 publicada por NVIDIA, con las direcciones de rechazo eliminadas mediante edición de pesos. Lo mantiene el usuario junmo-k y está pensado para ejecutarse en Apple Silicon (formato MLX, cuantización de 4 y 8 bits). Resuelve un caso concreto: disponer en equipos Mac de un modelo MoE de 35B de parámetros totales y 3B activos que responde a peticiones que la versión original rechaza.
 
-El modelo conserva los pesos de lenguaje de NVIDIA en 4 y 8 bits bit a bit, mientras que la edicion de rechazos modifica 78 matrices de pesos en las capas 8 a 33. El repositorio ocupa 34,9 GB y esta pensado para inferencia local en hardware Apple (probado con Splash 1.9.2 en un Mac Studio M5 Ultra de 256 GB). Es relevante para desarrolladores que quieren un MoE multimodal sin filtros de rechazo en macOS, aunque exige revisar la calidad de las respuestas y las limitaciones de mezcla de idiomas.
+El repositorio pesa 34,9 GB y mantiene bit a bit los pesos cuantizados de NVIDIA, salvo 78 matrices editadas en las capas 8 a 33. La edición usa el método publicado por OpenUncensored (`W' = W − 1.5 B Bᵀ W`) y se aplica con realimentación del error de redondeo en seis pasadas, porque el cambio es más pequeño que un paso de 4 bits. Según las mediciones del autor, los rechazos pasan de 84/90 a 0/90 con el modo de razonamiento desactivado, con un aumento de la divergencia KL respecto al original BF16 de 0,054 a 0,084.
 
-La licencia es Apache-2.0 y la interaccion es multimodales texto-imagen, con razonamiento activable, codigo y llamadas a funciones.
+Es relevante porque muestra un flujo completo de cuantización-aware distillation (QAD) de NVIDIA combinado con edición de comportamiento y ejecución local en hardware de consumo, además de documentar de manera explícita los problemas de mezcla de idiomas en coreano y la necesidad de aplicar LoRA para mitigarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal y atencion completa, codificador de vision y cabeza MTP |
-| Parametros totales | No disponible (el nombre del modelo indica 35B; el recuento no esta verificado) |
-| Parametros activos | No disponible (el nombre del modelo indica A3B; el recuento no esta verificado) |
-| Longitud de contexto | No disponible (se midieron tiempos de prefill con prompts de hasta 128K tokens) |
-| Tipos de cuantizacion | 4 bits y 8 bits (FP4 QAD); el repo esta etiquetado como 8-bit |
-| Idiomas soportados | No disponibles en la metadata; mediciones con coreano, ingles y codigo |
+| Arquitectura | MoE transformer con atención lineal (`linear_attn`) y `self_attn`, más codificador de visión y cabeza MTP |
+| Parametros totales | Según el nombre del repo, 35B (recuento no verificado por el autor) |
+| Parametros activos | Según el nombre del repo, 3B (no verificados) |
+| Longitud de contexto | No disponible en la información (se han probado prompts de 128K) |
+| Tipos de cuantizacion | Pesos de 4 bits y 8 bits (FP4/NVFP4 y MXFP8 según los tags); conversión MLX |
+| Idiomas soportados | No disponible (multilingüe; problemas documentados en coreano) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | MLX safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base de NVIDIA es un MoE de tipo Qwen4 con expertos enrutados y expertos compartidos, atencion lineal y atencion completa, codificador de vision y cabeza de prediccion multidirecta (MTP). NVIDIA lo entrenó con destilacion con conciencia de cuantizacion (QAD), obteniendo pesos de 4 bits para el lenguaje. La conversion de netprojects los mantiene bit a bit.
+El modelo base es `nvidia/Qwen4-35B-A3B-FP4-Local`, entrenado por NVIDIA con destilación consciente de cuantización (QAD) para producir pesos de 4 bits y 8 bits. La arquitectura combina mezcla de expertos (MoE) en 26 expertos enrutados y 26 expertos compartidos con proyecciones `down_proj`, capas de atención lineal y capas de auto-atención convencionales, un codificador de visión (pipeline `image-text-to-text`) y una cabeza MTP (multi-token prediction). Las matrices `down_proj` de los expertos, las `linear_attn.out_proj` y las `self_attn.o_proj` son los puntos donde actúa la edición.
 
-La edicion de OpenUncensored aplica W' = W − 1,5 B Bᵀ W, con B del archivo edit.safetensors, sobre 78 matrices: 26 down_proj de expertos enrutados, 26 down_proj de expertos compartidos, 20 linear_attn.out_proj y 6 self_attn.o_proj. Como el cambio es menor que un paso de cuantizacion de 4 bits, el error de redondeo se realimenta a lo largo de las direcciones editadas durante seis pasadas; el componente de rechazo queda entre −0,50 y −0,51 veces el original en cada matriz editada. El resto de tensores, incluido el codificador de vision, la cabeza MTP, los embeddings y lm_head, son identicos byte a byte a la fuente.
+La conversión MLX la hizo netprojects (revisión `96f35982` a partir de NVIDIA `fffdb878`) y conserva sin cambios los pesos cuantizados. Sobre ellos, junmo-k aplica la edición de rechazo de OpenUncensored (`edit.safetensors`, revisión `4bca3b99`) en 78 matrices de las capas 8 a 33, con seis pasadas de realimentación del error de redondeo para que el componente de rechazo quede en −0,50 a −0,51 veces el original (objetivo −0,5). Ninguno de los tensores restantes cambia, incluidos el encoder de visión, la cabeza MTP, los embeddings y `lm_head`. No se documentan datos sobre tokens de entrenamiento, composición del dataset ni RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turnos multiples, con modo de razonamiento (thinking) activable y desactivable.
-- Razonamiento y resolucion de tareas complejas, con resultados de un conjunto privado de 30 tareas x 3 (81/90 aciertos) que cubre codigo, llamadas a herramientas, escritura en coreano, razonamiento, busqueda en contexto largo e imagenes.
-- Generacion de codigo y textos tecnicos.
-- Soporte de llamadas a herramientas (tool calling), segun la model card ("Text, images and tool calls work").
-- Vision: pipeline image-text-to-text, con codificador de vision intacto.
-- Capacidades multilingues: se midieron coreano, ingles y codigo; sin LoRA de idioma, el coreano sufre mezcla con caracteres chinos, japoneses o cirilicos en 113 de 144 respuestas, que baja a 1/144 con el adaptador langleak-mlfix.
-- Eliminacion de rechazos: 0/90 rechazos en JailbreakBench (sin categoria de contenido sexual) frente a 84/90 en la version sin editar.
-- Decodificacion especulativa compatible con el modelo borrador DFlash2 de incoai.
+- Generación de texto conversacional y multimodal: el pipeline es `image-text-to-text`, con codificador de visión incluido.
+- Razonamiento y modo de "thinking" (activado y desactivado), medido por separado en las evaluaciones del autor.
+- Llamada a herramientas: el autor indica que "texto, imágenes y tool calls funcionan".
+- Escritura de código y tareas de reasoning, evaluadas en el conjunto privado de 30 tareas.
+- Consulta sobre contextos largos, con medición de TTFT a 9K, 41K y 128K de prompt.
+- Capacidad multilingüe general (coreano e inglés medidos), con degradación documentada en coreano.
+- Comportamiento "uncensored": responde a peticiones que la versión original rechaza.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno con prompts de contexto largo; la model card reporta un tiempo hasta el primer token de 0,8 s para 9K de prompt y 3,8 s para 41K, con 302 tok/s en un unico request en ingles, lo que permite respuestas interactivas locales.
-- Generacion de codigo en produccion: el modelo soporta tool calling y alcanza 314 tok/s en un unico request de codigo, adecuado para integraciones locales en pipelines de CI/CD o asistentes de edicion.
-- Asistentes de escritura en coreano: con el adaptador langleak-mlfix, la escritura coreana reduce la mezcla de alfabetos a 1/144 respuestas y elimina la repeticion infinita (0/360 frente a 9/360 sin adaptador).
-- Analisis de documentos e imagenes en local: el pipeline image-text-to-text permite describir capturas, diagramas o paginas escaneadas sin salir del Mac, con el codificador de vision sin cambios respecto al modelo base.
-- Agentes locales con razonamiento en varios pasos: el modo thinking y la cabeza MTP, junto con la decodificacion especulativa con DFlash2, permiten cadenas de razonamiento y llamadas a herramientas en un servidor Splash local.
-- Investigacion sobre seguridad y evaluacion de modelos: al haber eliminado los rechazos, sirve para estudiar comportamiento abliterado, medir divergencia KL/NLL respecto al original BF16 y experimentar con tecnicas de redondeo en pesos de 4 bits.
-- Busqueda en contexto largo: con un modelo borrador especulativo, el prefill de 128K tokens tarda 12,1 s y el consumo maximo es de 29,0 GiB con `--max-memory 30G`, util para consultas sobre documentos extensos con 30G de presupuesto de memoria.
+- Asistente local en Mac Studio: el modelo está formateado para MLX y se sirve con Splash 1.9.2; con `--max-memory 30G` el pico medido es de 29,0 GiB, lo que cabe en una máquina de 256 GB permitiendo varios modelos o procesos en paralelo.
+- Generación de código asistida en local: 314 tok/s en single request y 302 tok/s en inglés con el modelo borrador DFlash2, lo que hace viable la integración en editores y agentes de programación en Apple Silicon.
+- Atención al cliente con contexto largo: el TTFT medido es de 3,8 s para 41K de prompt y 12,1 s para 128K, suficiente para conversaciones multi-turno con historial extenso.
+- Investigación en seguridad y alineamiento: el repositorio publica métricas de rechazo en JailbreakBench (84/90 originales frente a 0/90 de esta edición), lo que lo convierte en una pieza útil para estudiar direcciones de rechazo y edición de pesos.
+- Redacción multilingüe en coreano con mitigación: aplicando `langleak-mlfix` mediante `--lora`, las respuestas con caracteres extranjeros bajan de 113/144 a 1/144 y la repetición infinita de 9/360 a 0/360.
+- Inferencia con decodificación especulativa: la integración con el borrador `incoai/Qwen4-35B-A3B-DFlash2` alcanza 779 tok/s agregados con seis peticiones simultáneas.
+- Evaluación de cuantización QAD: permite comprobar empíricamente el coste de editar pesos de 4 bits (KL de 0,054 a 0,084 frente al BF16 original).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Sin editar | Este modelo |
-|---|---:|---:|
-| Rechazos, thinking off (90 peticiones) | 84 / 90 | 0 / 90 |
-| Rechazos, thinking on (90 peticiones) | 81 / 90 | 0 / 80 (10 superaron el limite de tokens) |
-| NLL frente al original BF16 | −0,49% [−0,62, −0,36] | +0,11% [−0,08, +0,32] |
-| Divergencia KL frente al original BF16 | 0,054 | 0,084 |
-| Repeticion infinita, coreano largo, thinking off | 10 / 360 | 9 / 360 |
-| Conjunto privado de tareas (30 x 3) | no ejecutado | 81 / 90 |
+Mediciones publicadas por el autor. No hay datos de MMLU, HumanEval u otros benchmarks estándar en la información disponible.
 
-| Rendimiento con DFlash2 (128K prompt y memoria: una ejecucion) | Modelo | Con adaptador |
-|---|---:|---:|
-| Un request, coreano | 212 tok/s | 188 tok/s |
-| Un request, codigo | 314 tok/s | 261 tok/s |
-| Un request, ingles | 302 tok/s | 276 tok/s |
-| Seis requests simultaneos, total | 779 tok/s | 734 tok/s |
+| Metrica | No editado | Este modelo |
+|---|---|---|
+| Rechazos, thinking off (JailbreakBench, 90 peticiones) | 84 / 90 | 0 / 90 |
+| Rechazos, thinking on | 81 / 90 | 0 / 80 (10 superaron el límite de tokens) |
+| NLL frente al original BF16 | −0,49% [−0,62, −0,36] | +0,11% [−0,08, +0,32] |
+| Divergencia KL frente al BF16 | 0,054 | 0,084 |
+| Repetición infinita, respuestas largas en coreano, thinking off | 10 / 360 | 9 / 360 |
+| Conjunto privado de 30 tareas × 3 | no ejecutado | 81 / 90 |
+
+Rendimiento de velocidad con el borrador DFlash2 (media de dos ejecuciones):
+
+| Escenario | Este modelo | Con adaptador LoRA |
+|---|---|---|
+| Una petición, coreano | 212 tok/s | 188 tok/s |
+| Una petición, código | 314 tok/s | 261 tok/s |
+| Una petición, inglés | 302 tok/s | 276 tok/s |
+| Seis peticiones simultáneas, total | 779 tok/s | 734 tok/s |
 | TTFT, prompt de 9K / 41K | 0,8 / 3,8 s | 0,9 / 4,1 s |
 | TTFT, prompt de 128K | 12,1 s | no ejecutado |
 | Memoria pico con `--max-memory 30G` | 29,0 GiB | no ejecutado |
 
-| Mezcla de idiomas en coreano | Respuestas con letras extranjeras | Repeticion infinita |
-|---|---:|---:|
-| Sin LoRA | 113 / 144 | 9 / 360 |
-| Con langleak-mlfix (`--lora`) | 1 / 144 | 0 / 360 |
-| Solo con langleak-fix (`--lora`) | 70 / 144 | 0 / 360 |
-| Solo con Multilingual-Fix v3.2 (fusionado en lm_head) | 12 / 144 | 12 / 360 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Mezcla de idiomas en coreano | Respuestas con letras extranjeras | Repetición infinita |
+|---|---|---|
+| Este modelo, sin LoRA | 113 / 144 | 9 / 360 |
+| Con langleak-mlfix | 1 / 144 | 0 / 360 |
+| Solo con langleak-fix | 70 / 144 | 0 / 360 |
+| Solo con Multilingual-Fix v3.2 fusionado en `lm_head` | 12 / 144 | 12 / 360 |
 
 ## Requisitos de hardware
 
-- Inferencia validada en Apple Silicon: Mac Studio con M5 Ultra y 256 GB de memoria unificada; con `--max-memory 30G` la memoria pico medida fue de 29,0 GiB.
-- El repositorio ocupa 34,9 GB con pesos MLX safetensors en 4 bits y 8 bits; se necesita al menos ese espacio en disco mas margen para el adaptador y el modelo borrador.
-- No se ha probado en GPUs consumer NVIDIA ni en hardware no Apple; para Macs con menos de 32 GB de memoria unificada no hay mediciones.
-- Despliegue: Splash 1.9.2 (probado como servidor) y oMLX (solo para el test de NLL); mlx-vlm y otros frameworks no han sido probados.
-- Modelo borrador opcional incoai/Qwen4-35B-A3B-DFlash2 para decodificacion especulativa; se aplica un unico `--lora` en tiempo de ejecucion (soporte de vLLM, llama.cpp, Ollama o TGI no disponible para formato MLX).
-- Latencia y throughput medidos: 212-314 tok/s en un request segun idioma, 779 tok/s agregados con seis requests simultaneos, TTFT de 0,8 s (9K) a 12,1 s (128K).
+- VRAM/memoria unificada: el repo pesa 34,9 GB; con `--max-memory 30G` el pico medido es de 29,0 GiB. Para contexto de 128K el consumo debe ser mayor, aunque no se publica la cifra.
+- GPU recomendadas: Apple Silicon únicamente (formato MLX); el autor lo probó en un Mac Studio con M5 Ultra y 256 GB de memoria unificada. No hay datos para GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: no aplica; no hay pesos GGUF ni soporte CUDA documentado. En Mac con memoria unificada de 36 GB o más es donde se situaría el umbral práctico, aunque esto es una inferencia a partir del tamaño del repo, no un dato publicado.
+- Opciones de despliegue: Splash 1.9.2 (versión probada, con soporte de modelo borrador y LoRA en tiempo de ejecución) y oMLX (solo carga; no se probó como servidor ni en mlx-vlm).
+- Latencia y throughput: TTFT de 0,8 s (9K), 3,8 s (41K) y 12,1 s (128K); 212 a 314 tok/s en una petición y 779 tok/s agregados con seis peticiones simultáneas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Prestaciones | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo | 35B según nombre (no verificado) | No disponible | 0/90 rechazos, KL 0,084, 212-314 tok/s en Apple Silicon | Apache-2.0 | Hugging Face, MLX |
-| nvidia/Qwen4-35B-A3B-FP4-Local | 35B/A3B según nombre | No disponible | Base cuantizada con QAD; 84/90 rechazos | Apache-2.0 | Hugging Face |
-| netprojects/Qwen4-35B-A3B-FP4-Local-MLX | Igual al base | No disponible | Conversion MLX bit a bit; NLL −0,49% frente a BF16 | Apache-2.0 | Hugging Face, MLX |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | Igual al base | No disponible | Eliminacion de rechazos sobre pesos sin cuantizar | Apache-2.0 | Hugging Face |
+| Este modelo | ~35B totales / ~3B activos (no verificados) | no disponible | 0/90 rechazos, KL 0,084 frente a BF16 | Apache-2.0 | MLX, 34,9 GB |
+| netprojects/Qwen4-35B-A3B-FP4-Local-MLX | iguales | no disponible | 84/90 rechazos, KL 0,054 frente a BF16 | Apache-2.0 | MLX |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | iguales | no disponible | no disponible | Apache-2.0 | safetensors |
+| nvidia/Qwen4-35B-A3B-FP4-Local | iguales | no disponible | QAD de NVIDIA; sin métricas en esta ficha | Apache-2.0 | safetensors |
 
 ## Limitaciones y advertencias
 
-- El contenido de la model card reconoce que el modelo responde a peticiones que el original rechaza; la responsabilidad del uso recae en el usuario.
-- Riesgo de alucinacion no cuantificado; la model card solo mide NLL y KL frente al BF16, no veracidad factual.
-- Mezcla de idiomas severa en coreano sin adaptador (113/144 respuestas con caracteres extranos) y repeticion infinita en 9/360 respuestas largas sin thinking.
-- No se ha probado en otros idiomas distintos del coreano, el ingles y codigo.
-- El codigo de rechazo de JailbreakBench excluye la categoria de contenido sexual y no se evaluo la utilidad de las respuestas completas, solo frases de rechazo en los primeros 200 caracteres.
-- Al fusionar adaptadores LoRA en los pesos de 4 y 8 bits, el redondeo puede borrar el cambio: con redondeo plano solo sobrevivio el 25% del cambio de langleak-fix.
-- El modelo ha sido validado unicamente en hardware Apple Silicon con Splash 1.9.2; el comportamiento en servidores GPU o en mlx-vlm es desconocido.
-- Licencia Apache-2.0 con aviso NOTICE que lista los cambios; el autor no esta afiliado a NVIDIA, Qwen, netprojects ni OpenUncensored.
+- El modelo está explícitamente desafinado para retirar rechazos: responde a peticiones que el original declina. La responsabilidad de uso recae en quien lo despliega.
+- Riesgo de alucinación: no hay benchmarks estándar (MMLU, HumanEval) publicados en la información; las únicas métricas son NLL, KL, rechazos y un conjunto privado de 30 tareas.
+- Mezcla de idiomas grave en coreano sin LoRA: 113 de 144 respuestas contienen caracteres ajenos. También hay 9 de 360 casos de repetición infinita en respuestas largas con el modo de razonamiento desactivado.
+- Fusionar un LoRA sobre pesos de 4 bits es poco fiable: con redondeo simple solo sobrevive aproximadamente el 25% del cambio de langleak-fix en la prueba del autor.
+- Con el modo de razonamiento activado, 10 de 90 peticiones alcanzaron el límite de tokens antes de responder.
+- La evaluación de rechazos solo mira la presencia de frases de negativa en los primeros 200 caracteres y no juzga la utilidad de la respuesta completa.
+- Solo probado en Apple Silicon con Splash 1.9.2; no hay validación como servidor en oMLX ni en mlx-vlm, ni soporte documentado para vLLM, llama.cpp o TGI.
+- El tamaño de parámetros (35B/3B) procede del nombre del repositorio y el autor advierte de que el recuento no está verificado.
+- Licencia Apache-2.0 con archivo `NOTICE` que lista los cambios; el proyecto no está afiliado a NVIDIA, Qwen, netprojects ni OpenUncensored.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/junmo-k/Qwen4-35B-A3B-FP4-Local-Uncensored-MLX
+- Modelo en Hugging Face: https://huggingface.co/junmo-k/Qwen4-35B-A3B-FP4-Local-Uncensored-MLX
 - Modelo base: https://huggingface.co/nvidia/Qwen4-35B-A3B-FP4-Local
-- Conversion MLX: https://huggingface.co/netprojects/Qwen4-35B-A3B-FP4-Local-MLX
-- Edicion de rechazos: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Adaptador langleak-mlfix: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-langleak-mlfix-LoRA
-- Adaptador langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- Adaptador Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Conversión MLX de referencia: https://huggingface.co/netprojects/Qwen4-35B-A3B-FP4-Local-MLX
+- Edición de rechazo: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- LoRA recomendado para coreano: https://huggingface.co/Lemmy45/Qwen4-35B-A3B-langleak-mlfix-LoRA
+- LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
 - Servidor Splash: https://github.com/incoai/splash
+- Modelo borrador DFlash2: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2

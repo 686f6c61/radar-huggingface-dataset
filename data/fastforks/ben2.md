@@ -2,136 +2,107 @@
 
 ## Resumen
 
-BEN2 es una red de eliminación de fondo ("background erase network") desarrollada por Prama LLC (2025) para segmentación dicotómica de imágenes y matting. El repositorio `fastforks/ben2` es una ficha de integración mantenida por el proyecto fastforks que no aloja los pesos: descarga los ficheros originales del autor desde `PramaLLC/BEN2` y los valida contra un SHA-256 registrado en la propia ficha.
+BEN2 es un modelo de red de eliminación de fondo (*background erase network*) desarrollado por Prama LLC (2025) para segmentación dicotómica de imágenes y *matting*. Este repositorio, `fastforks/ben2`, no aloja pesos: actúa como *model card* de integración para la librería `fastforks`, que descarga los pesos originales de Prama y los verifica mediante SHA-256.
 
-El modelo emplea un encoder Swin Transformer v1 Base que procesa la imagen a media resolución y como cuatro parches a resolución completa (cuartos de la imagen); un módulo de atención cruzada multivista al estilo MVANet fusiona las cinco vistas y una cabeza convolucional genera una máscara alfa `[H, W]` en el rango [0, 1] a la resolución de entrada. La tarea objetivo es el matting (recorte de primer plano / eliminación de fondo), con salida de un único canal alfa.
+El modelo emplea un codificador Swin Transformer v1 Base que procesa la imagen a media resolución y como cuatro parches de cuarto de resolución; una atención cruzada multi-vista de estilo MVANet fusiona las vistas y una cabeza convolucional genera una máscara de primer plano (alpha matte) en el rango [0, 1] a la resolución de entrada. Está orientado a eliminar fondos, segmentar objetos salientes y generar máscaras binarias.
 
-Es relevante porque ofrece una alternativa open source (licencia MIT en los pesos) a soluciones propietarias de eliminación de fondo, con soporte de entradas de tamaño arbitrario (múltiplos de 32) y un backend de kernels CUDA propio que acelera la inferencia y reduce el consumo de memoria respecto al código original.
+Su relevancia actual radica en que combina precisión (MAE 0.0403 y max F-beta 0.9000 en DIS5K validation) con un despliegue optimizado en GPU de consumo: 42,1 ms por imagen 1080x1920 con el backend `kernels` en una RTX 5060 Ti de 16 GB, y 1,8 GiB de memoria pico asignada con fp16 a 3000x4000.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Swin Transformer v1 Base (encoder) + atención cruzada multivista (MVANet-style) + cabeza convolucional de upsampling |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de cualquier H x W >= 32, rellenada a múltiplo de 32) |
-| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32; no se documentan cuantizaciones de menor precisión |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
+| Arquitectura | Swin Transformer v1 Base (encoder) + atención cruzada multi-vista MVANet + cabeza convolucional |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); entrada H x W >= 32, múltiplo de 32; probado hasta 3000x4000 |
+| Tipos de cuantización | no disponible; la librería opera en fp16 por defecto (fp32 en CPU o donde fp16 no sea soportado) |
+| Idiomas soportados | no disponible (modelo de imagen) |
 | Licencia | MIT (pesos y código) |
 | Formato de pesos | safetensors |
-| Pipeline | image-segmentation (matting) |
-| Entrada | una imagen RGB (los modelos con trimap admiten además una trimap: fondo / desconocido / primer plano) |
-| Salida | máscara alfa `[H, W]` en [0, 1] a la resolución de entrada (1 = primer plano) |
-| Backends | `portable`, `kernels` (kernels CUDA propios: `cudnn_hacc`, `igev`, `cutlass_conv`) |
+| Tarea | image-segmentation / matting (salida `alpha` [H, W] en [0, 1]) |
+| Backends soportados | `portable`, `kernels` |
+| Modelo base | PramaLLC/BEN2 |
 | Librería | fastforks |
 
 ## Arquitectura y entrenamiento
 
-El encoder es un Swin Transformer v1 Base que ve la imagen en dos escalas simultáneas: una vista a media resolución y cuatro vistas a resolución completa correspondientes a los cuatro cuadrantes de la imagen. Un módulo de atención cruzada multivista (inspirado en MVANet) fusiona la información de las cinco vistas, y una cabeza convolucional realiza el upsampling hasta producir una máscara alfa binaria (matting) por imagen. La entrada puede ser de cualquier tamaño H x W >= 32, rellenada a múltiplo de 32; se ha probado hasta 3000x4000 en fp16 con 1,8 GiB de memoria pico asignada (2,7 GiB reservada) en una RTX 5060 Ti de 16 GB.
+El modelo sigue un esquema de segmentación multi-vista: un codificador Swin Transformer v1 Base procesa la imagen en dos vías (a media resolución y como cuatro parches de cuarto de resolución), y un módulo de atención cruzada multi-vista de estilo MVANet integra las representaciones. Una cabeza convolucional reduce y reconstruye la salida hasta una única máscara de primer plano por imagen, con valores continuos `alpha` en [0, 1] a la resolución original. El modelo acepta entradas de cualquier tamaño H x W >= 32, calculadas en múltiplos de 32.
 
-Según la model card original de BEN2, el entrenamiento se realizó sobre DIS5K (segmentación dicotómica de imágenes) y un conjunto propietario de 22.000 imágenes de segmentación de Prama LLC. La ficha indica que DIS-VD (validación de DIS5K) quedó fuera del entrenamiento, ya que RMBG 2.0 no preservó ese conjunto de validación. No se documentan detalles sobre RLHF, DPO ni número total de tokens de entrenamiento.
-
-La integración de fastforks añade un backend de kernels CUDA propios que, según las mediciones del proyecto, reduce el tiempo de inferencia y la memoria pico frente al código original. La paridad numérica con el código original se verifica en CPU float32 (diferencia máxima <= 3,5e-06) y en GPU float16 (diferencia media <= 2,4e-05, p99 <= 0,00026).
+Según la model card original, BEN2 fue entrenado sobre el dataset DIS5K (segmentación dicotómica de imágenes) y un conjunto propietario de Prama LLC de 22K imágenes. La validación de DIS5K (DIS-VD) presumiblemente quedó fuera del entrenamiento, ya que se indica que RMBG 2.0 no preservó ese conjunto de validación. No se dispone de información sobre número de tokens, composición detallada del dataset ni si se aplicó RLHF/DPO, al no ser un modelo de lenguaje.
 
 ## Capacidades
 
-- Eliminación de fondo y matting de imágenes RGB con salida de máscara alfa a la resolución de entrada.
-- Segmentación dicotómica de imágenes (DIS) y segmentación de objetos salientes.
-- Procesamiento de entradas de tamaño arbitrario (H x W >= 32, rellenadas a múltiplo de 32); probado hasta 3000x4000.
-- Soporte opcional de trimap para modelos guiados por trimap (fondo / desconocido / primer plano).
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels CUDA propios con `cudnn_hacc`, `igev`, `cutlass_conv`).
-- Aceleración opcional mediante `torch.compile` y TensorRT (fp16).
-- No dispone de capacidades de texto, tool calling, agentes, visión general (VQA) ni audio; es un modelo específico de segmentación.
+- Eliminación de fondo (background removal): genera un canal alfa con 1 = primer plano y 0 = fondo.
+- Segmentación dicotómica y de objetos salientes con máscaras continuas.
+- Matting guiado por trimap (background / unknown / foreground) según la especificación de la librería.
+- Entrada RGB de tamaño arbitrario (múltiplo de 32, mínimo 32x32), con salida a la resolución de entrada.
+- Inferencia en fp16 por defecto, con fp32 en CPU y donde fp16 no sea viable.
+- Paralelismo de backends `portable` (PyTorch) y `kernels` (optimizado), con paridad numérica frente al código original: en GPU fp16, error absoluto medio <= 2,4e-05 y p99 <= 0.00026.
+- No dispone de capacidades de texto, tool calling, agentes, idiomas ni visión general; es exclusivamente un modelo de segmentación.
 
 ## Casos de uso
 
-- Eliminación de fondo en fotografía de producto: el modelo genera una máscara alfa a la resolución original de la imagen, lo que permite recortar el producto sin pérdida de resolución y sustituir el fondo por blanco, color corporativo o escena virtual en pipelines de e-commerce.
-- Procesado por lotes de retratos para aplicaciones de videollamada o avatares: con 115 ms por imagen 1080x1920 en el backend `portable` (105 ms en `kernels`) sobre una RTX 5060 Ti, es viable procesar lotes de cientos de imágenes en minutos.
-- Segmentación de objetos salientes en datasets de investigación: la evaluación sobre DIS5K (MAE 0,0403 y max F-beta 0,9000 sobre las 470 imágenes de DIS-VD) lo hace adecuado como línea base en experimentos de segmentación dicotómica.
-- Integración en herramientas de edición de imagen o vídeo: el modelo acepta entradas de tamaño arbitrario (hasta 3000x4000 probado), por lo que puede aplicarse a fotogramas de vídeo o imágenes de alta resolución sin redimensionar.
-- Pipeline de generación de máscaras para entrenamiento de otros modelos: la salida alfa a resolución completa sirve como pseudoetiqueta para modelos de segmentación o de generación condicionada por máscara.
-- Despliegue en producción con TensorRT: el backend TensorRT en fp16 reduce el tiempo de inferencia a 58,2 ms por imagen 1080x1920 (frente a 115 ms en `portable`), adecuado para servicios de recorte en tiempo real.
-- Recorte automático de fondos en catálogos de moda o inmobiliaria: la máscara alfa permite componer el sujeto sobre fondos neutros o escenas generadas sin intervención manual.
+- Eliminación de fondo de fotos de producto en comercio electrónico: a 1080x1920, el backend `kernels` procesa una imagen en 42,1 ms con 654 MiB asignados en una RTX 5060 Ti, lo que permite procesar catálogos grandes por lotes en GPU de consumo.
+- Generación de retratos con fondo transparente para aplicaciones de diseño: la salida alfa a la resolución de entrada (sin reescalado) evita pérdida de bordes en cabello y detalles finos.
+- Segmentación de objetos salientes en imágenes de alta resolución: soporta hasta 3000x4000 con 1,8 GiB pico asignada, útil para fotografía, cartelería o impresión.
+- Pipelines de preprocesado para visión por computador: la máscara `alpha` puede alimentar directamente modelos de clasificación o detección al eliminar fondo irrelevante, ejecutable en modo `portable` (PyTorch) o `kernels` según el hardware disponible.
+- Herramientas de edición y compsición de imagen en escritorio o servidor: la API de la librería (`matting.load("ben2")`) devuelve `alpha` como array float32 en [0, 1], fácil de integrar en flujos OpenCV/PIL.
+- Procesado por lotes con aceleración de inferencia: `torch.compile` (103 ms) y TensorRT fp16 (58,2 ms) ofrecen alternativas al backend `kernels` (42,1 ms) con preparaciones de 70,8 s y 140 s respectivamente, adecuado para despliegues con muchos volúmenes.
 
 ## Benchmarks y rendimiento
 
-### Precisión en DIS5K validation (DIS-VD)
+Precisión en el dataset público DIS5K validation (DIS-VD), imagen a su tamaño original frente a su máscara binaria, con MAE del alpha y max F-beta (beta^2 = 0.3) sobre 256 umbrales:
 
-Evaluación con cada imagen a su tamaño original contra su máscara binaria: MAE del alfa y max F-beta (beta^2 = 0,3) sobre 256 umbrales (protocolo de evaluación de BiRefNet).
-
-| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels | Nota |
-|---|---|---|---|---|---|---|---|
-| `ben2` | DIS-VD, 470 imágenes, MAE / max F-beta | no disponible | no disponible | no disponible | no disponible | 0,0403 / 0,9000 | — |
-| `ben2` | DIS-VD, cada 2ª imagen (235), MAE / max F-beta | 0,0421 / 0,8919 | 0,0421 / 0,8919 | 0,0421 / 0,8919 | 0,0421 / 0,8919 | 0,0421 / 0,8919 | — |
-
-### Velocidad y memoria (matting sintético, 1080x1920, RTX 5060 Ti 16 GB, sm_120)
-
-| Modelo | Tiempo original (ms) | Tiempo portable (ms) | Tiempo kernels (ms) | Aceleración kernels vs original | Aceleración kernels vs portable | Memoria pico original (MiB asignada / reservada) | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|---|---|
-| `ben2` | 201 | 115 | 105 | 1,9x | 1,1x | 2466 / 2772 | 1296 / 1376 | 1046 / 1118 |
-
-### Arranque y primera llamada
-
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|---|
-| `ben2` | 2,29 | 13,95 | 1,12 | 0,93 | 0,92 | 0,43 |
+| `ben2` | DIS-VD, 470 imágenes (MAE / max F-beta) | no disponible | no disponible | no disponible | no disponible | 0.0403 / 0.9000 |
+| `ben2` | DIS-VD, cada 2.ª imagen (MAE / max F-beta) | 0.0421 / 0.8919 | 0.0421 / 0.8919 | 0.0421 / 0.8919 | 0.0421 / 0.8919 | 0.0421 / 0.8919 |
 
-### torch.compile y TensorRT (entrada 1080x1920)
+Rendimiento y memoria en RTX 5060 Ti 16 GB (sm_120), imagen sintética 1080x1920:
 
-| Modelo | Tiempo portable | Tiempo compile | Tiempo TensorRT (fp16) | Tiempo kernels | Preparación compile (primera llamada en frío) | Preparación ONNX + engine | Memoria pico portable (MiB asignada / reservada) | Memoria pico compile (MiB) | Memoria pico kernels (MiB) | Memoria pico TensorRT (MiB) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `ben2` | 115 ms | 103 ms | 58,2 ms | 105 ms | 70,8 s | 140 s | 1296 / 1376 | 813 / 916 | 1046 / 1118 | 1280 / 1326 |
+| Modelo | Original | Portable | Kernels | Aceleración kernels vs original / vs portable | Memoria pico (MiB, asignada / reservada) original / portable / kernels |
+|---|---|---|---|---|---|
+| `ben2` | 201 ms | 105 ms | 42,1 ms | 4,8x / 2,5x | 2466 / 2772 – 923 / 1036 – 654 / 792 |
 
-### Paridad numérica con el código original
+Arranque y primera llamada: carga 2,29 s / 0,30 s / 0,65 s (original / portable / kernels); primera inferencia 0,93 s / 0,45 s / 0,14 s.
 
-| Modo | Diferencia máxima | Diferencia media | p99 |
-|---|---|---|---|
-| CPU, float32 | <= 3,5e-06 | no disponible | no disponible |
-| GPU, float16 (portable y kernels) | no disponible | <= 2,4e-05 | <= 0,00026 |
+Otras aceleraciones a 1080x1920: `torch.compile` 103 ms (70,8 s de preparación, 813 MiB asignados); TensorRT fp16 58,2 ms (140 s de compilación ONNX + engine, 1280 MiB).
 
-Mediciones realizadas en NVIDIA GeForce RTX 5060 Ti, torch 2.14.1+cu130, fastforks a49aaba7, 2026-11-12.
+Tamaños fijos (portable / kernels): 480x640 108,5 ms (1157/1814 MiB) / 70,4 ms (937/1092 MiB); 1080x1920 108,9 ms (1177/1822 MiB) / 70,6 ms (958/1124 MiB). Mediciones con torch 2.14.1+cu130 y fastforks a49aaba7 (2026-11-12).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16 (1080x1920): 1296 MiB asignados / 1376 MiB reservados en el backend `portable`; 1046 / 1118 MiB en el backend `kernels`; 1280 / 1326 MiB con TensorRT.
-- Entrada grande probada: 3000x4000 en fp16 con 1,8 GiB de memoria pico asignada (2,7 GiB reservada) en una RTX 5060 Ti de 16 GB.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA; los benchmarks se tomaron en una RTX 5060 Ti 16 GB (sm_120). Para el backend `kernels` se requiere un kernel precompilado para la arquitectura de la GPU, descargado desde `fastforks/kernels` en el primer uso.
-- Cabe en GPUs de consumo: sí, con 2-3 GiB de VRAM para entradas de 1080x1920 en fp16, y hasta 1,8 GiB asignados para entradas de 3000x4000.
-- Opciones de despliegue: librería `fastforks` (`pip install fastforks`) con backends `portable` y `kernels`; exportación a ONNX y TensorRT; `torch.compile`; código original en PyTorch.
-- Latencia y throughput: 201 ms (original), 115 ms (`portable`), 105 ms (`kernels`) y 58,2 ms (TensorRT fp16) por imagen 1080x1920 en RTX 5060 Ti. La primera llamada en frío tarda 0,43 s con `kernels` y 0,92 s con `portable`. La preparación de TensorRT requiere 140 s (ONNX + engine build) y `torch.compile` 70,8 s en la primera llamada en frío.
+- VRAM estimada: 654 MiB asignados (792 MiB reservados) a 1080x1920 con `kernels`; 923 MiB (1036 reservados) con `portable`; hasta 1,8 GiB pico asignada a 3000x4000 en fp16.
+- GPU recomendada: NVIDIA GeForce RTX 5060 Ti 16 GB como referencia de las mediciones; cabe holgadamente en cualquier GPU de consumo con >= 4 GB (p. ej. RTX 3060, RTX 4060, RTX 4090) por el consumo inferior a 1 GiB a 1080x1920.
+- Cabe en GPU de consumo: sí, según los datos de memoria precedentes.
+- Despliegue: librería `fastforks` (`pip install fastforks`), backends `portable` (PyTorch) y `kernels`, además de `torch.compile` y TensorRT (fp16) mediante exportación ONNX más engine. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 42,1 ms por imagen 1080x1920 con `kernels`; 105 ms con `portable`; 58,2 ms con TensorRT fp16; 70,4-70,6 ms en 480x640 y 1080x1920 en modo `kernels` con tamaños fijos. El throughput exacto por lotes no está disponible.
+- Preparación adicional: 70,8 s para la primera llamada con `torch.compile` y 140 s para compilar ONNX + engine de TensorRT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento (DIS-VD, MAE / max F-beta) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BEN2 (Prama LLC, vía fastforks) | Swin v1 Base (número no disponible) | H x W >= 32, múltiplo de 32; probado hasta 3000x4000 | 0,0403 / 0,9000 (470 imágenes, kernels); 0,0421 / 0,8919 (235 imágenes) | MIT (pesos y código) | Hugging Face (`PramaLLC/BEN2`) y GitHub (`PramaLLC/BEN2`); integración en `fastforks` |
-| RMBG 2.0 (BRIA) | no disponible | no disponible | no disponible | no disponible (modelo propietario de BRIA) | no disponible en la información proporcionada |
-| BiRefNet | no disponible | no disponible | no disponible (su protocolo de evaluación es el usado aquí: max F-beta con beta^2 = 0,3 sobre 256 umbrales) | no disponible | no disponible en la información proporcionada |
-
-Nota: los datos de los modelos comparables no están incluidos en la información proporcionada; la tabla refleja únicamente lo que consta en la ficha de `fastforks/ben2`.
+No se dispone en la información proporcionada de datos de modelos alternativos de segmentación dicotómica/matting (parámetros, contexto, benchmarks o licencias) para comparar. Los únicos datos comparativos disponibles son frente al código original de BEN2 (mismo checkpoint), tabla incluida en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Es un modelo específico de matting/segmentación dicotómica; no realiza descripción de imágenes, VQA, generación de texto ni otras tareas de visión.
-- La ficha indica que el paquete original es de uso de investigación ("research-use package"); conviene revisar las cadenas de licencia originales antes de usos distintos. La licencia de los pesos es MIT y la ficha marca el uso comercial como permitido, pero la evidencia de licencia debe verificarse en el repositorio original.
-- El repositorio `fastforks/ben2` no aloja los pesos: la descarga depende de los enlaces a `PramaLLC/BEN2` y de la validación SHA-256; si el autor cambia o retira los ficheros, la integración puede fallar.
-- El backend `kernels` requiere un kernel precompilado para la arquitectura de la GPU; si no existe para la GPU objetivo, no podrá usarse.
-- El rendimiento reportado se midió en una única GPU (RTX 5060 Ti 16 GB, sm_120) con versiones concretas de torch y fastforks; los tiempos pueden variar en otro hardware.
-- La evaluación de DIS-VD con las 470 imágenes solo está disponible para el backend `kernels`; el resto de variantes solo reporta resultados sobre el subconjunto de 235 imágenes.
-- La salida es una máscara alfa binaria/dicotómica; en escenarios con transparencias reales (pelo, cristal, movimiento) la calidad puede degradarse respecto a modelos de matting con trimap.
-- No se documentan sesgos, idiomas (no aplica) ni riesgos de alucinación en el sentido de modelos de lenguaje; el riesgo principal es la calidad del recorte en imágenes con fondos complejos o sujetos poco contrastados.
-- La model card original no detalla la composición completa del conjunto propietario de 22.000 imágenes de Prama LLC, por lo que la cobertura de dominios (personas, productos, escenas) no está documentada.
+- Sesgos conocidos: no disponibles en la información proporcionada; el modelo se entrenó con DIS5K y datos propietarios de Prama LLC, cuya composición no se detalla.
+- Riesgo de alucinación: no aplica como tal al ser un modelo de segmentación, pero sí existe riesgo de máscaras incorrectas en escenas ambiguas o con objetos poco definidos; no hay tasas de error por dominio publicadas.
+- Solo devuelve un canal `alpha`; no detecta categorías, objetos individuales separados ni relaciones entre ellos.
+- Marco jurídico: el código es MIT y los pesos originales declaran licencia MIT, con uso comercial permitido según la evidencia recogida en la model card; no obstante, la model card advierte de que el paquete original es de "research-use" y de que conviene revisar los textos de licencia antes de otros usos.
+- Este repositorio no contiene pesos: requiere descargar los archivos de PramaLLC/BEN2 y verificar su SHA-256; sin ese paso no es funcional.
+- Tamaño mínimo de entrada 32x32 y obligación de redondear a múltiplos de 32, lo que exige relleno/recorte.
+- Los benchmarks se han medido en una única RTX 5060 Ti; el rendimiento en sm_120 frente a arquitecturas anteriores no está cuantificado en la información disponible.
+- Datos ausentes que conviene confirmar con el autor: número de parámetros, cuantizaciones adicionales, composición del dataset propietario y evaluación en datasets distintos de DIS-VD.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/fastforks/ben2
-- Pesos originales (PramaLLC/BEN2): https://huggingface.co/PramaLLC/BEN2
-- Fichero de pesos: https://huggingface.co/PramaLLC/BEN2/resolve/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f/model.safetensors
-- Código original de BEN2: https://github.com/PramaLLC/BEN2 (commit `2c99a5da477b`)
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/ben2
+- Pesos originales: https://huggingface.co/PramaLLC/BEN2
+- Pesos (archivo safetensors): https://huggingface.co/PramaLLC/BEN2/resolve/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f/model.safetensors
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Model card en TOML: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matting/models/ben2/card.toml
+- Kernels: https://huggingface.co/fastforks/kernel-libs
+- Código original de BEN2: https://github.com/PramaLLC/BEN2 (commit `2c99a5da477b5523585bfa5c893888a6e818a8f6`)
 - Licencia original: https://github.com/PramaLLC/BEN2/blob/2c99a5da477b5523585bfa5c893888a6e818a8f6/LICENSE
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels CUDA de fastforks: https://huggingface.co/fastforks/kernels
-- Ficha de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matting/models/ben2/card.toml
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- README original (evidencia de licencia): https://huggingface.co/PramaLLC/BEN2/blob/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f/README.md
+- Metodología de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md

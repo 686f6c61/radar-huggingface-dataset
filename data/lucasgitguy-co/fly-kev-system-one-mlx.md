@@ -2,80 +2,87 @@
 
 ## Resumen
 
-Fly-Kev-System-One-MLX es la conversión al formato MLX del modelo Fly-Kev-System-One, desarrollado por el usuario Lucasgitguy-co. No se trata de un modelo de lenguaje generativo al uso, sino de un "decision-model" con arquitectura personalizada inspirada en un conectoma (según las etiquetas del autor, "connectome" y "kev"). El repositorio contiene contenedores sin pérdida de los tensores entrenados, preservando nombres, formas y dtypes originales, con verificación SHA-256 de cada tensor registrada en `parameters.json`.
+Fly-Kev-System-One-MLX es la version en formato MLX de Fly-Kev-System-One, un modelo de clasificacion de texto con arquitectura personalizada orientada a la toma de decisiones y basada en un concepto de "connectome" (inspirado en el conectoma de la mosca Drosophila y su sistema Kev). Lo desarrolla el autor Lucasgitguy-co y se publica en Hugging Face bajo licencia MIT.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: el modelo no es ejecutable con las herramientas estándar del ecosistema. La model card indica que, al ser la arquitectura personalizada, llama.cpp, Ollama y mlx-lm no pueden cargarlo directamente; es necesario emplear el script `tensor_export.py` incluido y el código del proyecto alojado en GitHub. El repositorio ocupa 0,0 GB y contiene 2 archivos con 18 tensores en total.
+No es un transformer estandar: la model card indica explicitamente que la arquitectura es personalizada y que herramientas habituales como llama.cpp, Ollama o mlx-lm no pueden ejecutarlo directamente. Los ficheros del repositorio son contenedores sin perdida de los tensores entrenados, con nombres, formas y tipos originales, y con el SHA-256 de cada tensor registrado en `parameters.json`.
 
-El modelo acumula 12 descargas y 0 likes en el momento de la consulta, con licencia MIT. No se dispone de información sobre número de parámetros, longitud de contexto, idiomas soportados ni resultados de benchmarks en la información proporcionada, más allá de la verificación de equivalencia con el checkpoint original.
+Su relevancia es limitada pero concreta: sirve como copia reproducible y verificada del checkpoint original en formato MLX, con 18 tensores distribuidos en 2 ficheros, para su uso en el ecosistema Apple Silicon mediante el codigo del proyecto. El repositorio indica que todos los tensores son identicos valor a valor al checkpoint original en el commit `b768701`, por lo que los resultados de evaluacion del modelo original aplican sin cambios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Personalizada (descrita como "decision-model" / "connectome"; no es un transformer estándar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene tensores en dtypes originales sin pérdida) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Personalizada (decision-model / connectome), no compatible con llama.cpp, Ollama ni mlx-lm |
+| Parametros totales | No disponible (18 tensores en 2 ficheros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (contenedor sin perdida de tensores originales; no se documentan cuantizaciones) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | Contenedores MLX propios (18 tensores en 2 archivos), cargables vía `tensor_export.py`; también existe variante GGUF y original |
+| Formato de pesos | MLX (contenedor de tensores con nombres, formas y tipos originales; SHA-256 por tensor en `parameters.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es personalizada y no corresponde a un transformer convencional; el autor la etiqueta como "decision-model" y "connectome", lo que sugiere una red inspirada en conectividad biológica, aunque no se detalla su topología en la información disponible. El repositorio MLX es una conversión sin pérdida del checkpoint original Fly-Kev-System-One: se preservan nombres, formas y dtypes de los tensores, y cada tensor incluye su SHA-256 en `parameters.json`, verificado tras la escritura.
+La arquitectura es propia del proyecto Fly-Kev-System-One y se etiqueta como "decision-model" y "connectome". El repositorio MLX no redefine la red: almacena los tensores del checkpoint original con sus nombres, formas y dtypes sin cambios, verificados mediante SHA-256 tras la escritura. La carga se realiza con `tensor_export.py`, expuesto en el propio repositorio, que ofrece `load_weights` (arrays MLX) y `torch_state` (state dict de PyTorch para la red original).
 
-La verificación realizada el 2026-12-08 confirma que los 18 tensores de este repositorio son idénticos, valor a valor, al checkpoint original en el commit `b768701`. Por tanto, los resultados publicados en la model card del modelo original aplican sin cambios a esta copia MLX. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card remite a `training/` para detalles de entrenamiento y fine-tuning, y a `calibration/README.md` para la calibración aplicable.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO. Remite al directorio `training/` del repositorio de codigo para la explicacion del entrenamiento y del proceso de fine-tuning, y a `calibration/README.md` para la calibracion aplicable a este repositorio. El modelo es un fine-tune declarado de `Lucasgitguy-co/Fly-Kev-System-One` (tag `base_model:finetune`).
 
 ## Capacidades
 
-- Modelo de decisión con arquitectura personalizada orientada a tareas de decisión (según la etiqueta "decision-model" del autor); no se documentan capacidades de generación de texto libre.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Carga programática mediante `load_weights` (arrays MLX) y `torch_state` (state dict de PyTorch para la red original), lo que permite integrarlo en pipelines propios.
+- Clasificacion de texto (`pipeline_tag: text-classification`) en ingles.
+- Modelo de decision: la etiqueta `decision-model` sugiere salidas orientadas a decisiones o clases discretas, aunque no se documenta el esquema exacto de etiquetas.
+- Uso mediante codigo Python propio: carga con `tensor_export.load_weights` o `tensor_export.torch_state`.
+- Integracion con MLX en Apple Silicon (arrays MLX) y con PyTorch mediante el state dict de la red original.
+- No se documentan capacidades de generacion de texto, razonamiento multi-paso, tool calling, agentes, vision, audio ni modo de razonamiento (thinking).
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas no convencionales: el modelo sirve como referencia para estudiar redes de decisión inspiradas en conectomas, cargando los tensores con `tensor_export.py` y el código del proyecto.
-- Reproducción de experimentos: al ser contenedores sin pérdida con SHA-256 por tensor, permite verificar la integridad de los pesos antes de cualquier experimento, algo útil en entornos de investigación reproducibles.
-- Fine-tuning sobre la red original: la model card remite a `training/` para adaptar el modelo; adecuado para quien quiera partir de un checkpoint verificado y modificarlo con el código del repositorio.
-- Integración en pipelines de PyTorch: mediante `torch_state` se obtiene un state dict compatible con la red original, lo que facilita incorporar el modelo a código de entrenamiento o evaluación existente en PyTorch.
-- Evaluación comparativa de formatos: la existencia de variantes original, GGUF y MLX permite comparar el comportamiento de carga y exportación entre ecosistemas, siempre con el código del proyecto.
-- Docencia y divulgación: como ejemplo práctico de empaquetado de pesos con verificación criptográfica y de conversión entre formatos para arquitecturas no estándar.
+- Clasificacion de texto en ingles dentro de un pipeline Python en Apple Silicon: cargar los arrays MLX con `load_weights` y alimentar la red original del proyecto para obtener etiquetas de decision sobre entradas de texto.
+- Reproduccion de resultados del checkpoint original: al ser tensores identicos valor a valor al checkpoint de Fly-Kev-System-One en el commit `b768701`, permite verificar localmente que la evaluacion del modelo original se sostiene en el entorno MLX.
+- Investigacion sobre arquitecturas tipo connectome: el modelo sirve como caso practico pequeno (18 tensores) para estudiar modelos de decision no basados en transformer y comparar su comportamiento con clasificadores convencionales.
+- Integracion en flujos PyTorch existentes: `torch_state` devuelve un state dict compatible con la red original, util para incorporar el modelo en un entorno de entrenamiento o evaluacion ya montado en PyTorch.
+- Verificacion de integridad de artefactos de modelos: el repositorio incluye scripts (`verify_container.py`, `verify_pair.py`) y hashes por tensor, aplicables como referencia para auditar contenedores de pesos en publicaciones de modelos.
+- Base para fine-tuning: la model card remite a `training/` y a `lvw-calibrate` para adaptar el modelo y recalibrarlo en tareas de clasificacion propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única comprobación documentada es de integridad: los 18 tensores del repositorio MLX son idénticos, valor a valor, al checkpoint original en el commit `b768701`, por lo que los resultados de la model card del modelo original aplicarían sin cambios, pero dichos resultados no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card indica unicamente que la comprobacion de identidad de tensores se realizo el 2026-12-08: los 18 tensores del repositorio (2 ficheros) son identicos, valor a valor, al checkpoint original en `Lucasgitguy-co/Fly-Kev-System-One` en el commit `b768701`, por lo que los resultados publicados en la model card del modelo original aplican sin cambios a esta copia MLX. Los valores concretos de esos resultados no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se indica el número de parámetros ni el tamaño de los tensores).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el formato MLX está orientado al ecosistema Apple Silicon, pero no se detalla el hardware probado.
-- Opciones de despliegue: no es compatible con llama.cpp, Ollama ni mlx-lm de forma directa; requiere `tensor_export.py` y el código del proyecto (github.com/Gitguy268/fly-system-one).
+- VRAM estimada: no disponible. El tamano del repositorio es de 0,0 GB y no se publica el numero de parametros ni los dtypes de los 18 tensores, por lo que no puede estimarse con rigor.
+- GPU recomendadas: no disponibles; el formato MLX esta orientado a Apple Silicon (chips de la serie M).
+- GPU de consumo: no confirmado. Por el numero de tensores y el tamano del repositorio, el modelo es presumiblemente muy pequeno y deberia caber en memoria unificada de equipos Apple Silicon y en GPUs de consumo, pero no hay datos publicados que lo confirmen.
+- Despliegue: no es ejecutable con llama.cpp, Ollama ni mlx-lm, segun la propia model card. La unica via documentada es el codigo del proyecto (`tensor_export.py` y la red original) o el state dict de PyTorch con `torch_state`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (decision-model con arquitectura de conectoma personalizada), ni se dispone de datos de parámetros, contexto o rendimiento para establecer una comparación rigurosa.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (decision-model con arquitectura connectome personalizada). Las unicas variantes documentadas son las del propio autor:
+
+| Modelo | Formato | Repositorio | Licencia |
+|---|---|---|---|
+| Fly-Kev-System-One | Original | Lucasgitguy-co/Fly-Kev-System-One | MIT |
+| Fly-Kev-System-One-GGUF | GGUF | Lucasgitguy-co/Fly-Kev-System-One-GGUF | MIT |
+| Fly-Kev-System-One-MLX | MLX | Lucasgitguy-co/Fly-Kev-System-One-MLX | MIT |
 
 ## Limitaciones y advertencias
 
-- No ejecutable con herramientas estándar: llama.cpp, Ollama y mlx-lm no pueden cargar el modelo directamente; se necesita el código del proyecto y `tensor_export.py`.
-- Ausencia de datos clave: no se dispone de número de parámetros, contexto, idiomas ni benchmarks, lo que impide evaluar su idoneidad para producción.
-- Madurez y adopción muy bajas: 12 descargas, 0 likes y repositorio de 0,0 GB, lo que sugiere un proyecto incipiente o experimental.
-- Trazabilidad limitada: la documentación remite a repositorios externos de GitHub para código, entrenamiento y calibración, sin que se detalle su contenido en la información disponible.
-- Licencia MIT: permite uso comercial y modificación, pero al no conocerse el origen de los datos de entrenamiento no puede descartarse riesgo relacionado con los mismos.
-- Riesgo de alucinación y sesgos: no evaluables al no documentarse capacidades generativas ni datos de entrenamiento.
-- Fechas del repositorio (creación y actualización en diciembre de 2026) y bajo volumen de descargas aconsejan tratar el modelo como experimental y verificar su comportamiento antes de cualquier uso real.
+- Arquitectura propietaria del proyecto: llama.cpp, Ollama y mlx-lm no pueden ejecutarlo directamente; sin el codigo del repositorio y `tensor_export.py`, los pesos no son utilizables.
+- Solo ingles: la model card declara `language: en`; no hay soporte multilingue documentado.
+- No es un modelo generativo: es un clasificador de texto; no debe esperarse generacion, razonamiento multi-paso ni tool calling.
+- Sin datos de benchmarks numericos, parametros, contexto ni cuantizaciones en la informacion disponible: la evaluacion tecnica detallada queda pendiente de la model card del modelo original y del repositorio de codigo.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero al ser un clasificador con esquema de salida no documentado, el riesgo de etiquetas incorrectas en dominios fuera de su distribucion de entrenamiento no puede acotarse con los datos disponibles.
+- Traccion muy baja: 34 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de uso en produccion ni de validacion independiente.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion; incluir el aviso de copyright y la licencia. La ausencia de documentacion sobre datos de entrenamiento impide evaluar posibles sesgos de los mismos.
+- El tamano de repositorio reportado (0,0 GB) y la ausencia de detalles de la red original limitan cualquier estimacion de coste o rendimiento en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (MLX): https://huggingface.co/Lucasgitguy-co/Fly-Kev-System-One-MLX
+- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Fly-Kev-System-One-MLX
 - Modelo original: https://huggingface.co/Lucasgitguy-co/Fly-Kev-System-One
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/Fly-Kev-System-One-GGUF
-- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/fly-system-one
-- Script de verificación de contenedores: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
-- Herramientas de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/fly-system-one
+- Scripts de verificacion (verify_container.py / verify_pair.py): https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate

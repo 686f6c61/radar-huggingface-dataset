@@ -2,99 +2,98 @@
 
 ## Resumen
 
-pocketvec es un repositorio de modelos de embeddings pequenos y orientados a dispositivos moviles, publicado por el usuario esskayesss. Agrupa cinco modelos de extraccion de caracteristicas (feature-extraction) para imagenes, texto y audio: dos variantes de TinyCLIP (40M y 8M) para imagen y texto en ingles, CLAP2-xxs para audio y texto en ingles, y dos modelos de la familia potion (multilingual-128M y base-2M) para texto, el primero con soporte para 101 idiomas.
+PocketVec es un repositorio de modelos de embedding pequenos y cuantizados pensados para ejecutarse en telefonos moviles (Android) mediante LiteRT (`.tflite`) o como tablas de embeddings sin runtime. Lo publica el usuario `esskayesss` en Hugging Face y no entrena modelos propios: es un reempaquetado con conversion y cuantizacion de modelos de terceros (TinyCLIP, CLAP2 y los modelos Potion de Model2Vec) para cubrir imagenes, texto y audio en un unico paquete de 0,6 GB.
 
-El valor practico del repositorio es la conversion a formatos ejecutables en telefono: TinyCLIP y CLAP2 estan convertidos a LiteRT (`.tflite`) con pesos de 8 bits y entradas de tamano fijo, mientras que los modelos potion son tablas de embeddings que no requieren runtime especifico. El tamano total del repositorio es de aproximadamente 0,3 GB.
+Incluye cinco modelos de embedding: `tinyclip-40m` (87 MB) y `tinyclip-8m` (25 MB) para imagen y texto en ingles; `clap2-xxs` (30 MB) para audio y texto en ingles; `potion-multilingual` (130 MB) para texto en 101 idiomas; y `potion-2m` (8 MB) para texto en ingles. Ademas incluye dos modelos de reconocimiento del habla en la carpeta `speech`: `peel-listen-1` (ingles, Apache 2.0) y `tinyasr` (18 idiomas con deteccion de idioma, GPL 3.0 o posterior).
 
-Es relevante porque demuestra un patron de despliegue en el dispositivo (on-device) con modelos de 8 a 130 MB, util para busqueda semantica local, clasificacion y recuperacion multimodal sin depender de servicios en la nube. No es un modelo entrenado por el autor: es un reempaquetado de trabajo ajeno, y el propio autor atribuye la autoria a los modelos originales.
+La relevancia actual reside en que permite construir pipelines de busqueda multimodal y embeddings en dispositivos con recursos muy limitados, sin GPU y con modelos de decenas de megabytes, a costa de fijar tamanos de entrada y perder algo de fidelidad respecto a los originales en punto flotante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP (ViT + encoder de texto) en TinyCLIP; CLAP2 (audio + texto) en clap2-xxs; tablas de embeddings estaticos en los modelos potion |
-| Parametros totales | no disponible (variantes de 8M, 40M, 128M segun nombre y tabla de tamanos) |
-| Parametros activos | no aplica (no son modelos MoE) |
-| Longitud de contexto | no aplica; TinyCLIP texto admite 77 tokens; CLAP2 texto admite 256 tokens; CLAP2 audio admite hasta 10 segundos por fragmento |
-| Tipos de cuantizacion | pesos de 8 bits en los `.tflite` de TinyCLIP y CLAP2; tabla int8 con escala en potion-multilingual; float en potion-2m |
-| Idiomas soportados | ingles en TinyCLIP, CLAP2 y potion-2m; 101 idiomas en potion-multilingual |
-| Licencia | mit-and-apache-2.0 (etiqueta `license: other` en la model card) |
-| Formato de pesos | LiteRT (`.tflite`) para TinyCLIP y CLAP2; safetensors para potion-multilingual y potion-2m |
+| Arquitectura | TinyCLIP: ViT para imagen + transformer de texto (conversion a LiteRT). CLAP2: encoder de audio y texto (conversion a LiteRT). Potion: tablas de embeddings estaticos (Model2Vec) sin runtime neuronal. |
+| Parametros totales | No disponible de forma agregada; por componente: TinyCLIP ViT-40M + Text-19M, ViT-8M + Text-3M, CLAP2-xxs, potion-multilingual-128M, potion-base-2M |
+| Parametros activos | No aplica (no son modelos MoE) |
+| Longitud de contexto | No disponible; TinyCLIP texto: 77 tokens fijos; CLAP2 texto: 256 tokens fijos; CLAP2 audio: hasta 10 segundos por fragmento |
+| Tipos de cuantizacion | Pesos en 8 bits en los ficheros `.tflite` (TinyCLIP, CLAP2); tabla int8 con escala por fila en `potion-multilingual`; float en `potion-2m` |
+| Idiomas soportados | Ingles (TinyCLIP, CLAP2, potion-2m, peel-listen-1); 101 idiomas en potion-multilingual; 18 idiomas en tinyasr con deteccion de idioma |
+| Licencia | `mit-apache-2.0-and-gpl-3.0-per-folder` (cada carpeta conserva la licencia de su original; ver LICENSE.md) |
+| Formato de pesos | `.tflite` (LiteRT) y safetensors; tablas de embeddings para los modelos Potion |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo; realiza conversiones y reempaquetados. TinyCLIP es una variante de CLIP con encoder de vision ViT y encoder de texto, destilado sobre el modelo original de CLIP; las variantes incluidas son ViT-40M/Text-19M (LAION400M) y ViT-8M/Text-3M (YFCC15M). CLAP2-xxs es un modelo de audio y texto de LAION (audioxl-s1B). Los modelos potion son representaciones estaticas de tipo model2vec: tablas de embeddings que se promedian y normalizan sin pasar por un transformer en inferencia.
+El paquete no introduce arquitecturas nuevas ni reentrena ningun modelo. TinyCLIP y CLAP2 se convirtieron a LiteRT, se dividieron en dos mitades (imagen/texto o audio/texto), se les fijaron tamanos de entrada y se almacenaron sus pesos en 8 bits. La tabla de `potion-multilingual` se cuantizo a int8 con una escala por fila. Los modelos Potion son tablas de embeddings estaticos derivadas de Model2Vec, que no requieren ejecutar una red neuronal en inferencia: basta con buscar filas, multiplicar por la escala, promediar y normalizar.
 
-Los cambios aplicados sobre los modelos originales son: conversion a LiteRT, division en dos mitades (imagen/texto o audio/texto), entradas de tamano fijo y almacenamiento de pesos en 8 bits. La tabla multilingue de potion se guardo tambien en 8 bits. El autor indica explicitamente que nada se reentreno y que los sesgos y limitaciones de los modelos originales siguen aplicando.
-
-La fidelidad de la cuantizacion se documenta con similitud coseno media frente al modelo float original en muestras pequenas: 0,993/0,996 en tinyclip-40m (imagen/texto), 0,999/1,000 en tinyclip-8m (imagen/texto) y 1,000/1,000 en clap2-xxs (audio/texto).
+La fidelidad de las conversiones se mide por similitud coseno media frente al modelo original en punto flotante sobre muestras pequenas: `tinyclip-40m` imagen 0,993 y texto 0,996; `tinyclip-8m` imagen 0,999 y texto 1,000; `clap2-xxs` audio 1,000 y texto 1,000. No se documenta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, ya que todas proceden de los modelos originales de terceros (wkcn, LAION y Minishlab).
 
 ## Capacidades
 
-- Extraccion de embeddings de imagen y texto en ingles con TinyCLIP (512 dimensiones, salida normalizada).
-- Extraccion de embeddings de audio y texto en ingles con CLAP2 (224 dimensiones, salida normalizada), con audio de hasta 10 segundos por fragmento y promedio de embeddings para audios mas largos.
-- Extraccion de embeddings de texto multilingue (101 idiomas) con potion-multilingual (256 dimensiones) y en ingles con potion-2m.
-- Ejecucion en el dispositivo en Android mediante LiteRT (`.tflite`), sin servidor.
-- Modelos potion sin runtime: basta con indexar filas, multiplicar por la escala, promediar y normalizar.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: son modelos de embeddings, no generativos.
-- No se documenta soporte de vision generativa ni de audio generativo; solo representaciones.
-- Los embeddings de modelos distintos no son comparables entre si, segun advierte la propia model card.
+- Generacion de embeddings de imagen y texto en ingles con TinyCLIP (512 dimensiones, salida normalizada), orientados a busqueda y recuperacion multimodal.
+- Generacion de embeddings de audio y texto en ingles con CLAP2 (224 dimensiones, salida normalizada), con audio de hasta 10 segundos por fragmento; para audios mas largos se promedian los embeddings de los fragmentos.
+- Generacion de embeddings de texto multilingue (101 idiomas) con `potion-multilingual` y en ingles con `potion-2m`, ambos con salida normalizada.
+- Ejecucion en dispositivo movil mediante LiteRT (`.tflite`) sin dependencias de GPU.
+- Uso sin runtime neuronal para los modelos Potion: solo aritmetica sobre tablas de tokens.
+- Reconocimiento del habla en ingles (`peel-listen-1`, Apache 2.0) y en 18 idiomas con deteccion de idioma (`tinyasr`, GPL 3.0 o posterior).
+- Preprocesado deterministico documentado (normalizacion de imagen con media 0,48145466/0,4578275/0,40821073 y desviacion 0,26862954/0,26130258/0,27577711; descripcion de piezas log-mel de 16x16 para CLAP2).
+- No dispone de tool calling, modo de razonamiento ni generacion de texto libre: es exclusivamente un paquete de extraccion de caracteristicas.
 
 ## Casos de uso
 
-- Busqueda semantica de imagenes en galerias locales de Android: se calcula el embedding de cada foto con `tinyclip-8m` (25 MB) y se compara con el embedding de la consulta de texto; cabe en movil y funciona sin conexion.
-- Clasificacion y etiquetado de fotos en el dispositivo: usando `tinyclip-40m` (87 MB) como encoder visual y comparando contra una lista de etiquetas de texto precalculadas, se obtiene etiquetado zero-shot sin subir imagenes a la nube.
-- Deteccion de eventos sonoros en aplicaciones moviles: `clap2-xxs` (30 MB) permite comparar fragmentos de 10 segundos contra frases como "A dog is barking." y activar alertas locales, promediando embeddings para audios mas largos.
-- Busqueda semantica multilingue en aplicaciones de notas o documentos: `potion-multilingual` (130 MB, 101 idiomas) indexa texto en varios idiomas con embeddings de 256 dimensiones y recuperacion por similitud coseno.
-- Clasificacion rapida de texto en ingles con muy bajo coste: `potion-2m` (8 MB, sin runtime) permite filtrar, agrupar o enrutar textos con una simple media de filas y normalizacion.
-- Recuperacion multimodal en movil: combinar `tinyclip` (imagen/texto) y `clap2` (audio/texto) para construir un indice unificado de fotos, notas de voz y texto, siempre comparando cada modalidad con su propio modelo.
-- Filtrado previo en pipelines de moderacion o recomendacion: usar los embeddings en el dispositivo para descartar candidatos y enviar solo los relevantes al backend.
+- Busqueda visual en galeria del telefono: con `tinyclip-8m` (25 MB) o `tinyclip-40m` (87 MB) se indexan las fotos locales como vectores de 512 dimensiones y se consulta con texto en ingles ("dog on a beach"), todo en el dispositivo sin enviar imagenes a la nube.
+- Etiquetado y clasificacion de imagenes offline: se comparan los embeddings de imagen de TinyCLIP frente a los embeddings de texto de un conjunto fijo de etiquetas y se elige la de mayor similitud coseno, util en apps de accesibilidad o notas fotograficas.
+- Busqueda por sonido en bibliotecas de audio: `clap2-xxs` (30 MB) indexa fragmentos de hasta 10 segundos y permite consultas textuales como "A dog is barking."; para audios mayores se trocean y se promedian los embeddings.
+- Deduplicacion de contenido multimedia en aplicaciones moviles: se calculan embeddings de imagen, texto o audio y se agrupan registros por umbral de similitud coseno, reduciendo almacenamiento en apps de notas o mensajeria.
+- Clasificacion de texto multilingue ligera: `potion-multilingual` (130 MB) permite enrutar o etiquetar texto en 101 idiomas en servidor sin GPU, usando inferencia puramente aritmetica sobre la tabla int8.
+- Deteccion de idioma y transcripcion en movil: `tinyasr` (GPL 3.0 o posterior) cubre 18 idiomas con deteccion automatica de idioma, adecuado para dictado y notas de voz locales; `peel-listen-1` sirve para transcripcion en ingles bajo licencia Apache 2.0.
+- Filtrado de moda o recomendacion de contenido: embeddings conjuntos imagen-texto de TinyCLIP permiten recuperar productos visualmente similares a partir de descripciones en ingles en catologos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es la similitud coseno entre los archivos de 8 bits y los modelos float originales:
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo publicado es la similitud coseno media entre cada fichero cuantizado a 8 bits y su modelo original en punto flotante, medida sobre muestras pequenas:
 
-| Archivo | Similitud coseno (imagen/texto o audio/texto) |
-|---|---|
-| `tinyclip-40m` | 0,993 / 0,996 |
-| `tinyclip-8m` | 0,999 / 1,000 |
-| `clap2-xxs` | 1,000 / 1,000 |
+| Fichero | Modo | Similitud con el original |
+|---|---|---|
+| `tinyclip-40m` | imagen / texto | 0,993 / 0,996 |
+| `tinyclip-8m` | imagen / texto | 0,999 / 1,000 |
+| `clap2-xxs` | audio / texto | 1,000 / 1,000 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 8 MB (`potion-2m`) y 130 MB (`potion-multilingual`) de pesos; `tinyclip-8m` 25 MB, `clap2-xxs` 30 MB, `tinyclip-40m` 87 MB. El pico de memoria en inferencia es del orden de pocas veces el tamano de pesos.
-- GPU recomendadas: no aplica para el caso objetivo (telefonos Android con LiteRT); en escritorio puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, con holgura; cualquier GPU moderna o incluso CPU es suficiente por el tamano de los modelos.
-- Opciones de despliegue: LiteRT (`.tflite`) en Android para TinyCLIP y CLAP2; carga directa de safetensors para los modelos potion (sin runtime de inferencia, solo operaciones de indexado y normalizacion).
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM no necesaria: los ficheros estan disenados para ejecucion en CPU en dispositivos Android mediante LiteRT; en escritorio solo requieren RAM suficiente para cargar el fichero, desde 8 MB (`potion-2m`) hasta 130 MB (`potion-multilingual`).
+- GPU recomendadas: no disponibles ni exigidas; el paquete no documenta soporte de aceleracion por GPU dedicada, solo LiteRT en dispositivo.
+- Cabe en cualquier telefono moderno: dimensiones de 8, 25, 30, 87 y 130 MB por modelo, dentro de los limites de memoria de aplicaciones Android habituales.
+- Opciones de despliegue: LiteRT (`.tflite`) para TinyCLIP y CLAP2; lectura directa de tablas safetensors para los modelos Potion sin runtime neuronal. No se documenta integracion con vLLM, TGI, Ollama o llama.cpp por ser modelos de embedding.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| pocketvec (repositorio) | variantes de 8M a 128M | 77 tokens (TinyCLIP), 256 tokens (CLAP2 texto), 10 s (CLAP2 audio) | mit-and-apache-2.0 | Hugging Face (`esskayesss/pocketvec`) |
-| TinyCLIP original (wkcn) | 8M y 40M | 77 tokens | no disponible en esta ficha | Hugging Face |
-| CLAP2-xxs original (laion) | no disponible | 256 tokens, 10 s audio | no disponible en esta ficha | Hugging Face |
-| potion-multilingual-128M (minishlab) | 128M | texto, 101 idiomas | no disponible en esta ficha | Hugging Face |
-
-La ventaja de pocketvec frente a los originales es el formato listo para movil (`.tflite` de 8 bits con entradas fijas) y el empaquetado conjunto; la desventaja es que no aporta mejoras de calidad ni benchmarks propios.
+| Modelo | Tipo | Tamano | Idiomas | Contexto / entrada | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| PocketVec `tinyclip-40m` | Embedding imagen-texto (LiteRT, 8 bits) | 87 MB | Ingles | Entrada fija 224x224 y 77 tokens de texto | Segun original por carpeta (LICENSE.md) | Reempaquetado de TinyCLIP ViT-40M/Text-19M LAION400M |
+| PocketVec `tinyclip-8m` | Embedding imagen-texto (LiteRT, 8 bits) | 25 MB | Ingles | Entrada fija 224x224 y 77 tokens de texto | Segun original por carpeta | Reempaquetado de TinyCLIP ViT-8M/Text-3M YFCC15M |
+| PocketVec `clap2-xxs` | Embedding audio-texto (LiteRT, 8 bits) | 30 MB | Ingles | Fragmentos de 10 s y 256 tokens de texto | Segun original por carpeta | Reempaquetado de laion/clap2-xxs-audioxl-s1B |
+| PocketVec `potion-multilingual` | Embedding de texto (tabla int8) | 130 MB | 101 idiomas | no disponible | Segun original por carpeta | Reempaquetado de potion-multilingual-128M; sin runtime |
+| Modelos originales (TinyCLIP, CLAP2, Potion) en Hugging Face | Embeddings en punto flotante | Mayor que las versiones cuantizadas | Mismos idiomas | Igual que sus conversiones | Licencias MIT/Apache 2.0/GPL 3.0 segun proyecto | Alternativa de mayor fidelidad, sin conversion LiteRT |
 
 ## Limitaciones y advertencias
 
-- Es un reempaquetado: los sesgos, limitaciones y errores de los modelos originales se heredan sin cambios.
-- Los embeddings de modelos distintos no son comparables; mezclar salidas de TinyCLIP, CLAP2 y potion invalida la similitud coseno.
-- TinyCLIP y CLAP2 solo trabajan con texto en ingles; potion-multilingual cubre 101 idiomas, pero potion-2m solo ingles.
-- La entrada de texto de TinyCLIP esta limitada a 77 tokens y la de CLAP2 a 256; el audio de CLAP2 se procesa en fragmentos de 10 segundos.
-- La cuantizacion a 8 bits introduce pequenas perdidas de fidelidad (similitud coseno de 0,993 en tinyclip-40m imagen), relevante en tareas de recuperacion fina.
-- La licencia se declara como `other` con nombre `mit-and-apache-2.0`; conviene revisar `LICENSE.md` antes de uso comercial, ya que las condiciones de los modelos originales pueden variar.
-- No hay benchmarks publicados ni datos de latencia; la evaluacion en produccion debe hacerse con datos propios.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- Los embeddings de modelos distintos no son comparables entre si; no se pueden mezclar vectores de TinyCLIP, CLAP2 y Potion en un mismo espacio.
+- Las entradas estan fijadas por la conversion: imagenes a 224x224 con normalizacion concreta y texto TinyCLIP truncado a 77 tokens, con tokens y relleno gestionados manualmente; CLAP2 limita cada fragmento a 10 segundos.
+- CLAP2 y TinyCLIP solo entienden texto en ingles; para otros idiomas se debe usar `potion-multilingual`, que a su vez solo cubre texto.
+- La cuantizacion a 8 bits introduce perdida de fidelidad, especialmente en `tinyclip-40m` (similitud 0,993 en imagen); los limites y sesgos de los modelos originales siguen aplicando.
+- Las licencias son mixtas por carpeta: `tinyasr` se distribuye bajo GPL 3.0 o posterior, lo que restringe la integracion en productos propietarios cerrados; conviene revisar LICENSE.md antes de uso comercial.
+- No se documentan sesgos, riesgos de alucinacion, cobertura idiomatica de los modelos de reconocimiento del habla ni resultados de evaluacion estandar.
+- El repositorio es un reempaquetado de trabajos ajenos sin reentrenamiento ni garantias de mantenimiento por parte de los autores originales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/esskayesss/pocketvec
-- TinyCLIP-ViT-40M-32-Text-19M-LAION400M: https://huggingface.co/wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M
-- TinyCLIP-ViT-8M-16-Text-3M-YFCC15M: https://huggingface.co/wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M
-- CLAP2-xxs-audioxl-s1B: https://huggingface.co/laion/clap2-xxs-audioxl-s1B
-- potion-multilingual-128M: https://huggingface.co/minishlab/potion-multilingual-128M
-- potion-base-2M: https://huggingface.co/minishlab/potion-base-2M
+- Hugging Face del repositorio: https://huggingface.co/esskayesss/pocketvec
+- TinyCLIP ViT-40M-32-Text-19M LAION400M (original): https://huggingface.co/wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M
+- TinyCLIP ViT-8M-16-Text-3M YFCC15M (original): https://huggingface.co/wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M
+- clap2-xxs-audioxl-s1B (original): https://huggingface.co/laion/clap2-xxs-audioxl-s1B
+- potion-multilingual-128M (original): https://huggingface.co/minishlab/potion-multilingual-128M
+- potion-base-2M (original): https://huggingface.co/minishlab/potion-base-2M
+- README de peel-listen-1: https://huggingface.co/esskayesss/pocketvec/blob/main/speech/peel-listen-1
+- README de tinyasr: https://huggingface.co/esskayesss/pocketvec/blob/main/speech/tinyasr
+- Licencias por carpeta (LICENSE.md): https://huggingface.co/esskayesss/pocketvec/blob/main/LICENSE.md

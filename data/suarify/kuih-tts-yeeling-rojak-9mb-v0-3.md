@@ -2,84 +2,89 @@
 
 ## Resumen
 
-kuih-tts-yeeling-rojak-9mb-v0.3 es un modelo de síntesis de voz (text-to-speech) desarrollado por Suarify que genera audio a 24 kHz en un único hilo de CPU, con un tamaño de apenas 9,27 MB en formato ONNX cuantizado a int8. Deriva de la voz "Crystal" de la versión v0.2 y está entrenado sobre grabaciones reales de esa voz, incorporando controles de tono (pitch y range) directamente dentro del grafo ONNX.
+kuih-tts-yeeling-rojak-9mb-v0.3 es un modelo de sintesis de voz (TTS) desarrollado por Suarify, publicado en Hugging Face bajo licencia Apache-2.0. Se trata de la version 0.3 de la voz de referencia "Yeeling", disenada para generar habla en un registro "rojak", es decir, mezclando ingles (EN), malayo/bahasa Melayu (BM) y chino mandarin (ZH) dentro de una misma frase. La entrega principal es un grafo ONNX cuantizado en int8 de 9,27 MB, con controles de tono embebidos en el propio grafo.
 
-El modelo está orientado a la síntesis de habla en contextos multilingües de código mezclado (rojak) que combinan inglés, malayo (BM) y chino (ZH), lo que lo hace relevante para aplicaciones de atención al cliente y asistentes conversacionales en Malasia y el sudeste asiático. Su reducido tamaño y su rendimiento de aproximadamente 18-27x tiempo real en una sola CPU lo convierten en una opción viable para despliegue en edge y entornos con recursos limitados.
+La relevancia de este modelo reside en su eficiencia y su enfoque en codigo mezclado: con apenas 9,27 MB en int8 y una velocidad de sintesis de aproximadamente 18-27x tiempo real en un solo hilo de CPU, puede embeberse en aplicaciones locales, moviles o entornos sin GPU. La v0.3 mantiene el modelo de voz de la v0.2 (entrenado sobre grabaciones reales de la voz de referencia) y anade dos controles de prosodia: `pitch` (semitones, con valor por defecto +1) y `range` (recorrido de la curva melodica, con valor por defecto 1).
 
-La versión v0.3 mantiene la misma voz que v0.2 (el pitch 0 y range 1 producen una salida idéntica) pero añade controles de entonación: un pitch por defecto de +1 semitono, un rango de movimiento de pitch y un control de velocidad, todos ellos expuestos como entradas del grafo ONNX.
+No se dispone de informacion sobre el numero de parametros del modelo, la longitud de contexto ni la composicion exacta del dataset de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo TTS neuronal sobre vocabulario Kokoro v1.1, exportado a ONNX con controles de tono en el grafo |
-| Parametros totales | No disponible (tamaño del artefacto ONNX int8: 9,27 MB) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | Inglés, malayo (BM), chino (ZH); código mezclado (rojak) EN/BM/ZH |
+| Arquitectura | Red neuronal de sintesis de voz exportada a ONNX (arquitectura interna no detallada; el grafo se describe como "sound stage" entrenado con grabaciones reales de la voz de referencia) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (entrada `input_ids` int64 [1,T], donde T es la longitud de la secuencia de fonemas/ids) |
+| Tipos de cuantizacion | int8 (ONNX, 9,27 MB) |
+| Idiomas soportados | Ingles (EN), malayo/bahasa Melayu (BM) y chino mandarin (ZH), con soporte de codigo mezclado ("rojak") en una misma frase |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema de síntesis de voz neuronal que consume identificadores derivados del vocabulario de Kokoro v1.1 tras pasar por una "capa local", y produce audio mono a 24 kHz. La salida pasa por una "sound stage" entrenada con grabaciones reales de la voz Crystal. Las entradas del grafo ONNX son `input_ids` (int64, forma [1,T]), `speed` (float32, [1]), `pitch` (float32, [1]) y `range` (float32, [1]).
+El modelo se distribuye como un grafo ONNX cuantizado en int8 de 9,27 MB. La model card indica que la "sound stage" se entrena sobre grabaciones reales de la voz de referencia (Yeeling), y que la v0.3 reutiliza el mismo modelo de voz que la v0.2 anadiendo dos controles dentro del grafo ONNX: `pitch` (float32 [1], en semitonos, con valor por defecto +1) y `range` (float32 [1], recorrido de la curva melodica; 1 es normal, 0.5 mas plano/calmado y 1.5 mas vivaz). El pitch se aplica antes de la etapa de sonido, de modo que la voz se renderiza directamente a la nueva altura y no mediante un efecto de pitch-shift; los sonidos no sonoros no se ven afectados. Con `pitch 0` y `range 1` el resultado es identico a la v0.2.
 
-Una innovación destacable es que el pitch se aplica antes de la sound stage, de modo que la voz se renderiza directamente al nuevo pitch en lugar de aplicar un efecto de desplazamiento tonal posterior; los sonidos no sonoros no se ven afectados. La v0.3 añade además el control `range` (1 = normal, 0,5 = más plano y calmado, 1,5 = más vivo) y mantiene el pitch por defecto en +1 semitono. No se han publicado detallados sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+Las entradas del grafo son `input_ids` (int64 [1,T], ids del vocabulario v1.1 tras una capa local), `speed` (float32 [1]; 1 es normal, >1 mas rapido), `pitch` (float32 [1]; semitonos arriba/abajo, por defecto +1) y `range` (float32 [1]). La salida es audio mono a 24 kHz. No se especifica en la informacion disponible la arquitectura interna concreta (transformer, difusion, flow matching, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en audio mono a 24 kHz.
-- Manejo de código mezclado (rojak) inglés, malayo y chino, con frases que alternan idiomas dentro de una misma oración.
-- Control de velocidad (speed) y de entonación (pitch y range) mediante entradas del grafo ONNX.
-- Aplicación del pitch antes de la sound stage, sin efecto de pitch-shift sobre sonidos no sonoros.
-- Reproducción de 10 frases de ejemplo incluidas en la carpeta `samples/`.
-- Inferencia eficiente en CPU (aproximadamente 18-27x tiempo real en un único hilo).
-- No se ha documentado soporte de tool calling, capacidades de agentes, visión ni audio de entrada.
+- Sintesis de voz (text-to-speech) en ingles, malayo/bahasa Melayu y chino mandarin, incluyendo mezcla de los tres idiomas ("rojak") dentro de una misma frase.
+- Control de velocidad mediante la entrada `speed` (1 = normal, >1 = mas rapido).
+- Control de tono mediante la entrada `pitch` en semitonos, con valor por defecto +1; los sonidos no sonoros no se modifican.
+- Control de la curva melodica mediante la entrada `range` (1 = normal, 0.5 = mas plano/calmado, 1.5 = mas vivaz).
+- Renderizado del pitch antes de la etapa de sonido, sin efecto de pitch-shift.
+- Ejecucion en ONNX Runtime sobre CPU, con salida de audio mono a 24 kHz.
+- Procesamiento de texto de entrada con herramientas de segmentacion y fonemizacion (la model card menciona `misaki==0.9.4`, segmentacion mandarin y herramientas de fonemas mandarin).
+- No se mencionan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Atención al cliente en Malasia: el modelo puede generar respuestas habladas en conversaciones que mezclan inglés, malayo y chino, algo habitual en el servicio al cliente del sudeste asiático, usando el control de speed para ajustar la cadencia.
-- Asistentes de voz embebidos en dispositivos: con 9,27 MB en ONNX int8 y 18-27x tiempo real en una sola CPU, puede desplegarse en routers, altavoces inteligentes o terminales de punto de venta sin GPU.
-- Sistemas de megafonía y anuncios en comercios: síntesis de mensajes multilingües con pitch y range ajustables para adaptar la entonación al contexto (calma frente a energía).
-- Audiolibros y locución automatizada: generación de narraciones con control fino de pitch y velocidad a partir de texto plano, usando el pipeline de `synth.py`.
-- Prototipado de agentes conversacionales: integración como módulo TTS en pipelines de voz (ASR + LLM + TTS) donde el tamaño reducido permite iterar rápidamente en local.
-- Generación de muestras de audio para pruebas de calidad: la carpeta `samples/` permite validar la voz Crystal en 10 frases de referencia antes de integrar el modelo en producción.
-- Localización de contenido educativo: lectura en voz alta de material didáctico en entornos donde los estudiantes alternan inglés, malayo y chino.
+- Sintesis de voz local en aplicaciones de escritorio o movil: el grafo ONNX int8 de 9,27 MB puede embeberse y ejecutarse en CPU sin GPU, con una velocidad reportada de 18-27x tiempo real en un solo hilo, adecuado para asistentes offline.
+- Atencion al cliente multilingue en Malasia o Singapur: el modelo esta disenado para frases mezcladas EN/BM/ZH, lo que permite generar respuestas habladas que alternan idiomas como lo hace un hablante real (por ejemplo, "...check一下, kalau boleh, I call you back later lah").
+- Locuciones para IVR y avisos telefonicos en entornos con recursos limitados: la salida a 24 kHz mono y la baja huella de memoria facilitan el despliegue en servidores modestos o dispositivos embebidos.
+- Accesibilidad (lectura de texto en voz alta): el control de `speed` permite adaptar la velocidad de lectura y el control de `pitch`/`range` ajustar la prosodia para distintos usuarios o preferencias.
+- Generacion de contenido y doblaje de prototipos: el control de `range` (0.5 mas calmo, 1.5 mas vivaz) y `pitch` (hasta aproximadamente +/-4 semitonos para mantener el timbre de la voz de referencia) permiten variar la interpretacion de un mismo guion sin reentrenar.
+- Pruebas de integracion y CI: al ser un grafo ONNX autocontenido con dependencias ligeras (`onnxruntime`, `soundfile`, `numpy`), puede ejecutarse en pipelines automatizados para validar textos y prosodia antes de generar audios finales.
+- Investigacion en TTS de bajo coste y code-switching: el modelo sirve como referencia para estudiar sintesis de voz multilingue en modelos de menos de 10 MB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica de rendimiento documentada es el throughput aproximado de 18-27x tiempo real en un único hilo de CPU.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato de rendimiento proporcionado es que el modelo genera audio a aproximadamente 18-27 veces tiempo real en un solo hilo de CPU, con salida a 24 kHz mono y pesos int8 de 9,27 MB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (el modelo se ejecuta en CPU con ONNX Runtime; el artefacto ocupa 9,27 MB).
-- GPU recomendadas: no disponible; el modelo está diseñado para ejecución en CPU.
-- Cabe en cualquier consumer GPU y en CPU convencional: 9,27 MB int8 cabe en prácticamente cualquier dispositivo con memoria suficiente para ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (`pip install onnxruntime soundfile numpy misaki==0.9.4 jieba pypinyin`) y el script `synth.py` incluido en el repositorio GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS ONNX).
-- Latencia y throughput: aproximadamente 18-27x tiempo real en un único hilo de CPU. La latencia exacta por frase no se ha documentado.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un ONNX int8 de 9,27 MB, la huella de memoria es muy reducida y no requiere GPU.
+- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion en CPU mediante ONNX Runtime.
+- Cabe en GPU consumer: si, en cualquier GPU consumer, aunque no es necesario; funciona tambien en CPU.
+- Opciones de despliegue: ONNX Runtime (dependencias indicadas en la model card: `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4` y herramientas de segmentacion/fonemas mandarin). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS ONNX.
+- Latencia y throughput estimados: aproximadamente 18-27x tiempo real en un solo hilo de CPU (dato proporcionado por el autor).
+- Salida de audio: 24 kHz mono.
 
 ## Comparativa con modelos similares
 
-No se proporciona información sobre modelos comparables en la documentación disponible. Este modelo se distingue por su tamaño extremadamente reducido (9,27 MB int8) y su especialización en código mezclado EN/BM/ZH con la voz Crystal, pero no hay datos de benchmarks ni de otros TTS de dimensiones o idiomas similares en la información suministrada.
+No se dispone de datos de benchmarks ni de especificaciones comparables en la informacion proporcionada para realizar una comparativa rigurosa con otros modelos TTS. Se indica "no disponible".
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kuih-tts-yeeling-rojak-9mb-v0.3 | No disponible (9,27 MB int8) | No disponible | Apache-2.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| kuih-tts-yeeling-rojak-9mb-v0.3 | no disponible | no disponible | EN, BM, ZH (code-switching) | Apache-2.0 | ONNX int8 (9,27 MB) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado; al estar entrenado con grabaciones de una única voz (Crystal), el modelo no cubre diversidad de voces ni de acentos fuera de los idiomas soportados.
-- Riesgo de alucinación: no se ha documentado, pero como cualquier TTS puede producir artefactos o pronunciaciones incorrectas en texto fuera de distribución.
-- Limitación de idioma: solo se documenta soporte para inglés, malayo y chino en contexto rojak; no se garantiza calidad en otros idiomas.
-- El pitch debe mantenerse dentro de aproximadamente ±4 semitonos para conservar la voz Crystal-like; fuera de ese rango la calidad se degrada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y no comercial, pero existen licencias upstream declaradas (CC BY-SA 4.0 para léxicos de Wiktionary y Hokkien, CC BY 4.0 para fuentes de cantonés) cuyos términos completos están en `LICENSE` y `NOTICE` del repositorio GitHub de suarify/kuih-tts. Es necesario revisar esas restricciones antes de uso comercial.
-- Dependencias específicas: requiere `misaki==0.9.4`, `jieba` y `pypinyin` para el procesamiento de texto; versiones distintas pueden romper el pipeline.
-- Repo con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de uso en producción.
+- La model card advierte que el pitch debe mantenerse dentro de aproximadamente +/-4 semitonos para conservar el timbre de la voz de referencia; fuera de ese rango la voz puede degradarse.
+- El valor por defecto de `pitch` es +1 semitono, lo que implica que con los ajustes por defecto la voz no es identica a la v0.2; para reproducir la v0.2 hay que usar `pitch 0` y `range 1`.
+- La model card no detalla sesgos conocidos, tasas de alucinacion ni limitaciones de contexto; no hay informacion disponible al respecto.
+- La licencia es Apache-2.0 para pesos y codigo de ejecucion, pero la model card indica que pueden aplicarse licencias upstream adicionales (por ejemplo, CC BY-SA 4.0 para lexicos de Wiktionary o hokkien, o CC BY 4.0 para fuentes cantonenses); los terminos completos y creditos estan en el repositorio GitHub `suarify/kuih-tts` (ficheros `LICENSE` y `NOTICE`).
+- El modelo se ofrece "AS IS", sin garantia de ningun tipo, expresa o implicita, y Suarify no asume responsabilidad por ningun uso del mismo.
+- No se especifica la arquitectura interna, el numero de parametros ni el dataset de entrenamiento, lo que limita la evaluacion tecnica detallada.
+- El repo aparece con 0 descargas y 1 like en el momento de la consulta, y el tamano del repo se informa como 0.0 GB, lo que puede reflejar datos de metadatos incompletos.
+- El pipeline de Hugging Face aparece como "no disponible" y los idiomas como "no disponibles" en los metadatos, aunque la model card si describe EN/BM/ZH.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kuih-tts-yeeling-rojak-9mb-v0.3
 - Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yeeling-rojak-9mb-v0.3/resolve/main/samples/L1.wav (y el resto de archivos L1, M2, N1-N5, X2, X6, Z1 en la carpeta `samples/`)
+- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yeeling-rojak-9mb-v0.3/resolve/main/samples/L1.wav (y el resto de muestras L1, M2, N1-N5, X2, X6, Z1 en la carpeta `samples/` del repositorio)

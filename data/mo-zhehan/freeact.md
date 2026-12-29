@@ -2,109 +2,92 @@
 
 ## Resumen
 
-FreeAct es un conjunto de checkpoints de investigación para adaptación de políticas robóticas sin demostraciones del dominio objetivo, desarrollado por Zhe-Han Mo, Jia-Ning Li, Jiaxi Song, Meng-Hao Guo y Shi-Min Hu (publicado en NeurIPS 2026). El método parte de una política visión-lenguaje-acción (VLA) preentrenada y la adapta a un entorno nuevo generando vídeos sintéticos de las tareas objetivo, etiquetándolos con un modelo de acción latente (LAM) físicamente fundamentado y entrenando la política sobre esos tokens latentes junto con supervisión de acciones del dominio fuente.
+FreeAct es un conjunto de checkpoints para adaptacion de politicas de robot sin demostraciones del dominio objetivo, desarrollado por Zhe-Han Mo y colaboradores (publicado en NeurIPS 2026). El metodo entrena un modelo de accion latente (LAM) basado en un VQ-VAE sobre caracteristicas congeladas de DINOv3 ViT-B/16 que etiqueta pseudo-acciones videos generados de las tareas objetivo, y adapta con esas etiquetas una politica vision-language-action (VLA) construida sobre Qwen3-VL-4B-Instruct mediante adaptadores LoRA de rango 64 y 64 tokens de accion latente anadidos.
 
-La política se construye sobre Qwen3-VL-4B-Instruct mediante adaptadores LoRA de rango 64 y 64 tokens de acción latente añadidos al vocabulario. A partir de una imagen de vista del agente y una instrucción en lenguaje natural, el modelo predice 4 tokens de acción latente y un cabezal continuo (`action_decoder.pt`) decodifica sus estados ocultos en un chunk de acciones de efector final de 7 dimensiones. El repositorio (18,5 GB) incluye el LAM de etapa 1, la VLA preentrenada de etapa 2, la política adaptada de etapa 3, variantes auto-evolucionadas y baselines con tokenizadores UniVLA y LAPA.
+El problema que resuelve es la necesidad de demostraciones expertas en el entorno destino para adaptar una politica robotica: FreeAct sustituye esas demostraciones por videos generados con Wan 2.6, supervisados con el LAM y combinados con supervision de acciones del dominio fuente (DROID, LIBERO). El repositorio agrupa tres etapas de entrenamiento (LAM, VLA preentrenada y politica adaptada), variantes auto-evolucionadas y baselines con tokenizadores UniVLA y LAPA.
 
-Su relevancia radica en que elimina la necesidad de demostraciones expertas en el dominio destino, un cuello de botella habitual en robótica: la política fuente sin adaptación alcanza solo un 1,6 % de éxito en las tareas A–E, mientras que la política adaptada llega al 56,8 % y las variantes auto-evolucionadas al 73,6 % (y hasta el 92–94 % en entornos con cambio de cámara o de objeto).
+Es relevante ahora porque ofrece un pipeline completo y reproducible de adaptacion libre de demostraciones para manipulacion de mesa (brazo Franka en LIBERO), con pesos publicados bajo Apache-2.0 salvo el checkpoint del LAM, condicionado por la licencia de DINOv3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en Qwen3-VL-4B-Instruct con adaptadores LoRA (rango 64) y 64 tokens de acción latente añadidos; LAM auxiliar VQ-VAE sobre features de DINOv3 ViT-B/16 |
-| Parametros totales | No disponible (modelo base Qwen3-VL-4B-Instruct de 4B; el repositorio ocupa 18,5 GB e incluye varios checkpoints) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | VLA sobre Qwen3-VL-4B-Instruct con adaptadores LoRA (rango 64) y 64 tokens de accion latente; LAM auxiliar: VQ-VAE sobre caracteristicas DINOv3 ViT-B/16 |
+| Parametros totales | No disponible (el repo ocupa 18.5 GB e incluye multiples checkpoints; la base es Qwen3-VL-4B-Instruct de 4B) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 (excepción: `lam/lam.ckpt` contiene pesos DINOv3 ViT-B/16 sujetos a la DINOv3 License) |
-| Formato de pesos | safetensors (librería PEFT); incluye `action_decoder.pt` y `action_stats.json` en PyTorch |
+| Tipos de cuantizacion | No disponible (checkpoints en safetensors/PyTorch; no se documentan variantes GGUF) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0, excepto `lam/lam.ckpt`, sujeto a la licencia de DINOv3 de Meta |
+| Formato de pesos | Safetensors y checkpoints PyTorch (`action_decoder.pt`, `lam.ckpt`), cargables con PEFT; estadisticas en `action_stats.json` |
 
 ## Arquitectura y entrenamiento
 
-El sistema tiene dos componentes. El modelo de acción latente (LAM) es un VQ-VAE entrenado sobre features congeladas de DINOv3 ViT-B/16 que codifica dos fotogramas separados 1 segundo en 4 tokens procedentes de un codebook de 64 entradas; durante el entrenamiento se fundamenta en el movimiento del efector final en el marco de la cámara. La política es Qwen3-VL-4B-Instruct con adaptadores LoRA de rango 64 y 64 tokens de acción latente añadidos: recibe una imagen de vista del agente y una instrucción, predice 4 tokens de acción latente, y un cabezal continuo (`action_decoder.pt`, acompañado de `action_stats.json`) decodifica los estados ocultos de esos tokens en un chunk de acciones 7D de efector final.
+La politica parte de Qwen3-VL-4B-Instruct y anade adaptadores LoRA de rango 64 junto con 64 tokens de accion latente nuevos en el vocabulario. Dada una imagen de vista de agente y una instruccion en lenguaje natural, el modelo predice 4 tokens de accion latente; una cabeza continua (`action_decoder.pt`, normalizada con `action_stats.json`) decodifica los estados ocultos de esos tokens en un chunk de acciones 7D de efector final. El LAM es un VQ-VAE entrenado sobre caracteristicas congeladas de DINOv3 ViT-B/16 que codifica dos fotogramas separados 1 s en 4 tokens de un codebook de 64 entradas, con anclaje en el movimiento del efector final en el marco de camara durante el entrenamiento.
 
-El entrenamiento se organiza en tres etapas: (1) entrenamiento del LAM; (2) preentrenamiento de la VLA sobre datos fuente; (3) adaptación al dominio destino usando vídeos generados con Wan 2.6 etiquetados por el LAM, junto con supervisión de acciones del dominio fuente. Los datos empleados incluyen demostraciones de DROID y LIBERO, vídeos generados con Wan 2.6 y rollouts seleccionados por un MLLM (véanse los datasets `Mo-ZheHan/FreeAct-Data` y `Mo-ZheHan/droid`). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se usaron RLHF o DPO.
+Los datos de entrenamiento incluyen DROID, demostraciones de LIBERO (regeneradas por OpenVLA), videos generados con Wan 2.6 y rollouts seleccionados por un MLLM; los conjuntos se publican en `Mo-ZheHan/FreeAct-Data` y `Mo-ZheHan/droid`. El pipeline tiene tres etapas (LAM, preentrenamiento VLA y adaptacion) y se complementa con variantes auto-evolucionadas (`self_evolve`, `self_evolve_camera`, `self_evolve_bottle`) y baselines que sustituyen el tokenizador por UniVLA o LAPA. No se documenta en la informacion disponible el uso de RLHF o DPO, ni el numero de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de acciones robóticas: predice chunks de acciones 7D de efector final a partir de imagen e instrucción.
-- Comprensión visión-lenguaje heredada de Qwen3-VL-4B-Instruct (el modelo base es un VLM).
-- Representación de acciones latentes discretas mediante 4 tokens de un codebook de 64 entradas.
-- Adaptación a nuevos entornos sin demostraciones expertas del dominio destino, mediante vídeos generados y pseudoetiquetado con el LAM.
-- Auto-evolución: variantes `self_evolve*` que mejoran la política a partir de rollouts seleccionados por un MLLM.
-- Seguimiento de instrucciones en inglés (único idioma declarado).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento explícito en la información disponible.
+- Prediccion de acciones roboticas continuas 7D de efector final en chunks a partir de imagen e instruccion.
+- Comprension visio-linguistica heredada de Qwen3-VL-4B-Instruct (interpretacion de imagen de vista de agente e instrucciones en ingles).
+- Tokenizacion de acciones latentes mediante VQ-VAE con codebook de 64 entradas y 4 tokens por paso de 1 s.
+- Adaptacion sin demostraciones del dominio destino mediante pseudo-etiquetado de videos generados.
+- Aprendizaje auto-evolucionado a partir de rollouts seleccionados por un MLLM.
+- Soporte de tool calling, agentes multi-paso, vision general o audio: no documentado para estos checkpoints en la informacion disponible.
+- Capacidades multilingues: solo se declara ingles.
 
 ## Casos de uso
 
-- Investigación en adaptación de políticas robóticas: reproducir el pipeline de tres etapas (LAM, preentrenamiento VLA, adaptación) sobre LIBERO u otros entornos simulados para estudiar transferencia sin demostraciones.
-- Evaluación comparativa de tokenizadores de acción latente: los checkpoints `baselines/univla` y `baselines/lapa` permiten comparar directamente el LAM propuesto (56,8 % en tareas A–E) frente a UniVLA (4,0 %) y LAPA (12,0 %) bajo el mismo protocolo de 50 rollouts por tarea.
-- Manipulación de mesa con brazo Franka en simulación: la política adaptada `stage3` ejecuta tareas A–E con un 56,8 % de éxito y tareas con cambio de cámara o de objeto (botella de ketchup) con un 74 % y un 60 % respectivamente.
-- Mejora iterativa mediante auto-evolución: usar `self_evolve` (73,6 % en A–E) y sus variantes específicas de entorno (`self_evolve_camera` con 92 %, `self_evolve_bottle` con 94 %) como punto de partida para estudiar ciclos de mejora con rollouts filtrados por MLLM.
-- Generación de datos sintéticos para robótica: emplear el LAM para etiquetar vídeos generados por modelos de vídeo (Wan 2.6) y construir datasets de acciones latentes para nuevas tareas.
-- Estudio de fundamentación física de representaciones latentes: analizar cómo el alineamiento con el movimiento del efector final en el marco de la cámara afecta a la transferencia entre dominios.
-- Línea base para métodos de adaptación sin demostraciones: comparar nuevos enfoques contra los porcentajes publicados (1,6 % sin adaptación, 56,8 % con adaptación, 73,6 % con auto-evolución) en el mismo entorno simulado.
+- Adaptacion de politica a una nueva mesa o entorno de laboratorio: generar videos de la tarea con Wan 2.6, pseudo-etiquetarlos con el LAM y afinar la politica con supervisión del dominio fuente, evitando teleoperar demostraciones.
+- Investigacion en manipulacion de mesa con LIBERO: usar `stage3/` o `self_evolve/` como linea base reproducible en tareas tabletop con brazo Franka.
+- Comparativa de tokenizadores de accion latente: los checkpoints `baselines/univla/` y `baselines/lapa/` permiten medir el efecto del tokenizador frente al LAM propuesto en igualdad de condiciones.
+- Estudio de auto-evolucion de politicas: emplear `self_evolve_camera/` y `self_evolve_bottle/` para analizar como los rollouts seleccionados por MLLM modifican el comportamiento en variantes de tarea.
+- Generacion de datos sinteticos de accion: usar el LAM para etiquetar videos nuevos y construir datasets de acciones latentes para otros entrenamientos.
+- Prototipado en simulacion con PyTorch o Jittor: cargar `stage3/*` con el codigo del repositorio para evaluar el pipeline completo antes de plantear validacion en hardware real.
+- Analisis de chunking de acciones: el decodificador continuo con `action_stats.json` permite estudiar la granularidad de chunks de acciones 7D en tareas de recogida y colocacion.
 
 ## Benchmarks y rendimiento
 
-Tasa de éxito (%) sobre 50 rollouts simulados por tarea, según la model card:
-
-| Checkpoint | Tareas | Éxito (%) |
-|---|---|---:|
-| Política fuente sin adaptación | A–E | 1,6 |
-| `stage3` (política adaptada) | A–E / B (cambio de cámara) / C (botella de ketchup) | 56,8 / 74 / 60 |
-| `self_evolve` | A–E | 73,6 |
-| `self_evolve_camera` | B (cambio de cámara) | 92 |
-| `self_evolve_bottle` | C (botella de ketchup) | 94 |
-| `baselines/univla` (tokenizador UniVLA) | A–E | 4,0 |
-| `baselines/lapa` (tokenizador LAPA) | A–E | 12,0 |
-
-No se han publicado en la información disponible resultados de benchmarks estándar de lenguaje o visión (MMLU, HumanEval, GSM8K, etc.) para estos checkpoints.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia, el modelo base Qwen3-VL-4B-Instruct tiene 4B parámetros; el repositorio completo ocupa 18,5 GB porque incluye múltiples checkpoints (LAM, etapa 2, etapa 3, variantes auto-evolucionadas y baselines), no porque un único checkpoint tenga ese tamaño.
-- GPU recomendadas: no disponible. No se especifican GPU concretas (A100, H100, RTX 4090, etc.) en la model card.
-- Viabilidad en GPU de consumo: no confirmada; no hay datos publicados sobre cuantizaciones ni requisitos mínimos.
-- Opciones de despliegue: implementaciones propias en PyTorch (`github.com/Mo-ZheHan/FreeAct`) y Jittor (`github.com/Mo-ZheHan/FreeAct-Jittor`), con descarga vía `hf download` y evaluación mediante `scripts/eval.sh`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible en la informacion proporcionada. Como referencia, la base Qwen3-VL-4B-Instruct en BF16 requiere del orden de 8-10 GB solo para pesos, mas adaptadores LoRA, tokens adicionales y cabeza de accion; el repo completo ocupa 18.5 GB en disco.
+- GPU recomendadas: no disponibles de forma explicita; por tamano de la base, una GPU con 16-24 GB (RTX 4090, A6000, A100) es el escenario razonable, sin dato confirmado por el autor.
+- Cabe en GPU de consumo: no confirmado; previsiblemente si en GPUs de 24 GB en BF16 o menos con cuantizacion, pero no se documentan cuantizaciones.
+- Opciones de despliegue: implementaciones PyTorch y Jittor del repositorio (`Mo-ZheHan/FreeAct` y `Mo-ZheHan/FreeAct-Jittor`), carga via PEFT y descarga con `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base / tokenizador | Tareas evaluadas | Éxito (%) | Licencia |
-|---|---|---|---:|---|
-| FreeAct `stage3` | Qwen3-VL-4B-Instruct + LAM propio | A–E | 56,8 | Apache-2.0 (DINOv3 aparte) |
-| FreeAct `self_evolve` | Qwen3-VL-4B-Instruct + LAM propio | A–E | 73,6 | Apache-2.0 (DINOv3 aparte) |
-| FreeAct `baselines/univla` | Qwen3-VL-4B-Instruct + tokenizador UniVLA | A–E | 4,0 | Apache-2.0 (DINOv3 aparte) |
-| FreeAct `baselines/lapa` | Qwen3-VL-4B-Instruct + tokenizador LAPA | A–E | 12,0 | Apache-2.0 (DINOv3 aparte) |
-| Política fuente sin adaptación | Qwen3-VL-4B-Instruct | A–E | 1,6 | Apache-2.0 |
-
-La comparación se limita a los baselines incluidos en el propio repositorio (UniVLA y LAPA como tokenizadores de acción latente). No se dispone de datos comparativos frente a otras políticas VLA (por ejemplo, OpenVLA) en la información proporcionada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FreeAct | Base 4B + LoRA | No disponible | VLA con acciones latentes LAM y videos generados | Apache-2.0 (LAM bajo licencia DINOv3) | Hugging Face, codigo PyTorch y Jittor |
+| UniVLA (baseline incluido) | No disponible | No disponible | VLA con tokenizador de acciones UniVLA | No disponible | Baseline en este repo y repo OpenDriveLab/UniVLA |
+| LAPA (baseline incluido) | No disponible | No disponible | Pretrenamiento de acciones latentes LAPA | No disponible | Baseline en este repo y repo LatentActionPretraining/LAPA |
+| OpenVLA | No disponible | No disponible | VLA sobre LLM con datos LIBERO regenerados | No disponible | Repo openvla/openvla |
 
 ## Limitaciones y advertencias
 
-- Entrenamiento y evaluación exclusivamente en simulación (LIBERO, brazo Franka sobre mesa); el despliegue en robots reales queda fuera del alcance sin validación adicional.
-- Las políticas están especializadas en las tareas objetivo del artículo; no son políticas generalistas.
-- Solo se declara inglés como idioma soportado.
-- Riesgo de alucinación y sesgos: no documentados en la model card; al ser un modelo de acciones sobre un VLM, los errores de percepción o de instrucción pueden traducirse en acciones incorrectas.
-- Restricción de licencia: los checkpoints son Apache-2.0, pero `lam/lam.ckpt` contiene pesos de DINOv3 ViT-B/16 sujetos a la DINOv3 License, que debe revisarse antes de uso comercial.
-- El repositorio incluye múltiples checkpoints y baselines; debe seleccionarse el subdirectorio correcto (`stage3`, `self_evolve`, etc.) al descargar.
-- Uso previsto: investigación en adaptación de políticas robóticas; no hay evidencia publicada de robustez fuera de las condiciones simuladas del artículo.
-- Número de descargas y likes registrados: 0 en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Los checkpoints estan entrenados para un brazo Franka en tareas tabletop de LIBERO y no se han validado en robots reales; el despliegue real queda fuera de alcance sin validacion adicional.
+- Solo se declara soporte de ingles.
+- El checkpoint `lam/lam.ckpt` contiene pesos de DINOv3 ViT-B/16 de Meta y esta sujeto a la licencia de DINOv3, lo que impone condiciones adicionales frente al resto del repo (Apache-2.0).
+- Dependencia de videos generados con Wan 2.6: la calidad de la adaptacion depende de la fidelidad fisica de esos videos.
+- Riesgo de alucinacion visio-linguistica heredado de Qwen3-VL-4B-Instruct no cuantificado en la informacion disponible.
+- No se documentan sesgos conocidos, cuantizaciones ni metricas de latencia.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mo-ZheHan/FreeAct
-- Paper (PDF): https://freeact.pages.dev/FreeAct.pdf
-- arXiv: https://arxiv.org/abs/2611.40406
-- Página del proyecto: https://freeact.pages.dev/
-- Código (PyTorch): https://github.com/Mo-ZheHan/FreeAct
-- Código (Jittor): https://github.com/Mo-ZheHan/FreeAct-Jittor
+- Paper (arXiv): https://arxiv.org/abs/2611.40406
+- PDF del paper: https://freeact.pages.dev/FreeAct.pdf
+- Pagina del proyecto: https://freeact.pages.dev/
+- Codigo PyTorch: https://github.com/Mo-ZheHan/FreeAct
+- Codigo Jittor: https://github.com/Mo-ZheHan/FreeAct-Jittor
 - Dataset FreeAct-Data: https://huggingface.co/datasets/Mo-ZheHan/FreeAct-Data
 - Dataset DROID: https://huggingface.co/datasets/Mo-ZheHan/droid
-- OpenReview: https://openreview.net/forum?id=wNWxVVntG2
 - Modelo base Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
 - Repositorio Qwen3-VL: https://github.com/QwenLM/Qwen3-VL
 - DINOv3: https://github.com/facebookresearch/dinov3
@@ -115,3 +98,4 @@ La comparación se limita a los baselines incluidos en el propio repositorio (Un
 - Wan Video: https://github.com/Wan-Video
 - UniVLA: https://github.com/OpenDriveLab/UniVLA
 - LAPA: https://github.com/LatentActionPretraining/LAPA
+- OpenReview: https://openreview.net/forum?id=wNWxVVntG2

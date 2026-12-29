@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/NeoHorse-1-4B-GGUF",
   "created_at": "2026-12-27T10:14:06.000Z",
-  "updated_at": "2026-12-27T10:45:08.000Z",
+  "updated_at": "2026-12-28T19:38:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1133,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

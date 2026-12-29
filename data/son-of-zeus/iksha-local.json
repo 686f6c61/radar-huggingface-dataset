@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Son-Of-Zeus/iksha-local",
+  "slug": "son-of-zeus-iksha-local",
+  "author": "Son-Of-Zeus",
+  "url": "https://huggingface.co/Son-Of-Zeus/iksha-local",
+  "created_at": "2026-12-29T07:17:35.000Z",
+  "updated_at": "2026-12-29T07:20:34.000Z",
+  "license": "sarvam-ai-research-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "aac",
+    "en",
+    "base_model:sarvamai/sarvam-1",
+    "base_model:quantized:sarvamai/sarvam-1",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2525087744,
+  "parameters_human": "2.53B",
+  "storage_bytes": 1547741184,
+  "storage_human": "1.5 GB",
+  "context_length": 8192,
+  "base_model": "sarvamai/sarvam-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

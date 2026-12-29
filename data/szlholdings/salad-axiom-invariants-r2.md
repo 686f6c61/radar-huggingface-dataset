@@ -2,88 +2,86 @@
 
 ## Resumen
 
-`salad-axiom-invariants-r2` es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base `Qwen/Qwen2.5-Coder-3B-Instruct`, orientado a generacion de texto. El repositorio contiene unicamente los pesos del adaptador (0,7 GB) en formato safetensors, repartidos en varias carpetas de checkpoint (`final/`, `checkpoint-50/`, `checkpoint-100/`, `checkpoint-150/`, `checkpoint-200/`), y requiere cargar el modelo base por separado.
+salad-axiom-invariants-r2 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen2.5-Coder-3B-Instruct. No es un modelo independiente: requiere cargar primero el modelo base de 3.000 millones de parametros y despues aplicar los pesos del adaptador almacenados en el repositorio (ficheros en las subcarpetas `final/`, `checkpoint-50/`, `checkpoint-100/`, `checkpoint-150/` y `checkpoint-200/`).
 
-La model card lo declara como artefacto historico/superado ("historical/superseded frontier artifact") dentro del "estate" interno de SZL Holdings, con cero descargas publicas en el momento de la auditoria (2026-12-06) y sin datos publicados sobre el corpus de entrenamiento, hiperparametros del adaptador ni evaluaciones de calidad. Su relevancia practica es limitada: sirve como ejemplo de adaptador LoRA minimo verificable y como pieza de trazabilidad interna, no como modelo listo para produccion.
+El artefacto se presenta en la propia model card como un elemento historico del "estate" interno de SZLHOLDINGS, sustituido por una linea posterior ("historical/superseded frontier artifact"). El repositorio acumula 0 descargas y 0 likes en el momento de la consulta, y la model card lo describe como un artefacto de linaje interno con auditoria de procedencia (scans de secretos, recibos de ejecucion en CPU). Su relevancia practica para desarrolladores externos es muy limitada: no hay datos publicados de entrenamiento, evaluacion ni comportamiento diferencial frente al modelo base.
 
-El idioma declarado es exclusivamente ingles (`en`) y la licencia heredada del base es `qwen-research`.
+El pipeline declarado es text-generation, la libreria es peft y el repositorio ocupa aproximadamente 0,7 GB, coherente con un adaptador mas tokenizer y checkpoints intermedios, no con un modelo completo en precision de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only Qwen2.5-Coder-3B-Instruct |
-| Parametros totales | No disponible en la informacion proporcionada (modelo base: 3B) |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 3B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (depende del base Qwen2.5-Coder-3B-Instruct) |
-| Tipos de cuantizacion | No disponible; el quickstart usa `bfloat16` |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | `other` / `qwen-research` (heredada del base) |
-| Formato de pesos | safetensors (PEFT adapter), en subcarpetas `final/`, `checkpoint-50/`, `checkpoint-100/`, `checkpoint-150/`, `checkpoint-200/` |
+| Longitud de contexto | No disponible en la model card; heredada del base Qwen2.5-Coder-3B-Instruct |
+| Tipos de cuantizacion | No disponible (el adaptador se carga en bfloat16 segun el ejemplo de la card; el base admite las cuantizaciones de transformers/PEFT) |
+| Idiomas soportados | Ingles (`en` en metadatos) |
+| Licencia | `other` con `license_name: qwen-research` (enlazada a la licencia de Qwen2.5-Coder-3B-Instruct) |
+| Formato de pesos | safetensors (adaptador PEFT), subcarpetas `final/` y `checkpoint-50/100/150/200/` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT sobre un transformer decoder-only: no redefine la arquitectura, sino que inserta matrices de bajo rango en las capas del base `Qwen2.5-Coder-3B-Instruct`. La carga correcta exige pasar `subfolder` al constructor de `PeftModel`, ya que los ficheros del adaptador viven en `final/` y en las carpetas `checkpoint-*`; una carga sobre la raiz del repositorio falla. El repo ocupa 0,7 GB y contiene 67 ficheros, de los cuales 21 son ficheros de pesos segun la auditoria del 2026-12-06.
+El artefacto es un adaptador de bajo rango (LoRA) sobre Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de 3.000 millones de parametros orientado a generacion de codigo. La carga se realiza con `PeftModel.from_pretrained` indicando `subfolder="final"` (o el checkpoint deseado), ya que los ficheros del adaptador no estan en la raiz del repositorio.
 
-No se publican datos sobre el dataset de entrenamiento, numero de tokens, regimen de RLHF/DPO ni rango o configuracion LoRA mas alla del `adapter_config.json`. La unica verificacion operativa documentada es una ejecucion en CPU el 2026-12-08 (registro "lap108") con generacion de ejemplo `'verified'`, ademas de un escaneo de secretos sin hallazgos sobre textos e historial git. La card incluye asimismo un aviso de que el adaptador esta superado por una linea "frontier" posterior no enlazada, y un fragmento de codigo de carga que referencia `Qwen/Qwen3.5-9B` como base, lo que contradice el campo `base_model` del propio repositorio.
+La model card no documenta configuracion del adaptador (rango, alpha, modulos objetivo), numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF/DPO. Tampoco se especifica ninguna innovacion tecnica del entrenamiento. La unica evidencia operativa es un recibo de ejecucion en CPU (2026-12-08T03:08:20Z) con la generacion de ejemplo `'verified'`, lo que indica que el adaptador carga y produce texto, pero no aporta informacion sobre calidad o comportamiento. La card incluye ademas una nota de carga que menciona el base `Qwen/Qwen3.5-9B`, en contradiccion con el campo `base_model` de los metadatos; debe prevalecer el `base_model` declarado (Qwen2.5-Coder-3B-Instruct) o el valor registrado en `adapter_config.json`.
 
 ## Capacidades
 
-- Generacion de texto condicionada al modelo base Qwen2.5-Coder-3B-Instruct.
-- Generacion y edicion de codigo, heredadas del base (no verificadas por benchmarks publicados).
-- Carga mediante `peft.PeftModel` combinada con `transformers`.
-- Unica capacidad verificada publicamente: carga del adaptador y del tokenizer y generacion de la cadena `'verified'` en CPU.
-- Tool calling, agentes, razonamiento multi-paso, vision, audio y modo "thinking": no disponibles ni documentados para este adaptador.
-- Multilingue: no; el unico idioma declarado es ingles.
+- Generacion de texto condicionada por el modelo base Qwen2.5-Coder-3B-Instruct (especializado en codigo).
+- Herencia de las capacidades del base: generacion de codigo, comprension de instrucciones y razonamiento basico de programacion.
+- Soporte de tool calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: solo ingles declarado en metadatos (`en`).
+- Capacidades especiales: no hay evidencia de vision, audio, modo de razonamiento explicito ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Pruebas de integracion de PEFT: validar en CI que un pipeline `transformers` + `peft` carga correctamente un adaptador en subcarpeta y genera texto en CPU.
-- Reproduccion de auditoria: usar los checkpoints `checkpoint-50` a `checkpoint-200` para comparar la evolucion del adaptador paso a paso en un entorno controlado.
-- Base para fine-tuning incremental: partir de este adaptador LoRA sobre Qwen2.5-Coder-3B-Instruct y anadir un nuevo conjunto de datos propio sin reentrenar el base completo.
-- Entorno de desarrollo con VRAM limitada: al ser un adaptador de 0,7 GB sobre un base de 3B, puede cargarse en GPUs consumer para experimentos de asistencia a la programacion en ingles.
-- Evaluacion de gobernanza de artefactos: servir de caso de estudio de trazabilidad (estado, fecha de auditoria, escaneo de secretos) en procesos internos de revision de modelos.
-- Demostracion tecnica de carga por subcarpeta: ejemplo minimo para documentar el patron `subfolder="final"` frente a la carga sobre la raiz del repo.
+- Experimentacion con adaptadores LoRA: cargar el adaptador sobre Qwen2.5-Coder-3B-Instruct con PEFT para reproducir el recibo de ejecucion de la card y validar el flujo de carga con subcarpetas.
+- Auditoria de artefactos internos: usar el repositorio como ejemplo de trazabilidad (scans de secretos, recibos de ejecucion, checkpoints intermedios) en pipelines de gobernanza de modelos.
+- Comparacion de checkpoints: evaluar `checkpoint-50/100/150/200` frente a `final/` para medir deriva de comportamiento en un mismo base.
+- Prototipado en CPU: el ejemplo declarado se ejecuto en CPU en bfloat16, por lo que sirve para pruebas de carga sin GPU en entornos de desarrollo.
+- Investigacion sobre adaptadores de dominio: si se confirma el dominio (el nombre sugiere "axiom invariants"), podria usarse como punto de partida para tareas de verificacion o generacion de codigo formal, aunque no hay evaluacion publicada que lo respalde.
+- Docencia sobre PEFT: ejemplo minimo de adaptador con estructura de subcarpetas y distintos checkpoints para explicar carga y versionado de adaptadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica medicion registrada es la generacion `'verified'` en una ejecucion de verificacion en CPU (2026-12-08), sin metricas de latencia, throughput ni evaluaciones de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica generacion documentada es la cadena `'verified'` del recibo CPU, sin metrica asociada.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: 0,7 GB en disco; en inferencia se suma a la del modelo base.
-- Modelo base Qwen2.5-Coder-3B-Instruct en `bfloat16`: aproximadamente 6-7 GB de VRAM, mas overhead de activaciones y cache KV (depende de la longitud de contexto).
-- Cabe en GPUs consumer: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090); con cuantizacion del base a 4 bits el consumo baja a unos 2-3 GB.
-- Verificacion documentada en CPU: si, el registro lap108 ejecuta carga y generacion sin GPU.
-- Opciones de despliegue: `transformers` + `peft` (patron documentado); no hay configuracion publicada para vLLM, llama.cpp, Ollama ni TGI, y los adaptadores PEFT en subcarpeta requieren gestion explicita en servidores de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador es ligero; el consumo dominante es el modelo base Qwen2.5-Coder-3B-Instruct. En bfloat16 el base requiere aproximadamente 6-7 GB de VRAM, mas una fraccion pequena del adaptador (el repo completo ocupa ~0,7 GB, incluyendo tokenizer y checkpoints).
+- GPU recomendadas: RTX 4090, RTX 3090, A10G, L4, A100 o H100 para despliegue con mayor throughput; el base 3B cabe en GPUs consumer de 8 GB o mas con cuantizacion.
+- Cabe en GPU consumer: si, en tarjetas de 8-12 GB en bfloat16 o cuantizado.
+- Opciones de despliegue: PEFT + transformers (metodo documentado en la card); vLLM y TGI admiten adaptadores LoRA sobre el base; llama.cpp u Ollama requeririan fusionar el adaptador con el base y convertir a GGUF (no documentado).
+- Latencia y throughput: no disponible. Existe un recibo de ejecucion en CPU sin limites de rendimiento publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| salad-axiom-invariants-r2 | Adaptador LoRA sobre base 3B | No disponible | Sin benchmarks; generacion `'verified'` | qwen-research | Publico en HF, 0 descargas |
-| Qwen/Qwen2.5-Coder-3B-Instruct | 3B | No disponible en la informacion proporcionada | Benchmarks publicados por Qwen (no reproducidos aqui) | qwen-research | Publico en HF |
-| Adaptador LoRA generico sobre Qwen2.5-Coder-3B | LoRA sobre base 3B | Depende del base | Habitualmente no publicado | Segun autor | Amplia oferta en HF |
+| salad-axiom-invariants-r2 (adaptador) | Adaptador sobre 3B | Heredado del base; no disponible en la card | qwen-research (via base) | Repo publico con 0 descargas | Sin evaluacion publicada; artefacto interno |
+| Qwen/Qwen2.5-Coder-3B-Instruct | 3B | Documentado en el base | Apache 2.0 segun el repo de Qwen (se debe verificar en la licencia enlazada) | Amplia | Modelo base que el adaptador necesita |
+| Adaptadores LoRA comunitarios sobre Qwen2.5-Coder-3B | Variable | Heredado del base | Variable (frecuentemente Apache 2.0) | Amplia en Hugging Face | Habitualmente con evaluacion o ejemplos de uso |
 
-No se dispone de datos comparativos de rendimiento para este adaptador; la comparativa se limita a tamano, contexto y licencia.
+La comparativa es limitada porque no hay datos de rendimiento del adaptador y porque la licencia del artefacto se declara como `qwen-research` (via base), lo que restringe usos comerciales.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado por su propio autor como historico y superado por una linea posterior no enlazada.
-- Cero descargas publicas y ausencia total de evaluaciones de calidad; no hay evidencia de comportamiento mas alla de la generacion de prueba.
-- La carga sobre la raiz del repositorio falla: es obligatorio indicar `subfolder` (`final/` o `checkpoint-*`).
-- Inconsistencia documental: el campo `base_model` apunta a Qwen2.5-Coder-3B-Instruct, pero el ejemplo anadido el 2026-12-21 usa `Qwen/Qwen3.5-9B`; hay que verificar `adapter_config.json` antes de cargar.
-- Licencia `qwen-research` heredada del base: revisar restricciones de uso comercial antes de cualquier despliegue productivo.
-- Idioma limitado a ingles; comportamiento en castellano no documentado.
-- Riesgo de alucinacion inherente al base de 3B, sin datos especificos del adaptador.
-- Sesgos: no disponibles; no se ha publicado analisis de sesgos.
-- Artefacto de gobernanza interna (tags `szl-estate`, `szl-audit:2026-12-21`); su finalidad declarada es de trazabilidad, no de uso general.
+- Artefacto marcado como "historical/superseded": el propio autor indica que ha sido sustituido por una linea posterior.
+- 0 descargas y 0 likes: sin evidencia de validacion por parte de la comunidad.
+- La licencia `qwen-research` (enlazada a la licencia de Qwen2.5-Coder-3B-Instruct) impone restricciones al uso comercial; revisar los terminos antes de cualquier despliegue productivo.
+- Idiomas: solo se declara ingles (`en`).
+- Inconsistencia en la card: una nota de carga menciona `Qwen/Qwen3.5-9B` como base mientras que los metadatos indican `Qwen/Qwen2.5-Coder-3B-Instruct`. Verificar `adapter_config.json` antes de cargar.
+- Los ficheros del adaptador no estan en la raiz; si no se especifica `subfolder` la carga falla.
+- Sin datos de sesgos, alucinacion ni evaluacion de calidad; los riesgos del modelo base (alucinacion de codigo, sesgos de datos de entrenamiento) aplican integramente.
+- No hay informacion sobre regimen de entrenamiento (datos, epocas, objetivo), por lo que no es posible auditar su comportamiento diferencial frente al base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-axiom-invariants-r2
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-axiom-invariants-r2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE
-- Dataset indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
-- Organizacion en GitHub: https://github.com/szl-holdings
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Repositorio GitHub del autor: https://github.com/szl-holdings

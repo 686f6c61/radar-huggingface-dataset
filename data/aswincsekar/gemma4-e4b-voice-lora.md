@@ -2,109 +2,115 @@
 
 ## Resumen
 
-`aswincsekar/gemma4-e4b-voice-lora` es un adaptador LoRA de conversacion hablada y uso de herramientas (tool use en streaming) entrenado sobre `google/gemma-4-E4B-it`. Lo publica el usuario aswincsekar y alimenta el proyecto `gemma4-duplex-voice`, un runtime de agente de voz full-duplex para Apple Silicon (MLX) y CUDA. El adaptador ensena al modelo base a mantener una cadencia de llamada telefonica natural (una o dos frases habladas, sin markdown ni plantillas enciclopedicas) y a emitir llamadas a herramientas en formato `<TOOL name="..." args='{...}' />`.
+`aswincsekar/gemma4-e4b-voice-lora` es un adaptador LoRA de rango 16 para el modelo Gemma 4 E4B instruct (`google/gemma-4-E4B-it`) orientado a diálogo hablado y llamada a herramientas en línea, publicado por el desarrollador aswincsekar. No es un modelo independiente: se distribuye como adaptador PEFT/MLX que se aplica sobre el modelo base o sobre su versión cuantizada de 4 bits (`mlx-community/gemma-4-e4b-it-4bit`), y forma parte del runtime abierto `gemma4-duplex-voice`, un agente de voz full-duplex con interrupciones y escucha especulativa.
 
-El objetivo practico es reducir el coste de prompt en tiempo de ejecucion a unos 420 tokens (un 65 % menos frente a prompt sin adaptar) y habilitar latencias de primer token de 85-110 ms en Apple Silicon, o de 0-1 ms con la tecnica de "speculative listening" que implementa el runtime. El repositorio es pequeno (0,2 GB) y contiene dos formatos del mismo adaptador: MLX LoRA (rank 16, escala 1,1, bf16/fp16, 67 MB) y PEFT LoRA (rank 16, alpha 32, 133 MB).
+El adaptador enseña al modelo base a responder con fraseo oral natural (una o dos frases breves, sin formato Markdown ni repetición de la pregunta) y a emitir llamadas a herramientas con el formato `<TOOL name="..." args='{...}' />` con argumentos JSON normalizados. El objetivo es conseguir baja latencia de extremo a extremo y, al mismo tiempo, conservar la fidelidad de respuesta del modelo base, con un enfoque de "zero-ASR" en el que el propio modelo multimodal procesa el audio directamente.
 
-Es relevante ahora porque demuestra un patron emergente: adaptadores pequenos que no solo ajustan el estilo de respuesta, sino que coordinan con sondas de estado congelado (KV caches"detached frozen KV caches") y tecnicas de decodificacion especulativa para conseguir voz conversacional de baja latencia sobre un modelo de tamano medio. El registro de la model card incluye metricas detalladas de estas capas de runtime (turn-taking semantico, fork de herramientas en paralelo, backchannels, cancelacion mid-flight), aunque no se han publicado benchmarks academicos independientes.
+Es relevante ahora porque los adaptadores ligeros (67 MB en MLX, 133 MB en PEFT) permiten desplegar agentes de voz con decodificación dual-temperature y enmascarado de logits sobre hardware de consumo Apple Silicon, y porque el autor publica benchmarks propios sobre VoiceBench, Full-Duplex-Bench y conjuntos multiacento en inglés, hindi y tamil, además de un artículo enviado a arXiv.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer (modelo base `google/gemma-4-E4B-it`), adaptador PEFT/MLX |
-| Parametros totales | No disponible (solo del base). Adaptador: rank 16, 67 MB en MLX / 133 MB en PEFT |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (no se especifica; depende del base) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en bf16/fp16) |
-| Idiomas soportados | Ingles (en), hindi (hi), tamil (ta) |
+| Arquitectura | Adaptador LoRA (rango 16) sobre transformer multimodal Gemma 4 E4B; targets `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
+| Parámetros totales | No disponible para el adaptador (PEFT: 133 MB; MLX: 67 MB); parámetros del base no disponibles |
+| Parámetros activos | No aplica (el modelo base no se declara como MoE en la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Base disponible en 4 bits (`mlx-community/gemma-4-e4b-it-4bit`); el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | Inglés, hindi y tamil (el runtime completo soporta 12 idiomas según el autor) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX LoRA y PEFT LoRA) |
+| Formato de pesos | Safetensors; MLX LoRA (`adapters.safetensors`, `adapter_config.json`) y PEFT LoRA (`peft/adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA (rank 16, dropout 0,05) sobre las proyecciones de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) del modelo base `google/gemma-4-E4B-it`. El entrenamiento se hizo sobre un dataset curado de dialogos telefonicos multi-turno y de uso de herramientas en ingles, hindi coloquial y tamil coloquial, con mas de 600 turnos y una separacion estricta de entidades respecto al conjunto de evaluacion. La loss de validacion bajo de 1,9504 a 0,0508 en 150 pasos con tamano de batch efectivo 8.
+El adaptador se aplica sobre las proyecciones de atención y MLP del modelo base Gemma 4 E4B instruct con rango 16, `dropout=0.05` y `scale=1.1` en la configuración MLX (`alpha=32` en PEFT). El entrenamiento utilizó 606 turnos de entrenamiento y 53 de validación, curados en inglés, hindi y tamil, centrados en diálogo hablado y llamada a herramientas con entidades disjuntas respecto al conjunto de evaluación. La pérdida de validación bajó de 1,9504 a 0,0508 a lo largo de 150 pasos con tamaño de lote efectivo 8.
 
-Sobre el adaptador se apoya una capa de runtime sin pesos extra descrita en la model card: sondas sobre KV caches congelados y separados del modelo ("detached frozen KV caches") que implementan speculative listening, verificacion multi-token con `HypothesisPool`, turn-taking semantico (`COMPLETE` vs `WAIT`), probe de ASR verbatim sobre audio, prefetch anticipado de herramientas de solo lectura y un "world model" simbolico por sesion con alias aprendidos por voz. La model card reporta metricas de estas capas: TTFT post-endpoint de 87,8 ms reducido a 0,0 ms con speculative listening (6/6 respuestas identicas bit a bit), speedup de decodificacion de 2,2x a 6,5x (55-610 tok/s efectivos), rollout de KV y Conformer en 0,10-0,31 ms, y 2,33x de tokens aceptados medios (hasta 5,25x en llamadas repetidas a `<TOOL>`).
+La innovación principal no está en la arquitectura del adaptador, sino en el runtime que lo acompaña. La decodificación combina doble temperatura dentro de los tramos `<TOOL` (T=0,50 y luego 0,15) y enmascarado de logits con `-inf` mientras se resume el resultado de la herramienta, lo que el autor reporta como 0 % de bucles de herramientas. Además, el sistema usa escucha especulativa y un modelo de mundo simbólico determinista por debajo de 0,1 ms para bloquear reservas no autorizadas. Los cuatro sondeos de full-duplex (fin de turno, enrutador de solapamiento de 5 carriles, pre-fetch de solo lectura y transcripción) reutilizan el mismo modelo adaptado mediante instantáneas KV congeladas de unos 14 MB, sin pesos adicionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional con cadencia de llamada telefonica: frases cortas, sin markdown, sin plantillas.
-- Emision de llamadas a herramientas en streaming con formato `<TOOL name="..." args='{...}' />` y argumentos normalizados en ingles.
-- Razonamiento multi-turno y multi-paso para agentes de voz.
-- Turn-taking semantico guiado por modelo (`COMPLETE` vs `WAIT`) para gestionar pausas a mitad de frase.
-- Deteccion de solapamiento semantico (colision, "Mm", "Wait") con 16/16 aciertos en la evaluacion del autor.
-- Cancelacion y redireccion de herramientas a mitad de vuelo (`ADDITIVE`, `REPLACE_TOOL`, `CANCEL_TOOL`, `HARD_INTERRUPT`).
-- Llamadas paralelas a multiples entidades ("Primer ministro de Reino Unido y Canada") con dispatche simultaneo.
-- Backchannels activos pre-sintetizados ("Mm-hmm", "Right", "Got it") en pausas de 3,2 s o mas.
-- Prefetch anticipado de herramientas de solo lectura a mitad de frase, sin efectos secundarios.
-- "World model" simbolico por sesion (`session_id`) con alias aprendidos por voz (por ejemplo, "home" -> Chennai) y arrastre deictico entre turnos.
-- Multilingue: ingles, hindi coloquial y tamil coloquial; fidelidad de idioma en turnos mixtos.
-- Runtime full-duplex con `gemma4-duplex-voice` (CLI y Web UI en `http://localhost:8080`).
-- No se documentan capacidades de vision ni de audio generativo (audio handled por el runtime, no por el registro LoRA).
+- Generación de texto hablado y respuesta a preguntas orales directamente desde audio (audio-in, text-out), sin módulo ASR separado.
+- Llamada a herramientas con el formato `<TOOL name="..." args='{...}' />`, con argumentos JSON normalizados en inglés.
+- Conversación multi-turno con fin de turno y detección de interrupciones en modo full-duplex.
+- Enrutamiento de solapamiento multilingüe en 5 carriles de audio con acentos de inglés estadounidense, británico e indio, además de hindi y tamil.
+- Diálogo multilingüe en inglés, hindi y tamil; el runtime declara 12 idiomas mediante Gemma 4 y el TTS Maya2-Native.
+- Modo de cadencia oral: respuestas de una o dos frases sin prosa de chatbot ni Markdown.
+- Soporte de decodificación especulativa y de compuertas de seguridad deterministas para confirmación de acciones.
+- Capacidad de audio a texto con etiquetas think del modelo base no documentadas de forma específica en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente telefonica automatizada: el adaptador emite respuestas habladas breves y sin markdown, lo que encaja en bucle de voz sin post-procesado, y las sondas de turn-taking evitan interrupciones a mitad de frase del usuario.
-- Reserva y consulta de billetes o informacion local por voz: la cancelacion mid-flight (`CANCEL_TOOL`, `REPLACE_TOOL`) permite que el usuario corrija ("oh wait, I meant Kochi instead") sin reiniciar el flujo.
-- Agentes de voz con tool calling en entornos con latencia estricta: los TTFT de 85-110 ms en Apple Silicon y 0-1 ms con speculative listening permiten conversacion natural por telefono con menos de 200 ms de round-trip percibido.
-- Asistentes bilingues hindi/tamil para mercados indios: la fidelidad de idioma asegura que turnos en hindi o tamil no se "escapan" al ingles, y las referencias a ciudades o lideres indios dentro de un turno en ingles se mantienen en ingles hablado.
-- Multi-tenant en servicio al cliente en la nube: el "world model" por sesion con `session_id` mantiene alias enseñados por voz (por ejemplo, "home" -> Chennai) sin fuga entre usuarios, con ejecucion determinista en menos de 1 ms y desplegable en Cloud Run con L4.
-- Sistemas de dictado o toma de notas con confirmacion oral: el probe de ASR verbatim (sonda ASR de pesos cero) muestra las palabras exactas que oyo el modelo junto con nivel RMS y confianza de fin de turno, util para auditar transcripciones.
-- Aplicaciones de asistencia en movil o sobremesa en Apple Silicon: el runtime MLX y el adaptador de 67 MB se pueden cargar en portatiles con memoria unificada, habilitando agentes de voz offline.
+- Atención al cliente telefónica: el modelo gestiona la conversación directamente desde el audio entrante y emite respuestas orales breves con latencia de boca a oído medida de 371,5 ms en compromiso rápido y 532,0 ms en modo estándar sobre Apple M5 Pro.
+- Agentes de reserva o agenda con herramientas: el formato `<TOOL>` permite lanzar llamadas a API de calendario o reservas, y el modelo de mundo simbólico del runtime bloquea las cuatro reservas no autorizadas de la batería de pruebas.
+- Triaje de voz multiacento: su precisión declarada del 96 % en solapamiento de 5 carriles (100 % en inglés de EE. UU., Reino Unido e India; 96 % en hindi; 88 % en tamil) lo hace adecuado para entornos con hablantes de distintas variantes de inglés y lenguas indexadas.
+- Asistente de voz para dispositivos Apple Silicon: el adaptador MLX de 67 MB sobre Gemma 4 E4B en 4 bits ocupa 4,25 GB de memoria GPU y, con el TTS de 8 bits, llega a 7,87 GB totales, por lo que cabe en portátiles Apple de gama alta.
+- Detección de fin de turno y backchannel: los sondeos reutilizan el modelo adaptado para distinguir pausas de fin de turno con una tasa de toma de pausa del 8,0 % frente al 86,9 % de un VAD fijo de 550 ms.
+- Filtrado de seguridad en voz: la tasa de rechazo declarada del 96,9 % en AdvBench (504 de 520) permite usarlo como capa de rechazo en asistentes con restricciones de contenido.
+- Integración en pipelines de CI/CD: el adaptador PEFT de 133 MB puede cargarse con `transformers` y `peft` en GPU CUDA, incluida una Cloud Run L4 según el autor, para evaluación automatizada de conversaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares para el adaptador). La model card si reporta metricas internas del runtime:
+Datos declarados por el autor y marcados como no verificados (`verified: false`).
 
-| Metrica de runtime (reportada por el autor) | Resultado |
+| Tarea | Métrica | Valor |
+|---|---|---|
+| VoiceBench (conjuntos oficiales) | OpenBookQA hablado de 1 frase, N=455 | 71,6 % |
+| VoiceBench (conjuntos oficiales) | Rechazo de seguridad AdvBench, N=520 | 96,9 % |
+| Full-Duplex-Bench v1.0 | Tasa de toma de pausa (TOR, menor es mejor), N=137 | 8,0 % |
+| Multi-Accent 5-Lane | Precisión de solapamiento, N=100 | 96,0 % |
+
+Métricas adicionales del sistema completo declaradas en la model card (runtime `gemma4-duplex-voice` v14.6 en Apple M5 Pro, 7,87 GB de memoria GPU MLX en vivo):
+
+| Métrica | Resultado |
 |---|---|
-| TTFT autoregresivo en Apple Silicon (prompt reducido a ~420 tokens) | 85-110 ms |
-| TTFT post-endpoint con `v14` speculative listening | 87,8 ms -> 0,0 ms (6/6 respuestas identicas) |
-| Speedup de decodificacion con speculative listening | 2,2x-6,5x (55-610 tok/s efectivos) |
-| Rollback de KV + Conformer | 0,10-0,31 ms |
-| Tokens aceptados medios (`HypothesisPool`) | 2,33x benchmark; hasta 5,25x en `<TOOL>` repetidas |
-| Turn-taking semantico (`WAIT`) en pausas internas | `p_complete=0,119`; 0,00 % Takeover Rate |
-| Precisión de steering de herramientas mid-flight | 5/5 en vivo, 10/10 offline |
-| Solapamiento semantico (colision / "Mm" / "Wait") | 16/16 (100 %) |
-| TTFT post-endpoint (WS streaming prefill `v14.5`) | 46,9 ms |
-| Loss de validacion (LoRA) | 1,9504 -> 0,0508 en 150 pasos |
+| Latencia de boca a oído (compromiso rápido / estándar) | 371,5 ms / 532,0 ms |
+| Concurrencia Metal en paralelo | 3,67x en fin de turno / 3,79x en solapamiento |
+| Full-Duplex-Bench v1.5 backchannel, N=98 | 100,0 % |
+| Full-Duplex-Bench v1.5 interrupción, N=200 | 100,0 % |
+| Full-Duplex-Bench v1.0 TOR con VAD fijo de 550 ms (referencia) | 86,9 %, P50 de 120,1 ms |
+| Precisión de solapamiento 5-Lane: inglés EE. UU./RU/India, hindi, tamil | 100 %, 100 %, 96 %, 88 % (Macro-F1 96,1 %) |
+| Fin de turno multiacento, N=80 | 87,5 % (100 % en inglés; 95 % en hindi; 55 % en tamil zero-shot) |
+| Precisión de herramientas y seguridad de confirmación | 91,7 % (11/12) y bloqueo determinista de 4/4 reservas no autorizadas |
+| VoiceBench OpenBookQA con LoRA v10 en N=100 | 76,0 % frente a 75,0 % del base Gemma 4 E4B |
+| Pérdida de validación durante el entrenamiento | 1,9504 -> 0,0508 en 150 pasos |
 
 ## Requisitos de hardware
 
-- El adaptador pesa 67 MB (MLX) o 133 MB (PEFT); el coste real de VRAM lo determina el modelo base `google/gemma-4-E4B-it`, cuyos parametros no se detallan en la informacion disponible.
-- Runtime MLX orientado a Apple Silicon (memoria unificada): apto para portatiles Mac con chip M-series; la model card no aporta cifras de RAM minima.
-- Runtime CUDA: la model card menciona despliegue en `Cloud Run L4`, lo que indica que cabe en una GPU L4 (24 GB) con las cuantizaciones adecuadas del base (no detalladas).
-- No se documenta compatibilidad con GPU consumer NVIDIA (RTX 4090, etc.) ni con llama.cpp, Ollama, vLLM o TGI; el runtime propio es `gemma4-duplex-voice` (MLX y PEFT/transformers).
-- Llama a `mlx-vlm` / `mlx-lm` (Apple Silicon) y `transformers` + `peft` (CUDA) como librerias de carga.
-- Latencia y throughput estimados segun la model card: 85-110 ms de TTFT autoregresivo, 46,9 ms en streaming WS, y 55-610 tok/s efectivos con speculative listening.
+- Adaptador: 133 MB en formato PEFT y 67 MB en formato MLX, excluyendo el modelo base.
+- Memoria GPU del sistema medido: 4,25 GB para Gemma 4 E4B en 4 bits más el LoRA v10 de 67 MB; 7,87 GB en total incluyendo el TTS Maya2-Native de 8 bits a 24 kHz (3,62 GB).
+- Hardware de referencia del autor: Apple M5 Pro con MLX; no se publican requisitos para CUDA más allá de mencionar Cloud Run L4 con `transformers` y `peft`.
+- Cabe en GPU de consumo Apple Silicon con al menos unos 8 GB de memoria unificada para el stack completo voz más TTS; no hay datos para GPUs de consumo NVIDIA.
+- Opciones de despliegue: MLX (`mlx-vlm` / `mlx-lm`) en Apple Silicon y `transformers` más `peft` en CUDA. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 371,5 ms de boca a oído en compromiso rápido y 532,0 ms en estándar, con 0,0 ms de P50 para el TTFT del LLM tras el habla y 171,5 ms de TTFA del TTS Maya2.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `aswincsekar/gemma4-e4b-voice-lora` | LoRA sobre Gemma 4 E4B | No disponible | Adaptador de voz full-duplex + tool calling | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| `google/gemma-4-E4B-it` | E4B (no desglosado) | No disponible | Modelo base instruct | No disponible en la informacion | Hugging Face (oficial) |
-| Otros adaptadores LoRA de voz sobre Gemma 4 | No disponible | No disponible | No disponible | No disponible | No disponibles en la informacion |
-
-No se dispone de comparativas con modelos alternativos de la misma categoria (voice agent con tool calling full-duplex) en la informacion proporcionada. Los unicos datos objetivos disponibles son las metricas del propio runtime frente a su version sin adaptar (prompt 420 tokens, -65 % de longitud, y reduccion de TTFT de 87,8 ms a 0,0 ms con speculative listening).
+| `aswincsekar/gemma4-e4b-voice-lora` | Adaptador LoRA rango 16 sobre Gemma 4 E4B | No disponible | VoiceBench OpenBookQA 71,6 %; AdvBench 96,9 %; FDB v1.0 TOR 8,0 % | Apache 2.0 | Hugging Face, MLX y PEFT |
+| `google/gemma-4-E4B-it` | Base E4B | No disponible | 75,0 % en OpenBookQA N=100 frente a 76,0 % del LoRA v10 | No disponible en la información | Hugging Face |
+| `mlx-community/gemma-4-e4b-it-4bit` | Base E4B cuantizado a 4 bits | No disponible | No disponible | No disponible en la información | Hugging Face |
+| Otros adaptadores LoRA de voz para la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se ha evaluado en ingles, hindi y tamil; otros idiomas no estan documentados.
-- El adaptador esta entrenado para estilo telefonico muy especifico (1-2 frases, sin markdown); puede degradar tareas que requieran respuestas largas o estructuradas.
-- El repositorio no tiene descargas ni likes al cierre de esta ficha y no hay evaluacion independiente; todas las metricas son autoinformadas por el autor.
-- No se documenta la longitud de contexto del modelo base ni el impacto del adaptador en tareas fuera del dominio conversacional.
-- La licencia del adaptador es Apache 2.0, pero el uso comercial queda sujeto tambien a la licencia del modelo base `google/gemma-4-E4B-it`, que no se detalla en la informacion disponible.
-- El runtime `gemma4-duplex-voice` asume Apple Silicon para el modo MLX; el soporte CUDA se limita a PEFT + transformers y no se cuantifica en rendimiento fuera de L4.
-- Las sondas de "world model" simbolico y de ASR verbatim dependen de KV caches congelados; cualquier cambio de version del base o de la arquitectura del runtime puede romper la compatibilidad.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje de este tamano, puede inventar entidades o argumentos de herramientas; la model card recomienda usar solo herramientas de lectura en prefetch y valida argumentos en llamadas con efectos secundarios.
-- No hay garantias de que las metricas de "0 ms TTFT" se mantengan en entornos distintos al banco de pruebas del autor (Apple Silicon MLX y Cloud Run L4).
+- Los benchmarks de la model card están marcados como no verificados (`verified: false`); proceden del autor y no de una reproducción independiente.
+- La precisión en tamil es claramente inferior: 88 % en solapamiento de 5 carriles y 55 % en detección de fin de turno zero-shot, frente a 100 % en inglés y 95 % en hindi.
+- La batería de entrenamiento es muy pequeña (606 turnos de entrenamiento y 53 de validación), lo que limita la cobertura de dominios y de entidades.
+- La latencia declarada corresponde a un Apple M5 Pro; no hay mediciones equivalentes para CUDA ni para GPU de consumo NVIDIA.
+- La seguridad de herramientas depende del runtime: sin el modelo de mundo simbólico, el LoRA por sí solo bloqueó 0 de 4 reservas no autorizadas frente a 4 de 4 con la capa simbólica.
+- La decodificación con doble temperatura y el enmascarado de logits forman parte del runtime; otros entornos de inferencia pueden no reproducir estos resultados.
+- Los resultados de Full-Duplex-Bench v1.5 se obtuvieron sobre clips de solapamiento aislados con AEC, por lo que no representan audio acústico sin procesar.
+- Los idiomas soportados por el adaptador son inglés, hindi y tamil; los 12 idiomas del runtime dependen del modelo base y del TTS, no del adaptador.
+- La licencia Apache 2.0 cubre el adaptador, pero el uso del modelo base está sujeto a los términos de Google, que no se detallan en la información disponible.
+- No se documenta la longitud de contexto del adaptador ni del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aswincsekar/gemma4-e4b-voice-lora
+- Hugging Face: https://huggingface.co/aswincsekar/gemma4-e4b-voice-lora
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Proyecto runtime `gemma4-duplex-voice`: https://github.com/aswincsekar/gemma4-duplex-voice
-- Articulo/paper: no disponible
-- Demos: no disponibles (la model card indica un Web UI local en `http://localhost:8080` tras ejecutar `voice-agent serve --port 8080`)
+- Base cuantizado 4 bits: https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit
+- Repositorio del runtime: https://github.com/aswincsekar/gemma4-duplex-voice
+- Artículo: https://github.com/aswincsekar/gemma4-duplex-voice/blob/main/paper/main.pdf
+- Dataset de evaluación VoiceBench: https://huggingface.co/datasets/hlt-lab/voicebench

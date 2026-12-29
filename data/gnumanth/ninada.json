@@ -5,7 +5,7 @@
   "author": "gnumanth",
   "url": "https://huggingface.co/gnumanth/ninada",
   "created_at": "2026-10-31T03:17:15.000Z",
-  "updated_at": "2026-12-09T05:37:46.000Z",
+  "updated_at": "2026-12-28T11:37:43.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -61,7 +61,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 205,
+  "downloads_30d": 203,
   "trending_score": 0,
   "parameters": 81947110,
   "parameters_human": "81.9M",

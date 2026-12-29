@@ -2,96 +2,91 @@
 
 ## Resumen
 
-MouseWurX/Qwen3.5-4B-heretic-WickTrim-GGUF es un conjunto de seis compilaciones GGUF de investigacion del modelo base tvall43/Qwen3.5-4B-heretic, generadas con un metodo de cuantizacion experimental denominado WickTrim en su variante trellis del 2 de diciembre de 2026. Los archivos se produjeron durante una ejecucion de prueba en un pod con GPU L40S y se evaluaron sobre tareas de retencion del autor (correo, ofimatica, repositorio y web). El repositorio ocupa 8,9 GB en Hugging Face y acumula 5810 descargas.
+Qwen3.5-4B-heretic-WickTrim-GGUF es una coleccion de builds GGUF de investigacion derivados de tvall43/Qwen3.5-4B-heretic, una variante "heretic" del Qwen3.5-4B original de Alibaba. Los publica el usuario MouseWurX dentro de su proyecto WickTrim, un metodo de cuantizacion extremadamente agresiva (en torno a 1,6 y 2 bits por peso) evaluado sobre tareas de codigo, correo, ofimatica, repositorios y web.
 
-El punto critico es que estos archivos no son GGUF convencionales: la mayoria de sus tensores de pesos usan tipos propietarios de Lamplight (codigos trellis y otros tipos exclusivos), por lo que solo pueden cargarse en Lamplight, el motor derivado de llama.cpp del mismo autor. llama.cpp estandar, LM Studio, Ollama y otras aplicaciones basadas en llama.cpp los rechazan o informan de un tipo de tensor desconocido. Se conservan para poder verificar los resultados, no para uso cotidiano; ademas, solo tres de los seis archivos (WICK-2, WICK-1.6 y NARIQ-2) constan como probados correctamente, y unicamente en CPU.
+El modelo base es un transformer denso de aproximadamente 4.000 millones de parametros, etiquetado como "dense" en la model card, y esta pensado para generacion de texto conversacional. Lo relevante de esta publicacion no es el modelo en si, sino la evidencia practica de cuantizacion sub-2 bits con tecnicas propias (trellis codes y tipos de tensor exclusivos de Lamplight) y su comparativa frente a cuantizaciones estandar IQ2_XXS e IQ1_M.
 
-El modelo base es una variante "heretic" de Qwen3.5-4B, es decir, un ajuste del Qwen3.5 de 4B orientado a reducir rechazos. El interes de esta publicacion es metodologico: sirve para comparar el truncamiento WickTrim frente al codificado NARIQ a unos 2 y 1,6 bits por peso, y frente a cuantizaciones estandar (IQ2_XXS e IQ1_M) y un techo Q8 denominado FRAME.
+Es importante senalar que estos ficheros no funcionan en llama.cpp estandar, LM Studio ni Ollama: usan tipos de tensor propietarios que solo lee Lamplight, el motor basado en llama.cpp del mismo autor. Se conservan como artefactos de investigacion reproducibles, no para uso diario en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (deriva de Qwen3.5-4B; la model card no describe la arquitectura) |
-| Parametros totales | No disponible (el nombre indica el modelo base Qwen3.5-4B; la model card no confirma el recuento de parametros) |
-| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (segun etiqueta "dense" de la model card; detalles internos no disponibles) |
+| Parametros totales | No disponible de forma verificada (el nombre indica 4B; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Tres variantes: IQ2_XXS (unos 2 bits por peso) e IQ1_M (unos 1,6 bits por peso), con codificado NARIQ o WickTrim, plus una version "heal" de WickTrim en cada tamano. Los tipos de tensor reales son propietarios de Lamplight (trellis) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card no la indica) |
-| Formato de pesos | GGUF con tipos de tensor no estandar de Lamplight; no cargable en llama.cpp estandar |
+| Tipos de cuantizacion | IQ2_XXS (~2 bits/peso) e IQ1_M (~1,6 bits/peso), mas variantes "heal" y builds NARIQ / WickTrim con tipos de tensor propietarios de Lamplight |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (segun badge de la model card); el campo de licencia del repo figura como no disponible |
+| Formato de pesos | GGUF (con tipos de tensor propietarios de Lamplight en la mayoria de tensores) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base ni los datos de entrenamiento: no hay numero de tokens, composicion del dataset ni informacion sobre RLHF, DPO u otras fases de alineamiento. La unica informacion disponible sobre el ajuste "heretic" es la referencia al modelo base tvall43/Qwen3.5-4B-heretic, sin detalle de su proceso de entrenamiento.
+El modelo subyacente es Qwen3.5-4B, un transformer denso de la familia Qwen 3.5 anunciada por Alibaba el 2 de marzo de 2026. Sobre esa base, tvall43 publico el 3 de marzo de 2026 una version "heretic", termino habitual para modelos a los que se ha aplicado una ablacion o modificacion de pesos orientada a reducir el rechazo (refusal) en respuestas. No se dispone de detalles verificados sobre el procedimiento exacto de "heretic" ni sobre los datos de entrenamiento, numero de tokens, composicion del dataset o uso de RLHF/DPO.
 
-Lo que si se documenta es el proceso de cuantizacion. Partiendo de tvall43/Qwen3.5-4B-heretic se generaron seis archivos GGUF en una ejecucion de WickTrim del 2 de diciembre de 2026 sobre un pod con GPU L40S: tres parejas de configuracion (NARIQ a 2 bits, NARIQ a 1,6 bits, WickTrim a 2 bits, WickTrim a 1,6 bits) mas dos variantes adicionales de WickTrim tras una etapa de "heal" (HEAL-WICK-2 y HEAL-WICK-1.6). Cada archivo se compara contra la cuantizacion estandar equivalente (STOCK-IQ2_XXS para el tamano 2 y STOCK-IQ1_M para el tamano 1,6), y el techo de referencia es una cuantizacion Q8 llamada FRAME. Los archivos `.base` del repositorio indican contra que cuantizacion estandar se comparo cada compilacion, y `keep-sha256.txt` contiene las sumas de verificacion. Segun el autor, las herramientas actuales de WickTrim en GitHub escriben tipos estandar de llama.cpp, pero estos archivos proceden de la forma trellis anterior y no se generaron con ellas.
+La innovacion tecnica de esta publicacion reside en la cuantizacion. WickTrim, en su "forma trellis" temprana (2 de diciembre de 2026), produce pesos de ~2 y ~1,6 bits mediante codigos trellis y otros tipos de tensor propietarios de Lamplight. Se generaron seis ficheros: NARIQ-2-IQ2_XXS, NARIQ-1.6-IQ1_M, WICK-2-IQ2_XXS, WICK-1.6-IQ1_M, HEAL-WICK-2-IQ2_XXS y HEAL-WICK-1.6-IQ1_M. Los ficheros `.base` asocian cada build con la cuantizacion estandar de referencia (STOCK-IQ2_XXS o STOCK-IQ1_M) y se menciona un techo Q8 llamado "FRAME". Las herramientas actuales de WickTrim en GitHub escriben tipos estandar de llama.cpp; estos ficheros proceden de la forma trellis anterior y no se generaron con ellas. La evaluacion se hizo en un pod con GPU L40S sobre tareas held-out de correo, ofimatica, repositorio y web.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el repositorio esta etiquetado como `conversational`.
-- Compatibilidad declarada con endpoints: la etiqueta `endpoints_compatible` figura en los metadatos del repositorio de Hugging Face.
-- Evaluacion cualitativa sobre tareas especificas: los archivos se puntuaron en trabajos de retencion de correo, ofimatica, repositorio y web, aunque los resultados no se publican en la model card.
-- No hay informacion disponible sobre tool calling, function calling, uso en agentes, razonamiento multi-paso, capacidades multilingues, modo de pensamiento (se desconoce si el modelo base usa etiquetas think), vision, audio, codigo o matematicas.
-- El modelo base es una variante "heretic" de Qwen3.5-4B, orientada, segun la nomenclatura del autor del ajuste, a reducir comportamientos de rechazo; no se detallan efectos concretos.
+- Generacion de texto conversacional (pipeline text-generation, tag "conversational").
+- Razonamiento y resolucion de tareas de codigo, segun las tareas de evaluacion descritas (codigo, repo, correo, ofimatica, web).
+- Ejecucion en CPU: los builds WICK-2, WICK-1.6 y NARIQ-2 cargaron y respondieron correctamente en Lamplight commit 2908ea7 (21 de diciembre de 2026) sobre CPU.
+- Cuantizacion extrema a ~1,6 y ~2 bits por peso, con variantes "heal" para recuperar calidad tras la cuantizacion.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Verificacion de resultados de investigacion en cuantizacion: el proposito declarado del repositorio es conservar las compilaciones para poder comprobar los resultados del experimento; se cargarian en Lamplight (commit 2908ea7 o posterior) y se compararian frente a IQ2_XXS e IQ1_M estandar y frente al techo Q8 FRAME.
-- Estudio de codificacion a muy baja precision: los archivos a aproximadamente 1,6 bits por peso (IQ1_M) permiten analizar la perdida de calidad al comprimir un modelo de 4B por debajo de los 2 bits, siempre que el investigador tenga montado el motor Lamplight.
-- Comparacion de metodos de trituracion frente a codificacion: las parejas NARIQ-2 / WICK-2 y NARIQ-1.6 / WICK-1.6 permiten medir, sobre las mismas tareas de retencion, que metodo preserva mejor la calidad a igual presupuesto de bits.
-- Evaluacion del efecto de la etapa "heal": los archivos HEAL-WICK-2 y HEAL-WICK-1.6 sirven para cuantificar si el paso de reparacion posterior mejora frente a WICK-2 y WICK-1.6 sin reparar.
-- Integracion en endpoints propios: la etiqueta `endpoints_compatible` sugiere que el repositorio encaja en flujos de despliegue por API, aunque la incompatibilidad con llama.cpp estandar limita este uso a Lamplight; es un caso condicionado a esa infraestructura.
-- Entorno de laboratorio en CPU para pruebas de regresion: los tres archivos verificados (WICK-2, WICK-1.6 y NARIQ-2) se probaron en CPU con Lamplight, por lo que son adecuados para tests automatizados de carga y respuesta sin GPU, no para servicio en produccion.
-- No se recomienda ningun uso en produccion de cara a usuario final mientras no existan compilaciones WickTrim con tipos estandar de llama.cpp.
+- Investigacion en cuantizacion sub-2 bits: reproducir y comparar los builds NARIQ, WICK y HEAL-WICK frente a IQ2_XXS e IQ1_M usando `keep-sha256.txt` como referencia de integridad.
+- Validacion de motores de inferencia: probar la compatibilidad de tipos de tensor propietarios en Lamplight y detectar regresiones de carga y generacion (solo WICK-2, WICK-1.6 y NARIQ-2 estan verificados en CPU).
+- Despliegue en entornos con memoria muy limitada: con ~1,6-2 bits por peso y un modelo de 4B, el fichero cabe en hardware modesto, siempre que se ejecute con Lamplight y no con llama.cpp estandar.
+- Evaluacion de calidad conversacional tras ablacion de rechazo: analizar el comportamiento de la variante "heretic" en tareas de correo y ofimatica, teniendo en cuenta las implicaciones de seguridad de un modelo con rechazo reducido.
+- Prototipado offline en CPU: los builds verificados en CPU permiten pruebas sin GPU, utiles para pipelines de evaluacion automatizada en entornos sin acelerador.
+- Estudio comparative de tecnicas de cuantizacion (trellis frente a IQ estandar): usar el techo Q8 "FRAME" y los ficheros `.base` para medir la degradacion por bits.
 
 ## Benchmarks y rendimiento
 
-La model card no publica tablas numericas de benchmarks. Indica que los seis archivos se puntuaron sobre los trabajos de retencion de "Bob" (correo, ofimatica, repositorio y web), pero no incluye los valores obtenidos.
-
-| Metrica | Resultado |
-|---|---|
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
-| Metricas de retencion (correo, ofimatica, repositorio, web) | Evaluadas segun la model card; valores no publicados |
-| Comparacion frente a IQ2_XXS / IQ1_M estandar y Q8 FRAME | No disponible (los archivos de referencia no se almacenan en el repositorio) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que los seis builds se puntuaron sobre tareas held-out de Bob (correo, ofimatica, repositorio y web), pero no incluye cifras numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El autor no publica cifras de VRAM y las cuantizaciones se expresan como bits por peso (unos 2 bits en IQ2_XXS y unos 1,6 bits en IQ1_M), no como tamanos de archivo por variante; el repositorio completo ocupa 8,9 GB incluyendo los seis archivos. Cualquier estimacion basada en el nombre del modelo base debe tomarse como no verificada.
-- GPUs recomendadas: no disponibles. El experimento se ejecuto en un pod con una GPU L40S, pero las pruebas de carga y respuesta documentadas se hicieron en CPU (Lamplight commit 2908ea7); las pruebas en GPU no estaban realizadas en el momento de escribir la model card.
-- GPU de consumo: no disponible; no hay confirmacion de ejecucion en RTX 4090 ni en otras GPU de consumo, y las compilaciones solo son legibles por Lamplight.
-- Opciones de despliegue: exclusivamente Lamplight (https://github.com/MouseWurX/Lamplight), motor basado en llama.cpp que entiende los tipos trellis. Se debe descartar llama.cpp estandar, LM Studio, Ollama y cualquier aplicacion basada en llama.cpp. Se indica que las futuras compilaciones WickTrim usaran tipos estandar de llama.cpp, pero no se especifica soporte para vLLM o TGI.
-- Latencia y throughput: no disponibles (el autor no publica mediciones).
+- VRAM estimada: no disponible de forma verificada. El repo ocupa 8,9 GB en total y contiene seis GGUF, por lo que el tamano de cada fichero individual no se detalla; con ~1,6-2 bits por peso y un modelo nominal de 4B, el peso de cada build estaria en el orden de 1-2 GB, pero es una estimacion no verificada.
+- GPU recomendadas: la evaluacion se realizo en un pod con NVIDIA L40S. El soporte en GPU de Lamplight no estaba probado en el momento de publicar la model card ("running on a graphics card, haven't been tested yet").
+- Cabe en GPU de consumo: no confirmado; el unico caso documentado es CPU con Lamplight.
+- Opciones de despliegue: exclusivamente Lamplight (https://github.com/MouseWurX/Lamplight). No compatible con llama.cpp estandar, LM Studio, Ollama ni otras aplicaciones basadas en llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision de los pesos | Compatibilidad de motor | Licencia | Estado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Compatibilidad | Estado |
 |---|---|---|---|---|---|---|
-| Qwen3.5-4B-heretic-WickTrim-GGUF (este) | Base de 4B (recuento sin verificar) | No disponible | ~2 y ~1,6 bits por peso (IQ2_XXS, IQ1_M), tipos trellis propietarios | Solo Lamplight | No disponible | Investigacion, no recomendado para uso general |
-| tvall43/Qwen3.5-4B-heretic (base) | 4B | No disponible | Pesos sin cuantizar del ajuste heretic | Segun el formato del repositorio base | No disponible | Modelo de partida |
-| Cuantizaciones estandar IQ2_XXS / IQ1_M del modelo base (STOCK, no almacenadas) | Base de 4B | No disponible | 2 y 1,6 bits por peso con tipos estandar de llama.cpp | llama.cpp y derivados | Segun el modelo base | Referencia de comparacion, reconstruible |
-| Codificado NARIQ del mismo modelo base (NARIQ-2, NARIQ-1.6) | Base de 4B | No disponible | ~2 y ~1,6 bits por peso, tipos de Lamplight | Solo Lamplight | No disponible | Variante alternativa dentro del mismo repositorio |
-
-No se indican otros modelos comparables en la informacion proporcionada.
+| Qwen3.5-4B-heretic-WickTrim-GGUF | ~4B (nominal, no verificado) | no disponible | ~1,6-2 bits (trellis, propietaria) | Apache-2.0 segun model card | Solo Lamplight | Builds de investigacion, 3 de 6 verificados en CPU |
+| tvall43/Qwen3.5-4B-heretic | ~4B (nominal) | no disponible | Pesos del modelo base | no disponible | Motores compatibles con el formato del base | Modelo origen de esta cuantizacion |
+| Qwen3.5-4B (Alibaba) | ~4B (nominal) | no disponible | Estándar | no disponible | llama.cpp, vLLM, TGI, etc. | Modelo original publicado el 2 de marzo de 2026 |
+| Cuantizaciones stock IQ2_XXS / IQ1_M del base | ~4B (nominal) | no disponible | ~2 y ~1,6 bits, tipos llama.cpp | no disponible | llama.cpp y derivados | Usadas como referencia; no almacenadas en este repo |
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad de motor: estos archivos no se cargan en llama.cpp estandar, LM Studio, Ollama ni otras aplicaciones basadas en llama.cpp; reportaran tipo de tensor desconocido. Solo funcionan en Lamplight.
-- Estado experimental: proceden de la forma trellis anterior (2 de diciembre de 2026) del metodo WickTrim y se conservan unicamente como material de investigacion; el propio autor indica que no son para uso diario.
-- Pruebas incompletas: solo WICK-2, WICK-1.6 y NARIQ-2 constan como cargados y con respuesta correcta en Lamplight commit 2908ea7 sobre CPU. Los otros tres archivos (NARIQ-1.6, HEAL-WICK-2 y HEAL-WICK-1.6) y la ejecucion en GPU no estaban probados.
-- Puede haber limitaciones de contexto e idioma propias del modelo base, pero no hay informacion disponible al respecto.
-- Licencia no disponible: no se puede asumir permiso para uso comercial ni redistribucion sin consultar la licencia del modelo base y la del repositorio.
-- Sesgos y riesgo de alucinacion: no documentados; se desconocen tanto los datos de entrenamiento como las evaluaciones de seguridad. El ajuste "heretic" sugiere un cambio deliberado en el comportamiento de rechazo, lo que hace mas necesario revisar el modelo antes de cualquier uso con usuarios finales.
-- Recuento de parametros no verificado: el nombre indica un modelo base de 4B, pero la model card no confirma la cifra y no procede inferir tamano de pesos o VRAM a partir del nombre.
-- Comparaciones frente a cuantizaciones estandar no reproducibles dentro del repositorio: los archivos STOCK y el techo Q8 FRAME no estan almacenados y deben regenerarse para verificar los resultados.
-- Nada de lo anterior debe interpretarse como apto para produccion; el repositorio es un artefacto de investigacion con dependencia de un motor propio.
+- Incompatibilidad critica: los ficheros no cargan en llama.cpp estandar, LM Studio ni Ollama; usan tipos de tensor propietarios de Lamplight y otras aplicaciones los rechazan o reportan un tipo de tensor desconocido.
+- Solo WICK-2, WICK-1.6 y NARIQ-2 han sido verificados (en CPU, Lamplight commit 2908ea7); los otros tres ficheros (incluidas las variantes HEAL) y la ejecucion en GPU no estan probadas.
+- La variante "heretic" reduce el rechazo por diseno, lo que conlleva riesgo elevado en despliegues de cara al publico y requiere filtros o politicas adicionales.
+- Cuantizacion a 1,6-2 bits por peso: se espera degradacion de calidad frente al modelo sin cuantizar y al techo Q8; no hay cifras publicadas que cuantifiquen la perdida.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Sesgos conocidos, idiomas soportados y longitud de contexto: no disponibles.
+- Licencia: el campo del repositorio figura como no disponible; el badge de la model card indica Apache-2.0, lo que conviene confirmar antes de un uso comercial.
+- Orientacion investigadora explicita: los propios autores indican que se conservan para verificar resultados, no para uso cotidiano.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MouseWurX/Qwen3.5-4B-heretic-WickTrim-GGUF
+- Modelo en Hugging Face: https://huggingface.co/MouseWurX/Qwen3.5-4B-heretic-WickTrim-GGUF
 - Modelo base: https://huggingface.co/tvall43/Qwen3.5-4B-heretic
-- Articulo de WickTrim: https://huggingface.co/spaces/MouseWurX/WickTrim-paper
-- Metodo y herramientas WickTrim (GitHub): https://github.com/MouseWurX/WickTrim
-- Motor Lamplight (GitHub): https://github.com/MouseWurX/Lamplight
+- Historial de subidas del modelo base: https://huggingface.co/tvall43/Qwen3.5-4B-heretic/commits/main
+- Historial de subidas de este repo: https://huggingface.co/MouseWurX/Qwen3.5-4B-heretic-WickTrim-GGUF/commits/main
+- Modelo original Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Paper de WickTrim: https://huggingface.co/spaces/MouseWurX/WickTrim-paper
+- Paper de Lightwell: https://huggingface.co/spaces/MouseWurX/Lightwell-paper
+- Codigo de WickTrim: https://github.com/MouseWurX/WickTrim
+- Motor Lamplight: https://github.com/MouseWurX/Lamplight
+- Perfil del autor en Hugging Face: https://huggingface.co/MouseWurX
+- Anuncio de Qwen 3.5 4B: https://x.com/Alibaba_Qwen/status/2028460046510965160
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

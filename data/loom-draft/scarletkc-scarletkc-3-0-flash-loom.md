@@ -2,112 +2,122 @@
 
 ## Resumen
 
-ScarletKc-ScarletKc-3.0-Flash-loom es un paquete de inferencia en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF no modificado `ScarletKc/ScarletKc-3.0-Flash-GGUF`, en su variante `ScarletKc-3.0-Flash-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port` a partir del commit `85a695125d`, compilada contra ROCm/hrx-system `cffb8e5e85`, sin bucle de LLM en la generacion.
+ScarletKc-ScarletKc-3.0-Flash-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por el usuario `loom-draft` a partir del checkpoint GGUF sin modificar `ScarletKc/ScarletKc-3.0-Flash-GGUF`, en su variante `Q4_K_M`. No se trata de un modelo nuevo: es un empaquetado que traduce el grafo computacional del GGUF a programas ejecutables por el runtime Loom (`hrx-loom`), orientado a GPUs AMD Strix Halo (APUs con memoria unificada).
 
-Su relevancia es acotada pero concreta: ofrece una via de ejecucion del modelo base sobre GPUs AMD mediante el stack Loom, con un endpoint compatible con OpenAI (`/v1/chat/completions`), una ventana de 40.960 tokens por peticion, 1 peticion concurrente y un maximo de 4.096 tokens de salida fijado por el preset. No es un modelo nuevo ni un fine-tune: es un artefacto de portabilidad generado automaticamente a partir del GGUF original.
+El paquete fue generado de forma automatica con `loom-port` (commit `85a695125d`), sin intervencion de un LLM en el bucle, y se publica bajo licencia MIT. Su relevancia es acotada pero tecnica: permite servir el modelo con el stack Loom en lugar de llama.cpp sobre hardware AMD, con un rendimiento de decodificacion ligeramente superior (+5 % a +14 % segun contexto) pero un prefill sustancialmente peor (-84 % a -86 %) en las mediciones publicadas.
 
-La ficha debe leerse con cautela: el propio autor advierte de que se trata de un runtime en estado de borrador, que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servirlo, y que la mayoria de las puertas de correccion y las mediciones de rendimiento en Strix Halo estan pendientes de re-medicion.
+El estado del paquete es de borrador: depende de un runtime no publicado (hrx-loom 0.3.0 y Lemonade no pueden servirlo todavia) y las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "sin evidencia".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (heredada del checkpoint GGUF `ScarletKc/ScarletKc-3.0-Flash-GGUF`; no se detalla en la informacion disponible) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (unica variante empaquetada) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (el paquete no documenta la arquitectura del modelo base) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom) |
+| Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `weights.loom`; incluye `tokenizer.json`, `llm_config.json`, `model.json` y `model.json.lock` |
-
-Otras especificaciones operativas declaradas: concurrencia de 1 peticion, `max_tokens` de 4.096 en el preset, API estilo OpenAI, decodificacion especulativa no aplicable, entrada de audio no aplicable y entrada de imagen no soportada por Loom (aunque el modelo upstream si la tiene).
+| Formato de pesos | GGUF (origen) empaquetado como programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del checkpoint base: no se indican tipo de transformer, numero de capas, dimensiones, atencion, ni si emplea mezcla de expertos. Tampoco hay datos sobre el entrenamiento del modelo original: numero de tokens, composicion del dataset, fases de RLHF o DPO, o tecnicas de alineacion.
+No se dispone de informacion sobre la arquitectura del modelo base `ScarletKc/ScarletKc-3.0-Flash-GGUF`: la model card del paquete no describe si es un transformer denso, MoE o hibrido, ni el numero de parametros, tokens de entrenamiento o metodo de alineacion (RLHF, DPO, etc.).
 
-Lo que si se documenta es la tuberia de generacion del paquete Loom. `loom-port` (commit `85a695125d`) compila el GGUF `ScarletKc-3.0-Flash-Q4_K_M.gguf` (revision `f4cda12` del repositorio `ScarletKc/ScarletKc-3.0-Flash-GGUF`) a programas `.loom` especificos para AMD Strix Halo (`gfx1151`), con kernels generados y verificables. La generacion se hizo con `loom-port` en solitario, sin LLM en el bucle, y el paquete incluye un `model.json.lock` con los ficheros fuente fijados por sha256 que `loom-fetch` comprueba en la descarga. El campo `loom-skills` y la version de `hrx-loom` figuran como desconocidos en la tarjeta; el generador de tarjeta es `7742274` y el esquema de tarjeta es `loom-card/3`.
+Lo que si documenta la tarjeta es la capa de despliegue: `loom-port` compila el grafo del GGUF a programas `.loom` que ejecuta `loom-serve` sobre `amdgpu://` mediante ROCm/hrx-system. El paquete fija dos opciones de ejecucion relevantes: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva por adelantado el pool de memoria en lugar de crecimiento elastico). El preset limita la concurrencia a 1 peticion y la salida maxima a 4.096 tokens.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante endpoint HTTP compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 40.960 tokens por peticion, con 4.096 tokens maximos de salida por preset.
-- Concurrencia de 1 peticion simultanea; el gate `consistency` (salida identica en peticiones concurrentes frente a aisladas) esta pendiente de re-medicion.
-- Tool calling / function calling: estado "no determinado" en la tarjeta; el gate `agent` (bucle multi-turno de tool calling) existe pero no tiene ejecucion registrada.
-- Razonamiento / thinking mode y esfuerzo de razonamiento: estado "no determinado"; existe el gate `agent_think_off` para el bucle de tool calling con thinking desactivado.
-- Muestreo (temperatura, top_k, semilla, penalizaciones): estado "no determinado"; el gate `sampling` esta pendiente de re-medicion.
-- Decodificacion especulativa: no aplicable en este paquete.
-- Entrada de imagen: no soportada por Loom, aunque el modelo upstream si dispone de ella; el gate `vision` compara la entrada de imagen frente a llama.cpp con el mismo proyector.
-- Entrada y salida de audio: no aplicable.
-- Capacidades multilingues: no disponibles como dato explicito, pero el modelo base tiene entrada de imagen, lo que sugiere un modelo multimodales; el listado de idiomas no se documenta.
+- API compatible con OpenAI (`/v1/chat/completions`) servida por `loom-serve` en `127.0.0.1:8080`.
+- Contexto de hasta 40.960 tokens por peticion.
+- Concurrencia de 1 peticion simultanea (sin batching paralelo en el preset).
+- Salida maxima de 4.096 tokens (`max_tokens` del preset).
+- Tool calling: no determinado.
+- Razonamiento / modo thinking: no determinado.
+- Esfuerzo de razonamiento: no determinado.
+- Decodificacion especulativa: no aplicable (el GGUF no tiene cabeza MTP y no hay drafter publicado para este modelo exacto).
+- Entrada de imagen: no soportada por Loom, aunque el modelo upstream si la tiene.
+- Entrada/salida de audio: no aplicable.
+- Muestreo: no determinado.
 
 ## Casos de uso
 
-- Servicio de chat local sobre GPU AMD Strix Halo: el paquete se sirve con `loom-serve --device=amdgpu://` y expone un endpoint OpenAI; permite integrar el modelo en aplicaciones existentes que ya hablan el esquema `/v1/chat/completions` sin adaptadores propios.
-- Asistente de documentos largos en local: los 40.960 tokens de contexto permiten procesar articulos tecnicos, contratos o informes de decenas de paginas en una sola peticion, con la ventaja de no depender de nube.
-- Prototipado de agentes con tool calling: el paquete incluye gate `agent` para validar el bucle multi-turno de herramientas y la reutilizacion de historial; aunque el estado sea "no determinado", sirve como banco de pruebas para decidir si el upstream soporta el flujo antes de invertir en infraestructura.
-- Evaluacion comparativa de runtimes AMD frente a llama.cpp: los gates `golden`, `compare`, `kl`, `sampling` y `decision` estan disenados para medir tokens codiciosos, log-probs top-5, divergencias y distribucion de primer token frente a la referencia de llama.cpp; util en proyectos que quieran cuantificar la fidelidad numerica de Loom.
-- Despliegue en equipos con GPU integrada AMD: al usar cuantizacion Q4_K_M y memoria en pool fijo (`--pool_backing=fixed`), el paquete apunta a entornos donde no hay GPU NVIDIA y donde un modelo de tamano medio en 4 bits puede caber en VRAM compartida.
-- Reproduccion de resultados de investigacion: `REPORT.md`, `info.json` y `model.json.lock` documentan comandos, versiones y valores exactos de cada medicion, lo que permite auditar o reproducir una comparativa de inferencia en una maquina equivalente.
+- Servir el modelo en APUs AMD Strix Halo con el stack Loom: el paquete esta pensado para `loom-serve` sobre `amdgpu://` con memoria unificada, donde evita la sobrecarga de llama.cpp en decodificacion de contexto largo (+14 % a 32k tokens).
+- Evaluacion comparativa de runtimes: util como banco de pruebas para medir Loom frente a llama.cpp ROCm con el mismo GGUF, los mismos prompts y el mismo runner (DevLab Dispatch), con la salvedad de que el prefill de Loom es un 84-86 % mas lento.
+- Chat interactivo de un solo usuario: con 57,3 tok/s de decodificacion en prompt corto y 55,8-56,2 tok/s en contextos de 2k-32k, es adecuado para conversacion en tiempo real de un unico cliente.
+- Procesamiento de documentos largos con restricciones: el contexto de 40.960 tokens permite cargar documentos extensos, pero el prefill de ~165 tok/s implica unos 100 segundos para un prompt de 16k tokens, por lo que solo es viable si la latencia de arranque no es critica.
+- Integracion en pipelines con API OpenAI: al exponer `/v1/chat/completions`, puede conectarse a clientes y frameworks que hablan el protocolo OpenAI sin adaptadores, siempre que se acepte el limite de una peticion concurrente.
+- Pruebas de portabilidad de checkpoints GGUF: sirve para validar el flujo `loom-port` -> `loom-fetch` -> `loom-serve` con un modelo concreto antes de portar otros checkpoints.
+- Despliegue en entornos con licencia permisiva: la licencia MIT del paquete facilita su redistribucion interna, aunque las obligaciones del modelo base deben verificarse por separado (no disponible en la informacion).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica que, para AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), los resultados de este paquete "no se han re-medido todavia", y que ninguna de las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) tiene ejecucion registrada. Una puerta sin ejecucion registrada no constituye evidencia.
+Mediciones publicadas en la model card, en AMD DevLab Dispatch Strix Halo a 85 W, frente a llama.cpp ROCm `llamacpp-rocm/b1418` con el mismo GGUF, runner y prompts:
 
-| Benchmark | Estado | Valor |
+| Metrica | Loom | Margen vs mejor llama.cpp |
 |---|---|---|
-| MMLU | No disponible | No disponible |
-| HumanEval | No disponible | No disponible |
-| GSM8K | No disponible | No disponible |
-| Gates de correccion Loom vs llama.cpp | Pendiente de re-medicion | Sin evidencia registrada |
+| Decode tok/s, prompt corto | 57,3 | +6 % |
+| Decode tok/s, contexto 2k | 55,8 | +5 % |
+| Decode tok/s, contexto 32k | 56,2 | +14 % |
+| Prefill tok/s, documento 1k | 164,9 | -84 % |
+| Prefill tok/s, documento 2k | 163,7 | -86 % |
+| Prefill tok/s, documento 8k | 167,5 | -86 % |
+| Prefill tok/s, documento 16k | 166,4 | -86 % |
+| Prefill tok/s, documento 32k | 165,5 | -85 % |
+| 4 streams, decode agregado | no medido | no disponible |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+
+Metodologia: mediana de 3 sesiones; Loom cronometrado por el cliente y llama.cpp por su servidor; sin barrido de ajuste en ninguno de los dos motores; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`. Un margen dentro de +-3 % se considera empate. El techo roofline no se calculo. Medicion del 2026-12-26 en el runner X2-LA03-S01-D06.
+
+No hay benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; la tarjeta no publica cifras de memoria del preset, solo el tipo de cuantizacion Q4_K_M y el uso de `--pool_backing=fixed` para reservar el pool por adelantado.
-- GPU objetivo documentada: AMD Strix Halo (gfx1151), en concreto Ryzen AI Max+ 395; la linea de comandos usa `--device=amdgpu://?completion_spin_ns=4294967295`.
-- GPU NVIDIA: no se menciona soporte en la informacion disponible.
-- Despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`) o Lemonade (`lemonade pull`). Ojo: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlo aun; hay que compilar `loom-serve` desde el commit `85a695125d` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Descarga de artefactos: `loom-fetch huggingface:loom-draft/ScarletKc-ScarletKc-3.0-Flash-loom:chat --output=ScarletKc-3.0-Flash`.
-- Latencia y throughput: no disponibles; las mediciones de rendimiento frente a llama.cpp en Strix Halo no se han re-medido.
-- Opciones de despliegue alternativas (vLLM, TGI, Ollama, llama.cpp): no documentadas para este paquete; el GGUF upstream puede ser usado por herramientas que acepten GGUF, pero el port Loom es especifico de AMD.
+- VRAM: no disponible (el paquete no declara el tamano del checkpoint Q4_K_M; en Strix Halo se usa memoria unificada en lugar de VRAM dedicada).
+- GPU objetivo: AMD Strix Halo (APU con memoria unificada), ejecutada via `amdgpu://` con ROCm/hrx-system.
+- GPU consumer: no hay datos para RTX 4090, A100 ni H100; el runtime documentado es exclusivamente AMD.
+- Despliegue: `loom-serve` (hrx-loom) o Lemonade (`lemonade pull loom-draft/ScarletKc-ScarletKc-3.0-Flash-loom`), con la advertencia de que las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas y hay que compilar `loom-serve` desde el commit `85a695125d` de loom-port.
+- Throughput: 57,3 tok/s de decode en prompt corto, 55,8-56,2 tok/s en contextos de 2k-32k, y 163,7-167,5 tok/s de prefill, medidos a 85 W en Strix Halo.
+- Memoria: el preset usa `--pool_backing=fixed`, que reserva el pool completo al arrancar; el tamano del pool no se detalla.
 
 ## Comparativa con modelos similares
 
-| Aspecto | ScarletKc-ScarletKc-3.0-Flash-loom | ScarletKc/ScarletKc-3.0-Flash-GGUF (origen) | llama.cpp sobre el mismo GGUF |
-|---|---|---|---|
-| Naturaleza | Paquete Loom (programas `.loom` + tarjeta) | Checkpoint GGUF Q4_K_M | Runtime generico sobre el mismo GGUF |
-| Contexto declarado | 40.960 tokens por peticion | No disponible | No disponible en la informacion |
-| Concurrencia | 1 peticion | No disponible | No disponible |
-| GPU objetivo | AMD gfx1151 (Strix Halo) | No especifica | No especifica |
-| Correccion frente a referencia | Gates pendientes de re-medicion | Es la referencia | Es la referencia |
-| Soporte de imagen | No soportado por Loom (upstream si) | Segun el autor, con proyector | Si (gate `vision` con el mismo proyector) |
-| Licencia | MIT | MIT (hereda del repositorio base) | MIT |
-| Madurez | Runtime en borrador | Modelo base | Runtime estable |
+No hay datos del modelo base (parametros, contexto nativo, calidad) que permitan compararlo con alternativas de su categoria. La comparativa disponible es de runtime, no de modelo:
 
-No hay datos de rendimiento ni de parametros que permitan comparar con otras familias de modelos del mismo tamano; no disponible.
+| Aspecto | Loom (este paquete) | llama.cpp ROCm b1418 |
+|---|---|---|
+| Mismo GGUF | Si (Q4_K_M) | Si (Q4_K_M) |
+| Decode, prompt corto | 57,3 tok/s | ~54 tok/s (inferido del +6 %) |
+| Decode, 32k contexto | 56,2 tok/s | ~49 tok/s (inferido del +14 %) |
+| Prefill, 16k | 166,4 tok/s | ~1.189 tok/s (inferido del -86 %) |
+| Concurrencia | 1 peticion | configurable con `-np` |
+| Madurez | Borrador, requiere build propio | Release estable |
+| Licencia del paquete | MIT | MIT |
+
+Los valores de llama.cpp son inferidos a partir de los margenes publicados, no medidos directamente en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Runtime en borrador: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no sirven las `.loom` generadas con `loom-port` `85a695125d`; hay que compilar `loom-serve` desde ese commit con flags especificos.
-- Ninguna de las puertas de correccion tiene evidencia registrada: no hay mediciones de `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits` ni `decision` en Strix Halo.
-- Rendimiento no medido: no se han re-medido los resultados frente a llama.cpp en gfx1151.
-- Tool calling, razonamiento y muestreo figuran como "no determinado"; no se debe asumir que funcionen en produccion.
-- Sin soporte de imagen en Loom, aunque el modelo upstream (que aparentemente es multimodal por la referencia al proyector) si lo tenga.
-- Concurrencia limitada a 1 peticion y maximo de 4.096 tokens de salida por peticion, insuficientes para pipelines de alto throughput.
-- Riesgo de alucinacion: no evaluado; no hay datos de evaluacion de calidad, por lo que se recomienda validar las salidas antes de usarlas en produccion.
-- Idiomas soportados no documentados; se debe verificar que el idioma de destino este bien cubierto antes de desplegar.
-- Licencia MIT permite uso comercial y modificacion, pero al ser un port derivado del modelo base, se recomienda revisar los terminos del repositorio `ScarletKc/ScarletKc-3.0-Flash-GGUF` y, si aplica, del modelo original, que no se documentan aqui.
-- Las advertencias de dependencia de revision: dependencia de un commit concreto (`cffb8e5e85`), de una version de `loom-port` y de un modelo base en revision `f4cda12`; conviene fijar los hashes (lo hace `model.json.lock`) para reproducibilidad.
+- Runtime en estado de borrador: hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde el commit `85a695125d` de loom-port con Bazel.
+- Sin evidencia de correccion: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como "sin evidencia", por lo que no hay garantia publicada de que la salida coincida con la de llama.cpp.
+- Prefill muy lento: entre un 84 % y un 86 % por debajo de llama.cpp, lo que penaliza cargas con prompts largos (un documento de 16k tokens tarda ~100 s en procesarse).
+- Concurrencia limitada a 1 peticion, lo que impide servir a varios usuarios simultaneos con este preset.
+- Sin decodificacion especulativa: el GGUF no incluye cabeza MTP y no hay drafter publicado para este modelo.
+- Capacidades del modelo base no verificadas: tool calling, modo thinking, esfuerzo de razonamiento y muestreo figuran como "no determinado".
+- Vision no disponible en Loom aunque el modelo upstream la soporte.
+- Idiomas, sesgos y riesgo de alucinacion del modelo base: no disponible.
+- La espera activa (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo en GPU, algo a tener en cuenta en sistemas con pocos nucleos.
+- El paquete tiene 45 descargas y 0 likes; no hay evidencia de uso en produccion.
+- La licencia MIT cubre el paquete Loom; las condiciones del modelo base `ScarletKc/ScarletKc-3.0-Flash-GGUF` no se detallan en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/ScarletKc-ScarletKc-3.0-Flash-loom
-- Modelo base en Hugging Face: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash-GGUF
-- Cliente `hrx-loom` 0.3.0: https://pypi.org/project/hrx-loom/ (instalacion con `pipx install "hrx-loom[hf]==0.3.0"`)
-- Lemonade (servidor de modelos): https://lemonade-server.ai/docs/guide/install/
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Repositorio `loom-port`: https://github.com/loom-fun/loom-port
-- Commit usado de `loom-port`: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/ScarletKc-ScarletKc-3.0-Flash-loom
+- Modelo base GGUF: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash-GGUF
+- Repositorio loom-port (commit de generacion): https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- Los resultados de busqueda web devuelven unicamente el producto Loom de grabacion de video (`loom.com`, `loom.fr`) y la integracion de Loom en Atlassian; no estan relacionados con este paquete y no aportan informacion tecnica adicional sobre el modelo.
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade (servidor): https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de referencia en DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/51909797336
+- `info.json` del paquete (throughput y techos roofline): https://huggingface.co/loom-draft/ScarletKc-ScarletKc-3.0-Flash-loom/blob/main/info.json

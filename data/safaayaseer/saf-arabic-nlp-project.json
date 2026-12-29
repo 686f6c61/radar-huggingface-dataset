@@ -5,7 +5,7 @@
   "author": "SafaaYaseer",
   "url": "https://huggingface.co/SafaaYaseer/saf-arabic-nlp-project",
   "created_at": "2026-11-21T05:12:17.000Z",
-  "updated_at": "2026-12-23T18:32:26.000Z",
+  "updated_at": "2026-12-23T19:51:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -34,13 +34,13 @@
     "model-index",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 56650376,
-  "storage_human": "57 MB",
+  "storage_bytes": 72591869,
+  "storage_human": "73 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -57,13 +57,13 @@
       "task": "Sentiment analysis",
       "dataset": "Arabic Reviews (cleaned)",
       "metric": "Accuracy",
-      "value": 0.682
+      "value": 0.681
     },
     {
       "task": "Sentiment analysis",
       "dataset": "Arabic Reviews (cleaned)",
       "metric": "Macro F1",
-      "value": 0.682
+      "value": 0.678
     }
   ],
   "sources": []

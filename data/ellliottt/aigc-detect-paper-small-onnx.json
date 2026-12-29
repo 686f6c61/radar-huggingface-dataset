@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Windows Powershell- Detect Docking Stations and attached monitors",
+      "url": "https://www.tenforums.com/software-apps/39717-windows-powershell-detect-docking-stations-attached-monitors.html",
+      "snippet": "Feb 4, 2016 · Windows Powershell- Detect Docking Stations and attached monitors I am trying to write a script to detect all docking …"
+    }
+  ]
 }

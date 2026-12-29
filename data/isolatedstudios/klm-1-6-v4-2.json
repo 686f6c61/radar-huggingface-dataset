@@ -5,7 +5,7 @@
   "author": "isolatedstudios",
   "url": "https://huggingface.co/isolatedstudios/KLM-1.6-V4",
   "created_at": "2026-12-27T20:16:10.000Z",
-  "updated_at": "2026-12-27T22:48:42.000Z",
+  "updated_at": "2026-12-28T18:47:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1125,
   "trending_score": 0,
   "parameters": 98975308,
   "parameters_human": "99.0M",

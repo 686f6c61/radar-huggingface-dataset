@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`kalyaskye/h3-loras` es un repositorio espejo (mirror) que agrupa 17 LoRAs destinadas al modelo MiniMax H3. No se trata de un modelo base, sino de un conjunto de adaptadores de bajo rango (LoRA) publicados originalmente por distintos autores en Civitai y recopilados aquí para poder cargarlos por URL en servicios de inferencia alojada. El autor del repositorio, `kalyaskye`, actúa únicamente como agregador: la model card atribuye explícitamente todo el crédito a los autores originales de Civitai y no incluye información sobre el proceso de entrenamiento de cada adaptador.
+`h3-loras` es un repositorio espejo (mirror) publicado por el usuario kalyaskye en Hugging Face que reúne 20 adaptadores LoRA para el modelo MiniMax H3, una arquitectura orientada a la generación de vídeo/imagen a partir de texto y de imagen. El repositorio no contiene pesos de un modelo base ni código de entrenamiento: su función es servir de almacenamiento estable con URLs directas para cargar los LoRA en servicios de inferencia alojada.
 
-El contenido está marcado con la etiqueta `not-for-all-audiences` y los nombres de los ficheros remiten a adaptadores de contenido sexual explícito y de modificación de físicos corporales sobre el modelo MiniMax H3. El repositorio ocupa 4,8 GB y se actualizó por última vez el 1 de octubre de 2026. La relevancia técnica es limitada fuera de ese nicho: su interés principal es como ejemplo de distribución de LoRAs por URL para pipelines de inferencia alojada, no como artefacto con valor para investigación general.
+Los adaptadores proceden de autores de la plataforma Civitai, y la mayoría están orientados a contenido para adultos, física de movimiento (jiggle, rebote, twerk, giros de cadera) y controles deslizantes de realismo o velocidad de movimiento. El repositorio ocupa 7,0 GB y lleva la etiqueta `not-for-all-audiences`.
 
-No hay información disponible sobre arquitectura del modelo base, número de parámetros, contexto, licencia ni idiomas soportados, más allá de la librería declarada (`minimax-h3`) y los tags del repositorio. Cualquier evaluación de capacidades debe remitirse al modelo base MiniMax H3 y a las fichas individuales de cada LoRA en Civitai.
+Es relevante ahora porque refleja una práctica creciente en el ecosistema: usar Hugging Face como CDN de facto para adaptadores LoRA de terceros que se consumen por URL en pipelines de difusión/ vídeo, lo que plantea cuestiones de trazabilidad, licencia y moderación para equipos que integren este tipo de ficheros en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene LoRAs, no un modelo base; librería declarada: `minimax-h3`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (adaptadores LoRA sobre el modelo base MiniMax H3; no se describe la arquitectura del base) |
+| Parametros totales | no disponible (20 ficheros LoRA; tamano total del repo: 7,0 GB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se menciona `bf16` en el nombre de uno de los ficheros, `jiggle_walk_v2`) |
+| Tipos de cuantizacion | no disponible (uno de los ficheros se etiqueta como bf16 en su nombre: `jiggle_walk_v2`) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene ficheros de adaptadores LoRA; no se detalla el formato exacto en la información proporcionada) |
+| Licencia | no disponible (el autor indica permiso expreso del creador solo para el LoRA `movement_speed_slider_v1`) |
+| Formato de pesos | no disponible (ficheros de adaptadores LoRA; el formato exacto no se especifica en la model card) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base MiniMax H3 ni sobre la del adaptador. Por la naturaleza del repositorio, se trata de LoRAs (Low-Rank Adaptation): adaptadores de bajo rango que se acoplan a un modelo base congelado para modificar su comportamiento, en este caso orientado a estilos visuales, físicas corporales y contenido explícito. El repositorio no documenta rangos, dimensiones de las matrices, datasets de entrenamiento, número de pasos ni hiperparámetros de ninguno de los 17 adaptadores.
+No hay información publicada sobre la arquitectura del modelo base MiniMax H3 ni sobre el procedimiento de entrenamiento de los LoRA. La model card únicamente documenta la correspondencia entre cada fichero del repositorio y su versión de origen en Civitai, sin detallar datos de entrenamiento, número de pasos, rango del LoRA, tasa de aprendizaje ni composición del dataset.
 
-Tampoco se indica si los LoRAs se entrenaron con técnicas adicionales (regularización, captions específicos, uso de datasets curados) ni si son compatibles entre sí. El único dato técnico deducible de los nombres es que al menos un fichero (`jiggle_walk_v2`) se distribuye en `bf16`, y que varios adaptadores parecen estar orientados a image-to-video (`ass_jiggle_i2v_v1`) y a animación de personajes (`zero_two_dance_h3`).
+Los nombres de los ficheros permiten inferir su función: adaptadores de estilo y anatomía (`h3_realism_slider`, `icy_realism_v1`, `galaxyace_h3`, `instapic_m3_v4`), de física y movimiento (`heavy_breasts_physics_v1`, `jiggle_walk_v2`, `hip_gyration_h3`, `slop_bounce_h3`, `slop_twerk_v02_e7`, `icy_twerk_pro_max_v2`, `ass_jiggle_i2v_v1`, `thick_jiggles_h3_2000`) y de contenido explícito (`mystic_xxx_v4`, `hmnsfw_aio_v2`, `hmmasturbation_v2`, `fingering_v4`, `fingering_pussy_v11`). Uno de ellos se marca como adaptador imagen-a-vídeo (`ass_jiggle_i2v_v1`, con la etiqueta `fl2va` en el nombre).
 
 ## Capacidades
 
-- Aplicación de estilos y modificaciones sobre el modelo base MiniMax H3 mediante LoRA: el repositorio no aporta capacidades propias, sino que altera las del modelo subyacente.
-- Adaptadores orientados a contenido visual explícito: la mayoría de los ficheros corresponden a LoRAs de contenido para adultos según los nombres y la etiqueta `not-for-all-audiences`.
-- Adaptadores de modificación de físicas corporales: varios ficheros (`heavy_breasts_physics_v1`, `jiggle_walk_v2`, `ass_jiggle_i2v_v1`) apuntan a simulación de movimiento y físicas.
-- Adaptadores de animación y baile: `zero_two_dance_h3`, `hip_gyration_h3`, `icy_twerk_pro_max_v2`, `slop_twerk_v02_e7`.
-- Adaptadores de estilo visual: `mystic_xxx_v4`, `icy_realism_v1`, `galaxyace_h3`, `h3_realism_slider`.
-- Carga por URL en inferencia alojada: el propósito declarado del mirror es permitir el uso de estos LoRAs en servicios que aceptan URLs de Hugging Face.
-- Tool calling, agentes, razonamiento multi-paso, multilingüismo, visión o audio: no disponible en la información proporcionada.
+- Aplicación de estilos visuales y ajustes de realismo sobre el modelo base MiniMax H3 mediante LoRA de bajo rango.
+- Control de parámetros de movimiento mediante adaptadores tipo slider (`movement_speed_slider_v1`, `h3_realism_slider`).
+- Modificación de física de tejidos y movimiento corporal en secuencias generadas.
+- Adaptadores específicos para flujos imagen-a-vídeo (I2V).
+- Carga por URL en servicios de inferencia alojada, según declara el autor.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No se documenta modo de pensamiento ni capacidades de audio.
 
 ## Casos de uso
 
-- Distribución de LoRAs para inferencia alojada: el repositorio permite referenciar cada adaptador mediante una URL estable de Hugging Face, lo que simplifica la carga en plataformas que no permiten subir ficheros locales y evita duplicar pesos en cada entorno.
-- Pruebas comparativas de adaptadores sobre MiniMax H3: un investigador puede cargar varios LoRAs del mismo repositorio y comparar su efecto sobre el modelo base con un pipeline común, aunque deberá consultar cada ficha de Civitai para conocer los parámetros recomendados.
-- Archivado y preservación de adaptadores: al ser un mirror, sirve como copia de respaldo de LoRAs publicados en Civitai, que pueden desaparecer o cambiar de versión; el repositorio fija versiones concretas (por ejemplo, la versión 3266628 para `mystic_xxx_v4`).
-- Reproducción de resultados creativos: un usuario que haya generado imágenes o vídeos con una versión concreta de un LoRA puede recuperar exactamente esa versión desde el mirror y reproducir el resultado, algo que no siempre es posible si el autor original actualiza el fichero.
-- Integración en pipelines de generación visual: los adaptadores de físicas y animación (`jiggle_walk_v2`, `hip_gyration_h3`) pueden incorporarse a flujos de generación de vídeo o animación de personajes sobre MiniMax H3, siempre que el pipeline soporte carga de LoRAs por URL.
-- Estudio de la ecosistema de LoRAs en Civitai: el repositorio documenta en una tabla la correspondencia entre nombre de fichero y versión de Civitai, lo que facilita el análisis de procedencia, versionado y popularidad de adaptadores en esa plataforma.
-- Evaluación de riesgos de contenido: equipos de moderación pueden usar el repositorio como muestra de adaptadores explícitos para calibrar clasificadores o políticas de filtrado en servicios de inferencia alojada.
+- **Investigación sobre adaptadores LoRA en modelos de vídeo**: el repositorio permite descargar 20 adaptadores distintos y comparar su efecto sobre el mismo modelo base en condiciones controladas, útil para estudiar cómo el rango y los datos de entrenamiento afectan a la fidelidad del estilo.
+- **Evaluación de cadenas de carga por URL**: equipos que construyan servicios de inferencia alojada pueden usar este mirror para probar la carga remota de LoRA sin almacenar los ficheros en su propia infraestructura.
+- **Prototipado de controles deslizantes de parámetros**: los adaptadores `h3_realism_slider` y `movement_speed_slider_v1` sirven como referencia para diseñar interfaces de ajuste continuo de atributos en herramientas de generación.
+- **Estudio de moderación y filtrado de contenido**: al tratarse de un conjunto con etiqueta `not-for-all-audiences` y nombres explícitos, es un caso práctico para calibrar clasificadores de contenido y políticas de bloqueo en plataformas que acepten modelos de terceros.
+- **Auditoría de licencias en repositorios espejo**: el repositorio ilustra el problema de los mirrors sin licencia declarada; puede usarse como ejemplo en revisiones de cumplimiento antes de incorporar adaptadores de Civitai a un producto.
+- **Análisis de física de movimiento en generación de vídeo**: los adaptadores de jiggle, rebote y giro permiten estudiar hasta qué punto los LoRA de bajo rango pueden alterar la coherencia temporal de la física en secuencias generadas.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +52,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 4,8 GB en total, pero ese tamaño corresponde a los 17 adaptadores LoRA, no al modelo base; la VRAM necesaria dependerá de MiniMax H3, cuyos requisitos no se detallan.
+- VRAM estimada: no disponible. El repositorio pesa 7,0 GB, lo que da un orden de magnitud del espacio en disco necesario para los adaptadores, pero la VRAM depende del modelo base MiniMax H3, cuyas especificaciones no se publican aquí.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el propósito declarado es la carga por URL en inferencia alojada; no se especifican servidores compatibles (vLLM, llama.cpp, Ollama, TGI u otros).
+- Opciones de despliegue: el autor indica que los ficheros están pensados para cargarse por URL en inferencia alojada. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la información proporcionada repositorios comparables de LoRAs espejo para MiniMax H3, ni se dispone de datos del modelo base que permitan una comparación con alternativas.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de los adaptadores.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el repositorio está etiquetado como `not-for-all-audiences` y la mayoría de los adaptadores tienen nombres explícitos; no es apto para entornos sin control de edad ni para uso en productos dirigidos al público general.
-- Licencia no especificada: no hay licencia declarada, ni para el repositorio ni para los adaptadores individuales. Esto impide determinar si el uso comercial está permitido; en la práctica, debe asumirse que no hay autorización explícita y consultar cada ficha original en Civitai.
-- Procedencia y derechos: los adaptadores fueron creados por terceros en Civitai y aquí solo se replican; el autor del mirror no documenta permisos de redistribución de los autores originales.
-- Falta total de documentación técnica: no se indican rangos, pasos de entrenamiento, datasets, prompts de activación ni pesos recomendados, lo que dificulta reproducir resultados de forma fiable.
-- Dependencia del modelo base: los LoRAs no funcionan de forma autónoma; requieren MiniMax H3 y un pipeline compatible con carga de adaptadores, cuyos requisitos y limitaciones no se detallan.
-- Riesgo de sesgos y contenido dañino: el contenido explícito puede incorporar sesgos de representación corporal y de género; no se documenta ninguna mitigación.
-- Sin garantías de mantenimiento: al ser un mirror de un tercero, las versiones pueden quedar obsoletas o retirarse sin aviso, y no hay canal de soporte indicado.
-- Fecha de creación futura en los metadatos (2026-09-25): conviene verificar la integridad y vigencia del repositorio antes de usarlo en producción.
+- Contenido para adultos: el repositorio lleva la etiqueta `not-for-all-audiences` y la mayoría de los adaptadores tienen nombres explícitos; no es apto para productos orientados al público general.
+- Licencia no declarada: el repositorio no indica licencia. Solo se documenta que el creador de `movement_speed_slider_v1` permite mirrors en Hugging Face. Para el resto, el uso comercial no está autorizado de forma explícita y requiere contactar con cada autor original en Civitai.
+- Trazabilidad: los adaptadores son obra de terceros y el repositorio es un mirror; no hay garantía de que los ficheros coincidan exactamente con las versiones originales de Civitai.
+- Repositorio dependiente de un modelo base no documentado: sin la model card de MiniMax H3 no se pueden conocer contexto, arquitectura, idiomas ni requisitos de VRAM.
+- Riesgo de artefactos: los LoRA de física y movimiento en modelos de vídeo suelen degradar la coherencia temporal cuando se combinan entre sí o se aplican con pesos altos; no hay documentación de pesos recomendados.
+- Sin información sobre sesgos, alucinación o rendimiento medido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kalyaskye/h3-loras
-- Civitai, Mystic XXX v4.0 (versión 3266628): https://civitai.com/model-versions/3266628
-- Civitai, Minimax H3 - Tiddies and Realism Slider (versión 3229050): https://civitai.com/model-versions/3229050
-- Civitai, HMBreasts V2 (versión 3268969): https://civitai.com/model-versions/3268969
-- Civitai, Heavy Breasts Physics V1 (versión 3340638): https://civitai.com/model-versions/3340638
-- Civitai, HMNSFW AIO Sex LoRA V2 (versión 3206518): https://civitai.com/model-versions/3206518
-- Civitai, HMMasturbation v2.0 (versión 3310312): https://civitai.com/model-versions/3310312
-- Civitai, Fingering MM-H3 v4 (versión 3342915): https://civitai.com/model-versions/3342915
-- Civitai, ICY Realism H3 v1.0 (versión 3308945): https://civitai.com/model-versions/3308945
-- Civitai, Fingering Pussy v1.1_H3 (versión 3342542): https://civitai.com/model-versions/3342542
-- Civitai, Icy Twerk Pro MAX v2 (versión 3289971): https://civitai.com/model-versions/3289971
-- Civitai, H3 JIGGLE WALK v2.0 bf16 (versión 3288874): https://civitai.com/model-versions/3288874
-- Civitai, Hip Gyration MiniMaxH3 (versión 3257629): https://civitai.com/model-versions/3257629
-- Civitai, Zero-Two Dance MiniMaxH3 (versión 3264304): https://civitai.com/model-versions/3264304
-- Civitai, slop bounce MiniMax H3 LoRa (versión 3250381): https://civitai.com/model-versions/3250381
-- Civitai, Slop Twerk MiniMax H3 V0.2 epoch 7 (versión 3283175): https://civitai.com/model-versions/3283175
-- Civitai, H3 Ass jiggle (I2V) fl2va v1.0 (versión 3255024): https://civitai.com/model-versions/3255024
-- Civitai, GalaxyAce LoRA MiniMax H3 (versión 3201619): https://civitai.com/model-versions/3201619
+- Fuentes originales en Civitai (según la model card, versiones de modelo):
+  - https://civitai.com/model-versions/3266628
+  - https://civitai.com/model-versions/3229050
+  - https://civitai.com/model-versions/3268969
+  - https://civitai.com/model-versions/3340638
+  - https://civitai.com/model-versions/3206518
+  - https://civitai.com/model-versions/3310312
+  - https://civitai.com/model-versions/3342915
+  - https://civitai.com/model-versions/3308945
+  - https://civitai.com/model-versions/3342542
+  - https://civitai.com/model-versions/3289971
+  - https://civitai.com/model-versions/3288874
+  - https://civitai.com/model-versions/3257629
+  - https://civitai.com/model-versions/3264304
+  - https://civitai.com/model-versions/3250381
+  - https://civitai.com/model-versions/3283175
+  - https://civitai.com/model-versions/3255024
+  - https://civitai.com/model-versions/3201619
+  - https://civitai.com/model-versions/3495841
+  - https://civitai.com/model-versions/3525991

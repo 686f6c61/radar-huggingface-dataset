@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Spreadsheet-RL-4B es un checkpoint de 4.411.424.256 parámetros derivado de `Qwen/Qwen3-4B-Thinking-2507` y post-entrenado mediante aprendizaje por refuerzo con recompensas basadas en resultados (GRPO) para actuar como agente especializado en tareas de hoja de cálculo (Excel). Lo desarrolla el grupo Spreadsheet-RL y se publica bajo licencia Apache-2.0, con fecha de creación en el Hub el 23 de mayo de 2026 y actualización el 17 de diciembre de 2026.
+Spreadsheet-RL-4B es un checkpoint de agente de hojas de calculo de 4.411 millones de parametros, desarrollado por el equipo Spreadsheet-RL y derivado de Qwen/Qwen3-4B-Thinking-2507. Se ha post-entrenado mediante aprendizaje por refuerzo (GRPO) orientado a tareas realistas de Microsoft Excel, dentro de un entorno multi-turno denominado Spreadsheet Gym que combina herramientas nativas de hoja de calculo, ejecucion de codigo en sandbox y reevaluacion de formulas en Excel 365.
 
-El modelo resuelve la brecha entre un LLM conversacional genérico y un agente operativo dentro de un entorno real de Microsoft Excel: no solo genera fórmulas, sino que interactúa con herramientas nativas de hoja de cálculo, ejecuta código en sandbox y recibe recompensas calculadas por el propio motor de recálculo de Excel. Su relevancia radica en que demuestra que el RL con recompensas ancladas al entorno (en lugar de recompensas basadas en texto) mejora de forma medible el rendimiento en tareas de hoja de cálculo del mundo real, pasando de 12,0 a 23,4 de Pass@1 en SpreadsheetBench.
+El modelo resuelve un problema concreto: la brecha entre el rendimiento de los LLM en tareas de hojas de calculo cuando se evalúan en condiciones controladas frente a las tareas reales, con formato, formulas y estructura de libro. Frente a su modelo base, eleva SpreadsheetBench Pass@1 de 12,0 a 23,4 y Domain-Spreadsheet Pass@1 de 8,4 a 17,2, con incrementos consistentes en cuatro ejecuciones multi-semilla.
 
-El modelo está pensado para usarse junto con el arnés de agente y el entorno de herramientas de Spreadsheet-RL (Spreadsheet Gym). Cargarlo como un modelo de chat convencional permite inspeccionarlo, pero no reproduce los resultados del paper sin el conjunto de herramientas y el pipeline de recompensa/evaluación.
+Es relevante ahora por su asociacion con un articulo aceptado como póster en ICLR 2027, y por acompanarse de dataset verificado (Spreadsheet-RL-Verified, con filtrado de PII y decontaminacion), codigo de evaluacion `three_check` y configuraciones multi-semilla. Licencia Apache-2.0 y pesos en safetensors.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3, base `Qwen/Qwen3-4B-Thinking-2507`) con modo de razonamiento (etiquetas think) |
-| Parámetros totales | 4.411.424.256 (4B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (límite de prompt/response en entrenamiento: 4.096 / 27.648 tokens; contexto base de Qwen3-4B-Thinking-2507 no especificado en la información proporcionada) |
-| Tipos de cuantización | No disponible en la model card (pesos en safetensors; cuantizaciones GGUF/AWQ/GPTQ no publicadas por el autor) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (tamaño del repo: 8,8 GB) |
+| Arquitectura | Transformer denso derivado de Qwen3-4B-Thinking-2507 (el autor no detalla capas ni dimensiones) |
+| Parametros totales | 4.411.424.256 (4,41 B segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | No publicada como ventana del modelo; en entrenamiento se usaron limites de prompt/respuesta de 4.096 / 27.648 tokens |
+| Tipos de cuantizacion | no disponible (solo se declaran pesos safetensors; no se publican GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 (siguiendo la del modelo base) |
+| Formato de pesos | safetensors (repo de 8,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-4B-Thinking-2507`, un transformer denso de 4B parámetros con modo de razonamiento explícito (etiquetas think). Sobre esa base se aplica post-entrenamiento con GRPO (Group Relative Policy Optimization) con regularización KL contra un modelo de referencia congelado. El entrenamiento se ejecuta dentro de Spreadsheet Gym, un entorno multiturno de Microsoft Excel 365 que incluye herramientas nativas de hoja de cálculo, ejecución de código en SandboxFusion y un servicio asíncrono de recálculo y recompensa basado en Excel.
+El modelo parte de Qwen/Qwen3-4B-Thinking-2507, un transformer denso de 4,41 B de parametros con modo de razonamiento basado en etiquetas think. Sobre esa base se aplica RL de post-entrenamiento con GRPO regularizado por KL frente a un modelo de referencia congelado, con ratio de clip de 0,2, coeficiente KL 0,001 (KL de baja varianza), AdamW con lr 1e-6 y weight decay 0,01 en 60 pasos de entrenamiento.
 
-Los datos de entrenamiento son el split de entrenamiento de Spreadsheet-RL: 5.928 tareas de ExcelForum filtradas. La configuración del run de 4B incluye 60 pasos de entrenamiento, límites de prompt/respuesta de 4.096/27.648 tokens, muestreo de rollouts con temperatura 0,6, top-p 0,95 y top-k 20, 64 prompts por paso con 16 rollouts por prompt (1.024 rollouts por paso), hasta 20 turnos de asistente y 20 de usuario, y longitud máxima de respuesta de herramienta de 8.192 tokens. El optimizador es AdamW con learning rate 1e-6, weight decay 0,01, betas (0,9; 0,999) y grad clip 1,0; el coeficiente de KL es 0,001 con KL de baja varianza. El entrenamiento se realizó en 1 nodo con 4 GPU NVIDIA H100 y tardó aproximadamente 40 horas de reloj.
-
-La innovación técnica destacable no está en la arquitectura del modelo (que es la de Qwen3) sino en el diseño del entorno y de la recompensa: las recompensas se calculan recalculando la hoja en Excel real, lo que ancla la señal de RL al resultado observable en la aplicación en lugar de a juicios textuales. El paper se ha aceptado como póster en ICLR 2027.
+El entorno de entrenamiento, Spreadsheet Gym, es un bucle multi-turno con Excel 365: herramientas nativas de hoja de calculo, ejecucion de codigo mediante SandboxFusion y un servicio asincrono de recalculo y recompensa en Excel. La recompensa es outcome-based y se calcula con un evaluador de rango de respuesta de tres comprobaciones: valores, presencia de formula y colores de relleno/fuente (RGB). Los limites de entrenamiento fijan 20 turnos maximos de asistente, 20 de usuario y 8.192 tokens por respuesta de herramienta; el muestreo de rollouts usa temperatura 0,6, top-p 0,95 y top-k 20, con 64 tareas por paso, 16 rollouts por tarea (1.024 rollouts por paso) y actualizacion del actor en mini-lotes de 32 con tamano dinamico. El entrenamiento de la variante 4B se ejecuto en 1 nodo con 4 GPU NVIDIA H100 durante aproximadamente 40 horas. El modelo esta pensado para usarse dentro del arnes de agente y su conjunto de herramientas; cargado como modelo de chat plano no reproduce los resultados del articulo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking (etiquetas think) heredado de Qwen3-4B-Thinking-2507.
-- Manipulación de hojas de cálculo mediante herramientas nativas: creación y edición de celdas, fórmulas, rangos y operaciones propias de Excel.
-- Uso de herramientas (tool calling) dentro del arnés de Spreadsheet-RL, con hasta 20 turnos de asistente y 20 de usuario por episodio.
-- Ejecución de código en sandbox (SandboxFusion) como parte del bucle de agente.
-- Razonamiento multiturno y multi-paso orientado a tareas de hoja de cálculo del mundo real.
-- Capacidad multilingüe: limitada al inglés según los metadatos del Hub.
-- No se documentan capacidades de visión, audio ni otras modalidades.
+- Generacion de texto y razonamiento en modo thinking (etiquetas think heredadas del modelo base).
+- Edicion de hojas de calculo mediante herramientas nativas: lectura y escritura de celdas, formulas, rangos, estructuras de libro.
+- Uso de herramientas (tool calling) en bucle multi-turno, con hasta 20 turnos de asistente y respuestas de herramienta de hasta 8.192 tokens.
+- Ejecucion de codigo en sandbox (SandboxFusion) como herramienta complementaria al editor de hojas.
+- Razonamiento de varios pasos orientado a tareas: interpretar una peticion de Excel, planificar, aplicar cambios y verificar el resultado.
+- Alineacion con comportamiento de agente: la recompensa se define por el estado final del libro (valores, formulas y estilos), no por la coincidencia textual de la respuesta.
+- Idiomas: solo ingles declarado.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Automatización de tareas repetitivas en Excel: el modelo puede recibir una instrucción en lenguaje natural y ejecutar una secuencia de operaciones sobre celdas, rangos y fórmulas dentro de Spreadsheet Gym, reduciendo el trabajo manual en informes recurrentes.
-- Generación y depuración de fórmulas: dado un libro y un objetivo, el agente propone fórmulas, las aplica y verifica el resultado mediante el recálculo real de Excel, lo que permite detectar errores de referencia o de rango antes de entregar.
-- Limpieza y normalización de datos tabulares: el agente puede combinar herramientas de hoja de cálculo con ejecución de código en sandbox para transformar columnas, eliminar duplicados o reformatear fechas en libros existentes.
-- Evaluación de agentes en entornos realistas: el checkpoint y el dataset asociado sirven como referencia para investigar RL con recompensas ancladas al entorno, comparando Pass@1 en SpreadsheetBench y Domain-Spreadsheet.
-- Asistencia en análisis financiero y contable: el modelo puede construir tablas de agregación, aplicar funciones de búsqueda y generar resúmenes numéricos sobre libros existentes, siempre que se integre con el arnés de herramientas.
-- Integración en pipelines de automatización de oficina: al ser un modelo de 4B con licencia Apache-2.0 y pesos safetensors, puede desplegarse en infraestructura propia y conectarse a un servicio de Excel para tareas de back-office.
-- Investigación en agentes multiturno: el límite de 20 turnos de asistente y 20 de usuario, junto con la longitud máxima de respuesta de herramienta de 8.192 tokens, lo hace adecuado para estudiar planificación y recuperación de errores en entornos con estado.
+- Automatizacion de informes recurrentes en Excel: el modelo recibe el libro y una instruccion (por ejemplo, rellenar una hoja mensual a partir de tablas de origen) y ejecuta formulas y formato mediante las herramientas nativas; el reevaluador en Excel 365 permite comprobar los resultados antes de entregar el fichero.
+- Limpieza y normalizacion de libros: deteccion de filas duplicadas, celdas vacias, inconsistencias de formato y reescritura en lote con formulas. El soporte de ejecucion de codigo en sandbox ayuda a transformar conjuntos de datos que no conviene procesar celda a celda.
+- Construccion de simulaciones financieras: crear hojas con referencias cruzadas, supuestos parametrizados y tablas dinamicas, verificando que las formulas existen (la recompensa incluye presencia de formula, no solo el valor numerico).
+- Integracion en agentes de escritorio o RPA: el checkpoint se conecta a un arnes que envuelva COM/Office o una API de Excel en la nube; su entrenamiento multi-turno con maximos de turnos lo hace adecuado para bucles largo de edicion y correccion.
+- Evaluacion comparativa de agentes de hojas de calculo: los benchmarks SpreadsheetBench y Domain-Spreadsheet y el evaluador `three_check` permiten usarlo como linea base reproducible en estudios propios.
+- Asistentes para analistas no tecnicos: el modelo puede traducir una peticion en lenguaje natural a formulas, nombres definidos y formato, devolviendo un libro modificado; el limite de 4.096 tokens de prompt en entrenamiento acota el tamano de instruccion y de libro a manejar en una sola pasada.
+- Investigacion en RL para entornos de herramientas: el codigo publicado (`configs/`, `scripts/`, `reward/`, `verl/`) permite replicar el entrenamiento con otros modelos base o con el dataset verificado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base (Qwen3-4B-Thinking-2507) | + Native Harness | + Full Tools | Spreadsheet-RL-4B |
+| Benchmarck | Base | + Native Harness | + Full Tools | Spreadsheet-RL-4B |
 |---|---:|---:|---:|---:|
 | SpreadsheetBench Pass@1 | 12,0 | 15,6 | 19,3 | 23,4 |
+| Domain-Spreadsheet Pass@1 | — | — | 8,4 | 17,2 |
 
-En Domain-Spreadsheet, Spreadsheet-RL mejora el Pass@1 global de 8,4 a 17,2 sobre 1.660 rollouts de evaluación. No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) para este checkpoint.
+Los valores son puntos porcentuales de Pass@1. Segun el autor, en cuatro ejecuciones multi-semilla la mejora sobre el modelo base es de +3,7 a +5,4 puntos en SpreadsheetBench y de una media de +11,0 puntos (SD 2,3) en Domain-Spreadsheet, sobre 1.660 rollouts de evaluacion. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo denso de 4B en safetensors (8,8 GB de repo), la inferencia en fp16 requeriría del orden de 9-10 GB de VRAM, y en cuantizaciones de 4 bits del orden de 3-4 GB; estos valores son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: el entrenamiento se realizó en 4 NVIDIA H100. Para inferencia no se especifican GPU concretas; un modelo de 4B es desplegable en GPU de gama alta (A100, H100) y, con cuantización, en GPU de consumo.
-- Cabe en GPU de consumo: previsiblemente sí con cuantización (por ejemplo, RTX 4090 o GPUs con 8-16 GB), aunque el autor no publica cuantizaciones ni requisitos oficiales.
-- Opciones de despliegue: la model card indica `transformers` con `trust_remote_code=True` y `device_map="auto"`; los tags del Hub incluyen `text-generation-inference` y `endpoints_compatible`. No se documentan instrucciones para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles. El entrenamiento tardó aproximadamente 40 horas en 4 H100 para 60 pasos, pero no se publican métricas de inferencia.
+- VRAM para inferencia: no hay datos publicados de requerimientos; el repo de pesos ocupa 8,8 GB en safetensors, por lo que en precision de entrenamiento (bf16/fp32 con carga completa) el limite practico esta en 16-24 GB de VRAM. Los datos exactos de cuantizacion no estan disponibles.
+- GPU de entrenamiento usadas por el autor: 4 x NVIDIA H100 en un nodo, ~40 horas para la ejecucion 4B con 64 tareas/step y 1.024 rollouts/step.
+- GPU consumer: no hay confirmacion oficial; con 4,41 B de parametros el modelo no cabe en GPUs de 8 GB en bf16 y en GPUs de 16-24 GB (por ejemplo RTX 4080/4090) es probable un ajuste en bf16 o cuantizado, siempre que exista una conversion a un formato cuantizado soportado, dato no disponible.
+- Despliegue: la model card indica la libreria `transformers` y la tag `text-generation-inference`; no se documentan recetas para vLLM, llama.cpp u Ollama. La evaluacion real requiere ademas Spreadsheet Gym, Excel 365, SandboxFusion y el servicio de recalculo de Excel.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Spreadsheet-RL-4B | 4,41B | No disponible | Agente de hoja de cálculo con RL (GRPO) | Apache-2.0 | Hugging Face (264 descargas, 8 likes en la fecha de la ficha) |
-| Qwen/Qwen3-4B-Thinking-2507 | 4B | No disponible en la información proporcionada | LLM general con modo thinking | Apache-2.0 (según el modelo base) | Hugging Face |
-| Spreadsheet-RL-8B | No disponible en la información proporcionada | No disponible | Agente de hoja de cálculo con RL (variante 8B) | No disponible en la información proporcionada | Hugging Face (referenciado en la model card) |
-
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo la línea base de SpreadsheetBench Pass@1 = 12,0 para Qwen3-4B-Thinking-2507 frente a 23,4 de Spreadsheet-RL-4B.
+| Spreadsheet-RL-4B | 4,41 B | no publicada (prompt de 4.096 tokens en RL) | Agente Excel con RL/GRPO | Apache-2.0 | SpreadsheetBench 23,4 Pass@1 |
+| Qwen3-4B-Thinking-2507 | 4,41 B | no disponible | Base de chat con razonamiento | Apache-2.0 | SpreadsheetBench 12,0 Pass@1 (segun datos del autor) |
+| Spreadsheet-RL-8B | no disponible | no disponible | Misma metodologia a mayor tamano | Apache-2.0 | no disponible en la informacion |
+| Otros agentes de hojas de calculo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El checkpoint está diseñado para usarse con el arnés de agente y el entorno de herramientas de Spreadsheet-RL; cargarlo como un modelo de chat convencional no reproduce los resultados del paper.
-- Idioma: los metadatos del Hub indican únicamente inglés; el rendimiento en otros idiomas no está documentado.
-- Longitud de contexto: no se especifica el contexto máximo de inferencia; los límites de 4.096/27.648 tokens corresponden a la configuración de entrenamiento, no necesariamente al contexto desplegable.
-- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; como modelo de 4B con razonamiento, puede producir fórmulas o referencias incorrectas que solo se detectan al recalcular en Excel.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-4B-Thinking-2507 y de las herramientas de Excel/SandboxFusion utilizadas en el entorno.
-- Dependencia de Microsoft Excel 365 y de un servicio de recálculo asíncrono para el bucle completo de recompensa/evaluación; en producción esto implica infraestructura adicional más allá del propio modelo.
-- Número de descargas y likes reducido en el Hub en la fecha de la ficha (264 descargas, 8 likes), lo que indica una adopción todavía limitada.
-- No se publican cuantizaciones oficiales ni instrucciones para motores de inferencia alternativos a `transformers`.
+- Requiere el arnes de agente y el entorno Spreadsheet Gym; cargarlo como modelo de chat reduce drásticamente el rendimiento y no reproduce los resultados publicados.
+- Solo declara ingles (`en`); entradas y hojas en otros idiomas no estan soportadas de forma declarada.
+- El limite de prompt de 4.096 tokens y de respuesta de herramienta de 8.192 tokens durante el entrenamiento acota las tareas que se ven en entrenamiento; libros grandes o instrucciones largas pueden quedar fuera de distribucion.
+- El modelo hereda los sesgos y la tasa de alucinacion de Qwen3-4B-Thinking-2507; la evaluacion por recompensa reduce errores verificables en hojas, pero no elimina respuestas plausibles pero incorrectas en texto libre.
+- La recompensa solo cubre valores, presencia de formula y colores de relleno/fuente; otros aspectos del libro (nombres definidos, validaciones de datos, macros, tablas dinamicas) no se verifican y pueden quedar mal resueltos.
+- Dependencia de Microsoft Excel 365 y de un servicio de recalculo en la arquitectura de entrenamiento: reproducir el bucle exige entorno Windows/Office o un servicio equivalente.
+- Riesgo de sobreajuste al entorno de herramientas: tecnicas entrenadas en Spreadsheet Gym pueden no transferir a Google Sheets, LibreOffice Calc u otras APIs.
+- El articulo esta asociado a ICLR 2027, con fecha de aceptacion en la model card; no hay evidencia independiente de replicacion en la informacion disponible.
+- Licencia Apache-2.0 permitida para uso comercial, pero con obligaciones de atribucion y de inclusion del aviso de licencia; verificar terminos del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Spreadsheet-RL/Spreadsheet-RL-4B
+- Modelo: https://huggingface.co/Spreadsheet-RL/Spreadsheet-RL-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Dataset: https://huggingface.co/datasets/Spreadsheet-RL/Spreadsheet-RL
 - Modelo 8B: https://huggingface.co/Spreadsheet-RL/Spreadsheet-RL-8B
-- Página del proyecto: https://spreadsheet-rl.github.io/
+- Pagina del proyecto: https://spreadsheet-rl.github.io/
+- Articulo (OpenReview): https://openreview.net/forum?id=XXce8BsDpV
 - arXiv: https://arxiv.org/abs/2605.22642
-- OpenReview (ICLR 2027): https://openreview.net/forum?id=XXce8BsDpV
-- Código: https://github.com/Spreadsheet-RL/Spreadsheet-RL
+- HF Paper: https://huggingface.co/papers/2605.22642
+- Dataset verificado: https://huggingface.co/datasets/Spreadsheet-RL/Spreadsheet-RL-Verified
+- Dataset original: https://huggingface.co/datasets/Spreadsheet-RL/Spreadsheet-RL
+- Codigo: https://github.com/Spreadsheet-RL/Spreadsheet-RL

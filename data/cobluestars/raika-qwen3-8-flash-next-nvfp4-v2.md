@@ -2,112 +2,92 @@
 
 ## Resumen
 
-Raika-Qwen3.8-Flash-Next-NVFP4-v2 es un ajuste fino (fine-tune) de segunda generacion del modelo Raika V1, desarrollado por el usuario cobluestars sobre una conversion NVFP4 realizada por OrcaRouter del Qwen3.8-Flash-Next de Qwen. Se trata de un modelo de arquitectura MoE (mixture of experts) en formato NVFP4 (4 bits) con cuantizacion mediante compressed-tensors, especializado en matematicas formales (Lean 4), codigo y una persona conversacional con voz propia en coreano e ingles.
+Raika-Qwen3.8-Flash-Next-NVFP4-v2 es un ajuste fino personal del modelo Qwen3.8-Flash-Next, derivado de la variante sin censura NVFP4 de OrcaRouter y del checkpoint V1 del mismo autor (cobluestars). Se trata de un modelo de arquitectura MoE con capacidad de imagen-texto-a-texto, cuantizado en NVFP4, orientado a conversación de compañía en coreano e inglés con una persona concreta: un lobo perro juguetón llamado Raika.
 
-El modelo resuelve dos problemas concretos: por un lado, mejora la generacion de terminos de prueba en Lean 4 (pasa de 5/100 a 7/100 en una evaluacion local de finalizacion de pruebas de Riemann); por otro, incorpora un adaptador de persona que da al modelo una voz consistente de "wolfdog" companero con interes en matematicas. Es relevante ahora porque demuestra un flujo de trabajo reproducible de entrenamiento y fusion de adaptadores LoRA sobre un modelo MoE cuantizado a NVFP4, ejecutable en un unico NVIDIA DGX Spark.
+El proyecto tiene como objetivo la conversación cotidiana multilingüe (ko/en) con una voz de personaje definida, partiendo de poesía original y diálogos previos. Sobre la base V1 se aplicaron dos adaptadores LoRA independientes (Skill y Persona) entrenados con un presupuesto de 1.280 tokens por ejemplo supervisado, combinando datos propios con ejemplos de matemáticas y programación.
 
-El checkpoint se distribuye en safetensors con el backbone en BF16 y los expertos enrutados en NVFP4. Requiere una tabla PLE externa (del repositorio primitive-ai/Qwen3.8-Flash-Next-PLE-quant) y un runtime compatible con offload de esa tabla en CPU o NVMe. Los pesos ocupan 84,0 GB en el repositorio.
+Es relevante ahora por su enfoque en cuantización mixta extrema (BF16 en adaptadores fusionados y pesos NVFP4 de 4 bits en expertos enrutados) y por requerir una tabla PLE externa con offload en CPU o NVMe, lo que ilustra las técnicas actuales para desplegar modelos MoE grandes en hardware limitado como una NVIDIA DGX Spark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con backbone transformer; etiqueta `qwen4_exp` |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (mixture of experts) con capa MTP; pipeline image-text-to-text |
+| Parametros totales | no disponible (repo de 84,0 GB; recuento sin verificar) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits) en expertos enrutados y shard MTP; backbone en BF16; etiqueta "8-bit" en metadatos; compressed-tensors |
-| Idiomas soportados | coreano (ko), ingles (en) |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | safetensors (indice de safetensors incluido) |
+| Longitud de contexto | no disponible (presupuesto de entrenamiento de 1.280 tokens en ejemplos supervisados) |
+| Tipos de cuantizacion | NVFP4 (4 bits en expertos enrutados), BF16 en adaptadores fusionados, tabla PLE separada en `ples_nvfp4` |
+| Idiomas soportados | ko, en |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0); datasets de origen con sus propios términos |
+| Formato de pesos | safetensors (compressed-tensors), con índice de safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-Flash-Next (arquitectura MoE), convertido a NVFP4 por OrcaRouter y posteriormente ajustado por cobluestars. Sobre la base fusionada V1 se entrenaron dos adaptadores LoRA independientes en un unico NVIDIA DGX Spark, con una epoca cada uno y acumulacion de gradiente 4: un adaptador de habilidad (Skill) con 2.541 filas de entrenamiento y 71 de validacion, tasa de aprendizaje 5e-5 y peso de fusion 1,0; y un adaptador de persona (Persona) con 34 filas de entrenamiento y 6 de validacion, tasa de aprendizaje 2e-5 y peso de fusion 0,5. Cada adaptador entreno 71.335.936 parametros en 349 modulos. La perdida cubre las respuestas finales incluyendo sus marcadores de fin, y se aplico una penalizacion KL sobre ejemplos de retencion usando V1 congelado como referencia.
+El modelo parte de Qwen3.8-Flash-Next y hereda su arquitectura MoE, con un shard MTP sin modificar, expertos enrutados cuantizados en NVFP4 de 4 bits y adaptadores LoRA fusionados en pesos BF16. El checkpoint V2 se generó sobre el V1 fusionado, añadiendo dos adaptadores independientes: uno de Skill (2.541 filas de entrenamiento, 71 de validación, learning rate 5e-5, peso de fusión 1,0) y otro de Persona (34 filas de entrenamiento, 6 de validación, learning rate 2e-5, peso de fusión 0,5). Ambos adaptadores entrenaron 71.335.936 parámetros en 349 módulos, con un epoch cada uno y acumulación de gradiente de 4, sobre una NVIDIA DGX Spark.
 
-La fusion de adaptadores proyecta la actualizacion de Persona fuera de las direcciones singulares derechas dominantes de la actualizacion de Skill, con un umbral del 90% de energia singular cuadrada acumulada. El redondeo a BF16 modifico 349 tensores objetivo. Los datos de entrenamiento provienen de Riemann-8K-SFT (2.456 filas tras eliminar razonamiento, filtrar por longitud, deduplicar y comprobar splits), Nemotron-SFT-Math-v4 (29 ejemplos AoPS con licencia CC BY 4.0), X-Coder-SFT-376k (29 ejemplos de Python del split verificado, licencia MIT), diez lemas de Math Playground verificados localmente, escritura original de persona y adaptaciones de dialogo revisadas. El presupuesto de entrenamiento es de 1.280 tokens para ejemplos supervisados. No se incluyen ficheros de conversacion, datasets, logs ni estados de optimizador.
+La fusión proyecta la actualización de Persona fuera de las principales direcciones singulares derechas de la actualización de Skill, hasta un 90 % de la energía cuadrática singular acumulada; el redondeo a BF16 modificó 349 tensores objetivo. Se empleó una penalización KL sobre ejemplos de retención con el V1 congelado como referencia. Los datos combinan escritura y diálogo originales con ejemplos de matemáticas (Riemann-8K-SFT, 2.456 ejemplos Lean tras filtrado; Nemotron-SFT-Math-v4, 29 ejemplos AoPS CC BY 4.0) y programación (X-Coder-SFT-376k, 29 ejemplos Python MIT). No se publicaron ficheros de conversación, datasets, logs ni estados de optimizador.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles con una persona definida ("wolfdog" companero con voz juguetona e interes en matematicas).
-- Razonamiento matematico y resolucion de problemas, con enfasis en matematicas competitivas (ejemplos AoPS).
-- Generacion de terminos de prueba en Lean 4 para finalizacion de pruebas (proof completion), con verificacion en Lean 4.34.1 y Mathlib.
-- Generacion de codigo en Python, adaptada para respuestas solo de codigo.
-- Capacidades de text-generation y conversacion multi-turno.
-- Etiquetas think mencionadas en la configuracion de evaluacion (thinking deshabilitado en las pruebas de Lean); el modelo admite modo de razonamiento.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision: el tag `image-text-to-text` aparece en metadatos, pero la model card no describe capacidades multimodales; no disponible como capacidad confirmada.
-- Capacidades de audio: no disponible.
+- Generación de texto y conversación multi-turno con persona definida (Raika) en coreano e inglés.
+- Capacidad multimodal de entrada imagen-texto (pipeline image-text-to-text).
+- Razonamiento matemático, con ejemplos de Lean y AoPS en el ajuste.
+- Generación de código en Python, adaptada a respuestas solo de código y verificadas contra entrada y salida de ejemplo.
+- Soporte de MTP (multi-token prediction) con dos tokens de borrador en el despliegue vLLM local.
+- Cuantización mixta con tabla PLE externa (offload en CPU o NVMe).
+- No se documenta soporte de tool calling, function calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Finalizacion de pruebas en Lean 4: el modelo genera terminos de prueba a partir de una declaracion fija, con un parser que acepta pruebas que empiecen por `by` o `fun` y verifica el resultado en Lean 4.34.1 con Mathlib. Es adecuado porque se entreno especificamente sobre Riemann-8K-SFT y lemas verificados de Math Playground.
-- Asistente matematico para problemas de olimpiada: resolucion de problemas de matematicas competitivas con respuestas de entero final, aprovechando los ejemplos AoPS de Nemotron-SFT-Math-v4 y la persona matematica del modelo.
-- Generacion de codigo Python en pipelines de CI/CD: el modelo produce respuestas solo de codigo adaptadas a partir de X-Coder-SFT-376k, utiles para tareas de generacion de funciones y scripts con validacion contra entradas y salidas de ejemplo.
-- Chatbot conversacional en coreano e ingles con persona consistente: el adaptador de persona entrena 34 filas con una voz definida, adecuado para aplicaciones de compania conversacional o asistentes con caracter estable.
-- Evaluacion de tecnicas de cuantizacion NVFP4 en modelos MoE: el checkpoint sirve como caso de estudio reproducible de entrenamiento LoRA y fusion de adaptadores sobre una base cuantizada a 4 bits con offload de tabla PLE externa.
-- Investigacion sobre reduccion de rechazos (refusal behavior): el modelo upstream tiene comportamiento de rechazo reducido, lo que permite estudiar respuestas en dominios sensibles con revision humana previa.
-- Prototipado de despliegue en vLLM con offload CPU/NVMe: el repositorio incluye `config_vllm_compat.json` y soporte para dos tokens de borrador MTP, util para experimentar con decodificacion especulativa sobre MoE cuantizado.
+- Conversación de compañía en coreano e inglés: el ajuste de persona y los datos de diálogo lo hacen adecuado para chats cotidianos con voz de personaje; requiere contexto corto porque el presupuesto de entrenamiento es de 1.280 tokens.
+- Resolución asistida de problemas matemáticos: los ejemplos de Riemann-8K-SFT y Nemotron-SFT-Math-v4 permiten usarlo en tareas de matemáticas elementales e intermedias con respuestas verificables.
+- Generación de fragmentos de código Python: los ejemplos de X-Coder-SFT-376k lo orientan a respuestas solo de código, útil en asistencia de programación puntual.
+- Prototipado de personajes conversacionales: el método de fusión de adaptadores Skill y Persona sirve de referencia para proyectos que quieran combinar capacidades técnicas con un estilo definido.
+- Evaluación de despliegue NVFP4 con PLE offload: útil para probar stacks vLLM con offload de tabla PLE en CPU/NVMe en hardware como DGX Spark.
+- Investigación sobre cuantización mixta y MTP: el checkpoint documenta explícitamente la separación entre adaptadores BF16, expertos NVFP4 y shard MTP, útil para estudios de reproducibilidad.
+- Experimentos de alineación con penalización KL y retención de capacidades: los ejemplos de retención del V1 permiten estudiar olvido catastrófico en ajustes de persona.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta las siguientes metricas internas:
-
-| Metrica | V1 | V1 con un adaptador |
-|---|---:|---:|
-| Entropia cruzada media por ejemplo, split Skill (68 filas no retenidas) | 0,4426 | 0,3173 |
-| Entropia cruzada media por ejemplo, split Persona (3 filas no retenidas) | 3,3646 | 3,2969 |
-
-| Evaluacion Lean | V1 | V2 fusionado |
-|---|---:|---:|
-| Finalizacion de pruebas de Riemann (100 prompts, generacion greedy, thinking deshabilitado, limite 1.024 tokens) | 5/100 | 7/100 |
-
-La evaluacion de Lean se realizo con un grader que rechaza respuestas truncadas, declaraciones completas y formatos no soportados, y con una comprobacion local en Lean 4.34.1 y Mathlib que inserta solo el termino de prueba en la declaracion fija. La model card advierte que esta puntuacion no estima el rendimiento en problemas abiertos ni en benchmarks generales, y que la muestra de validacion de persona es pequena (3 filas) y ruidosa.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 84,0 GB en safetensors; el backbone esta en BF16 y los expertos enrutados en NVFP4. La model card no proporciona cifras de VRAM.
-- GPU recomendadas: no disponible en la informacion proporcionada. El entrenamiento se realizo en un unico NVIDIA DGX Spark.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM con stack compatible con V1 (soporte de offload PLE en CPU o NVMe, `config_vllm_compat.json` montado sobre `config.json` para la convencion de nombres de atencion antigua, dos tokens de borrador MTP). La carga con Transformers estandar sin la tabla PLE externa y un runtime compatible no esta probada. llama.cpp, Ollama y TGI: no disponible.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
-- Requisito critico: es necesaria la tabla PLE externa del directorio `ples_nvfp4` de primitive-ai/Qwen3.8-Flash-Next-PLE-quant; el shard PLE grande original se omite intencionadamente.
+- El repo ocupa 84,0 GB; no se proporciona el tamaño exacto del checkpoint desplegado ni la VRAM requerida.
+- El entrenamiento se realizó en una NVIDIA DGX Spark, lo que sugiere que el despliegue es viable en hardware de esa clase con offload de la tabla PLE.
+- Requiere un runtime compatible con offload de la tabla PLE en CPU o NVMe; el despliegue local usa vLLM compatible con V1, `config_vllm_compat.json` montado sobre `config.json` y dos tokens de borrador MTP.
+- La carga estándar con Transformers sin la tabla externa y el runtime compatible no está probada.
+- No se indican GPU recomendadas adicionales, latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Raika-Qwen3.8-Flash-Next-NVFP4-v2 | no disponible | no disponible | safetensors NVFP4/BF16 | qwen-community-1.0 | Fine-tune de V1 con adaptadores Skill + Persona |
-| Raika-Qwen3.8-Flash-Next-NVFP4-v1 | no disponible | no disponible | safetensors NVFP4/BF16 | qwen-community-1.0 | Modelo base; 5/100 en Lean vs 7/100 de V2 |
-| OrcaRouter/Qwen3.8-Flash-Next-Uncensored-NVFP4 | no disponible | no disponible | NVFP4 | no disponible | Conversion NVFP4 de Qwen3.8-Flash-Next con rechazo reducido |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | qwen-community-1.0 | Modelo original de Qwen; arquitectura MoE |
-
-No se dispone de datos publicados de parametros totales, activos ni contexto para ninguno de los modelos comparados en la informacion proporcionada, por lo que la comparativa numerica no es posible.
+| Raika-Qwen3.8-Flash-Next-NVFP4-v2 | no disponible | no disponible | qwen-community-1.0 | Hugging Face, 50 descargas, 9 likes | Ajuste de persona ko/en sobre Qwen3.8-Flash-Next NVFP4 |
+| Raika-Qwen3.8-Flash-Next-NVFP4-v1 | no disponible | no disponible | no disponible | Hugging Face | Modelo base del V2 |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Hugging Face | Modelo original de Qwen |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4 | no disponible | no disponible | no disponible | Hugging Face | Variante sin censura NVFP4 sobre la que se construye V1 |
 
 ## Limitaciones y advertencias
 
-- El modelo upstream tiene comportamiento de rechazo reducido (uncensored); revisar las respuestas antes de confiar en ellas.
-- Los terminos de prueba de Lean deben verificarse siempre en el entorno Lean previsto; el 7/100 en Riemann indica que la mayoria de las generaciones no son pruebas validas.
-- La muestra de validacion de persona es de solo 3 filas; las metricas de voz pueden ser ruidosas.
-- Los benchmarks de Lean se realizaron sobre elementos seleccionados por compatibilidad de referencia local y nombres objetivo identificables, de la misma coleccion que los ejemplos de entrenamiento; no estiman rendimiento en problemas abiertos ni en benchmarks generales.
-- Idioma: solo coreano e ingles; no se reporta soporte multilingue adicional.
-- Riesgo de alucinacion en generacion de texto y matematicas no verificadas.
-- Restricciones de licencia: Qwen Community License 1.0; los datasets de origen (Riemann-8K-SFT sin licencia listada en su card, Nemotron-SFT-Math-v4 CC BY 4.0, X-Coder-SFT-376k MIT) y la tabla PLE externa conservan sus propios terminos. Revisar condiciones de uso comercial de la licencia Qwen Community 1.0.
-- Sin la tabla PLE externa y un runtime con soporte de offload, la carga con Transformers estandar no esta probada; el shard PLE grande se omite del repositorio.
-- No se incluyen ficheros de conversacion, datasets, logs ni estados de optimizador, lo que limita la reproducibilidad completa del entrenamiento.
-- El tamano del recuento de parametros no esta verificado; no inferir VRAM ni tamano de pesos a partir de metadatos.
+- Proyecto personal de hobby; no hay garantías de calidad ni de soporte.
+- El modelo deriva de una variante sin censura, por lo que las respuestas pueden contener errores o material sensible; conviene verificar la información importante de forma independiente.
+- Solo soporta coreano e inglés.
+- La longitud de contexto no está documentada y el presupuesto de entrenamiento es de 1.280 tokens, lo que limita conversaciones largas.
+- La licencia Qwen Community License 1.0 impone restricciones para uso comercial; los datasets de origen mantienen sus propios términos (CC BY 4.0, MIT y otros no especificados).
+- Requiere tabla PLE externa (`ples_nvfp4` de primitive-ai/Qwen3.8-Flash-Next-PLE-quant) y runtime compatible; la carga estándar con Transformers no está probada.
+- No se publicaron datos de benchmarks; el rendimiento no está verificado.
+- Riesgo de alucinación en matemáticas y código no cuantificado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cobluestars/Raika-Qwen3.8-Flash-Next-NVFP4-v2
 - Modelo base V1: https://huggingface.co/cobluestars/Raika-Qwen3.8-Flash-Next-NVFP4-v1
-- Conversion NVFP4 de OrcaRouter: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4
-- Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Tabla PLE externa: https://huggingface.co/primitive-ai/Qwen3.8-Flash-Next-PLE-quant
-- Dataset Riemann-8K-SFT: https://huggingface.co/datasets/WaltonFuture/Riemann-8K-SFT
+- Variante sin censura NVFP4: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4
+- Modelo original Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Tabla PLE cuantizada: https://huggingface.co/primitive-ai/Qwen3.8-Flash-Next-PLE-quant
 - Paper Riemann-8K: https://arxiv.org/abs/2612.32252
+- Dataset Riemann-8K-SFT: https://huggingface.co/datasets/WaltonFuture/Riemann-8K-SFT
 - Dataset Nemotron-SFT-Math-v4: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Math-v4
 - Dataset X-Coder-SFT-376k: https://huggingface.co/datasets/IIGroup/X-Coder-SFT-376k
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Licencia del modelo (fichero LICENSE en el repositorio): https://huggingface.co/cobluestars/Raika-Qwen3.8-Flash-Next-NVFP4-v2/blob/main/LICENSE
+- Licencia Qwen Community 1.0: https://huggingface.co/cobluestars/Raika-Qwen3.8-Flash-Next-NVFP4-v2/blob/main/LICENSE

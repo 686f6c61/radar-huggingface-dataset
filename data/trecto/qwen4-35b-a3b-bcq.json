@@ -5,10 +5,10 @@
   "author": "Trecto",
   "url": "https://huggingface.co/Trecto/Qwen4-35B-A3B-BCQ",
   "created_at": "2026-12-07T21:20:40.000Z",
-  "updated_at": "2026-12-21T22:11:55.000Z",
+  "updated_at": "2026-12-28T16:36:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [
     "en",
@@ -25,6 +25,8 @@
     "p36",
     "amd-bc250",
     "vulkan",
+    "image-text-to-text",
+    "conversational",
     "en",
     "zh",
     "pt",
@@ -40,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 348,
+  "downloads_30d": 365,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",
@@ -51,7 +53,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

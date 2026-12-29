@@ -1,101 +1,102 @@
 # WaveCut/Inkling-2-Mini-UD-IQ4_XS-NInfer-all
 
 ## Resumen
-Inkling-2-Mini-UD-IQ4_XS-NInfer-all es un artefacto cuantizado del modelo Inkling 2 Mini de Thinking Machines, empaquetado por WaveCut para su motor de inferencia NInfer-all (un fork de NInfer). El modelo original es un transformer con arquitectura de bucle ("looped transformer") y mezcla de expertos (MoE) de 26.400 millones de parametros totales, con 3.400 millones activos por token, que incorpora vision, razonamiento, tool calling y decodificacion especulativa en un unico artefacto apto para entrada de imagen y texto.
 
-Este repositorio concreto aplica cuantizacion dinimica (UD-IQ4_XS) sobre los pesos GGUF originales de Unsloth, manteniendo los bloques ggml sin recuantizar; solo el cabezal de visionse almacena en Q8_0 y el borrador DFlash2 en Q8 con grupos de 32 (`Q8_G32`). El paquete ocupa 17,2 GB e incluye el torre de vision, el borrador DSpark del lanzamiento y el borrador DFlash2 de incoai, lo que permite decodificacion especulativa y ejecucion de los expertos enrutados en GPU, en memoria fijada del host o leidos directamente del archivo.
+Inkling-2-Mini-UD-IQ4_XS-NInfer-all es un artefacto cuantizado del modelo Inkling 2 Mini de Thinking Machines, distribuido por el usuario WaveCut en el formato propietario NInfer v3. El modelo base es un transformer con arquitectura de bucle (looped transformer) y mezcla de expertos (MoE) de 26,4B parametros totales con 3,4B activos por token. Esta cuantizacion concreta parte del GGUF UD-IQ4_XS de Unsloth y mantiene los bloques ggml byte a byte, sin recuantizar, para que el motor NInfer multiplique los bloques en su sitio.
 
-Su relevancia radica en que permite ejecutar un MoE de 26,4B con vision y razonamiento en hardware de consumo o de clase servidor moderada mediante una cuantizacion de ~4 bits, siempre que se utilice el motor compatible (las builds principales de NInfer rechazan este archivo; requiere la rama `master` de iamwavecut/ninfer-all y, para el borrador DFlash2, la release `2026-11-24.7` o superior).
+El artefacto esta orientado a inferencia multimodal (image-text-to-text) con torre de vision en Q8_0, soporte de tool calling, razonamiento y decodificacion especulativa mediante los drafters DSpark y DFlash2. Es relevante porque permite ejecutar un modelo MoE de 26,4B con vision y tool calling en hardware de consumo, reduciendo el peso a 17,2 GB, aunque con una dependencia critica: solo funciona en el fork NInfer-all de iamwavecut, no en NInfer upstream ni en llama.cpp mainline.
+
+La ficha se centra en el artefacto cuantizado; los datos de entrenamiento, benchmarks y licencia del modelo base no estan disponibles en la informacion proporcionada, mas alla de la licencia Apache 2.0 declarada en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucle (looped transformer) + MoE; 24 capas almacenadas ejecutadas como 48 visitas (preludio 0-5, nucleo 6-17 tres veces con los mismos pesos, coda 18-23) |
-| Parametros totales | 26.400 millones (26,4B) |
-| Parametros activos | 3.400 millones (3,4B) por token; MoE con 128 expertos enrutados, 8 por token |
-| Longitud de contexto | no disponible (las capas 5, 11, 17 y 23 atienden todas las posiciones; el resto, 1.024 posiciones) |
-| Tipos de cuantizacion | UD-IQ4_XS (bloques ggml IQ4_XS); torre de vision en Q8_0; borrador DFlash2 en Q8_G32; NVFP4 en 20 de las 24 capas MoE |
-| Idiomas soportados | no disponible |
+| Arquitectura | Looped transformer MoE (24 capas almacenadas ejecutadas como 48 visitas: prelude 0-5, core 6-17 repetido 3 veces, coda 18-23) |
+| Parametros totales | 26,4B |
+| Parametros activos | 3,4B por token |
+| Longitud de contexto | No disponible (atencion sobre 1.024 posiciones en la mayoria de capas; capas 5, 11, 17 y 23 sobre todas las posiciones) |
+| Tipos de cuantizacion | UD-IQ4_XS para matrices principales; torre de vision en Q8_0; drafter DFlash2 en Q8_G32 (grupos de 32); DSpark drafter en layout de llama.cpp |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (formato/motor NInfer v3, no compatible con llama.cpp ni vLLM) |
-
-Detalles adicionales de la arquitectura reportados en la model card:
-
-| Componente | Detalle |
-|---|---|
-| Atencion | 24 cabezas de consulta sobre 8 cabezas KV de dimension 128, sin rotacion posicional, tabla aprendida de 1.024 distancias, sinks |
-| MoE | 128 expertos enrutados, 8 por token, puntuaciones sigmoideas con sesgo de seleccion, activacion SiTU sobre [gate; up] de anchura 1152, sin experto compartido |
-| Cuantizacion de proyecciones | Q8_0 (Q6_K o Q5_K en las proyecciones de 7 capas) |
-| Tamano del repositorio | 17,2 GB |
+| Formato de pesos | GGUF / NInfer v3 (bloques ggml) |
+| Tamano del repo | 17,2 GB |
+| Libreria de inferencia | ninfer (NInfer-all, fork de iamwavecut) |
+| Pipeline | image-text-to-text |
+| Cabezas de atencion | 24 query heads sobre 8 KV heads de 128, sin rotacion, tabla aprendida de 1.024 distancias, sinks |
+| MoE | 128 expertos enrutados, 8 por token, scores sigmoide con sesgo de seleccion, SiTU sobre [gate; up] de ancho 1152, sin experto compartido; NVFP4 en 20 de las 24 capas |
 
 ## Arquitectura y entrenamiento
-El modelo base, Inkling 2 Mini de Thinking Machines, es un transformer con bucle (looped transformer) combinado con mezcla de expertos. Almacena 24 capas que se ejecutan como 48 visitas: un preludio (capas 0-5), un nucleo (capas 6-17) que se recorre tres veces reutilizando los mismos pesos y una coda (capas 18-23). Cada visita mantiene sus propias claves, valores e historiales de convolucion. La atencion usa 24 cabezas de consulta sobre 8 cabezas KV de dimension 128, sin rotacion posicional, con una tabla aprendida de 1.024 distancias y sinks; las capas 5, 11, 17 y 23 atienden todas las posiciones mientras que el resto se restringe a 1.024 posiciones. El bloque MoE dispone de 128 expertos enrutados con 8 activos por token, puntuaciones sigmoideas con sesgo de seleccion, activacion SiTU sobre la concatenacion [gate; up] de anchura 1152 y ningun experto compartido.
 
-La model card de este artefacto no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO. Tecnicamente, la innovacion destacable de este paquete es la conservacion byte a byte de los bloques ggml IQ4_XS y NVFP4 del GGUF original de Unsloth: el motor NInfer-all multiplica los bloques en su sitio en lugar de recuantizar. Ademas, integra dos borradores para decodificacion especulativa (DSpark del lanzamiento y DFlash2 de incoai) y el torre de vision en Q8_0, con los expertos enrutados ejecutandose en GPU, en memoria fijada del host o leidos del propio archivo.
+Inkling 2 Mini emplea un transformer con pesos recurrentes entre bloques: 24 capas almacenadas se ejecutan como 48 visitas, con un prelude (capas 0-5), un core (capas 6-17) repetido tres veces con los mismos pesos y una coda (capas 18-23). Cada visita mantiene sus propias claves, valores e historiales de convolucion. La atencion usa 24 query heads sobre 8 KV heads de dimension 128, sin rotacion posicional, con una tabla aprendida de 1.024 distancias y sinks; las capas 5, 11, 17 y 23 atienden todas las posiciones y el resto sobre 1.024. El bloque MoE tiene 128 expertos enrutados con 8 activos por token, puntuaciones sigmoide con sesgo de seleccion y activacion SiTU sobre la concatenacion [gate; up] de ancho 1152, sin experto compartido.
+
+En cuanto a cuantizacion, el artefacto conserva los bloques ggml del GGUF UD-IQ4_XS de Unsloth sin recuantizar; la atencion esta en Q8_0 (Q6_K o Q5_K en las proyecciones de 7 capas) y los expertos MoE de 20 de las 24 capas usan NVFP4. Solo el drafter DFlash2 se cuantiza aqui, pasando de BF16 a filas de 8 bits en grupos de 32 (Q8_G32). No hay informacion disponible sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si se aplicaron RLHF o DPO. La decodificacion especulativa se apoya en el drafter DSpark del release original y en el drafter DFlash2 de incoai.
 
 ## Capacidades
-- Generacion de texto y razonamiento en modo extendido, con los bloques de razonamiento del modelo aislados.
-- Entrada multimodal de imagen y texto (`pipeline_tag: image-text-to-text`), procesada mediante el torre de vision del lanzamiento.
-- Tool calling / function calling: los bloques JSON de llamada a herramienta se devuelven como llamadas de herramienta con formato OpenAI, con argumentos estrictos.
-- Salida estructurada y validacion estricta de argumentos.
-- Decisiones tipadas y reranking.
-- Uso como agente en tareas de varios pasos con reutilizacion de prefijo de prompt.
-- Decodificacion especulativa con el borrador DSpark (por defecto con una solicitud activa) o con el borrador DFlash2 (`--spec dflash2`), y alternativa por busqueda en contexto.
-- Servicio concurrente: de 1 a 64 solicitudes simultaneas con reutilizacion de prefijos.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+
+- Generacion de texto multimodal: entrada de imagen y texto (pipeline image-text-to-text) mediante la torre de vision en Q8_0.
+- Razonamiento en bloques propios del modelo (modo thinking con etiquetas think integradas).
+- Tool calling en formato OpenAI: los bloques JSON de llamada a herramientas se devuelven como tool calls nativas, con argumentos estrictos.
+- Salida estructurada y decisiones tipadas, ademas de capacidad de reranking.
+- Decodificacion especulativa con DSpark (activada por defecto con una sola peticion) y DFlash2 (`--spec dflash2`) o por busqueda en contexto.
+- Concurrencia de 1 a 64 peticiones simultaneas con reutilizacion de prefijos de prompt.
+- Enrutado de expertos configurable: en GPU, en memoria host fijada o leidos desde el propio archivo.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Atencion al cliente automatizada con texto e imagenes: el modelo puede gestionar conversaciones multiturno y recibir capturas o fotos del producto mediante el torre de vision, manteniendo hasta 64 solicitudes concurrentes con reutilizacion de prefijos para reducir latencia en dialogos repetitivos.
-- Agentes con herramientas en produccion: devuelve las llamadas a herramienta como llamadas OpenAI con argumentos estrictos, lo que permite integrarlo en orquestadores de agentes existentes sin adaptar el parseo.
-- Extraccion de datos estructurados de documentos e imagenes: la salida estructurada y las decisiones tipadas permiten poblar bases de datos a partir de facturas o formularios escaneados.
-- Reranking y clasificacion de resultados: las decisiones tipadas y el modo reranking lo hacen apto para ordenar candidatos en pipelines de busqueda o recomendacion.
-- Asistente de codigo con razonamiento: los bloques de razonamiento dedicados y el tool calling permiten iterar sobre parches y ejecutar herramientas de CI directamente desde el bucle del agente.
-- Despliegue en estaciones de trabajo de consumo: la cuantizacion IQ4_XS (~17 GB) permite servir el modelo en GPU unica con expertos en memoria del host o leidos del archivo, reduciendo la VRAM necesaria frente al BF16 del modelo original.
-- Evaluacion e investigacion de decodificacion especulativa: al incorporar dos borradores (DSpark y DFlash2) en el mismo paquete, sirve para comparar aceleracion de decodificacion en un MoE real de 26,4B con 3,4B activos.
+
+- Atencion al cliente multimodal: el modelo acepta imagenes y texto, gestiona conversaciones multi-turno con reutilizacion de prefijos y hasta 64 peticiones concurrentes, lo que permite atender varios usuarios en paralelo sobre una sola GPU de consumo.
+- Agentes con tool calling: los bloques JSON del modelo se exponen como tool calls de OpenAI con argumentos estrictos, lo que facilita integrarlo en frameworks de agentes existentes sin adaptadores propios.
+- Automatizacion de codigo con herramientas: combinando tool calling y razonamiento integrado, el modelo puede encadenar pasos sobre repositorios, ejecutar linters o consultar APIs en pipelines de CI/CD.
+- Procesamiento de documentos con imagenes: la torre de vision en Q8_0 permite extraer informacion de capturas, formularios o diagramas y devolver salida estructurada tipada para su insercion en bases de datos.
+- Reranking y clasificacion en pipelines de recuperacion (RAG): el modelo soporta decisiones tipadas y reranking, por lo que puede puntuar pasajes recuperados antes de pasar al generador.
+- Asistentes locales con privacidad: al ejecutarse en NInfer-all sobre GPUs de consumo y con los expertos en memoria host fijada, permite desplegar un asistente con vision y tool calling sin enviar datos a terceros.
+- Aceleracion de inferencia interactiva: la decodificacion especulativa con DSpark o DFlash2 reduce la latencia en cargas de un solo usuario, adecuada para aplicaciones de chat o escritorio.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repositorio ocupa 17,2 GB en disco, como referencia inferior; aunque el archivo IQ4_XS es de aproximadamente 4 bits, 20 de las 24 capas MoE usan bloques NVFP4 y las proyecciones se almacenan en Q8_0, Q6_K o Q5_K. La VRAM real depende de cuantos expertos enrutados se coloquen en GPU, ya que el motor permite mantenerlos en memoria fijada del host o leerlos del archivo.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El contenedor oficial es `ghcr.io/iamwavecut/ninfer-all:cuda13.4` y existe variante `cuda12.9` para Pascal y Volta.
-- Cabe en GPU de consumo: no disponible la cifra exacta; los artefactos hermanos del mismo autor van de 8,9 GiB (UD-IQ1_M) a 19,1 GiB (UD-Q8_K_XL), lo que sitúa a esta variante en 17,2 GB.
-- Opciones de despliegue: exclusivamente NInfer-all (rama `master` de iamwavecut/ninfer-all, GitHub releases o imagen Docker). Las builds principales de NInfer rechazan el archivo. No es compatible con llama.cpp, Ollama, vLLM ni TGI en el estado reportado.
-- Versiones minimas: release `2026-11-24.1` o posterior para el borrador DSpark (commit `603a99ca`), y `2026-11-24.7` para DFlash2; la `2026-11-24.6` produce el mismo texto con DSpark y con `--spec none`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada: alrededor de 17,2 GB para cargar todos los pesos cuantizados; con los expertos en memoria host fijada o leidos desde el archivo, la VRAM necesaria para los pesos activos baja, aunque la memoria del sistema debe alojar el resto.
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion; por tamano, cabe en GPUs de 24 GB (RTX 4090) y con holgura en A100 40/80 GB o H100.
+- Consumer GPU: si, al menos en tarjetas de 24 GB con el artefacto completo; para GPUs menores es necesario usar el enrutado de expertos a memoria host o al archivo y disponer de RAM suficiente.
+- Despliegue: exclusivamente en NInfer-all (rama master de iamwavecut/ninfer-all), con releases `2026-11-24.6` o superiores para DSpark y `2026-11-24.7` o superiores para DFlash2; imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o cuda12.9 para Pascal y Volta). No es compatible con vLLM, llama.cpp mainline, Ollama ni TGI.
+- Latencia y throughput: no disponible; la model card solo indica soporte de 1 a 64 peticiones concurrentes y decodificacion especulativa con DSpark o DFlash2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos/token | Contexto | Licencia | Disponibilidad en este motor |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling 2 Mini UD-IQ4_XS (este) | 26,4B | 3,4B | no disponible | Apache 2.0 | NInfer-all (rama master) |
-| Inkling 2 Mini (base de Thinking Machines) | 26,4B | 3,4B | no disponible | no disponible | pesos originales; requiere NInfer-all |
-| Inkling 2 Mini GGUF de Unsloth | 26,4B | 3,4B | no disponible | no disponible | base del cuantizado; no compatible con llama.cpp segun la model card |
-| Inkling 2 Mini UD-IQ1_M (WaveCut) | 26,4B | 3,4B | no disponible | Apache 2.0 | NInfer-all; 8,9 GiB |
-| Inkling 2 Mini UD-Q8_K_XL (WaveCut) | 26,4B | 3,4B | no disponible | Apache 2.0 | NInfer-all; 19,1 GiB |
+| Inkling-2-Mini-UD-IQ4_XS-NInfer-all | 26,4B totales / 3,4B activos | No disponible | No disponible | Apache 2.0 | Solo NInfer-all |
+| Inkling-2-Mini-UD-Q8_K_XL-NInfer-all | 26,4B totales / 3,4B activos | No disponible | No disponible | Apache 2.0 | Solo NInfer-all (19,1 GiB) |
+| Inkling-2-Mini-UD-Q3_K_XL-NInfer-all | 26,4B totales / 3,4B activos | No disponible | No disponible | Apache 2.0 | Solo NInfer-all (14,1 GiB) |
+| Inkling-2-Mini-UD-IQ1_M-NInfer-all | 26,4B totales / 3,4B activos | No disponible | No disponible | Apache 2.0 | Solo NInfer-all (8,9 GiB) |
 
-No se dispone de modelos comparables de otros desarrolladores con datos verificables en la informacion proporcionada.
+No hay modelos externos comparables con datos de rendimiento en la informacion proporcionada; las alternativas listadas son otras cuantizaciones del mismo modelo base publicadas por el mismo autor.
 
 ## Limitaciones y advertencias
-- Restriccion de motor: el archivo solo funciona en NInfer-all (fork de NInfer); el NInfer principal lo rechaza y no es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- Restriccion de version: el borrador DSpark necesita release `2026-11-24.1` o superior (commit `603a99ca`); el borrador DFlash2 necesita `2026-11-24.7` o superior. Releases anteriores a la `2026-11-24.6` no se probaron.
-- El autor indica que la rama `master` de NInfer-all es la unica que soporta la familia Inkling 2; cambios de rama o version pueden romper la carga del artefacto.
-- La cuantizacion IQ4_XS y la mezcla con NVFP4 en las capas MoE introducen perdida de precision frente al BF16 del lanzamiento; no se han publicado evaluaciones de degradacion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada.
-- Idiomas soportados y limitaciones de contexto por idioma: no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero el ecosistema de inferencia requerido (NInfer-all) es un fork mantenido por un autor individual que busca patrocinadores para financiar sus alquileres de GPU, lo que supone un riesgo de mantenimiento y soporte en produccion.
-- El tamano del repositorio (17,2 GB) y la necesidad de decodificacion especulativa para acelerar inferencia hacen que el despliegue demande gestion de memoria de GPU y memoria del host.
+
+- Compatibilidad restringida: el artefacto solo funciona en NInfer-all (fork de iamwavecut); NInfer upstream y llama.cpp mainline rechazan o no soportan este archivo.
+- Dependencia de version: DSpark requiere el commit `603a99ca` o posterior (release `2026-11-24.1`); el drafter DFlash2 requiere la release `2026-11-24.7` o superior.
+- Licencia: Apache 2.0 declarada, sin restricciones conocidas de uso comercial, pero el modelo base y los componentes de vision y drafters pueden tener condiciones adicionales no disponibles en la informacion.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no cuantificado en la informacion; el modelo usa modo de razonamiento con etiquetas think, lo que puede aumentar la longitud de las respuestas.
+- Limitaciones de contexto o idioma: no se documenta la longitud total de contexto; la atencion en la mayoria de capas cubre 1.024 posiciones, lo que puede limitar el manejo de contextos largos en tareas que dependan de esas capas.
+- Comparacion de cuantizaciones: el uso de UD-IQ4_XS y NVFP4 en 20 capas MoE introduce perdida de precision frente al original BF16, no cuantificada por el autor.
+- Carga en produccion: el tamano de 17,2 GB exige al menos una GPU de 24 GB o una estrategia de offload de expertos a RAM host, con el impacto de latencia correspondiente.
+- Mantenimiento: el proyecto depende de un fork personal y de financiacion por patrocinio; no hay garantia de soporte a largo plazo.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/WaveCut/Inkling-2-Mini-UD-IQ4_XS-NInfer-all
+
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/Inkling-2-Mini-UD-IQ4_XS-NInfer-all
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Motor NInfer-all (fork de iamwavecut): https://github.com/iamwavecut/ninfer-all
+- GGUF original de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
 - Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Motor NInfer original: https://github.com/Neroued/ninfer
-- Artefactos hermanos de Inkling 2 Mini en NInfer-all:
+- NInfer upstream: https://github.com/Neroued/ninfer
+- Otras cuantizaciones:
   - https://huggingface.co/WaveCut/Inkling-2-Mini-UD-IQ1_M-NInfer-all
   - https://huggingface.co/WaveCut/Inkling-2-Mini-GSQ-RCO-IQ2_S-NInfer-all
   - https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q2_K_XL-NInfer-all
@@ -103,4 +104,4 @@ No se dispone de modelos comparables de otros desarrolladores con datos verifica
   - https://huggingface.co/WaveCut/Inkling-2-Mini-APEX-I-MiniPlus-V2.1-NInfer-all
   - https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q3_K_XL-NInfer-all
   - https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q8_K_XL-NInfer-all
-- Contacto del autor para patrocinios: https://selit.ski/#contact
+- Contacto del autor para patrocinio: https://selit.ski/#contact

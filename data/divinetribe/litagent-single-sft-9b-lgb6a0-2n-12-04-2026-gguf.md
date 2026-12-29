@@ -1,108 +1,87 @@
 # divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF
 
 ## Resumen
-
-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF es la version cuantizada en formato GGUF del modelo multimodal `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026`, desarrollado por el Allen Institute for AI (allenai) y convertida a GGUF por el usuario divinetribe. Se trata de un modelo de 9.197 millones de parametros con arquitectura `Qwen3_5ForConditionalGeneration`, disenado para tareas de image-text-to-text (entrada de imagen y texto, salida de texto) y pensado para ejecutarse en llama.cpp y todo su ecosistema (Ollama, LM Studio, Jan, koboldcpp, llama-server).
-
-La relevancia de esta publicacion radica en que permite ejecutar un modelo multimodal de ~9B en hardware de consumo (Nvidia, AMD, Apple Silicon o incluso CPU), incluyendo vision mediante un archivo proyector `mmproj` separado. El repositorio ofrece cuatro cuantizaciones (Q4_K_M, Q5_K_M, Q6_K y Q8_0) con tamanos que van de 5,8 GB a 9,8 GB, lo que facilita el despliegue local en equipos con 16-24 GB de RAM o VRAM.
-
-El modelo base fue ajustado con SFT (supervised fine-tuning) por allenai, y esta variante mantiene la licencia `other` del original. No se dispone de informacion sobre el dataset de entrenamiento ni sobre el numero de tokens utilizados.
+LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF es una distribucion en formato GGUF del modelo multimodal allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026, desarrollado por Allen Institute for AI (allenai) y convertido a GGUF por divinetribe. El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, tiene 9.197.093.888 parametros de pesos completos segun los metadatos del Hub (9,7B segun la model card) y la tarea principal es image-text-to-text, es decir, vision y lenguaje combinados. La relevancia de esta ficha radica en que la version GGUF permite ejecutar el modelo en llama.cpp, Ollama, LM Studio, Jan, koboldcpp y llama-server sobre Windows, Linux, macOS, Nvidia (CUDA), AMD (ROCm/Vulkan), Apple (Metal) o CPU, lo que reduce el coste de despliegue frente al modelo original. El repositorio acumula 17.356 descargas y 0 likes; su actualizacion mas reciente es del 2026-12-28. La longitud de contexto y los idiomas no aparecen en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, image-text-to-text) |
-| Parametros totales | 9.197.093.888 (~9,2B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Qwen3_5ForConditionalGeneration |
+| Parametros totales | 9.197.093.888 segun metadatos del Hub (9,7B en la model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF); tambien existe build MLX 4-bit separada |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (y BF16 intermedio durante la conversion) |
 | Idiomas soportados | no disponible |
-| Licencia | other (heredada del modelo base allenai) |
-| Formato de pesos | GGUF (llama.cpp); proyector de vision en `mmproj-...-F16.gguf` |
-| Tamano del repo | 59,0 GB |
-| Libreria | gguf |
-| Pipeline | image-text-to-text |
+| Licencia | other (heredada del modelo base, licencia other) |
+| Formato de pesos | GGUF (llama.cpp), con proyector MMProj en F16 para vision; existe variante MLX 4bit del mismo autor |
 
 ## Arquitectura y entrenamiento
+El modelo base es allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 y la conversion afirma que utiliza Qwen3_5ForConditionalGeneration, 9,7B parametros, con una rama de vision que requiere el fichero mmproj-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-F16.gguf para el procesamiento de imagenes. La etiqueta del nombre "SFT" sugiere una fase de fine-tuning supervisado, aunque no se detalla la composicion del dataset, el numero de tokens de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa, atencion lineal, MoE o SSM en la informacion proporcionada.
 
-El modelo se basa en la arquitectura `Qwen3_5ForConditionalGeneration`, una familia de transformers multimodales que combina un backbone de lenguaje con un codificador de vision y un proyector para alinear representaciones imagen-texto. El modelo base `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026` fue sometido a un ajuste supervisado (SFT) por parte de allenai; sin embargo, no se ha publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-La conversion a GGUF se realizo con llama.cpp (commit `859587a`) mediante `convert_hf_to_gguf.py` a BF16 y posteriormente `llama-quantize`. La parte de vision requiere cargar el archivo proyector `mmproj-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-F16.gguf` junto al modelo principal; en LM Studio y Ollama se detecta automaticamente desde el repositorio, mientras que en llama.cpp debe pasarse explicitamente con `--mmproj`. Existe tambien una build MLX 4-bit separada para Apple Silicon.
+La version GGUF fue generada con llama.cpp commit 859587a mediante convert_hf_to_gguf.py a BF16 y posteriormente llama-quantize. El repo ocupa 59,0 GB por la suma de las distintas cuantizaciones, el proyector de vision y artefactos adicionales.
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato chat.
-- Comprension de imagenes (image-text-to-text): descripcion de escenas, identificacion de formas, colores y texto presente en la imagen.
-- Razonamiento aritmetico basico (verificado con la pregunta "17 x 23" -> 391 en las pruebas del autor).
-- Capacidad multimodal: entrada combinada de imagen y texto.
-- Soporte de despliegue via llama.cpp, Ollama, LM Studio, Jan, koboldcpp y llama-server.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se dispone de informacion sobre tool calling, function calling, modo thinking, audio u otras capacidades avanzadas.
+- Generacion de texto conversacional en ingles en las pruebas recogidas (resolvio correctamente 17 x 23 = 391).
+- Comprension de imagen y texto (image-text-to-text): la prueba de vision con circulo rojo, cuadrado azul y texto detecto las formas y el texto, aunque transcribio "MLX 42" como "MX42".
+- Integracion con servidores compatibles con la API de endpoints de llama.cpp y con el ecosistema Ollama/LM Studio.
+- Soporte de chat/multi-turno (etiqueta conversational).
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio, matematicas avanzadas ni capacidades multilingues.
 
 ## Casos de uso
-
-- Asistente local multimodal en escritorio: el modelo puede procesar capturas de pantalla o imagenes junto con preguntas en lenguaje natural, ejecutandose en un portatil con 16 GB de RAM (Q4_K_M) o 24 GB (Q8_0), lo que lo hace adecuado para flujos de trabajo offline sin enviar datos a la nube.
-- Descripcion automatica de imagenes en pipelines de accesibilidad: dado un lote de imagenes, el modelo genera descripciones textuales que pueden alimentar alt-text o indices de busqueda; el proyector `mmproj` permite integrarlo en llama-server con una unica llamada multimodal.
-- Analisis de documentos con imagenes embebidas: al soportar entrada image-text-to-text, puede extraer texto y contexto visual de capturas o diagramas en procesos de revision documental.
-- Prototipado de agentes conversacionales locales: con 9B de parametros y cuantizacion Q4_K_M, cabe en GPUs de consumo (RTX 4090, Apple M-series con 16 GB unificados) y sirve para iterar sobre prompts y flujos de chat antes de pasar a modelos mayores.
-- Evaluacion rapida de modelos multimodales en investigacion: el repositorio ofrece cuatro cuantizaciones con tamanos y velocidades documentadas, lo que permite comparar el impacto de la cuantizacion en calidad (Q4_K_M vs Q8_0) sobre una misma tarea de vision y texto.
-- Despliegue en entornos con CPU o GPU AMD: al ser GGUF compatible con ROCm y Vulkan, puede ejecutarse en estaciones de trabajo sin CUDA, con llama-server y el proyector de vision cargado, para tareas de clasificacion o descripcion de imagenes de baja latencia.
-- Uso en aplicaciones de escritorio tipo LM Studio/Jan: el modelo se integra como backend local para interfaces de chat con soporte de imagenes, sin requerir infraestructura de servidor.
+- Analisis de imagenes en local sin nube: el modelo se ejecuta en llama-server con el mmproj F16 adjunto y procesa imagenes consiguiendo captions y descripciones; el consumo de RAM/VRAM parte de 16 GB con Q4_K_M, por lo que es viable en estaciones de trabajo y en Mac con Apple Silicon.
+- Asistente de escritorio para OCR de baja complejidad: en pruebas detecta texto en imagenes generadas; puede usarse como extractor rapido de texto en capturas, formularios o fotos, siempre con verificacion humana por los errores de transcripcion observados.
+- Prototipado multimodal en LM Studio o Ollama: la disponibilidad de ficheros Q4_K_M (5,8 GB), Q5_K_M (6,7 GB), Q6_K (7,6 GB) y Q8_0 (9,8 GB) permite elegir el equilibrio calidad/memoria en funcion del equipo; ideal para desarrolladores que quieren validar ideas de productos multimodal sin GPU de datacenter.
+- Evaluacion comparativa de cuantizaciones: las pruebas publicadas del autor (17x23 y descripcion de imagen con decodificacion greedy) sirven como smoke test reproducible para verificar que cada cuantizacion responde de forma coherente antes de desplegarla.
+- Despliegue en entornos con hardware heterogeneo: al soportar CUDA, ROCm/Vulkan, Metal y CPU, permite servir un unico modelo multimodal sobre parque mixto de Nvidia, AMD y Apple sin cambiar de artefacto.
+- Integracion en aplicaciones conversacionales offline: la etiqueta conversational y la API compatible de llama-server permiten un backend de chat local con capacidad de adjuntar imagenes al prompt, muy util en entornos sanitarios, industriales o de investigacion con requisitos de privacidad.
+- Baseline para investigacion sobre modelos de agente multimodal: al tratarse de un modelo de 9B con rama de vision, sirve como punto de partida para experimentos de instruction tuning multimodal en investigacion academica.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. Las unicas pruebas reportadas son del autor y se refieren a dos preguntas cualitativas (aritmetica y descripcion de imagen), que se resumen en la siguiente tabla junto con los rendimientos medidos en un MacBook Pro con chip M5 y 128 GB:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor documenta unicamente dos pruebas cualitativas ejecutadas en llama-server sobre un MacBook Pro M5 de 128 GB con decodificacion greedy:
-
-| Prueba | Resultado | Estado |
-|---|---|---|
-| Texto: "What is 17 times 23? Reply with just the number." | 391 | pass |
-| Vision: descripcion de imagen (circulo rojo, cuadrado azul, texto "MLX 42") | Descripcion correcta de formas, colores y texto | pass |
-
-Rendimiento medido en Apple M5 (128 GB) segun el autor:
-
-| Cuantizacion | Tamano | Memoria recomendada | Velocidad texto | Velocidad con imagen |
+| Prueba | Q4_K_M | Q5_K_M | Q6_K | Q8_0 |
 |---|---|---|---|---|
-| Q4_K_M | 5,8 GB | 16 GB | 20,0 tok/s | 31,6 tok/s |
-| Q5_K_M | 6,7 GB | 16 GB | 37,6 tok/s | no disponible |
-| Q6_K | 7,6 GB | 16 GB | 17,4 tok/s | no disponible |
-| Q8_0 | 9,8 GB | 24 GB | 10,5 tok/s | no disponible |
+| 17x23 (esperado 391) | pass | pass | pass | pass |
+| Descripcion de imagen | pass | pass | pass | pass |
+| Velocidad texto | 20,0 tok/s | 37,6 tok/s | 17,4 tok/s | 10,5 tok/s |
+| Velocidad con imagen | 31,6 tok/s | no disponible | no disponible | no disponible |
+
+No hay datos de MMLU, HumanEval, GSM8K ni comparativas oficiales con modelos de la misma familia.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia: 16 GB para Q4_K_M, Q5_K_M y Q6_K; 24 GB para Q8_0 (segun la tabla del autor).
-- GPU recomendadas: no se especifican modelos concretos, pero el autor indica compatibilidad con Nvidia (CUDA), AMD (ROCm/Vulkan), Apple (Metal) y CPU.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM (por ejemplo, RTX 4080/4090 o Apple Silicon con memoria unificada de 16 GB); las cuantizaciones Q4_K_M y Q5_K_M son las mas adecuadas para 16 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/divinetribe/...:Q4_K_M`), LM Studio, Jan, koboldcpp; build MLX 4-bit separada para Apple Silicon.
-- Requisito adicional para vision: cargar el archivo `mmproj-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-F16.gguf` (en llama.cpp con `--mmproj`).
-- Latencia y throughput estimados: 20,0 tok/s en texto y 31,6 tok/s con imagen para Q4_K_M en M5; 37,6 tok/s en Q5_K_M; 17,4 tok/s en Q6_K; 10,5 tok/s en Q8_0 (todas en texto sobre M5).
+- VRAM/RAM estimada segun el propio autor: 16 GB para Q4_K_M (5,8 GB en disco), Q5_K_M (6,7 GB) y Q6_K (7,6 GB); 24 GB para Q8_0 (9,8 GB). Hay que anadir memoria para el contexto y el proyector mmproj F16.
+- GPU recomendadas: no se indican modelos concretos de Nvidia o AMD; el autor valida el conjunto en un MacBook Pro con M5 y 128 GB de memoria unificada. Por tamano, una RTX 4090 (24 GB) alojaria sin problemas Q8_0; GPUs de 16 GB como RTX 4080, RTX 5070 Ti o RTX A4000 son adecuadas para Q4_K_M/Q5_K_M/Q6_K.
+- Cabe en GPUs de consumo: si, siempre que se respeten los umbrales anteriores; en Apple Silicon funciona con memoria unificada desde 16 GB para cuantizaciones bajas.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama (`ollama run hf.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF:Q4_K_M`), LM Studio, Jan, koboldcpp y cualquier runtime sobre llama.cpp. En Mac, el autor recomienda la variante MLX 4bit.
+- Latencia y throughput: 20,0 tok/s con texto y 31,6 tok/s con imagen en Q4_K_M sobre M5; 37,6 tok/s en Q5_K_M con texto; 17,4 tok/s en Q6_K y 10,5 tok/s en Q8_0. No hay datos para GPU Nvidia o AMD.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el propio repositorio menciona la variante MLX 4-bit del mismo modelo (`divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-4bit`) como alternativa para Apple Silicon, pero no se ofrecen datos comparativos de rendimiento frente a otros modelos de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| LitAgent-Single-SFT-9B (GGUF, este) | ~9,2B | no disponible | other | GGUF | Hugging Face (divinetribe) |
-| LitAgent-Single-SFT-9B (MLX 4-bit) | ~9,2B | no disponible | other | MLX | Hugging Face (divinetribe) |
-| Modelo base allenai | ~9,2B | no disponible | other | safetensors (presumible) | Hugging Face (allenai) |
+| divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF | 9,2B-9,7B | no disponible | Si (image-text-to-text) | other | GGUF, MLX |
+| allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 | 9,2B-9,7B | no disponible | Si | other | safetensors (modelo base) |
+| divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-4bit | 9,2B-9,7B | no disponible | Si | other | MLX 4bit |
+| Modelos comparables en tamano de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para comparar con familias alternativas de 9B multimodales en terminos de rendimiento, ya que no se han publicado benchmarks en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Licencia `other`: es necesario revisar los terminos del modelo base `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026` antes de cualquier uso comercial, ya que la ficha no detalla las restricciones concretas.
-- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni evaluaciones de seguridad.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar la tasa de errores en tareas de razonamiento o vision.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento en conversaciones largas ni el limite maximo de tokens de entrada.
-- La parte de vision depende de cargar correctamente el archivo `mmproj`; sin el, el modelo funciona solo como modelo de texto.
-- Las pruebas documentadas por el autor son cualitativas (dos preguntas) y no sustituyen una evaluacion sistematica; el rendimiento en produccion puede variar.
-- El repositorio ocupa 59,0 GB en total, por lo que la descarga completa requiere espacio en disco considerable aunque solo se use una cuantizacion.
-- No hay informacion sobre tool calling ni integracion con agentes, por lo que no debe asumirse su soporte en produccion.
+- Licencia "other": no es una licencia estandar permisiva; es imprescindible revisar los terminos del modelo base allenai antes de usarlo comercialmente, ya que esta conversion hereda las restricciones.
+- No hay informacion sobre sesgos; al ser un modelo con vision y entrenado presumiblemente en dominios especificos de agente, puede presentar sesgos desconocidos en tareas fuera de su distribucion.
+- Riesgo de alucinacion en descripcion de imagenes: en la propia prueba del autor la transcripcion "MLX 42" se convirtio en "MX42", lo que indica vulnerabilidad a errores de lectura de texto en imagenes.
+- No se documenta longitud de contexto ni idiomas soportados; no se debe asumir soporte de espanol u otros idiomas sin validacion.
+- La model card no documenta tool calling ni capacidades de agente, a pesar del nombre "LitAgent".
+- Para usar vision es obligatorio cargar el mmproj F16 adicional; olvidarlo desactiva por completo la rama multimodal.
+- Las cuantizaciones Q4_K_M a Q8_0 introducen perdida de calidad sobre BF16, no medida formalmente; para tareas criticas se recomienda validar con el conjunto de pruebas propio.
+- El repo ocupa 59 GB por acumular varias cuantizaciones, el proyector y artefactos intermedios; hay que seleccionar el fichero concreto a descargar.
+- Los datos de rendimiento proceden solo de un MacBook Pro M5 con 128 GB de RAM; en GPUs externas el comportamiento en tokens por segundo puede variar sustancialmente y no esta documentado.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF
 - Modelo base: https://huggingface.co/allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026
-- Variante MLX 4-bit: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-4bit
+- Variante MLX 4bit: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-4bit
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Repositorio GitHub del autor: https://github.com/nicedreamzapp/claude-code-local
-- Perfil GitHub del autor: https://github.com/nicedreamzapp
+- Perfil de GitHub del autor: https://github.com/nicedreamzapp
+- Repositorio GitHub relacionado: https://github.com/nicedreamzapp/claude-code-local

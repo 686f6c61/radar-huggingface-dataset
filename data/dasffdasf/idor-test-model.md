@@ -1,11 +1,12 @@
 # dasffdasf/idor-test-model
 
 ## Resumen
-El modelo `dasffdasf/idor-test-model` es un repositorio publicado en Hugging Face por el usuario `dasffdasf` bajo licencia MIT. Por su identificador, su nombre interno ("Test Model") y la ausencia total de documentación técnica, se trata de un artefacto de prueba o de validación de infraestructura, no de un modelo entrenado con fines de producción.
 
-La model card no contiene información sobre arquitectura, tamaño, datos de entrenamiento ni capacidades. El contenido del README se limita a metadatos de licencia y a enlaces con esquemas `javascript:` que constituyen intentos de inyección de código (XSS) y no deben interpretarse como documentación legítima del modelo.
+`dasffdasf/idor-test-model` es un modelo publicado en Hugging Face por la cuenta `dasffdasf`. Su model card se limita a una línea descriptiva ("Test model for IDOR testing") y a la declaración de licencia MIT, sin información sobre arquitectura, tamaño, datos de entrenamiento ni capacidades. El repositorio se creó el 9 de diciembre de 2026 y se actualizó el 25 de diciembre de 2026, y acumula 0 descargas y 1 like.
 
-No existen descargas ni "likes" registrados, y el repositorio no declara pipeline ni idiomas soportados. Cualquier evaluación de rendimiento o de idoneidad para uso real es imposible con la información disponible.
+Por el nombre y la descripción, el artefacto parece un repositorio de prueba creado para validar flujos de autorización y control de acceso a recursos (IDOR, *Insecure Direct Object Reference*) en plataformas de modelado, más que un modelo entrenado para inferencia real. No hay evidencia en la información disponible de que contenga pesos utilizables ni de que haya sido evaluado.
+
+Dado que no se publican especificaciones técnicas, su relevancia práctica como modelo es nula: no debería emplearse en producción ni como referencia de arquitectura. Se documenta aquí únicamente como ficha de registro, indicando explícitamente todos los campos no disponibles.
 
 ## Especificaciones tecnicas
 
@@ -13,7 +14,7 @@ No existen descargas ni "likes" registrados, y el repositorio no declara pipelin
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no hay indicios de que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
@@ -21,49 +22,65 @@ No existen descargas ni "likes" registrados, y el repositorio no declara pipelin
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el número de parámetros, el volumen o composición de los datos de entrenamiento, ni si se aplicaron técnicas de ajuste como RLHF, DPO o SFT. La model card no incluye ningún detalle técnico al respecto.
 
-El contenido del README incluye enlaces con esquemas `javascript:` (`javascript:alert(document.domain)` y `javascript:alert(1)`), lo que sugiere que el repositorio se creó para probar vulnerabilidades de tipo XSS o IDOR en visores de model cards, y no como un modelo funcional. No hay evidencia de innovaciones técnicas ni de un proceso de entrenamiento real.
+No se ha publicado información sobre la arquitectura del modelo: no consta si es un transformer, un MoE, un modelo híbrido o una red recurrente, ni tampoco el número de capas, la dimensión del estado oculto, el mecanismo de atención o la tokenización empleada.
+
+Tampoco hay datos sobre el proceso de entrenamiento: no se especifica el volumen de tokens, la composición del dataset, ni si hubo fases de ajuste supervisado, RLHF o DPO. La única metainformación técnica objetiva es la etiqueta de licencia MIT y la región `us` asociada al repositorio.
 
 ## Capacidades
-- No se ha documentado ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión.
-- No se declara soporte de tool calling ni de function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declara soporte multilingüe.
-- No se declara ninguna capacidad especial (modo de razonamiento, visión, audio, etiquetas think, etc.).
+
+- No se documenta ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión.
+- No consta soporte de *tool calling* ni de *function calling*.
+- No consta soporte para agentes o razonamiento multi-paso.
+- No se declaran capacidades multilingües.
+- No se declara ningún modo especial (p. ej. modo de razonamiento, visión o audio).
 
 ## Casos de uso
-- Validación de seguridad en visores de model cards: el repositorio puede utilizarse para comprobar si una plataforma sanitiza correctamente enlaces con esquema `javascript:` en el README antes de renderizarlos.
-- Pruebas de control de acceso a nivel de objeto (IDOR): el identificador del repositorio sugiere que se creó para verificar si un usuario puede acceder o modificar recursos de otro usuario manipulando identificadores.
-- Pruebas de integración de la API de Hugging Face: sirve como repositorio de relleno para validar flujos de listado, descarga de metadatos y gestión de licencias MIT.
-- Auditoría de pipelines de CI/CD: puede emplearse como caso de prueba negativo para detectar si un pipeline de publicación acepta model cards con contenido malicioso.
-- Formación en seguridad de aplicaciones web: ejemplo didáctico de cómo un README puede contener vectores XSS si no se escapa el contenido.
-- Monitorización de repositorios: útil para comprobar si los sistemas de moderación de Hugging Face detectan y eliminan enlaces `javascript:` en model cards.
 
-No se recomienda su uso para ninguna tarea de inferencia, generación de texto o procesamiento de lenguaje natural.
+- **Pruebas de control de acceso en plataformas de modelos**: el repositorio puede servir como recurso ficticio para verificar que los sistemas de permisos de una plataforma impiden a un usuario no autorizado descargar, modificar o borrar artefactos ajenos mediante ID directo.
+- **Validación de auditorías de seguridad**: un equipo de seguridad puede usarlo como objeto de prueba en informes internos sobre vulnerabilidades IDOR en APIs de repositorios, dado que su nombre y descripción lo declaran explícitamente como modelo de test.
+- **Pruebas de integración de pipelines de descarga**: entornos de CI pueden apuntar a este repositorio para comprobar que los clientes de Hugging Face gestionan correctamente repositorios vacíos o sin pesos.
+- **Verificación de flujos de licencias**: al declarar licencia MIT, puede emplearse como caso de prueba para comprobar que los sistemas de gestión de licencias la detectan y la indexan correctamente.
+- **Pruebas de indexado y búsqueda**: sirve para validar que los índices de modelos manejan fichas con metadatos mínimos (sin idiomas, sin pipeline y sin pesos) sin errores.
+- **Evaluación de herramientas de análisis de repositorios**: permite comprobar cómo responden los analizadores automáticos ante model cards sin información técnica.
+
+No es adecuado para ningún caso de uso que requiera inferencia real.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible, al no conocerse el tamaño del modelo ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, ya que no se declara ningún formato de pesos.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible; no consta que existan pesos descargables.
+- GPUs recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no aplica, al no existir un modelo inferible identificado.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No hay información suficiente para identificar modelos comparables de la misma categoría, tamaño o tarea.
+
+No hay modelos comparables identificables en la información disponible: el repositorio no declara tamaño, tarea ni arquitectura, por lo que no puede agruparse con ninguna familia de modelos.
+
+| Aspecto | idor-test-model | Alternativas comparables |
+|---|---|---|
+| Parametros | no disponible | no disponible |
+| Contexto | no disponible | no disponible |
+| Rendimiento | no disponible | no disponible |
+| Licencia | MIT | no disponible |
+| Disponibilidad | Repositorio público en Hugging Face, sin descargas registradas | no disponible |
 
 ## Limitaciones y advertencias
-- El repositorio no contiene información técnica verificable; no debe tratarse como un modelo funcional.
-- La model card incluye enlaces con esquema `javascript:` que constituyen intentos de XSS; no deben abrirse ni interpretarse como documentación.
-- El nombre del repositorio (`idor-test-model`) sugiere que se creó para probar vulnerabilidades de control de acceso, por lo que su contenido debe considerarse no confiable.
-- No se declaran idiomas soportados, por lo que no es posible evaluar sesgos lingüísticos.
-- No hay datos sobre riesgo de alucinación, sesgos o comportamiento en producción.
-- La licencia MIT permite uso comercial y modificación, pero al no existir pesos ni documentación, la licencia es irrelevante en la práctica.
-- No debe desplegarse en producción ni integrarse en pipelines que procesen contenido de usuarios sin una auditoría de seguridad previa.
+
+- Ausencia total de especificaciones técnicas: arquitectura, parámetros, contexto y cuantizaciones no disponibles.
+- No se publican pesos ni formato de los mismos; no hay evidencia de que el modelo pueda ejecutarse.
+- La model card se reduce a una frase ("Test model for IDOR testing"), por lo que no acredita ningún proceso de entrenamiento ni evaluación.
+- Riesgo de alucinación y sesgos: no evaluables por falta de información.
+- Idioma y cobertura lingüística: no disponible.
+- Licencia MIT: permite uso comercial, modificación y redistribución, pero al no existir un artefacto técnico verificable no procede tratar el repositorio como un modelo licenciable en producción.
+- Uso recomendado: exclusivamente como objeto de pruebas de permisos, integración y metadatos. No debe integrarse en sistemas reales.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/dasffdasf/idor-test-model
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la información disponible.
+- No se han encontrado papers, blogs, demostraciones ni repositorios adicionales asociados en la información disponible.

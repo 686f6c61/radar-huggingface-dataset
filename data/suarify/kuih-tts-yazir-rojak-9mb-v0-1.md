@@ -2,56 +2,56 @@
 
 ## Resumen
 
-kuih-tts-yazir-rojak-9mb-v0.1 es un modelo de sintesis de voz (text-to-speech) de voz masculina denominada Yazir, publicado por el usuario Suarify en Hugging Face. Se distribuye como un unico fichero ONNX cuantizado en int8 de 9,27 MB, lo que lo convierte en un TTS extremadamente ligero apto para entornos con recursos muy limitados. El modelo pertenece a la familia Kuih TTS y esta orientado al multilingue "rojak" (mezcla) de ingles, malayo (BM) y chino (ZH), incluyendo enunciados que combinan los tres idiomas en una misma frase.
+kuih-tts-yazir-rojak-9mb-v0.1 es un modelo de sintesis de voz (text-to-speech) de 9,27 MB en formato ONNX int8, desarrollado por Suarify. Concretamente, es la voz `yazir_v1` (voz masculina apodada Yazir), construida sobre la arquitectura Kuih TTS y entrenada como una ruta directa "text stage + sound stage (GAN)" con ajuste fino a partir de la voz de referencia v0.2, usando aproximadamente 2.000 clips clonados de Yazir.
 
-Tecnicamente emplea una ruta "skip-teacher" con dos etapas: una etapa de texto y una etapa de sonido basada en GAN, ajustadas finamente a partir de Crystal v0.2 sobre aproximadamente 2.000 clips de clonacion de voz de Yazir (VoxCPM2) de la cuenta de Kaggle suarifymalaysia. La etapa de sonido se limito a 110 minutos de entrenamiento (2.841 pasos), con una perdida de espectro retenida que bajo de 4,26 a 2,05. El modelo sintetiza audio mono a 24 kHz y admite controles de tono (pitch y range) y velocidad.
+Su rasgo diferencial es que esta orientado al habla "rojak" (mezcla de idiomas) tipica de Malasia: combina ingles local, bahasa malayo (BM), chino mandarin (ZH) y entremezclados en una misma frase (EN/BM, ZH/EN, ZH/BM y trifasica ZH/EN/BM), con controles de tono (`speed`, `pitch`, `range`) y un post-filtro de ecualizacion (`--eq`) en el script de sintesis. El resultado es audio mono a 24 kHz.
 
-Su relevancia actual radica en el reducido tamano (9,27 MB en int8) combinado con soporte real de code-switching trilingue y controles prosodicos, lo que lo hace adecuado para despliegues en produccion local, movil o edge sin GPU dedicada. El proyecto se publica bajo licencia Apache-2.0 y es de acceso publico sin token.
+Es relevante ahora porque demuestra que un TTS multilingue con code-switching se puede empaquetar en menos de 10 MB (int8 ONNX) y ejecutarse con `onnxruntime` en entornos modestos, sin token de Hugging Face ni acceso privado, bajo licencia Apache-2.0. No obstante, el propio autor advierte de que el modelo aun no ha sido verificado auditivamente ("not yet ear-checked by the owner") y el repositorio registra 0 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS en dos etapas (texto + sonido GAN), ruta skip-teacher; K 96 armonicos + voicing a 70 Hz |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (ONNX, 9,27 MB) |
-| Idiomas soportados | Ingles (EN_LOCAL), malayo (BM), chino (ZH_MY) y mezclas EN/BM, ZH/EN, ZH/BM, trilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (int8) |
-| Frecuencia de salida | 24 kHz mono |
-| Entradas | input_ids (int64 [1,T], vocab Kokoro v1.1), speed (float32 [1]), pitch (float32 [1]), range (float32 [1]) |
+| Arquitectura | Pipeline en dos etapas: text stage (capa local sobre vocabulario v1.1) + sound stage tipo GAN; parametros internos no detallados |
+| Parametros totales | No disponible (tamano de artefacto: 9,27 MB int8 ONNX) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (TTS por frase; sin ventana de contexto declarada) |
+| Tipos de cuantizacion | int8 (ONNX) |
+| Idiomas soportados | Ingles local (EN_LOCAL), bahasa malayo (BM), chino mandarin de Malasia (ZH_MY) y mezclas EN/BM, ZH/EN, ZH/BM y trifasica |
+| Licencia | Apache-2.0 (con posibles licencias upstream en fuentes declaradas, p. ej. Wiktionary CC BY-SA 4.0 o fuentes en cantones CC BY 4.0) |
+| Formato de pesos | ONNX (`yazir_v1_int8.onnx`), no alojado en git; ecosistema de inferencia con `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una ruta "skip-teacher" con dos etapas diferenciadas: una etapa de texto y una etapa de sonido implementada como GAN. Ambas se ajustaron finamente de forma directa a partir del modelo Crystal v0.2 sobre un corpus de aproximadamente 2.000 clips de clonacion de voz de Yazir obtenidos mediante VoxCPM2. La etapa de sonido estuvo limitada por tiempo a 110 minutos de entrenamiento, equivalentes a 2.841 pasos, durante los cuales la perdida de espectro retenida descendio de 4,26 a 2,05. El modelo emplea una representacion acustica de 96 armonicos (K 96) junto con deteccion de voicing a 70 Hz.
+La arquitectura sigue el esquema "direct route" de Kuih TTS descrito por el autor: una etapa de texto que procesa los `input_ids` (int64, forma `[1, T]`) tras pasar por una capa local y un vocabulario v1.1; y una etapa de sonido modelada como GAN, que recibe ademas `speed`, `pitch` (semitones) y `range` (control de variacion tonal) y produce audio mono a 24 kHz. La salida final puede post-procesarse con `--eq` en `synth.py` (opciones `match`, `bright`, `off`), fuera del propio ONNX.
 
-La entrada de texto usa los identificadores del vocabulario de Kokoro v1.1 tras una capa local; las dependencias de runtime incluidas en la model card (onnxruntime, soundfile, numpy, misaki 0.9.4, jieba y pypinyin) permiten la tokenizacion y sintesis. Como post-proceso opcional, el script synth.py aplica un filtro ecualizador (--eq) con tres modos: match (curva por voz ajustada sobre 120 clips retenidos, con diferencias de hasta aproximadamente 1 dB), bright (match mas un realce de ~3 dB en torno a 3,2 kHz) y off (salida sin filtrar). Este ecualizador no forma parte del fichero ONNX.
+El modelo se obtuvo por ajuste fino directo desde la voz de referencia v0.2 sobre aproximadamente 2.000 clips clonados de Yazir (cuenta de Kaggle `suarifymalaysia`). La etapa de sonido estuvo limitada a 110 minutos de entrenamiento (2.841 pasos), con una perdida `held_spec_loss` que bajo de 4,26 a 2,05. El perfil `match` de ecualizacion se ajusto sobre 120 clips retenidos (alumno frente a clon, con desviaciones de hasta ~1 dB). No se documentan detalles sobre el conjunto de datos de texto, tecnicas de RLHF/DPO ni si hubo competicion o destilacion adicional.
 
 ## Capacidades
 
-- Sintesis de voz masculina (Yazir) a partir de texto, con salida mono a 24 kHz.
-- Soporte multilingue con code-switching real: malayo, ingles (variante local) y chino mandarin, tanto de forma aislada como en mezclas EN/BM, ZH/EN, ZH/BM y trilingue en una misma frase.
-- Control de prosodia mediante parametros numericos: speed (velocidad), pitch (semitonos ascendentes o descendentes, por defecto 0) y range (movimiento de tono: 0.5 mas plano, 1.5 mas vivaz).
-- Post-proceso de ecualizacion por modo (match, bright, off) en el codigo de runtime.
-- Inferencia cuantizada int8 ejecutable via ONNX Runtime sin GPU.
-- Generacion de audio para frases largas y de atencion al cliente (la model card incluye una muestra de tipo "bus").
+- Sintesis de voz masculina en un unico hablante (voz Yazir) a 24 kHz mono.
+- Generacion de voz en bahasa malayo (BM), ingles local, chino mandarin de Malasia y combinaciones de los tres en una misma frase (code-switching "rojak").
+- Control de velocidad de habla (`speed`, donde 1 es normal y >1 acelera).
+- Control de tono en semitonos (`pitch`, por defecto 0) y de variacion tonal (`range`, donde 0,5 aplana y 1,5 da mayor vivacidad).
+- Post-filtro de ecualizacion (`--eq match`, `bright` con ~+3 dB en 3,2 kHz, u `off` para salida cruda).
+- Inferencia autocontenida con `onnxruntime` en CPU, sin necesidad de GPU ni token de Hugging Face.
+- No se declaran capacidades de tool calling, agentes, vision, audio de entrada o modo de razonamiento.
 
 ## Casos de uso
 
-- Sistemas de atencion al cliente en Malasia o contextos trilingues: el modelo sintetiza frases de servicio que combinan malayo, ingles y chino en un mismo turno, algo habitual en el sudeste asiatico, con una voz consistente y latencia minimizada por el tamano int8.
-- Asistentes de voz embebidos en dispositivos edge (Raspberry Pi, moviles, cajas IoT): el fichero ONNX de 9,27 MB cabe en memoria en reposo y puede ejecutarse sobre CPU con ONNX Runtime, eliminando la dependencia de GPUs o APIs en la nube.
-- Locuciones para aplicaciones de mensajeria o notificaciones: las entradas speed, pitch y range permiten adaptar el ritmo y el tono segun el contexto (alertas urgentes mas rapidas y con mayor pitch, avisos informativos mas pausados).
-- Prototipado rapido de chatbots de voz: el script synth.py permite generar WAV a partir de texto con una linea de comandos, facilitando iteracion sobre guiones conversacionales antes de integrar el modelo en un pipeline productivo.
-- Traduccion de contenidos escritos a audio para audiencias que mezclan idiomas: mensajes de marketing o soporte que citan terminos en ingles dentro de frases en malayo o chino, sin necesidad de segmentar por idioma.
-- Generacion de voces para e-learning o guiones formativos multilingues: el control de pitch y range ayuda a ajustar el estilo narrativo (mas plano para contenido tecnico, mas vivaz para material divulgativo) manteniendo una sola voz en todo el curso.
+- Locucion para atencion al cliente de bajo coste: con 9,27 MB int8, el modelo se inserta en un robot de voz o IVR local y sintetiza frases de bienvenida y respuesta frecuentes en BM y EN; el corpus de muestra incluye una frase de tipo `BUS` con CER 0,0.
+- Interfaces de voz para comercios malasios con clientela multilingue: usa la mezcla ZH/EN ("你明天有空吗？我们可以meeting一下。") para respuestas en mandarin con prestamos en ingles, un patron habitual en Kuala Lumpur y Penang.
+- Mensajeria asincrona y notificaciones personalizadas: con `speed` >1 y perfil `eq match` se generan avisos cortos de forma rapida y sin dependencia de la nube, util para entornos de privacidad estricta.
+- Prototipado rapido de voces para desarrolladores: la licencia Apache-2.0 y el empaquetado ONNX permiten integrar la voz en demos, pruebas A/B de tono (`pitch`, `range`) o experimentos académicos sobre code-switching sin costes de licencia.
+- Telefonia y recordatorios automatizados: las frases cortas del tipo "Saya akan sampai dalam lima belas minit, tunggu sejap ya" (CER 0,0) encajan con mensajes de estado en kioscos, reparto o reservas.
+- Accesibilidad y lectura de texto en dispositivos de baja potencia: por su tamano y el uso de CPU, se puede embeber en Raspberry Pi, moviles o edge boxes para leer avisos o articulos en malayo y chino.
+- Generacion de datos sinteticos de audio para entrenar ASR multilingue en ambito malasio: el modelo cubre las variedades BM, EN_LOCAL y ZH_MY con etiquetas por linea, lo que facilita crear corpus etiquetados.
 
 ## Benchmarks y rendimiento
 
-La model card reporta calidad evaluada con el modelo de reconocimiento de voz Scicom Tiny-Malaysian-STT sobre 10 frases generadas a partir de texto solo, midiendo el error relativo de caracteres (CER) con la ecualizacion desactivada (eq off). La mediana de CER es 0.00.
+El autor publica una evaluacion ASR held-out con texto unicamente y `eq off`, con CER por linea (mediana 0,00):
 
-| Idioma | CER | Frase |
+| Idioma / tipo | CER | Frase |
 |---|---|---|
 | BM | 0.0 | Saya akan sampai dalam lima belas minit, tunggu sekejap ya. |
 | EN_LOCAL | 0.176 | Eh boss, the parcel already reach or not ah? |
@@ -64,38 +64,40 @@ La model card reporta calidad evaluada con el modelo de reconocimiento de voz Sc
 | EN_LOCAL | 0.0 | Can you call me back later? I'm driving now. |
 | ZH_MY | 0.0 | 请问你们几点开门？ |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la informacion disponible.
+La mediana de CER es 0,00, pero la muestra es muy pequena (10 frases) y la evaluacion usa ASR, no juicio humano. El autor indica explicitamente que el modelo aun no ha sido escuchado por el propietario ("not yet ear-checked"). No hay comparativas con otros modelos TTS publicadas en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica realmente; el modelo es int8 ONNX de 9,27 MB y esta disenado para ejecucion en CPU via ONNX Runtime.
-- GPU recomendadas: no se especifican; cualquier GPU consumer o integrada es sobrada para inferencia por su tamano.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y tambien en CPU sin aceleracion.
-- Opciones de despliegue: ONNX Runtime (dependencia declarada en la model card); no se mencionan soporte para vLLM, llama.cpp, Ollama o TGI, que son runtimes de LLM y no aplican a este TTS.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia por CPU con `onnxruntime`; el peso int8 de 9,27 MB cabe en cualquier equipo con unas pocas decenas de MB de RAM libre.
+- No requiere GPU; se puede ejecutar en CPU de portatil, Raspberry Pi o moviles, sin token de Hugging Face.
+- Para desarrollo y pruebas se necesita espacio local para `yazir_v1_int8.onnx` (no incluido en el repositorio git) y las dependencias `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4` y las herramientas de segmentacion y fonemas de mandarin.
+- Latencia y throughput: no disponibles. La model card no publica cifras de RTF (factor de tiempo real) ni de rendimiento en hardware concreto.
+- No se documenta soporte nativo para servidores como vLLM, TGI, llama.cpp u Ollama; el despliegue previsto es el script `synth.py` con `onnxruntime`.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado informacion sobre modelos comparables de la misma categoria (TTS ligero con code-switching trilingue) en la documentacion disponible. El modelo se presenta como parte de la familia Kuih TTS de Suarify, de la que tambien se cita Crystal v0.2 como modelo base del fine-tuning, aunque sin datos publicos de parametros o benchmarks comparativos en la informacion disponible.
+| Modelo | Tamano | Idiomas | Licencia | Contexto / arquitectura | Comentario |
+|---|---|---|---|---|---|
+| kuih-tts-yazir-rojak-9mb-v0.1 | 9,27 MB int8 ONNX | BM, EN_LOCAL, ZH_MY y mezclas | Apache-2.0 | TTS por frase, etapa GAN | Especifico para code-switching malasio; sin verificacion auditiva |
+| Piper | Modelos ONNX de decenas de MB | Muchas voces y lenguas | MIT (segun version) | TTS neuronal | No suele ofrecer mezclas de tres lenguas en una frase |
+| Coqui XTTS v2 | Varios GB | Multilingue | Licencia Coqui CPML | TTS con clonacion de voz | Mucho mayor, requiere GPU para buen rendimiento |
+| VITS / MMS-TTS (Meta) | Cientos de MB | Multilingue (MMS) | CC-BY-NC en algunos pesos | VITS / TTS neuronal | Cobertura amplia pero sin mezcla rojak nativa |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kuih-tts-yazir-rojak-9mb-v0.1 | no disponible (9,27 MB int8 ONNX) | no aplica (TTS) | Apache-2.0 | Publico en Hugging Face, sin token |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de comparativas directas con otros modelos especificos de malayo o chino de Malasia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente que la salida "no ha sido comprobada de oido por el propietario" ("Not yet ear-checked by the owner"); la calidad auditiva percibida no esta verificada formalmente.
-- La evaluacion de calidad se limita a 10 frases con un unico STT (Scicom Tiny-Malaysian-STT); el CER de EN_LOCAL alcanza 0.176 en una de las frases, lo que sugiere menor robustez en ese registro.
-- No hay datos de sesgos, alucinacion acustica, comportamiento fuera de dominio ni latencia medidos de forma independiente.
-- El fichero ONNX no esta incluido en el repositorio git del proyecto ("*.onnx is ignored"); hay que descargarlo por separado desde Hugging Face o copiarlo manualmente segun indica la model card.
-- El ecualizador opcional (--eq) se aplica en el script de runtime, no dentro del ONNX; cualquier integracion en produccion debe replicar ese post-filtro si se desea el perfil tonal "match" o "bright".
-- La licencia general es Apache-2.0 (uso comercial permitido), pero la propia model card advierte de posibles licencias upstream (por ejemplo, CC BY-SA 4.0 de Wiktionary o lexicones Hokkien, o CC BY 4.0 de fuentes cantonas) cuyos terminos y creditos estan en LICENSE y NOTICE del repositorio GitHub suarify/kuih-tts.
-- No se dispone de informacion sobre el idioma espanol ni sobre otros dominios distintos de BM, EN y ZH.
+- El modelo no ha pasado una revision auditiva del propietario ("not yet ear-checked by the owner"); la calidad percibida puede diferir de la metrica CER.
+- La evaluacion se basa en 10 frases y un ASR held-out; no hay evaluacion MOS (Mean Opinion Score) ni pruebas en dominios distintos.
+- La voz esta entrenada sobre ~2.000 clips de un unico hablante (Yazir); no soporta clonacion ni cambio de hablante, y puede arrastrar sesgos prosodicos o de acento del corpus.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; los pesos ONNX no estan en git y el script espera una ruta local (`yazir_v1_int8.onnx` junto a `synth.py`).
+- Riesgo de distorsion o artefactos en entradas largas o en frases fuera del dominio de entrenamiento; la model card no ofrece garantias.
+- Las licencias upstream (p. ej. lexicon de Wiktionary CC BY-SA 4.0 o fuentes en cantones CC BY 4.0) pueden imponer condiciones adicionales al uso derivado; conviene revisar `LICENSE` y `NOTICE` del repositorio de GitHub.
+- Se distribuye "AS IS" y sin garantia; no se asume responsabilidad por ningun uso del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-9mb-v0.1
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-9mb-v0.1
 - Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-9mb-v0.1/resolve/main/samples/01_BM.wav (y hasta 10 ficheros de muestra 01_BM a 10_ZH_MY en la carpeta samples)
-- Referencias citadas en la model card: Kokoro v1.1 (vocabulario), VoxCPM2 (clonacion de voz), Crystal v0.2 (modelo base), Scicom Tiny-Malaysian-STT (evaluacion). No se han proporcionado URL directas a estos recursos en la informacion disponible.
+- Muestras de audio (en la propia model card): `samples/01_BM.wav` a `samples/10_ZH_MY.wav` bajo la ruta `resolve/main/samples/` del repositorio.
+- Cuenta del autor en Kaggle: https://www.kaggle.com/suarifymalaysia (segun la model card).

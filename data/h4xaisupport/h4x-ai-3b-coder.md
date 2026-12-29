@@ -1,78 +1,85 @@
 # h4xaisupport/h4x-ai-3B-coder
 
 ## Resumen
-h4x-ai-3B-coder es un adaptador LoRA publicado en Hugging Face por el usuario h4xaisupport, entrenado mediante SFT sobre el modelo cuantizado en 4 bits unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit. No es un modelo completo, sino un delta de pesos LoRA que debe aplicarse sobre ese modelo base de 3.000 millones de parametros para producir inferencia. El problema que aborda es el ajuste fino de un modelo de codigo de tamano reducido con recursos limitados, aprovechando la cuantizacion de 4 bits y el flujo de trabajo de Unsloth y TRL.
 
-El artefacto se creo y actualizo el 26 de diciembre de 2026, cuenta con 0 descargas y 0 me gusta, y no publica informacion sobre el dataset de entrenamiento, hiperparametros, licencia ni idiomas. Su relevancia es, por tanto, muy limitada fuera del entorno del propio autor: sirve como ejemplo de pipeline de ajuste con PEFT y TRL, pero no como alternativa contrastada a modelos de codigo de su categoria. Cualquier evaluacion en produccion debera partir de la del modelo base Qwen2.5-Coder-3B-Instruct.
+h4x-ai-3B-coder es un adaptador LoRA (PEFT) publicado por h4xaisupport sobre el modelo base unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit, afinado mediante SFT (técnica de ajuste supervisado) en su quinta iteración ("Round 5") para dar soporte de programación y conversación en dariya marroquí dentro del bot de WhatsApp h4x AI. No es un modelo completo: el repositorio (0,5 GB) contiene el adaptador en formato `adapter_model.safetensors` y una versión GGUF del adaptador (`h4x-lora-v5.gguf`) para usarse con `llama.cpp` mediante la opción `--lora` sobre una base compatible.
+
+El objetivo concreto es cubrir código y asistencia técnica en un registro lingüístico poco representado en los modelos abiertos (dariya marroquí, árabe, inglés y francés), por lo que su valor diferencial está en la capa de idioma/dominio más que en el rendimiento bruto. La licencia es Apache 2.0 y el pipeline declarado es `text-generation`.
+
+Su relevancia ahora es limitada pero clara: es un ejemplo de adaptación barata (LoRA) de un coder de 3B cuantizado a 4 bits, con distribución dual safetensors/GGUF, orientada a despliegues locales pequeños y a un caso de uso vertical (atención en dariya). El alcance del recuento de parámetros aparece marcado como no verificado por Hugging Face y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen2.5-Coder-3B-Instruct en cuantizacion de 4 bits (BNB) |
-| Parametros totales | No disponible para el adaptador; modelo base: 3.000 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el modelo base Qwen2.5-Coder-3B-Instruct soporta 32.768 tokens |
-| Tipos de cuantizacion | 4 bits (el modelo base se distribuye en bnb-4bit); el adaptador se publica en precision de PEFT |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card incluye un campo "licence: license" sin contenido) |
-| Formato de pesos | Pesos PEFT LoRA; el modelo base en safetensors en el repositorio de unsloth |
+| Arquitectura | Transformer decoder-only (hereda la de Qwen2.5-Coder-3B-Instruct) con adaptador LoRA/PEFT añadido |
+| Parametros totales | 3B en la base (adaptador LoRA adicional, tamaño no disponible) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (la de Qwen2.5-Coder-3B-Instruct es 32.768 tokens, no confirmada para este adaptador) |
+| Tipos de cuantizacion | Base bnb-4bit (4 bits) en el modelo base; adaptador GGUF compatible con llama.cpp |
+| Idiomas soportados | Dariya marroquí, árabe, inglés y francés (etiquetas `ar`, `en`, `fr`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) y GGUF (adaptador para `--lora`) |
+
+Otros metadatos de la ficha: librería `peft`, repositorio de 0,5 GB, 116 descargas y 2 likes en el momento de la consulta, creado y actualizado el 26 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
-El adaptador se aplica sobre Qwen2.5-Coder-3B-Instruct, un transformer autoregresivo decodificador de 3.000 millones de parametros, ajustado para instrucciones y tareas de codigo. El entrenamiento de este adaptador se realizo con SFT (supervised fine-tuning) mediante TRL, con PEFT 0.22.0, Transformer 5.18.0, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3, dentro del flujo habitual de Unsloth. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset, rango del LoRA, epochs ni regimen de aprendizaje; tampoco se indica si hubo RLHF o DPO posteriores.
 
-La innovacion tecnica del enfoque no esta en la arquitectura, sino en el procedimiento: entrenar un adaptador compacto sobre un modelo base cuantizado a 4 bits, lo que reduce los requisitos de memoria frente a un ajuste completo. El resultado es un delta de pesos separable que debe cargarse junto con el modelo base. El identificador "h4x-lora-v5" sugiere una quinta iteracion del adaptador, pero no se publican registros de versiones anteriores ni comparativas entre ellas.
+El modelo es un ajuste por LoRA (PEFT, `adapter_model.safetensors`) sobre `unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit`, es decir, una base Qwen2.5-Coder de 3B parámetros ya cuantizada a 4 bits en formato bitsandbytes. El entrenamiento declarado es SFT (ajuste supervisado), en su "Round 5", orientado a un bot de WhatsApp que da ayuda de programación y conversación en dariya marroquí.
+
+No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF o DPO, ni hiperparámetros del LoRA (rango, alpha, módulos objetivo). Tampoco se documenta ninguna innovación técnica específica más allá del propio ciclo iterativo de afinado con LoRA y la exportación del adaptador a GGUF para su uso con llama.cpp (`llama-server -m base-3b.gguf --lora h4x-lora-v5.gguf`).
 
 ## Capacidades
-- Generacion de texto y de codigo en el marco de un modelo de codigo instructivo, heredadas del base Qwen2.5-Coder-3B-Instruct; el ajuste SFT puede orientar el estilo o el dominio, pero no hay documentacion que lo acredite.
-- Razonamiento sobre codigo y completado de instrucciones de programacion.
-- Capacidad multilingue: no disponible (no se especifican idiomas).
-- Tool calling y function calling: no documentado en la model card; el modelo base Qwen2.5-Coder soporta function calling, pero no hay confirmacion de que el adaptador lo conserve.
-- Modo think: no disponible.
-- Vision y audio: no disponibles.
-- Agentes y razonamiento multi-paso: no documentado.
-- Ejecucion autonoma de tareas largas: no documentado; el contexto efectivo dependera del modelo base y de como se aplique el adaptador.
+
+- Generación de texto y asistencia de programación en un modelo base coder de 3B (explicación de código, corrección y generación de fragmentos).
+- Conversación multi-turno (pipeline `text-generation`, tag `conversational`).
+- Cobertura lingüística declarada: dariya marroquí, árabe, inglés y francés.
+- Integración como adaptador en despliegues de `llama.cpp` mediante `--lora` sobre una base compatible en GGUF.
+- No hay información sobre tool calling, function calling, agentes, modo de razonamiento explícito, visión, audio ni otras capacidades especiales.
 
 ## Casos de uso
-- Prototipado de ajuste fino con PEFT y TRL: el adaptador sirve como referencia para reproducir un pipeline de SFT sobre un modelo cuantizado en 4 bits con Unsloth, por ejemplo para equipos que preparan su propio LoRA y quieren comprobar la carga del adaptador con `PeftModel`.
-- Autocompletado de codigo en entornos de baja memoria: al apoyarse en Qwen2.5-Coder-3B-Instruct cuantizado, puede desplegarse en GPU de consumo; ahora bien, el rendimiento real del adaptador no ha sido evaluado y debe medirse frente al modelo base antes de usarlo.
-- Experimentos academicos reproducibles: sirve para estudiar el efecto de cuantizar un modelo base antes de entrenar un LoRA (QLoRA) y comparar la fidelidad del adaptador frente a un entrenamiento en 16 bits.
-- Integracion en pipelines locales de completado o revision asistida de codigo: siempre que se prefiera un modelo pequeno en 4 bits y se acepte la ausencia de garantias documentadas; el contexto teorico esta acotado por el modelo base (32.768 tokens).
-- Generacion de tests unitarios o comentarios de codigo en prototipos: el uso tipico del base instructivo de codigo; debe validarse que el adaptador no degrade estas capacidades.
-- Base para ajustes incrementales posteriores: el adaptador puede servir como punto de partida para nuevos experimentos con TRL y Unsloth, dado que el repositorio expone las versiones exactas de las dependencias usadas.
+
+- Soporte técnico en dariya en un bot de mensajería: el caso de uso original (bot de WhatsApp de h4x AI), donde el adaptador atiende consultas de código y conversación en dariya marroquí combinando el conocimiento de programación de la base Qwen2.5-Coder con el registro lingüístico del ajuste.
+- Asistencia a desarrolladores locales en marroquí: explicar errores, fragmentos de código y conceptos de programación en dariya o árabe, útil en formación y tutorización técnica en la región.
+- Copiloto de código en entornos con recursos reducidos: al partir de una base de 3B cuantizada a 4 bits y distribuirse como LoRA GGUF, se puede añadir el adaptador a un despliegue local de llama.cpp sin cargar un modelo completo adicional.
+- Atención bilingüe árabe/francés en contextos técnicos: mezclar mensajes en francés (muy presente en Marruecos) con código y respuestas en árabe/dariya.
+- Experimentación e investigación sobre adaptación LoRA multilingüe: permite estudiar el efecto de SFT por rondas sobre un coder de 3B en una variante lingüística poco cubierta.
+- Prototipado de asistentes para pymes con requisitos de soberanía de datos: ejecución local con llama.cpp sobre una base en GGUF, con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- El adaptador LoRA pesa muy poco por si mismo (tipicamente decenas de megabytes para un rango moderado), pero requiere cargar el modelo base Qwen2.5-Coder-3B-Instruct.
-- Inferencia en 4 bits sobre el modelo base: aproximadamente 2 a 3 GB de VRAM para los pesos, mas memoria de contexto y activaciones; en configuraciones de contexto largo (hasta 32.768 tokens) la activacion puede elevar la huella por encima de 4-6 GB.
-- GPU aptas: caben en tarjetas de consumo como RTX 3060 de 12 GB, RTX 4070, RTX 4080 o RTX 4090; tambien en A10, L4, A100 o H100, aunque estas ultimas desaprovecharian un modelo de 3B.
-- Cabe en GPU de consumo con cuantizacion de 4 bits, siempre que la tarjeta tenga al menos 6-8 GB de VRAM y se use el modelo base cuantizado que acompania al adaptador.
-- Opciones de despliegue: transformers con PEFT (el metodo documentado en la model card), TRL para ajuste, y, tras fusionar el adaptador con el base, vLLM, llama.cpp u Ollama si se convierte a GGUF.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; a partir de una base de 3B en 4 bits y un adaptador LoRA (repositorio de 0,5 GB), el orden de magnitud esperable está en torno a 2-4 GB en 4 bits y 6-7 GB en fp16, pero son estimaciones no confirmadas por el autor.
+- GPU recomendadas: no disponible en la información proporcionada; una GPU consumer de gama media-alta con 8-12 GB debería poder alojar la base cuantizada, extremo no verificado.
+- GPU consumer: previsiblemente compatible por el tamaño de la base (3B), aunque el repositorio no lo confirma.
+- Opciones de despliegue: `llama.cpp` / `llama-server` con `--lora h4x-lora-v5.gguf` sobre una base GGUF compatible; el adaptador safetensors se puede cargar con PEFT sobre la base `unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit`. vLLM, Ollama y TGI no están documentados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Notas |
 |---|---|---|---|---|---|
-| h4x-ai-3B-coder (este) | 3B (base) + LoRA | No disponible (base: 32.768) | No disponible | PEFT LoRA sobre base bnb-4bit | Sin evaluacion publicada; 0 descargas |
-| Qwen2.5-Coder-3B-Instruct (base) | 3B | 32.768 tokens | Apache 2.0 | Safetensors, GGUF, bnb-4bit | Modelo de referencia con documentacion y benchmarks |
-| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 tokens | Apache 2.0 | Safetensors, GGUF | Mejor calidad de generacion de codigo a mayor coste de VRAM |
-| CodeLlama-7B-Instruct | 7B | 16.384 tokens | Llama 2 Community License | Safetensors, GGUF | Alternativa de codigo con licencia restrictiva para uso comercial |
+| h4x-ai-3B-coder (adaptador LoRA) | 3B base + LoRA | No disponible | Sin benchmarks publicados | Apache 2.0 | Afinado para dariya + código, distribución safetensors y GGUF |
+| Qwen2.5-Coder-3B-Instruct (base) | 3B | 32.768 tokens (dato del modelo base) | No incluido en la información proporcionada | Apache 2.0 | Sin especialización en dariya |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No hay datos de alternativas en la información proporcionada |
 
 ## Limitaciones y advertencias
-- La model card no documenta datos de entrenamiento, licencia ni idiomas; la licencia es un campo vacio ("license"), por lo que los derechos de uso comercial no pueden determinarse con seguridad.
-- Al ser un adaptador LoRA debe cargarse con PEFT sobre el modelo base exacto; usar otro base o fusionar con un cuantizado distinto puede producir errores o degradar la calidad.
-- No hay resultados de benchmarks del adaptador ni comparaciones con su modelo base, por lo que no se puede verificar que el SFT mejore el rendimiento en tareas de codigo; existe riesgo de sobreajuste y de olvido catastrofico de capacidades del base.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de 3B, especialmente en generacion de codigo, APIs y dependencias; no se han publicado mitigaciones.
-- El contexto maximo dependera de como se aplique el adaptador sobre el modelo base cuantizado y no se ha documentado su comportamiento en ventanas largas.
-- Sesgos: no hay informacion sobre el dataset de entrenamiento ni sobre filtrado de contenido de seguridad.
-- El repositorio presenta 0 descargas y 0 me gusta y una antiguedad de minutos en el momento de la consulta; no existe validacion de la comunidad.
-- El ajuste sobre un modelo base cuantizado en 4 bits (QLoRA) puede introducir pequenas perdidas frente a entrenar sobre el modelo en 16 bits; no se han publicado mediciones.
+
+- Es un adaptador LoRA, no un modelo completo: requiere la base `unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit` o una base GGUF compatible para funcionar; cargarlo contra otra base puede dar resultados degradados o incoherentes.
+- El recuento de parámetros en Hugging Face está marcado como no verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de la mejora sobre la base, ni en código ni en dariya.
+- Riesgo de alucinación propio de un modelo de 3B, previsiblemente mayor en dariya por la menor disponibilidad de datos de entrenamiento en esa variante.
+- El contexto real, la cuantización exacta y el comportamiento multilingüe no están documentados en la ficha; las etiquetas de idioma (`ar`, `en`, `fr`) no detallan el nivel de competencia.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que el modelo base y la distribución derivada cumplan también con la licencia de la base (Qwen2.5-Coder-Instruct es Apache 2.0, extremo no confirmado en esta ficha).
+- Es un modelo muy pequeño y de baja adopción (116 descargas): sin garantías de mantenimiento por parte del autor.
+- No hay información sobre sesgos, filtros de contenido ni evaluación de seguridad para producción.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/h4xaisupport/h4x-ai-3B-coder
+
+- Hugging Face: https://huggingface.co/h4xaisupport/h4x-ai-3B-coder
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit
-- Modelo Qwen2.5-Coder-3B-Instruct original (mencionado como base de la cadena): https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Repositorio TRL: https://github.com/huggingface/trl
+- Documentación de llama.cpp (para `--lora`): https://github.com/ggml-org/llama.cpp
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

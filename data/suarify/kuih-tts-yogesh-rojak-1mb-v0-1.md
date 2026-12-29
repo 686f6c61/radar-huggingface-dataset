@@ -2,95 +2,80 @@
 
 ## Resumen
 
-Kuih TTS 1MB · Yogesh v0.1 es un modelo de síntesis de voz (text-to-speech) desarrollado por Suarify, diseñado para generar voz malasia capaz de pronunciar frases en singlish, manglish, malayo, mandarín y mezclas de idiomas dentro de una misma oración. El modelo se distribuye en formato ONNX y su peso principal ocupa tan solo 986.248 bytes (aproximadamente 1 MB), lo que lo convierte en una propuesta extremadamente compacta para síntesis de voz en entornos con recursos limitados.
+Kuih TTS 1MB · Yogesh v0.1 es un modelo experimental de síntesis de voz (text-to-speech) desarrollado por Suarify, orientado a voces malasias capaces de pronunciar singlish, manglish, malayo, mandarín y frases mezcladas entre estos idiomas. El modelo se distribuye como un único fichero ONNX de 986.248 bytes que genera audio mono a 24 kHz, lo que lo convierte en una alternativa extremadamente ligera para despliegues en dispositivos con recursos muy limitados.
 
-El problema que resuelve es el de la síntesis de voz multilingüe con alternancia de código (*code-switching*) en un entorno malasio y singapurense, un caso frecuentemente mal cubierto por los modelos TTS multilingües generalistas. La versión de 1 MB conserva el codificador de texto y el predictor de duración de la familia de 2 MB, y añade un decodificador residual de 144 canales entrenado a partir de características de profesor alineadas, junto con calibración de salida, corrección de sonoridad sensible a la energía y limitación de picos local.
+La propuesta resulta relevante ahora por su tamaño reducido (aproximadamente 1 MB de pesos) combinado con soporte multilingüe y de cambio de código (code-switching), un caso frecuente en el sudeste asiático. Según la model card, el modelo reutiliza el codificador de texto y el predictor de duración de la familia de 2 MB y añade un decodificador residual de 144 canales entrenado con características alineadas de un modelo profesor.
 
-Se trata de una publicación experimental (v0.1) orientada a pruebas de concepto y despliegues muy restringidos en memoria, no a producción de alta fidelidad. El autor advierte explícitamente de que las validaciones realizadas solo comprueban que las salidas son finitas, no silenciosas y no superan el fondo de escala, sin establecer inteligibilidad ni naturalidad.
+El autor lo describe explícitamente como una versión compacta experimental, validada únicamente en términos de salida finita y no silenciosa, sin garantías de inteligibilidad o naturalidad. No se han publicado resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS con codificador de texto, predictor de duración y decodificador residual de 144 canales) |
-| Parametros totales | No disponible (peso ONNX de 986.248 bytes; el número de parámetros no se indica) |
-| Parametros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuye un único peso ONNX de 986.248 bytes) |
-| Idiomas soportados | Inglés (en), malayo (ms), mandarín (zh); además singlish y manglish con mezcla de frases |
-| Licencia | Apache-2.0 (con excepciones de licencias upstream para determinados léxicos: CC BY-SA 4.0 para Wiktionary y léxicos hokkien, CC BY 4.0 para fuentes cantonés) |
-| Formato de pesos | ONNX |
-| Frecuencia de muestreo de salida | 24 kHz mono |
-| Librería | onnx |
-| Tarea (pipeline) | text-to-speech |
+| Arquitectura | Red neuronal de síntesis de voz (el autor menciona codificador de texto, predictor de duración y decodificador residual de 144 canales); no se detalla la topología completa |
+| Parametros totales | No disponible (pesos ONNX de 986.248 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS) |
+| Tipos de cuantizacion | No disponible; se distribuye únicamente en formato ONNX de 1 MB |
+| Idiomas soportados | Inglés (en), malayo (ms), mandarín (zh); con soporte declarado para singlish y manglish (inglés malasio) |
+| Licencia | Apache-2.0 (con posibles restricciones heredadas de fuentes externas, p. ej. Wiktionary CC BY-SA 4.0 o fuentes cantonés CC BY 4.0) |
+| Formato de pesos | ONNX (fichero kuih-tts-1mb-yogesh-v0.1.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un modelo TTS compuesto por un codificador de texto y un predictor de duración heredados de la familia de modelos de 2 MB, más un decodificador residual de 144 canales que aprende a partir de características de profesor alineadas. El pipeline incluye además calibración de salida, una corrección de sonoridad sensible a la energía y limitación de picos local. No se especifica si la arquitectura base es un transformer, un modelo acústico neuronal o una combinación híbrida, ni se detallan el número de capas, la dimensión de los embeddings ni el vocabulario.
+La model card indica que la versión de 1 MB conserva el codificador de texto y el predictor de duración de la familia de 2 MB, y que un decodificador residual de 144 canales aprende a partir de características alineadas de un modelo profesor. El pipeline incluye calibración de salida, una corrección de sonorización basada en energía y limitación local de picos. El runtime y el frontend de pronunciación son componentes separados que se distribuyen junto al repositorio, por lo que el tamaño total de despliegue es mayor que el del fichero ONNX.
 
-Tampoco se indica el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO, que en TTS normalmente no aplican. El autor menciona un frontend de pronunciación y dependencias de Python adicionales (incluido el modelo de spaCy `en_core_web_sm`) que no forman parte del peso de 986.248 bytes. La validación realizada cubre 60 entradas, todas con salida finita, no silenciosa y por debajo del fondo de escala, pero el propio autor subraya que estas comprobaciones no establecen inteligibilidad ni naturalidad. Se trata, por tanto, de una release experimental y compacta.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineamiento. El autor menciona fuentes léxicas externas (Wiktionary para CC BY-SA 4.0, fuentes cantonés para CC BY 4.0 y léxicos de hokkien), lo que sugiere un frontend de pronunciación basado en diccionarios para la conversión texto-fonema.
 
 ## Capacidades
 
-- Generación de voz a partir de texto en inglés, malayo y mandarín, con soporte declarado para singlish y manglish.
-- Pronunciación de frases mixtas con alternancia de código dentro de una misma oración (por ejemplo, mezclando inglés, malayo y mandarín).
-- Control de velocidad de lectura mediante el parámetro `--speed` (valores superiores a 1 acortan la lectura).
-- Control de tono en semitonos mediante el parámetro `--pitch`.
-- Control del rango de movimiento de tono mediante el parámetro `--range`.
-- Síntesis a 24 kHz mono en formato WAV.
-- Ejecución local mediante ONNX, sin necesidad de token de Hugging Face, inicio de sesión ni acceso privado.
-- Inclusión de corrección de sonoridad sensible a la energía y limitación de picos local para evitar saturación.
-- No se documentan capacidades de clonación de voz, emoción explícita, tool calling ni razonamiento multi-paso, por lo que no están disponibles.
+- Síntesis de voz en inglés, malayo y mandarín, con énfasis en variantes habladas en Malasia (singlish y manglish).
+- Manejo de frases mezcladas entre idiomas dentro de una misma locución (code-switching), según los ejemplos de la model card.
+- Generación de audio mono a 24 kHz.
+- Control de velocidad (`--speed`), tono en semitonos (`--pitch`) y rango de movimiento tonal (`--range`).
+- Frontend de pronunciación que utiliza spacy (`en_core_web_sm`) y dependencias Python para el procesamiento previo del texto.
+- No se declaran capacidades de tool calling, razonamiento multi-paso ni agentes.
 
 ## Casos de uso
 
-- Pruebas de concepto de voz malasia en aplicaciones móviles: el peso ONNX de 986.248 bytes permite integrar síntesis de voz en apps con presupuesto de almacenamiento muy ajustado, aceptando la pérdida de naturalidad propia de la versión de 1 MB.
-- Prototipado de asistentes conversacionales con alternancia de código: el modelo puede leer frases del tipo "Already close meh? Can wait lah." o mezclas de inglés, malayo y mandarín, lo que sirve para validar experiencias multilingües en mercados de Malasia y Singapur antes de pasar a un modelo de mayor tamaño.
-- Generación de avisos y locuciones cortas en kioscos o sistemas embebidos: la huella reducida facilita el despliegue en dispositivos con poca memoria, siempre que el frontend de pronunciación y las dependencias de Python puedan ejecutarse en el entorno.
-- Evaluación comparativa de calidad frente a la versión de 2 MB: el repositorio incluye muestras de audio A/B (2 MB frente a 1 MB) que permiten medir de forma subjetiva la degradación en consonantes finales, tonos del mandarín y cambios de idioma.
-- Investigación en TTS de bajo coste: el enfoque de decodificador residual de 144 canales entrenado con características de profesor alineadas puede servir como referencia reproducible para estudiar compresión de modelos de voz.
-- Demostraciones y entornos de formación: al no requerir autenticación en Hugging Face y publicarse bajo Apache-2.0, es adecuado para talleres y tutoriales sobre despliegue local de TTS con ONNX.
-- Experimentación con control prosódico: los parámetros de velocidad, tono en semitonos y rango permiten explorar ajustes de prosodia en frases cortas con fines de investigación.
+- Asistentes de voz para atención al cliente en Malasia: el modelo puede sintetizar respuestas en inglés coloquial malasio o malayo con mezclas de mandarín, adecuado para usuarios que alternan idiomas en una misma frase.
+- Anuncios y avisos locales en comercios: la ligereza del ONNX (menos de 1 MB) permite ejecutar el modelo en dispositivos de bajo coste o en el navegador, generando avisos en malayo, inglés y mandarín sin infraestructura de servidor.
+- Integración en aplicaciones móviles offline: el tamaño reducido de los pesos hace viable empaquetar la voz dentro de una app sin depender de la nube, útil en escenarios con conectividad limitada.
+- Prototipado rápido de interfaces conversacionales: el ejemplo de la model card ("Already close meh? Can wait lah.") muestra su uso para generar diálogos de prueba con matices locales sin necesidad de grabar locuciones.
+- Generación de audios para contenido educativo multilingüe: permite producir locuciones en malayo y mandarín con control de velocidad y tono mediante los parámetros `--speed`, `--pitch` y `--range`.
+- Evaluación comparativa de modelos TTS compactos: el repo incluye muestras A/B (2 MB frente a 1 MB) que facilitan estudios de compromiso calidad-tamaño en investigación sobre TTS de baja huella.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente documenta que las 60 entradas de validación produjeron salida finita, no silenciosa y por debajo del fondo de escala, y remite a ficheros `validation.json` y comprobaciones SHA-256. No hay métricas objetivas de inteligibilidad (por ejemplo, MOS o WER de ASR) ni comparativas numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que los 60 inputs de validación produjeron salida finita y no silenciosa por debajo del fondo de escala, y advierte que estas comprobaciones no establecen inteligibilidad ni naturalidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El peso ONNX ocupa 986.248 bytes, por lo que el modelo cabe holgadamente en memoria de cualquier GPU consumer o incluso en CPU; el consumo real dependerá del frontend de pronunciación y de las dependencias de Python (spaCy `en_core_web_sm` y otras).
-- GPU recomendadas: no se especifican. Por el tamaño del peso, cualquier GPU consumer (por ejemplo, gama RTX) o ejecución en CPU resulta viable; no se detallan modelos concretos como A100 o H100.
-- Cabe en GPU consumer: sí, con toda probabilidad, dado el tamaño sub-megabyte del peso, aunque el autor no lo confirma explícitamente.
-- Opciones de despliegue: ejecución local con ONNX Runtime desde el repositorio del proyecto mediante `python synth.py`, instalando antes `requirements.txt` y `python -m spacy download en_core_web_sm`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. Solo se indica que valores de `--speed` superiores a 1 acortan la lectura, sin cifras de latencia ni de tiempo real.
+- VRAM estimada para inferencia: no se proporcionan cifras; por el tamaño del ONNX (menos de 1 MB), la huella de pesos es mínima, pero el frontend Python (spacy y dependencias) y el runtime ONNX añaden consumo de memoria no cuantificado en la información disponible.
+- GPU recomendadas: no disponible. El autor no especifica requisitos de GPU; el despliegue descrito se ejecuta en CPU mediante Python y ONNX.
+- Ejecución en GPU de consumo: no se documenta; por el tamaño del modelo es esperable que funcione en CPU, pero no hay confirmación en la información proporcionada.
+- Opciones de despliegue: runtime ONNX, con script `synth.py` y `requirements.txt` incluidos en el repositorio. No se mencionan vLLM, llama.cpp, TGI ni Ollama (no aplicables a un modelo TTS ONNX).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones numéricas de modelos comparables en la información proporcionada, por lo que no es posible construir una comparativa rigurosa con cifras.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| Kuih TTS 1MB · Yogesh v0.1 | No disponible (peso ONNX de 986.248 bytes) | No disponible | en, ms, zh; singlish y manglish | Apache-2.0 (con excepciones upstream) | Sin benchmarks publicados |
-| Alternativas de la misma categoría (TTS malasio o multilingüe) | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparación interna documentada por el autor es frente a la versión de 2 MB de la misma familia, para la que se incluyen muestras de audio A/B pero no métricas objetivas.
+No se han publicado datos de comparación con otros modelos en la información disponible. La única comparación que ofrece el autor es interna: el modelo de 1 MB frente a la familia de 2 MB, con muestras A/B para escuchar las diferencias. No hay identificación de modelos rivales, parámetros ni licencias de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental (v0.1): el autor advierte de que las validaciones realizadas no establecen inteligibilidad ni naturalidad; pueden aparecer problemas en consonantes finales, tonos del mandarín y cambios de idioma.
-- Riesgo de artefactos de síntesis: al ser una versión comprimida a 1 MB frente a la de 2 MB, es previsible una degradación de la calidad acústica, aunque no se cuantifica.
-- Sesgos: no se documentan sesgos conocidos, pero la voz está entrenada específicamente con acento malasio, lo que limita su idoneidad para otras variantes del inglés o del malayo.
-- Cobertura de idiomas: el soporte declarado se limita a en, ms y zh, con énfasis en singlish y manglish; otros idiomas no están cubiertos.
-- Restricciones de licencia: los pesos y el código de ejecución se publican bajo Apache-2.0 (uso comercial y no comercial permitido), pero existen excepciones por licencias upstream de determinados léxicos (CC BY-SA 4.0 de Wiktionary y léxicos hokkien; CC BY 4.0 de fuentes cantonés), cuyos términos completos están en `LICENSE` y `NOTICE` del repositorio de GitHub. Es necesario revisarlos antes de un uso comercial.
-- Dependencias externas: el despliegue requiere instalar `requirements.txt` y el modelo de spaCy `en_core_web_sm`, que añaden espacio y dependencias más allá del peso ONNX.
-- Ausencia de benchmarks: no hay métricas objetivas publicadas, por lo que cualquier decisión de producción debería basarse en una evaluación propia de calidad.
-- Documentación y adopción mínimas: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repositorio aparece como 0.0 GB, lo que sugiere una publicación muy reciente (creada el 22 de diciembre de 2026) y sin validación externa.
+- El autor lo declara explícitamente como una versión compacta experimental: las comprobaciones de validación no garantizan inteligibilidad ni naturalidad.
+- Riesgo de degradación en consonantes finales, tonos del mandarín y cambios de idioma dentro de una misma frase, según las advertencias de la model card.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Alucinación: aunque no es un modelo de lenguaje general, un TTS puede producir pronunciaciones incorrectas o artefactos de audio; el autor recomienda escuchar las muestras antes de usarlo en producción.
+- Licencia: los pesos y el código se publican bajo Apache-2.0, pero la propia model card advierte de que existen fuentes externas con licencias distintas (Wiktionary CC BY-SA 4.0, fuentes cantonés CC BY 4.0, léxicos de hokkien) cuyos términos y créditos completos están en el repositorio `suarify/kuih-tts` (ficheros `LICENSE` y `NOTICE`). Hay que revisarlos antes de un uso comercial.
+- Sin garantía: el modelo se entrega "AS IS"; Suarify no ofrece garantía ni cobertura de responsabilidad por ningún uso.
+- Cobertura lingüística limitada a inglés, malayo y mandarín (más variantes singlish y manglish); no se declara soporte de otros idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yogesh-rojak-1mb-v0.1
-- Repositorio GitHub (código, LICENSE y NOTICE): https://github.com/suarify/kuih-tts
-- Muestra de audio de 1 MB: `samples/Yogesh_1M.wav` (dentro del repositorio del modelo)
-- Comparativa A/B 2 MB frente a 1 MB: `samples/Yogesh_AB.wav` (dentro del repositorio del modelo)
-- Validación y hashes SHA-256: `validation.json` (dentro del repositorio del modelo)
-- Pesos ONNX: `kuih-tts-1mb-yogesh-v0.1.onnx` (986.248 bytes, dentro del repositorio del modelo)
+- Repositorio GitHub: https://github.com/suarify/kuih-tts
+- Muestra de audio 1 MB: muestras incluidas en el repositorio (`samples/Yogesh_1M.wav`)
+- Comparativa A/B 2 MB vs 1 MB: muestras incluidas en el repositorio (`samples/Yogesh_AB.wav`)
+- Validación y SHA-256: fichero `validation.json` incluido en el repositorio
+- Paper, blog o demo adicionales: no disponible

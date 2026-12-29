@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "saanvi03/smolvlm-instruct-trl-sft-ChartQA",
+  "slug": "saanvi03-smolvlm-instruct-trl-sft-chartqa",
+  "author": "saanvi03",
+  "url": "https://huggingface.co/saanvi03/smolvlm-instruct-trl-sft-ChartQA",
+  "created_at": "2026-12-28T13:54:34.000Z",
+  "updated_at": "2026-12-29T07:13:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "generated_from_trainer",
+    "trl",
+    "trackio:https://saanvi03-smolvlm-instruct-trl-sft-ChartQA-trackio.hf.space?project=smolvlm-instruct-trl-sft-ChartQA&runs=smolvlm-instruct-trl-sft-ChartQA&sidebar=collapsed",
+    "sft",
+    "base_model:HuggingFaceTB/SmolVLM-Instruct",
+    "base_model:finetune:HuggingFaceTB/SmolVLM-Instruct",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 90381585,
+  "storage_human": "90 MB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolVLM-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cooking Instructions for an Induction Cooktop: Tips & Care",
+      "url": "https://greenwaykitchen.com/how-to-cook-induction-cooktop/",
+      "snippet": "Nov 15, 2023 · Cooking on an induction cooktop can be an exciting and rewarding experience, but it’s important to know how to cook …"
+    }
+  ]
+}

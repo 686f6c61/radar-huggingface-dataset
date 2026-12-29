@@ -5,7 +5,7 @@
   "author": "lester-kuhic",
   "url": "https://huggingface.co/lester-kuhic/mossy-ModernBERT-large",
   "created_at": "2026-12-28T14:10:17.000Z",
-  "updated_at": "2026-12-28T14:10:18.000Z",
+  "updated_at": "2026-12-28T18:29:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -14,16 +14,12 @@
     "en"
   ],
   "tags": [
-    "transformers",
     "pytorch",
     "onnx",
     "safetensors",
     "modernbert",
-    "fill-mask",
-    "masked-lm",
-    "long-context",
-    "en",
-    "arxiv:2412.13663",
+    "base_model:answerdotai/ModernBERT-large",
+    "base_model:quantized:answerdotai/ModernBERT-large",
     "license:apache-2.0",
     "region:us"
   ],
@@ -35,7 +31,7 @@
   "storage_bytes": 7460654379,
   "storage_human": "7.5 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "answerdotai/ModernBERT-large",
   "formats": [
     "onnx",
     "safetensors"

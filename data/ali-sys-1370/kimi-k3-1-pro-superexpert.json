@@ -21,8 +21,6 @@
     "moe",
     "mixture-of-experts",
     "text-generation",
-    "base_model:shashanth-27xA9/Kimi-K3.1-Pro-SuperExpert-12GB",
-    "base_model:finetune:shashanth-27xA9/Kimi-K3.1-Pro-SuperExpert-12GB",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

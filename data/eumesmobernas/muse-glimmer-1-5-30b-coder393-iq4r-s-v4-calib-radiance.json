@@ -5,7 +5,7 @@
   "author": "eumesmobernas",
   "url": "https://huggingface.co/eumesmobernas/Muse-Glimmer-1.5-30B-Coder393-IQ4R-S-V4-Calib-Radiance",
   "created_at": "2026-12-25T19:11:05.000Z",
-  "updated_at": "2026-12-25T19:14:06.000Z",
+  "updated_at": "2026-12-28T21:00:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 6,
+  "likes": 7,
   "downloads_30d": 1360,
   "trending_score": 0,
   "parameters": null,

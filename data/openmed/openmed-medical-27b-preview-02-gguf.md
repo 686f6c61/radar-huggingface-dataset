@@ -2,99 +2,91 @@
 
 ## Resumen
 
-OpenMed Medical 27B Preview 02 GGUF es la version cuantizada en formato GGUF del modelo experimental OpenMed/OpenMed-Medical-27B-Preview-02, un ajuste fino de dominio medico construido sobre Qwen3.8-27B del equipo Qwen (Alibaba). Lo desarrolla OpenMed, una organizacion que mantiene mas de 2.300 modelos abiertos orientados a texto clinico y biomedico, junto con un SDK en Python (Apache-2.0) para desidentificacion, NER clinico e interoperabilidad FHIR/HL7. El objetivo del modelo es responder preguntas medicas razonando primero y contestando despues, con un bloque de razonamiento separado de la respuesta final.
+OpenMed-Medical-27B-Preview-02-GGUF es la distribucion en formato GGUF del modelo medico experimental OpenMed-Medical-27B-Preview-02, un fine-tune de Qwen3.8-27B desarrollado por OpenMed. El modelo esta especializado en texto clinico y biomedico en ingles, con un modo de razonamiento previo a la respuesta (bloque de razonamiento separado de la contestacion final). Los pesos ocupan 27.320.697.856 parametros totales y el repositorio de 46,1 GB contiene dos cuantizaciones, Q4_K_M (17,0 GB) y Q8_0 (29,0 GB), listas para su uso en llama.cpp y aplicaciones basadas en el.
 
-El modelo cuenta con 27.320.697.856 parametros totales y se distribuye exclusivamente como pesos GGUF para llama.cpp y las aplicaciones construidas sobre el, con dos cuantizaciones: Q4_K_M (17,0 GB) y Q8_0 (29,0 GB). La model card lo etiqueta explicitamente como preview experimental compartido para recabar feedback, no como producto sanitario. Solo procesa texto en ingles: los componentes de vision del modelo base no estan incluidos en estos ficheros.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo medico de 27B parametros en hardware propio con un solo comando, mediante `llama-server` o `llama-cli` y una API compatible con OpenAI. El modelo hereda la licencia Apache-2.0 del modelo base Qwen3.8-27B y se distribuye como vista previa experimental para recabar opinion, no como producto validado para uso clinico. Solo incluye el componente de lenguaje: los componentes de vision del modelo base no estan presentes.
 
-Su relevancia ahora es practica: permite ejecutar un modelo medico de 27B en hardware propio con un solo comando (`llama-server -hf ...`), exponiendo una API compatible con OpenAI y usando la plantilla de chat propia del modelo mediante `--jinja`, de modo que el bloque de razonamiento se devuelve por separado de la respuesta. La licencia Apache-2.0 facilita su uso comercial, aunque con las advertencias clinicas que se detallan mas abajo.
+Es una ficha de un modelo en fase experimental, con 4.797 descargas y sin "likes" en el momento de la consulta. La informacion publicada por el autor no detalla la longitud de contexto maxima del modelo; la documentacion solo muestra ejemplos con `-c 16384`, por lo que debe considerarse un valor de uso recomendado y no una especificacion confirmada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.8-27B; detalles especificos no disponibles) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.8-27B; no se detalla en la model card si es densa o MoE) |
 | Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; los ejemplos de uso emplean `-c 16384` |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los ejemplos de la model card usan 16.384 tokens) |
 | Tipos de cuantizacion | Q4_K_M (17,0 GB) y Q8_0 (29,0 GB) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (generado con `convert_hf_to_gguf.py` y `llama-quantize` de llama.cpp, commit `115deee8ecfb`) |
-| Modelo base | OpenMed/OpenMed-Medical-27B-Preview-02, ajustado desde Qwen/Qwen3.8-27B |
-| Modalidad de entrada | Solo texto (sin vision) |
-| Formato de salida | Bloque de razonamiento seguido de la respuesta |
-| Tamano del repositorio | 46,1 GB |
-| Libreria | gguf (llama.cpp) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.8-27B, un transformer decoder-only del equipo Qwen, sobre el que OpenMed aplica un ajuste fino de dominio medico. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset clinico ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. Lo que si se documenta es el comportamiento resultante: el modelo genera primero un bloque de razonamiento y despues la respuesta, siguiendo el patron de los modelos con modo de pensamiento.
+El modelo es un fine-tune medico de Qwen3.8-27B, desarrollado por el equipo Qwen de Alibaba bajo licencia Apache-2.0, y adaptado por OpenMed sobre texto clinico y biomedico en ingles. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco detalla innovaciones tecnicas del modelo base, como atencion lineal o decodificacion especulativa.
 
-El proceso de cuantizacion esta descrito con detalle: se convirtio el checkpoint publico Preview 02 a GGUF en BF16 y a partir de ahi se generaron los ficheros Q8_0 y Q4_K_M con `llama-quantize`. Antes de la publicacion, el equipo sirvio el Q8_0 desde disco con `llama-server --jinja` y el Q4_K_M mediante el comando `-hf`, y ambos resolvieron correctamente una pregunta sobre interaccion warfarina-ciprofloxacino y un calculo de dosificacion por Cockcroft-Gault (Q8_0 dio 27,8 mL/min y Q4_K_M "aproximadamente 28 mL/min", frente a 27,8 calculado a mano). La plantilla de chat propia del modelo, activada con `--jinja`, es lo que permite separar el razonamiento de la respuesta final.
+El rasgo diferencial que si documenta el autor es el formato de salida: el modelo genera primero un bloque de razonamiento (etiquetas think) y despues la respuesta. Con `--jinja` en llama.cpp, el bloque de razonamiento se devuelve separado de la respuesta final. Las cuantizaciones se generaron con `convert_hf_to_gguf.py` a partir del checkpoint publico en BF16 y con `llama-quantize`, usando llama.cpp en el commit `115deee8ecfb`. Antes de la publicacion, el autor valido ambos ficheros con una pregunta sobre interaccion warfarina-ciprofloxacino y con un calculo de dosificacion por Cockcroft-Gault: Q8_0 devolvio 27,8 mL/min y Q4_K_M "unos 28 mL/min", frente a 27,8 obtenido a mano.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento previo: produce un bloque de pensamiento separado antes de la respuesta, lo que facilita auditar el razonamiento clinico.
-- Razonamiento medico y farmacologico: interacciones entre farmacos, ajustes de dosis, interpretacion de parametros analiticos (el ejemplo de la model card cubre INR/PT, funcion renal y Cockcroft-Gault).
-- Calculo numerico con verificacion: resuelve calculos clinicos como el aclaramiento de creatinina, aunque la propia model card advierte de que puede equivocarse con seguridad en las cifras.
-- Conversacion multi-turno: el pipeline es `text-generation` y el tag `conversational` aparece en los metadatos; los ejemplos usan el endpoint `/v1/chat/completions` compatible con OpenAI.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el bloque de razonamiento sugiere capacidad de descomposicion, pero no hay confirmacion de soporte de agentes.
-- Capacidades multilingues: solo ingles.
-- Vision: no incluida en estos ficheros GGUF (los componentes de vision del modelo base no se distribuyen aqui).
-- Audio: no disponible.
+- Generacion de texto en ingles con razonamiento previo: produce un bloque de razonamiento separado de la respuesta final.
+- Razonamiento clinico y medico: interacciones farmacologicas, calculos de dosificacion (Cockcroft-Gault), ajuste renal, manejo de farmacos como warfarina.
+- Aritmetica y calculos numericos dentro del razonamiento, con precision variable segun la cuantizacion.
+- Conversacion multi-turno: el pipeline se etiqueta como `text-generation` y `conversational`, con soporte de plantilla de chat propia mediante `--jinja`.
+- Compatibilidad con API OpenAI en llama-server (`/v1/chat/completions`).
+- Solo texto: no incluye vision ni audio.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de audio en la informacion disponible.
+- Multilingue: solo ingles; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Apoyo a la revision de interacciones farmacologicas: el modelo puede recibir un caso concreto (farmaco A, farmaco B, edad del paciente) y devolver que parametros conviene monitorizar y por que, como en el ejemplo de warfarina y ciprofloxacino de la model card. Es adecuado porque razona antes de responder y expone el fundamento.
-- Calculo y comprobacion de dosis renales: con la formula de Cockcroft-Gault u otras, el modelo estima aclaramientos y sugiere ajustes; util como segunda opinion para un clinico, siempre verificando la aritmetica a mano.
-- Formacion medica y simulacion de casos: al ejecutarse en local con llama.cpp, permite desplegar un tutor de casos clinicos sin enviar datos de pacientes a terceros.
-- Procesamiento de literatura biomedica en local: resumir y razonar sobre articulos o guias en ingles dentro de un pipeline propio, aprovechando que todo el procesamiento ocurre en la maquina del usuario.
-- Prototipado de asistentes clinicos con API compatible con OpenAI: `llama-server` expone `/v1/chat/completions`, de modo que se puede integrar en aplicaciones existentes sin cambiar el cliente, usando `--jinja` para obtener el razonamiento por separado.
-- Evaluacion comparativa de cuantizaciones: al ofrecer Q4_K_M y Q8_0 del mismo ajuste, sirve para medir en produccion cuanto degrada la cuantizacion la calidad de las respuestas medicas antes de fijar una version.
-- Investigacion sobre razonamiento en dominio sanitario: el bloque de pensamiento separado permite estudiar la cadena de razonamiento del modelo en preguntas clinicas, con la salvedad de que es un preview experimental.
+- Apoyo a la revision clinica local: ejecutar el modelo en llama.cpp para que un profesional sanitario plantee dudas sobre interacciones farmacologicas o ajustes de dosis, con el bloque de razonamiento visible para auditar el razonamiento antes de validar la respuesta. Es adecuado porque no requiere enviar datos de pacientes a servicios externos.
+- Calculos farmacologicos y renales: usar el modelo como borrador de calculos como Cockcroft-Gault o ajustes por insuficiencia renal, verificando despues a mano cada cifra. La model card documenta que ambos ficheros llegaron a valores muy proximos al calculo manual (27,8 / 28 mL/min).
+- Extraccion y comprension de texto biomedico: procesar notas clinicas o articulos en ingles y generar resumenes o explicaciones con el bloque de razonamiento para revisar el proceso. Se apoya en la ventana de 16.384 tokens empleada en los ejemplos de la model card.
+- Prototipado de asistentes medicos de bajo coste: integrar llama-server con endpoint compatible con OpenAI en aplicaciones de investigacion y demostraciones, aprovechando la licencia Apache-2.0 y la ejecucion local.
+- Formacion y simulacion clinica: generar preguntas y explicaciones razonadas sobre farmacologia con fines docentes, siempre con supervision de un profesional y sin tomar decisiones sobre pacientes.
+- Evaluacion comparativa de cuantizaciones: testear Q4_K_M respecto a Q8_0 en tareas numericas y de razonamiento para medir el impacto de la cuantizacion en un modelo medico de 27B, teniendo en cuenta que las respuestas no coincidiran palabra por palabra con el modelo FP16.
+- Integracion en pipelines internos de documentacion clinica en ingles: generar borradores de textos explicativos o fichas sobre medicamentos que despues revisa un editor cualificado, con registro local del bloque de razonamiento para trazabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta dos comprobaciones cualitativas: la respuesta a la pregunta de warfarina/ciprofloxacino y el calculo de Cockcroft-Gault (27,8 mL/min en Q8_0 y "aproximadamente 28 mL/min" en Q4_K_M frente a 27,8 manual).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 17 GB para Q4_K_M y 29 GB para Q8_0, solo para los pesos; hay que sumar el espacio de la cache KV, que crece con el contexto (los ejemplos usan 16.384 tokens).
-- GPU recomendadas: para Q8_0, GPU de 40 GB o mas (A100 40GB, A100 80GB, H100); para Q4_K_M, GPU de 24 GB como la RTX 4090 o la A6000 pueden alojar los pesos, con margen limitado para contexto largo.
-- Cabe en GPU de consumo: Q4_K_M si, en tarjetas de 24 GB (RTX 3090, RTX 4090) con contexto moderado; Q8_0 no cabe en GPU de consumo de 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) y las aplicaciones construidas sobre el; el endpoint es compatible con la API de OpenAI. No se documenta soporte de vLLM, TGI u Ollama en la informacion disponible.
-- Parametros de muestreo recomendados por la model card: `--temp 1.0 --top-p 0.95 --top-k 20`, con `-c 16384` y margen para 8.192 tokens nuevos o mas en preguntas dificiles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 17 GB para Q4_K_M y unos 29 GB para Q8_0, mas la memoria adicional necesaria para la ventana de contexto (en los ejemplos se usan 16.384 tokens) y para la cache KV.
+- GPU recomendadas: para Q8_0, tarjetas con 32 GB o mas, como A100 40 GB/80 GB o H100; para Q4_K_M, tarjetas de 24 GB como RTX 4090 pueden quedarse justas al cargar el modelo y necesitarian reducir la ventana de contexto o acudir a memoria del sistema.
+- Uso en GPU de consumo: Q4_K_M de 17,0 GB puede intentar ejecutarse en GPUs de 24 GB con contexto moderado; Q8_0 de 29,0 GB no cabe en consumer GPU de 24 GB.
+- Despliegue: llama.cpp mediante `llama-server` (API compatible con OpenAI) y `llama-cli`; el autor indica `llama-server -hf OpenMed/OpenMed-Medical-27B-Preview-02-GGUF:Q4_K_M --port 8080 --jinja -c 16384`. No se documenta soporte en vLLM u Ollama en la informacion disponible.
+- Latencia y throughput: no disponible. El autor recomienda temperaturas de muestreo de `1.0`, `top-p 0.95` y `top-k 20`, y reservar hasta 6.144 tokens nuevos o mas (8.192 en preguntas dificiles) para permitir el bloque de razonamiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo deriva de Qwen3.8-27B (Apache-2.0) y comparte tamano con otros ajustes de 27B, pero no se han facilitado cifras de benchmarks que permitan contrastarlos.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| OpenMed-Medical-27B-Preview-02-GGUF | 27,3 B | no disponible (ejemplos con 16.384) | GGUF (Q4_K_M, Q8_0) | Apache-2.0 | Hugging Face | Fine-tune medico experimental de Qwen3.8-27B; solo texto; razonamiento previo |
+| OpenMed-Medical-27B-Preview-02 | 27,3 B | no disponible | safetensors (checkpoint BF16) | Apache-2.0 | Hugging Face | Modelo base original, con componentes de vision; fuente de las cuantizaciones |
+| Qwen3.8-27B | no disponible en la informacion | no disponible | no disponible | Apache-2.0 | Hugging Face (Qwen) | Modelo generalista base; sin especializacion clinica |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
-|---|---|---|---|---|---|
-| OpenMed-Medical-27B-Preview-02-GGUF | 27,3B | no disponible | Apache-2.0 | GGUF | no disponible |
-| Qwen3.8-27B (base) | 27B (aproximado) | no disponible | Apache-2.0 | safetensors (original) | no disponible en esta ficha |
-| Alternativas medicas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un preview experimental, no un dispositivo medico: cada respuesta debe ser revisada por un profesional cualificado y no puede usarse de forma autonoma para tomar decisiones sobre pacientes.
-- Puede equivocarse con seguridad, incluidos los numeros: hay que verificar cualquier calculo que muestre.
-- La cuantizacion altera ligeramente los pesos, por lo que las respuestas no coinciden palabra por palabra con el modelo FP16.
+- Es una vista previa experimental, no un dispositivo medico; toda respuesta debe ser revisada por personal cualificado y no puede usarse sola para tomar decisiones sobre pacientes.
+- Puede equivocarse con seguridad, incluso en calculos numericos; hay que verificar cualquier cifra que muestre.
+- La cuantizacion altera ligeramente los pesos, por lo que las respuestas no coinciden palabra a palabra con el modelo FP16.
 - Solo texto: los componentes de vision del modelo base no estan incluidos en estos ficheros.
-- Solo ingles: no hay soporte documentado de otros idiomas, incluido el castellano.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Riesgo de alucinacion: la model card lo reconoce implicitamente al advertir de respuestas erroneas con alta confianza; no se cuantifica.
-- Contexto maximo: no se especifica en la model card; los ejemplos usan 16.384 tokens, pero no debe asumirse ese valor como limite del modelo.
-- Licencia Apache-2.0: permite uso comercial, pero la responsabilidad clinica y regulatoria recae en quien despliega el modelo; no sustituye a las certificaciones sanitarias exigibles.
+- Solo ingles; no se declara soporte de otros idiomas.
+- La documentacion no detalla la longitud de contexto maxima; los ejemplos usan 16.384 tokens y el modelo puede necesitar 8.192 o mas tokens nuevos para el razonamiento en preguntas dificiles.
+- La licencia Apache-2.0 permite uso comercial, pero la naturaleza experimental y clinica del modelo exige revision humana en cualquier entorno de produccion.
+- No se documentan sesgos explicitos, pero al ser un fine-tune sobre un modelo generalista entrenado principalmente en datos web no se descartan sesgos clinicos o de representacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face (GGUF): https://huggingface.co/OpenMed/OpenMed-Medical-27B-Preview-02-GGUF
-- Modelo base (Preview 02): https://huggingface.co/OpenMed/OpenMed-Medical-27B-Preview-02
-- Modelo original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Organizacion OpenMed en Hugging Face: https://huggingface.co/OpenMed
-- SDK OpenMed en GitHub: https://github.com/maziyarpanahi/openmed
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- OpenMed en X: https://x.com/OpenMed_AI
+- Repositorio Hugging Face: https://huggingface.co/OpenMed/OpenMed-Medical-27B-Preview-02-GGUF
+- Modelo base (checkpoint original): https://huggingface.co/OpenMed/OpenMed-Medical-27B-Preview-02
+- Organizacion OpenMed: https://huggingface.co/OpenMed
+- Modelo Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- OpenMed SDK (GitHub): https://github.com/maziyarpanahi/openmed
+- llama.cpp (GitHub): https://github.com/ggml-org/llama.cpp
+- Perfil de OpenMed en X: https://x.com/OpenMed_AI

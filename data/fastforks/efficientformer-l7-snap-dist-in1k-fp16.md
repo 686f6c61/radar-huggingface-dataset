@@ -2,94 +2,84 @@
 
 ## Resumen
 
-Efficientformer-l7-snap-dist-in1k-fp16 es una version cuantizada a float16 del checkpoint EfficientFormer-L7 de timm, un modelo de vision transformer para clasificacion de imagenes a 224x224 sobre ImageNet-1k. Lo publica el proyecto fastforks, que no tiene relacion con los autores originales del modelo, y su unico cambio respecto al original es la fusion de las capas BatchNorm en las capas convolucionales o lineales previas y la conversion de parte de los tensores a float16, sin reentrenamiento.
+`fastforks/efficientformer-l7-snap-dist-in1k-fp16` es una conversión a precisión reducida del checkpoint `timm/efficientformer_l7.snap_dist_in1k` de la librería `timm`. Se trata de un clasificador de imágenes EfficientFormer-L7 preentrenado en ImageNet-1k y distribuido en formato float16 mixto con las capas BatchNorm plegadas en las capas precedentes. Lo publica el proyecto fastforks (repositorio `kleinicke/fastforks`), que no está afiliado a los autores originales del modelo.
 
-El modelo base, EfficientFormer-L7, es un transformer de vision con una arquitectura en cuatro etapas que combina bloques de atencion local y global con capas convolucionales, disenado para ofrecer una buena relacion entre precision y coste computacional. El checkpoint original fue entrenado por los autores de EfficientFormer y redistribuido por timm con el nombre efficientformer_l7.snap_dist_in1k, que hace referencia a la tecnica de destilacion snap_dist empleada en su entrenamiento.
+El valor del paquete está en el tamaño y en la preparación para inferencia: el checkpoint original en float32 ocupa 329,5 MB y esta versión 238,6 MB (-27,6 %), con 65 capas BatchNorm eliminadas del grafo y solo 61 de las 316 matrices en punto flotante convertidas a float16. El resto se mantiene en float32 para evitar pérdida apreciable de precisión.
 
-La relevancia de esta ficha es practica: el archivo resultante ocupa 240,0 MB frente a los 329,5 MB del original, lo que reduce el espacio en disco y la memoria necesaria para inferencia en CUDA. La conversion esta verificada tensor a tensor contra el original en modo portable y kernels, con diferencias de logits identicas entre ambos ficheros. No es un modelo de lenguaje ni un modelo generativo: es un clasificador de imagenes.
+Es relevante porque demuestra una práctica útil de cuantización selectiva: en lugar de convertir todo a float16 a ciegas, se conserva en float32 todo tensor que cambiaría de forma notable (valores absolutos superiores a 65504 o error relativo superior a 1e-3), incluidas estadísticas de normalización, embeddings y las proyecciones `mlp.fc2` y `token_mixer.proj` de las etapas superiores. El resultado es un archivo listo para CUDA en float16 con verificación byte a byte frente al original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientFormer-L7 (vision transformer por etapas con atencion local/global y convoluciones) |
-| Parametros totales | no disponible en la informacion proporcionada (el fichero pesa 240,0 MB en float16 mixto) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 224x224) |
-| Tipos de cuantizacion | float16 mixto (41 de 316 tensores en float16; el resto en float32) |
-| Idiomas soportados | no disponible (clasificacion de imagenes, sin procesamiento de lenguaje) |
+| Arquitectura | EfficientFormer (vision transformer con ventanas reducidas y etapas conv), checkpoint `efficientformer_l7.snap_dist_in1k` |
+| Parametros totales | no disponible (el checkpoint pesa 238,6 MB en float16 mixto; el original 329,5 MB en float32) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, entrada de imagen) |
+| Tipos de cuantizacion | float16 selectivo (61 de 316 tensores en float16; resto en float32); BatchNorm plegadas |
+| Idiomas soportados | no disponible (clasificación de imágenes, sin texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (un unico fichero) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-EfficientFormer-L7 es un transformer de vision organizado en cuatro etapas que reduce progresivamente la resolucion espacial y aumenta el numero de canales. Combina bloques de atencion con capas convolucionales y utiliza atencion local en las primeras etapas y atencion global en las ultimas, lo que reduce el coste cuadratico de la atencion. El checkpoint base fue entrenado sobre ImageNet-1k con destilacion tipo snap_dist, segun indica el sufijo del nombre del checkpoint de timm. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, algo que en cualquier caso no aplica a un clasificador de imagenes.
+El modelo base es EfficientFormer-L7 de la librería `timm`, una red de visión híbrida que combina etapas tipo transformer con mecanismos de atención local en ventanas y reducción de tokens en el backbone, orientada a un equilibrio entre latencia y precisión en clasificación de imágenes. El checkpoint está entrenado en ImageNet-1k con la receta `snap_dist_in1k` de `timm`. No se dispone en la información proporcionada de detalles sobre número de tokens de imagen, composición del dataset más allá de ImageNet-1k, ni si se aplicó destilación o entrenamiento con distribución de modelos.
 
-La innovacion de esta version concreta es el proceso de conversion de fastforks. Primero se fusionan 65 capas BatchNorm en la convolucion o capa lineal previa en float32, con la formula w' = w * gamma / sqrt(var + eps) y b' = (b - mean) * gamma / sqrt(var + eps) + beta, y se eliminan los tensores de BatchNorm del fichero, dejando su lista en los metadatos fastforks_folded_bn. Despues se convierte a float16 solo una parte de los tensores: quedan en float32 las estadisticas de normalizacion, los embeddings de posicion y de tokens, los tensores de dimension 0 y 1, cualquier matriz que float16 alteraria de forma notable (|x| > 65504 o error relativo > 1e-3) y los tensores bajo determinadas rutas de stages.0, stages.1, stages.2 y stages.3 que el runner de fastforks calcula en float32. El resultado es un fichero de 240,0 MB frente a los 329,5 MB del original y a los 261,9 MB que tendria una copia float16 sin fusionar.
+La conversión aplicada por fastforks no reentrena pesos: pliega 65 capas BatchNorm en la capa anterior en float32 (con la fórmula del runner de fastforks) y elimina sus tensores del archivo, registrando la lista de canales en la metadata `fastforks_folded_bn`. Después convierte a float16 solo los tensores seguros, manteniendo en float32 estadísticas de normalización, embeddings de posición y de token, tensores 0-d y 1-d, y las matrices con valores fuera de rango o error relativo superior a 1e-3, además de los prefijos `stages.*.mlp.fc2.` y `stages.3.*.token_mixer.proj.`. La conversión es determinista mediante `convert_fp16.py` y se verifica byte a byte en CUDA (RTX 5060 Ti, torch 2.14.1+cu130, fastforks 0.5.1).
 
 ## Capacidades
 
-- Clasificacion de imagenes en 1.000 clases de ImageNet-1k a resolucion 224x224.
-- Extraccion de caracteristicas visuales intermedias a traves de las distintas etapas del modelo.
-- Inferencia en float16 sobre CUDA con el runner de fastforks, con resultados identicos byte a byte a los del original en modo portable y kernels.
-- Carga como safetensors estandar sin fastforks, aplicando la sustitucion de las BatchNorm fusionadas por torch.nn.Identity() antes de load_state_dict.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No tiene capacidades multilingues ni procesamiento de lenguaje natural.
-- No dispone de modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la clasificacion.
+- Clasificación de imágenes (ImageNet-1k, 1000 clases) como tarea principal del checkpoint.
+- Extracción de características visuales para modelos con cabecera: los tensores intermedios mantienen los nombres y formas originales de `timm`, por lo que sirve de backbone.
+- Inferencia en precisión reducida con plegado de BatchNorm, sin necesidad de recalibrar.
+- Uso directo con la librería fastforks en CUDA en float16, o con `torch` estándar mediante `load_state_dict` (que castea los tensores float16 al dtype del modelo).
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Etiquetado automatico de catalogos de imagenes: el modelo asigna una de las 1.000 clases de ImageNet a cada imagen, util para preclasificar grandes volumenes de fotos antes de una revision humana o de un modelo mas especializado.
-- Filtrado y moderacion de contenido visual: como clasificador rapido, permite descartar o marcar categorias concretas en pipelines de subida de imagenes, con la ventaja de que el fichero de 240,0 MB cabe en memoria de GPU de gama media.
-- Extraccion de caracteristicas para busqueda visual: las activaciones intermedias sirven como embeddings para indexar imagenes y construir un motor de similitud visual, reutilizando el modelo como backbone congelado.
-- Prototipado de modelos de vision en entornos con poca VRAM: la version float16 reduce el peso en memoria y permite iterar en una RTX 5060 Ti u otras GPU consumer, como se uso en la verificacion del propio autor.
-- Despliegue en servicios de inferencia por lotes: al ser un safetensors estandar, se integra en servidores de clasificacion con carga directa del state dict y sustitucion de las BatchNorm fusionadas por Identity.
-- Baseline para comparativas de eficiencia: sirve como referencia de precision y coste frente a otros clasificadores de timm al evaluar tecnicas de cuantizacion o de fusion de capas, dado que la conversion esta documentada y verificada.
-- Preetiquetado en proyectos de anotacion: genera etiquetas iniciales sobre ImageNet-1k para acelerar el trabajo de anotadores humanos en datasets de vision.
+- Clasificación de imágenes en el borde o en entornos con memoria limitada: el checkpoint de 238,6 MB en float16 mixto reduce la huella frente al original y puede cargarse en GPUs pequeñas y en algunos aceleradores embebidos, apropiado para etiquetado rápido de imágenes.
+- Preprocesado de pipelines de visión: usar el modelo como extractor de características o filtro previo (por ejemplo, descartar imágenes de baja calidad o categorizar lotes) antes de un modelo mayor, aprovechando el menor coste de memoria del float16.
+- Servicio de clasificación de baja latencia en CPU/GPU: al no requerir retraining ni recalibración tras el plegado de BatchNorm, el archivo se despliega directamente en un servicio REST con `fastforks` o `torch`.
+- Benchmarking comparativo de precisión float32 frente a float16: el diseño "autokeep" permite medir el impacto real de la precisión reducida en tareas de visión sin tocar la arquitectura.
+- Integración en sistemas de indexación o moderación de contenido: para clasificar grandes volúmenes de imágenes en categorías de ImageNet y alimentar un sistema de búsqueda o filtrado.
+- Base para fine-tuning posterior: aunque la conversión no se entrenó de nuevo, el checkpoint conserva los nombres y formas originales de `timm`, por lo que puede servir como punto de partida en tareas de clasificación personalizadas, teniendo en cuenta que el plegado de BatchNorm elimina las estadísticas de normalización en esa capa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la verificacion de equivalencia numerica frente al original, que se reproduce a continuacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Modo | Este fichero: error medio / maximo | Original: error medio / maximo | Salida de este fichero frente al original | Resultado |
-|---|---|---|---|---|
-| portable | logits: 0,001518 / 0,005157 (limite 0,0046 / 0,019) | logits: 0,001518 / 0,005157 (limite 0,0046 / 0,019) | identica | PASS |
-| kernels | logits: 0,002407 / 0,008597 (limite 0,0046 / 0,019) | logits: 0,002407 / 0,008597 (limite 0,0046 / 0,019) | identica | PASS |
+La única verificación numérica publicada es la firma SHA-256 del checkpoint original (`c497103536ff7d140713aea3d5122100f791e74c3f4fa132e471848b160b3d68`, 329.495.568 bytes) y del archivo convertido (`4c0b76d62712b8f0e3e2bbdc8593376183e560a3696f9f39bcef6d5b3266f3ce`, 238.557.704 bytes), además de la comprobación de que `portable` y `kernels` producen tensores idénticos byte a byte en CUDA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 240,0 MB, por lo que la carga de pesos requiere algo menos de 0,25 GB; con activaciones y buffers de inferencia en float16, el consumo total se mantiene por debajo de 1 GB en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte de float16, desde una RTX 5060 Ti (usada en la verificacion del autor con torch 2.14.1+cu130) hasta A100 o H100 para despliegues de alto throughput.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con al menos 1-2 GB de VRAM libre.
-- Opciones de despliegue: el runner de fastforks en modo portable o kernels; tambien carga como safetensors estandar con PyTorch si se sustituyen las BatchNorm fusionadas por torch.nn.Identity() antes de load_state_dict. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de vision.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible. El archivo pesa 238,6 MB, por lo que la carga del checkpoint cabe holgadamente en cualquier GPU con más de 0,5 GB libre; el consumo real de activaciones depende de la resolución de entrada, no especificada.
+- GPU recomendadas: no hay recomendación oficial en la información. La verificación se hizo en una NVIDIA GeForce RTX 5060 Ti; por tamaño, cabe en GPUs consumer de gama media y baja (por ejemplo, serie RTX 30/40/50 con al menos 2-4 GB).
+- Opciones de despliegue: `fastforks` (modo `portable` o `kernels` en CUDA con float16) y `torch` estándar mediante `load_state_dict`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, al ser un modelo de visión y no de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| efficientformer-l7-snap-dist-in1k-fp16 (este) | no disponible (240,0 MB en float16 mixto) | 224x224 | Apache-2.0 | safetensors float16 mixto | BatchNorm fusionadas, verificacion byte a byte |
-| timm/efficientformer_l7.snap_dist_in1k (original) | no disponible (329,5 MB en float32) | 224x224 | Apache-2.0 | safetensors float32 | Referencia sin cuantizar del mismo modelo |
-| Copia float16 sin fusionar (mencionada en la model card) | no disponible (261,9 MB) | 224x224 | Apache-2.0 | safetensors float16 | Conversion float16 sin fusion de BatchNorm |
-
-No se dispone de datos de benchmarks que permitan comparar la precision de estos modelos frente a alternativas de la misma categoria.
+| `fastforks/efficientformer-l7-snap-dist-in1k-fp16` | no disponible (238,6 MB en fp16 mixto) | imagen, resolución configurable en `timm` | sin benchmarks publicados | Apache-2.0 | safetensors |
+| `timm/efficientformer_l7.snap_dist_in1k` (original) | no disponible (329,5 MB en fp32) | imagen | sin benchmarks en la información | Apache-2.0 | safetensors |
+| Otras variantes EfficientFormer de `timm` (L1, L3) | no disponible | imagen | no disponibles | Apache-2.0 | safetensors |
+| Modelos comparables de visión clasificatoria (ResNet/MobileNet de `timm`) | no disponible | imagen | no disponibles en la información | predominantemente Apache-2.0 en `timm` | safetensors |
 
 ## Limitaciones y advertencias
 
-- Solo clasifica imagenes en las 1.000 clases de ImageNet-1k; no genera texto, no razona y no admite instrucciones.
-- No es un modelo de lenguaje: no tiene contexto, tool calling ni capacidades de agente.
-- La conversion a float16 es mixta y depende de las rutas de tensores que el runner de fastforks calcula en float32; un uso fuera de ese runner requiere sustituir las BatchNorm fusionadas por torch.nn.Identity() antes de cargar el state dict.
-- Una BatchNorm inicializada por defecto no equivale a la identidad (divide por sqrt(1 + eps)), de modo que omitir la sustitucion produce resultados incorrectos.
-- Los sesgos del modelo son los del checkpoint original de timm entrenado sobre ImageNet-1k; no se documentan analisis de sesgo especificos en la informacion proporcionada.
-- Riesgo de alucinacion en el sentido generativo no aplica; el riesgo real es la clasificacion erronea en clases visualmente ambiguas o fuera de la distribucion de ImageNet.
-- Licencia Apache-2.0, que permite uso comercial manteniendo el aviso de copyright y el NOTICE; los derechos de autor del modelo original siguen siendo de sus autores.
-- fastforks no esta afiliado a los autores originales; la calidad de la conversion recae en los mantenedores de fastforks.
-- El repositorio tiene 30 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es muy limitada.
+- El modelo es un clasificador de imágenes: no genera texto, no tiene ventana de contexto lingüística y no soporta tool calling ni agentes.
+- No se han publicado métricas de precisión tras la conversión; el autor solo garantiza equivalencia tensorial con el original cargado en float16, no una evaluación de Top-1 sobre ImageNet-1k.
+- El plegado de BatchNorm es correcto en inferencia, pero cualquier intento de reentrenar o de usar el checkpoint en modo de entrenamiento requerirá restaurar las capas originales (el repository no incluye una función de restauración documentada).
+- Los tensores mantenidos en float32 deben cargarse en float32 según la metadata `fastforks_keep`; si se fuerza todo a float16 manualmente, se pierde la garantía de equivalencia.
+- La licencia Apache-2.0 se justifica por la metadata del re-host de `timm`; el repositorio original no contiene archivo de licencia, tal como advierte la model card.
+- Riesgo de alucinación no aplicable (modelo discriminativo), pero sí existen sesgos de clasificación heredados del entrenamiento en ImageNet-1k.
+- La model card indica que fastforks 0.5.0 y anteriores fijan por commit una versión anterior de este repositorio y seguirán usándola; conviene revisar la versión instalada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fastforks/efficientformer-l7-snap-dist-in1k-fp16
-- Modelo base en Hugging Face: https://huggingface.co/timm/efficientformer_l7.snap_dist_in1k/tree/f9689bcd000eaeaf0d80ce3c5c353494af2d661a
-- Repositorio de fastforks: https://github.com/kleinicke/fastforks
-- Script de conversion fp16: https://github.com/kleinicke/fastforks/blob/2d336cac46fc4adf2f242c197ff615e1a09e6a71/tools/fp16_autokeep.py
-- Referencia de licencia en el re-host de timm: https://huggingface.co/timm/efficientformer_l1.snap_dist_in1k
+- Modelo base: https://huggingface.co/timm/efficientformer_l7.snap_dist_in1k
+- Commit base referenciado: https://huggingface.co/timm/efficientformer_l7.snap_dist_in1k/tree/f9689bcd000eaeaf0d80ce3c5c353494af2d661a
+- Repositorio fastforks: https://github.com/kleinicke/fastforks
+- Evidencia de licencia (timm, efficientformer_l1): https://huggingface.co/timm/efficientformer_l1.snap_dist_in1k

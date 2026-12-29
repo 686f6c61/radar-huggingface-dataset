@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v11-DGX-Spark",
+  "slug": "momokokong-nemochonk-nano-95b-heretic-spark-cu-v11-dgx-spark",
+  "author": "momokokong",
+  "url": "https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v11-DGX-Spark",
+  "created_at": "2026-12-29T05:13:37.000Z",
+  "updated_at": "2026-12-29T05:13:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "cuda",
+    "dgx-spark",
+    "gb10",
+    "sm_121a",
+    "nemochonk",
+    "mistral5",
+    "spark-cu",
+    "vision",
+    "eagle3",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20968864,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "¿Cuál es la diferencia entre Ledger Nano X y Ledger Nano S Plus?",
+      "url": "https://www.bydfi.com/es/questions/cual-es-la-diferencia-entre-ledger-nano-x-y-ledger-nano-s-plus",
+      "snippet": "¿Cuál es la diferencia entre Ledger Nano X y Ledger Nano S Plus? Me gustaría saber las características y funcionalidades …"
+    }
+  ]
+}

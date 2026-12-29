@@ -2,55 +2,56 @@
 
 ## Resumen
 
-TarMAC (Team Deathmatch, diez ejecuciones de entrenamiento) es un conjunto de diez equipos entrenados con el algoritmo TarMAC para MARL-BattleGrounds (MARL-BGs), un banco de pruebas nativo en JAX para aprendizaje por refuerzo multiagente competitivo y heterogeneo. En el entorno, dos equipos de cinco agentes (Mage, Warrior, Hunter, Rogue y Priest) se enfrentan en partidas de Team Deathmatch, y el modelo decide de forma descentralizada la accion de cada agente.
+TarMAC (Team Deathmatch, Season 1) es un conjunto de diez equipos entrenados con el metodo TarMAC para el entorno competitivo de MARL-BattleGrounds, un banco de pruebas de aprendizaje por refuerzo multiagente escrito en JAX donde dos equipos de cinco agentes (Mage, Warrior, Hunter, Rogue y Priest) se enfrentan en partidas de tipo Team Deathmatch. El repositorio no contiene un modelo de lenguaje, sino los pesos y descripciones de 423 checkpoints repartidos en diez ejecuciones de entrenamiento independientes (semillas 20261201 a 20261210), cada una de las cuales ejecuta un aprendizaje por refuerzo con MAPPO recurrente extendido con el modulo de mensajes de TarMAC.
 
-El repositorio lo publica el grupo MARL-BattleGrounds y contiene los pesos de diez ejecuciones independientes (semillas 20261201 a 20261210), cada una entrenada durante 250.675.200 pasos de juego con un aprendiz MAPPO recurrente adaptado de Mava y el modulo de mensajes de TarMAC implementado a partir de su articulo original. La comunicacion entre companeros de equipo se realiza con un retardo de un tick: cada agente escucha los mensajes enviados por sus companeros en el tick anterior, nunca en el actual.
+El modelo resuelve el problema de coordinacion descentralizada entre agentes: cada agente decide de forma individual a partir de sus observaciones y de los mensajes que sus companeros enviaron en el tick anterior, nunca en el mismo tick. TarMAC contribuye un mecanismo de atencion que permite a cada agente ponderar selectivamente los mensajes de sus companeros en lugar de agregarlos uniformemente, lo que mejora la comunicacion en equipos con acciones heterogeneas.
 
-Es relevante porque proporciona lineas base reproducibles y verificables (con digests de pesos y resultados de validacion publicados) para investigacion en MARL cooperativo-competitivo con comunicacion aprendida, en un entorno con agentes heterogeneos y roles diferenciados. El repositorio ocupa 1,3 GB e incluye 423 puntos de guardado por ejecucion, aunque no los optimizadores ni el critico.
+Es relevante ahora porque acompaña al articulo arXiv 2610.14883 y publica los resultados de la Temporada 1 el 1 de enero de 2027, sirviendo como punto de partida reproducible tanto para evaluar como para continuar el entrenamiento desde cualquiera de los checkpoints publicados. El entrenamiento completo abarca 250 millones de transiciones de entorno, con checkpoints aproximadamente cada 5 millones de pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica neuronal recurrente con modulo de mensajes TarMAC (aprendiz MAPPO recurrente) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el historial se gestiona mediante estado recurrente y mensajes con retardo de un tick) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Politica de actor-critico recurrente con modulo de mensajes TarMAC (atencion sobre mensajes de companeros) |
+| Parametros totales | No disponible (el repositorio no declara el recuento de parametros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica; la politica es recurrente y usa memoria propia de la arquitectura RNN, no una ventana de contexto de texto |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (pesos serializados por la libreria `marl-battlegrounds`, en carpetas `seed-<seed>/step-<step>/`) |
+| Formato de pesos | Propietario del paquete `marl-battlegrounds` (carpetas `seed-<seed>/step-<step>/`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Cada equipo se entrena con un aprendiz MAPPO (Multi-Agent PPO) recurrente, adaptado del framework Mava e incorporando ValueNorm del codigo oficial de MAPPO. El modulo de mensajes sigue el diseno de TarMAC: los agentes generan mensajes continuos que se comparten entre companeros de equipo con un retardo de un tick, de modo que la politica de cada agente condiciona su accion a las observaciones locales y a los mensajes recibidos del tick anterior. La ejecucion es descentralizada: cada agente decide su accion de forma independiente en tiempo de inferencia.
+El modelo sigue un esquema descentralizado de actor-critico multiagente: cada agente cuenta con su propia politica, y la comunicacion se articula mediante el modulo de mensajes de TarMAC, que aplica atencion sobre los mensajes emitidos por los companeros. Los mensajes se reciben con un retardo de un tick (cada agente escucha lo que sus companeros enviaron en el tick anterior, nunca en el actual). El algoritmo de aprendizaje es MAPPO recurrente, adaptado de Mava e incorporando ValueNorm procedente del codigo oficial de MAPPO. El codigo del modulo de mensajes de TarMAC se implemento a partir del articulo 1810.11187 y su atencion se verifico contra la implementacion de XuanCe.
 
-Se entrenaron diez ejecuciones independientes con semillas 20261201 a 20261210, cada una durante 250.675.200 pasos de entorno (un paso equivale a una transicion de entorno, es decir, un tick de juego). Tras el entrenamiento, los dos mejores puntos de guardado de cada ejecucion y el ultimo jugaron 480 partidas adicionales en los mapas de validacion 42 a 46; el guardado elegido es el de mayor margen de puntos en esa validacion. El repositorio conserva 423 puntos de guardado en total, con el guardado elegido, el ultimo y uno aproximadamente cada 5 millones de pasos (las semillas 20261201 y 20261202 solo tienen el elegido).
+No se detalla la composicion del dataset ni el numero de tokens, ya que no se trata de entrenamiento supervisado sobre texto sino de aprendizaje por refuerzo sobre el entorno MARL-BattleGrounds. El entrenamiento consistio en diez ejecuciones con semillas 20261201 a 20261210, cada una de hasta 250.675.200 pasos (una transicion de entorno por paso, equivalente a un tick de juego), con checkpoints publicados aproximadamente cada 5 millones de pasos. Se publican 423 checkpoints en total; en las semillas 20261201 y 20261202 solo se conserva el checkpoint de la Temporada 1. No se indica uso de RLHF ni DPO, ni se detalla innovacion especulativa adicional aparte del propio mecanismo de mensajes por atencion.
 
 ## Capacidades
 
-- Control descentralizado de equipos de cinco agentes heterogeneos con roles diferenciados (Mage, Warrior, Hunter, Rogue y Priest) en Team Deathmatch.
-- Comunicacion aprendida entre companeros de equipo mediante mensajes TarMAC con retardo de un tick.
-- Politicas recurrentes que integran historial de observaciones y mensajes a traves del estado recurrente.
-- Toma de decisiones multiagente en entornos competitivos con recompensas por equipo (un punto por baja, dos si el enemigo cae en la Red Zone junto a su borde de aparicion).
-- Evaluacion integrada contra equipos guionizados del propio banco de pruebas (por ejemplo, TDM-Alpha) mediante `marl_bgs.evaluate`.
-- No es un modelo de lenguaje: no ofrece generacion de texto, codigo, matematicas, vision, tool calling ni capacidades multilingues.
+- Coordinacion multiagente en equipos de cinco roles (Mage, Warrior, Hunter, Rogue y Priest) en el modo Team Deathmatch.
+- Comunicacion inter-agente mediante mensajes ponderados por atencion con retardo de un tick.
+- Juego descentralizado: cada agente decide por separado, sin acceso a las acciones en curso de los companeros.
+- Entrenamiento y evaluacion mediante las utilidades del paquete `marl-battlegrounds` (carga de sistema, evaluacion con `marl_bgs.evaluate`, entrenamiento con `training.train`).
+- Reutilizacion como oponente o companero de entrenamiento en torneos (cargando la ruta de la carpeta).
+- No soporta tool calling, function calling ni generacion de texto natural, por tratarse de una politica de refuerzo, no de un modelo de lenguaje.
+- No soporta vision, audio ni multilingue.
 
 ## Casos de uso
 
-- Linea base de referencia en investigacion MARL: sirve para comparar nuevos algoritmos de comunicacion o de politica multiagente contra un TarMAC bien documentado, con diez semillas y resultados de validacion publicados para medir varianza entre ejecuciones.
-- Estudio de comunicacion aprendida: permite analizar el efecto del retardo de un tick en los mensajes TarMAC y comparar variantes (sin mensajes, con retardo cero, con canales limitados) en un entorno controlado y reproducible.
-- Evaluacion de robustez y generalizacion: los diez equipos entrenados permiten medir como varia el rendimiento entre semillas y frente a distintos oponentes (seis modelos de Season 0) y mapas de validacion (42 a 46).
-- Desarrollo de agentes cooperativos heterogeneos: el entorno de cinco roles con recompensa compartida es adecuado para probar asignacion de roles, coordinacion y formacion de equipos en entornos competitivos.
-- Integracion en pipelines de investigacion en JAX: al ser un banco de pruebas nativo en JAX, los equipos se cargan y evaluan desde Python con `training.load_system` y `marl_bgs.evaluate`, lo que facilita experimentos automatizados y comparaciones en lote.
-- Docencia y reproduccion de resultados: los digests de pesos en `saves.csv` y la tabla de resultados por semilla permiten verificar reproducibilidad y ensenar conceptos de MAPPO, ValueNorm y comunicacion multiagente con datos concretos.
-- Seleccion de puntos de guardado: los 423 guardados permiten estudiar curvas de aprendizaje y el fenomeno de degradacion o meseta en entrenamientos largos (250 millones de pasos).
+- Investigacion reproducible en MARL: usar los checkpoints como linea base para comparar metodos de comunicacion (por ejemplo frente a politicas sin mensajes) en el entorno Team Deathmatch, aprovechando las diez semillas publicadas para medir varianza.
+- Continuar el entrenamiento desde un checkpoint: cargar `seed-<seed>/step-<step>` con `initial_actor` en `training.tuned_config("tarmac", seed=1, initial_actor=...)` para explorar curriculos, politicas o hiperparametros alternativos sin partir de cero.
+- Evaluacion de agentes frente a una referencia fuerte: enfrentar un nuevo metodo contra estos equipos mediante `marl_bgs.evaluate(system, "tdm-alpha-v2", num_episodes=20)` para comparar margen de puntos, kills y muertes.
+- Torneos y ligas: usar los checkpoints de la Temporada 1 como participantes fijos en torneos de MARL-BattleGrounds y para definir umbrales de dificultad en pruebas de generalizacion.
+- Desarrollo de agentes cooperativos: entrenar una politica que actue como companera del equipo TarMAC en equipos mixtos, estudiando la robustez de la coordinacion entre politicas distintas.
+- Estudio del efecto del retardo de comunicacion: repetir los experimentos con el modulo de mensajes desactivado o con otros retardos para cuantificar la contribucion del mecanismo de atencion de TarMAC.
+- Docencia y demostraciones de RL multiagente: mostrar la carga, evaluacion y continuacion del entrenamiento en un entorno con API practica, sin necesidad de infraestructura de modelos de lenguaje.
 
 ## Benchmarks y rendimiento
 
-Resultados de los guardados elegidos en 480 partidas de validacion (mapas 42 a 46, contra los seis modelos de Season 0), por partida y promediados sobre mapas y oponentes:
+No se han publicado resultados de benchmarks en la informacion disponible en formato de tabla comparativa estandar (MMLU, HumanEval, etc.), por no ser aplicables a un modelo de refuerzo. Se muestran los resultados de validacion propios publicados en la card, con margen de puntos, kills y muertes por partida en los checkpoints de la Temporada 1:
 
-| Semilla | Paso elegido | Margen de puntos | Bajas | Muertes |
+| Semilla | Checkpoint Temporada 1 | Margen de puntos | Kills | Muertes |
 |---|---:|---:|---:|---:|
 | 20261201 | 250.675.200 | 5,89 | 17,3 | 11,6 |
 | 20261202 | 145.391.616 | 8,19 | 18,5 | 11,1 |
@@ -63,39 +64,42 @@ Resultados de los guardados elegidos en 480 partidas de validacion (mapas 42 a 4
 | 20261209 | 155.926.528 | 7,78 | 18,1 | 11,6 |
 | 20261210 | 240.156.672 | 9,07 | 18,1 | 10,3 |
 
-El margen de puntos oscila entre 4,33 y 9,07 segun la semilla, lo que muestra una varianza considerable entre ejecuciones del mismo algoritmo. No se han publicado en la informacion disponible resultados de benchmarks estandar de IA (MMLU, HumanEval, GSM8K u otros), ya que el modelo no es de lenguaje.
+Estos valores proceden de la validacion descrita en la card, en la que los dos mejores checkpoints y el ultimo de cada ejecucion jugaron 480 partidas adicionales en los mapas 42 a 46 frente a los seis modelos de la Temporada 0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio completo ocupa 1,3 GB, pero cada guardado individual es una fraccion de ese tamano y no se detalla el numero de parametros.
-- GPU recomendadas: no disponible. El autor menciona instalacion con soporte CUDA (`marl-battlegrounds[training,cuda13]`) para GPU NVIDIA, sin especificar modelos concretos.
-- Encaje en GPU de consumo: no disponible; al tratarse de politicas pequenas para un entorno de simulacion, es probable que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: la libreria `marl-battlegrounds` en su rama de desarrollo `v1.1.0-dev` (no la version 1.0.4), con extra `[training]` o `[training,cuda13]`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- Para evaluacion: no se publican requisitos de VRAM; el paquete soporta ejecucion con `marl-battlegrounds[training]` y existe una extra `cuda13` para GPU NVIDIA, por lo que la inferencia puede correr en CPU o en GPU modestas. No se da cifra concreta de VRAM.
+- GPU recomendadas: no disponible. La card no especifica modelos de GPU ni memoria minima para entrenamiento.
+- Entrenamiento completo: la card indica explicitamente que se use una GPU, dado que una ejecucion implica 250 millones de pasos de entorno.
+- Despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje. El despliegue se realiza via `pip install "marl-battlegrounds[training]>=1.1.0"` y carga con `training.load_system(ruta)`.
+- Latencia y throughput: no disponible.
+- Nota operativa: el repositorio pesa unos 1,3-1,4 GB repartidos en miles de ficheros pequenos; se recomienda descargar un unico checkpoint a la vez para evitar el limite de peticiones por ventana de Hugging Face.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de otros metodos en la informacion proporcionada. La model card indica que se entrenaron ocho metodos diez veces cada uno dentro de MARL-BattleGrounds, pero solo se detallan los resultados de TarMAC. Como referencia interna, las diez semillas de TarMAC varian entre 4,33 y 9,07 de margen de puntos, y el articulo del banco de pruebas (arXiv:2610.14883) y la documentacion de modelos publicados de Season 0 son las fuentes indicadas para comparar con otros metodos.
+No disponible. La informacion facilitada no incluye standings de la Temporada 1 (pendientes de publicacion el 1 de enero de 2027) ni datos de otros metodos del mismo entorno, por lo que no es posible comparar rendimiento frente a alternativas como politicas sin mensajes u otros algoritmos del banco MARL-BattleGrounds.
 
 ## Limitaciones y advertencias
 
-- Varianza entre semillas: el margen de puntos varía de 4,33 a 9,07 entre ejecuciones del mismo algoritmo, por lo que una sola semilla no es representativa.
-- Dependencia de version: los equipos requieren la rama de desarrollo `v1.1.0-dev` de `marl-battlegrounds`; con la version 1.0.4 no funcionan y hay que desinstalar antes de instalar.
-- Descarga fragmentada: el repositorio contiene miles de archivos pequenos y Hugging Face limita el numero de peticiones en cinco minutos; se recomienda descargar un equipo cada vez con `allow_patterns`.
-- Contenido incompleto: no se incluyen optimizador ni critico, solo los pesos de la politica y una descripcion; no es posible reanudar el entrenamiento desde estos guardados.
-- Evaluacion limitada: los resultados publicados corresponden a 480 partidas en los mapas 42 a 46 contra seis modelos de Season 0; el rendimiento frente a oponentes no vistos no esta caracterizado.
-- Ambito restringido: es un modelo especifico de un entorno de simulacion concreto (Team Deathmatch de MARL-BattleGrounds); no es transferible a tareas de lenguaje, vision ni a otros entornos sin reentrenamiento.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, pero el uso responsable recae en quien lo despliega; no se documentan sesgos ni riesgos de alucinacion porque no es un modelo generativo de lenguaje.
-- Sin datos de hardware: no se publican requisitos de VRAM ni latencias, lo que dificulta planificar el despliegue.
+- No es un modelo de lenguaje ni un modelo generativo de texto: las etiquetas tipo MMLU, HumanEval o generacion multilingue no aplican.
+- No se publica el estado de entrenamiento (critico, mixer, optimizador), por lo que no se puede reanudar una ejecucion original; solo es posible iniciar una ejecucion nueva desde un checkpoint.
+- La carga se hace por ruta de carpeta, no por nombre de modelo, lo que exige descargar los ficheros antes de usarlos.
+- Los resultados de la Temporada 1 se publican el 1 de enero de 2027; hasta esa fecha no hay comparativa oficial frente al resto de metodos.
+- Al tratarse de un entrenamiento por refuerzo auto-jugado sin seleccion de mejor checkpoint integrada por defecto, la calidad puede variar notablemente entre semillas (margen de puntos entre 4,33 y 9,07).
+- El repositorio fragmentado en miles de ficheros pequenos puede provocar errores por limites de peticiones durante la descarga masiva.
+- Licencia Apache-2.0: permisiva para uso comercial con atribucion y sin garantia; no se indican restricciones adicionales en la card.
+- No se dispone de informacion sobre sesgos, alucinacion ni comportamiento fuera de los mapas y modos evaluados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-baselines-tarmac
-- Codigo de MARL-BattleGrounds: https://github.com/arm-2-lab/MARL-BattleGrounds
-- Rama de desarrollo requerida: https://github.com/arm-2-lab/MARL-BattleGrounds/tree/v1.1.0-dev
-- Articulo del banco de pruebas: https://arxiv.org/abs/2610.14883
-- Articulo de TarMAC: https://arxiv.org/abs/1810.11187
-- Documentacion de modelos publicados de Season 0: https://github.com/arm-2-lab/MARL-BattleGrounds/blob/main/docs/released_models.md
-- Reglas y clasificacion: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
-- Mava (framework base del aprendiz): https://github.com/instadeepai/Mava
-- Codigo oficial de MAPPO: https://github.com/marlbenchmark/on-policy
+- Proyecto MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
+- Sitio y reglas del leaderboard: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
+- Guia de modelos publicados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
+- Fuentes de metodos y commits: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
+- Scripts de experimentos TDM: https://github.com/Ulixes-8/MARL-BattleGrounds/tree/main/scripts/paper_experiments/tdm_baselines
+- Articulo de TarMAC (arXiv 1810.11187): https://arxiv.org/abs/1810.11187
+- Articulo de referencia del banco (arXiv 2610.14883): https://arxiv.org/abs/2610.14883
+- Mava (InstaDeep): https://github.com/instadeepai/Mava
+- MAPPO oficial: https://github.com/marlbenchmark/on-policy
+- XuanCe: https://github.com/agi-brain/xuance

@@ -2,49 +2,47 @@
 
 ## Resumen
 
-`alexhegit/microduck-domino-ducks` es una política de control para robots caminantes de la familia Microduck, publicada por el usuario alexhegit como participación en el evento `got-a-talent` de la Microduck Arena de Pollen Robotics. No es un modelo de lenguaje, sino una política neuronal entrenada con aprendizaje por refuerzo (PPO) sobre el simulador MuJoCo que produce objetivos de posición articular a 50 Hz a partir de 61 observaciones.
+`domino-ducks` es una política de control para el robot caminante Microduck, desarrollada por el usuario alexhegit y publicada en Hugging Face. No se trata de un modelo de lenguaje, sino de un controlador de robótica entrenado mediante aprendizaje por refuerzo (PPO) sobre el simulador MuJoCo, pensado para que un robot de pequeñas dimensiones ejecute una coreografía coordinada entre varias unidades: una primera fila que hace una ola de volteretas, una fila trasera con un pato que se sienta al ritmo de cada ola y dos patos que se enfrentan y se derriban mutuamente antes del final.
 
-La política implementa una coreografía concreta: una "ola" de caídas en la fila delantera, un pato que se sienta y se levanta al ritmo de cada ola, y dos patos que se embisten y se derriban mutuamente antes del final. El modelo se distribuye en formato ONNX, con licencia Apache 2.0, y fue entrenado en una GPU AMD con ROCm usando el framework `microduck_rl_unilab`.
+El modelo se presenta como una entrada para el evento `got-a-talent` de la Microduck Arena, un espacio de Pollen Robotics en Hugging Face. Técnicamente, consume 61 observaciones y produce 14 objetivos de posición articular a 50 Hz, lo que lo sitúa como una política de control de bajo nivel con entrada y salida fijas y un único fichero de pesos en formato ONNX. El repositorio es un espejo: la copia mantenida activamente es `domino-ducks-xl330-unilab-v1` dentro de `alexhegit/microduck-policies`.
 
-Es relevante como ejemplo reproducible de entrenamiento de políticas robóticas en hardware no NVIDIA y como demostración de control de locomoción y comportamiento coordinado multi-robot en simulación, aunque su alcance es muy específico y no está pensado como modelo general.
+Su relevancia es acotada pero representativa del ecosistema de robótica abierta: demuestra entrenamiento con PPO en MuJoCo sobre GPU AMD con ROCm (no CUDA), y un formato de distribución ligero (ONNX) que permite ejecutar la política en entornos de simulación o en el robot sin depender de un framework de deep learning completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal para control robótico (entrenada con PPO); arquitectura interna no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica; entrada de 61 observaciones por paso) |
-| Tipos de cuantizacion | no disponible (formato ONNX) |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | Política de control entrenada con PPO (red neuronal; arquitectura interna no detallada en la model card) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica; interfaz de 61 observaciones de entrada y 14 objetivos de posición articular de salida a 50 Hz |
+| Tipos de cuantizacion | No disponible (pesos en ONNX) |
+| Idiomas soportados | No disponible (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-
-Datos adicionales de la model card: 61 observaciones de entrada, 14 objetivos de posición articular de salida, frecuencia de control de 50 Hz, pipeline `robotics`, etiquetas `microduck-policy`, `robotics` y `onnx`. Tamaño del repositorio: 0.0 GB según Hugging Face.
+| Formato de pesos | ONNX (`policy.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna de la política (capas, dimensiones, tipo de red). Se sabe que es una política entrenada con PPO (Proximal Policy Optimization) sobre MuJoCo mediante el repositorio `microduck_rl_unilab`, y que el entrenamiento se ejecutó en una GPU AMD con ROCm. La política mapea 61 observaciones a 14 objetivos de posición articular y se ejecuta a 50 Hz.
+La model card no detalla la arquitectura interna de la red neuronal; únicamente indica que se ha entrenado con PPO (*Proximal Policy Optimization*) en MuJoCo mediante el proyecto `microduck_rl_unilab`, sobre una GPU AMD con ROCm. La política recibe 61 observaciones por paso y emite 14 objetivos de posición articular, ejecutada a 50 Hz.
 
-El comportamiento aprendido es una secuencia coreografiada: caída en ola de la fila delantera, un pato que se sienta y se levanta con cada ola, y dos patos que se embisten y se derriban antes del final. No se dispone de información sobre número de tokens (no aplica), composición del dataset (no aplica) ni detalles de recompensas o currículo de entrenamiento.
+La tarea entrenada es una coreografía multi-robot denominada «domino ducks»: la primera fila mantiene una ola de volteretas; la fila trasera incorpora un pato que se sienta al ritmo de cada ola y dos patos que se enfrentan, cargan antes del final y se derriban entre sí. El repositorio actúa como espejo de la copia mantenida en `alexhegit/microduck-policies`, con el mismo SHA-256 que el fichero `policy.onnx` presente aquí.
 
 ## Capacidades
 
-- Control de locomoción y poses para robots caminantes Microduck.
-- Generación de objetivos de posición articular a 50 Hz a partir de 61 observaciones.
-- Ejecución de una coreografía multi-robot coordinada (ola, sentarse/levantarse, embestida y caída).
-- Inferencia en formato ONNX, apta para despliegue ligero.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües (no aplica).
+- Generación de comandos de control articular para el robot caminante Microduck a 50 Hz.
+- Política de entrada fija de 61 observaciones y salida fija de 14 objetivos de posición articular.
+- Ejecución de una coreografía multi-robot preentrenada («domino ducks»): ola de volteretas, pato que se sienta al ritmo y dos patos que se derriban.
+- Inferencia mediante ONNX, sin dependencias de un framework de deep learning completo.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes. No tiene soporte multilingüe.
 
 ## Casos de uso
 
-- Demostración en la Microduck Arena: la política está pensada para el evento `got-a-talent`, donde se evalúa el comportamiento coreografiado de los robots en el simulador.
-- Investigación en aprendizaje por refuerzo robótico: sirve como referencia reproducible de entrenamiento PPO en MuJoCo con GPU AMD ROCm.
-- Control multi-robot coordinado: el comportamiento de embestida y caída mutua entre dos patos es un ejemplo de política que coordina varios agentes en una tarea sincronizada.
-- Benchmark de portabilidad a ROCm: útil para validar pipelines de entrenamiento de RL en hardware AMD frente a NVIDIA.
-- Despliegue embebido con ONNX: el formato ONNX permite integrar la política en runtimes ligeros (ONNX Runtime) para control en tiempo real a 50 Hz.
-- Educación y divulgación: la coreografía de "patos dominó" es un caso vistoso para explicar RL y simulación robótica en talleres y demos.
+- Demostración en la Microduck Arena: sirve como entrada lista para el evento `got-a-talent` del espacio de Pollen Robotics, permitiendo visualizar la coreografía de los patos sin entrenar la política desde cero.
+- Reproducción de una coreografía multi-robot en simulación: cargando `policy.onnx` en un entorno MuJoCo compatible se reproduce la secuencia entrenada (ola, pato que se sienta y patos que se derriban) a 50 Hz.
+- Punto de partida para transferencia a hardware Microduck: los 14 objetivos de posición articular y la frecuencia de 50 Hz definen una interfaz directa con el controlador del robot.
+- Comparación de políticas en robótica abierta: sirve como referencia frente a otras políticas `microduck-policy` del mismo autor o de terceros en términos de tarea ejecutada y formato ONNX.
+- Experimentación con entrenamiento PPO sobre ROCm: el proyecto asociado `microduck_rl_unilab` documenta un flujo de entrenamiento en GPU AMD, útil para quienes quieren reproducir o modificar el pipeline.
+- Integración en un cliente ONNX ligero: al ser un único fichero ONNX, puede incrustarse en scripts de evaluación, demos interactivas o herramientas de análisis de movimiento.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +50,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y la política es de tamaño reducido, por lo que previsiblemente cabe en CPU.
-- GPU recomendadas: no disponible; el entrenamiento se realizó en una GPU AMD con ROCm, pero no se especifica el modelo.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño del artefacto (ONNX, repo de 0.0 GB) es razonable esperar que quepa en cualquier GPU de consumo o incluso en CPU, aunque no está confirmado.
-- Opciones de despliegue: ONNX Runtime (formato de pesos ONNX); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a una política robótica).
-- Latencia y throughput estimados: no disponibles; la política opera a 50 Hz por requisito del entorno.
+- VRAM estimada: no disponible (el tamano del repositorio es 0.0 GB y la tarjeta no detalla el tamano de la red; al ser una política de control de un robot caminante, es previsible que sea pequena, pero no hay dato confirmado).
+- GPU recomendadas: no disponible. El entrenamiento se realizo en una GPU AMD con ROCm, pero no se especifica el modelo.
+- Compatibilidad con GPU de consumo: no confirmado, aunque por la naturaleza del modelo (controlador de robot de baja dimension) es compatible con CPU y con GPU de consumo en la mayoria de casos; no hay dato del autor.
+- Opciones de despliegue: inferencia ONNX (runtime de ONNX, ONNX Runtime u otros clientes ONNX compatibles); MuJoCo para simulacion junto con el proyecto `microduck_rl_unilab`. No se indican soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible; la politica opera a 50 Hz, lo que fija un presupuesto de 20 ms por paso de control.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia contextual, la Microduck Arena de Pollen Robotics aloja otras políticas `microduck-policy` participantes en el mismo evento, pero no se han facilitado datos de sus especificaciones ni rendimiento.
+| Modelo | Tipo | Entrada / salida | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| `domino-ducks` (este) | Política robótica Microduck (PPO, MuJoCo) | 61 observaciones / 14 articulaciones a 50 Hz | Apache 2.0 | ONNX | Espejo en HF; copia activa en `microduck-policies` |
+| `domino-ducks-xl330-unilab-v1` | Misma política, copia mantenida | Igual (mismo SHA-256) | Apache 2.0 | ONNX | Repositorio activo `alexhegit/microduck-policies` |
+| Otras políticas `microduck-policy` del mismo autor | Políticas robóticas Microduck | No disponible | No disponible | ONNX | Repositorio `alexhegit/microduck-policies` |
+
+No se dispone de datos comparativos de rendimiento (recompensa, tasa de exito) entre estas políticas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Alcance muy específico: la política está entrenada para una coreografía concreta en el entorno Microduck/MuJoCo y no es un modelo general.
-- Arquitectura interna no documentada: no se especifican capas, parámetros ni detalles de la red, lo que dificulta su análisis y reproducción.
-- Sin benchmarks publicados: no hay métricas de rendimiento ni comparativas verificables.
-- Dependencia del simulador: el comportamiento está aprendido en MuJoCo; la transferencia al robot físico no está documentada.
-- Sin datos de sesgos ni alucinación (no aplica a una política de control).
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni mantenimiento.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que sugiere poca validación por parte de la comunidad.
+- Es un espejo: el repositorio no es la copia mantenida. Las versiones nuevas se publican en `alexhegit/microduck-policies`; este repositorio permanece en linea solo para entradas existentes de la Arena.
+- La model card no detalla la arquitectura interna de la red, el numero de parametros ni la composicion del dataset de entrenamiento (solo indica PPO y MuJoCo).
+- La tarea es una coreografia especifica denominada «domino ducks»; no es un controlador generico de locomocion ni admite instrucciones arbitrarias.
+- Requiere el ecosistema Microduck (robot y/o simulador MuJoCo con `microduck_rl_unilab`) para su ejecucion; no es un modelo de proposito general.
+- El modelo no tiene capacidades lingüisticas, de vision ni de razonamiento simbolico; no debe usarse fuera de su dominio de control.
+- No se ha verificado rendimiento en hardware real (solo simulacion) en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial con las obligaciones de atribucion y aviso correspondientes; no obstante, el uso en produccion con hardware fisico deberia validarse con las condiciones del proyecto Microduck y de la Microduck Arena.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alexhegit/microduck-domino-ducks
+- Modelo en Hugging Face: https://huggingface.co/alexhegit/microduck-domino-ducks
+- Repositorio de políticas Microduck: https://huggingface.co/alexhegit/microduck-policies
+- Copia mantenida (`domino-ducks-xl330-unilab-v1`): https://huggingface.co/alexhegit/microduck-policies/tree/main/policies/domino-ducks-xl330-unilab-v1
+- ONNX de la copia mantenida: https://huggingface.co/alexhegit/microduck-policies/resolve/main/policies/domino-ducks-xl330-unilab-v1/domino-ducks-xl330-unilab-v1.onnx
 - Microduck Arena (Pollen Robotics): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Repositorio de entrenamiento `microduck_rl_unilab`: https://github.com/rocPAI-Forge/microduck_rl_unilab
+- Proyecto de entrenamiento `microduck_rl_unilab`: https://github.com/rocPAI-Forge/microduck_rl_unilab

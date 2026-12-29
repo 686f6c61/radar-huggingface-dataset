@@ -5,7 +5,7 @@
   "author": "RealLens123",
   "url": "https://huggingface.co/RealLens123/PowerLLM",
   "created_at": "2026-12-28T16:52:29.000Z",
-  "updated_at": "2026-12-28T17:01:09.000Z",
+  "updated_at": "2026-12-28T17:21:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,7 +13,8 @@
   "languages": [],
   "tags": [
     "powerllm",
-    "research",
+    "language-modeling",
+    "from-scratch",
     "educational",
     "license:apache-2.0",
     "region:us"

@@ -1,81 +1,91 @@
 # Ellliottt/aigc-detect-paper-small-onnx
 
 ## Resumen
-El modelo `aigc-detect-paper-small-onnx`, desarrollado por el usuario Ellliottt, es un detector de texto generado por IA (AIGC) de doble cabeza (*dual-head*) afinado a partir del backbone `jhu-clsp/mmBERT-base`, un codificador bidireccional de tipo ModernBERT con 22 capas, tamaño oculto de 768 y un vocabulario multilingüe de 256.000 tokens con RoPE. El modelo se ha publicado ya exportado a ONNX con cuantización dinámica INT8 para inferencia local tanto en navegador (WebGPU/WASM mediante Transformers.js) como en CPU/GPU con `onnxruntime`.
+`Ellliottt/aigc-detect-paper-small-onnx` es un detector compacto de texto generado por IA (AIGC) especializado en articulos academicos en chino, distribuido en formato ONNX y con soporte para ejecucion en navegador via WebGPU/transformers.js. Deriva de `jhu-clsp/mmBERT-small`, un encoder bidireccional ModernBERT de 22 capas, hidden size 384 y contexto maximo de 8192 tokens, ajustado con LoRA (r=16, alpha=32, fusionado) sobre un corpus academico chino de 592 documentos que combina textos humanos, textos generados por multiples modelos, textos humanizados, reescrituras y traducciones de ida y vuelta.
 
-La relevancia práctica radica en su diseño orientado al despliegue ligerísimo (294 MiB, un solo artefacto ONNX) y en su doble salida: un logit a nivel de documento (`doc_logit`) para clasificar el texto completo y logits por token (`token_logits`) para localizar fragmentos sospechosos, procesados con ventana deslizante de 2048 tokens y paso (*stride*) de 512. Está especializado en artículos académicos en chino e inglés, con especial foco en producción científica.
-
-Es un artefacto muy reciente (creado el 26 de diciembre de 2026), con 0 descargas y 0 "likes" al momento de redactar esta ficha, por lo que su madurez en producción es todavía limitada.
+El modelo resuelve un problema muy concreto: distinguir prosa academica humana de prosa generada o reescrita por LLM en articulos en chino, tanto a nivel de documento completo como a nivel de fragmento (localizacion por token). Su interes actual reside en que ofrece deteccion de texto IA con calidad competitiva (AUROC 0.9841 en el conjunto de test chino) en un artefacto de 135 MiB INT8, ejecutable en CPU y en cliente web sin GPU dedicada. Incluye dos cabezas de salida (`doc_logit` y `token_logits`) y una configuracion `webgpu_config.json` que recomienda usar la media de logits por token como puntuacion principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional ModernBERT (`jhu-clsp/mmBERT-base`, 22 capas, hidden 768, RoPE) con dos cabezas de salida |
-| Parametros totales | no disponible (repo de 0,3 GB; artefacto ONNX de 308.711.155 bytes) |
+| Arquitectura | ModernBERT bidireccional (encoder), backbone `jhu-clsp/mmBERT-small`; 22 capas, hidden size 384, RoPE |
+| Parametros totales | no disponible (no se indica cifra explicita; el artefacto BF16 ocupa 268.9 MiB, INT8 135.1 MiB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventana deslizante de 2048 tokens con stride 512 (`prompt_mode="off"`) |
-| Tipos de cuantizacion | Cuantizacion dinamica INT8 (solo artefacto `onnx/model.int8.onnx`); se planea FP16 |
-| Idiomas soportados | Chino (`zh`) e ingles (`en`); vocabulario de 256.000 tokens |
+| Longitud de contexto | 8192 tokens maximos del backbone; evaluado con `max_length=2048` y `stride=512` |
+| Tipos de cuantizacion | ONNX INT8 dinamico (`onnx/model.int8.onnx`) y BF16 con computo FP32 (`onnx/model.bf16.onnx`) |
+| Idiomas soportados | zh (entrenamiento) y en (evaluado en regimen zero-shot); vocabulario de 256,000 tokens |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (INT8 dinamico); tokenizer de `mmBERT-base` incluido |
+| Formato de pesos | ONNX (INT8 y BF16); no se distribuyen safetensors en este repo |
 
 ## Arquitectura y entrenamiento
-La arquitectura parte de `jhu-clsp/mmBERT-base`, un codificador ModernBERT bidireccional de 22 capas, dimensión oculta 768, vocabulario de 256.000 tokens y embeddings posicionales rotatorios (RoPE). Sobre ese backbone se ha aplicado un ajuste fino con LoRA (fusionado en los pesos finales) y se han añadido dos cabezas de predicción: `doc_logit`, que produce un único logit por documento (aplicando `sigmoid` se obtiene la probabilidad de IA), y `token_logits`, que produce logits alineados con cada token de la secuencia. El modelo opera con ventanas deslizantes de 2048 tokens y stride de 512, y admite una máscara de contenido (`content_mask`) para excluir prefijos o relleno del cálculo.
+El nucleo es `jhu-clsp/mmBERT-small`, un encoder ModernBERT bidireccional con 22 capas, dimension oculta de 384, embedding posicional rotatorio (RoPE), vocabulario de 256,000 tokens y ventana maxima de 8192 tokens. Sobre ese backbone se anade una cabeza de documento (`doc_logit`, entrenada con BCE puro) y una cabeza de token (`token_logits`, logits por token de probabilidad de ser IA). El ajuste se hizo con LoRA r=16, alpha=32, posteriormente fusionado en los pesos. La senal de supervision es "teacher signal" `qwen3.5-4b-contrast`, un blend de z-score token a token con proporcion 65/35 entre `delta_neg_fdg_norm` y `lapd_norm`, winsorizado y recortado a ±3 y suavizado con ventana centrada de 5.
 
-El dataset de entrenamiento, el número exacto de tokens y si se empleó RLHF o DPO no se detallan en la información disponible. Sí se indica que el entrenamiento se ha centrado en artículos académicos chinos, con evaluación adicional sobre textos generales chinos y artículos académicos en inglés de 2026. El artefacto distribuido se ha exportado a ONNX con cuantización dinámica INT8 (294 MiB, SHA-256 `0d5de85d...`).
+El entrenamiento uso la receta Wave-2 sobre el corpus academico chino completo de 592 documentos (articulos CNKI limpios mas texto generado por varios modelos, texto humanizado, reescrito por skill y traducido de ida y vuelta). La receta combina ventanas deslizantes 2048/512, un 20% de recortes cortos puros (256/512/1024), un 30% de chunks empalmados `[H|AI]` con etiqueta `y_doc = ai_frac`, ponderacion suave `sw=moderate` y una perdida `L_consist` por segmentos con compuerta, durante 4 epocas. La puntuacion recomendada para pasajes completos es `sigmoid(mean(token_logits))` sobre tokens de contenido, mas robusta fuera de dominio que el `doc_logit` de BCE puro.
 
 ## Capacidades
-- Clasificación a nivel de documento: calcula una probabilidad de IA mediante `sigmoid(doc_logit)`.
-- Detección a nivel de token: devuelve `token_logits` alineados con la secuencia de entrada, útil para señalar fragmentos concretos.
-- Procesado de textos largos mediante ventana deslizante de 2048 tokens con stride 512.
-- Soporte de máscara de contenido (`content_mask`) para tratar prefijos y relleno de forma independiente.
-- Idiomas chino e inglés.
-- Ejecución local en navegador vía WebGPU/WASM con `@huggingface/transformers` (Transformers.js).
-- Ejecución en CPU/GPU mediante `onnxruntime` (Python).
-- No es un modelo generativo: es un clasificador/etiquetador; no hace tool calling, ni agentes, ni razonamiento multi-paso, ni visión.
+- Deteccion binaria de texto generado por IA en articulos academicos en chino (y en menor medida en ingles).
+- Localizacion por token: `token_logits` permite identificar fragmentos concretos de origen IA dentro de un documento mixto.
+- Puntuacion agregada de documento mediante `sigmoid` de la media de logits de token (`doc_score_mode: "token_mean_logit"`).
+- Procesamiento de documentos largos mediante ventanas deslizantes (`max_length=2048`, `stride=512`).
+- Inferencia en navegador con ONNX + WebGPU/transformers.js y en servidor con `onnxruntime` (CPU/AVX2, ARM64).
+- Manejo de texto mixto humano/IA con chunks empalmados (`[H|AI]`) y mascara `content_mask` para excluir tokens especiales, prefijos y padding.
+- No es un modelo generativo: no produce texto, no soporta tool calling, agentes ni vision.
 
 ## Casos de uso
-- Revisión editorial de artículos académicos: el modelo puntúa tanto el documento completo como los tokens individuales, lo que permite a un comité editorial marcar textos sospechosos y localizar secciones específicas, dentro de su dominio principal (artículos académicos en chino e inglés).
-- Detección in-browser de contenido generado por IA: gracias a su artefacto ONNX INT8 y soporte WebGPU/WASM, un editor web o plataforma educativa puede ejecutar la detección íntegramente en el cliente, sin enviar textos a servidores externos.
-- Moderación en plataformas de contenido: clasificación rápida a documentos completos para priorizar manualmente los que superen un umbral de probabilidad de IA, con la ventaja del bajo tamaño del artefacto (294 MiB).
-- Integración en pipelines de verificación documental: en `onnxruntime` (CPU/GPU) dentro de procesos automáticos que procesen lotes de manuscritos, aplicando la ventana deslizante de 2048 tokens con stride 512 para textos largos.
-- Auditoría forense textual a nivel de token: investigadores pueden inspeccionar los `token_logits` para identificar en qué segmentos se concentra la evidencia estadística de generación.
-- Análisis de textos en inglés de producción académica: el modelo reporta AUROC 0,9828 en su evaluación de artículos académicos en inglés de 2026, lo que lo hace útil en ese subconjunto, con la cautela de su menor tamaño de muestra de evaluación (58 ejemplos).
-- Filtrado previo en repositorios o plataformas educativas chinas: el modelo reporta detección `15/15` de textos IA y `0/100` falsos positivos a umbrales `p50`/`p65`/`p85` en su conjunto de artículos académicos chinos no vistos (115 ejemplos), lo que lo hace adecuado como filtro inicial en ese dominio.
+- Revision editorial de revistas academicas en chino: integrar el modelo en el flujo de pre-review para calcular una probabilidad preliminar de texto IA por articulo y por seccion, usando ventanas 2048/512 sobre PDFs convertidos a texto.
+- Triage de trabajos de fin de grado o TFM: procesar lotes de memorias y ordenar por probabilidad de AIGC para revision humana prioritaria, aprovechando el artefacto INT8 de 135 MiB que cabe en un contenedor modesto.
+- Modulo de extension de navegador o web editor: ejecutar `onnx/model.int8.onnx` in situ con WebGPU/transformers.js para indicar al usuario fragmentos con alta probabilidad de generacion IA sin subir el texto a un servidor.
+- Analisis de integridad en revistas y preprints: combinar `token_logits` con un umbral de FPR (por ejemplo 5%) para senalar parrafos concretos en los que revisar citas y afirmaciones factuales.
+- Deteccion de reescritura tipo "humanizador": gracias a que el entrenamiento incluye variantes humanizadas y de traduccion de ida y vuelta, se usa para cribar textos reescritos para evadir otros detectores.
+- Investigacion en deteccion AIGC: usar el modelo como baseline reproducible en conjuntos academicos chinos (comparando `token_mean_logit` frente a `doc_logit`) y para estudiar transferencia cross-lingual a ingles.
+- Moderacion de plataformas de texto largo en chino: como segunda senal estadistica junto a revisores humanos en entornos donde no hay GPU dedicada, dado que el modelo corre en CPU x86/ARM.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluacion | Artefacto | Muestra | AUROC | Metricas clave |
-|---|---|---|---|---|
-| Articulos academicos chinos no vistos | `model.int8.onnx` | 115 (100 humanos, 15 IA) | 1,0000 | 0/100 FPs y 15/15 TPs en p50/p65/p85; AUROC 1,0000 en longitudes 256/512/1024/2048 |
-| Chino general corto, sin solapamiento | Checkpoint FP32/BF16 | 360 (180 humanos, 180 IA) | 0,8779 | TPR@5%FPR 69,4%; TPR@1%FPR 60,0%; FPR@0,5 1,1%; `ai_full` AUROC 0,985; `ai_polished` AUROC 0,665 |
-| Articulos academicos en ingles 2026, sin solapamiento | Checkpoint FP32/BF16 | 58 (29 humanos, 29 IA) | 0,9828 | TPR@5%FPR 100,0%; TPR@1%FPR 82,8% |
-| Prueba de estres de parafraseo (estandar + agresivo) | Checkpoint FP32/BF16 | 8 pares | no disponible | Tasa de escape 0% en p50/p80 (mediana Δlogit +0,33) |
+Evaluacion con `token_mean_logit`, `max_length=2048`, `stride=512`, `prompt_mode="off"`:
 
-Nota: las evaluaciones se hicieron con `max_length=2048`, `stride=512`, `prompt_mode="off"` y sin solapamiento. Solo el primer conjunto se evaluó directamente con el artefacto INT8; el resto usó el checkpoint FP32/BF16.
+| Evaluacion | n | AUROC | TPR@5% FPR | TPR@1% FPR | Mejor F1 |
+|---|---:|---:|---:|---:|---:|
+| DetectRL-X ZH Academic (test, completo) | 1,999 | 0.9841 | 94.1% | 88.4% | 0.9468 |
+| DetectRL-X EN Academic (test, zero-shot cross-lingual) | 2,000 | 0.9647 | 82.9% | 31.6% | 0.9184 |
+
+Paridad INT8 vs BF16 (Mac ARM64, `onnxruntime`, 40 validaciones puras + 16 chunks empalmados):
+- Pure: `doc_r = 0.99990`, `tok_r = 0.99748`, `tok_mean_r = 0.99939`.
+- Spliced: `doc_r = 0.96772`, `tok_r = 0.98472`.
+
+Nota del autor: el hermano en distribucion (`split3to1`, `mmBERT-small`) alcanzo AUROC 1.0000 y 100% TPR@5% y TPR@1% en los 7 buckets de ataque retenidos de `val146`, con `mix_tok_auc = 0.9381`, `bGap = 0.755` y `mix_doc_mean = 0.500 (mae=0.025)`. No se reportan benchmarks de MMLU, HumanEval ni GSM8K porque el modelo no es generativo.
 
 ## Requisitos de hardware
-- VRAM: con un artefacto ONNX INT8 de 294 MiB, el modelo cabe holgadamente en memoria; en GPU el consumo real es del orden de cientos de MB más el tráfico de activaciones de la ventana de 2048 tokens (cifra exacta no publicada).
-- GPU recomendadas: cualquier GPU con soporte WebGPU para navegador; para `onnxruntime` en servidor sería suficiente una GPU de consumo (RTX 3070/4070 o superior son sobradamente válidas por tamaño, aunque no se han publicado mediciones).
-- Cabe en GPU de gama de entrada y en CPU: el tamaño del artefacto lo permite en portátiles; también funciona vía WASM sin GPU.
-- Opciones de despliegue: `onnxruntime` (CPU/GPU, `CPUExecutionProvider` en el ejemplo oficial); `@huggingface/transformers` (Transformers.js) con dispositivo `webgpu` o `wasm`.
+- Inferencia CPU: el artefacto INT8 (135.1 MiB) ejecuta en `CPUExecutionProvider` de `onnxruntime`; el BF16 (268.9 MiB) se recomienda cuando se requiere fidelidad por token exacta en servidores x86.
+- GPU: no requiere GPU dedicada. WebGPU permite ejecutar el modelo en navegador en equipos con GPU integrada o graficas consumer (no se especifican modelos concretos en la informacion disponible).
+- Cabe en cualquier GPU consumer (e incluso sin GPU) por el tamano de 135-269 MiB mas overhead de activaciones a contexto 2048; no se proporciona VRAM estimada explicita.
+- Opciones de despliegue: `onnxruntime` (Python/C++), ONNX Runtime Web con WebGPU y `transformers.js`.
 - Latencia y throughput: no disponibles.
+- `attention_mask` y `content_mask` a `[batch, seq_len]` de `int64`/`float32`; el modelo acepta procesamiento por lotes.
 
 ## Comparativa con modelos similares
-No se dispone de información sobre modelos comparables publicados en la información proporcionada. Como referencia interna del propio autor, el checkpoint FP32/BF16 frente a la versión INT8 muestra para el primero un AUROC de 0,8779 en chino general corto y no se reporta el del INT8 en ese conjunto. En chino académico el INT8 consigue AUROC 1,0000 en 115 muestras, aunque esa evaluación no se replicó con el checkpoint original en los datos disponibles.
+
+| Modelo | Backbone | Tamano artefacto | Contexto | AUROC ZH | AUROC EN | Licencia |
+|---|---|---|---|---|---|---|
+| `Ellliottt/aigc-detect-paper-small-onnx` (este) | mmBERT-small (22 capas, 384) | 135.1 MiB INT8 / 268.9 MiB BF16 | 8192 (evaluado 2048/512) | 0.9841 | 0.9647 (zero-shot) | Apache 2.0 |
+| `Ellliottt/aigc-detect-paper-base-onnx` | mmBERT-base (Wave-2, `split3to1`) | no disponible | no disponible | no disponible | no disponible | Apache 2.0 |
+| Prototipo `mmBERT-base` "clean-only" (sustituido en este repo) | mmBERT-base | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han documentado en la informacion disponible otros detectores AIGC comparables con metricas publicadas.
 
 ## Limitaciones y advertencias
-- La cuantización dinámica INT8 degrada la fidelidad de los logits por token frente al checkpoint de PyTorch: `tok_r = 0,7678`, `max|Δtok| = 3,8926`, `|Δdoc| = 1,0093` en una comprobación de paridad con `seq_len=380`. La documentación indica que se planea publicar un artefacto FP16 para restablecer la fidelidad.
-- Dominio limitado: principalmente artículos académicos chinos; en textos generales cortos en chino y en borradores humanos pulidos por IA el recall baja notablemente (`ai_polished` AUROC 0,665).
-- Las probabilidades de detección son estimaciones estadísticas; la model card advierte sobre el uso responsable (texto truncado en la información disponible).
-- La muestra de evaluación en inglés es muy pequeña (58 ejemplos) y la de parafraseo, de 8 pares, por lo que la generalización fuera de esos conjuntos no está demostrada.
-- Riesgo de sesgo por idioma y estilo: el vocabulario y el entrenamiento están orientados al chino académico; su comportamiento en otros géneros o registros es incierto.
-- Licencia Apache 2.0: permite uso comercial y redistribución; debe conservarse el aviso de licencia correspondiente.
-- Repo reciente con 0 descargas: conviene validar el artefacto en el propio entorno antes de desplegarlo en producción.
+- Entrenado estrictamente sobre articulos academicos en chino; el rendimiento en ingles es zero-shot y cae fuerte a FPR bajo (TPR@1% = 31.6% frente al 88.4% en chino).
+- Los datos de entrenamiento incluyen texto humanizado, reescrito y traducido, por lo que puede haber falsos positivos sobre textos academicos humanos con estilos escritos por IA o traducciones.
+- En CPUs x86_64 con AVX2, la cuantizacion INT8 dinamica (`reduce_range=False`) puede mostrar menor correlacion por token que en ARM64; para fidelidad exacta preferir `onnx/model.bf16.onnx`.
+- Las probabilidades son estimaciones estadisticas; el autor advierte explicitamente que no deben usarse como evidencia unica en decisiones academicas o disciplinarias de alto impacto.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso como detector en contextos de sanccion es del integrador.
+- No es un modelo generativo: no ofrece razonamiento, codigo ni tool calling; su utilidad se limita a clasificacion y localizacion de texto IA.
+- No se publican curvas de calibracion por dominio ni matriz de confusion completa en el repo; el umbral debe ajustarse a cada corpus.
+- El tamano del repo (0.8 GB) incluye ficheros auxiliares no detallados en la info disponible (tokenizer, configuracoines), lo que puede inflar el coste de descarga frente al artefacto util de 135 MiB.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Ellliottt/aigc-detect-paper-small-onnx
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Librería de ejecución en navegador: https://www.npmjs.com/package/@huggingface/transformers
-- ONNX Runtime: https://onnxruntime.ai/
+- Repositorio Hugging Face: https://huggingface.co/Ellliottt/aigc-detect-paper-small-onnx
+- Backbone `jhu-clsp/mmBERT-small`: https://huggingface.co/jhu-clsp/mmBERT-small
+- Hermano Wave-2 base: https://huggingface.co/Ellliottt/aigc-detect-paper-base-onnx
+- Resultado de busqueda web recuperado: https://www.tenforums.com/software-apps/39717-windows-powershell-detect-docking-stations-attached-monitors.html (no relacionado con el modelo; se incluye solo por transparencia)

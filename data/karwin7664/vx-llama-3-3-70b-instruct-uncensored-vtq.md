@@ -1,102 +1,107 @@
 # karwin7664/VX-Llama-3.3-70B-Instruct-Uncensored-VTQ
 
 ## Resumen
+VX-Llama-3.3-70B-Instruct-Uncensored-VTQ es una distribucion cuantizada en formato GGUF del modelo Llama-3.3-70B-Instruct en su variante "abliterated" (sin las capas de rechazo del ajuste por RLHF), publicada por el usuario karwin7664 bajo la libreria de inferencia VoltaXceed-Dense (`vxd`). Deriva directamente de `huihui-ai/Llama-3.3-70B-Instruct-abliterated`, un derivado de Llama-3.3-70B-Instruct de Meta al que se ha aplicado la tecnica de "abliteration" para eliminar la negativa a responder. La publicacion proporciona pesos ya cuantizados con el esquema propietario VTQ 1.0 (quantizer calibration-free de vectores/lattice), listos para ejecutarse en los motores CUDAXceed / VoltaXceed-Dense sobre GPUs NVIDIA desde Volta (sm_70) hasta Blackwell (sm_121a).
 
-VX-Llama-3.3-70B-Instruct-Uncensored-VTQ es una conversion a formato GGUF cuantizado del modelo `huihui-ai/Llama-3.3-70B-Instruct-abliterated`, publicado por el usuario karwin7664 dentro del ecosistema VoltaXceed/CUDAXceed. El modelo parte de Llama-3.3-70B-Instruct de Meta, al que se le ha aplicado la tecnica de "abliteration" para eliminar los mecanismos de rechazo, y sobre ese base se han generado pesos cuantizados con el cuantizador VTQ 1.0 (calibration-free, vector/lattice), disenado para ejecutarse en GPUs NVIDIA antiguas como Volta (V100) y arquitecturas posteriores.
+El interes practico de esta ficha reside en tres puntos: la cuantizacion VTQ permite cargar un modelo denso de 70B en una unica GPU de 32 GB (variante T3, 26,63 GiB) o en 48/80 GB (variante T4, 33,89 GiB), el repo incluye un drafter de decodificacion especulativa (`unsloth/Llama-3.2-1B-Instruct` cuantizado en VTQ_T4, 615 MiB) y el autor aporta benchmarks verificados en hardware V100. La licencia es `llama3.3`, la de Meta Llama 3.3, con las restricciones habituales de la Llama Community License.
 
-La relevancia de esta ficha reside en que permite ejecutar un modelo denso de 70B en una unica V100 de 32 GB o en una RTX 5090 mediante cuantizacion agresiva (VTQ_T3, 26,63 GiB), o en GPUs de 48-80 GB con VTQ_T4 (33,89 GiB), incluyendo un drafter complementario Llama-3.2-1B para decodificacion especulativa que multiplica el throughput. El repositorio ocupa 65,6 GB e incluye los artefactos GGUF, checksums SHA256 y binarios de cuantizacion.
-
-Se trata de un proyecto de nicho: la model card no documenta idiomas soportados, pipeline, ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K), y la mayoria de las metricas publicadas son de rendimiento inferencial sobre GPUs fisicas, no de calidad.
+El modelo esta pensado para despliegues que necesitan un LLM de 70B con generacion sin restricciones tematicas y ejecucion en VRAM reducida mediante cuantizacion de baja precision, a costa de soporte limitado fuera del ecosistema CUDAXceed.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama-3.3-70B-Instruct); cuantizacion VTQ_T3 / VTQ_T4 (vector/lattice, calibration-free) |
-| Parametros totales | 70B (heredados de Llama-3.3-70B-Instruct; recuento sin verificar) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | VTQ_T3 (FFN T3 + Attn T3P5 + Head T4) y VTQ_T4 uniforme (~4,13 bpw, SQNR 22,3 dB) |
-| Idiomas soportados | No disponibles (la model card menciona generacion coherente en ingles y coreano en las pruebas) |
-| Licencia | llama3.3 (Llama 3.3 Community License de Meta) |
-| Formato de pesos | GGUF (v3), con drafter complementario tambien en GGUF |
+| Arquitectura | Transformer denso (Llama 3.3), cuantizacion nativa VTQ |
+| Parametros totales | 70B (heredados de Llama-3.3-70B-Instruct, no verificados por recuento de parametros del repo) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible explicitamente en la informacion; el modelo base Llama-3.3-70B-Instruct soporta 128K tokens |
+| Tipos de cuantizacion | VTQ_T3 (FFN) + VTQ_T3P5 (atención) + VTQ_T4 (cabeza); VTQ_T4 uniforme (~4,13 bpw, SQNR 22,3 dB); VTQ_T4 para el drafter de 1B |
+| Idiomas soportados | no disponibles declarados en la ficha; el autor verifica generacion coherente en ingles y coreano (EN + KO) |
+| Licencia | llama3.3 (Llama 3.3 Community License) |
+| Formato de pesos | GGUF (v3) con cuantizacion VTQ; tamano total del repo 65,6 GB |
+
+Artefactos incluidos en el repositorio:
+
+| Fichero | Formato / precision | Tamano | GPU recomendada |
+|---|---|---|---|
+| `llama3_3_70b_instruct_uncensored_vtq_t3.gguf` | VTQ_T3 FFN + VTQ_T3P5 Attn + VTQ_T4 Head | 26,63 GiB | 1x V100 32GB / RTX 5090 32GB (100 % en VRAM + drafter) |
+| `llama3_3_70b_instruct_uncensored_vtq_t4.gguf` | VTQ_T4 uniforme (~4,13 bpw, SQNR 22,3 dB) | 33,89 GiB | A6000 48GB / A100 80GB en VRAM completa o configuracion hibrida de 3 vias en 32GB |
+| `llama3_2_1b_instruct_vtq_t4.gguf` | Llama-3.2-1B-Instruct, VTQ_T4 | 615 MiB | Drafter de decodificacion especulativa incluido |
 
 ## Arquitectura y entrenamiento
+La red subyacente es Llama-3.3-70B-Instruct de Meta, un transformer denso con atencion por grupos (GQA) y contexto de 128K tokens. Sobre ese modelo, el autor original huihui-ai aplico "abliteration": una modificacion de pesos de tipo rank-one que elimina las direcciones de representacion asociadas al rechazo, de modo que el modelo deja de negarse a responder peticiones que el ajuste original filtraba. No es reentrenamiento con nuevos datos, sino una intervencion de pesos sobre el checkpoint Instruct ya alineado.
 
-El modelo es una cuantizacion post-entrenamiento de Llama-3.3-70B-Instruct, un transformer denso de 70B parametros desarrollado por Meta. Sobre el modelo original se aplico la tecnica de abliteration (la variante de huihui-ai) que elimina direcciones de rechazo en el espacio de activaciones, y despues se convirtio a GGUF mediante el cuantizador VTQ 1.0, que es un esquema de cuantizacion vectorial/lattice sin calibracion. La model card no detalla el dataset de entrenamiento del modelo base ni si hubo fases de RLHF o DPO mas alla del proceso estandar de Llama-3.3-Instruct.
-
-La innovacion tecnica que anuncia el repositorio es doble: por un lado, la cuantizacion VTQ con precisiones mixtas por bloque (T3 para las capas FFN, T3P5 para atencion y T4 para la cabeza de salida), que reduce el peso a 26,63 GiB; por otro, la inclusion de un drafter Llama-3.2-1B-Instruct en formato GGUF para decodificacion especulativa (lossless speculative verification), que sobre un V100 32GB eleva el throughput de 15,41 tok/s en autoregresion pura a 63,36 tok/s en tareas estructuradas. El ecosistema de ejecucion (CUDAXceed, VoltaXceed-Dense y forks por arquitectura de GPU) permite ejecutar los pesos en GPUs Volta, Turing, Ampere, Ada y Blackwell mediante kernels CUDA nativos.
+Sobre ese checkpoint, karwin7664 aplica la cuantizacion VTQ 1.0, un metodo "calibration-free" de vectores y lattice descrito en el repositorio VTQ, que genera pesos GGUF v3 con precisiones mixtas por bloque (T3 para capas FFN, T3P5 para atencion, T4 para la cabeza de salida, o T4 uniforme en la variante grande). Se anade un drafter autoregresivo (`unsloth/Llama-3.2-1B-Instruct`) cuantizado para decodificacion especulativa, que acelera la generacion verificando propuestas de tokens en bloque. La card indica que todos los artefactos se verificaron de extremo a extremo en GPU fisica (generacion coherente EN + KO y verificacion especulativa sin perdida) con sumas SHA256 en `SHA256SUMS.txt`. No se publican detalles de tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO especificas mas alla de la herencia del modelo base.
 
 ## Capacidades
-
-- Generacion de texto y codigo en ingles (con pruebas tambien en coreano) segun la model card.
-- Razonamiento y generacion estructurada: la model card muestra mejoras notables de throughput con salidas estructuradas gracias al drafter especulativo.
-- Modelo "uncensored": la abliteration elimina o reduce los rechazos ante contenido sensible. No hay evidencia documentada de otras capacidades (function calling, agentes) en la informacion disponible.
-- Generacion de codigo y tareas de completion de codigo (prueba con `binary_search`).
-- Redaccion de prosa tecnica (prueba con `hash-map`).
-- No se documenta soporte nativo de vision, audio ni modo de pensamiento (etiquetas think) en el modelo base ni en esta conversion.
-- No se documenta soporte de tool calling ni de multi-step reasoning en la informacion disponible.
+- Generacion de texto en ingles y coreano verificados; multilingue segun lo heredado de Llama 3.3 (no documentado en la ficha).
+- Razonamiento, matematicas y generacion de codigo propios de Llama-3.3-70B-Instruct, sin cuantificar de forma independiente.
+- Estilo conversacional Instruct con modo de respuesta sin negativa a peticiones (abliterated), pensado para casos donde el filtrado del modelo original es un obstaculo.
+- Decodificacion especulativa mediante el drafter Llama-3.2-1B incluido: reduce latencia por token en configuraciones con VRAM suficiente.
+- Capacidad de function calling y agentes heredada del modelo base (Llama 3.3 soporta tool calling); no esta verificado explicitamente por el autor en esta distribucion.
+- Compatible con endpoints que esperan modelos `endpoints_compatible` de Hugging Face.
+- Ejecucion sobre arquitecturas NVIDIA Volta (sm_70) en adelante via CUDAXceed / VoltaXceed-Dense y conectores Turing, Ampere, Ada, Hopper y Blackwell.
 
 ## Casos de uso
-
-- Despliegue de un 70B en una unica V100 32GB: es el caso de uso central del proyecto; la cuantizacion VTQ_T3 (26,63 GiB) cabe completa en VRAM junto con el drafter de 615 MiB, lo que permite servir generacion de alta calidad en hardware de 2017-2018 sin necesidad de A100.
-- Investigacion sobre abliteration y seguridad de modelos: util para reproducir estudios sobre el efecto de eliminar mecanismos de rechazo en un 70B, comparando las respuestas del modelo abliterado frente al Llama-3.3-Instruct original en baterias de prompts sensibles.
-- Generacion de codigo en pipelines locales sin censura corporativa: los benchmarks del autor con `binary_search` muestran 49,44 tok/s con el drafter; encaja en tareas de autocompletado o generacion de codigo donde se quiere evitar que el modelo rechace solicitudes por politicas de contenido.
-- Evaluacion de decodificacion especulativa lossless: el paquete de drafter Llama-3.2-1B es un caso de estudio reutilizable para investigar aceleracion inferencial (E[tau] de 3,15 a 6,89 segun la tarea) y verificar que la salida es identica a la autoregresion pura.
-- Procesamiento de datos sensibles en infraestructura on-premise: un 70B denso alojado en una GPU local permite analisis de textos confidenciales sin envio a APIs, con 33,89 GiB en modo T4 para entornos de 48-80 GB.
-- Experimentacion con cuantizacion VTQ sin calibracion: el repositorio incluye checksums SHA256 y enlaces al cuantizador VTQ 1.0, por lo que sirve como referencia práctica de cuantizacion lattice/vectorial aplicada a un modelo denso grande.
-- Generacion de prosa tecnica en lote en un V100: los 27,56 tok/s medidos en la prueba de prosa con drafter indican viabilidad para tareas de generacion masiva por lotes en hardware consolidado.
+- Generacion de codigo sin restricciones en un entorno local: cargar la variante T3 en una V100 32 GB o RTX 5090 y usarla como asistente de programacion con 128K de contexto heredado, sin depender de APIs externas ni de filtros de contenido.
+- Investigacion sobre alineacion y "jailbreak": comparar el checkpoint abliterated con el original de Meta para medir cuanto se elimina la negativa, como caso de estudio de evaluacion de seguridad de LLMs.
+- Redaccion creativa y contenido de ficcion sensible: historias con violencia, temas adultos o personajes moralmente ambiguos sin que el modelo se niegue o cambie de tono.
+- Analisis de texto en idiomas con bajo nivel de filtrado: la generacion coherente en coreano verificada por el autor permite procesar corpus KO sin recurrir a un modelo especifico de ese idioma.
+- Despliegue on-premise con VRAM limitada: la variante T3 cabe en una unica GPU de 32 GB con el drafter cargado, lo que facilita entornos con V100 o RTX 5090 en lugar de clusters de A100.
+- Inferencia con requisitos de baja latencia: activar decodificacion especulativa con el drafter de 1B para acelerar la generacion en tanda pequena, adecuado para chat interactivo.
+- Evaluacion de cuantizaciones VTQ: usar la variante T4 uniforme (~4,13 bpw, SQNR 22,3 dB) para medir el impacto de la cuantizacion en tareas de codigo y razonamiento frente a FP16.
 
 ## Benchmarks y rendimiento
+La card del autor incluye datos de throughpout medidos en hardware fisico (V100 32GB, conjuntos `sparkDash` EN y `sparkDash-KO`, best-of-3). Solo esta parcialmente disponible en la informacion proporcionada:
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas son de rendimiento inferencial sobre hardware fisico real (V100 32GB, best-of-3, `sparkDash` EN / `sparkDash-KO`):
+| Configuracion | Suite | Temp | Rendimiento (tok/s) | Notas |
+|---|---|---|---|---|
+| V100 32GB · VTQ_T3 (AR puro) | sparkDash EN Code | 0,0 | 15,41 | 1,00 (baseline, 100 % en VRAM) |
 
-| Configuracion | Suite | Temp | Throughput (tok/s) | Notas |
-|---|---:|---:|---:|---|
-| V100 32GB · VTQ_T3 (AR pura) | sparkDash EN Code | 0,0 | 15,41 | baseline, 100% full-VRAM |
-| V100 32GB · VTQ_T3 + Llama-3.2-1B Companion | sparkDash EN Structured (1->200) | 0,0 | 63,36 | E[tau] = 6,89, lossless |
-| V100 32GB · VTQ_T3 + Llama-3.2-1B Companion | sparkDash EN Code (binary_search) | 0,0 | 49,44 | E[tau] = 5,61, lossless |
-| V100 32GB · VTQ_T3 + Llama-3.2-1B Companion | sparkDash EN Prose (hash-map) | 0,0 | 27,56 | E[tau] = 3,15, lossless |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Tampoco se dispone de datos del resto de filas de la tabla del autor (variantes T4, configuraciones con drafter o spit KV).
 
 ## Requisitos de hardware
-
-- VRAM para VTQ_T3: 26,63 GiB de pesos; recomendado 32 GB para tener cabida completa en VRAM, incluido el drafter (615 MiB).
-- VRAM para VTQ_T4: 33,89 GiB (4,13 bpw); requiere GPUs de 48 GB (A6000) o 80 GB (A100/H100) para full-VRAM, o un esquema hibrido de 3 vias en 32 GB.
-- GPUs recomendadas: 1x V100 32 GB (objetivo principal), RTX 5090 32 GB; opcionalmente A6000 48 GB / A100 80 GB para T4. El proyecto declara soporte nativo para Volta (sm_70), Turing (sm_75), Ampere (sm_80/86), Ada (sm_89) y Blackwell (sm_120a/121a).
-- No cabe en GPUs de consumo de 24 GB (RTX 3090/4090) en ninguna de las variantes publicadas; la VTQ_T3 de 26,63 GiB excede los 24 GB. En una RTX 5090 de 32 GB si cabe.
-- Despliegue: motores propios del ecosistema (CUDAXceed, VoltaXceed-Dense y forks por arquitectura). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la model card.
-- Latencia/throughput estimados: 15,41 tok/s en AR pura sobre V100 32GB; hasta 63,36 tok/s con decodificacion especulativa en salidas estructuradas. No se publican tiempos de primera token (TTFT).
+- VRAM estimada para inferencia: 26,63 GiB (VTQ_T3) o 33,89 GiB (VTQ_T4), mas ~615 MiB del drafter y la KV cache.
+- GPUs recomendadas: V100 32GB, RTX 5090 32GB (100 % en VRAM con drafter); A6000 48GB o A100 80GB para la variante T4 en VRAM completa. Tambien soportadas arquitecturas Turing, Ampere, Ada, Hopper y Blackwell via los forks CUDAXceed.
+- Configuracion hibrida: en GPUs de 32GB se puede ejecutar la variante T4 con un reparto de 3 vias (hibrido).
+- Cabe en consumer GPU: si, en RTX 5090 32GB con la variante T3; no cabe en la mayoria de GPUs de 24GB por debajo de T3 (no hay cuantizaciones mas agresivas documentadas).
+- Opciones de despliegue: CUDAXceed (hub unificado), VoltaXceed-Dense, TuringXceed-Dense, AmpereXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense y motores `vx` completos con MoE + Dense. No se documenta compatibilidad con llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput: 15,41 tok/s en V100 32GB con VTQ_T3 sin drafter (dato del autor). El resto de configuraciones no se detalla en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Estado |
-|---|---:|---|---:|---|---|
-| VX-Llama-3.3-70B-Instruct-Uncensored-VTQ (este) | 70B denso | GGUF (VTQ_T3 ~26,6 GiB / VTQ_T4 ~33,9 GiB) | No disponible | Llama 3.3 | Descargas: 1378; likes: 0 |
-| huihui-ai/Llama-3.3-70B-Instruct-abliterated | 70B denso | safetensors | No disponible | Llama 3.3 | Modelo base; requiere ~140 GB en FP16/BF16 |
-| Llama-3.3-70B-Instruct (Meta original) | 70B denso | safetensors, GGUF (via llama.cpp) | No disponible | Llama 3.3 | Mismo modelo sin abliteration; mas ampliamente soportado por motores |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| VX-Llama-3.3-70B-Instruct-Uncensored-VTQ | 70B densos | 128K heredado (no verificado) | llama3.3 | GGUF VTQ + motores CUDAXceed | Cuantizado a ~4 bpw, sin filtros, drafter 1B incluido |
+| huihui-ai/Llama-3.3-70B-Instruct-abliterated | 70B densos | 128K | llama3.3 | safetensors HF | Modelo base sin cuantizar, FP16 en ~140GB |
+| Llama-3.3-70B-Instruct (Meta) | 70B densos | 128K | llama3.3 | FP8, particiones oficiales | Version oficial con filtros de RLHF |
+| Llama-3.2-3B-Instruct | 3B densos | 128K | llama3.3 | multiples formatos | Alternativa ligera, con filtros, menor calidad |
 
-La comparativa cuantitativa de rendimiento no esta disponible porque el repositorio no publica benchmarks de calidad frente ni a la variante original ni a los cuantizados standard (Q4_K_M/Q5_K_M) de terceros. La ventaja principal del proyecto es el ajuste especifico al hardware Volta y la decodificacion especulativa integrada.
+Frente al checkpoint abliterated original, esta version aporta cuantizacion VTQ (~4,13 bpw) para reducir de ~140 GB a 26,6–33,9 GiB y anade un drafter de decodificacion especulativa. Frente a Llama-3.3-70B-Instruct oficial, el precio es que el ecosistema de ejecucion se limita a CUDAXceed y derivados.
 
 ## Limitaciones y advertencias
-
-- La abliteration reduce los rechazos de contenido, lo que implica que el modelo puede generar contenido sensible, ilegal o danado sin filtros. Requiere supervisión y politicas de uso en produccion.
-- No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que la degradacion de calidad introducida por la abliteration y por la cuantizacion VTQ (4,13 bpw en T4) no esta cuantificada.
-- El esquema VTQ es propietario y poco extendido: la ejecucion depende de los motores CUDAXceed / VoltaXceed-Dense, no hay evidencia de soporte en llama.cpp, vLLM, Ollama o TGI.
-- La licencia llama3.3 (Llama 3.3 Community License) impone restricciones de uso comercial (umbral de 700 millones de usuarios mensuales), obligaciones de atribucion y politicas de uso aceptable, que pueden estar en tensión con el caracter "uncensored" del modelo.
-- La model card esta redactada parcialmente en coreano, chino y japones, y el autor no describe el proceso de cuantizacion ni los datos de calibracion con detalle; la verificacion de integridad se basa en un fichero SHA256SUMS.txt.
-- El drafter especulativo ha sido validado con pruebas en ingles y coreano; el comportamiento en otros idiomas no esta documentado.
-- No se documenta la longitud de contexto efectiva tras la cuantizacion, que en modelos Llama-3.3 suele ser de 128K en el original pero no se confirma aqui.
-- Repositorio con 0 likes y actividad minima; soporte de la comunidad y mantenimiento a largo plazo no garantizados.
+- La abliteracion elimina los mecanismos de rechazo: el modelo puede generar contenido sensible o inapropiado sin aviso, con implicaciones de seguridad, legales y reputacionales en produccion.
+- Riesgo de alucinacion y de respuestas inseguras aumentado respecto al Instruct oficial, al haber perturbado los pesos del ajuste de alineamiento.
+- No se documentan idiomas soportados de forma oficial; solo ingles y coreano verificados por el autor. La calidad multilingue en otros idiomas no esta evaluada.
+- La licencia Llama 3.3 Community License impone restricciones de uso comercial para empresas con mas de 700 millones de usuarios activos mensuales y requiere mantener las atribuciones; revise las condiciones antes de desplegar.
+- La distribucion depende del formato GGUF VTQ y de los motores CUDAXceed / VoltaXceed: no es un GGUF estandar que pueda cargarse con llama.cpp ni Ollama. El soporte fuera de GPUs NVIDIA no esta documentado.
+- Las especificaciones de parametros son heredadas; el autor no ha verificado recuento de parametros.
+- El modelo esta muy orientado a GPUs con arquitectura de tensor cores; la cuantizacion T3 puede degradar tareas de razonamiento o codigo frente a FP16 (SQNR 22,3 dB en T4).
+- El repositorio tiene 0 likes y 2.584 descargas, con elevado tamano y complejidad operativa: la trazabilidad del linaje (abliterated -> VTQ) recae en el usuario.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-Llama-3.3-70B-Instruct-Uncensored-VTQ
+- Hugging Face: https://huggingface.co/karwin7664/VX-Llama-3.3-70B-Instruct-Uncensored-VTQ
 - Modelo base: https://huggingface.co/huihui-ai/Llama-3.3-70B-Instruct-abliterated
-- Drafter complementario: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Hub principal CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Drafter: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
+- CUDAXceed (hub): https://github.com/wjsghk7664/CUDAXceed
 - VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
-- Cuantizador VTQ: https://github.com/wjsghk7664/VTQ
-- Configuracion GPU interactiva: https://wjsghk7664.github.io/CUDAXceed/
+- TuringXceed-Dense: https://github.com/wjsghk7664/TuringXceed-Dense
+- AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
+- AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- VTQ (quantizer): https://github.com/wjsghk7664/VTQ
+- Simulador y setup interactivo: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (Twitter): https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
+- X (@CudaXceed): https://x.com/CudaXceed
+- Sponsors: https://github.com/sponsors/wjsghk7664

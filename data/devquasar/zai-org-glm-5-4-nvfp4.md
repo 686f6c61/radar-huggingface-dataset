@@ -2,121 +2,120 @@
 
 ## Resumen
 
-DevQuasar/zai-org.GLM-5.4-NVFP4 es una cuantizacion en formato NVFP4 (ModelOpt) del modelo GLM-5.4 de zai-org, publicada por el usuario DevQuasar el 25 de diciembre de 2026. El checkpoint empaqueta los pesos cuantizados en 60 shards que suman 428,4 GB, con un formato W4A16_NVFP4 (pesos a 4 bits, activaciones en BF16, cuantizacion por grupos de 16 con redondeo RTN sin calibracion) orientado a inferencia en GPU Blackwell (SM12x) con vLLM. La arquitectura interna del repositorio es `glm_loop` y mantiene en BF16 las capas mas sensibles (embeddings, lm_head, router, normas, indexador DSA, puertas de loop y torre de vision), mientras que los expertos enrutados (capas 3-78) y las lineales densas (proyecciones de atencion MLA, expertos compartidos y MLPs de las capas 0-2) se cuantizan.
+GLM-5.4-NVFP4 es un checkpoint cuantizado del modelo GLM-5.4 de zai-org (Zhipu AI) en formato NVFP4 (ModelOpt), publicado por DevQuasar el 25 de diciembre de 2026. El modelo original es multimodal de tipo image-text-to-text, con arquitectura `glm_loop`, atencion MLA, una capa MTP (multi-token prediction) para decodificacion especulativa y tower de vision de 24 capas. La cuantizacion reduce pesos a 4 bits con activaciones BF16 (`W4A16_NVFP4`, group-16 RTN sin calibracion) y entrega 60 shards por un total de 428,4 GB.
 
-El modelo base GLM-5.4 es un modelo de lenguaje con atencion MLA y mecanismo DSA (DeepSeek-style sparse attention), capas recurrentes "loop" y una capa MTP (multi-token prediction) usada para decodificacion especulativa. El checkpoint no funciona con vLLM main: requiere el PR abierto #77220 (rama `glm54`) y, en DGX Spark, un mod especifico (`glm54-sm12x`) que corrige la cuantizacion por capa de las capas con loop y la capa MTP.
+El checkpoint esta disenado para desplegarse en vLLM sobre GPUs Blackwell (SM12x), concretamente sobre un cluster de cuatro DGX Spark (GB10, 128 GB cada uno) conectados en anillo RDMA 200G sin switch. La model card documenta una ventana de contexto de 262.144 tokens, hasta 32 peticiones en paralelo, y un throughput de 12,8 tokens/s totales (un usuario) hasta 62,2 tokens/s (32 usuarios). La cuantizacion mantiene en BF16 embeddings, lm_head, router, normas, el indexer DSA, las loop gates y el encoder de vision.
 
-La relevancia practica es que el repositorio demuestra un despliegue funcional de GLM-5.4 en 4x DGX Spark (GB10, 128 GB por nodo) con tensor parallelism 4 sobre un anillo RDMA de 200G sin switch, alcanzando 262.144 tokens de contexto, hasta 32 peticiones en paralelo y velocidades de decodificacion de ~21,5 tok/s con un solo usuario (12,3 tok/s sin MTP). Es una prueba de concepto de ingenieria mas que una evaluacion de calidad: no se ha ejecutado ningun benchmark de calidad del modelo base.
+Es relevante ahora porque demuestra que un modelo de esta escala puede servirse en hardware de escritorio/cluster compacto (cuatro DGX Spark) gracias a la cuantizacion NVFP4 combinada con MLA y decodificacion especulativa (MTP), aunque requiere soporte no oficial de vLLM (PR #77220) y una imagen Docker concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | glm_loop (transformer con capas loop, atencion MLA, DSA sparse attention y capa MTP para decodificacion especulativa) |
+| Arquitectura | `glm_loop`, transformer con atencion MLA, capas MTP (multi-token prediction), encoder de vision de 24 capas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (solo se documentan expertos enrutados en capas 3-78, lo que sugiere MoE, pero no se especifica conteo) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | NVFP4 (ModelOpt W4A16_NVFP4, group-16, RTN, sin calibracion, activaciones BF16); capas criticas en BF16; KV cache 4-bit (`nvfp4_ds_mla`) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | NVFP4 (ModelOpt `W4A16_NVFP4`, group-16 RTN, solo pesos, activaciones BF16); KV cache 4-bit (`nvfp4_ds_mla`) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (60 shards, 428,4 GB) con `config.json` y `hf_quant_config.json` conteniendo el mapa de precision mixta de ModelOpt |
+| Formato de pesos | safetensors (60 shards, 428,4 GB) con `config.json` y `hf_quant_config.json` (mapa de precision mixta ModelOpt) |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.4 utiliza atencion MLA y DSA (un mecanismo de atencion dispersa con indexador) junto con capas recurrentes "loop" que reutilizan bloques del modelo, y una capa MTP (capa 78) empleada para decodificacion especulativa. El checkpoint cuantiza con ModelOpt en formato NVFP4 W4A16: los expertos enrutados (capas 3-78) y las proyecciones densas (MLA, expertos compartidos y MLP de las capas 0-2) se almacenan a 4 bits con grupos de 16 pesos y redondeo RTN sin calibracion, mientras que embeddings, lm_head, router, normas, indexador DSA, puertas de loop y torre de vision se conservan en BF16. La capa MTP esta cuantizada del mismo modo y se incluye en los ficheros principales de pesos.
+El checkpoint deriva de `zai-org/GLM-5.4` (version BF16). La arquitectura `glm_loop` emplea atencion MLA (multi-head latent attention), una combinacion de expertos enrutados (capas 3-78) con expertos compartidos y MLP denso en las capas 0-2, un indexer DSA (atención dispersa) y un modulo MTP para decodificacion especulativa. El tower de vision tiene 24 capas y se mantiene en BF16.
 
-No hay informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documenta el numero de parametros del modelo base, su configuracion de expertos ni la dimension exacta de la torre de vision. Se sabe que el checkpoint mantiene una torre de vision en BF16, aunque la receta de despliegue descrita es solo de texto.
+La cuantizacion se aplica con ModelOpt en esquema mixto: expertos enrutados y lineales densos (proyecciones MLA, expertos compartidos, MLP de capas 0-2) pasan a NVFP4 group-16 RTN; embeddings, lm_head, router, normas, indexer DSA, loop gates, tower de vision y capa MTP permanecen en BF16. No hay informacion sobre el corpus de entrenamiento, volumen de tokens, composicion del dataset, ni si se aplico RLHF o DPO. No hay informacion sobre innovaciones adicionales mas alla del soporte MTP y la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional y completado (pipeline `text-generation`, tags `conversational`).
-- Razonamiento de multiples pasos soportado estructuralmente por la arquitectura de capas loop y la decodificacion especulativa MTP.
-- Generacion de codigo: medido en el despliegue de referencia con ~20,7 tok/s en texto de codigo, superior a prosa (~17,8 tok/s).
-- Matematicas: ~22,4 tok/s en tareas de matematicas; el autor indica que se respondieron correctamente prompts cortos de matematicas, codigo y llamadas a herramientas.
-- Recuperacion de informacion en contexto largo: 3 hechos ocultos en un prompt de 257K tokens fueron encontrados correctamente; un hecho oculto en un prompt de 4K tambien.
-- Soporte de tool calling / function calling: no documentado explicitamente, aunque las pruebas de "tool-call prompts" mencionadas indican funcionamiento basico.
-- Capacidades multilingues: no disponible.
-- Capacidad especial: modo de razonamiento "thinking" no documentado; decodificacion especulativa MTP integrada (2-7 tokens MTP configurables, 3 por defecto).
+- Generacion de texto y conversaciones multi-turno con contexto de hasta 262.144 tokens.
+- Razonamiento y resolucion de problemas (la model card menciona prompts de matematicas y codigo evaluados).
+- Comprension de imagenes: entrada `image_url`, hasta cuatro imagenes por peticion en el despliegue documentado.
+- Lectura de texto pequeno en imagenes, facturas, graficos de barras y preguntas sobre formas (verificado manualmente por el autor; sin benchmarks de vision).
+- Tool calling y function calling: la model card menciona prompts de tool-call probados.
+- Decodificacion especulativa mediante MTP (hasta 3 tokens MTP por defecto, con barrido de 2 a 7).
+- Multilingue: no disponible (no se docum entan idiomas soportados).
 
 ## Casos de uso
 
-- **Atencion de contexto masivo (RAG y analisis documental):** con 262.144 tokens de contexto y un KV cache de 264.371 tokens en 4 bits, permite cargar contratos, expedientes o bases de codigo extensas sin troceado agresivo.
-- **Agentes conversacionales de largo alcance:** el despliegue de referencia sostiene hasta 32 peticiones concurrentes compartiendo un unico KV cache, adecuado para entornos de demo o equipos internos con carga moderada.
-- **Generacion de codigo asistida:** el checkpoint produce ~20,7 tok/s en codigo a un usuario; con 13,9-25,8 tok/s segun concurrencia (1-4 usuarios) es viable para autocompletado y explicacion de codigo en entornos de desarrollo internos.
-- **Razonamiento matematico de apoyo:** ~22,4 tok/s en tareas matematicas permiten usar el modelo en herramientas de resolucion guiada de problemas y explicacion paso a paso.
-- **Generacion estructurada (JSON):** el mejor rendimiento medido se da en JSON (25,2 tok/s con 1 usuario), lo que lo hace adecuado para extraccion de campos, generacion de salidas validables y pipelines de datos estructurados.
-- **Laboratorio de inferencia en GPU Blackwell:** el checkpoint sirve como referencia para experimentar con ModelOpt NVFP4, TP=4 sobre RDMA y kernels de atencion dispersa en SM12x, antes de que vLLM main integre GLM-5.4.
-- **Investigacion de decodificacion especulativa:** la capa MTP cuantizada permita estudiar el impacto del numero de tokens MTP en throughput (de 12,3 tok/s sin MTP a ~21,5 tok/s con 3 tokens MTP).
+- Atencion al cliente multilingue y multi-turno: la ventana de 262.144 tokens permite mantener historiales extensos o documentacion de producto en contexto sin recortes, y la cuantizacion permite servir hasta 32 conversaciones concurrentes en cuatro DGX Spark.
+- Analisis de documentos con imagenes: facturas, graficos y capturas con texto pequeno. El tower de vision en BF16 permite hasta 4 imagenes por peticion, adecuado para extraccion estructurada y revision documental.
+- Generacion y revision de codigo asistida: la model card reporta 20,7 tokens/s en texto de codigo a un usuario y soporte de tool calling, util en asistentes de IDE o pipelines de revision.
+- Razonamiento matematico y resolucion de problemas: 22,4 tokens/s en prompts de matematicas a un usuario; util para tutoria o verificacion de calculos.
+- Generacion de JSON estructurado: 25,2 tokens/s en salida JSON, el formato mas rapido medido, adecuado para APIs que consumen respuestas estructuradas.
+- Procesamiento de prompts largos: 257.000 tokens consumen unos 13 minutos hasta el primer token, con lo que tareas por lotes sobre documentos extensos o repositorios completos son viables aunque no interactivas.
+- Despliegue on-premise en cluster compacto: cuatro DGX Spark con RDMA 200G permiten servir un modelo de este tamano sin centro de datos, con 262.144 tokens de KV cache en 4 bits repartida entre nodos.
 
 ## Benchmarks y rendimiento
 
-El autor no ha publicado benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Los unicos datos medidos son de rendimiento de inferencia en 4x DGX Spark, contexto de 262.144 tokens, con 3 tokens MTP por defecto salvo indicacion:
+La model card no publica benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) del checkpoint cuantizado. Los datos disponibles son mediciones de inferencia en cuatro DGX Spark con contexto de 262.144 tokens y 3 tokens MTP por defecto.
 
-| Usuarios | Por usuario | Total | Primer token |
+Peticiones en paralelo (prompts de ~510 tokens, 256 tokens de salida):
+
+| Usuarios | Por usuario (tok/s) | Total (tok/s) | Primer token (s) |
 |---:|---:|---:|---:|
-| 1 | 13,9 tok/s | 12,8 tok/s | 1,6 s |
-| 2 | 10,8 tok/s | 19,2 tok/s | 2,4 s |
-| 4 | 7,4 tok/s | 25,8 tok/s | 3,9 s |
-| 8 | 5,5 tok/s | 36,6 tok/s | 7,2 s |
-| 16 | 3,7 tok/s | 47,1 tok/s | 12,8 s |
-| 32 | 2,6 tok/s | 62,2 tok/s | 24,4 s |
+| 1 | 13,9 | 12,8 | 1,6 |
+| 2 | 10,8 | 19,2 | 2,4 |
+| 4 | 7,4 | 25,8 | 3,9 |
+| 8 | 5,5 | 36,6 | 7,2 |
+| 16 | 3,7 | 47,1 | 12,8 |
+| 32 | 2,6 | 62,2 | 24,4 |
 
-| Uso | Velocidad media |
-|---|---:|
-| 1 usuario, general | ~21,5 tok/s |
-| 1 usuario, prosa | 17,8 tok/s |
-| 1 usuario, codigo | 20,7 tok/s |
-| 1 usuario, matematicas | 22,4 tok/s |
-| 1 usuario, JSON | 25,2 tok/s |
-| 1 usuario, sin MTP | 12,3 tok/s |
-| Tiempo al primer token (prompt corto) | ~0,5-1,5 s |
-| Tiempo al primer token (4K tokens) | ~12 s |
-| Tiempo al primer token (257K tokens) | ~13 min |
+Un usuario, por tipo de texto (velocidad de decodificacion media):
+
+| Texto | 3 tokens MTP (tok/s) | 4 tokens MTP (tok/s) |
+|---|---:|---:|
+| Prosa | 17,8 | 17,3 |
+| Codigo | 20,7 | 20,5 |
+| Matematicas | 22,4 | 20,8 |
+| JSON | 25,2 | 24,7 |
+| **Media** | **21,5** | **20,8** |
+
+Barrido de MTP (un usuario, media; 4 y 8 usuarios medidos en total): off 12,3 tok/s; 2 tokens 20,9; 3 (por defecto) 21,4; 4 22,6; 5 20,3; 6 19,0; 7 18,8. El autor advierte de que las diferencias pequenas pueden ser ruido.
+
+No se han publicado resultados de benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria:** pesos cuantizados ~102 GiB por nodo en el despliegue de 4x DGX Spark (4 nodos GB10 de 128 GB), con 4,0 GiB libres en el peor momento con 32 usuarios en el nodo principal y 5,4 GiB o mas en los demas. El repositorio pesa 871 GB en total (60 shards de safetensors que suman 428,4 GB de pesos cuantizados).
-- **GPU recomendadas:** solo Blackwell (SM12x). Se documenta especificamente 4x DGX Spark (GB10) con tensor parallelism 4 y anillo RDMA de 200G sin switch.
-- **Cabe en consumer GPU:** no, con los datos disponibles; 428,4 GB de pesos en NVFP4 exigen cluster multi-GPU.
-- **Opciones de despliegue:** vLLM con el PR #77220 (rama `glm54`, commit `f7cfc345`, imagen `devquasarai/vllm-glm54-dgx-spark:pr77220-f7cfc345-sm121`) y el mod `glm54-sm12x`, que es obligatorio porque los kernels de atencion dispersa del PR no soportan Spark y necesita correcciones para la cuantizacion por capa de las capas con loop y la capa MTP. Receta: `glm-5.4-nvfp4-tp4-ring.yaml` en `spark-vllm-recipes` con `spark-vllm-docker`. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- **Latencia y throughput:** ~21,5 tok/s a un usuario (12,3 sin MTP); hasta 62,2 tok/s agregados con 32 usuarios; tiempo al primer token de 0,5-1,5 s en prompts cortos, ~12 s a 4K tokens y ~13 min a 257K. Arranque ~6 minutos.
-- **Memoria de KV:** 264.371 tokens de KV cache en 4 bits (`nvfp4_ds_mla`) repartidos entre los 4 nodos.
+- VRAM estimada: ~102 GiB de pesos por Spark en el despliegue de cuatro nodos (repartidos mediante tensor parallelism 4). El repo completo ocupa 871,0 GB, pero el checkpoint cuantizado produce 60 shards de 428,4 GB.
+- GPU recomendadas: cuatro DGX Spark (GB10, 128 GB, compute capability 12.1) conectados con RDMA 200G; el checkpoint requiere GPUs Blackwell (SM12x) para NVFP4.
+- No cabe en una unica GPU consumer; el despliegue probado ocupa cuatro nodos con 102 GiB de pesos por nodo. Memoria libre minima: 4,0 GiB en el primer nodo con 32 usuarios concurrentes, 5,4 GiB o mas en los demas.
+- Opciones de despliegue: vLLM con el PR #77220 (rama `glm54`) y la imagen Docker `devquasarai/vllm-glm54-dgx-spark:pr77220-f7cfc345-sm121`; receta `glm-5.4-nvfp4-tp4-ring.yaml` para spark-vllm-docker. La entrada de imagen requiere `VLLM_USE_RUST_FRONTEND=1`.
+- Latencia: primer token de ~0,5-1,5 s con prompt corto, ~12 s con 4K tokens y ~13 min con 257K tokens.
+- Throughput: 21,5 tok/s de media a un usuario; 62,2 tok/s totales con 32 usuarios. Arranque: ~6 minutos.
+- KV cache: 264.371 tokens en 4 bits (`nvfp4_ds_mla`) repartida entre los cuatro Sparks.
 
 ## Comparativa con modelos similares
 
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DevQuasar/zai-org.GLM-5.4-NVFP4 | no disponible | 262.144 | ~21,5 tok/s (4x Spark, 1 usuario) | no disponible | Hugging Face (4 descargas, 0 likes) + imagen Docker y receta |
-| zai-org/GLM-5.4-BF16 (base) | no disponible | no disponible en esta ficha | sin cuantizar; requiere hardware mayor | no disponible | Hugging Face como modelo base |
-| zai-org/GLM-5.4 | no disponible | no disponible en esta ficha | no disponible | no disponible | Hugging Face como modelo base |
-| tonyd2wild/glm-5.4-int4-int8mix-4x-dgx-spark (kernels) | no disponible | no disponible | no disponible | Apache-2.0 | GitHub (solo kernels de atencion para Spark) |
-
-El repositorio compara implicitamente contra el BF16 (sin cuantizar) y contra el checkpoint INT4/INT8 mixto de Spark del que toma los kernels de atencion, pero no se publican comparativas de rendimiento o calidad entre ellos. Para modelos similares de otros proveedores no hay datos en la informacion disponible.
+| GLM-5.4-NVFP4 (DevQuasar) | no disponible | 262.144 | 21,5 tok/s (1 usuario, 4 DGX Spark) | no disponible | Hugging Face, 60 shards |
+| GLM-5.4 / GLM-5.4-BF16 (zai-org) | no disponible | no disponible en esta ficha | no disponible | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Soporte experimental:** no funciona con vLLM main; requiere el PR abierto #77220 y, en DGX Spark, el mod `glm54-sm12x`. El riesgo de rotura con cambios upstream es alto.
-- **Solo texto en la receta de despliegue:** aunque la torre de vision se conserva en BF16, la receta descrita es solo de texto.
-- **Sin evaluacion de calidad:** el autor declara explicitamente que no se ha ejecutado ningun benchmark de calidad; las pruebas realizadas son cualitativas (prompts cortos de matematicas, codigo, llamadas a herramientas y busqueda de hechos ocultos).
-- **Licencia no disponible:** no se especifica la licencia del checkpoint ni la del modelo base, por lo que el uso comercial queda sin garantia legal.
-- **Idiomas no disponibles:** no se documenta que idiomas soporta el modelo.
-- **Rendimiento muy dependiente del contexto:** el tiempo al primer token crece de forma severa con el prompt (de 0,5-1,5 s a ~13 min entre prompts cortos y 257K tokens).
-- **Latencia en concurrencia:** a 32 usuarios el rendimiento por usuario baja a 2,6 tok/s, insuficiente para interaccion fluida.
-- **Memoria muy ajustada:** con 32 usuarios solo quedan 4,0 GiB libres en el nodo principal; margen reducido para picos de KV cache.
-- **Riesgo de alucinacion:** no cuantificado; dado que no hay benchmarks de calidad no hay base para estimarlo.
-- **Sesgos:** no disponibles.
-- **Sensibilidad a la cuantizacion:** la cuantizacion RTN sin calibracion en expertos enrutados y MLPs densos puede degradar la calidad respecto al BF16, algo no medido en este repo.
-- **Trazabilidad del repositorio:** renombrado desde `zai-org.GLM-5.4-BF16-NVFP4` el 25 de diciembre de 2026; enlaces antiguos redirigen. El recuento de descargas (4) y likes (0) indican un uso temprano muy bajo.
+- Requiere soporte no incluido en vLLM main: el PR #77220 (rama `glm54`) y una imagen Docker concreta; no es un despliegue estandar.
+- Destinado a GPUs Blackwell (SM12x); los kernels de atencion dispersa del PR no soportan DGX Spark sin el mod `glm54-sm12x`.
+- La cuantizacion NVFP4 de 4 bits con activaciones BF16 puede degradar calidad frente al modelo BF16 original; no hay evaluaciones publicadas de la perdida de calidad.
+- La model card no documenta idiomas soportados ni licencia; no se puede confirmar el uso comercial.
+- El autor describe el despliegue como prueba de concepto; las pruebas de vision son manuales, sin benchmarks y sin test de video.
+- Rendimiento modesto por usuario (13,9 tok/s a un usuario; 2,6 tok/s con 32 usuarios) y primer token de hasta 13 minutos con 257K tokens.
+- Riesgo de alucinacion inherente a modelos generativos; no se documentan mitigaciones.
+- Los datos de parametros totales y activos no se verifican; el tamano del repo no debe usarse para inferir el numero de parametros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DevQuasar/zai-org.GLM-5.4-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/DevQuasar/zai-org.GLM-5.4-NVFP4
 - Modelo base BF16: https://huggingface.co/zai-org/GLM-5.4-BF16
 - Modelo base: https://huggingface.co/zai-org/GLM-5.4
-- PR de vLLM: https://github.com/vllm-project/vllm/pull/77220
-- Receta de despliegue: https://github.com/devquasar-ai/spark-vllm-recipes/blob/main/recipes/4x-spark-cluster/glm-5.4-nvfp4-tp4-ring.yaml
+- PR de vLLM #77220: https://github.com/vllm-project/vllm/pull/77220
+- Receta sin vision: https://github.com/devquasar-ai/spark-vllm-recipes/blob/main/recipes/4x-spark-cluster/glm-5.4-nvfp4-tp4-ring.yaml
+- Receta con vision: https://github.com/devquasar-ai/spark-vllm-recipes/blob/main/recipes/4x-spark-cluster/glm-5.4-nvfp4-tp4-ring-vision.yaml
 - Repositorio de recetas: https://github.com/devquasar-ai/spark-vllm-recipes
 - spark-vllm-docker: https://github.com/eugr/spark-vllm-docker
-- Imagen Docker: https://hub.docker.com/r/devquasarai/vllm-glm54-dgx-spark
-- Kernels de atencion para Spark: https://github.com/tonyd2wild/glm-5.4-int4-int8mix-4x-dgx-spark
+- Imagen Docker vLLM: https://hub.docker.com/r/devquasarai/vllm-glm54-dgx-spark
 - Web del autor: https://devquasar.com

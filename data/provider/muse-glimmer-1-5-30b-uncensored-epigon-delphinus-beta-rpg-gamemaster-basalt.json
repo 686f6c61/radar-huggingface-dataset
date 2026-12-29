@@ -5,10 +5,10 @@
   "author": "Provider",
   "url": "https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-Basalt",
   "created_at": "2026-12-22T17:19:11.000Z",
-  "updated_at": "2026-12-22T17:42:00.000Z",
+  "updated_at": "2026-12-28T16:34:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": "basalt",
   "languages": [],
   "tags": [
@@ -17,6 +17,11 @@
     "delphinus",
     "muse-glimmer",
     "nvfp4",
+    "stq",
+    "trellis",
+    "pair1",
+    "16gb-vram",
+    "12gb-vram",
     "dflash2",
     "vision",
     "rp",
@@ -32,6 +37,7 @@
     "dpo",
     "deslopped",
     "uncensored",
+    "image-text-to-text",
     "base_model:Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster",
     "base_model:quantized:Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster",
     "license:apache-2.0",
@@ -42,8 +48,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 19307680000,
-  "storage_human": "19.3 GB",
+  "storage_bytes": 47641528049,
+  "storage_human": "47.6 GB",
   "context_length": null,
   "base_model": "Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster",
   "formats": [],
@@ -56,5 +62,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "provider - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/provider.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"provider\" – Dictionnaire français-anglais et moteur de recherche de …"
+    },
+    {
+      "title": "PROVIDER | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/provider",
+      "snippet": "PROVIDER definition: 1. someone who provides something: 2. someone who provides something: 3. a company or…. Learn more."
+    },
+    {
+      "title": "service provider - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/service+provider.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"service provider\" – Dictionnaire français-anglais et moteur de recherche …"
+    },
+    {
+      "title": "Provider - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Provider",
+      "snippet": "This disambiguation page lists articles associated with the title Provider. If an internal link incorrectly led you here, you may wish to …"
+    },
+    {
+      "title": "provider | Flutter package - Pub",
+      "url": "https://pub.dev/packages/provider",
+      "snippet": "Dec 10, 2026 · ProxyProvider is a provider that combines multiple values from other providers into a new object and sends the result …"
+    }
+  ]
 }

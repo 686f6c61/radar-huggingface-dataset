@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-GGUF",
   "created_at": "2026-11-19T03:12:59.000Z",
-  "updated_at": "2026-12-28T02:05:13.000Z",
+  "updated_at": "2026-12-28T10:32:47.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -44,7 +44,7 @@
     "conversational"
   ],
   "likes": 5,
-  "downloads_30d": 48512,
+  "downloads_30d": 49981,
   "trending_score": 0,
   "parameters": 2288831488,
   "parameters_human": "2.29B",

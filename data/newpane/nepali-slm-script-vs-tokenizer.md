@@ -1,105 +1,94 @@
 # newpane/nepali-slm-script-vs-tokenizer
 
 ## Resumen
+`newpane/nepali-slm-script-vs-tokenizer` es una release de investigación de PEFT LoRA con embeddings redimensionados que reúne **21 adaptadores entrenados (21/21) y 4 tokenizadores nepalíes** (~35 GB en total) sobre tres modelos base: `meta-llama/Llama-3.2-3B`, `google/gemma-3-1b-pt` y `HuggingFaceTB/SmolLM2-1.7B`. La publica el autor `newpane` (sagarnewpane) como material complementario de un estudio reproducible sobre adaptación de modelos de lenguaje pequeños (SLM) al nepalí.
 
-`newpane/nepali-slm-script-vs-tokenizer` es un paquete de adaptadores PEFT LoRA e tokenizadores reparados publicado por el usuario newpane como acompanamiento de un estudio controlado sobre como afecta la representacion de la escritura (devanagari nativo frente a romanizacion) y la reparacion del tokenizador al rendimiento de modelos de lenguaje pequenos (SLM) en nepalí. No es un modelo unico, sino una coleccion de checkpoints organizados en subcarpetas que cubren tres familias base: `meta-llama/Llama-3.2-3B` (licencia comunitaria de Llama 3.2), `google/gemma-3-1b-pt` (terminos de uso de Gemma) y `HuggingFaceTB/SmolLM2-1.7B` (Apache 2.0).
+El eje del experimento es la pregunta que da título al proyecto: **¿conviene reparar el script (romanización, tokenizador extendido) o el tokenizador?** Para responderla, el autor compara una matriz controlada de condiciones: SFT nativo sin CPT, CPT nativo con el tokenizador original, tokenizador extendido con +8k tokens (reparación por regex frente a `\p{L}+` ingenuo) y tres romanizaciones (SLP1 biyectiva, ASCII limpia e informal). Cada condición se entrena con el mismo presupuesto de 7,5 millones de palabras nepalíes (o 0 CPT + 2k SFT en los controles sin preentrenamiento continuado).
 
-Cada adaptador se entrena con preentrenamiento continuado (CPT) de 7,5 millones de palabras en nepalí, seguido de SFT con unos 2.000 ejemplos nativos procedentes de Aya, y se guarda con `r=32, alpha=64, bf16`, incluyendo las capas `embed_tokens` y `lm_head` redimensionadas cuando corresponde. El estudio compara seis condiciones: devanagari nativo con el tokenizador original (C2), reparacion del tokenizador por regex con extension de 8k tokens (C3), romanizacion biyectiva sin perdida SLP1 (C4), romanizacion fonetica ASCII limpia (C5) y romanizacion informal calibrada empiricamente (C6), ademas de dos ablaciones (extension ingenua de 8k y SFT solo sin CPT).
+Su relevancia es doble: documenta empíricamente la diferencia de *fertility* por modelo base (Llama-3.2-3B: 3,753 tokens por palabra; Gemma-3-1B: 2,216; SmolLM2-1.7B: 7,792) y publica los artefactos completos para que otros reproduzcan las métricas de BPB, NeCCo rotado, Belebele y latencia/KV asociadas a cada estrategia. Incluye además un piloto de saturación de 15 millones de palabras en SmolLM2 y dos ablaciones sobre Llama-3.2-3B.
 
-Es relevante ahora porque cuantifica de forma empirica un dilema habitual en el desarrollo de SLM para idiomas con poca representacion (devanagari incluido): invertir en reparar el tokenizador o cambiar la escritura de entrada. Los resultados publicados en la model card muestran que la intervencion C3 reduce la latencia forzada p50 un 41 % y p95 un 53 %, y el KV real un 52 %, con un NeCCo rotado del 44,12–44,74 % frente al 39,40 % de la romanizacion estandar.
-
-## Especificaciones tecnicas
-
+## Especificaciones técnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con adaptadores PEFT LoRA (r=32, alpha=64) sobre modelos base Llama-3.2-3B, Gemma-3-1B-pt y SmolLM2-1.7B |
-| Parametros totales | No disponible de forma agregada; depende del base: 3B (Llama 3.2), 1B (Gemma 3 1B), 1.7B (SmolLM2) |
+| Arquitectura | Transformer decoder-only (adaptadores PEFT LoRA sobre Llama-3.2-3B, Gemma-3-1B y SmolLM2-1.7B) |
+| Parametros totales | 3B (Llama-3.2-3B), 1B (Gemma-3-1B), 1.7B (SmolLM2-1.7B); tamaño de los adaptadores no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (adaptadores en bf16; la cuantizacion dependeria del modelo base y del runtime) |
-| Idiomas soportados | Nepalí (ne) y ingles (en); nepalí nativo en devanagari y en variantes romanizadas entrenadas |
-| Licencia | other (condicionada por las licencias de cada modelo base: Llama 3.2 Community License, Gemma Terms of Use, Apache 2.0) |
-| Formato de pesos | safetensors (adaptadores PEFT LoRA) + ficheros JSON de tokenizador reparado; repo de 17,6 GB |
-| Libreria | peft |
-| Tamano del repositorio | 17,6 GB |
+| Longitud de contexto | No disponible (heredada del modelo base; no se documenta en la información proporcionada) |
+| Tipos de cuantizacion | No disponible (los pesos publicados están en safetensors, sin variantes GGUF/AWQ/GPTQ documentadas) |
+| Idiomas soportados | ne (nepalí, devanagari y romanizado), en (inglés) |
+| Licencia | other (sujeta a la licencia de cada base: Llama 3.2 Community License, Gemma Terms of Use, Apache 2.0) |
+| Formato de pesos | safetensors (librería `peft`) |
+| Librería / pipeline | peft; pipeline no disponible |
+| Tamaño del repositorio | 37,5 GB |
+| Trabajo | Indexado 2026-12-26; última actualización 2026-12-26; 0 descargas; 0 likes |
 
 ## Arquitectura y entrenamiento
+El paquete no es un modelo monolítico, sino un conjunto de adaptadores LoRA (PEFT) combinados con **embeddings redimensionados** cuando la condición lo exige (tokenizador extendido con +8k tokens nepalíes). Los adaptadores se aplican sobre tres bases de distinta familia y calidad de tokenización en nepalí, lo que permite aislar el efecto del tokenizador frente al del modelo. La matriz de 3 × 6 condiciones cubre: C1 SFT nativo sin CPT; C2 CPT nativo con el tokenizador original; C3 +8k de vocabulario con reparación por regex (variante `FIXED_v2` con `BOS=128000` y `EOS=128001` para Llama-3.2-3B); C4 romanización SLP1 biyectiva sin pérdida; C5 romanización ASCII limpia; y C6 romanización informal.
 
-La familia se construye sobre transformers decoder-only densos de tres proveedores distintos (Llama 3.2 3B, Gemma 3 1B y SmolLM2 1.7B), sobre los que se aplican adaptadores LoRA de rango 32 y alpha 64 en precision bf16, guardando ademas `embed_tokens` y `lm_head` para permitir el redimensionado al extender el vocabulario. El entrenamiento consiste en CPT de 7,5 millones de palabras en nepalí (entre 419 y 853 pasos segun la condicion, por ejemplo 419 pasos en C3 frente a 736 o 853 en C2) seguido de SFT con aproximadamente 2.000 ejemplos nativos en nepalí procedentes de Aya.
-
-Las innovaciones tecnicas se centran en el tokenizador y la representacion de escritura. La condicion C3 aplica una reparacion por regex limitada al rango de script devanagari con extension de 8.000 tokens nuevos y verificacion de superposicion cero de tokens especiales (`BOS=128000`, `EOS=128001`), lo que da lugar a una reduccion del 41 % en latencia forzada p50 y del 53 % en p95 frente a la condicion base, con una reduccion del 52 % del KV real. La condicion C4 emplea romanizacion biyectiva sin perdida SLP1 con round-trip completo (120/120 decodificaciones limpias), mientras que C5 y C6 usan romanizacion ASCII fonetica y romanizacion informal calibrada empiricamente respectivamente. La ablacion ingenua de 8k tokens sin reparacion (`\p{L}+`) consume 1,76 veces mas tokens de CPT que C3, lo que acompana a la idea de que la extension sin reparar degrada la eficiencia. Tambien se distribuyen cuatro ficheros JSON de tokenizador entrenados con `+8k` tokens, con auditoria de superposicion cero (7/7 verificado).
+En lo referente a datos, cada condición con CPT consume un presupuesto de **7,5 millones de palabras nepalíes** (pasos variables: 853 en C2, 419 en C3 reparado, 661 en C5, 640 en C6, 736 en la ablación naiva), mientras que los controles C1 parten de 0 CPT más 2k de SFT. Se añade un piloto de saturación de **15 millones de palabras en SmolLM2** y dos ablaciones sobre Llama-3.2-3B: una con expansión de vocabulario naiva (`\p{L}+`, 1,76× más tokens de CPT) y otra romanizada con SFT puro. No se documenta composición detallada del dataset, uso de RLHF/DPO ni innovaciones de atención en la información disponible.
 
 ## Capacidades
-
-- Generacion de texto en nepalí nativo (devanagari) y en variantes romanizadas entrenadas (SLP1 sin perdida, fonetica ASCII e informal).
-- Modelado de lenguaje y prediccion de siguiente token evaluado con bits-per-byte (BPB) y NeCCo rotado.
-- Comprension y generacion en ingles (ne y en segun etiquetas de idioma del repositorio).
-- Ajuste fino tipo instructivo mediante SFT con unos 2.000 ejemplos nativos en nepalí de Aya.
-- Soporte de tokenizadores reparados con cero solapamiento de tokens especiales, utilizable en pipelines que exigen mantener IDs `BOS=128000`/`EOS=128001`.
-- Uso como material de evaluacion comparativa (blind human eval y metricas automatizadas del repositorio acompanante).
-- Tool calling, function calling, razonamiento multi-paso y agentes: no disponible en la informacion proporcionada.
-- Vision, audio o modo pensamiento: no disponible; el estudio cubre solo texto.
+- Generación de texto y continuación en nepalí (devanagari) e inglés, tanto como modelo base adaptado como en modo instructivo tras SFT (2k).
+- Modelado de lenguaje y evaluación comparativa de tokenización: métricas de fertility (tokens por palabra), bits-per-byte (BPB) y compresión KV por condición.
+- Manejo de nepalí romanizado en tres normalizaciones distintas: SLP1 biyectiva sin pérdida (ida y vuelta devanagari 120/120 sin errores), ASCII limpia e informal (`rom-std` y `rom-nat` con BPB de 0,653 y 0,659 en C6).
+- Tokenización reparada con vocabulario ampliado en +8k tokens, con reducción reportada de −41 % en latencia p50 forzada, −53 % en p95 y −52 % en KV real (Llama-3.2-3B, C3).
+- Soporte multilingüe limitado al par ne/en; no hay evidencia de tool calling, function calling, agentes, visión, audio ni modo de razonamiento con etiquetas think.
+- Capacidades de evaluación: scripts, notebooks y aplicación de evaluación ciega por humanos incluidos en el repositorio de GitHub del proyecto.
 
 ## Casos de uso
-
-- Investigacion comparativa de tokenizadores para idiomas de bajos recursos: los adaptadores C2–C6 permiten evaluar el impacto de cambiar de escritura o reparar el vocabulario en modelos de 1–3B con presupuestos de CPT controlados (7,5M palabras), lo que es adecuado para estudiantes e investigadores que necesitan experimentos reproducibles.
-- Integracion en pipelines NLP para nepalí en devanagari: el adaptador `llama-3.2-3b/c2_dev_orig` ofrece el mejor NeCCo rotado (44,74 %) y BPB (0,4628) del estudio, por lo que es la opcion indicada cuando el texto de entrada ya esta en devanagari y no se quiere tocar el vocabulario.
-- Reduccion de coste de inferencia mediante tokenizador reparado: `c3_repaired_8k_FIXED_v2` reduce la latencia forzada p50 un 41 % y p95 un 53 %, y el KV real un 52 %, util en despliegues con presupuesto de memoria restringido y trafico en nepalí.
-- Traduccion, transliteracion y normalizacion entre devanagari y ASCII: el adaptador C4 con romanizacion SLP1 sin perdida mantiene round-trip completo (120/120 decodificaciones limpias), adecuado para conversion bidireccional fiable de corpus.
-- Analisis de robustez ante ortografia informal: C6 cubre Romanizacion `rom-std` y `rom-nat` con BPB de 0,653 y 0,659, adecuado para entornos de chat o redes sociales donde los usuarios escriben nepalí con ortografia informal.
-- Benchmarking de SLM: el repositorio acompanante ofrece una aplicacion live de evaluación ciega (`nepali-slm-blind-eval.vercel.app`) para comparar salidas sin sesgo del evaluador, util en revision de calidad de modelos.
-- Base para adaptadores especificos por dominio: los adaptadores LoRA de 7,5M palabras son reentrenables con CPT adicional sobre corpus sectoriales (sanidad, legal, educacion) manteniendo la compatibilidad con el modelo base en Hugging Face.
+- **Investigación reproducible en adaptación de lenguas de bajos recursos**: el repositorio permite replicar la matriz completa de 21 condiciones para medir cómo varía la fertilidad de tokenización entre modelos y qué estrategia (reparar script o reparar tokenizador) rinde más por presupuesto de cómputo.
+- **Construcción de asistentes conversacionales en nepalí con modelos de 1-3B**: los adaptadores C1/C2 (SFT nativo) y C3 (vocabulario extendido) permiten desplegar un SLM económicamente viable que responde en devanagari sobre infraestructura de consumo.
+- **Normalización de entrada romanizada para atención al cliente**: las condiciones C5/C6 procesan nepalí escrito en alfabeto latino (muy común en redes sociales) sin inflar la longitud de secuencia, evitando la penalización de fertilidad de los tokenizadores base.
+- **Compresión de contexto en producción**: el hallazgo de −52 % de KV real con el tokenizador reparado de +8k hace viable ejecutar conversaciones de contexto amplio en GPUs de gama media, ampliando el número de turnos simultáneos.
+- **Cuantificación de calidad de tokenización**: el proyecto sirve como referencia para decidir si merece la pena extender vocabulario (con riesgo de degradar embeddings) o entrenar con CPT nativo, usando BPB y NeCCo rotado como criterios objetivos.
+- **Evaluación humana a ciegas de traducciones y respuestas**: la aplicación `nepali-slm-blind-eval.vercel.app` permite comparar respuestas de distintas condiciones sin sesgo de etiqueta, útil para validar modelos antes de pasar a producción.
 
 ## Benchmarks y rendimiento
+Resultados disponibles en la model card (métricas seleccionadas; el resto no está publicado):
 
-Los unicos datos publicados en la informacion disponible son los del repositorio:
-
-| Condicion | Modelo base | NeCCo rotado | BPB | Latencia / KV |
+| Modelo / condición | Fertility base (tpw) | BPB | NeCCo rotado | Belebele |
 |---|---|---|---|---|
-| C2 `c2_dev_orig` | Llama-3.2-3B | 44,74 % | 0,4628 | No disponible |
-| C3 `c3_repaired_8k_FIXED_v2` | Llama-3.2-3B | No disponible | No disponible | −41 % p50 / −53 % p95, −52 % KV |
-| C5 `c5_rom_std` | Llama-3.2-3B | 39,40 % | No disponible | No disponible |
-| C6 `c6_rom_nat` | Llama-3.2-3B | No disponible | 0,653 / 0,659 | No disponible |
-| Ablacion A `ablation_naive_8k_FIXED_v2` | Llama-3.2-3B | 44,12 % | No disponible | 1,76x mas tokens CPT que C3 |
+| Llama-3.2-3B C2 dev orig | 3,753 | 0,4628 | 44,74 % | no disponible |
+| Llama-3.2-3B C3 repaired +8k FIXED_v2 | no disponible | no disponible | no disponible | no disponible |
+| Llama-3.2-3B C5 rom-std | no disponible | no disponible | 39,40 % | no disponible |
+| Llama-3.2-3B C6 rom-nat | no disponible | 0,653 (rom-std) / 0,659 (rom-nat) | no disponible | no disponible |
+| Llama-3.2-3B ablación naive +8k | no disponible | no disponible | 44,12 % | no disponible |
+| Gemma-3-1B C2 dev orig | 2,216 | 0,4873 | no disponible | 30,56 % |
+| Gemma-3-1B C3 extended +8k | no disponible | no disponible | no disponible | 30,78 % |
+| SmolLM2-1.7B (baseline) | 7,792 | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las metricas NeCCo y BPB se refieren a evaluacion en nepalí y no son directamente comparables con benchmarks en ingles.
+Métricas adicionales reportadas: C3 Gemma alcanza el menor KV (8,33 MB) y un Cls de 0,5346; C3 Llama reduce −41 % la latencia p50 forzada y −53 % la p95. No hay resultados publicados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: depende del base. Llama 3.2 3B en bf16 requiere aproximadamente 6–8 GB de VRAM considerando pesos, activaciones y KV; en cuantizacion 4 bits (no suministrada) bajaría a 2–3 GB. Gemma 3 1B y SmolLM2 1.7B en bf16 caben en 3–4 GB.
-- GPU recomendadas: A100 40/80GB, H100, L40S para produccion; RTX 4090, RTX A6000 y similares para experimentos. Los adaptadores son ligeros, pero se cargan sobre el modelo base completo.
-- GPU consumer: si, en RTX 4090, RTX 4080, RTX 3090 y similares, siempre que el base quepa en VRAM. Con `device_map="auto"` es posible repartir entre GPU y CPU, a costa de latencia.
-- Opciones de despliegue: `transformers` + `peft` (como en la model card; es el flujo documentado oficialmente). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas en la informacion disponible y dependen de que el runtime admita adaptadores PEFT con embeddings redimensionados.
-- Latencia y throughput: no disponible en terminos absolutos; solo se publican variaciones relativas (−41 % p50, −53 % p95 y −52 % KV en C3 frente a la base). El modelo base exige compliance con su licencia.
+- VRAM estimada para inferencia: unos 6-8 GB en fp16/bf16 para un modelo de 3B (Llama-3.2-3B), 2-4 GB para 1-1,7B (Gemma-3-1B, SmolLM2-1.7B); los adaptadores LoRA ocupan además el tamaño del repositorio pero solo se superponen los pesos adaptados, no duplican los pesos base por condición.
+- GPU recomendadas: A100 40/80 GB, H100 y L40S para entrenamiento o evaluación por lotes; RTX 4090/3090 para inferencia en fp16 de modelos de 1-3B.
+- Cabe en GPU de consumo en 1-3B con 8-12 GB de VRAM; los adaptadores con vocabulario extendido pueden necesitar un margen extra por la matriz de embeddings.
+- Opciones de despliegue: peft + transformers para cargar los adaptadores; vLLM o TGI para servido con soporte de LoRA (verificar compatibilidad); llama.cpp u Ollama únicamente si se fusionan los adaptadores en el modelo base y se convierten a GGUF, no documentado en esta release.
+- Latencia y throughput: se reportan mejoras relativas del tokenizador reparado (C3 Llama) con reducciones del 41 % y 53 % en p50/p95 forzadas y −52 % de KV; throughput absoluto no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Complemento |
-|---|---|---|---|---|---|
-| `newpane/nepali-slm-script-vs-tokenizer` (C2) | Base 3B (Llama 3.2) | No disponible | ne, en | other + Llama 3.2 Community License | Adaptadores LoRA + 4 tokenizadores `+8k` + evaluacion blind |
-| `newpane/nepali-slm-script-vs-tokenizer` (Gemma 3 1B) | Base 1B | No disponible | ne, en | other + Gemma Terms | Variantes romanizadas C4/C5/C6 |
-| `newpane/nepali-slm-script-vs-tokenizer` (SmolLM2 1.7B) | Base 1.7B | No disponible | ne, en | other + Apache 2.0 | Variantes C2 y C4 |
-| Modelos nepalí alternativos (p. ej. adaptaciones de Gemma/Llama a ne) | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
-
-No se han podido comparar con modelos especificos del mismo idioma porque la informacion disponible no incluye alternativas de referencia con metricas publicadas. La ventaja de este paquete es la comparabilidad interna (C2 a C6 con el mismo presupuesto de CPT).
+| Aspecto | Este paquete (adaptadores nepalíes) | Llama-3.2-3B base (instruct) | Gemma-3-1B base | SmolLM2-1.7B base |
+|---|---|---|---|---|
+| Parámetros | 1B-3B según base + LoRA | 3B | 1B | 1,7B |
+| Contexto | No disponible | 128k (heredado) | 32k (heredado) | 8k (heredado) |
+| Necesidad de tokenizador nepalí | Incluida (+8k) | Fertilidad 3,753 tpw | Fertilidad 2,216 tpw | Fertilidad 7,792 tpw |
+| Licencia | other (sujeta a la base) | Llama 3.2 Community License | Gemma Terms of Use | Apache 2.0 |
+| Disponibilidad | Repositorio de 37,5 GB con adaptadores por condición | Público en HF | Público en HF | Público en HF |
 
 ## Limitaciones y advertencias
-
-- No es un modelo autonomo: requiere descargar el modelo base correspondiente (Llama-3.2-3B, Gemma-3-1B-pt o SmolLM2-1.7B) y cargar el adaptador PEFT, con lo que el peso total supera el del repositorio (17,6 GB).
-- La licencia `other` obliga a cumplir simultaneamente la licencia de cada base; para uso comercial con Llama 3.2 y Gemma 3 hay que revisar sus condiciones (incluyendo la política de uso aceptable y obligaciones de atribucion).
-- La model card excluye intencionadamente el checkpoint `c3` original pre-correccion por contener un error; utilice solo `c3_repaired_8k_FIXED_v2` o `ablation_naive_8k_FIXED_v2`.
-- La longitud de contexto no esta documentada; no se garantiza soporte para conversaciones multi-turno largas.
-- El alcance linguistico es nepalí y ingles; no se documenta soporte para otros idiomas del sur de Asia ni para escrituras relacionadas.
-- El entrenamiento SFT usa solo unos 2.000 ejemplos, por lo que el ajuste a instrucciones puede ser fragil en dominios no vistos.
-- Los adaptadores con vocabulario extendido requieren la logica de `resize_token_embeddings(len(tok), pad_to_multiple_of=64, mean_resizing=False)` y la verificacion de `BOS=128000`/`EOS=128001`; omitirlo produce fallos silenciosos.
-- Riesgo de alucinacion en generacion no documentado en la informacion disponible; al ser modelos pequenos (1–3B) y con SFT reducido, es esperable generar contenido incorrecto en temas tecnicos o factuales.
-- No hay benchmarks en ingles publicados; no se conoce el impacto del CPT+LoRA en las capacidades originales de los modelos base.
+- **Licencias compuestas**: el repositorio declara `other`; el uso comercial queda restringido a lo que permitan la Llama 3.2 Community License y las Gemma Terms of Use, además de la licencia del propio proyecto. Revisar cada base antes de producción.
+- **Sesgos y dominio**: los datos de entrenamiento son 7,5-15 millones de palabras nepalíes sin caracterización pública del dominio; la cobertura temática, los registros y las variantes dialectales del nepalí no están documentadas.
+- **Riesgo de alucinación**: son modelos de 1-3B con SFT ligero (2k ejemplos), con la consiguiente probabilidad de confabulación en hechos y terminología técnica, incrementada por la escasez de datos nepalíes en las bases originales.
+- **Limitaciones de idioma**: solo ne y en; no hay datos sobre capacidad multilingüe más allá de estas dos lenguas, ni sobre robustez en variedades fuera de la norma estándar.
+- **Caveats de tokenización**: la expansión de vocabulario naiva con `\p{L}+` consume 1,76× más tokens de CPT; la versión reparada `FIXED_v2` reasigna `BOS` y `EOS` y requiere atención a la configuración del tokenizador al cargar.
+- **Repositorio masivo**: 37,5 GB para 21 adaptadores hace inviable su descarga íntegra en entornos con recursos limitados; conviene tomar solo la subcarpeta de la condición deseada.
+- **Madurez**: proyecto con 0 descargas y 0 likes, de fecha reciente (diciembre de 2026), sin validación externa; tratarlo como trabajo de investigación más que como modelo de producción.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/newpane/nepali-slm-script-vs-tokenizer
-- Repositorio GitHub acompanante: https://github.com/sagarnewpane/nepali-slm-script-vs-tokenizer
-- Aplicacion de evaluacion ciega: https://nepali-slm-blind-eval.vercel.app
-- Modelo base Llama 3.2 3B: https://huggingface.co/meta-llama/Llama-3.2-3B
-- Modelo base Gemma 3 1B-pt: https://huggingface.co/google/gemma-3-1b-pt
-- Modelo base SmolLM2 1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Repositorio GitHub: https://github.com/sagarnewpane/nepali-slm-script-vs-tokenizer
+- Demo de evaluación ciega: https://nepali-slm-blind-eval.vercel.app
+- Carpeta Llama-3.2-3B: https://huggingface.co/newpane/nepali-slm-script-vs-tokenizer/tree/main/llama-3.2-3b
+- Carpeta Gemma-3-1B: https://huggingface.co/newpane/nepali-slm-script-vs-tokenizer/tree/main/gemma-3-1b
+- Carpeta SmolLM2-1.7B: https://huggingface.co/newpane/nepali-slm-script-vs-tokenizer/tree/main/smollm2-1.7b
+- Carpeta de tokenizadores: https://huggingface.co/newpane/nepali-slm-script-vs-tokenizer/tree/main/tokenizers

@@ -2,104 +2,114 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-DSpark-FP8-DGX-Spark es un modelo borrador (draft model) para decodificacion especulativa, cuantizado en FP8 por bloques de 128x128 (E4M3FN) por el usuario Zoli2k a partir de `shadowpa0327/Qwen3.8-Flash-Next-DSpark`. Su proposito no es generar texto de forma autonoma, sino acelerar la inferencia de un modelo objetivo de 125B parametros con 5B activos (`azampatti/Qwen3.8-Flash-Next-125B-A5B-INT4-AutoRound`) sobre una unica NVIDIA DGX Spark con GB10 y 121 GiB de memoria unificada LPDDR5X.
+Qwen3.8-Flash-Next-DSpark-FP8-DGX-Spark es un paquete de cuantizacion y optimizacion publicado por Zoli2k sobre el draft model `shadowpa0327/Qwen3.8-Flash-Next-DSpark`, derivado a su vez de la familia Qwen3.8. El artefacto principal son los pesos de un modelo borrador (draft model) cuantizados en FP8 por bloques de 128x128 (formato E4M3FN), acompanados de recetas de despliegue para `sparkrun`, mods de runtime para vLLM (`vllm-node-b12x`) y kernels Triton que implementan decodificacion especulativa de tipo DSpark con suffix-decoding en GPU.
 
-El paquete incluye, ademas de los pesos del borrador, recetas de `sparkrun`, modulos de runtime para vLLM y kernels Triton que implementan una cascada de SuffixDecoding residente en L2 y una proyeccion fusionada para la variante Orca. El autor reporta una reduccion de latencia por paso de decodificacion de 61,8-62,2 ms a 53,0-54,4 ms (un 14% menos) ampliando la anchura de especulacion de K=5 a K=7, con 6 GiB adicionales de RAM unificada liberada.
+El objetivo declarado es superar el cuello de botella de ancho de banda de memoria LPDDR5X de un NVIDIA DGX Spark (GB10, ~273 GB/s, 121 GiB de RAM unificada) al servir modelos Qwen3.8-Flash-Next-125B-A5B cuantizados en INT4-AutoRound junto a este borrador. El autor reporta una reduccion de la latencia por paso de decodificacion de 62,0 ms a 53,0-54,4 ms (~14%), ampliacion del ancho de especulacion de K=5 a K=7, liberacion de 6 GiB de RAM unificada y un rendimiento de 98-133 tok/s en flujo unico, con picos de 211-224 tok/s bajo concurrencia, manteniendo verificacion probabilistica sin perdida.
 
-Es relevante ahora porque ataca el cuello de botella real de los sistemas DGX Spark: el ancho de banda de memoria LPDDR5X (~273 GB/s), no la capacidad de computo. Al reducir el checkpoint borrador de ~5,03 GB a 870,5 MB y sustituir el borrador secuencial de 5 pasos por un unico forward paralelo de 5 capas, se consiguen 98-133 tok/s en un solo flujo y 160,6 tok/s agregados con 4 flujos concurrentes.
+El modelo pesa 664.569.857 parametros segun los metadatos del Hub, con un repo de 0,9 GB y un unico `model.safetensors` de 870,5 MB. La licencia se declara como `other`, con avisos de Apache-2.0 y de pesos heredados del modelo base. Tiene 90 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo borrador DSpark de 5 capas densas con cabeza Markov y cabeza de confianza, ejecutado sobre el target Qwen4Exp mediante decodificacion especulativa (Eagle3-like) |
-| Parametros totales | 664.569.857 (aproximadamente 664,6 M, segun metadatos del Hub) |
-| Parametros activos | no disponible (el checkpoint borrador es denso; el modelo objetivo asociado es MoE 125B/A5B) |
-| Longitud de contexto | 262.144 tokens en la configuracion de servido reportada (`max_model_len=262144`), condicionada por el modelo objetivo y el presupuesto de KV cache |
-| Tipos de cuantizacion | FP8 por bloques 128x128 (formato E4M3FN) en 21 proyecciones densas; BF16 para `qkv_proj`, `markov_head`, `confidence_head` y pesos de RMSNorm |
+| Arquitectura | Transformer de 5 capas densas con atencion completa (Qwen3DSparkModel) como draft model para speculation; se ejecuta en una pasada paralela de 5 capas mas proyeccion Markov W2 (dspark_draft_topk=64) |
+| Parametros totales | 664.569.857 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | No fijada por el borrador; el pack se disena para contextos de 4K a 262K en el modelo objetivo, con un barrido de suffix-decoding sobre los ultimos 8.192 tokens |
+| Tipos de cuantizacion | FP8 blockwise 128x128 E4M3FN en 21 proyecciones densas del backbone; qkv_proj, markov_head, confidence_head y pesos RMSNorm en BF16; KV cache FP8 |
 | Idiomas soportados | no disponible |
-| Licencia | other (incluye avisos de Apache-2.0 y de pesos del modelo base en el archivo NOTICE) |
-| Formato de pesos | safetensors (`model.safetensors`, 870,5 MB); libreria declarada `vllm` |
+| Licencia | other (avisos de Apache-2.0 y de pesos del modelo base) |
+| Formato de pesos | safetensors (un unico archivo de 870,5 MB); config.json compatible con vLLM; scripts de cuantizacion en Python/NumPy |
 
 ## Arquitectura y entrenamiento
 
-El componente cuantizado es el borrador DSpark, una red densa de 5 capas que el autor describe con 21 proyecciones densas cuantizables: `fc`, `layers.0..4.self_attn.o_proj` y `layers.0..4.mlp.{gate,up,down}_proj`. Estas se han convertido de BF16 (917,5 MB) a FP8 por bloques (458,9 MB), una reduccion de 2,00x, manteniendo un SQNR de al menos 31,54 dB y una similitud coseno de al menos 0,99965 en todos los tensores. La ejecucion se delega en el kernel nativo de Blackwell `B12xFp8BlockScaledMMKernel`. Se preservan en BF16 `qkv_proj` (con prefijo `start_layer_id=48` sobre `model.layers.48..52.self_attn.qkv_proj`), `markov_head`, `confidence_head` y los pesos de normalizacion para no degradar la fidelidad del borrador.
+El modelo es un draft model de arquitectura Qwen3DSparkModel compuesto por 5 capas densas con atencion completa y un cabezal Markov (`markov_head`) mas un cabezal de confianza (`confidence_head`). En lugar del esquema secuencial es-basado en MTP de 5 pasos y top-10 en BF16 del modelo base (~3,05 GB por paso de trafico y ~5,03 GB residentes), este pack ejecuta una unica pasada paralela de 5 capas y una proyeccion Markov W2 con `dspark_draft_topk=64`, reduciendo el trafico por paso a ~224 KB frente a ~890 MB.
 
-Frente al borrador MTP BF16 top-10 secuencial de 5 pasos incluido de serie (~3,05 GB de trafico por paso y ~5,03 GB residentes), este paquete usa un forward paralelo unico de 5 capas mas una proyeccion Markov W2 con `dspark_draft_topk=64`, lo que reduce el trafico a unos 224 KB por paso frente a unos 890 MB. Sobre ese borrador se anade una cascada SuffixDecoding (`suffix_cascade.py`, activada con `VLLM_SUFFIX_CASCADE=1`) con dos kernels Triton sin sincronizacion con CPU: uno de ~0,008 ms y otro que parchea logits one-hot en las posiciones con coincidencia de sufijo (`match_len >= 6` en cualquier punto o `>= 5` dentro de la salida generada, sobre los ultimos 8.192 tokens); el autor la declara 100% sin perdidas bajo rechazo muestral probabilista por bloques. Para la variante Orca se sustituyen 96 proyecciones FP32 por paso y cuatro operaciones de PyTorch por un kernel Triton en sitio (de 2,28 ms a 0,61 ms, 1,67 ms ahorrados por paso). Los parches `patch_b12x.py` implementan `SupportsEagle3`/`EagleModelMixin` en `Qwen4ExpModel`, `Qwen4ExpForCausalLM` y `Qwen4ExpForConditionalGeneration`, capturando la media de las cuatro ramas de hyper-connection antes de las capas (2, 13, 24, 35, 46).
+La cuantizacion FP8 por bloques de 128x128 (E4M3FN) cubre 21 proyecciones densas del backbone (`fc`, `layers.0..4.self_attn.o_proj`, `layers.0..4.mlp.{gate,up,down}_proj`), que pasan de 917,5 MB en BF16 a 458,9 MB en FP8 por bloques (2,00x de reduccion) con SQNR >= 31,54 dB y similitud coseno >= 0,99965 por tensor, ejecutando sobre `B12xFp8BlockScaledMMKernel` de Blackwell. Se preservan en BF16 `qkv_proj` (con prefijo `start_layer_id=48` en `model.layers.48..52.self_attn.qkv_proj`), `markov_head`, `confidence_head` y las normalizaciones RMSNorm para mantener la fidelidad del borrador.
 
-No se aportan datos sobre el corpus de entrenamiento del borrador ni sobre fases de RLHF o DPO: el repositorio es una conversion de cuantizacion del modelo base `shadowpa0327/Qwen3.8-Flash-Next-DSpark`.
+El pack anade tres optimizaciones de runtime: KV cache FP8 con `TRITON_ATTN` y `block_size=4080` (que reporta 446K -> 837,7K tokens de KV y 3,20x de concurrencia a 262K), speculation adaptativa por tamano de batch (`[[1,2,7],[3,5,4],[6,12,3]]`, con 30/30 graficas CUDA completas) y una cascada Triton de SuffixDecoding en L2 (`VLLM_SUFFIX_CASCADE=1`) que escanea los ultimos 8.192 tokens en GPU y parchea `draft_logits` one-hot en coincidencias de sufijo (match_len >= 6 en prompt o salida, o >= 5 dentro de la salida generada), manteniendo la verificacion probabilistica sin perdida. Para la variante Orca se incluye una proyeccion Triton fusionada (`orca_triton.py`) que reduce el coste de 2,28 ms a 0,61 ms por paso.
+
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa del modelo objetivo Qwen3.8-Flash-Next-125B-A5B en variantes INT4-AutoRound base y Orca-abliterated.
-- Verificacion probabilistica por bloques sin perdidas, con rechazo muestral que garantiza la misma distribucion que una decodificacion sin especulacion.
-- Anchura de especulacion configurable, validada hasta K=7 (frente a K=5 del MTP de serie).
-- Captura de estados ocultos auxiliares para borradores tipo Eagle3 en modelos con arquitectura Qwen4Exp de cuatro ramas de hyper-connection.
-- Cascada SuffixDecoding en GPU para reutilizacion de sufijos de prompt y salida, sin sincronizacion con CPU.
-- Proyeccion fusionada en Triton para la direccion de rechazo de modelos Orca (variante abliterated).
-- No realiza generacion de texto de forma autonoma, ni tool calling, ni razonamiento, ni vision, ni capacidades multilingues: estas capacidades residen en el modelo objetivo.
+- Generacion de texto autoregresiva como modelo borrador para decodificacion especulativa en vLLM.
+- Aceleracion de decodificacion en cargas de codigo, matematicas, JSON estructurado y edicion de archivos por agentes.
+- Speculation adaptativa por tamano de batch: K=7 en batches de 1-2, K=4 en 3-5 y K=3 en 6-12.
+- SuffixDecoding en GPU con coincidencia exacta de sufijos en prompt y salida generada, sin sincronizacion con CPU.
+- Integracion con vLLM V2 mediante graficas CUDA completas (30/30 capturadas para objetivo y DSpark).
+- Compatibilidad con KV cache FP8 en `b12x_qsa` y `TRITON_ATTN` sobre GB10 (SM121).
+- Captura de estados ocultos auxiliares de `Qwen4Exp` mediante implementacion de `SupportsEagle3` / `EagleModelMixin` sobre `Qwen4ExpModel`, `Qwen4ExpForCausalLM` y `Qwen4ExpForConditionalGeneration`, con media de hyper-connections de 4 ramas antes de las capas (2, 13, 24, 35, 46).
+- Soporte de variante base (`ORCA=0`) y variante Orca (`ORCA=1`) con kernel Triton fusionado.
+- No incluye: vision, audio, tool calling propio ni modo thinking documentados para este draft model.
 
 ## Casos de uso
 
-- Servido de codigo en un unico DGX Spark: el paquete reporta 59,1 tok/s en `code_gen` (350 tokens, modo thinking, temperatura 0,6) frente a 54,3 tok/s del MTP BASELINE, con 3,16 tokens aceptados por paso; adecuado cuando no hay GPU de centro de datos disponible y el ancho de banda LPDDR5X es el limite.
-- Edicion de ficheros en agentes: en la carga `code_edit_copy` el pack mide 70,2 tok/s con 3,80 tokens aceptados por paso, rendimiento cercano al baseline (72,9 tok/s con 4,53), lo que permite ejecutar bucles agente-herramienta con contexto compartido.
-- Razonamiento matematico en modo thinking: los datos de decodificacion especulativa cubren math y structured JSON con ventana de 262.144 tokens, util para pipelines que requieren salida estructurada con presupuesto de latencia ajustado.
-- Inferencia multi-tenant moderada: con 4 flujos concurrentes el pack alcanza 160,6 tok/s agregados, suficiente para un servicio interno de desarrollo con pocos usuarios simultaneos.
-- Evaluacion y ajuste de modelos abliterated: los modulos `flashnext-int4-b12x-orca-dspark` y el kernel fusionado `orca_triton.py` permiten comparar fidelidad y rendimiento entre variantes Orca y base bajo la misma pila de servido.
-- Reproduccion de la cuantizacion: el script `scripts/quantize_dspark_fp8.py` (Python/NumPy puro) permite regenerar los pesos FP8-block y auditar SQNR y similitud coseno antes de desplegar.
-- Prototipado de decodificacion especulativa en vLLM: los parches `patch_b12x.py` sirven como referencia de implementacion de `SupportsEagle3` sobre modelos Qwen4Exp con captura de estados ocultos en las capas 2, 13, 24, 35 y 46.
+- Servicio de alta concurrencia en un DGX Spark: el pack ofrece speculation adaptativa (K=7/K=4/K=3) y KV cache FP8 con `block_size=4080`, lo que permite servir varios streams simultaneos sobre un unico GB10 con el objetivo INT4-AutoRound y alcanzar picos de 211-224 tok/s.
+- Generacion de codigo en produccion sobre hardware de borde: el borrador acelera modelos de 125B-A5B en tareas de codigo a 98-133 tok/s en un solo stream, adecuado para asistentes locales en entornos sin GPU de datacenter.
+- Edicion de archivos por agentes: la cascada de SuffixDecoding con coincidencia de sufijos (match_len >= 6) reduce pasos en bucles agenticos que reutilizan prefijos de prompt y fragmentos de salida previos.
+- Salida de JSON estructurado: el autor reporta ganancias medidas especificamente en cargas de JSON estructurado, utiles para APIs internas que requieren respuestas parseables a baja latencia.
+- Entornos con restricciones de memoria unificada: libera 6 GiB frente al MTP BF16 de serie y permite `28g` de KV cache FP8, facilitando contextos de hasta 262K en 121 GiB de RAM.
+- Despliegue de modelos abliterated (Orca): los scripts y recetas Orca incluyen el kernel Triton fusionado que reduce el coste de la proyeccion de direccion de rechazo de 2,28 ms a 0,61 ms por paso.
+- Evaluacion e investigacion de decodificacion especulativa: la reproducibilidad mediante `quantize_dspark_fp8.py` en Python/NumPy permite auditar la cuantizacion FP8 por bloques y medir SQNR y similitud coseno.
 
 ## Benchmarks y rendimiento
 
-Medidos por el autor en una unica NVIDIA DGX Spark (GB10 `sm_121a`, 121 GiB LPDDR5X unificada, `vllm 0.1.dev21830+g8244d1c44.d20261102`, CUDA 13.0, PyTorch 2.13.0) sirviendo `azampatti/Qwen3.8-Flash-Next-125B-A5B-INT4-AutoRound` en variante Orca con `max_model_len=262144`, `kv_cache_bytes=20g` y `block_size=1632`.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible. Los unicos datos de rendimiento son de inferencia del pack:
 
-| Metrica | MTP baseline (K=5, BF16 top-10) | Este pack (FP8-block DSpark K=7 + cascada + Orca fusionado) | Delta |
-|---|---:|---:|---:|
-| Tamano del checkpoint borrador | ~5,03 GB (`draft-k10`) | 870,5 MB | -4,16 GB |
-| RAM unificada disponible en carga | 11 GiB | 17 GiB (carga de modelo 68,83 GiB) | +6 GiB |
-| `step_ms` target + borrador | 61,8-62,2 ms (K=5) | 53,0-54,4 ms (K=7) | -14% |
-
-| Carga | Modo | MTP baseline (K=5) | Este pack (K=7) | Aceptados de media por paso | `step_ms` | Aceptacion por posicion [1..7] |
-|---|---|---:|---:|---:|---:|---|
-| `code_gen` (350 tok) | Thinking, t=0,6 | 54,3 tok/s (3,37) | 59,1 tok/s | 3,16 | 53,2 ms | [0,77; 0,58; 0,36; 0,22; 0,12; 0,07; 0,05] |
-| `code_edit_copy` (350 tok) | Thinking, t=0,6 | 72,9 tok/s (4,53) | 70,2 tok/s | 3,80 | no disponible | no disponible |
-
-Ademas, el autor menciona 98-133 tok/s en un solo flujo y 160,6 tok/s agregados con 4 flujos concurrentes. No se han publicado en la informacion disponible resultados de benchmarks academicos como MMLU, HumanEval o GSM8K para este paquete.
+| Metrica | Valor reportado |
+|---|---|
+| Latencia por paso de decodificacion | 53,0-54,4 ms (frente a 62,0 ms de partida, -14%) |
+| Ancho de especulacion | K=7 a batch 1-2, K=4 a batch 3-5, K=3 a batch 6-12 |
+| Throughput de un solo stream | 98-133 tok/s |
+| Throughput pico en concurrencia | 211-224 tok/s |
+| Trafico por paso del borrador | ~224 KB frente a ~890 MB del MTP BF16 secuencial |
+| RAM unificada liberada | +6 GiB frente a MTP BF16 de serie |
+| Tokens de KV reportados | 446K -> 837,7K con `block_size=4080` y KV FP8 |
+| SQNR de cuantizacion | >= 31,54 dB |
+| Similitud coseno por tensor | >= 0,99965 |
+| Kernel Orca fusionado | 2,28 ms -> 0,61 ms por paso |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el checkpoint borrador ocupa 870,5 MB; la carga completa del modelo objetivo mas el borrador se reporta en 68,83 GiB, con 17 GiB de RAM unificada libre y `kv_cache_bytes=20g`.
-- GPU objetivo: NVIDIA DGX Spark con GB10 (`sm_121a`) y 121 GiB de memoria unificada LPDDR5X; los kernels FP8 por bloques dependen de Blackwell y del kernel `B12xFp8BlockScaledMMKernel`, por lo que no son portables a arquitecturas anteriores.
-- No cabe en GPU de consumo: el modelo objetivo de 125B en INT4 y un presupuesto de 20 GiB de KV cache exceden la VRAM de cualquier RTX; el borrador por si solo (870,5 MB) si cabreria, pero no tiene sentido sin el modelo objetivo.
-- Opciones de despliegue: vLLM (imagen `ghcr.io/spark-arena/dgx-vllm-eugr-nightly-b12x:latest`), recetas `sparkrun` incluidas en `recipes/`, modulos de runtime en `mods/`. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: `step_ms` de 53,0-54,4 ms con K=7; 59,1 tok/s en `code_gen`, 70,2 tok/s en `code_edit_copy`, 98-133 tok/s en un flujo y 160,6 tok/s con 4 flujos concurrentes.
-- Requisitos de software: CUDA 13.0 y PyTorch 2.13.0 segun el entorno medido; kernels Triton propios.
+- GPU objetivo: NVIDIA DGX Spark con GB10 (SM121), ~273 GB/s de ancho de banda y 121 GiB de RAM unificada; el pack asume arquitectura Blackwell por el uso de `B12xFp8BlockScaledMMKernel`.
+- VRAM del borrador: 870,5 MB en safetensors FP8-block (frente a 1.329,4 MB del borrador BF16 original); el pack reporta ~5,03 GB residentes para el borrador BF16 de serie y reduce el tráfico de memoria de forma sustancial.
+- Requisitos del modelo objetivo: el ejemplo del autor usa `azampatti/Qwen3.8-Flash-Next-125B-A5B-INT4-AutoRound` en variante base u Orca, con KV cache `28g` FP8 y `block_size=4080`; no se especifica VRAM total minima para el objetivo en la informacion disponible.
+- Cabe en GPU consumer: no disponible (el pack esta disenado para GB10, no se reportan pruebas en RTX 4090 u otras consumer GPU).
+- Despliegue: vLLM (`vllm-node-b12x`) con graficas CUDA completas, mods de runtime `flashnext-int4-b12x-dspark` (base) y `flashnext-int4-b12x-orca-dspark` (Orca), recetas `sparkrun` en YAML y kernels Triton propios; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 53,0-54,4 ms por paso, 98-133 tok/s en un stream, 211-224 tok/s pico en concurrencia, 6 GiB de RAM unificada liberados y ~2x de capacidad de KV efectiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento servido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este pack (DSpark FP8-block + cascada + Orca fusionado) | Borrador especulativo cuantizado | 664,6 M | 262.144 (via target) | 53,0-54,4 ms/paso en GB10 | other | Hugging Face (repo Zoli2k) |
-| `shadowpa0327/Qwen3.8-Flash-Next-DSpark` (base sin cuantizar) | Borrador especulativo BF16 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| MTP BF16 top-10 de serie (K=5) | Borrador especulativo del target | ~5,03 GB residentes | 262.144 (via target) | 61,8-62,2 ms/paso en GB10 | segun licencia del target (`other`) | Incluido con el modelo objetivo |
-| `azampatti/Qwen3.8-Flash-Next-125B-A5B-INT4-AutoRound` | Modelo objetivo MoE cuantizado INT4 | 125B totales, 5B activos | 262.144 | 54,3-72,9 tok/s con borrador de serie | no disponible | Hugging Face |
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada. Comparacion cualitativa basada en los artefactos mencionados en la propia model card:
+
+| Aspecto | Este modelo (FP8-block DSpark) | DSpark BF16 (`shadowpa0327/Qwen3.8-Flash-Next-DSpark`) | Qwen3.8-Flash-Next-125B-A5B-Orca-UltraMTP (base MTP INT4-g32) |
+|---|---|---|---|
+| Tipo | Draft model FP8-block | Draft model BF16 | Stack alternativo con MTP nativo y capa lateral INT4-g32 |
+| Tamano de pesos | 870,5 MB | 1.329,4 MB | no disponible |
+| Latencia de paso | 53,0-54,4 ms | 62,0 ms (referencia del autor) | no disponible |
+| Ancho de especulacion | Hasta K=7 con escalado por batch | K=5 | no disponible |
+| KV cache | FP8, `block_size=4080`, 837,7K tokens | no disponible | no disponible |
+| Suffix-decoding | Si, cascada Triton en GPU | No documentado | No documentado |
+| Licencia | other (avisos Apache-2.0) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 26 de diciembre de 2026: es una publicacion muy reciente y sin validacion independiente.
-- Todos los datos de rendimiento son reportados por el autor y estan atados a una pila concreta (imagen nightly de vLLM, CUDA 13.0, PyTorch 2.13.0, `sparkrun`): cualquier actualizacion de versiones puede invalidar las ganancias.
-- Depende de kernels Triton y de parches de runtime (`patch_b12x.py`, `suffix_cascade.py`, `orca_triton.py`) que modifican vLLM; su mantenimiento frente a versiones futuras de vLLM no esta garantizado.
-- La licencia es `other` con avisos de Apache-2.0 y de pesos del modelo base; es imprescindible revisar el archivo `NOTICE` y la licencia original de Qwen antes de cualquier uso comercial.
-- En `code_edit_copy` el pack es ligeramente mas lento que el MTP de serie (70,2 frente a 72,9 tok/s), por lo que no es una mejora universal en todas las cargas.
-- Riesgo de alucinacion: al ser un borrador especulativo, su salida siempre pasa por verificacion del modelo objetivo, por lo que el riesgo de alucinacion recae en el target y no en este checkpoint; cualquier fallo en el parcheo de logits one-hot de la cascada de sufijos debe validarse por el usuario.
-- La cuantizacion introduce un error acotado (SQNR >= 31,54 dB, coseno >= 0,99965) que puede reducir la tasa de aceptacion si se combina con anchuras K mas altas o con endpoints de temperatura altos.
-- No se documentan idiomas soportados ni sesgos conocidos del borrador.
-- Requiere hardware Blackwell GB10; no hay soporte documentado para CUDA en arquitecturas Ampere, Ada o Hopper.
+- Licencia `other` con avisos separados de Apache-2.0 y de pesos del modelo base: antes de uso comercial es necesario revisar el archivo NOTICE y los terminos del modelo base `shadowpa0327/Qwen3.8-Flash-Next-DSpark` y de la familia Qwen3.8.
+- Es un modelo borrador de 664 millones de parametros, no un generador autonomo: no debe usarse para generar respuestas por si solo ni para tareas fuera de la decodificacion especulativa.
+- Requiere el modelo objetivo y los mods de vLLM especificos (`patch_b12x.py`, `Qwen4Exp` con `SupportsEagle3`); no es un paquete portable a vLLM de serie ni a otros motores.
+- Las optimizaciones reportadas (rendimiento, latencia, ahorro de memoria) son cifras del autor y no han sido verificadas de forma independiente; no hay benchmarks publicados.
+- Orientado a GB10/Blackwell (SM121): el uso de `B12xFp8BlockScaledMMKernel` y kernels Triton especificos implica que otros GPUs pueden no aplicar o no estar soportados.
+- Riesgo de alucinacion, sesgos y calidad linguistica del borrador no evaluados en la informacion disponible; el modelo limita los idiomas soportados a "no disponibles".
+- La cuantizacion FP8 afecta a 21 proyecciones densas; `qkv_proj`, cabezales y RMSNorm permanecen en BF16, por lo que el ahorro de memoria no es total.
+- La cascada de SuffixDecoding parchea logits solo en coincidencias exactas de sufijo; su beneficio depende de que el prompt o la salida reutilicen fragmentos, y no aporta mejoras en texto novedoso.
+- El paquete incluye codigo de runtime (`mods/`, `scripts/`) que se ejecuta junto a vLLM; conviene auditar los mods antes de desplegarlos en entornos compartidos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Zoli2k/Qwen3.8-Flash-Next-DSpark-FP8-DGX-Spark
-- Modelo base: https://huggingface.co/shadowpa0327/Qwen3.8-Flash-Next-DSpark
-- Modelo objetivo servido: `azampatti/Qwen3.8-Flash-Next-125B-A5B-INT4-AutoRound` (referenciado en la model card; no se proporciona URL completa)
-- Paper referenciado en las etiquetas: https://arxiv.org/abs/2411.04975
-- Imagen de contenedor usada en las mediciones: `ghcr.io/spark-arena/dgx-vllm-eugr-nightly-b12x:latest` (referenciada en la model card; no se proporciona URL completa)
+- Modelo en Hugging Face: https://huggingface.co/Zoli2k/Qwen3.8-Flash-Next-DSpark-FP8-DGX-Spark
+- Modelo base (DSpark): https://huggingface.co/shadowpa0327/Qwen3.8-Flash-Next-DSpark
+- Stack alternativo Orca UltraMTP mencionado: https://huggingface.co/Zoli2k/Qwen3.8-Flash-Next-125B-A5B-Orca-UltraMTP-DGX-Spark
+- Modelo objetivo en las recetas: `azampatti/Qwen3.8-Flash-Next-125B-A5B-INT4-AutoRound` (no se incluye URL en la informacion proporcionada)
+- Paper referenciado por el tag arXiv: https://arxiv.org/abs/2411.04975
+- Repositorios y demos: no disponibles en la informacion proporcionada.

@@ -2,111 +2,118 @@
 
 ## Resumen
 
-TotalSegmentator-KonfAI es una adaptación acelerada con KonfAI del modelo TotalSegmentator, un sistema de segmentación médica multi-órgano para imágenes de tomografía computarizada (CT) y resonancia magnética (MRI). Lo desarrolla VBoussot y se distribuye bajo licencia Apache 2.0 en Hugging Face, con un repositorio de 7,6 GB.
+TotalSegmentator-KonfAI es una adaptación acelerada con KonfAI del modelo TotalSegmentator, una red de segmentación multiórgano de cuerpo completo para tomografías computarizadas (CT) y resonancia magnética (MRI). Lo publica el usuario VBoussot en Hugging Face y reempaqueta los modelos nnU-Net originales de TotalSegmentator (desarrollado por wasserth) en un formato ejecutable mediante la librería KonfAI y exportable a ONNX.
 
-El modelo resuelve la segmentación automática de estructuras anatómicas en volúmenes 3D: desde 117 órganos en CT de cuerpo completo hasta 50 estructuras en MRI, 77 etiquetas dentales en CBCT/CT y 4 etiquetas de vasos pulmonares. Su relevancia radica en que reimplementa el pipeline de TotalSegmentator sobre el framework KonfAI, logrando entre 1,8 y 3,9 veces más velocidad y entre 2,7 y 4,8 veces menos RAM de host que la implementación original, manteniendo los mismos pesos.
+El modelo resuelve la segmentación automática de estructuras anatómicas: hasta 117 etiquetas en CT (`total`), 50 en MRI (`total_mr`), 77 etiquetas dentales (`teeth`), 7 estructuras craneofaciales y 4 relacionadas con vasos pulmonares. Su relevancia actual radica en el rendimiento: en una CT de 512 × 512 × 325 píxeles con el modelo `total` y su ensemble de 5 modelos, KonfAI completa la inferencia en 28 s con 9,4 GiB de VRAM y 2,6 GiB de RAM, frente a 121 s, 11,7 GiB de VRAM y 32,0 GiB de RAM del TotalSegmentator original (4,4 veces más rápido).
 
-La arquitectura subyacente es una 3D residual UNet con parches de `[96, 128, 160]` voxels remuestreados a 1,5 mm, con variantes específicas para dientes, estructuras craneofaciales y vasos pulmonares que conservan los planes de nnU-Net originales.
+La arquitectura subyacente es nnU-Net PlainConvUNet, con parches de `[128, 128, 128]` para `total`, `[96, 128, 160]` para `total-3mm` y `[96, 96, 128]` para `total_mr-3mm`, reescalados a 1,5 mm cuando no se indica otro espaciado. El repositorio ocupa 9,8 GB y acumula 12.622 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | 3D residual UNet (basada en nnU-Net) |
+| Arquitectura | nnU-Net PlainConvUNet (red convolucional 3D tipo U-Net) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en formato ONNX) |
-| Idiomas soportados | no aplica (segmentación de imagen médica) |
+| Longitud de contexto | no aplica (modelo de segmentación de imagen) |
+| Tipos de cuantizacion | no disponible (exportación a ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Pipeline | image-segmentation |
-| Libreria | konfai |
-| Tamano del repositorio | 7,6 GB |
-| Modalidades | CT, MRI, CBCT |
-| Variantes | `total` (117 etiquetas, ensemble de 5), `total-3mm` (117, 1 modelo), `total_mr` (50, ensemble de 2), `total_mr-3mm` (50, 1 modelo), `teeth` (77, 0,5 mm), `craniofacial_structures` (7, 0,5 mm), `lung_vessels` (4), `total-3mm-crop` (117, 3 mm) |
+| Formato de pesos | KonfAI / ONNX (librería `konfai`, tag `onnx`) |
+
+Variantes incluidas en el repositorio:
+
+| Tarea | Modalidad | Etiquetas | Ensemble | Notas |
+|---|---|---|---|---|
+| `total` | CT | 117 | 5 | máxima precisión |
+| `total-3mm` | CT | 117 | 1 | rápido (3 mm) |
+| `total_mr` | MRI | 50 | 2 | — |
+| `total_mr-3mm` | MRI | 50 | 1 | rápido (3 mm) |
+| `teeth` | CBCT / CT | 77 | 1 | 0,5 mm, recorta a los dientes |
+| `craniofacial_structures` | CT / CBCT | 7 | 1 | 0,5 mm, recorta al cráneo |
+| `lung_vessels` | CT | 4 | 1 | recorta a los pulmones |
+| `total-3mm-crop` | CT | 117 | 1 | usado para recorte |
+| `total-6mm-crop` | CT | 117 | 1 | usado para recorte |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una 3D residual UNet, herencia directa de los planes de nnU-Net utilizados por TotalSegmentator. El pipeline estándar (`total`) procesa parches de `[96, 128, 160]` voxels remuestreados a 1,5 mm de espaciado, con un ensemble de 5 modelos para maximizar la precisión. Las variantes `teeth`, `craniofacial_structures`, `lung_vessels` y `total-3mm-crop` conservan los parches y espaciados de sus respectivos planes nnU-Net originales (0,5 mm para dientes y estructuras craneofaciales, 3 mm para las variantes rápidas).
+El modelo emplea la arquitectura nnU-Net PlainConvUNet, una U-Net convolucional 3D con bloques de convolución estándar (sin atención ni mecanismos transformer), que es la base de TotalSegmentator. La adaptación a KonfAI mantiene los pesos y planes de nnU-Net pero reorganiza la ejecución: los datos se reescalan a 1,5 mm salvo indicación contraria y se procesan por parches de tamaño `[128, 128, 128]` en `total`, `[96, 128, 160]` en `total-3mm` y `[96, 96, 128]` en `total_mr-3mm`; el resto de variantes usan el parche definido en sus planes de nnU-Net. El tamaño de batch se ajusta automáticamente a la memoria libre de la GPU y se puede forzar con `--patch-size` y `--batch-size`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo de segmentación). La innovación técnica principal es la reimplementación del pipeline sobre KonfAI, que introduce selección automática del tamaño de batch según la VRAM libre, acumulación en GPU y streaming para volúmenes grandes, lo que permite reducir el uso de RAM de host y acelerar la inferencia sin modificar los pesos. Las variantes `teeth`, `craniofacial_structures`, `lung_vessels` y `total-3mm-crop` requieren una versión de KonfAI superior a 1.8.8.
+No se proporcionan en la información disponible detalles sobre el número de tokens o volúmenes de entrenamiento, la composición del dataset, ni si se aplicó ajuste fino con RLHF o DPO (no aplica en un modelo de segmentación). Las imágenes de ejemplo del repositorio proceden de SynthRAD2025 (CC BY-NC 4.0) y de TotalSegmentator MRI (CC BY 4.0, con imágenes de Imaging Data Commons bajo CC BY 3.0 o CC BY 4.0). Los modelos requieren KonfAI 1.9.2 o superior.
 
 ## Capacidades
 
-- Segmentación 3D multi-órgano en CT de cuerpo completo con 117 etiquetas.
-- Segmentación en MRI con 50 etiquetas (`total_mr`).
-- Segmentación dental en CBCT/CT con 77 etiquetas a 0,5 mm de resolución (`teeth`).
-- Segmentación de estructuras craneofaciales (7 etiquetas) a 0,5 mm (`craniofacial_structures`).
-- Segmentación de vasos pulmonares (4 etiquetas) con recorte automático a los pulmones (`lung_vessels`).
-- Variantes rápidas a 3 mm (`total-3mm`, `total_mr-3mm`) para equipos con menos de 24 GB de VRAM.
-- Recorte automático de regiones de interés (`total-3mm-crop`).
-- Selección automática de batch size en función de la VRAM disponible.
-- Despliegue mediante CLI (`totalsegmentator-konfai`), runner genérico de KonfAI y visor interactivo SlicerKonfAI.
-- No dispone de capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
+- Segmentación multiórgano de cuerpo completo en CT con hasta 117 etiquetas (`total`).
+- Segmentación en MRI con hasta 50 etiquetas (`total_mr`).
+- Segmentación dental en CBCT/CT con 77 etiquetas (`teeth`), a 0,5 mm.
+- Segmentación de estructuras craneofaciales (7 etiquetas) a 0,5 mm.
+- Segmentación de vasos pulmonares (4 etiquetas).
+- Modos "crop": recorte automático a regiones de interés (dientes, cráneo, pulmones) para segmentaciones de alta resolución.
+- Variantes rápidas a 3 mm y 6 mm para flujos de trabajo con menos memoria o menor tiempo de ejecución.
+- Soporte de ensemble: `total` combina 5 modelos y `total_mr` combina 2.
+- Ejecución mediante línea de comandos (`totalsegmentator-konfai`) o runner genérico de KonfAI.
+- Integración interactiva con SlicerKonfAI, con diálogo avanzado para sobrescribir tamaño de parche y batch.
+- No dispone de capacidades de texto, visión general, tool calling, agentes ni multilingüismo: es un modelo puramente de segmentación de imagen médica.
 
 ## Casos de uso
 
-- Planificación quirúrgica en oncología: el modelo `total` segmenta 117 órganos en CT de cuerpo completo, permitiendo delimitar volúmenes tumorales y órganos de riesgo con un ensemble de 5 modelos para mayor precisión en el contorno.
-- Dosimetría en radioterapia: la segmentación automática de órganos de riesgo (OAR) acelera la planificación de tratamientos, y la variante `total-3mm` ofrece un equilibrio entre velocidad y precisión para volúmenes grandes.
-- Odontología y cirugía maxilofacial: la variante `teeth` segmenta 77 estructuras dentales a 0,5 mm en CBCT, útil para planificación de implantes y ortodoncia.
-- Análisis de vasos pulmonares: `lung_vessels` recorta automáticamente los pulmones detectados por `total-3mm-crop` y segmenta 4 etiquetas vasculares, aplicable en estudios de embolia pulmonar o planificación de resecciones.
-- Segmentación en MRI: `total_mr` segmenta 50 estructuras en resonancia magnética, útil en estudios de cuerpo completo o abdominales donde no hay CT disponible.
-- Investigación clínica a gran escala: el streaming de KonfAI mantiene el uso de VRAM acotado (10,6 GB en volúmenes de 512×512×531) frente a los 23,1 GB del original, lo que permite procesar cohortes grandes en GPUs de 24 GB.
-- Integración en visores médicos: SlicerKonfAI permite ajustar tamaño de parche y batch desde un diálogo avanzado, facilitando la validación interactiva por radiólogos.
+- **Segmentación de órganos en CT abdominal y torácica para investigación clínica**: usar `total` con su ensemble de 5 modelos para obtener las 117 etiquetas anatómicas a 1,5 mm, con la precisión máxima del repositorio.
+- **Integración en PACS o pipelines de radiología**: ejecutar `totalsegmentator-konfai segment total -i input_ct.nii.gz -o output/` sobre volúmenes NIfTI y consumir los archivos de etiquetas resultantes para medición volumétrica o planificación quirúrgica.
+- **Análisis dental en CBCT**: aplicar `teeth` (77 etiquetas, 0,5 mm) tras localizar los dientes con `craniofacial_structures`, útil para ortodoncia o planificación de implantes.
+- **Evaluación de vasos pulmonares en CT de tórax**: usar `lung_vessels` (4 etiquetas) sobre el recorte que genera `total-3mm-crop` en los pulmones.
+- **Segmentación en resonancia magnética**: emplear `total_mr` (50 etiquetas, ensemble de 2) o `total_mr-3mm` (1 modelo, 3 mm) según el compromiso entre precisión y tiempo.
+- **Despliegue con memoria limitada**: usar las variantes `total-3mm` o `total-6mm-crop` para reducir el parche y la memoria pico, o ajustar `--patch-size` y `--batch-size` desde la CLI para adaptarse a la GPU disponible.
+- **Flujos interactivos en 3D Slicer**: ejecutar las variantes desde SlicerKonfAI y lanzar el recorte a cráneo o dientes desde el diálogo *Advanced*, útil para revisión manual en radioterapia o neurología.
+- **Orquestación de inferencia con KonfAI**: servir los modelos con el runner genérico `konfai-apps infer VBoussot/TotalSegmentator-KonfAI:total -i input_ct.nii.gz -o output/` dentro de un servicio de inferencia compartido con otros modelos KonfAI.
 
 ## Benchmarks y rendimiento
 
-Datos medidos con el mismo input, los mismos pesos (Datasets 291–295, 1,5 mm, ensemble de 5 modelos `total`), PyTorch 2.12.1 con cu13.0, una NVIDIA RTX PRO 5000 (24 GB) y TotalSegmentator 2.18.0 (2026-09-09):
+Se ha publicado una única medición de rendimiento en una CT de 512 × 512 × 325 píxeles con el modelo `total` (ensemble de 5 modelos, un archivo de etiquetas por lado), con GPU NVIDIA RTX PRO 5000 (24 GB), PyTorch 2.12.1, KonfAI 1.9.2 y TotalSegmentator 2.18.0, medida el 2026-12-26 como media de dos ejecuciones:
 
-| Caso (voxels) | Herramienta | Tiempo | RAM pico | VRAM pico |
-|---|---|---|---|---|
-| S (240 × 220 × 200) | KonfAI | 7,6 s | 5,0 GB | 12,3 GB |
-| S (240 × 220 × 200) | Original | 29,9 s | 22,6 GB | 3,3 GB |
-| M (249 × 246 × 246) | KonfAI | 17,7 s | 5,2 GB | 15,4 GB |
-| M (249 × 246 × 246) | Original | 58,3 s | 25,2 GB | 7,1 GB |
-| L (512 × 512 × 531) | KonfAI | 212 s | 17,6 GB | 10,6 GB |
-| L (512 × 512 × 531) | Original | 377 s | 47,9 GB | 23,1 GB |
+| Herramienta | Tiempo | RAM pico | VRAM pico |
+|---|---|---|---|
+| KonfAI | 28 s | 2,6 GiB | 9,4 GiB |
+| Original | 121 s | 32,0 GiB | 11,7 GiB |
 
-KonfAI es entre 1,8 y 3,9 veces más rápido y usa entre 2,7 y 4,8 veces menos RAM de host. En casos pequeños y medianos consume más VRAM que el original (intercambio por velocidad), pero en casos grandes el streaming acota la VRAM a 10,6 GB frente a los 23,1 GB del original. No se han publicado métricas de precisión (Dice, etc.) en la información disponible.
+KonfAI es 4,4 veces más rápido en esta CT y reduce la RAM pico de 32,0 GiB a 2,6 GiB. No se han publicado resultados de benchmarks de métricas de segmentación (Dice, precisión por órgano, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para `total` (ensemble de 5): 12,3 GB en casos pequeños, 15,4 GB en medianos y 10,6 GB en grandes (con streaming).
-- VRAM estimada para `total-3mm` (1 modelo): no disponible, pero el autor recomienda usarlo en tarjetas con menos de 24 GB.
-- GPU recomendadas: NVIDIA RTX PRO 5000 (24 GB) es la referencia medida; cualquier GPU con 24 GB o más debería ejecutar `total` con batch auto-seleccionado.
-- En consumer GPU: cabe en tarjetas de 24 GB (RTX 3090, RTX 4090) para `total`; para tarjetas con menos VRAM se recomienda `total-3mm`.
-- Opciones de despliegue: CLI `totalsegmentator-konfai`, runner genérico `konfai-apps infer`, SlicerKonfAI (interactivo), y el paquete PyPI `totalsegmentator-konfai`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentación).
-- Latencia y throughput: 7,6 s (S), 17,7 s (M) y 212 s (L) en RTX PRO 5000 para `total`; el original tarda 29,9 s, 58,3 s y 377 s respectivamente.
-- Tamaño del repositorio: 7,6 GB, lo que condiciona el espacio en disco y la descarga inicial.
+- **VRAM pico medida**: 9,4 GiB para `total` con ensemble de 5 modelos en una RTX PRO 5000 de 24 GB; el modelo original requiere 11,7 GiB.
+- **RAM pico**: 2,6 GiB frente a 32,0 GiB del original, lo que permite ejecutar en máquinas con menos memoria de sistema.
+- **GPUs recomendadas**: el autor reporta medidas sobre NVIDIA RTX PRO 5000 (24 GB); no se documentan resultados en A100, H100 o RTX 4090.
+- **Consumer GPU**: no disponible (no hay datos publicados de ejecución en GPU de consumo; las variantes `total-3mm`, `total_mr-3mm`, `teeth` y `craniofacial_structures` usan menos modelos o parches menores y deberían requerir menos VRAM, pero no se cuantifica).
+- **Ajuste de memoria**: el tamaño de batch se adapta a la memoria libre de la GPU y puede forzarse con `--patch-size` y `--batch-size`.
+- **Opciones de despliegue**: CLI `totalsegmentator-konfai`, runner genérico `konfai-apps infer`, SlicerKonfAI para uso interactivo, y exportación a ONNX (tag `onnx` del repositorio).
+- **Latencia y throughput**: 28 s por CT de 512 × 512 × 325 con `total` en RTX PRO 5000; no se documentan valores para otras variantes ni GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Tareas / etiquetas | Licencia | Rendimiento | Disponibilidad |
 |---|---|---|---|---|---|
-| TotalSegmentator-KonfAI | no disponible | no aplica (3D) | 1,8–3,9× más rápido que el original; 2,7–4,8× menos RAM | Apache 2.0 | Hugging Face, PyPI, GitHub |
-| TotalSegmentator (original) | no disponible | no aplica (3D) | Referencia: 29,9 s (S), 58,3 s (M), 377 s (L) | Apache 2.0 | GitHub, PyPI |
-| nnU-Net (framework base) | no disponible | no aplica (3D) | Depende del plan y dataset | Apache 2.0 | GitHub, PyPI |
+| TotalSegmentator-KonfAI (este) | nnU-Net PlainConvUNet vía KonfAI/ONNX | CT 117, MRI 50, dientes 77, cráneo 7, vasos 4 | Apache 2.0 | 28 s y 9,4 GiB VRAM en CT 512×512×325 (RTX PRO 5000) | Hugging Face (`VBoussot/TotalSegmentator-KonfAI`), PyPI `totalsegmentator-konfai` |
+| TotalSegmentator original | nnU-Net PlainConvUNet | misma cobertura anatómica (117 etiquetas CT, 50 MRI) | Apache 2.0 | 121 s, 11,7 GiB VRAM y 32,0 GiB RAM en la misma CT | GitHub `wasserth/TotalSegmentator`, PyPI `totalsegmentator` |
+| Otros modelos de segmentación multiórgano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de precisión ni de otros modelos comparables en la información proporcionada.
+La única comparativa directa documentada es frente al TotalSegmentator original, del que reutiliza los pesos y planes de nnU-Net: misma licencia (Apache 2.0), misma cobertura anatómica, pero menor tiempo (28 s frente a 121 s) y menor consumo de RAM (2,6 GiB frente a 32,0 GiB) con una VRAM pico algo inferior (9,4 GiB frente a 11,7 GiB). No se incluyen datos frente a otros modelos de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de precisión (Dice, Hausdorff, etc.) en la información disponible; el rendimiento reportado es exclusivamente de velocidad y memoria.
-- El uso de más VRAM en casos pequeños y medianos (12,3–15,4 GB frente a 3,3–7,1 GB del original) puede impedir la ejecución en GPUs de menos de 24 GB con la variante `total`; en esos casos hay que usar `total-3mm`.
-- Las variantes `teeth`, `craniofacial_structures`, `lung_vessels` y `total-3mm-crop` requieren KonfAI superior a 1.8.8; versiones anteriores fallan.
-- La segmentación está entrenada para CT, MRI y CBCT; no se garantiza su comportamiento en otras modalidades ni en anatomías fuera de distribución.
-- El modelo no procesa texto ni idiomas; no aplica la evaluación de sesgos lingüísticos, pero sí puede heredar sesgos de los datasets de entrenamiento de TotalSegmentator (composición demográfica no disponible).
-- Riesgo de alucinación de estructuras en volúmenes con artefactos, bajo contraste o campos de visión parciales; no se documentan umbrales de confianza en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero las imágenes de ejemplo del repositorio tienen licencias propias: `total/preview.webp` proviene de SynthRAD2025 (CC BY-NC 4.0, no comercial) y `total_mr/preview.webp` de TotalSegmentator MRI (CC BY 4.0, con imágenes de Imaging Data Commons bajo CC BY 3.0 o CC BY 4.0).
-- El tamaño del repositorio (7,6 GB) y la dependencia de KonfAI condicionan el despliegue en entornos con espacio o versiones restringidas.
+- **Sin benchmarks de precisión publicados**: solo se documenta rendimiento de tiempo y memoria, no métricas de segmentación (Dice, precisión). La precisión se hereda de los pesos de TotalSegmentator, sin cuantificación propia en la información disponible.
+- **Alucinación / errores de segmentación**: al ser un modelo de segmentación 3D, los riesgos son etiquetas incorrectas o incompletas en anatomías atípicas, artefactos de imagen o modalidades fuera de su dominio (CT, MRI, CBCT); no se documentan tasas de error.
+- **Restricciones de licencia**: los modelos se distribuyen bajo Apache 2.0, pero las imágenes de ejemplo de la model card incluyen datos de SynthRAD2025 bajo CC BY-NC 4.0 (uso no comercial) y de TotalSegmentator MRI bajo CC BY 4.0; las imágenes de Imaging Data Commons mantienen su licencia de colección (CC BY 3.0 o CC BY 4.0). Verificar la licencia de los datos de origen antes de uso comercial.
+- **Dependencia de versión**: los modelos requieren KonfAI 1.9.2 o superior; versiones anteriores pueden no cargarlos.
+- **Idiomas**: no aplica, pero el repositorio no documenta soporte de idioma alguno al no incluir componente de texto.
+- **Contexto y tamaño de entrada**: la inferencia se realiza por parches 3D de tamaño fijo según variante; volúmenes con espaciados o tamaños muy distintos a los planes de nnU-Net requieren reescalado a 1,5 mm o el uso de las variantes `-crop`.
+- **Datos no documentados**: número de parámetros, tamaño del dataset de entrenamiento, tipos de cuantización y rendimiento en GPU de consumo no están disponibles; no deben asumirse.
+- **Caveat de producción**: las medidas de rendimiento corresponden a una única CT y a una única GPU (RTX PRO 5000); el tiempo y la VRAM en otros equipos y volúmenes pueden variar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VBoussot/TotalSegmentator-KonfAI
+- Repositorio en Hugging Face: https://huggingface.co/VBoussot/TotalSegmentator-KonfAI
 - TotalSegmentator original: https://github.com/wasserth/TotalSegmentator
 - KonfAI: https://github.com/vboussot/KonfAI
 - SlicerKonfAI: https://github.com/vboussot/SlicerKonfAI
-- PyPI: https://pypi.org/project/totalsegmentator-konfai/
-- SynthRAD2025 (imagen de ejemplo): https://zenodo.org/records/14918089
-- TotalSegmentator MRI (imagen de ejemplo): https://zenodo.org/records/22688334
+- Paquete PyPI: https://pypi.org/project/totalsegmentator-konfai/
+- Dataset SynthRAD2025 (imagen de ejemplo `total`): https://zenodo.org/records/14918089
+- Dataset TotalSegmentator MRI (imagen de ejemplo `total_mr`): https://zenodo.org/records/22688334

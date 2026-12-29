@@ -2,97 +2,89 @@
 
 ## Resumen
 
-OpenMed/Qwen3-1.7B-WSP-Clinical-GGUF es la version cuantizada en formato GGUF del modelo OpenMed/Qwen3-1.7B-WSP-Clinical, un ajuste por edicion de pesos (weight-space programming) sobre Qwen/Qwen3-1.7B del equipo Qwen. El modelo base parte de la arquitectura transformer densa de Qwen3 con 1.7 mil millones de parametros y ventana de contexto nativa de 32.768 tokens (extensible). La edicion modifica unicamente las proyecciones de salida de tres cabezas de atencion (capa 21 cabeza 9, capa 23 cabeza 5 y capa 24 cabeza 10), sin reentrenamiento, para corregir un comportamiento concreto: que el modelo escriba la letra de la respuesta donde el original tiende a copiar el marcador `<letter>` del enunciado del examen.
+OpenMed Qwen3-1.7B WSP Clinical GGUF es la version cuantizada en formato GGUF del modelo OpenMed/Qwen3-1.7B-WSP-Clinical, un derivado de Qwen/Qwen3-1.7B (Apache-2.0) al que OpenMed ha aplicado una edicion directa en el espacio de pesos (weight-space programming) para corregir un comportamiento problematico en preguntas de examen clinico: en lugar de devolver la letra de la respuesta correcta, el modelo original tiende a copiar el marcador de posicion del enunciado. La edicion modifica unicamente las proyecciones de salida de tres cabezas de atencion (capa 21 cabeza 9, capa 23 cabeza 5 y capa 24 cabeza 10); el resto de los pesos permanece identico a Qwen3-1.7B.
 
-El modelo esta orientado a preguntas de opcion multiple de tipo medico (MedQA-USMLE, MedMCQA, subconjunto medico de MMLU) y produce razonamiento previo a la respuesta final. Esta pensado para investigacion sobre edicion de modelos y evaluacion, no para uso clinico. El autor, OpenMed, mantiene un catalogo de mas de 2.300 modelos abiertos para texto clinico y biomedico y un SDK en Python (openmed) para desidentificacion, NER clinico y utilidades FHIR/HL7.
+El modelo tiene 2.031.739.904 parametros y opera en ingles, con una ventana de contexto practica de 16.384 tokens, suficiente para acomodar las respuestas razonadas que genera antes de emitir una respuesta final. Combina un modo de razonamiento (etiquetas think) seguido de una respuesta en el campo `content`, lo que permite separar el trazado de razonamiento de la respuesta final en entornos compatibles con la API de OpenAI.
 
-La relevancia de esta ficha radica en que documenta un caso de edicion quirurgica de pesos que sobrevive a la cuantizacion: los tres ficheros GGUF (Q4_K_M, Q8_0 y F16) conservan las cabezas editadas, lo que permite ejecutar el modelo en hardware de consumo con llama.cpp y una API compatible con OpenAI.
+Su relevancia actual radica en que demuestra que una intervencion minima en pesos, sin reentrenamiento, puede corregir fallos sistematicos de formato y adherencia a instrucciones en modelos de razonamiento pequenos, y que dicha intervencion sobrevive a la cuantizacion a Q4_K_M, Q8_0 y F16. Aunque el modelo esta orientado a investigacion mitologica y evaluacion de tecnicas de edicion de modelos, la licencia Apache-2.0 y el formato GGUF facilitan su ejecucion en hardware de consumo con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), edicion de pesos en 3 cabezas de atencion |
+| Arquitectura | Transformer denso basado en Qwen3-1.7B con edicion de pesos (weight-space programming) en tres cabezas de atencion |
 | Parametros totales | 2.031.739.904 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens nativos en Qwen3; el ejemplo de uso emplea 16.384 tokens |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, F16 |
-| Idiomas soportados | en |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 16.384 tokens recomendados (contexto de evaluacion del modelo fuente); no se especifica la longitud maxima nativa |
+| Tipos de cuantizacion | GGUF en Q4_K_M (1,28 GB), Q8_0 (2,17 GB) y F16 (4,07 GB) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (compatible con llama.cpp; el modelo base esta en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso Qwen3 de 1.7B parametros. No hay entrenamiento adicional: la intervencion consiste en editar directamente los pesos de las proyecciones de salida de tres cabezas de atencion (capa 21 cabeza 9, capa 23 cabeza 5, capa 24 cabeza 10). El resto de pesos son identicos a Qwen/Qwen3-1.7B. El objetivo de la edicion es que el modelo emita la letra de la respuesta en el formato `Answer: <letter>` en lugar de copiar el marcador del enunciado.
+La arquitectura subyacente es el transformer denso de Qwen3-1.7B (familia Qwen3 del equipo Qwen), compuesta por capas de atencion y bloques feed-forward estandar. Sobre ella, OpenMed no ha realizado entrenamiento adicional: la intervencion es una edicion directa en el espacio de pesos que modifica las proyecciones de salida de tres cabezas de atencion concretas (capa 21 cabeza 9, capa 23 cabeza 5, capa 24 cabeza 10). El objetivo de la edicion es que el modelo emita la letra de opcion correcta en lugar de copiar el marcador `\u003cletter>` presente en el enunciado, un fallo frecuente cuando se formulan preguntas de opcion multiple en formato de examen.
 
-El modelo conserva el modo de razonamiento de Qwen3: genera primero el razonamiento (etiquetas think) y despues la respuesta. En llama-server, el razonamiento se devuelve en el campo `reasoning_content` y la respuesta en `content`. La model card indica que la edicion sobrevive a la cuantizacion: se leyeron las tres cabezas editadas de vuelta en cada uno de los tres ficheros GGUF. Los parametros de muestreo recomendados son temperatura 0.6, top-p 0.95, top-k 20 y presence penalty 1.5.
+No se dispone de informacion sobre el dataset de preentrenamiento de Qwen3-1.7B en los datos proporcionados, ni sobre el volumen de tokens, la composicion del corpus o el uso de RLHF/DPO. Tampoco hay datos del proceso de edicion mas alla de las cabezas afectadas y de la verificacion de que la edicion persiste en los tres niveles de cuantizacion publicados (se leyeron las tres cabezas editadas de nuevo en cada archivo GGUF). El modelo incorpora un modo de razonamiento: genera primero con etiquetas think y devuelve el contenido de razonamiento en `reasoning_content` y la respuesta en `content` cuando se sirve con `llama-server --jinja`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento previo a la respuesta (etiquetas think).
-- Resolucion de preguntas de opcion multiple de tipo medico en formato de examen, con salida final `Answer: <letter>`.
-- Razonamiento clinico basico sobre enunciados de MedQA-USMLE, MedMCQA y subconjunto medico de MMLU.
-- Generacion de texto conversacional en ingles.
-- Compatible con API OpenAI a traves de llama-server (`/v1/chat/completions`).
-- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades de agente en la informacion disponible.
+- Generacion de texto en ingles con modo de razonamiento explicito (etiquetas think) y respuesta final separada.
+- Resolucion de preguntas de opcion multiple en formato de examen clinico (MedQA-USMLE, MedMCQA, subconjunto medico de MMLU).
+- Edicion de pesos que corrige el fallo de copiar el marcador de posicion `\u003cletter>` en lugar de elegir una opcion.
+- Generacion de razonamiento extenso antes de la respuesta: en la evaluacion del modelo fuente la respuesta mas larga a MedQA llego a 10.272 tokens.
+- Ejecucion local en CPU o GPU mediante llama.cpp y las aplicaciones construidas sobre el (llama-server, llama-cli).
+- Compatibilidad con la API de chat de OpenAI expuesta por llama-server (`/v1/chat/completions`).
+- Capacidades adicionales como tool calling, function calling, agentes, multilingue, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de metodos de edicion de pesos: el modelo sirve como caso de estudio reproducible para medir si una edicion quirurgica de cabezas de atencion se mantiene tras cuantizacion Q4_K_M, Q8_0 y F16.
-- Investigacion sobre formatos de respuesta en examenes: permite estudiar como un modelo pequeno emite la letra final en lugar de copiar el marcador del enunciado, con un prompt de examen controlado.
-- Banco de pruebas de razonamiento clinico en local: ejecutable con llama.cpp en una maquina de consumo para experimentar con preguntas de MedQA, MedMCQA y MMLU sin depender de APIs externas.
-- Prototipado de pipelines de evaluacion automatica: la salida estructurada `Answer: <letter>` facilita el parseo y la comparacion con la clave de respuesta en scripts de benchmark.
-- Docencia y demostraciones de cuantizacion: los tres tamanos (1,28 GB, 2,17 GB y 4,07 GB) permiten ilustrar el compromiso entre tamano y fidelidad de pesos en un modelo de 1.7B.
-- Integracion en herramientas compatibles con OpenAI: al exponer una API compatible, puede conectarse a clientes existentes para pruebas de integracion y comparativas de latencia en local.
+- Evaluacion academica de tecnicas de edicion de modelos: el modelo funciona como caso de estudio reproducible de weight-space programming, ya que el autor documenta las cabezas editadas y verifica que la edicion sobrevive a la cuantizacion en los tres archivos GGUF, lo que permite comparar el comportamiento antes y despues de la intervencion.
+- Investigacion sobre adherencia a formato en preguntas de examen: se puede usar para medir hasta que punto una edicion minima en pesos reduce el fallo de copiar el marcador de posicion en tareas de opcion multiple, comparando contra el Qwen3-1.7B original.
+- Reproduccion de benchmarks medicos en hardware modesto: con 1,28 GB en Q4_K_M y una ventana de 16.384 tokens, se pueden ejecutar evaluaciones de MedQA-USMLE, MedMCQA y el subconjunto medico de MMLU en una maquina personal sin depender de servicios en la nube.
+- Prototipado de servidores locales compatibles con OpenAI: mediante `llama-server --jinja` se levanta un endpoint que expone el razonamiento en `reasoning_content` y la respuesta en `content`, util para integrar el modelo en aplicaciones de investigacion que ya hablan el protocolo de chat de OpenAI.
+- Extraccion de razonamiento como senal de entrenamiento: las trazas de razonamiento generadas antes de la respuesta final (hasta 10.272 tokens en la evaluacion del modelo fuente) pueden servir para estudiar la estructura del razonamiento en un modelo pequeno de 2.031 millones de parametros.
+- Estudios de cuantizacion y fidelidad de pesos: la disponibilidad simultanea de Q4_K_M, Q8_0 y F16, con la edicion presente en los tres, permite medir el impacto de la cuantizacion en el comportamiento de las cabezas editadas.
+- Demostraciones educativas de despliegue local de modelos GGUF: el modelo sirve como ejemplo practico de carga con `llama-cli` o `llama-server` y de ajuste de parametros de muestreo (temp 0,6; top-p 0,95; top-k 20; presence-penalty 1,5).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks agregados en la informacion disponible. La model card incluye respuestas reales de cuatro preguntas ejecutadas con el fichero Q4_K_M, semilla 0 y los parametros de muestreo recomendados:
-
-| Conjunto | Pregunta | Clave | Respuesta devuelta | Tokens totales (incluido razonamiento) |
-|---|---|---|---|---|
-| MedQA-USMLE train (ejemplo de la model card) | Paciente de 23 anos con mutacion homocigota CCR5 e inmunidad al VIH | B | `Answer: B` | 2.159 |
-| MedQA-USMLE test, primera fila | Residente de cirugia ortopedica en tunel carpiano | B | `Answer: A` | 594 |
-| MedMCQA validation, primera fila | Fibras nerviosas mielinizadas | A | `Answer: A` | 374 |
-| MMLU anatomy test, primera fila | Lesion del nervio facial en el agujero estilomastoideo | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
-
-De estas cuatro ejecuciones, dos aciertan y una falla de forma explicita; la cuarta no aparece completa en la informacion proporcionada. No se dispone de metricas agregadas de exactitud, MMLU, HumanEval ni GSM8K.
+No se han publicado resultados de benchmarks cuantitativos en la informacion disponible. La model card ofrece unicamente cuatro respuestas reales del archivo Q4_K_M, con una muestra de un solo disparo por pregunta (seed 0): una pregunta de entrenamiento de MedQA-USMLE contestada con la clave B, la primera fila del conjunto de test de MedQA-USMLE contestada con A cuando la clave era B, la primera fila de la validacion de MedMCQA contestada correctamente con A, y la primera fila del subconjunto de anatomia de MMLU, cuyo resultado no aparece en la informacion proporcionada. No hay datos agregados de exactitud, MMLU, HumanEval ni GSM8K, ni comparativas numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para Q4_K_M (fichero de 1,28 GB), 2,5-3 GB para Q8_0 (2,17 GB) y 4,5-5 GB para F16 (4,07 GB), dejando margen para el contexto.
-- Contexto: el ejemplo de la model card usa 16.384 tokens; la longitud maxima documentada del razonamiento en la evaluacion del modelo base fue de 10.272 tokens en MedQA.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM para Q4_K_M; RTX 3060, RTX 4060, RTX 4090 y superiores son suficientes. Para F16 se recomienda al menos 6-8 GB.
-- Cabe en GPU consumer: si, en todas las cuantizaciones indicadas, con holgura en Q4_K_M y Q8_0.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), y por extension las herramientas construidas sobre llama.cpp (por ejemplo, interfaces compatibles con GGUF). La model card no menciona vLLM, TGI ni Ollama de forma explicita.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 1,28 GB, el Q8_0 2,17 GB y el F16 4,07 GB; hay que anadir espacio adicional para la ventana de contexto, que el autor recomienda fijar en 16.384 tokens.
+- GPU recomendadas: no especificadas por el autor; por tamano, el modelo es apto para GPUs de consumo con 4 GB o mas de VRAM en Q4_K_M y 8 GB o mas en Q8_0 o F16.
+- Cabe en consumer GPU: si, en tarjetas con 4-8 GB de VRAM, asi como en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) con `--jinja` y el chat template del modelo; tambien aplicaciones construidas sobre llama.cpp; el repo incluye la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenMed/Qwen3-1.7B-WSP-Clinical-GGUF | 2,03 B | 32.768 (nativo Qwen3) | Apache-2.0 | GGUF | Edicion de 3 cabezas para formato de respuesta en examenes |
-| Qwen/Qwen3-1.7B | 1,7 B | 32.768 | Apache-2.0 | safetensors | Modelo base original, sin edicion |
-| OpenMed/Qwen3-1.7B-WSP-Clinical | 2,03 B | 32.768 | Apache-2.0 | safetensors | Version sin cuantizar del mismo modelo editado |
+| OpenMed/Qwen3-1.7B-WSP-Clinical-GGUF | 2.031.739.904 | 16.384 tokens recomendados | Sin datos agregados; corregido el fallo de copiar el marcador de posicion | Apache-2.0 | GGUF (Q4_K_M, Q8_0, F16) |
+| OpenMed/Qwen3-1.7B-WSP-Clinical | No disponible | No disponible | No disponible | Apache-2.0 | Modelo base en safetensors (referencia de cuantizacion) |
+| Qwen/Qwen3-1.7B | No disponible en la informacion | No disponible en la informacion | Modelo original, sin la edicion de las tres cabezas | Apache-2.0 | Disponible en Hugging Face |
 
-La comparacion con alternativas de la misma categoria (modelos medicos de ~1-2B) no esta disponible en la informacion proporcionada.
+No se dispone de modelos comparables con datos verificables en la informacion proporcionada mas alla de los anteriores.
 
 ## Limitaciones y advertencias
 
-- No apto para uso clinico: la model card lo declara explicitamente para investigacion sobre edicion de modelos y evaluacion.
-- Solo ingles: el unico idioma declarado es `en`; no se garantiza comportamiento en castellano ni en otros idiomas.
-- Riesgo de alucinacion: es un modelo de 1.7B con razonamiento clinico limitado; en las cuatro ejecuciones mostradas fallo al menos una pregunta de test.
-- La edicion corrige el formato de respuesta, no la exactitud factual: puede emitir una letra correcta en formato pero incorrecta en contenido.
-- El prompt debe respetar el formato de examen disenado (`Answer: <letter>`); fuera de ese formato el comportamiento no esta documentado.
-- La cuantizacion Q4_K_M puede degradar la fidelidad de los pesos respecto a F16, aunque la model card afirma que las cabezas editadas sobreviven en los tres ficheros.
-- Uso comercial permitido por Apache-2.0, pero con la advertencia de que el modelo no esta validado para decisiones clinicas.
-- El repositorio tiene muy pocas descargas (9) y ningun like en el momento de la consulta, lo que indica escasa validacion externa.
+- Uso previsto exclusivo para investigacion sobre edicion de modelos y evaluacion; el autor indica explicitamente que no es para uso clinico.
+- Solo soporta ingles; cualquier caso de uso en castellano u otros idiomas carece de soporte documentado.
+- Al tratarse de un modelo de 2.031 millones de parametros, la capacidad de razonamiento y de conocimiento clinico es limitada frente a modelos mayores; la exactitud en preguntas de examen no esta cuantificada en la informacion disponible.
+- Riesgo de alucinacion no evaluado en la informacion proporcionada; la generacion puede extenderse hasta mas de 10.000 tokens, lo que exige una ventana de contexto amplia (16.384 tokens recomendados).
+- La edicion se aplico sobre tres cabezas concretas; no se documenta su efecto en tareas distintas de las preguntas de opcion multiple en formato de examen.
+- La licencia del modelo base y del derivado es Apache-2.0, permisiva para uso comercial, pero el propio autor desaconseja su uso clinico, por lo que debe evitarse en cualquier despliegue sanitario real.
+- Los datos de benchmarks son insuficientes: la model card presenta cuatro respuestas de una sola muestra, sin metricas agregadas, por lo que no se puede inferir un rendimiento fiable en produccion.
+- Advertencia de seguridad: el modelo puede copiar el marcador de posicion en enunciados mal formateados; conviene aplicar la plantilla de chat exacta usada en la edicion (`--jinja` en llama-server).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenMed/Qwen3-1.7B-WSP-Clinical-GGUF
-- Modelo base sin cuantizar: https://huggingface.co/OpenMed/Qwen3-1.7B-WSP-Clinical
-- Modelo original Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Organizacion OpenMed en Hugging Face: https://huggingface.co/OpenMed
+- Modelo base (safetensors): https://huggingface.co/OpenMed/Qwen3-1.7B-WSP-Clinical
+- Modelo origen Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Organizacion OpenMed: https://huggingface.co/OpenMed
 - SDK OpenMed en GitHub: https://github.com/maziyarpanahi/openmed
-- OpenMed en X: https://x.com/OpenMed_AI
+- Perfil en X: https://x.com/OpenMed_AI

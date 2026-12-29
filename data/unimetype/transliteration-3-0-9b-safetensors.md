@@ -2,111 +2,99 @@
 
 ## Resumen
 
-UnimeType Transliteration 3.0 9B es un modelo de lenguaje especializado en transliteración y conversión de texto romanizado a escritura nativa, desarrollado por UnimeType como motor de método de entrada (IME) para su teclado multiplataforma. Se trata de un fine-tune del modelo base Qwen/Qwen3.5-9B en precisión BF16 sin cuantizar, con 8.953.803.264 parámetros, orientado a ejecución local en dispositivo y a conversiones deterministas de baja latencia.
+UnimeType Transliteration 3.0 9B es un modelo de generacion de texto especializado en transliteracion para metodos de entrada (IME), desarrollado por UnimeType y afinado a partir de Qwen/Qwen3.5-9B en precision BF16 sin cuantizar. Su funcion es convertir texto romanizado o escrito en ASCII (pinyin, romaji, hinglish, arabizi, cirilico romanizado, greeklish, vietnamita y texto sin acentos en lenguas latinas) a la escritura nativa correspondiente, preservando terminos en ingles, menciones @, URL, fragmentos de codigo, rutas de archivo, numeros y saltos de linea.
 
-El modelo resuelve el problema de la conmutación de teclados entre idiomas: permite escribir en un layout ASCII limpio y convertir el texto romanizado a escritura nativa solo cuando se desea. Cubre 12 idiomas en 13 modos de salida (pinyin chino, romaji japonés en variantes natural y kana, hinglish hindi, arabizi árabe, ruso, griego, vietnamita, español, francés, portugués, alemán e italiano), preservando términos en inglés insertados, menciones @, URLs, fragmentos de código, rutas de fichero, números y saltos de línea.
+El modelo cubre 12 idiomas y 13 modos de salida, con 8.953.803.264 parametros y licencia Apache 2.0. Es relevante porque permite mantener una unica distribucion de teclado ASCII (util para atajos en Figma o Blender, comandos LaTeX, controles WASD o flujos de terminal) y convertir el texto en el sitio solo cuando se desea el alfabeto nativo, todo en local y sin depender de la nube.
 
-La versión 3.0 introduce una arquitectura de entrenamiento "capability-first anti-crutch" con representación equilibrada en cuatro vías, una plantilla de no-pensamiento incondicional que elimina la latencia de cadena de razonamiento y una familia completa de cuatro tamaños (0.8B, 2B, 4B y 9B). Este repositorio concreto contiene los pesos estándar en BF16 safetensors, pensados para PyTorch y vLLM, con licencia Apache 2.0.
+La model card marca este release como superseded: recomienda actualizar a Transliteration-3.4-4B-Safetensors para los 12 idiomas (74,0 % de acierto con la mitad de RAM) y a las variantes 3.5-zh-4B y 3.5-zh-9B para chino e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), fine-tune del modelo base Qwen/Qwen3.5-9B |
+| Arquitectura | Transformer de solo texto (familia Qwen3.5, tag qwen3_5_text) |
 | Parametros totales | 8.953.803.264 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (este repo); GGUF Q4_K_M y Q8_0 en repositorios hermanos; MLX 6-bit en repositorios hermanos |
-| Idiomas soportados | en, zh, ja, hi, ar, ru, el, vi, es, fr, pt, de, it (12 idiomas, 13 modos de salida) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 safetensors (este repo); GGUF Q4_K_M y Q8_0; MLX 6-bit en repos hermanos |
+| Idiomas soportados | en, zh, ja, hi, ar, ru, el, vi, es, fr, pt, de, it |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16) |
+| Formato de pesos | safetensors (repo de 17,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only derivado de Qwen3.5-9B, ajustado mediante SFT sobre el protocolo propietario `unimetype-convert-short-v3`, que opera con 0 tokens de system-prompt y admite entrada directa (bare) o segmentada por sílabas, con soporte opcional de retícula de palabras bigrama. El entrenamiento emplea una representación equilibrada en cuatro vías: 47.5% de entrada sin hanzi y segmentación silábica determinista, 24.2% de anulación de retícula con ruido y conflictos, y 28.3% de bigrama limpio tipo lattice. Esta mezcla permite que el modelo funcione de forma autónoma sin diccionario externo, recuperando errores de pinyin difuso (in/ing, en/eng, an/ang, zh/z, ch/c, sh/s, n/l, ü/u) y transposiciones de teclas adyacentes (por ejemplo, zhegn a 正, kaung a 框, xign a 性, naincha a 奶茶).
+El modelo es un fine-tune de Qwen/Qwen3.5-9B, un transformer de solo texto de 9B parametros. El ajuste se realizo con SFT hibrido denominado en la model card "4-Way Capability-First Anti-Crutch Hybrid SFT", bajo el protocolo de conversion `unimetype-convert-short-v3`, que no consume tokens de system prompt y admite entrada directa o segmentada por silabas, con soporte opcional de una red de palabras bigram (word lattice).
 
-El ajuste incluye datos de code-switching real en entornos técnicos y de oficina, contexto circundante bidireccional con comas iniciales y construcciones before/after, un lexicon personal con resistencia a distractores y reconversión de conjunto cerrado cinco veces mayor. La plantilla de chat incorpora etiquetas think vacías directamente en `chat_template.jinja`, de modo que el modelo emite el texto convertido en el primer token sin latencia de cadena de razonamiento. No se especifica en la información disponible el número total de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO.
+El entrenamiento equilibra cuatro representaciones: 47,5 % de entrada sin caracteres Han (bare) o dividida deterministicamente por silabas ("seg"), 24,2 % de lattice ruidoso o contradictorio que el modelo debe sobreescribir, y 28,3 % de lattice bigram limpio. El objetivo es que el modelo funcione de forma autonoma (recuperando errores tipicos de pinyin difuso como in/ing, en/eng, an/ang, zh/z, ch/c, sh/s, n/l, u con dieresis, y transposiciones de teclas adyacentes como "zhegn", "kaung", "xign" o "naincha") y que, cuando existe un diccionario bigram local de 0,3 ms, aproveche su recall de homofonos y sea capaz de descartar candidatos erroneos por contexto.
 
 ## Capacidades
 
-- Transliteración de pinyin chino a hanzi, incluyendo pinyin continuo sin espacios y recuperación de errores tipográficos.
-- Conversión de romaji japonés a kana y a escritura natural en dos modos distintos.
-- Transliteración de hinglish hindi, arabizi árabe, ruso, griego, vietnamita, español, francés, portugués, alemán e italiano a sus escrituras nativas.
-- Preservación de términos en inglés insertados, menciones @, URLs, fragmentos de código, rutas de fichero, números y saltos de línea.
-- Soporte de lexicon personal con hits positivos y resistencia a distractores.
-- Reconversión de conjunto cerrado para corregir salidas rechazadas.
-- Contexto circundante bidireccional para desambiguar homófonos.
-- Funcionamiento autónomo sin diccionario externo, con mejora opcional mediante retícula bigrama local de 0.3 ms.
-- Generación determinista de baja latencia (sin modo de pensamiento).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Transliteracion determinista de romanizacion a escritura nativa en 12 idiomas: pinyin chino, romaji japones (modos natural y kana), hinglish hindi, arabizi arabe, ruso, griego, vietnamita, espanol, frances, portugues, aleman e italiano.
+- Preservacion de elementos inline: terminos en ingles, @handles, URL, fragmentos de codigo, rutas de archivo, numeros y saltos de linea.
+- Recuperacion de pinyin difuso y de errores de teclas adyacentes sin diccionario externo.
+- Soporte opcional de word lattice bigram para aumentar el recall de homofonos y corregir candidatos por contexto.
+- Modo conversacional (tag "conversational") y generacion de texto general heredada del modelo base.
+- No se documentan tool calling, function calling, capacidades de agente, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Escritura multilingüe en un único teclado: el modelo convierte in-situ texto romanizado a escritura nativa en 12 idiomas, permitiendo mantener un layout ASCII limpio para atajos de una tecla en Figma o Blender, comandos LaTeX en Overleaf y controles WASD en juegos, sin cambiar de teclado entre aplicaciones.
-- Mensajería y productividad: integrado en clientes de Slack, Mail, WhatsApp, WeChat o LINE, convierte el texto solo cuando el usuario lo solicita, preservando menciones @, URLs y términos en inglés dentro de la misma frase.
-- Entrada de pinyin chino en local: el modelo resuelve pinyin difuso y transposiciones de teclas adyacentes sin diccionario externo, adecuado para usuarios que escriben pinyin continuo sin espacios y necesitan conversión fiable sin conexión.
-- Flujos de desarrollo con code-switching: al preservar rutas de fichero, fragmentos de código y términos técnicos en inglés, el modelo puede usarse para redactar documentación o mensajes técnicos bilingües sin romper identificadores.
-- Despliegue en dispositivo de bajas prestaciones: la variante de 9B en BF16 requiere aproximadamente 5.7 a 7.5 GB según la plataforma, y la familia incluye tiers de 0.8B, 2B y 4B para portátiles, escritorio de baja RAM y navegador WASM.
-- Aplicaciones de accesibilidad y localización: el modelo puede integrarse en herramientas que permitan a usuarios escribir en su idioma nativo desde un teclado físico estándar, con latencia P50 de 471 ms en Apple M5 Pro para el tier 9B.
-- Corrección de entradas rechazadas: la reconversión de conjunto cerrado permite reintentar conversiones descartadas por el usuario, mejorando la experiencia en editores de texto y campos de entrada.
+- Metodo de entrada de escritorio: integrado en el cliente UnimeType (macOS, Windows, Linux, iOS, Android y ChromeOS) para convertir en el sitio texto romanizado a chino, japones, hindi, arabe, ruso, griego o vietnamita sin cambiar de teclado.
+- Edicion y diseno con atajos de una tecla: mantener distribucion ASCII para atajos en Figma o Blender y convertir solo el texto que se escribe en el documento cuando se necesita el alfabeto nativo.
+- Flujos de terminal e IDE: escribir comandos y rutas en ASCII y transliterar unicamente comentarios o cadenas, gracias a la preservacion de rutas de archivo, codigo y numeros.
+- Mensajeria multilingue: alternar entre Slack, Mail, WhatsApp, WeChat o LINE sin cambiar de distribucion, convirtiendo cada mensaje al alfabeto destino.
+- Documentacion tecnica con LaTeX en Overleaf: los comandos LaTeX permanecen intactos mientras el texto en prosa se translitera al idioma nativo.
+- Inferencia local en portatil o sobremesa: despliegue con Ollama, LM Studio o llama.cpp usando las variantes GGUF Q4_K_M o Q8_0 del mismo tier 9B, sin conexion a la nube.
+- Evaluacion de calidad de transliteracion: uso como referencia en suites de prueba de pinyin continuo sin espacios, donde la model card reporta 43,9 % frente al 29,3 % de DeepSeek V4.1 Flash.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card se refieren a la suite ciega de 648 casos sin solapamiento y a la suite Holdout-Unspaced de 41 casos. No se proporcionan resultados para MMLU, HumanEval, GSM8K ni benchmarks estándar de razonamiento o código.
-
-| Benchmark | Modelo | Resultado |
+| Prueba | Resultado | Referencia |
 |---|---|---|
-| Suite ciega 648 casos | Transliteration-3.0-4B | 81.0% |
-| Suite ciega 648 casos | Transliteration-3.0-4B (MLX 6-bit) | 80.7% (P50 173 ms) |
-| Suite ciega 648 casos | Transliteration-2.0-4B | 65.0% |
-| Suite ciega 648 casos | Transliteration-3.0-0.8B | 70.7% |
-| Suite ciega 648 casos | Transliteration-2.0-9B | 68.7% |
-| Holdout-Unspaced 41 (pinyin continuo) | Transliteration-3.0-9B | 43.9% |
-| Holdout-Unspaced 41 (pinyin continuo) | Transliteration-3.0-4B | 41.5% |
-| Holdout-Unspaced 41 (pinyin continuo) | DeepSeek V4.1 Flash (cloud) | 29.3% |
+| Suite ciega de 648 casos sin solapamiento (Transliteration-3.0-4B) | 81,0 % (MLX 6-bit 80,7 %, P50 173 ms) | Transliteration-2.0-4B: 65,0 % |
+| Suite ciega de 648 casos (Transliteration-3.0-0.8B) | 70,7 % | Transliteration-2.0-9B: 68,7 % |
+| Holdout-Unspaced 41, pinyin chino continuo sin espacios (3.0-9B) | 43,9 % | DeepSeek V4.1 Flash: 29,3 % |
+| Holdout-Unspaced 41, pinyin chino continuo sin espacios (3.0-4B) | 41,5 % | no disponible |
+| Latencia P50 en Apple M5 Pro (tier 9B, MLX 6-bit) | 471 ms | tier 4B: 173 ms; 2B: 106 ms; 0,8B: 67 ms |
+| Memoria en Apple Silicon, tier 9B (MLX 6-bit) | ~5,7-7,5 GB | tier 4B: ~2,7-3,5 GB; 2B: ~1,4-2,1 GB; 0,8B: ~0,6-0,8 GB |
 
-No se han publicado resultados específicos del tier 9B en la suite ciega de 648 casos en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5.7 a 7.5 GB para el tier 9B según plataforma; el repo BF16 ocupa 17.9 GB en disco.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; el modelo está pensado para ejecución local en dispositivo y Apple Silicon mediante MLX 6-bit.
-- Cabe en GPU de consumo: sí, según el rango de 5.7 a 7.5 GB indicado para el tier 9B; los tiers 0.8B, 2B y 4B reducen aún más el requisito.
-- Opciones de despliegue: PyTorch y vLLM con BF16 safetensors; llama.cpp, LM Studio y Ollama con GGUF Q4_K_M y Q8_0; MLX 6-bit en Apple Silicon; toolkit de inferencia local y Modelfiles de Ollama disponibles en GitHub.
-- Latencia y throughput: P50 de 471 ms en Apple M5 Pro para el tier 9B; P50 de 173 ms para el 4B MLX; P50 de 106 ms para el 2B; P50 de 67 ms para el 0.8B. No se proporciona throughput en tokens por segundo.
+- VRAM estimada para inferencia: en BF16 safetensors, el repo ocupa 17,9 GB, por lo que se necesita aproximadamente esa cifra de VRAM o memoria unificada; en GGUF Q4_K_M o Q8_0 el consumo baja respecto a BF16, y en MLX 6-bit el tier 9B se situa en ~5,7-7,5 GB.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por tamano, encaja en GPU con 24 GB o mas en BF16 y en GPU de gama media con cuantizacion GGUF.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas usando BF16, y en tarjetas con menos memoria mediante GGUF Q4_K_M o Q8_0; en Apple Silicon con MLX 6-bit cabe en equipos con memoria unificada de 8 GB o mas segun el tier.
+- Opciones de despliegue: transformers, vLLM, llama.cpp, LM Studio, Ollama (la model card enlaza Modelfiles en GitHub) y MLX en Apple Silicon.
+- Latencia y throughput: P50 de 471 ms en Apple M5 Pro con MLX 6-bit para el tier 9B; no se documenta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (suite ciega 648) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UnimeType Transliteration-3.0-9B | 8.95B | No disponible | No disponible en suite ciega; 43.9% en Holdout-Unspaced | Apache 2.0 | Hugging Face (BF16, GGUF, MLX) |
-| UnimeType Transliteration-3.0-4B | No disponible | No disponible | 81.0% | Apache 2.0 | Hugging Face (BF16, GGUF, MLX) |
-| UnimeType Transliteration-2.0-9B | No disponible | No disponible | 68.7% | Apache 2.0 | Hugging Face |
-| DeepSeek V4.1 Flash | No disponible | No disponible | 29.3% en Holdout-Unspaced | No disponible | Servicio en la nube |
-
-No se dispone de información sobre otros modelos de transliteración comparables de la misma categoría.
+| UnimeType Transliteration-3.0-9B (este) | 8,95B | no disponible | 43,9 % en Holdout-Unspaced 41; P50 471 ms en M5 Pro (MLX 6-bit) | Apache 2.0 | HF: BF16 safetensors, GGUF Q4_K_M/Q8_0, MLX 6-bit |
+| UnimeType Transliteration-3.4-4B | no disponible | no disponible | 74,0 % en la suite de 12 idiomas, 0 casos danados | no disponible | HF safetensors; recomendado por el autor como sustituto |
+| UnimeType Transliteration-3.0-4B | no disponible | no disponible | 81,0 % en suite ciega de 648 casos; 41,5 % en Holdout-Unspaced 41; P50 173 ms | Apache 2.0 | HF: BF16 safetensors, GGUF, MLX 6-bit |
+| UnimeType Transliteration-3.0-0.8B | no disponible | no disponible | 70,7 % en suite ciega de 648 casos; P50 67 ms | Apache 2.0 | HF: BF16 safetensors, GGUF, MLX 6-bit |
+| Qwen/Qwen3.5-9B (modelo base) | 9B | no disponible | no disponible | no disponible | HF |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en transliteración e IME; no se documentan capacidades generales de razonamiento, código o matemáticas, por lo que no debe evaluarse como modelo de propósito general.
-- Riesgo de alucinación en la conversión: la model card reporta un 43.9% en pinyin continuo sin espacios para el tier 9B, lo que indica que una parte significativa de las conversiones complejas puede ser incorrecta.
-- La longitud de contexto no está documentada, lo que limita la planificación de despliegues con entradas largas.
-- El modelo está entrenado para preservar código, URLs y términos en inglés, pero no se detallan garantías formales sobre estos comportamientos en producción.
-- Aunque la licencia es Apache 2.0, el modelo base Qwen3.5-9B puede tener sus propias condiciones que conviene revisar antes de uso comercial.
-- El modo de no-pensamiento está forzado en la plantilla de chat, por lo que no se puede activar cadena de razonamiento para tareas que la requieran.
-- Los benchmarks publicados son propietarios (suite de 648 casos y Holdout-Unspaced de 41 casos) y no comparables directamente con benchmarks estándar de la industria.
-- No se documentan sesgos conocidos en la información disponible.
+- Release superseded: la propia model card recomienda migrar a Transliteration-3.4-4B-Safetensors para los 12 idiomas y a las variantes 3.5-zh-4B o 3.5-zh-9B para chino e ingles.
+- El modelo esta especializado en transliteracion; su calidad como generador de texto general depende del modelo base y no se documenta.
+- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- La longitud de contexto no se especifica, lo que limita el diseno de flujos con entradas muy largas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-9B, cuya licencia no se detalla en la informacion disponible.
+- El rendimiento reportado se mide en suites propias del autor (648 casos y Holdout-Unspaced 41), no en benchmarks estandar, por lo que la comparacion con otros modelos es limitada.
+- El repo pesa 17,9 GB en BF16, lo que exige hardware con memoria suficiente o el uso de cuantizaciones GGUF o MLX.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/UnimeType/Transliteration-3.0-9B-Safetensors
+- Hugging Face: https://huggingface.co/UnimeType/Transliteration-3.0-9B-Safetensors
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Toolkit de inferencia local, Modelfiles de Ollama y especificación short-v3: https://github.com/UnimeType/transliteration
+- Toolkit de inferencia local y Modelfiles de Ollama: https://github.com/UnimeType/transliteration
 - Playground interactivo: https://huggingface.co/spaces/UnimeType/Transliteration-Playground
-- Descarga de la aplicación de teclado: https://unimetype.com/download
-- Sitio web de UnimeType: https://unimetype.com/
-- Repositorio hermano 9B MLX 6-bit: https://huggingface.co/UnimeType/Transliteration-3.0-9B
-- Repositorio hermano 9B GGUF: https://huggingface.co/UnimeType/Transliteration-3.0-9B-GGUF
-- Repositorio hermano 4B BF16: https://huggingface.co/UnimeType/Transliteration-3.0-4B-Safetensors
-- Repositorio hermano 2B BF16: https://huggingface.co/UnimeType/Transliteration-3.0-2B-Safetensors
-- Repositorio hermano 0.8B BF16: https://huggingface.co/UnimeType/Transliteration-3.0-0.8B-Safetensors
+- Aplicacion de teclado UnimeType: https://unimetype.com/download
+- Version recomendada para 12 idiomas: https://huggingface.co/UnimeType/Transliteration-3.4-4B-Safetensors
+- Version recomendada para chino e ingles (4B): https://huggingface.co/UnimeType/Transliteration-3.5-zh-4B-Safetensors
+- Version recomendada para chino e ingles (9B): https://huggingface.co/UnimeType/Transliteration-3.5-zh-9B-Safetensors
+- Variantes del mismo tier: https://huggingface.co/UnimeType/Transliteration-3.0-9B (MLX 6-bit) y https://huggingface.co/UnimeType/Transliteration-3.0-9B-GGUF (GGUF Q4_K_M y Q8_0)

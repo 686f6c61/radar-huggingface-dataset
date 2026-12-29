@@ -1,117 +1,112 @@
 # ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-hot_iq-8xV100-SXM2-PP2xTP4
 
 ## Resumen
+Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017 es un paquete de pesos cuantizado del modelo DeepSeek-V4.1-Flash-1017 (arquitectura MoE de 196.613.849.600 parametros totales), construido por Nick Mermiges (PLI Labs) para servir el modelo con vLLM sobre ocho tarjetas V100-SXM2 de 32 GB, hardware Volta (SM70) sin soporte nativo de tipos de precision de cuarta generacion en NVIDIA. El problema que resuelve es de encaje y de precision: mantiene todos los expertos enrutados (15.360) en memoria de tarjeta y copia los valores exactos del pack NVFP4 de NVIDIA para los expertos mas usados, mientras los demas se leen desde registros GGUF de clase IQ2, de modo que el modelo cabe en ocho V100 sin renunciar a la precision cuantizada.
 
-Volta-Max-uPLIft-FP4 es una cuantizacion mixta del modelo MoE DeepSeek-V4.1-Flash-1017 (196.613.849.600 parametros segun los metadatos del Hub) disenada para ejecutarse en ocho GPU NVIDIA V100-SXM2 de 32 GB conectadas en dos placas NVLink de cuatro tarjetas (paralelismo PP2 x TP4). La desarrolla Nick Mermiges (PLI Labs / ProprietaryLegal) y su aportacion tecnica es un esquema de precision mixta en el que los expertos enrutados mas utilizados conservan exactamente los valores del empaquetado NVFP4 de NVIDIA, mientras el resto se sirve desde registros IQ2/GGUF mas pequenos.
+La relevancia actual es practica: permite ejecutar un MoE de entorno a 200.000 millones de parametros en GPUs Volta de segunda mano con un throughput medido de 143 a 175 tok/s en generacion de codigo y 2.876 a 3.132 tok/s de lectura de prompt, algo que normalmente se asocia a H100 o a tarjetas con soporte NVFP4 nativo. Incluye un drafter de DeepSeek (dspark) para decodificacion especulativa y perfiles de servicio (`slots2` por defecto, `slots1`, `slots3`, `native-slots1`).
 
-El problema que resuelve es concreto: servir un modelo MoE de casi 200.000 millones de parametros en hardware Volta (sm70), que carece de unidades nativas FP4 y no puede cargar el modelo en su precision original. La propuesta evita el colapso de calidad concentrando la precision en los expertos que realizan entre el 79 % y el 85 % del trabajo de enrutamiento, medido en el primer lanzamiento.
-
-Es relevante ahora por dos motivos: demuestra que es viable ejecutar modelos frontera cuantizados en flotas V100 amortizadas (infraestructura barata frente a H100), y publica mediciones verificables de velocidad y de fidelidad frente al empaquetado NVFP4 de referencia. Ademas, el autor marca esta build de noviembre de 2026 como reemplazada por Volta 8X AmPLIfy (1214, EXL3).
+Aviso importante: la model card marca esta build de noviembre de 2026 como **superseded** y no ejecutable a partir del repositorio por si solo; remite a la build V100 Megaspeed Honeypot V-8 para ocho V100, y al motor del repositorio GitHub anterior, que hay que compilar desde fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia DeepSeek V4.1), con expertos enrutados y tablas Engram; cuantizacion mixta MXFP4/NVFP4 + IQ2-class + GGUF + IQ4_NL |
+| Arquitectura | Transformer MoE (deepseek_v41) con experts enrutados y tablas Engram; el autor indica 15.360 experts enrutados |
 | Parametros totales | 196.613.849.600 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la ficha; las mediciones del autor cubren prompts de 1K a 256K tokens |
-| Tipos de cuantizacion | MXFP4 (valores NVFP4 reescritos), IQ2-class, IQ4_NL, GGUF GSQ-RCO; etiquetas mxfp4 y nvfp4 |
+| Longitud de contexto | Hasta 256.000 tokens en las pruebas medidas (pruebas con prompts de 1K a 256K) |
+| Tipos de cuantizacion | NVFP4/MXFP4 (values de NVFP4 de NVIDIA escritos como MXFP4), GGUF GSQ-RCO (clase IQ2), Engram en IQ4_NL |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (MIT en la model card y en los tags del Hub) |
-| Formato de pesos | safetensors y GGUF (repo de 556,2 GB; directorios `experts-mxfp4/`, `gguf/`, `engram/`, `dspark/`, `base/`) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (`experts-mxfp4/`), GGUF (`gguf/`, `engram/`), ficheros de configuracion y tokenizer (`base/`), drafter (`dspark/`) |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantizacion de DeepSeek-V4.1-Flash-1017, base MoE con expertos enrutados por token. La innovacion de este repositorio no esta en el entrenamiento (no se aportan datos de preentrenamiento, tokens, RLHF ni DPO) sino en el esquema de precision mixta para Volta: los 15.360 expertos enrutados se almacenan en `experts-mxfp4/` (299,5 GB) con exactamente los valores del pack NVFP4 de NVIDIA, reescritos como MXFP4; se compararon 44.696.862.720 valores y todos resultaron iguales. Los expertos mas usados se ejecutan a esos valores NVFP4 y el resto desde registros GGUF GSQ-RCO mas pequenos de ISTA-DASLab (commit `ad1e8991`), junto con las tablas Engram en IQ4_NL (110,6 GB) procedentes de la misma fuente.
 
-El modelo base es DeepSeek-V4.1-Flash-1017, un transformer de mezcla de expertos. Esta derivacion no reentrena pesos: es una cuantizacion del modelo base (`base_model_relation: quantized`). El reparto es el siguiente: 299,5 GB en `experts-mxfp4/` con los 15.360 expertos enrutados a los valores NVFP4 de NVIDIA escritos como MXFP4 (44.696.862.720 valores comparados, todos iguales); 138,2 GB en `gguf/` con el resto del modelo y los registros reducidos de expertos (GSQ-RCO de ISTA-DASLab, sin cambios); 110,6 GB en `engram/` con las tablas Engram en IQ4_NL; 7,9 GB en `dspark/` con el drafter de DeepSeek para decodificacion especulativa; y 14 MB en `base/` con ajustes, tokenizador y codificacion de chat.
-
-La innovacion es el criterio de asignacion de precision: primero se colocan en las tarjetas los registros pequenos de todos los expertos y despues se elevan a valores NVFP4 en orden de uso por byte hasta que el siguiente no cabe. Cada perfil (`slots2` por defecto, `slots1`, `slots3`, `native-slots1`) tiene sus ajustes y su lista de expertos en `tier_maps/`. No se documenta en la informacion disponible el numero de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+El reparto entre expertos de alta y baja precision se fija mediante `tier_maps` y `tier_map.json` por perfil, elegido a partir de cuatro tipos de texto. En cuatro pruebas de primera release, el grupo NVFP4 absorbio entre el 79 % y el 85 % del trabajo de expertos durante la generacion. Incluye el drafter de DeepSeek (`dspark/`, 7,9 GB, ficheros 44 a 46 en `1bae0e10`) para decodificacion especulativa, y los ficheros de configuracion, tokenizer y chat encoding originales (`base/`, 14 MB, commit `1bae0e10`). Se proporciona un `manifest.json` y un `SHA256SUMS` con tamano y SHA-256 de 213 ficheros.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en tareas de codigo, JSON estructurado, texto legal y prosa/chat (perfiles de evaluacion del propio autor).
-- Razonamiento con modo thinking desactivable: las mediciones se hicieron con temperature 0 y thinking off.
-- Decodificacion especulativa mediante el drafter `dspark/` incluido en el paquete.
-- Capacidad multilingue: no disponible (el Hub no declara idiomas).
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generacion de texto en los dominios medidos por el autor: codigo, JSON, texto legal, prosa y chat.
+- Contexto largo: lectura de prompts de 256.000 tokens con throughput de 2.876 a 3.132 tok/s.
+- Decodificacion especulativa mediante el drafter incluido (`dspark`).
+- Servicio multi-request: perfiles de 1, 2 y 3 slots (`slots1`, `slots2`, `slots3`, `native-slots1`).
+- Ejecucion en GPUs Volta (SM70) sin soporte nativo de FP4, con vLLM y motor compilado desde fuente.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso y agentes: no disponible; las pruebas se hicieron con thinking off.
+- Capacidades multilingues: no disponible.
+- Vision o audio: no disponible.
 
 ## Casos de uso
-
-- Inferencia de codigo en servidores con V100: el perfil por defecto alcanza 143 a 175 tok/s escribiendo codigo con prompts de 1K a 256K tokens, lo que permite asistencia de programacion interactiva sobre hardware Volta ya amortizado.
-- Generacion de JSON para pipelines de extraccion de datos: 140 a 189 tok/s con salida estructurada; el modelo mantiene el 95,1 % de coincidencia de siguiente token con el empaquetado NVFP4 de NVIDIA.
-- Procesamiento de documentos legales de contexto largo: 79 a 99 tok/s en texto legal y lectura de prompts de 256K a 2.876-3.132 tok/s, adecuado para revision de contratos con contexto extenso.
-- Sustitucion de un despliegue NVFP4 en H100/B200 por una flota V100 cuando el presupuesto de GPU es el limitante: el autor reporta 83,6 % en 513 preguntas MMLU frente a 83,8 % del empaquetado de NVIDIA, con solo un 1,6 % de respuestas distintas.
-- Servicio multiusuario ligero en un nucleo de ocho tarjetas: con dos peticiones simultaneas mide 158,7 tok/s totales y con el perfil de tres slots, 176,2 tok/s.
-- Evaluacion academica de tecnicas de cuantizacion mixta: el repositorio publica el test de fidelidad, sus reglas y registros, util como referencia reproducible para estudiar el impacto de asignar precision por frecuencia de uso de expertos.
-- Prototipado de chat conversacional: 69 a 87 tok/s en prosa y chat con prompts de hasta 256K tokens, suficiente para pruebas de concepto internas con latencia de primer token de 0,85 s en prompts de 1K.
+- **Autocompletado y generacion de codigo en IDE o CI**: con 143 a 175 tok/s en codigo y prompts de 1K a 256K tokens, el modelo puede servir sustituciones de codigo o generacion de parches en pipelines internos sobre hardware V100 ya amortizado.
+- **Generacion de JSON estructurado para integraciones**: el rango medido de 140 a 189 tok/s escribiendo JSON lo hace apto para tareas de extraccion y formateo en background, con temperatura 0 para reducir variabilidad.
+- **Analisis de documentos largos (hasta 256K tokens)**: la lectura de prompts a 2.876-3.132 tok/s permite resumir, clasificar o consultar contratos y expedientes extensos; el primer token tras 256K tarda 86,7 s, por lo que conviene en tareas por lotes mas que interactivas.
+- **Redaccion juridica asistida**: 79 a 99 tok/s en texto legal; encaja en borradores de clausulas o comparativas de documentos con revision humana posterior.
+- **Chat y prosa a baja concurrencia**: 69 a 87 tok/s con un request a la vez; sirve como asistente interno para un equipo reducido que ya dispone de nodos V100.
+- **Servicio concurrente moderado**: 158,7 tok/s sumando dos requests y 176,2 tok/s con el perfil de tres slots, adecuado para un servicio de inferencia compartido de baja escala.
+- **Investigacion sobre cuantizacion FP4 en Volta**: el paquete incluye los tests de cercania y las reglas publicas, lo que permite reproducir la comparacion entre NVFP4 de NVIDIA y un despliegue FP4-emulado en SM70.
 
 ## Benchmarks y rendimiento
 
-Velocidad medida el 2026-11-13 con ocho V100-SXM2 de 32 GB a limites por defecto (300 W, 1.530 MHz), perfil por defecto, una peticion a la vez salvo indicacion, temperature 0, thinking off, hasta 1.024 tokens generados:
+Rendimiento medido el 2026-11-13 sobre ocho V100-SXM2 32 GB a 300 W y 1.530 MHz, temperatura 0, thinking off, hasta 1.024 tokens generados:
 
 | Prueba | Resultado |
 |---|---:|
-| Codigo (prompts de 1K a 256K tokens) | 143 a 175 tok/s |
-| JSON (mismos prompts) | 140 a 189 tok/s |
-| Texto legal | 79 a 99 tok/s |
-| Prosa y chat | 69 a 87 tok/s |
-| Dos peticiones simultaneas (total) | 158,7 tok/s |
-| Tres peticiones con perfil de tres slots (total) | 176,2 tok/s |
+| Codigo, prompts de 1K a 256K tokens | 143 a 175 tok/s |
+| JSON, mismos prompts | 140 a 189 tok/s |
+| Texto legal, mismos prompts | 79 a 99 tok/s |
+| Prosa y chat, mismos prompts | 69 a 87 tok/s |
+| Dos requests simultaneos (total) | 158,7 tok/s |
+| Tres requests con perfil de tres slots (total) | 176,2 tok/s |
 | Lectura de prompt de 256K tokens | 2.876 a 3.132 tok/s |
-| Primer token tras prompt de 1K / 256K | 0,85 s / 86,7 s |
+| Primer token tras prompt de 1K y de 256K | 0,85 s y 86,7 s |
 
-Fidelidad frente al empaquetado NVFP4 de NVIDIA servido en las mismas tarjetas, medida el 2026-11-11:
+Cercania respecto al pack NVFP4 de NVIDIA servido en las mismas tarjetas (medido el 2026-11-11):
 
 | Metrica | Resultado |
 |---|---:|
-| Mismo siguiente token (4.818 tokens, 320 textos publicos) | 95,1 % (IC 95 %: 94,4-95,7 %) |
+| Mismo siguiente token (4.818 tokens, 320 textos publicos) | 95,1 % (IC 95 %: 94,4 a 95,7 %) |
 | Primer token identico | 320 de 320 textos |
-| 32 tokens generados identicos | 25,6 % de los textos (20,9-30,0 %) |
-| MMLU (513 preguntas) | 83,6 % (80,5-86,5 %) frente a 83,8 % (80,7-86,7 %) del pack de NVIDIA |
-| Respuestas distintas del pack | 1,6 % (0,6-2,7 %) |
+| Los 32 tokens escritos identicos | 25,6 % de los textos (20,9 a 30,0 %) |
+| MMLU (513 preguntas) | 83,6 % (80,5 a 86,5 %); pack NVFP4: 83,8 % (80,7 a 86,7 %) |
+| Respuestas distintas al pack | 1,6 % (0,6 a 2,7 %) |
 
-Estos numeros corresponden al primer lanzamiento (un slot, lectura de prompt en precision NVFP4 completa, perfil `native-slots1`). El autor indica que para el perfil por defecto (dos slots, lectura rapida de prompt) no se midio la fidelidad. No se han publicado otros benchmarks como HumanEval o GSM8K en la informacion disponible.
+Estos datos corresponden a la primera release (perfil `native-slots1`, un slot, lectura de prompt a precision NVFP4 completa). Para el perfil por defecto (`slots2`, lectura rapida de prompt) el autor indica que no se midio la cercania. No hay datos publicados de HumanEval, GSM8K ni de otros benchmarks de conocimiento.
 
 ## Requisitos de hardware
-
-- VRAM: ocho GPU V100-SXM2 de 32 GB en dos placas NVLink de cuatro tarjetas, con paralelismo PP2 x TP4. El paquete completo ocupa 556,2 GB de disco.
-- GPU recomendadas: NVIDIA V100-SXM2 32 GB (arquitectura Volta, sm70). No se indica que funcione en otras arquitecturas con este motor.
-- GPU de consumo: no cabe; el requisito es de 8 x 32 GB (256 GB de VRAM agregada) mas interconexion NVLink por placa.
-- Memoria host adicional: el perfil `native-slots1` requiere 180,8 GB de RAM de sistema para los expertos.
-- Despliegue: vLLM con un motor propio compilado desde el codigo fuente del repositorio GitHub (RUNNING.md); el GGUF y los archivos Engram tienen el diseno anterior al cambio de ISTA-DASLab del 2026-10-27, por lo que llama.cpp no los carga. Ollama y TGI no aparecen como opciones disponibles.
-- Latencia y throughput: primer token de 0,85 s (prompt de 1K) y 86,7 s (prompt de 256K); 69-189 tok/s segun el tipo de salida; 2.876-3.132 tok/s leyendo un prompt de 256K.
+- **GPU**: ocho V100-SXM2 de 32 GB repartidas en dos placas NVLink de cuatro; requisito explicito del autor. No cabe en GPUs consumer.
+- **Memoria**: el paquete completo ocupa 556,2 GB en disco (repositorio de 556,2 GB); los expertos enrutados deben residir en memoria de tarjeta. El perfil `native-slots1` necesita ademas 180,8 GB de memoria de host para los expertos.
+- **VRAM estimada**: no disponible de forma explicita; ocho tarjetas de 32 GB implican 256 GB de VRAM total.
+- **Despliegue**: vLLM con motor compilado desde fuente segun RUNNING.md del repositorio GitHub. Los ficheros GGUF tienen el formato previo al cambio de ISTA-DASLab del 2026-10-27, por lo que llama.cpp no los carga; no se documenta soporte de Ollama ni TGI.
+- **Latencia y throughput**: segun la tabla de benchmarks (0,85 s de primer token tras 1K y 86,7 s tras 256K; 69 a 189 tok/s de generacion segun dominio).
+- **Perfiles**: `slots2` (por defecto), `slots1`, `slots3`, `native-slots1`, con sus propios ficheros en `serve/` y `tier_maps/`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Volta-Max-uPLIft-FP4 (esta build) | 196,6 B (metadatos) | no disponible; pruebas hasta 256K | MMLU 83,6 %; 69-189 tok/s en 8xV100 | MIT | HF, 9.929 descargas, 2 likes; build reemplazada por Volta 8X AmPLIfy (1214, EXL3) |
-| Empaquetado NVFP4 de NVIDIA de DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | MMLU 83,8 %; coincide con este modelo en el 95,1 % de siguiente token | no disponible | Requiere hardware con soporte NVFP4 nativo |
-| Volta 8X AmPLIfy 1214-EXL3 (misma familia, sucesor) | no disponible | no disponible | no disponible | no disponible | Enlazado desde la model card como reemplazo recomendado |
-| DeepSeek-V4.1-Flash-1017 base | no disponible | no disponible | no disponible | MIT reproducida en `base/` | Repositorio de DeepSeek en el Hub |
+| Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017 | 196,6 B (Hub) | hasta 256K en pruebas | MMLU 83,6 %; 143-175 tok/s en codigo sobre 8xV100 | MIT | Hugging Face + motor en GitHub, compilado desde fuente |
+| DeepSeek-V4.1-Flash-1017 (base, sin cuantizar) | no disponible | no disponible | no disponible | no disponible (modelo base) | no disponible en la informacion |
+| Pack NVFP4 de NVIDIA para DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | MMLU 83,8 % en las mismas 8xV100 | no disponible | no disponible en la informacion |
+| V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4 | no disponible | no disponible | no disponible | no disponible | Sustituto recomendado para 8xV100; tamano y enlaces no detallados en la informacion |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparativa de latencia y throughput frente a despliegues en H100 o A100 no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Build reemplazada: la model card desaconseja usarla y remite a Volta 8X AmPLIfy (1214-EXL3); ademas, indica que esta version no puede ejecutarse solo con el repositorio y necesita el motor compilado del build anterior con los cambios incluidos.
-- Hardware tasado: exige exactamente ocho V100-SXM2 32 GB en dos placas NVLink de cuatro; el perfil `native-slots1` necesita 180,8 GB de RAM de sistema.
-- La fidelidad de 95,1 % solo esta medida para el perfil de un slot con lectura NVFP4 completa; no hay medicion para el perfil por defecto de dos slots, que es el que se propone en produccion.
-- Solo el 25,6 % de los textos mantiene identicos los 32 tokens generados frente al empaquetado de NVIDIA, una divergencia relevante si se depende de salidas byte a byte.
-- El reparto de precision se eligio con datos de uso de un tipo de texto concreto; el comportamiento fuera de esos dominios no esta documentado.
-- El GGUF no es cargable con llama.cpp por el cambio de diseno de ISTA-DASLab del 2026-10-27, lo que limita las herramientas de servido.
-- Riesgo de alucinacion, sesgos e idiomas soportados: no documentados en la informacion disponible.
-- Licencia MIT en model card y tags del Hub, pero el autor es una entidad legal y es recomendable verificar los terminos del modelo base en `base/` antes de uso comercial.
+- La model card declara esta build como superseded: el paquete de noviembre de 2026 no puede ejecutarse solo desde este repositorio y el autor remite a la build V100 Megaspeed Honeypot V-8 y al motor GitHub anterior.
+- Licencia MIT declarada en metadatos y model card; aun asi, no hay informacion sobre la licencia del modelo base DeepSeek-V4.1-Flash-1017 ni sobre restricciones adicionales de uso comercial derivadas de el.
+- Idiomas soportados no declarados en la informacion; no se puede asumir cobertura multilingue.
+- La cuantizacion es agresiva (NVFP4/MXFP4 para los expertos mas usados, IQ2/IQ4_NL para el resto), con un 25,6 % de coincidencia en los 32 tokens escritos frente al pack NVFP4; los intervalos de confianza son amplios (80,5 a 86,5 % en MMLU).
+- La cercania frente al pack NVFP4 solo se midio en el perfil `native-slots1`; para el perfil por defecto `slots2` no esta medida, por lo que la calidad real de produccion con la configuracion recomendada es desconocida.
+- Los ficheros GGUF usan el layout previo al cambio de ISTA-DASLab del 2026-10-27: llama.cpp no los carga y el despliegue queda restringido a vLLM con el motor compilado desde fuente.
+- Dependencia de hardware muy especifica (8xV100-SXM2 32 GB en dos placas NVLink de cuatro) y de compilacion propia, lo que eleva el coste operativo y la dificultad de reproducir el entorno.
+- Riesgo de alucinacion comun en modelos cuantizados; no se han publicado evaluaciones de toxicidad, sesgos ni robustez.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-hot_iq-8xV100-SXM2-PP2xTP4
-- Repositorio GitHub con motor, pasos y mediciones: https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4
-- Instrucciones de ejecucion (RUNNING.md): https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4/blob/main/RUNNING.md
-- Mediciones de velocidad: https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4/blob/main/docs/measurements.md
-- Test de fidelidad y registros: https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4/tree/main/quality/closeness-test
-- Sucesor Volta 8X AmPLIfy: https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4
-- PLI Labs: https://proprietarylegal.ai/labs.html
-- Sitio del autor: https://proprietarylegal.ai
+- Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-hot_iq-8xV100-SXM2-PP2xTP4
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Repositorio del motor: https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4
+- Instrucciones de ejecucion: https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4/blob/main/RUNNING.md
+- Mediciones de velocidad: https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4/blob/main/docs/measurements.md#speed-bench-2026-11-13-close-out
+- Tests de cercania: https://github.com/ProprietaryLegal/Volta-Max-uPLIft-FP4-DeepSeek-V4.1-Flash-1017-NVFP4-8xV100-SXM2-PP2xTP4/tree/main/quality/closeness-test
+- Build sustituta: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4
+- Autor y laboratorio: https://proprietarylegal.ai/labs.html y https://proprietarylegal.ai

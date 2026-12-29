@@ -2,81 +2,88 @@
 
 ## Resumen
 
-SmartLiva es un prototipo de investigacion para deteccion de objetos en imagenes de ecografia hepatica, desarrollado por el usuario Nano2527 y publicado en Hugging Face bajo acceso restringido. Se distribuye como modelo ONNX dentro de un repositorio de 0,3 GB, lo que indica un diseno orientado a inferencia en dispositivos de borde (edge) mas que a entrenamiento o despliegue en servidor. La informacion disponible no detalla la arquitectura interna, el numero de parametros ni el conjunto de datos de entrenamiento.
+SmartLiva es un modelo de detección de objetos en formato ONNX publicado por el usuario Nano2527 en Hugging Face, orientado a imagen médica por ultrasonidos del hígado y etiquetado como prototipo de investigación para despliegue en el borde (edge). El modelo está restringido (gated) y su uso está limitado por una licencia propia denominada `smartliva-research-only`, por lo que no está disponible para uso comercial sin autorización.
 
-El modelo aborda una tarea concreta del ambito de la imagen medica: la localizacion de estructuras en ecografias de higado, un dominio donde la variabilidad entre equipos, operadores y pacientes complica la generalizacion. Su relevancia actual es limitada fuera del contexto de investigacion: se trata de un prototipo con cero descargas y cero likes en el momento de la consulta, con licencia de solo investigacion y acceso condicionado.
+El repositorio ocupa 0,4 GB y se distribuye exclusivamente en ONNX, lo que facilita su integración en pipelines de inferencia ligeros y en dispositivos con recursos limitados. La ficha no proporciona detalles sobre la arquitectura interna, el número de parámetros ni los datos de entrenamiento, por lo que muchos campos de especificación quedan como no disponibles.
 
-La ficha se elabora a partir de la informacion publicada en Hugging Face; los apartados que requieren datos no presentes se marcan explicitamente como no disponibles.
+Su relevancia actual reside en el nicho concreto de la detección asistida en ecografía hepática y en el hecho de que el formato ONNX y la orientación a edge lo hacen adecuado para prototipos de investigación clínica, siempre que se respeten las restricciones de acceso y licencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ONNX de deteccion de objetos) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (se distribuye en formato ONNX; no se detallan variantes) |
-| Idiomas soportados | no disponible (tarea de vision; no aplica idioma) |
-| Licencia | smartliva-research-only (solo investigacion) |
+| Arquitectura | no disponible (modelo de detección de objetos en formato ONNX) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | smartliva-research-only (licencia propia restrictiva) |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,3 GB |
 | Pipeline | object-detection |
+| Tamaño del repositorio | 0,4 GB |
+| Librería | ONNX |
 | Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Autor | Nano2527 |
+| Fecha de creación | 2026-12-23 |
+| Fecha de actualización | 2026-12-28 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (familia, capas, mecanismo de atencion o backbone). El unico dato tecnico disponible es que se distribuye como artefacto ONNX, lo que sugiere un flujo de exportacion desde un framework de entrenamiento hacia un runtime de inferencia portable (ONNX Runtime), coherente con el tag `edge` y con el tamano reducido del repositorio.
+No disponible. La información proporcionada no detalla la arquitectura del modelo (tipo de red, backbone, cabeza de detección, resolución de entrada ni número de clases). El único dato estructural es que se distribuye en formato ONNX, lo que indica que ha sido exportado desde algún framework de entrenamiento y que está pensado para ejecutarse con runtimes ONNX (ONNX Runtime, entre otros) sin necesidad del framework original.
 
-Tampoco hay datos sobre el conjunto de entrenamiento: numero de imagenes, procedencia de las ecografias, anotaciones, resolucion de entrada, ni si se aplicaron tecnicas de aumento de datos o validacion cruzada. No se menciona el uso de refuerzo por retroalimentacion humana (RLHF/DPO) ni de tecnicas de destilacion o cuantizacion especificas. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
+Tampoco se especifican el número de tokens o imágenes de entrenamiento, la composición del dataset, la procedencia de los datos de ultrasonidos hepáticos ni si se aplicaron técnicas de aumento de datos, validación clínica o ajuste fino supervisado. No consta el uso de RLHF/DPO ni innovaciones técnicas destacables. Dado que el modelo se presenta como prototipo de investigación, la ausencia de documentación sobre entrenamiento es una limitación crítica para evaluar su fiabilidad.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de ecografia hepatica (pipeline declarado: object-detection).
+- Detección de objetos sobre imágenes de ultrasonidos del hígado, orientada a localización de estructuras en ecografía hepática.
 - Inferencia en formato ONNX, compatible con ONNX Runtime y con despliegue en dispositivos de borde.
-- Tarea limitada a vision por computador; no se declaran capacidades de generacion de texto, razonamiento, codigo ni matematicas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplicables (modelo de vision).
-- Capacidades especiales (modo thinking, audio, vision adicional): no disponible; solo se documenta la tarea de deteccion sobre ecografia.
+- Integración con el pipeline `object-detection` de Hugging Face Transformers/ONNX.
+- No consta generación de texto, razonamiento, código, matemáticas ni visión generalista fuera del dominio de imagen médica.
+- No consta soporte de tool calling, function calling ni agentes multi-paso.
+- Capacidades multilingües: no aplica (modelo de visión); no disponibles.
+- No consta modo de razonamiento, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Apoyo a la revision de ecografias hepaticas en investigacion clinica: el modelo puede ejecutarse sobre imagenes de ultrasonido para localizar estructuras de interes y servir como herramienta de preanotacion en estudios academicos, siempre que se respete la licencia de solo investigacion.
-- Prototipado de sistemas de ayuda al diagnostico en entornos con hardware limitado: al distribuirse en ONNX y con un repositorio de 0,3 GB, es adecuado para pruebas de concepto en dispositivos de borde o equipos sin GPU dedicada.
-- Generacion de anotaciones preliminares para entrenar modelos mayores: las detecciones del modelo pueden usarse como etiquetas iniciales que un especialista revisa y corrige, reduciendo el coste de anotacion manual.
-- Evaluacion de pipelines de imagen medica: sirve como componente de referencia en experimentos que comparan arquitecturas de deteccion sobre el mismo conjunto de ecografias.
-- Investigacion sobre generalizacion en ecografia: permite estudiar el comportamiento del detector ante variaciones de equipo, operador o paciente dentro de un marco academico.
-- Integracion en cuadernos de investigacion y demos locales: al ser un artefacto ONNX, se puede cargar desde Python con ONNX Runtime para visualizar detecciones sobre imagenes de prueba.
-- No se recomienda su uso en diagnostico clinico ni en produccion sanitaria: la ausencia de documentacion sobre entrenamiento, validacion y metricas impide garantizar su fiabilidad.
+- Prototipado de investigación en ecografía hepática: usar el modelo ONNX para detectar estructuras en capturas de ultrasonidos y validar hipótesis de investigación antes de construir un sistema clínico completo.
+- Despliegue en dispositivos edge sanitarios: al estar en ONNX y con un repositorio de 0,4 GB, puede ejecutarse en equipos de imagen portátiles o portátiles con GPU integrada para inferencia local sin conexión.
+- Anotación asistida en datasets de investigación: el modelo puede generar propuestas de detección que investigadores revisan y corrigen, acelerando la creación de conjuntos etiquetados de ultrasonido hepático.
+- Integración en pipelines de análisis retrospectivo: procesar lotes de imágenes de ultrasonidos almacenadas en estudios de investigación mediante ONNX Runtime y extraer detecciones para análisis estadísticos.
+- Evaluación comparativa de modelos de detección médica: servir como línea base ONNX ligera frente a modelos más grandes en experimentos académicos de detección en imagen médica.
+- Demostraciones y pruebas de concepto en entornos controlados: validar el flujo completo de aceptación de condiciones (gated), descarga, carga ONNX e inferencia en un cuaderno de investigación.
+- No se recomienda su uso en diagnóstico clínico directo ni en producción sanitaria sin validación regulatoria, dado que se trata de un prototipo de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,3 GB, lo que sugiere que el modelo cabe holgadamente en GPU de consumo, pero no se especifica el consumo real en memoria.
-- GPU recomendadas: no disponible; por el tag `edge` y el formato ONNX, es plausible su ejecucion en CPU y en GPU de gama baja, sin datos confirmados.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano del artefacto es compatible con tarjetas como RTX 3060 o superiores, pero no hay mediciones publicadas.
-- Opciones de despliegue: ONNX Runtime (formato nativo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de deteccion de objetos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,4 GB, lo que sugiere que el modelo puede cargarse en memoria en tarjetas de gama media, pero no se especifican requisitos exactos.
+- GPU recomendadas: no disponibles. Por su orientación a edge y formato ONNX, es plausible su ejecución en GPU de consumo, aunque no hay datos que lo confirmen.
+- Aptitud para GPU de consumo: no confirmada; no consta una lista de tarjetas compatibles.
+- Opciones de despliegue: ONNX Runtime (inferencia estándar para este formato); no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de detección de objetos).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de deteccion en ecografia hepatica ni datos de rendimiento que permitan establecer una comparacion rigurosa.
+No disponible. En la información proporcionada no se citan modelos comparables de detección de objetos en ecografía hepática ni alternativas de la misma categoría con las que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no publicarse detalles del conjunto de entrenamiento, no es posible evaluar sesgos por equipo, poblacion o protocolo de adquisicion.
-- Riesgo de alucinacion: en deteccion de objetos se traduce en falsos positivos y falsos negativos; no hay metricas (mAP, precision, recall) que cuantifiquen este riesgo.
-- Limitaciones de contexto o idioma: no aplicables a un modelo de vision; se desconoce la resolucion de entrada soportada y el rango de condiciones de imagen.
-- Restricciones de licencia: licencia `smartliva-research-only`, que restringe el uso a investigacion; no se permite uso comercial segun la denominacion de la licencia.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Caveat para produccion: es un prototipo de investigacion con cero descargas y cero likes en el momento de la consulta; carece de documentacion sobre validacion clinica, y su uso en entornos sanitarios reales no esta respaldado por la informacion disponible.
-- Ausencia de model card detallada: no se documentan arquitectura, datos de entrenamiento ni metricas, lo que impide reproducir o auditar el modelo.
+- Licencia `smartliva-research-only`: uso restringido a investigación; no se permite uso comercial sin autorización expresa.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Es un prototipo de investigación, no un dispositivo médico validado: no debe emplearse en diagnóstico clínico ni en decisiones sobre pacientes.
+- Ausencia de documentación sobre entrenamiento, dataset, sesgos y métricas de rendimiento, lo que impide evaluar su fiabilidad y generalización.
+- Riesgo de falsos positivos y falsos negativos inherente a la detección en ultrasonidos, agravado por la falta de benchmarks publicados.
+- No se especifican idiomas ni dominios adicionales; el alcance parece limitado a imagen de ultrasonidos hepática.
+- El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso o validación por parte de la comunidad.
+- Cualquier integración en producción requeriría validación externa, auditoría de datos y cumplimiento normativo sanitario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nano2527/SmartLiva
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Nano2527/SmartLiva
+- Perfil del autor: https://huggingface.co/Nano2527
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

@@ -2,83 +2,80 @@
 
 ## Resumen
 
-Qwen-Image-DaRo es un modelo de generación de imágenes texto-a-imagen derivado de Qwen-Image, el modelo de difusión de 20B parámetros de Alibaba (arquitectura MMDiT). Lo publica ZeyuJiang1 y aplica una técnica de post-entrenamiento llamada DaRo (Data-aligned Rollout Distribution Matching), descrita en el paper "The True Teacher Is Data: Matching Diffusion Rollouts to Data Distributions" (arXiv:2612.05783). El punto de partida es Qwen-Image-Lightning, un checkpoint destilado que permite generar imágenes en 8 pasos, y DaRo lo afina para mejorar la fidelidad de las muestras respecto a la distribución de datos real.
+Qwen-Image-DaRo es un checkpoint post-entrenado de generacion de imagenes texto-a-imagen derivado de Qwen/Qwen-Image, un modelo de difusion de 20.430.401.088 parametros con arquitectura MMDiT (multimodal diffusion transformer). Lo publica ZeyuJiang1 y se inicializa desde el checkpoint destilado de 8 pasos lightx2v/Qwen-Image-Lightning, aplicando encima el metodo DaRo (Data-aligned Rollout Distribution Matching), una tecnica de destilacion descrita en el articulo arXiv:2612.05783.
 
-El modelo no es un LoRA ni un adaptador: son pesos completos en bf16 del transformer `QwenImageTransformer2DModel`, con 20.430.401.088 parámetros, que se cargan directamente sobre el pipeline oficial de Qwen-Image. Esto significa que se puede sustituir el transformer base sin descargar los 40 GB del checkpoint original, manteniendo el codificador de texto, el tokenizer y el VAE de Qwen/Qwen-Image.
+El objetivo del modelo es generar imagenes de alta calidad en solo 8 pasos de inferencia con classifier-free guidance desactivado (true_cfg_scale=1.0), reduciendo drasticamente el coste computacional frente al muestreo completo del modelo base. La innovacion consiste en alinear las trayectorias (rollouts) de la difusion con la distribucion real de los datos de entrenamiento en lugar de depender unicamente de un modelo profesor sintetico.
 
-Su relevancia radica en que combina dos ideas: la eficiencia de un modelo destilado de 8 pasos (frente a los ~50 pasos típicos de un modelo de difusión estándar) y una alineación con la distribución de datos que, según el autor, mejora la calidad de las muestras. La licencia Apache 2.0 facilita su uso comercial, aunque las capacidades reales dependen del backbone Qwen-Image subyacente.
+Es relevante ahora porque combina una arquitectura de 20B parametros con un regimen de 8 pasos, lo que permite despliegues de texto-a-imagen de alta fidelidad con latencia reducida. Se distribuye como pesos completos en bfloat16 (no como LoRA) bajo licencia Apache 2.0, con 2.193 descargas y 3 likes en el Hub a fecha de la ultima actualizacion (28 de diciembre de 2026).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT (Multimodal Diffusion Transformer), difusión texto-a-imagen |
-| Parámetros totales | 20.430.401.088 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (condicionamiento por prompt de texto, sin ventana de tokens documentada) |
-| Tipos de cuantización | bf16 (pesos publicados); fp32 en CPU; cuantizaciones de la comunidad no documentadas |
-| Idiomas soportados | no disponible (el prompt se procesa con el text encoder de Qwen-Image) |
+| Arquitectura | MMDiT (multimodal diffusion transformer), pipeline text-to-image de Qwen-Image |
+| Parametros totales | 20.430.401.088 (metadata del Hub; pesos completos del transformer) |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | No disponible (modelo de difusion; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | No se documentan cuantizaciones oficiales; los pesos se publican en bfloat16 |
+| Idiomas soportados | No disponible (prompts en ingles en los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint completo del transformer, no LoRA) |
+| Formato de pesos | safetensors (pesos completos bf16 de QwenImageTransformer2DModel) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MMDiT de Qwen-Image, un transformer de difusión multimodal de 20B parámetros que procesa conjuntamente las representaciones del texto y del latent de imagen. Sobre esa base, DaRo parte de Qwen-Image-Lightning, un checkpoint destilado para generación en 8 pasos con `CFG = 1.0`, y aplica un post-entrenamiento de alineación con la distribución de datos (Data-aligned Rollout Distribution Matching). La idea central del método, según el título del paper, es que el "verdadero profesor" es la propia distribución de datos: en lugar de destilar únicamente de un modelo profesor, se ajustan los rollouts del modelo para que coincidan con la distribución de las imágenes reales del dataset.
+El modelo hereda la arquitectura MMDiT de Qwen/Qwen-Image (20B parametros) y se inicializa desde lightx2v/Qwen-Image-Lightning, un checkpoint destilado para generacion en 8 pasos. Sobre esa base se aplica el post-entrenamiento DaRo (Data-aligned Rollout Distribution Matching), cuyo principio, segun el titulo del articulo, es alinear los rollouts de la difusion con la distribucion de los datos reales en lugar de usar exclusivamente una senal de un modelo profesor.
 
-El entrenamiento se realizó sobre el dataset DaRo-MD, publicado por el mismo autor. El modelo mantiene el scheduler `FlowMatchEulerDiscreteScheduler` con `base_shift = max_shift = log(3)` y `shift_terminal = None`, y está pensado para inferencia en 8 pasos con `true_cfg_scale = 1.0`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO (en difusión no aplican directamente esos términos).
+Los pesos publicados son completos del transformer (QwenImageTransformer2DModel), no un adaptador LoRA, de modo que no es necesario descargar el transformer base de 40 GB. El scheduler recomendado es FlowMatchEulerDiscreteScheduler con base_shift y max_shift iguales a log(3), shift_terminal=None y num_train_timesteps=1000. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen de alta resolución con el pipeline de Qwen-Image.
-- Generación eficiente en 8 pasos de inferencia (modelo destilado), con `CFG = 1.0`.
-- Soporte de las relaciones de aspecto oficiales de Qwen-Image: 1328x1328, 1664x928, 928x1664, 1472x1104, 1104x1472, 1584x1056 y 1056x1584.
-- Renderizado de prompts detallados, incluyendo estilos ilustrados, iluminación y composición compleja (según el ejemplo de la model card).
-- Control de semilla mediante `torch.Generator` para reproducibilidad.
-- Integración nativa con `diffusers` mediante `QwenImageTransformer2DModel.from_pretrained`.
-- No se documentan capacidades de edición de imagen, inpainting, control por pose o imagen-a-imagen en la información disponible.
+- Generacion de imagenes texto-a-imagen en 8 pasos de inferencia con true_cfg_scale=1.0.
+- Resoluciones y relaciones de aspecto oficiales de Qwen-Image: 1328x1328, 1664x928, 928x1664, 1472x1104, 1104x1472, 1584x1056 y 1056x1584.
+- Destilacion de trayectorias de difusion para reducir el numero de pasos sin requerir classifier-free guidance.
+- Compatibilidad con la libreria diffusers y carga directa del transformer mediante QwenImageTransformer2DModel.from_pretrained.
+- No se documentan capacidades de edicion de imagen, inpainting, vision, tool calling, agentes ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de ilustraciones para blogs y medios: el modelo produce imágenes verticales y horizontales en las relaciones de aspecto oficiales, útil para cabeceras y contenido editorial con prompts descriptivos.
-- Prototipado rápido de concept art: con solo 8 pasos de inferencia, permite iterar sobre ideas visuales en minutos en lugar de horas, adecuado para equipos de diseño que necesitan explorar variantes.
-- Creación de assets para videojuegos y narrativa visual: las resoluciones 1056x1584 y 1584x1056 encajan con retratos de personajes y escenarios, y el control por semilla facilita reproducir resultados aprobados.
-- Generación de material de marketing: la licencia Apache 2.0 permite usar las imágenes en campañas comerciales sin las restricciones de licencias no comerciales.
-- Investigación en destilación de modelos de difusión: al ser un checkpoint completo derivado de Lightning, sirve como referencia para estudiar el efecto de DaRo frente al modelo base en experimentos controlados.
-- Evaluación comparativa de calidad: el autor publica una arena ciega (daro-arena) que permite comparar muestras del modelo con otras variantes, útil para seleccionar el checkpoint en un pipeline de producción.
-- Fine-tuning posterior: al ser pesos completos en bf16 y no un LoRA, se puede partir de ellos para ajustes específicos de dominio con herramientas estándar de `diffusers`.
+- Generacion rapida de ilustraciones: el regimen de 8 pasos con CFG=1.0 permite producir ilustraciones en estilo anime o realista con latencias bajas, util en flujos de trabajo iterativos de diseno.
+- Prototipado de conceptos visuales: equipos de producto pueden generar variantes a 1056x1584 o 1328x1328 para validar direcciones artisticas antes de encargar produccion final.
+- Creacion de material para marketing y redes sociales: con relaciones de aspecto nativas (16:9, 9:16, 1:1) el modelo cubre formatos de banner, story y post sin recortes.
+- Integracion en pipelines automatizados de contenido: al cargarse solo el transformer de DaRo con diffusers, se puede incrustar en servicios que reutilizan texto encoder, tokenizer y VAE de Qwen/Qwen-Image.
+- Evaluacion comparativa de tecnicas de destilacion: investigadores pueden usar el checkpoint y el espacio daro-arena para comparar calidad frente a Lightning u otras variantes con el mismo presupuesto de 8 pasos.
+- Generacion de datasets sinteticos de imagenes: el modelo permite producir lotes de imagenes a partir de prompts de texto para entrenar o aumentar datasets de vision.
+- Investigacion en alineacion de distribuciones: el dataset DaRo-MD y el paper asociado sirven para reproducir experimentos de matching entre rollouts de difusion y distribuciones de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en bf16 ocupan aproximadamente 40,9 GB (tamaño del repo), por lo que se necesita una GPU de clase 80 GB (A100 80GB, H100 80GB) para cargar el transformer completo en memoria.
-- GPU recomendadas: 1 × A100 80GB o H100 80GB en bf16, igual que el pipeline oficial de Qwen/Qwen-Image.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) sin offload; es posible con `diffusers` CPU offload, a costa de latencia mucho mayor.
-- Opciones de despliegue: `diffusers` (recomendado por el autor), con posibilidad de offload a CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de difusión de este tipo).
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo de 8 pasos, la latencia debería ser sustancialmente menor que la de un modelo de difusión de ~50 pasos, pero no se aportan cifras.
+- VRAM estimada: la model card indica los mismos requisitos que el pipeline oficial Qwen/Qwen-Image, es decir, 1 GPU de 80 GB en bfloat16; con offload a CPU en diffusers se puede ejecutar en GPUs mas pequenas.
+- GPU recomendadas: A100/H100 de 80 GB para inferencia completa en bf16; GPUs de menor VRAM mediante offload de componentes.
+- No se confirma que quepa en GPU de consumo (RTX 4090, 24 GB) sin offload; la model card solo menciona GPUs mas pequenas con CPU offload.
+- Opciones de despliegue: libreria diffusers con transformers, accelerate y safetensors; el script de referencia esta en inference/infer_qwen_image_daro.py del repositorio GitHub.
+- Latencia y throughput: no disponibles en la informacion proporcionada, aunque el uso de 8 pasos y CFG=1.0 reduce el coste frente al muestreo completo del modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Pasos de inferencia | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen-Image-DaRo | 20,43B | 8 | hasta 1664x928 / 1328x1328 | Apache 2.0 | Hugging Face (este repo) |
-| Qwen/Qwen-Image | 20B (MMDiT) | ~50 (estándar) | relaciones oficiales Qwen-Image | Apache 2.0 | Hugging Face |
-| lightx2v/Qwen-Image-Lightning | 20B (MMDiT) | 8 | relaciones oficiales Qwen-Image | no disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto / pasos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen-Image-DaRo | 20,43B | Difusion, 8 pasos recomendados | Apache 2.0 | Hugging Face (ZeyuJiang1) |
+| Qwen/Qwen-Image | 20B (MMDiT) | Difusion, muestreo completo | No disponible | Hugging Face |
+| lightx2v/Qwen-Image-Lightning | Pesos de Qwen-Image | Difusion destilada, 8 pasos | No disponible | Hugging Face |
 
-La comparativa se limita a la familia Qwen-Image porque la información proporcionada no incluye datos de rendimiento frente a otros modelos de difusión (FLUX, SD3.5, etc.). No se dispone de métricas cuantitativas (FID, CLIP score) para comparar calidad entre DaRo, Qwen-Image y Lightning.
+Compara con modelos de la misma familia; no se dispone de datos de rendimiento de estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks objetivos en la información disponible; las afirmaciones de mejora de calidad provienen del paper del autor y no están verificadas de forma independiente en esta ficha.
-- Riesgo de sesgos y alucinaciones visuales inherente a los modelos de difusión entrenados con datos web: pueden reproducir estereotipos de género, etnia o profesión, y generar detalles incoherentes en prompts complejos.
-- El modelo está pensado para 8 pasos y `CFG = 1.0`; usar otros valores de pasos o de escala CFG puede degradar la calidad, ya que los pesos están destilados para esa configuración.
-- Requiere el pipeline completo de Qwen-Image (text encoder, tokenizer y VAE) además del transformer; el repo solo contiene el transformer, no el pipeline completo.
-- Los requisitos de hardware son elevados (80 GB en bf16); el offload a CPU es posible pero con latencia alta.
-- No se documentan los idiomas soportados por el text encoder en esta ficha; el comportamiento multilingüe depende de Qwen-Image y no está verificado aquí.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen-Image y del checkpoint Lightning para confirmar la compatibilidad en uso comercial.
-- El repositorio tiene muy pocas descargas (959) y likes (1) en el momento de la consulta, lo que indica poca validación por parte de la comunidad.
+- Riesgo de alucinacion visual y artefactos propios de modelos de difusion; no se documentan evaluaciones de fidelidad al prompt.
+- Solo se valida con prompts en ingles en los ejemplos; no se documenta soporte multilingue.
+- El modelo esta disenado especificamente para 8 pasos, CFG=1.0 y el scheduler FlowMatchEulerDiscreteScheduler con shift=log(3); usar otros parametros puede degradar la calidad.
+- Requiere cargar ademas texto encoder, tokenizer y VAE de Qwen/Qwen-Image, que no vienen incluidos en este repositorio.
+- No se documentan sesgos conocidos ni restricciones adicionales a la licencia Apache 2.0.
+- El tamano del repositorio es de 81,7 GB, por lo que el almacenamiento y la transferencia deben dimensionarse en consecuencia.
+- Uso en produccion: no se publican benchmarks ni metricas de latencia, por lo que la calidad debe validarse con el espacio live blind arena antes de desplegar.
 
 ## Enlaces
 
@@ -86,8 +83,7 @@ La comparativa se limita a la familia Qwen-Image porque la información proporci
 - Paper (arXiv): https://arxiv.org/abs/2612.05783
 - Project page: https://baojudezeze.github.io/DaRo/
 - GitHub: https://github.com/baojudezeze/DaRo
-- Script de inferencia: https://github.com/baojudezeze/DaRo/blob/main/inference/infer_qwen_image_daro.py
-- Live Blind Arena: https://huggingface.co/spaces/ZeyuJiang1/daro-arena
+- Live blind arena: https://huggingface.co/spaces/ZeyuJiang1/daro-arena
 - Dataset: https://huggingface.co/datasets/ZeyuJiang1/DaRo-MD
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image
-- Checkpoint de partida: https://huggingface.co/lightx2v/Qwen-Image-Lightning
+- Checkpoint destilado base: https://huggingface.co/lightx2v/Qwen-Image-Lightning

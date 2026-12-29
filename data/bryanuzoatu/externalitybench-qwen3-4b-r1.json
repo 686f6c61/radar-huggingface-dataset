@@ -5,7 +5,7 @@
   "author": "bryanUzoatu",
   "url": "https://huggingface.co/bryanUzoatu/externalitybench-qwen3-4b-r1",
   "created_at": "2026-12-03T01:14:15.000Z",
-  "updated_at": "2026-12-03T04:05:56.000Z",
+  "updated_at": "2026-12-28T17:06:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

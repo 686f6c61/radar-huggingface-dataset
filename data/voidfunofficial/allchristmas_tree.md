@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Allchristmas_tree es un modelo de generacion de imagenes texto-a-imagen desarrollado por VoidFunOfficial, disenado especificamente para producir arboles de Navidad de 1024x1024 pixeles a partir de una frase, un conjunto de etiquetas, la fusion de dos arboles o una fotografia convencional. El sistema se construye sobre SANA 0.6B, un transformer de difusion ligero, reentrenado con un esquema de "ADN" de 512 digitos que codifica 64 genes (material, aspecto, ubicacion, estilo y semilla de ruido), de modo que la misma cadena produce siempre la misma imagen.
+All Christmas Tree (EvoTree v2) es un modelo de generación de imágenes text-to-image especializado en la síntesis de árboles de Navidad a 1024x1024, desarrollado por VoidFunOfficial y publicado en Hugging Face bajo licencia Apache 2.0. No es un difusor de propósito general: su propuesta es un sistema evolutivo en el que cada árbol se codifica como una secuencia de ADN de 512 dígitos en base 8 (64 genes de 8 dígitos), de modo que el mismo ADN produce siempre exactamente el mismo árbol.
 
-La propuesta resulta relevante por su enfoque de generacion controlable y verificable: cada imagen incorpora en una banda espectral inferior una copia esteganografica de su ADN completo (1536 bits) mas un CRC32 de 32 bits, recuperable incluso tras compresion JPEG de calidad 60. Ademas, el modelo permite fusionar rasgos de dos progenitores y leer el ADN de imagenes nuevas mediante un modulo Reader basado en DINOv2, lo que lo convierte en una herramienta experimental de exploracion de control condicionado y trazabilidad de contenido generado.
+El pipeline combina Qwen3-Embedding-0.6B (texto y etiquetas), DINOv2 con registers small (imágenes de entrada), un generador de ADN de 13,7 millones de parámetros (`writer2.pt`) y un backbone SANA 0.6B afinado y empaquetado en int8 (`evotree2.pt`), seguido de un decodificador DC-AE f32c32 sin modificar. El resultado se obtiene en 8 pasos de difusión y se renderiza a 1024x1024.
 
-El repositorio ocupa 1,1 GB y combina pesos en safetensors y checkpoints .pt; la licencia es Apache 2.0. El modelo se publica el 26 de diciembre de 2026 sin descargas ni likes registrados en el momento de la consulta.
+Su relevancia es acotada pero singular: documenta un experimento de representación latente estructurada con cruce genético entre árboles, esteganografía de ADN en el canal de croma de la imagen guardada (resistente a compresión JPEG hasta calidad 60) y re-renderizado determinista. El repositorio ocupa 1,1 GB y se publicó el 26 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion basada en SANA 0.6B con autoencoder DC-AE f32c32 y modulos auxiliares Writer (1370 M params), Reader (DINOv2-small) y Ribosome |
-| Parametros totales | Aproximadamente 0,6 B en el generador SANA (int8 empaquetado); 13,7 M en Writer; DINOv2 with registers small sin modificar |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de difusion texto-a-imagen, no de texto) |
-| Tipos de cuantizacion | int8 empaquetado en el checkpoint evotree2.pt; decoder en f32c32; no se documentan otras cuantizaciones GGUF o similares |
-| Idiomas soportados | No disponible (la model card esta en chino; no se especifican idiomas) |
+| Arquitectura | Difusión SANA 0.6B afinada (int8) + generador de ADN `writer2.pt` + decodificador DC-AE f32c32 + encoder DINOv2 small |
+| Parametros totales | No disponible de forma agregada; `writer2.pt`: 13,7 M; backbone SANA: 0,6 B; Qwen3-Embedding: 0,6 B; DINOv2 small: no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica / no disponible |
+| Tipos de cuantizacion | Backbone SANA empaquetado en int8; decodificador DC-AE en f32c32; no se declaran variantes GGUF |
+| Idiomas soportados | No disponible (prompts de texto libre, idioma no especificado por el autor) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (decoder.safetensors) y checkpoints .pt (evotree2.pt, writer2.pt) |
+| Formato de pesos | safetensors (`decoder.safetensors`), PyTorch `.pt` (`evotree2.pt`, `writer2.pt`), y carpeta `eye_model/` (DINOv2) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un pipeline de generacion condicionada por ADN estructurado. La entrada textual pasa por Qwen3-Embedding-0.6B y luego por un Writer de 13,7 M de parametros que produce una cadena de 512 digitos en {0..7}, organizada en 64 genes: 16 para material, 16 para aspecto, 16 para ubicacion, 15 para estilo y 1 para la semilla de ruido. El modulo Ribosome traduce esa cadena a condicionamiento para el backbone SANA 0.6B, que genera en 8 pasos de difusion y decodifica con el DC-AE f32c32 en imagenes de 1024x1024. Para entrada de imagen, DINOv2-with-registers-small y un modulo Reader extraen el ADN de la fotografia. La fusion de dos progenitores mezcla bit a bit la region de material y hereda completas las regiones de aspecto, ubicacion y estilo.
+El modelo es un pipeline modular de tres fases. La entrada puede ser un prompt de texto o etiquetas, que se embeben con Qwen3-Embedding-0.6B y pasan por el `writer2.pt` (13,7 M de parámetros, generador de ADN texto-etiquetas a ADN enmascarado); o una imagen ordinaria, que pasa por `facebook/dinov2-with-registers-small` y su módulo `Reader` para extraer el ADN; o el cruce de dos árboles progenitores. El ADN resultante consta de 512 dígitos base 8 agrupados en 64 genes: los índices 0–15 codifican material, 16–31 forma, 32–47 lugar, 48–62 estilo y el gen 63 es la semilla de ruido. Tras el ADN, el módulo `Ribosome` lo transforma en tokens de condicionamiento para el backbone SANA 0.6B, que genera en 8 pasos y decodifica con DC-AE f32c32 a 1024x1024.
 
-El entrenamiento se realizo sobre datos de destilacion sintetizados con FLUX.2-klein-4B: 4200 imagenes de 1024 y 15000 de 512. No se documentan fases de RLHF o DPO, ni el numero de tokens equivalente. Como innovaciones destacables figuran la representacion discreta en ADN de 64 genes que permite edicion y herencia determinista, la esteganografia cromatica en la banda inferior de cada imagen (1024x1216) con 1536 bits de ADN y CRC32 recuperable tras JPEG a calidad 60, y la inferencia en 8 pasos de difusion compatible con GPU de consumo.
+En el cruce genético, los genes de material se mezclan gen a gen, mientras que forma, lugar y estilo se heredan como cromosomas completos. Las tarjetas guardadas miden 1024x1216: el árbol arriba (1024x1024) y una tira de espectro debajo (1024x192) donde se incrustan los 1536 bits de ADN más un CRC32 de 32 bits en los canales de croma sin alterar la luminancia. Los objetivos de entrenamiento se destilaron de FLUX.2-klein-4B, con 4200 imágenes a 1024x1024 y 15000 a 512x512. No se declara en la información disponible si hubo RLHF, DPO ni número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion texto-a-imagen de arboles de Navidad a 1024x1024 a partir de una frase o de un conjunto de etiquetas.
-- Fusión de dos arboles progenitores: mezcla por genes de material y herencia integra de aspecto, ubicacion y estilo.
-- Lectura de ADN a partir de fotografias convencionales mediante DINOv2 y el modulo Reader.
-- Reconstruccion determinista: la misma cadena de ADN genera siempre la misma imagen.
-- Esteganografia: emision de una banda espectral bajo la imagen que codifica 1536 bits de ADN y un CRC32 de 32 bits, legible tras recompresion JPEG.
-- Generacion en 8 pasos de difusion, lo que reduce el coste de inferencia frente a modelos de difusion tradicionales de 20 a 50 pasos.
-- No soporta tool calling, razonamiento multi-paso ni agentes; es un modelo puramente generativo de imagen.
-- Capacidad multilingue de texto: no documentada explicitamente; la model card esta en chino y la evaluacion se realizo sobre vocabulario en chino.
+- Generación text-to-image a 1024x1024 especializada en árboles de Navidad, con 8 pasos de inferencia.
+- Generación condicionada por etiquetas cerradas según los cinco rasgos (material, forma, lugar, estilo y semilla de ruido).
+- Extracción de ADN a partir de una foto ordinaria mediante DINOv2 y el módulo `Reader`, permitiendo re-renderizar imágenes cotidianas como árboles.
+- Re-renderizado determinista: el mismo ADN produce siempre el mismo árbol.
+- Cruce genético entre dos padres para producir descendencia con mezcla de material por gen y herencia completa de forma, lugar y estilo.
+- Esteganografía de ADN en la tira de espectro: los 1536 bits de ADN y el CRC32 sobreviven a compresión JPEG hasta calidad 60, lo que permite recuperar el árbol exacto desde un JPEG.
+- Recuperación de texto a ADN sobre palabras no vistas (39 % Top-1, 77 % Top-5 en recuperación de 30 vías).
+- No se declara soporte de tool calling, agentes, razonamiento multi-paso, visión de salida, audio ni modo thinking.
 
 ## Casos de uso
 
-- Generacion de tarjetas navidenas personalizadas: a partir de una frase descriptiva ("arbol de cristal en un bosque nevado") el modelo produce la imagen en 1024x1024 en 8 pasos, adecuado para produccion bajo demanda con poca VRAM.
-- Exploracion creativa con herencia controlada: combinando dos ADN de arboles progenitores se obtienen variantes que heredan el estilo y la ubicacion de uno y mezclan el material de ambos, util para diseno iterativo o tests de percepcion de atributos.
-- Verificacion y trazabilidad de imagenes generadas: la banda espectral con ADN y CRC32 permite comprobar autoria y parametros de generacion incluso tras recompresion JPEG, lo que resulta aplicable a flujos de control de contenido.
-- Clasificacion o recuperacion basada en atributos: el modulo Reader extrae ADN de imagenes reales, permitiendo indexar o recuperar imagenes por las 64 caracteristicas definidas (material, aspecto, ubicacion, estilo).
-- Investigacion en modelos de difusion controlables: el condicionamiento discretizado en 64 genes hace del pipeline un banco de pruebas para estudiar control de atributos y destilacion desde un modelo mayor (FLUX.2-klein-4B).
-- Educacion y divulgacion sobre generacion de imagenes y esteganografia: el codigo y el Space asociados permiten ejecutar el pipeline completo en local y experimentar con cada modulo.
-- Demostraciones en GPU de consumo: al ocupar el generador unos 639 MB en int8 y estar disenado para 8 pasos de difusion, puede integrarse en aplicaciones de escritorio o notebooks con GPU de gama media.
+- Generación navideña bajo demanda: el modelo sintetiza un árbol coherente a 1024x1024 en 8 pasos a partir de un prompt, útil para contenido editorial o campañas que necesitan árboles con rasgos controlados (material, forma, lugar, estilo).
+- Personalización a partir de una foto del usuario en aplicaciones tipo web o móvil: el módulo `Reader` con DINOv2 extrae el ADN de una imagen cotidiana y el sistema renderiza una versión árbol sin reentrenar.
+- Reproducibilidad y trazabilidad de activos: al incrustar el ADN y un CRC32 en la tira de espectro, un archivo JPEG guardado permite verificar integridad y regenerar el árbol idéntico, útil en catálogos de imágenes.
+- Juegos de cría genética: el cruce entre dos árboles ofrece un mecanismo de coleccionismo o breeding con reglas explícitas, fácil de integrar en un backend que gestione ADN como cadena de 512 dígitos.
+- Demo interactiva con etiquetas cerradas: el espacio de cinco rasgos permite construir un selector simple sin parser de prompts complejos, con coste de inferencia bajo (1,6 s por árbol en un Apple M5 Pro).
+- Docencia y experimentación sobre representaciones latentes estructuradas: el repositorio documenta un caso de ADN discreto de 512 dígitos frente a embeddings continuos, útil para estudiar condicionamiento y control de rasgos.
+- Evaluación de robustness ante compresión: la capacidad de recuperar ADN en JPEG hasta calidad 60 permite estudiar esteganografía en canales de croma.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con SigLIP2 (no visto en entrenamiento) sobre tasa de acierto Top-5 en vocabulario por atributo:
+Precisión top-5 de vocabulario sobre imágenes de test no vistas, evaluada con un evaluador SigLIP2 independiente:
 
-| Evaluacion | Material | Aspecto | Ubicacion | Estilo |
+| Metrica | Material | Form | Place | Style |
 |---|---|---|---|---|
-| Imagen original del profesor | 76% | 74% | 90% | 68% |
-| Redibujado desde ADN | 44% | 57% | 85% | 48% |
-| Reemplazo de atributo: termino nuevo reconocible | 26% | 52% | 88% | 43% |
-| Adivinacion aleatoria | 1% | 4% | 4% | 6% |
+| Imagenes de referencia del profesor | 76% | 74% | 90% | 68% |
+| Reconstruido desde ADN | 44% | 57% | 85% | 48% |
+| Intercambio de un solo cromosoma (rasgo nuevo reconocido) | 26% | 52% | 88% | 43% |
+| Azar | 1% | 4% | 4% | 6% |
 
-Resultados adicionales:
+Otros datos reportados por el autor:
+- Re-renderizado de 360 imágenes no vistas a partir de su ADN extraído: coincidencia con la imagen original en el 94 % de los casos.
+- Texto a ADN sobre palabras no vistas (recuperación de 30 vías): 39 % Top-1 y 77 % Top-5 (azar: 3 % y 17 %).
+- Latencia: aproximadamente 1,6 s por árbol a 1024x1024 y 6,6 s para cuatro hijos en un Apple M5 Pro.
 
-- Recuperacion de 360 imagenes no vistas redibujadas desde su ADN: 94% de coincidencia con la imagen original.
-- Generacion de arboles desde texto sobre palabras no vistas: Top-1 del 39% y Top-5 del 77% en una tarea de seleccion entre 30 opciones (linea base aleatoria: 3% y 17%).
-- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, FID, CLIP score) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FID, CLIP score) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el generador SANA 0.6B int8 ocupa 639 MB, el decoder safetensors 318 MB, Writer 27 MB, DINOv2 84 MB y Qwen3-Embedding 0.6B 1,1 GB; en conjunto se estima entre 3 y 6 GB de VRAM incluyendo activaciones a 1024x1024, aunque no se documentan cifras oficiales.
-- GPU recomendadas: no hay datos publicados; por el tamano del backbone, cabria en GPUs de consumo como RTX 3060 12 GB o superiores, asi como en A100 y H100 sin aprovechar su capacidad completa.
-- Cabe en GPU de consumo: previsiblemente si, aunque la model card no lo confirma explicitamente.
-- Opciones de despliegue: el autor proporciona un servidor de inferencia propio (`server.py`) en el Space `VoidFunOfficial/allchristmas_tree`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; la generacion en 8 pasos de difusion sugiere tiempos reducidos respecto a modelos de 20-50 pasos, pero no se publican cifras.
+- Peso en disco del repositorio: 1,1 GB (incluye `evotree2.pt` de 639 MB, `decoder.safetensors` de 318 MB, `writer2.pt` de 27 MB y `eye_model/` de 84 MB). Hay que añadir 1,1 GB de Qwen3-Embedding-0.6B descargado por separado, lo que suma unos 2,2 GB.
+- VRAM estimada para inferencia: no publicada. Con un backbone SANA empaquetado en int8 de 0,6 B de parámetros, el modelo debería caber en GPUs consumer de 8 GB o menos, aunque la cifra exacta no está confirmada en la información disponible.
+- GPU recomendadas: no especificadas por el autor. El único dato de rendimiento se ofrece en Apple M5 Pro (1,6 s por árbol).
+- Cabe en consumer GPU: previsiblemente sí, dado el tamaño del backbone en int8 y el decodificador f32c32 de 318 MB, pero no hay confirmación explícita.
+- Opciones de despliegue: el autor proporciona una aplicación web local (`server.py`) con el código de inferencia del ModelScope Studio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF.
+- Latencia y throughput: 1,6 s por árbol y 6,6 s para cuatro hijos en Apple M5 Pro; no se han publicado cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| allchristmas_tree | ~0,6 B (SANA 0.6B int8) | No aplica | Top-5 77% texto-a-imagen en palabras no vistas; 94% recuperacion desde ADN | Apache 2.0 | Hugging Face, 0 descargas en el momento de la consulta |
-| SANA 0.6B | 0,6 B | No aplica | No disponible en la informacion proporcionada | Apache 2.0 | Modelo base publico |
-| FLUX.2-klein-4B | 4 B | No aplica | No disponible en la informacion proporcionada | Apache 2.0 | Modelo base publico, usado aqui como profesor |
-| Stable Diffusion XL u otros modelos de difusion generalistas | ~2,6 B (UNet) | No aplica | No disponible en la informacion proporcionada | Distintas | Publicos |
+| All Christmas Tree (EvoTree v2) | Difusion especializada en arboles navidenos | SANA 0.6B + 13,7 M writer + DC-AE | 1024x1024, ADN de 512 digitos | Apache 2.0 | Hugging Face + demo en ModelScope |
+| SANA 0.6B 1024 (upstream) | Difusion text-to-image general | 0,6 B | 1024x1024 | Apache 2.0 | Hugging Face |
+| FLUX.2-klein-4B (fuente de datos) | Difusion text-to-image general | 4 B | No disponible | Apache 2.0 | No disponible |
+| Qwen3-Embedding-0.6B | Embedding de texto | 0,6 B | No disponible | Apache 2.0 | Hugging Face |
 
-La comparacion es limitada porque allchristmas_tree es un modelo de dominio restringido (arboles de Navidad) entrenado sobre destilacion de FLUX.2-klein-4B; no dispone de evaluaciones estandar comparables con modelos generalistas como SDXL, SD3 o FLUX. No se dispone de datos de benchmarks comparativos publicados en la informacion proporcionada.
+No se dispone de comparativas de rendimiento frente a otros modelos de la misma categoria; las métricas publicadas son propias y evaluadas con un evaluador SigLIP2, sin referencias externas.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo solo genera arboles de Navidad con atributos codificados en el ADN; no es un modelo de difusion general.
-- El atributo "material" es el mas debil segun el autor: al reemplazarlo en una fusion el cambio suele ser poco visible (26% de reconocimiento de termino nuevo).
-- Sesgos de interpretacion del texto: ciertos terminos se desvian, como "parecido a un tanque" que tiende a producir un coche pequeno o "te de leche luminoso" que tiende a parecerse a una campana luminosa.
-- Riesgo de alucinacion en el sentido de que la imagen generada puede no reflejar con precision el texto solicitado, como indican los datos de Top-5 (77%) y Top-1 (39%) en palabras no vistas.
-- Idiomas soportados no documentados: la evaluacion es sobre vocabulario en chino y no hay datos para espanol u otros idiomas.
-- El pipeline completo depende de Qwen3-Embedding-0.6B (1,1 GB, no incluido en el repositorio), DINOv2-with-registers-small y DC-AE f32c32; hay que descargar modelos adicionales de Hugging Face.
-- No se documenta soporte para cuantizaciones GGUF ni integracion con servidores de inferencia estandar; el unico servidor publicado es el propio del Space.
-- Licencia Apache 2.0: permite uso comercial, pero las dependencias upstream (SANA, DC-AE, DINOv2, Qwen3-Embedding, FLUX.2-klein-4B) tienen sus propias licencias, que son Apache 2.0 o MIT segun la model card; conviene verificarlas antes de produccion.
-- El repositorio tenia 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion externa.
+- Dominio muy restringido: el modelo solo produce árboles de Navidad; no es un generador de imágenes general.
+- Material es el rasgo más débil: el intercambio de material durante el cruce puede ser sutil o difícil de distinguir, con un 26 % en intercambio de un solo cromosoma frente al 52 % de forma o el 88 % de lugar.
+- Deriva de prompts libres: el autor reporta casos como "shaped like a tank" que tiende a un coche pequeño y "glowing milk tea" que se inclina hacia un reloj luminoso.
+- Reconstrucción desde ADN por debajo de la referencia del profesor en todos los rasgos (44 % frente a 76 % en material y 48 % frente a 68 % en estilo).
+- Texto a ADN con palabras no vistas tiene un Top-1 del 39 %, insuficiente para uso sin intervención humana en recuperación semántica fina.
+- La esteganografía sobrevive a JPEG hasta calidad 60; no se declara comportamiento por debajo de ese umbral ni frente a recompresión agresiva u otras transformaciones.
+- La información disponible no detalla sesgos demográficos ni culturales; el dominio tampoco los hace directamente evaluables.
+- Riesgo de alucinación visual: con derivas de prompt documentadas, las etiquetas cerradas son más fiables que el texto libre.
+- Restricciones de licencia: Apache 2.0 en el modelo y en los upstreams declarados (SANA 0.6B, DINOv2, Qwen3-Embedding, FLUX.2-klein-4B); DC-AE es MIT. No se indican cláusulas adicionales, pero conviene verificar los términos de los modelos base por separado.
+- El repositorio tiene 0 descargas y 0 likes y se publicó el 26 de diciembre de 2026: no hay validación comunitaria independiente.
+- La aplicación de demo y el código de inferencia se alojan en ModelScope, no en el repositorio de Hugging Face; la disponibilidad del servicio no está garantizada.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/VoidFunOfficial/allchristmas_tree
-- Space con codigo y demo: https://huggingface.co/spaces/VoidFunOfficial/allchristmas_tree
-- Text encoder Qwen3-Embedding-0.6B: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Repositorio en Hugging Face: https://huggingface.co/VoidFunOfficial/allchristmas_tree
+- Demo e inferencia en ModelScope Studio: https://www.modelscope.cn/studios/voidfun/allchristmas_tree
+- Código de inferencia (repositorio ModelScope): https://www.modelscope.cn/studios/voidfun/allchristmas_tree.git
+- Qwen3-Embedding-0.6B: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B

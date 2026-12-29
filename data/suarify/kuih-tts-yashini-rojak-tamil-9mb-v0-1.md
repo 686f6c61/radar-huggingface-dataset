@@ -1,54 +1,51 @@
 # Suarify/kuih-tts-yashini-rojak-tamil-9mb-v0.1
 
 ## Resumen
+kuih-tts-yashini-rojak-tamil-9mb-v0.1 es un modelo de sintesis de voz (TTS) text-to-speech desarrollado por Suarify. Se trata de un modelo ligero de 9,27 MB en formato ONNX cuantizado a int8, derivado del modelo base Kuih TTS y ajustado especificamente para la voz femenina "Yashini", una voz de referencia en malayo coloquial (rojak) con mezcla de ingles, bahasa melayu, chino mandarin y tamil. El modelo resuelve el problema de generar voz sintetica natural para contextos multilingues de Malasia y Singapur, donde los hablantes alternan entre idiomas en una misma frase.
 
-Kuih TTS yashini-rojak-tamil-9mb-v0.1 es un modelo de síntesis de voz (text-to-speech) de la familia Kuih TTS, publicado por Suarify en Hugging Face. Se trata de un modelo compacto de 9,27 MB en formato ONNX con cuantización int8, diseñado para generar voz femenina (voz Yashini, inicializada con la voz Crystal) en entornos con recursos muy limitados. El modelo está orientado al code-switching lingüístico en el contexto malasio: inglés, malayo (BM), chino mandarín y tamil, incluyendo mezclas de tres idiomas en una misma frase ("rojak").
+El modelo se entrena mediante una ruta directa de dos etapas (texto y sonido con GAN) partiendo del modelo base v0.2 y afinado sobre aproximadamente 2.000 clips clonados de la voz Yashini. Su tamano reducido (menos de 10 MB) lo hace especialmente adecuado para despliegue en dispositivos con recursos limitados, aplicaciones moviles o entornos de produccion con requisitos estrictos de latencia y memoria.
 
-La relevancia de este modelo radica en su tamaño reducido (9,27 MB) para una tarea de TTS multilingüe con controles de tono (pitch y range) y velocidad, lo que permite su despliegue en dispositivos de borde o servicios con requisitos mínimos de memoria. Incorpora una capa de frontend para script tamil que convierte escritura tamil en romanización de chat malasio, sin modificar el modelo. Es un lanzamiento experimental de la versión 0.1, con fecha de creación en diciembre de 2026.
+La relevancia actual del modelo radica en su capacidad para manejar codigo mezclado (code-mixing) entre varios idiomas y scripts, incluyendo soporte experimental para tamil, con una licencia Apache-2.0 permisiva y sin necesidad de token o acceso privado en Hugging Face.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (TTS basada en text stage + sound stage GAN, según la model card) |
-| Parametros totales | No disponible (tamaño de fichero ONNX int8: 9,27 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | TTS de dos etapas: etapa de texto + etapa de sonido (GAN); modelo base Kuih TTS |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (TTS por frase, no modelo de lenguaje) |
 | Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | Inglés, malayo (BM), chino mandarín, tamil, con code-switching entre ellos |
-| Licencia | Apache-2.0 (con posibles restricciones de licencias upstream: CC BY-SA 4.0 para léxicos de Wiktionary/Hokkien, CC BY 4.0 para fuentes en cantonés) |
+| Idiomas soportados | Malayo (BM), ingles local (EN), chino mandarin (ZH), tamil (TA), con soporte de mezcla EN/BM/ZH y TA+EN/BM/ZH |
+| Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (int8) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura de dos etapas para TTS: una etapa de texto que procesa los ids de vocabulario (input_ids int64) y una etapa de sonido basada en GAN (generative adversarial network) que genera la forma de onda. El modelo se ha afinado directamente desde la voz de referencia v0.2 sobre aproximadamente 2.000 clips clonados de Yashini (cuenta de Kaggle "seanlon"), con la etapa de sonido limitada a 110 minutos de entrenamiento (2.651 pasos, con la perdida held_spec_loss reduciendose de 4,36 a 2,27).
 
-El modelo sigue una ruta de entrenamiento "skip-teacher" con dos etapas: una etapa de texto y una etapa de sonido basada en GAN, ambas ajustadas finamente desde Crystal v0.2 directamente sobre aproximadamente 2.000 clips clonados con VoxCPM2 de la voz Yashini (cuenta de Kaggle seanlon). La etapa de sonido se entrenó con un límite temporal de 110 minutos, alcanzando 2.651 pasos, con una reducción de `held_spec_loss` de 4,36 a 2,27.
-
-La entrada del modelo se compone de `input_ids` (ids del vocabulario Kokoro v1.1 tras una capa local), y tres controles: `speed` (velocidad, 1 = normal), `pitch` (en semitonos, por defecto 0) y `range` (movimiento de tono: 1 normal, 0,5 más plano, 1,5 más vivo). La salida es audio mono a 24 kHz. El soporte de tamil se implementa mediante un frontend (`frontend/tamil_layer.py`) que convierte escritura tamil a romanización de chat malasio (por ejemplo, "என்ன மச்சான்" a "enna machan") y aplica reglas de letras malayas a palabras tamil romanizadas, sin cambios en el modelo. El modelo se entrenó adicionalmente con 720 líneas de tamil-mix clonadas con VoxCPM2. Los controles de ecualización (`--eq`) son un postfiltro en `synth.py`, no forman parte del ONNX; `match` ajusta una curva por voz sobre 120 clips retenidos con diferencias de hasta ~1 dB, y `bright` añade ~3 dB alrededor de 3,2 kHz.
+La innovacion principal es el soporte de mezcla de idiomas con control fino de la prosodia: el modelo acepta como entradas adicionales los parametros `speed` (velocidad de habla), `pitch` (tono en semitonos, por defecto 0) y `range` (movimiento del tono, 1 normal). El soporte de tamil se implementa mediante un frontend (`frontend/tamil_layer.py`) que convierte texto en tamil a romanizacion de chat malaya antes de alimentar el modelo, sin cambios en los pesos. Para el ajuste del timbre se aplica un post-filtro `--eq` en el script de sintesis (`synth.py`) con tres modos (match, bright, off), calibrado sobre 120 clips retenidos.
 
 ## Capacidades
-
-- Síntesis de voz femenina (voz Yashini) a partir de texto, en formato de audio mono a 24 kHz.
-- Code-switching multilingüe entre inglés, malayo, chino mandarín y tamil, incluyendo frases con mezcla de tres idiomas.
-- Soporte de script tamil mediante romanización previa a la inferencia (`frontend/tamil_layer.py`).
-- Controles de prosodia: velocidad (`speed`), tono en semitonos (`pitch`) y movimiento de tono (`range`).
-- Ecualización configurable mediante postfiltro en el script de inferencia (`match`, `bright`, `off`).
-- Modelo compacto (9,27 MB int8 ONNX) ejecutable con `onnxruntime`.
+- Sintesis de voz femenina (Yashini) a 24 kHz mono.
+- Generacion de voz a partir de texto en malayo, ingles local, chino mandarin y tamil.
+- Soporte de codigo mezclado (code-mixing): EN+BM, ZH+EN, ZH+BM y mezcla triple EN+BM+ZH (rojak).
+- Soporte experimental de tamil mediante romanizacion automatica (script tamil → romanizacion malaya).
+- Control de prosodia: velocidad, tono (pitch en semitonos) y rango de movimiento tonal.
+- Ajuste de ecualizacion post-proceso: match (curva por voz calibrada), bright (lift de ~3 dB en 3,2 kHz) u off (salida cruda).
+- Ejecucion en ONNX Runtime, compatible con despliegue ligero en CPU o GPU.
 
 ## Casos de uso
-
-- **Atención al cliente en Malasia multilingüe**: el modelo puede generar respuestas de voz en inglés local, malayo, chino mandarín o tamil, y mezclar idiomas en una misma frase, lo que encaja con el habla real de clientes malasios en banca, telecomunicaciones o comercio electrónico.
-- **Sistema de megafonía y avisos en establecimientos**: por su tamaño de 9 MB y ejecución con ONNX Runtime, se puede desplegar en un dispositivo de borde (Raspberry Pi o similar) para anuncios con velocidad y tono ajustables.
-- **Agentes de voz para IVR**: integrado en un pipeline de atención telefónica, el modelo genera prompts de voz con controles de velocidad para adaptarse a la latencia percibida por el usuario.
-- **Prototipado rápido de voces en aplicaciones móviles**: el tamaño int8 permite su inclusión en apps sin depender de servicios en la nube, generando audio localmente.
-- **Locuciones de contenido educativo plurilingüe**: creación de audios para materiales de aprendizaje en Malasia que mezclan inglés, malayo, chino y tamil, con control de prosodia para adaptar el estilo narrativo.
-- **Pruebas de accesibilidad y lectura en voz alta**: conversión de textos mixtos (como chats o correos) en audio con velocidad regulable para usuarios con discapacidad visual.
-- **Generación de demos y samples**: el autor incluye ejemplos de audio en la model card con 10 frases tipo en diferentes combinaciones lingüísticas, útiles para evaluar antes de integrar.
+- Atencion al cliente automatizada en Malasia/Singapur: el modelo puede generar respuestas habladas a partir de texto en frases que mezclan malayo, ingles y chino, como "我已经send给你了, tolong semak, then reply me okay?", con CER medido de 0,056 en mezcla triple.
+- Sistemas de megafonia y anuncios en espacios publicos: con salida a 24 kHz mono y control de velocidad, puede generar avisos como "Saya akan sampai dalam lima belas minit, tunggu sekejap ya" (CER 0,0 en BM) para entornos con publico multilingue.
+- Asistentes de voz embebidos en movil o IoT: el modelo de 9,27 MB cabe en memoria de dispositivos con recursos limitados y se ejecuta con onnxruntime, sin GPU dedicada.
+- Audiolibros y contenido narrado en malayo coloquial y chino malasio: permite generar locuciones con la voz Yashini con control de tono y rango para adaptar la entonacion al genero del texto.
+- Generacion de avisos bancarios y financieros: frases como "Terima kasih kerana menghubungi kami, ada apa yang boleh saya bantu?" (CER 0,0) muestran un caso de uso en atencion telefonica automatizada.
+- Integracion en chatbots con salida de voz: el modelo se puede encadenar a un LLM para convertir las respuestas textuales en audio bidireccional, especialmente en escenarios de mezcla ZH+EN como "你明天有空吗？我们可以meeting一下".
+- Pruebas de accesibilidad y prototipado de interfaces de voz: el script `synth.py` permite generar audios de prueba rapidamente con diferentes ajustes de EQ y pitch.
 
 ## Benchmarks y rendimiento
+Evaluacion de CER (character error rate) en 10 frases solo texto, con EQ en modo off (mediana 0,00), proporcionada por el autor:
 
-No se han publicado resultados de benchmarks de modelos de referencia en la información disponible. La model card incluye evaluaciones propias con CER (Character Error Rate) usando Scicom Tiny-Malaysian-STT sobre 10 frases solo de texto (eq off, mediana 0,00):
-
-| Lengua | CER | Frase |
+| Idioma/Linea | CER | Texto de ejemplo |
 |---|---|---|
 | BM | 0,0 | Saya akan sampai dalam lima belas minit, tunggu sekejap ya. |
 | EN_LOCAL | 0,088 | Eh boss, the parcel already reach or not ah? |
@@ -61,9 +58,9 @@ No se han publicado resultados de benchmarks de modelos de referencia en la info
 | EN_LOCAL | 0,0 | Can you call me back later? I'm driving now. |
 | ZH_MY | 0,0 | 请问你们几点开门？ |
 
-Comparación con Yamini v1 en líneas tamil-mix (Scicom CER; el modelo de Scicom no lee tamil, por lo que el CER en líneas ta_* subestima a Yashini, ya que Yamini v1 omite palabras en script tamil y Yashini las pronuncia):
+Comparativa con Yamini v1 en lineas de mezcla tamil (CER con ASR; el ASR no lee tamil, por lo que el CER en lineas ta_* infravalora a Yashini):
 
-| Línea | Yamini v1 | Yashini v1 |
+| Linea | Yamini v1 | Yashini v1 |
 |---|---|---|
 | manglish_1 | 0,000 | 0,018 |
 | manglish_2 | 0,083 | 0,042 |
@@ -72,36 +69,36 @@ Comparación con Yamini v1 en líneas tamil-mix (Scicom CER; el modelo de Scicom
 | ta_mix_1 | 0,083 | 0,095 |
 | ta_mix_2 | 0,226 | 0,214 |
 
-## Requisitos de hardware
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque no es un modelo de lenguaje.
 
-- **VRAM estimada**: el fichero ONNX int8 ocupa 9,27 MB; el modelo cabe en cualquier dispositivo con CPU moderna, sin necesidad de GPU.
-- **GPU recomendadas**: no se requiere GPU; puede ejecutarse en CPU con `onnxruntime`. Cualquier GPU consumer (GTX 1050 en adelante) permitiría aceleración opcional.
-- **Cabe en consumer GPU**: sí, en todas las GPU actuales y en dispositivos de borde con pocos megabytes libres de RAM.
-- **Opciones de despliegue**: `onnxruntime` (Python, C++, etc.), integrable en scripts con `soundfile` y `numpy`; dependencias: `misaki==0.9.4`, `jieba`, `pypinyin`.
-- **Latencia y throughput**: no disponibles; el tamaño reducido sugiere latencia baja en CPU, pero no hay mediciones publicadas.
+## Requisitos de hardware
+- VRAM estimada para inferencia: muy baja; el modelo pesa 9,27 MB en int8 ONNX y se ejecuta con onnxruntime, por lo que cabe holgadamente en CPU o GPU de gama baja.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1050 o superior) es suficiente.
+- Cabe en consumer GPU: si, y tambien en CPU y dispositivos embebidos.
+- Opciones de despliegue: onnxruntime (Python), integracion con el repositorio GitHub suarify/kuih-tts; no se menciona soporte nativo para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo TTS ONNX).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tamaño | Idiomas | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuih TTS yashini-rojak-tamil 9MB v0.1 | 9,27 MB (int8) | EN, BM, ZH, TA (code-switching) | Apache-2.0 | ONNX int8 | Hugging Face (público) |
-| Yamini v1 | No disponible | EN, BM, ZH (sin soporte tamil efectivo) | No disponible | No disponible | Referenciado en la model card |
-| Crystal v0.2 | No disponible | No disponible | No disponible | No disponible | Modelo base del que se deriva |
-| VoxCPM2 | No disponible | No disponible | No disponible | Usado para clonar voz | Referenciado como origen de los clips |
+| kuih-tts-yashini-rojak-tamil-9mb-v0.1 | no disponible (peso 9,27 MB int8) | no disponible | BM, EN, ZH, TA (mezcla) | Apache-2.0 | Hugging Face, abierto |
+| Yamini v1 (modelo base del mismo autor) | no disponible | no disponible | BM, EN, ZH (sin tamil silencioso) | Apache-2.0 (presumible, misma familia) | Hugging Face |
+| Yashini v0.2 (voz de referencia base) | no disponible | no disponible | BM, EN, ZH | Apache-2.0 (presumible) | Hugging Face |
+
+No se dispone de otros modelos comparables en la informacion proporcionada (por ejemplo, XTTS-v2 o Bark, que son modelos TTS genericos de mayor tamano).
 
 ## Limitaciones y advertencias
-
-- **Sin verificación auditiva del propietario**: la model card indica explícitamente "Not yet ear-checked by the owner", por lo que la calidad subjetiva no está validada por el autor.
-- **Versión 0.1 experimental**: es un lanzamiento inicial (0.1) con 0 descargas y 0 likes en el momento de la consulta.
-- **Dependencias de código externo**: `synth.py` y `frontend/tamil_layer.py` no están en el repo de Hugging Face; el fichero ONNX debe copiarse manualmente (según la model card, desde una ruta local del autor).
-- **Licencias upstream**: aunque la licencia principal es Apache-2.0, existen fuentes con licencias CC BY-SA 4.0 (léxicos de Wiktionary/Hokkien) y CC BY 4.0 (cantonés), cuyos términos están en el repositorio GitHub (`LICENSE` y `NOTICE`). Es necesario revisarlos para uso comercial.
-- **Cobertura tamil limitada**: el soporte tamil se basa en romanización vía frontend y el modelo se entrenó con 720 líneas tamil-mix; la evaluación con Scicom CER no puede validar tamil correctamente (subestima el rendimiento).
-- **Riesgo de alucinación y errores de pronunciación**: no hay evaluación de inteligibilidad subjetiva ni de naturalidad prosódica publicada; los CER de hasta 0,088 en inglés local y 0,095–0,214 en tamil-mix indican errores de pronunciación en ciertos contextos.
-- **Sin dato de licencia sobre la voz clonada**: la voz Yashini procede de clips de una cuenta de Kaggle; no se detalla si existe consentimiento o licencia de la hablante original para uso comercial.
-- **Idiomas en frontmatter**: el campo de idiomas del repositorio no está poblado; la lista de idiomas se infiere de la model card.
+- La salida del modelo no ha sido validada auditivamente por el propietario ("Not yet ear-checked by the owner"), por lo que no hay garantia de calidad perceptual subjetiva.
+- El ASR no reconoce tamil, por lo que las metricas CER en lineas ta_* no reflejan fielmente la calidad de la sintesis en ese idioma.
+- El modelo se ha afinado sobre aproximadamente 2.000 clips clonados de una unica voz de referencia (Yashini); no es un modelo TTS multi-voz generico.
+- El soporte de tamil es experimental y depende de un frontend de romanizacion; el resultado final puede diferir de una pronunciacion nativa.
+- El modelo no es un modelo de lenguaje: no soporta razonamiento, generacion de codigo ni tool calling.
+- No se puede confirmar la longitud maxima de texto por sintesis ni el numero exacto de parametros; no estan documentados.
+- Aunque la licencia es Apache-2.0, la model card advierte de posibles derechos de terceros derivados de fuentes linguisticas (Wiktionary CC BY-SA 4.0, fuentes cantonas CC BY 4.0), segun se detalla en el fichero NOTICE del repositorio GitHub.
+- El modelo se distribuye "AS IS" sin garantia de ningun tipo; Suarify no asume responsabilidad por el uso.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-9mb-v0.1
 - Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Samples de audio: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-9mb-v0.1/resolve/main/samples/ (01_BM.wav a 10_ZH_MY.wav)
+- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-9mb-v0.1/resolve/main/samples/01_BM.wav (y 02_EN_LOCAL.wav, 03_ZH_MY.wav, 04_MIX_EN_BM.wav, 05_MIX_ZH_EN.wav, 06_MIX_ZH_BM.wav, 07_MIX_TRI.wav, 08_BUS.wav, 09_EN_LOCAL.wav, 10_ZH_MY.wav)
+- Perfil del creador: https://huggingface.co/Suarify

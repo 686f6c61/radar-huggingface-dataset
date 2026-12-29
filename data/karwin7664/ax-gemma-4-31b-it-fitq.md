@@ -1,92 +1,89 @@
 # karwin7664/AX-Gemma-4-31B-it-FITQ
 
 ## Resumen
-AX-Gemma-4-31B-it-FITQ es un repositorio de pesos cuantizados en formato GGUF del modelo Google Gemma 4 31B instruct, publicado por el usuario karwin7664 para su uso con el motor de inferencia AmpereXceed-Dense (`axd`), del ecosistema CUDAXceed. No se trata de un modelo entrenado desde cero, sino de una conversión directa del modelo oficial `google/gemma-4-31B-it` mediante el cuantizador trellis FITQ (FITQ 1.0 / FITQ-128), con 30.697.345.340 parámetros en los metadatos del Hub y un tamaño total del repositorio de 28,5 GB.
-
-El interés del repositorio reside en ofrecer variantes cuantizadas de baja precisión (FITQ_T3, FITQ_T3P5 y FITQ_T4) pensadas para ejecutarse en GPUs Ampere (A100, RTX 30, CMP 170HX), con soporte nativo en el fork correspondiente, e incluir un drafter de decodificación especulativa (DFlash, 5 capas, bloque 16) empaquetado junto con los pesos principales. Esto permite montar generación acelerada con verificación sin pérdida en GPUs de 12 a 24 GB.
-
-La relevancia es práctica: permite ejecutar un modelo denso de ~31B con cuantización agresiva y decodificación especulativa en hardware Ampere asequible o de centro de datos, usando un stack CUDA alternativo a llama.cpp/vLLM. El proyecto es de autor individual, con 1.786 descargas y 0 likes en el momento de redactar esta ficha, y advertencia clara: la información disponible sobre arquitectura interna, tokens de entrenamiento o benchmarks comparativos es escasa.
+AX-Gemma-4-31B-it-FITQ es una conversión a formato GGUF cuantizado del modelo google/gemma-4-31B-it, publicada por el usuario karwin7664 dentro del ecosistema AmpereXceed-Dense / CUDAXceed. El artefacto cuantiza los pesos del modelo base con el esquema propietario FITQ (FITQ_T3, FITQ_T3P5 y FITQ_T4 según el fichero) y añade un drafter de decodificación especulativa de z-lab/gemma-4-31B-it-DFlash (5 capas, bloque 16) empaquetado junto a los pesos.
+El modelo ocupa el nicho de inferencia de Gemma 4 31B en GPU NVIDIA de gama Ampere y anteriores (A100, RTX 30, V100) sin necesidad de conversión adicional, ofreciendo ficheros de entre 12,05 GiB y 13,75 GiB que reducen significativamente la huella de VRAM frente a los pesos de punto flotante. Los parámetros de pesos completos registrados en el Hub ascienden a 30.697.345.340 (aproximadamente 30,7 mil millones).
+Su relevancia actual reside en que permite ejecutar un modelo de 31B en GPUs consumer de 12-24 GB y en aceleradores de centro de datos mediante cuantización nativa integrada con decodificación especulativa verificada sin pérdida, algo poco habitual en cuantizaciones comunitarias de modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (modelo base Gemma 4 31B IT, denso; cuantización con trellis FITQ, según el README: LocalFFN, Attn/GlobFFN y Head con distintos niveles FITQ) |
-| Parametros totales | 30.697.345.340 (metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso; el repositorio usa el tag `amperexceed-dense`) |
-| Longitud de contexto | No disponible de forma explícita; el ejemplo de arranque usa `--ctx 32768` |
-| Tipos de cuantizacion | FITQ_T3, FITQ_T3P5 y FITQ_T4 (trellis, FITQ 1.0 / FITQ-128); drafter en FITQ_T4 |
-| Idiomas soportados | No disponibles de forma explícita (el README valida generación coherente en inglés y coreano; el modelo base Gemma es multilingüe) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (compatible con `axd`, no con llama.cpp/vLLM según la documentación disponible) |
+| Arquitectura | Transformer denso (arquitectura base Gemma 4, tipo denominado "amperexceed-dense") |
+| Parametros totales | 30.697.345.340 (aprox. 30,7B, según metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (valor indicado en el ejemplo de arranque `--ctx 32768`) |
+| Tipos de cuantizacion | FITQ: FITQ_T3, FITQ_T3P5 y FITQ_T4 (esquema propietario del ecosistema Xceed) |
+| Idiomas soportados | No disponibles en los metadatos; la verificación del autor menciona generación coherente en inglés y coreano |
+| Licencia | Gemma (licencia de la familia Gemma, heredada del modelo base) |
+| Formato de pesos | GGUF (ficheros `gemma4_31b_it_fitq_t3.gguf`, `gemma4_31b_it_fitq_t3p5_t4.gguf` y el drafter `gemma4_31b_it_dflash_fitq_t4.gguf`) |
 
 ## Arquitectura y entrenamiento
-El repositorio no incluye información sobre el entrenamiento del modelo base: no se detallan número de tokens, composición del dataset ni si Gemma 4 31B IT usó RLHF o DPO. Lo único indicado es que es una conversión directa de `google/gemma-4-31B-it` oficial a GGUF mediante FITQ, una cuantización de tipo trellis con niveles T3, T3P5 y T4.
+El modelo base es google/gemma-4-31B-it, un transformer denso de la familia Gemma 4 de Google, afinado para instrucciones (variante "it"). Esta publicación no entrena el modelo desde cero: convierte los pesos oficiales a GGUF con el cuantizador FITQ 1.0 / FITQ-128 (herramienta fitq-Volta) y asigna precisiones distintas por tipo de tensor. En el fichero `t3`, los bloques LocalFFN usan FITQ_T3 y los bloques de atención y GlobFFN usan FITQ_T3P5; en el fichero `t3p5_t4`, los LocalFFN usan FITQ_T3P5 y atención, GlobFFN y cabeza usan FITQ_T4.
 
-La parte técnica propia del repositorio es la cuantización heterogénea: se aplica FITQ_T3 al bloque LocalFFN, FITQ_T3P5 a Attn/GlobFFN y, en la variante superior, FITQ_T4 a Attn/GlobFFN/Head. El drafter de 5 capas y tamaño de bloque 16 (con SQNR de 21,59 dB en T4) se incluye como archivo separado para decodificación especulativa con verificación sin pérdida. No se documenta si el modelo base usa attention lineal, sliding window u otras innovaciones de Gemma 4.
+Como innovación técnica destacada, el repositorio incluye un drafter de decodificación especulativa de 5 capas y bloque 16 (DFlash, de z-lab) cuantizado a FITQ_T4 con un SQNR medido de 21,59 dB. El autor afirma verificación sin pérdida ("lossless speculative verification") y coherencia end-to-end sobre GPU física, con sumas de comprobación en `SHA256SUMS.txt`. No se dispone de información sobre tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO del modelo base en la documentación proporcionada.
 
 ## Capacidades
-- Generación de texto en inglés y coreano coherente según verificación del autor (ampliables al multilingüismo del modelo base Gemma, sin confirmación explícita).
-- Decodificación especulativa con drafter incluido (DFlash 5 capas, B=16) con verificación sin pérdida.
-- Ejecución nativa en GPU NVIDIA Ampere mediante el motor AmpereXceed-Dense (`axd`) o el hub unificado CUDAXceed; soporte indicado en forks Volta, Turing, Ada y Blackwell como compatibles.
-- Soporte de servidor HTTP local mediante `axd serve --model ... --port 8080`.
-- Compatibilidad de endpoint indicada en las etiquetas del Hub (`endpoints_compatible`).
-- Capacidades de tool calling, agentes, visión, audio o modo razonamiento: no disponibles en la información del repositorio (el modelo base Gemma 4 31B IT podría tenerlas, pero no se documentan aquí).
+- Generación de texto en inglés y coreano verificada por el autor (el resto de idiomas no está documentado).
+- Inferencia con decodificación especulativa de bloque 16 mediante el drafter DFlash empaquetado, con verificación sin pérdida.
+- Ejecución nativa en GPU NVIDIA Ampere (sm_80/86: A100, CMP 170HX, RTX 30), Volta (sm_70: V100), Turing (sm_75), Ada (sm_89), Hopper (sm_90a) y Blackwell (sm_100a/103a/120a/121a).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` del Hub).
+- Capacidades de instrucción heredadas del modelo base "it" (razonamiento, ayuda general, código) no detalladas explícitamente en la model card.
+- Tool calling, función de agentes y vision: no disponibles en la documentación proporcionada.
 
 ## Casos de uso
-- Servidor de chat local de largo contexto: `axd serve` expone un endpoint HTTP compatible y permite ventanas de 32.768 tokens, adecuado para asistentes de desarrollo en estaciones de trabajo con A100 o RTX 3090.
-- Generación de código en GPU Blackwell/Ampere de gama alta (24 GB o centro de datos): la combinación T3P5_T4 más DFlash reporta 151,52 tok/s en V100 con `sparkDash EN Code` a temperatura 0 y E[τ]=9,81, lo que resulta útil para autocompletado y pipelines de generación de código interactivos.
-- Despliegue en GPUs de 12 GB: la variante `fitq_t3` (12,05 GiB) está pensada para RTX 3060 12GB en modo "3-Way Hybrid" o para 16 GB en VRAM completa, útil en pruebas y prototipos en hardware de consumo.
-- Evaluación de un stack CUDA alternativo (CUDAXceed) sobre los mismos pesos que el ecosistema estándar (llama.cpp/vLLM), aprovechando los checksums en `SHA256SUMS.txt` para validar integridad.
-- Servicios de generación de prosa en coreano o inglés con verificación sin pérdida: la configuración con DFlash reporta 33,75 tok/s en V100 con prosa coreana (E[τ]=2,22), útil para prototipos de bajada de latencia sin cambiar la distribución de salida.
-- Punto de partida para estudios de cuantización trellis (FITQ): el repositorio incluye tres niveles con tamaños (12,05 GiB, 13,75 GiB, 756 MiB) que permiten comparar precisión/velocidad entre configuraciones sobre el mismo base model.
+- **Servicio de inferencia de Gemma 4 en GPUs Ampere**: desplegar Gemma 4 31B en A100 o RTX 3090 con el fichero `t3p5_t4` (13,75 GiB) y DFlash, logrando la máxima fidelidad de cuantización con decodificación especulativa activada.
+- **Inferencia en GPUs de 12 GB**: el fichero `t3` (12,05 GiB) permite ejecutar el 31B en RTX 3060 12 GB con el modo híbrido de 3 vías recomendado por el autor, o en 16 GB completamente en VRAM.
+- **Optimización de latencia en generación de código**: los 151,52 tok/s medidos en la suite sparkDash EN Code (temperatura 0,0, E[tau]=9,81) lo hacen adecuado para autocompletado y asistencia de código determinista.
+- **Procesamiento de prosa en coreano**: 33,75 tok/s en sparkDash-KO con E[tau]=2,22, suficiente para asistentes conversacionales y resumen de documentación en ese idioma.
+- **Pipelines de CI/CD y evaluación automatizada**: la verificación sin pérdida y las sumas SHA-256 permiten integrar el modelo en pruebas reproducibles de generación sobre hardware fijo (V100 o A100).
+- **Investigación sobre cuantización FITQ**: el repositorio sirve como referencia y banco de pruebas para comparar precisiones FITQ_T3, T3P5 y T4 y el impacto de la decodificación especulativa.
+- **Despliegue en centros de datos con Hopper/Blackwell**: mediante los forks compatibles (HopperXceed-Dense, BlackwellXceed-Dense) se mantiene ejecución nativa en H100, H200, B200 y RTX PRO 6000.
 
 ## Benchmarks y rendimiento
-Solo hay datos del README (best-of-3, `sparkDash EN` y `sparkDash-KO`, temperatura 0, GPU V100):
 
-| Configuración | Suite | Temp | Throughput | E[tau] |
+| Configuracion | Suite | Temp. | Throughput | Notas |
 |---|---|---|---|---|
-| V100 · FITQ_T3P5_T4 + DFlash | sparkDash EN Code | 0,0 | 151,52 tok/s | 9,81 (sin pérdida) |
-| V100 · FITQ_T3P5_T4 + DFlash | sparkDash-KO Prose | 0,0 | 33,75 tok/s | 2,22 (sin pérdida) |
-| DFlash 5L B=16 · FITQ_T4 | Drafter | - | - | SQNR 21,59 dB |
+| V100 · FITQ_T3P5_T4 + DFlash (verificado E2E) | sparkDash EN Code | 0,0 | 151,52 tok/s | E[tau]=9,81, sin pérdida |
+| V100 · FITQ_T3P5_T4 + DFlash (verificado E2E) | sparkDash-KO Prose | 0,0 | 33,75 tok/s | E[tau]=2,22, sin pérdida |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparativas numéricas con otras cuantizaciones.
+Estos son los únicos resultados publicados en la información disponible; son mediciones del autor con "best-of-3" en una V100. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: 12,05 GiB para `gemma4_31b_it_fitq_t3.gguf`; 13,75 GiB para `gemma4_31b_it_fitq_t3p5_t4.gguf`; 756 MiB adicionales para el drafter DFlash. Tamaño total del repo: 28,5 GB.
-- GPUs objetivo del autor: Ampere (A100, CMP 170HX, RTX 30) como objetivo primario; compatibles indicados: Volta (V100, Titan V), Turing (Quadro RTX 6000/8000, RTX 2080 Ti, T4), Ada (RTX 40, L40S, RTX 6000 Ada) y Blackwell (RTX PRO 6000, RTX 50, DGX Spark).
-- Consumo: cabe en consumer GPU de 16 GB o superior con la variante T3; la variante T3P5_T4 encaja en RTX 3090 24 GB y A100 en VRAM completa.
-- Despliegue: exclusivamente mediante `axd` (AmpereXceed-Dense) o los forks CUDAXceed correspondientes; no se menciona soporte en llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput reportados: 151,52 tok/s (código EN) y 33,75 tok/s (prosa KO) en V100 con la configuración T3P5_T4 + DFlash, temperatura 0.
+- **VRAM estimada**: 12,05 GiB para el fichero `t3`; 13,75 GiB para `t3p5_t4`; 756 MiB adicionales para el drafter DFlash. El repositorio completo ocupa 28,5 GB.
+- **GPU recomendadas por el autor**: RTX 3060 12 GB (modo híbrido de 3 vías o 16 GB full-VRAM) para `t3`; RTX 3090 24 GB o A100 full-VRAM + DFlash para `t3p5_t4`.
+- **Cabe en GPU consumer**: sí, en RTX 3060 12 GB (modo híbrido) y en cualquier GPU con 16 GB o más en modo full-VRAM.
+- **Opciones de despliegue**: motor propietario `axd` de AmpereXceed-Dense o el hub unificado CUDAXceed (comando de ejemplo: `axd serve --model gemma4_31b_it_fitq_t3p5_t4.gguf --drafter gemma4_31b_it_dflash_fitq_t4.gguf --ctx 32768`). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible (se trata de GGUF con cuantización FITQ propietaria, no estándar).
+- **Latencia y throughput**: 151,52 tok/s en código EN y 33,75 tok/s en prosa KO sobre V100 según las mediciones del autor; no hay datos para otras GPUs.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento documentado |
-|---|---|---|---|---|---|
-| AX-Gemma-4-31B-it-FITQ | 30,7B densos | 32.768 (ejemplo de arranque) | gemma | GGUF (FITQ) | 151,52 tok/s EN / 33,75 tok/s KO en V100 |
-| google/gemma-4-31B-it (base) | 31B densos | no disponible | gemma | safetensors (según repo oficial) | no disponible |
-| z-lab/gemma-4-31B-it-DFlash (drafter) | 5 capas, bloque 16 | - | no disponible | GGUF FITQ_T4 | SQNR 21,59 dB |
-| Alternativas GGUF estándar de Gemma 31B | ~31B | no disponible | gemma | GGUF (llama.cpp) | no disponible en esta búsqueda |
 
-No se dispone de comparativas numéricas frente a cuantizaciones GGUF estándar de Gemma 4 31B en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AX-Gemma-4-31B-it-FITQ | 30,7B | 32.768 | 151,52 tok/s (EN Code, V100) / 33,75 tok/s (KO, V100) | Gemma | Hugging Face, motor `axd`/CUDAXceed |
+| google/gemma-4-31B-it | 31B (aprox.) | No disponible | No disponible en esta ficha | Gemma | Hugging Face, pesos oficiales |
+| z-lab/gemma-4-31B-it-DFlash | Drafter 5L B=16 | No disponible | No disponible (drafter auxiliar) | No disponible | Hugging Face |
+
+No se dispone de datos de cuantizaciones alternativas de Gemma 4 31B (por ejemplo, formatos GGUF estándar de llama.cpp) dentro de la información proporcionada para realizar una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
-- Repositorio de autor individual (karwin7664) con 0 likes y 1.786 descargas; la verificación declarada por el autor no equivale a auditoría independiente.
-- El motor requerido (`axd`/CUDAXceed) es un stack CUDA propio con forks por generación de GPU; no es compatible con los runtimes estándar (llama.cpp, vLLM, TGI) según la documentación disponible, lo que limita la portabilidad.
-- El cuantizador FITQ trellis en niveles T3/T3P5/T4 no está ampliamente contrastado; la pérdida de calidad frente al bfloat16 no está cuantificada salvo por el SQNR del drafter.
-- La licencia Gemma impone obligaciones específicas de uso, atribución y restricciones de uso prohibido; revisar antes de uso comercial.
-- No se confirma en el repo el soporte de tool calling, agentes, visión u otras capacidades del base model; no asumirlas sin verificar con el modelo oficial.
-- Riesgo de alucinación propio del modelo base no mitigado; la cuantización trellis puede ampliar errores en dominios poco representados.
-- El idioma de servicio validado por el autor es inglés y coreano; el comportamiento en español no está verificado en esta ficha.
+- Cuantización propietaria FITQ: no es un formato GGUF estándar, por lo que no funciona en llama.cpp, Ollama ni vLLM sin el motor para el que fue construido (`axd` / CUDAXceed y sus forks).
+- Los benchmarks publicados son del autor, solo en V100, con parámetros "best-of-3" y dos suites propias (sparkDash): no hay validación independiente.
+- Idiomas: solo hay verificación explícita de inglés y coreano; el comportamiento en castellano u otros idiomas no está documentado.
+- Licencia Gemma: sujeta a las condiciones de uso de Google (Gemma Terms of Use), que incluyen obligaciones y restricciones de uso comercial que deben revisarse antes de desplegar.
+- Riesgo de alucinación inherente a un modelo de 31B de generación libre; la documentación no aporta tasas de alucinación medidas.
+- El autor no documenta sesgos conocidos; dado que no se publican datos de entrenamiento ni evaluación de seguridad, deberá realizarse una evaluación propia antes de uso en producción.
+- El repositorio indica 0 "likes" y madurez baja (creado el 21-12-2026, actualizado el 28-12-2026): conviene verificar los checksums SHA-256 y comprobar la integridad antes de usarlo en entornos productivos.
+- La longitud de contexto de 32.768 tokens proviene del ejemplo de arranque del autor, no de una especificación formal del modelo base.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/karwin7664/AX-Gemma-4-31B-it-FITQ
+- Repositorio Hugging Face: https://huggingface.co/karwin7664/AX-Gemma-4-31B-it-FITQ
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
 - Drafter DFlash: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
-- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Fork AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
-- Setup e simulador GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Motor AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
+- Cuantizador FITQ: https://github.com/wjsghk7664/fitq-Volta
+- Simulador y guía GPU interactiva: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X: https://x.com/CudaXceed
-- Sponsors: https://github.com/sponsors/wjsghk7664
-- Forks compatibles: https://github.com/wjsghk7664/VoltaXceed-Dense, https://github.com/wjsghk7664/TuringXceed-Dense, https://github.com/wjsghk7664/AdaXceed-Dense, https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Cuantizador: https://github.com/wjsghk7664/fitq-Volta
+- X (Twitter) del autor: https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664

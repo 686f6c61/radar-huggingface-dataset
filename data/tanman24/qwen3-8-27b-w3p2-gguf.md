@@ -1,101 +1,103 @@
 # tanman24/Qwen3.8-27B-W3P2-GGUF
 
 ## Resumen
-Qwen3.8-27B-W3P2-GGUF es una cuantizacion personalizada en formato GGUF del modelo Qwen/Qwen3.8-27B, publicada por el usuario tanman24 (t24-lab). Emplea un esquema propietario denominado W3P2-g64, un formato no lineal de 3 bits con un presupuesto efectivo de 3,25 bits por peso (3,00 bits de pesos mas 0,25 bits de escalas) que almacena cada matriz cuantizada dentro de bloques estandar GGML_TYPE_IQ4_NL, usando un subconjunto optimizado de 8 niveles de la tabla IQ4_NL y escalas fp16 compartidas por cada 64 pesos.
 
-La motivacion principal es doble: por un lado, obtener un archivo de 16,06 GB (14,95 GiB) que deja unos 15 GB de VRAM libre en una AMD Radeon Instinct MI50 de 32 GB para contextos largos; por otro, acelerar la inferencia en arquitectura gfx906 (Vega 20) gracias a un motor especifico (t24-llama) que repacka los tensores en bloques planares de 3 bits. Por ser compatible con llama.cpp estandar, el modelo puede ejecutarse out-of-the-box en CUDA, ROCm, Vulkan, Metal y CPU, con incrementos medidos de hasta +51,1% en generacion frente a Q4_0 en llama.cpp stock sobre una MI50.
+Qwen3.8-27B-W3P2-GGUF es una cuantizacion no lineal de 3 bits del modelo Qwen/Qwen3.8-27B, publicada por el usuario tanman24. Se ha disenado especificamente para GPUs AMD Radeon Instinct MI50 y MI60 (arquitectura gfx906) y para ejecutarse en llama.cpp, pero mantiene plena compatibilidad con llama.cpp estandar en CUDA, ROCm, Vulkan, Metal y CPU. El archivo ocupa 16,06 GB y emplea un esquema propietario denominado W3P2-g64 que almacena los pesos dentro de bloques GGML_TYPE_IQ4_NL con 8 niveles gaussianos y escalas compartidas por grupos de 64 en fp16, lo que da 3,25 bits por peso.
 
-La relevancia actual reside en la preservacion de la capa blk.64 de multi-token prediction (MTP) del modelo base, que habilita decodificacion especulativa draft-mtp con hasta 3 tokens de borrador, alcanzando 56,8 t/s en llama-server con contexto de 16.384 sobre una unica MI50.
+El modelo conserva la capa de prediccion multi-token (MTP) en blk.64, lo que permite decodificacion especulativa con llama-server y mejora el rendimiento en generacion autoregresiva. El autor reporta 41,24 tokens por segundo en un solo MI50 de 32 GB (tg128 @ d0) frente a 27,3 t/s con llama.cpp estandar en Q4_0, un incremento del 51,1 %.
+
+Es relevante ahora porque propone una via de despliegue de un modelo de 27.320.697.856 parametros en hardware AMD economico de segunda mano (MI50 32 GB) con un presupuesto de memoria de 16,06 GB y margen de ~15 GB para contexto largo (32k-64k+). No se han publicado datos sobre idiomas soportados ni sobre la arquitectura interna del modelo base en la informacion proporcionada.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen3.8-27B con capa multi-token prediction (MTP) en blk.64 (estructura interna exacta no disponible) |
-| Parametros totales | 27B (segun el nombre del modelo base; distribucion por capas no disponible) |
-| Parametros activos | No aplica (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible en la ficha; el ejemplo de uso de llama-server emplea -c 16384 y se mencionan escenarios de 32k-64k+ en MI50 |
-| Tipos de cuantizacion | W3P2-g64 (3,25 bpw, subconjunto de 8 niveles de IQ4_NL con escalas fp16 por cada 64 pesos) para 344 tensores; Q5_K para ssm_out (48 tensores); Q4_1 para ffn_down temprano (8 tensores); Q6_K para output.weight; Q4_0 + Q8_0 eh_proj para blk.64 (MTP) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (un unico archivo de 16,06 GB / 14,95 GiB), compatible con llama.cpp estandar |
+| Arquitectura | No disponible para el modelo base; las etiquetas mencionan MTP (multi-token prediction) en blk.64 |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No especificada por el autor; los benchmarks muestran ejecucion con -c 16384 y pruebas a d32768 |
+| Tipos de cuantizacion | W3P2-g64 (3,25 bpw, subconjunto gaussiano de 8 niveles de IQ4_NL con escalas fp16 por grupo de 64); Q5_K en ssm_out; Q4_1 en 8 tensores ffn_down tempranos; Q6_K en output.weight; Q4_0 y Q8_0 (eh_proj) en la capa MTP |
+| Idiomas soportados | No disponible |
+| Licencia | Apache License 2.0 |
+| Formato de pesos | GGUF (archivo Qwen3.8-27B-w3p2-g64.gguf, 16,06 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantizacion del Qwen/Qwen3.8-27B original. La arquitectura heredada del base consta de 65 bloques numerados hasta blk.64, incluyendo una capa de multi-token prediction usada como draft para decodificacion especulativa. El proceso de cuantizacion se realizo con GPTQ capa por capa en FP32 con Cholesky, act-order, damping del 1% y busqueda de recorte de escalas por error cuadratico medio, calibrado con 128 ventanas mixtas de 2048 tokens de WikiText, C4 y codigo.
 
-La innovacion tecnica principal es el formato W3P2-g64. Cada matriz se almacena dentro de bloques GGML_TYPE_IQ4_NL usando un subconjunto de 8 niveles de la tabla IQ4_NL (idx=[1,3,5,7,9,11,13,15], vals=[-104,-65,-35,-10,+13,+38,+69,+113]) con una relacion senal-ruido de cuantizacion de 14,58 dB y escalas fp16 compartidas por cada 64 pesos. Al no emplear enums GGUF propietarios, cualquier build de llama.cpp puede cargar el archivo. En cambio, el motor t24-llama, ajustado para gfx906, detecta el subconjunto de 8 niveles en tiempo de carga y repacka los tensores en bloques planares de 3 bits (48 B / 128w) decodificados con la instruccion v_perm_b32 de Vega 20, reduciendo el trafico de pesos desde HBM2 en un 28% frente a Q4_0 con salida greedy identica bit a bit. El formato concreto W3P2-g64 se documento por su autor en FORMAT.md del repositorio mi50-llm-recipes.
+La model card describe un proceso de cuantizacion GPTQ por capas con factorizacion de Cholesky en FP32, con 128 x 2048 ventanas de calibracion mixtas de Wiki/C4/codigo, act-order, 1 % de damping y busqueda de recorte de escalas por error cuadratico medio. Los 344 tensores de atencion, entrada de Gated DeltaNet y FFN se convierten a bloques GGML_TYPE_IQ4_NL que usan el subconjunto optimo de 8 niveles de la tabla de busqueda (indices [1,3,5,7,9,11,13,15], valores [-104,-65,-35,-10,+13,+38,+69,+113], SQNR de 14,58 dB) con escalas fp16 compartidas por cada 64 pesos. La capa MTP blk.64 se conserva en Q4_0 y Q8_0 para eh_proj.
+
+Al no emplear enums personalizados de GGUF, el archivo se carga y ejecuta en llama.cpp estandar (CUDA, ROCm, Vulkan, Metal y CPU). En el motor especifico t24-llama (fork de llama.cpp), que detecta este subconjunto de 8 niveles al cargar, los tensores se reempaquetan en bloques planares de 3 bits (48 B / 128w) que Vega 20 decodifica en una instruccion mediante v_perm_b32, reduciendo el trafico de pesos desde HBM2 en un 28 % respecto a Q4_0 con salida greedy identica bit a bit. No se dispone de informacion sobre los datos de entrenamiento originales del modelo base Qwen/Qwen3.8-27B (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
-- Generacion de texto autoregresiva con el modelo base Qwen3.8-27B (no se detallan capacidades adicionales como razonamiento, codigo o matematicas en la informacion proporcionada).
-- Decodificacion especulativa mediante la capa MTP preservada (blk.64), configurable con --spec-type draft-mtp --draft-max 3 en llama-server.
-- Inferencia en llama.cpp estandar en multiples backends: CUDA, ROCm, Vulkan, Metal y CPU.
-- Aceleracion opcional en GPUs gfx906 (MI50/MI60) con el motor t24-llama, que aplica repack planar y decodificacion por instruccion unica.
-- Soporte de contexto largo en MI50 32 GB aprovechando los ~15 GB de VRAM libre tras cargar los 16,06 GB de pesos (se documentan pruebas hasta d32768).
-- Capacidades multilingues: no disponible.
-- Tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Vision, audio o thinking mode: no disponible en la informacion proporcionada.
+
+- Generacion de texto conversacional (etiqueta conversational en la model card).
+- Desarrollo con llamada a herramientas y decodificacion multi-token mediante la capa MTP conservada en blk.64.
+- Servicio compatible con OpenAI a traves de llama-server (-c 16384, --spec-type draft-mtp --draft-max 3).
+- Ejecucion en llama.cpp estandar sin cambios en CUDA, ROCm, Vulkan, Metal y CPU.
+- Aceleracion en gfx906 (AMD MI50/MI60) con t24-llama mediante el camino rapido planar v_perm_b32.
+- Capacidades de vision, audio, razonamiento explicito o multilinguismo: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Inferencia local en AMD Radeon Instinct MI50 MI60 de servidores ya desplegados: el archivo de 16,06 GB cabe holgadamente en 32 GB de HBM2 y permite servir Qwen3.8-27B en GPUs gfx906 sin modificar el stack, con llama-server y aceleracion opcional mediante t24-llama (+51,1% en tg128 frente a llama.cpp estandar con Q4_0).- Atencion a usuarios con contexto largo en MI50: los ~15 GB de VRAM libre posibilitan ventanas de 32k a 64k+, utiles para resumen o Q&A sobre documentos extensos sin recurrir a servidores externos.
-- Servidores de codigo o chat interactivo con decodificacion especulativa: activar --spec-type draft-mtp --draft-max 3 en llama-server eleva la generacion a 56,8 t/s con -c 16384, viable para asistentes de codigo en tiempo real con un solo acelerador.
-- Despliegue en infraestructura heterogenea: al ser GGUF compatible con llama.cpp estandar, el mismo archivo sirve en CPUs, GPUs NVIDIA con CUDA, Apple Silicon con Metal o GPUs AMD modernas, simplificando la distribucion en entornos mixtos.
-- Experimentacion en investigacion sobre cuantizacion de 3 bits: la ficha publica PPL y KLD frente a la referencia FP16 (WikiText-2 y Non-Wiki), lo que facilita reproducir la evaluacion y comparar esquemas de compresion en un modelo de 27B.
-- Entornos con restricciones de memoria: con 3,25 bpw y 16,06 GB, el modelo se ajusta en nodos de 24 GB o 32 GB que no podrian cargar el 27B en BF16, manteniendo una degradacion acotada (PPL WikiText-2 de 7,056 frente a 6,551 de referencia y 88,78% de Same Top-1).
-- Evaluacion de rendimiento de motores alternativos de llama.cpp (por ejemplo furnace frente a t24-llama y llama.cpp stock): la ficha aporta medidas comparativas de tg128 y pp512 que sirven como referencia para seleccionar motor en gfx906.
+
+- Despliegue en servidores con AMD MI50 o MI60: el GGUF ocupa 16,06 GB y deja ~15 GB libres en un MI50 de 32 GB para cache KV y contexto largo; la model card documenta recetas de instalacion de TheRock ROCm 10.3 y ajuste de 200 W / -50 mV.
+- Servicio de chat con contexto largo: llama-server con -c 16384 y --spec-type draft-mtp --draft-max 3 alcanza 56,8 t/s en codigo segun el autor, adecuado para asistentes tecnicos con historial extenso.
+- Inferencia de bajo presupuesto de memoria: el formato W3P2-g64 permite cargar un modelo de 27.320.697.856 parametros en una sola GPU de gama profesional de segunda mano sin perder el camino de ejecucion estandar.
+- Reproduccion de cargas en entornos heterogeneos: al ser GGUF valido en IQ4_NL, el mismo archivo puede ejecutarse en un portatil con Apple Metal, en un servidor CUDA o en un nodo ROCm sin reconversion.
+- Generacion con decodificacion especulativa nativa: la capa MTP blk.64 permite usar borradores de 3 tokens en llama-server para ampliar el rendimiento de salida frente a la decodificacion clasica.
+- Evaluacion comparativa de cuantizaciones: el autor publica metricas de perplejidad (WikiText-2 7,056 frente a 6,551 de referencia) y KLD (0,0749) que permiten medir la perdida de calidad frente a FP16 en un modelo de referencia.
 
 ## Benchmarks y rendimiento
-Calidad frente a la referencia FP16 (llama-perplexity --kl-divergence):
 
-| Dataset | PPL referencia base | PPL W3P2-g64 (3,25 bpw) | KLD media | Same Top-1 |
+| Dataset | PPL de referencia (FP16) | PPL con W3P2-g64 | KLD medio | Coincidencia Top-1 |
 |---|---:|---:|---:|---:|
-| WikiText-2 | 6,551 | 7,056 | 0,0749 | 88,78% |
-| Non-Wiki | 3,398 | 3,639 | 0,1655 | 86,02% |
+| WikiText-2 | 6,551 | 7,056 | 0,0749 | 88,78 % |
+| Non-Wiki | 3,398 | 3,639 | 0,1655 | 86,02 % |
 
-Velocidad en una unica AMD MI50 32 GB (gfx906, 200 W / -50 mV, TheRock ROCm 10.3, -fa on -ctk q4_0 -ctv q4_0):
+Velocidad medida en un unico AMD MI50 de 32 GB (200 W / -50 mV, TheRock ROCm 10.3, -fa on -ctk q4_0 -ctv q4_0):
 
-| Benchmark | llama.cpp stock (Q4_0) | sixvolts/furnace (Q4_0) | t24-llama (Q4_0) | t24-llama (W3P2-g64) | Ganancia vs stock | Ganancia vs furnace |
-|---|---:|---:|---:|---:|---:|---:|
-| tg128 @ d0 | 27,3 t/s | 35,1 t/s | 37,6 t/s | 41,24 ± 0,10 t/s | +51,1% | +17,5% |
-| tg128 @ d8192 | — | — | 37,0 t/s | 40,15 t/s | — | — |
-| tg128 @ d32768 | — | — | 35,4 t/s | 38,22 t/s | — | — |
-| pp512 @ d0 | — | — | 330 t/s | 260 t/s | — | — |
-| llama-server -c 16384 codigo (MTP d3) | — | — | — | 56,8 t/s | — | — |
+| Benchmark | llama.cpp estandar (Q4_0) | sixvolts/furnace (Q4_0) | t24-llama (Q4_0) | t24-llama (W3P2-g64) | Mejora |
+|---|---:|---:|---:|---:|---:|
+| tg128 @ d0 | 27,3 t/s | 35,1 t/s | 37,6 t/s | 41,24 +/- 0,10 t/s | +51,1 % vs estandar / +17,5 % vs furnace |
+| tg128 @ d8192 | — | — | 37,0 t/s | 40,15 t/s | — |
+| tg128 @ d32768 | — | — | 35,4 t/s | 38,22 t/s | — |
+| pp512 @ d0 | — | — | 330 t/s | 260 t/s | — |
+| llama-server -c 16384, codigo (MTP d3) | — | — | — | 56,8 t/s | — |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No hay resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM de carga: 16,06 GB (14,95 GiB) de pesos en el archivo GGUF; en una MI50 de 32 GB quedan ~15 GB libres para cache KV y buffers de contexto.
-- GPUs recomendadas: AMD Radeon Instinct MI50/MI60 (gfx906) como objetivo original del autor, con ganancias de velocidad especificas en t24-llama; compatible ademas con cualquier GPU soportada por llama.cpp (CUDA, ROCm, Vulkan, Metal) y CPU.
-- GPU de consumo: no se documentan pruebas en GPUs consumer en la informacion proporcionada; cabe teoricamente en tarjetas con mas de 16 GB de VRAM tras KV cache, pero no se aportan medidas.
-- Opciones de despliegue: llama-server o llama-cli de llama.cpp estandar; t24-llama (motor ajustado a gfx906) para aprovechar el repack planar; se citan tambien binaries/forks de sixvolts/furnace como termino de comparacion.
-- Latencia y throughput: 41,24 t/s en tg128 @ d0 con t24-llama frente a 27,3 t/s de llama.cpp stock con Q4_0 (+51,1%); pp512 a 260 t/s frente a 330 t/s con Q4_0 en t24-llama; 56,8 t/s con MTP d3 en llama-server con contexto de 16.384.
-- Recomendaciones de ejecucion: banderas -fa on -ctk q4_0 -ctv q4_0 para cache KV cuantizada y --spec-type draft-mtp --draft-max 3 para activar decodificacion especulativa.
+
+- VRAM: 16,06 GB (14,95 GiB) para los pesos; la model card calcula ~15 GB de HBM2 libre en un MI50 de 32 GB para cache KV y contexto de 32k-64k+.
+- GPUs recomendadas: AMD Radeon Instinct MI50 32 GB y MI60 (gfx906) son el objetivo declarado; al ser GGUF compatible con llama.cpp estandar, funciona tambien en GPUs CUDA, Vulkan y Metal sin cambios.
+- GPU de consumo: no se confirma compatibilidad con tarjetas de consumo en la informacion proporcionada; la cuantizacion de 3,25 bpw reduce fragmentacion de memoria y deberia caber en tarjetas con 24 GB o mas, pero no hay mediciones publicadas para esas tarjetas.
+- Opciones de despliegue: llama.cpp (estandar, cualquier backend), t24-llama (fork optimizado para gfx906, MIT) y llama-server con MTP; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 41,24 t/s en tg128 @ d0, 40,15 t/s en d8192 y 38,22 t/s en d32768; 260 t/s en pp512; 56,8 t/s con llama-server y borrador MTP de 3 tokens en un MI50 monogpu.
 
 ## Comparativa con modelos similares
-No se dispone en la informacion proporcionada de otras cuantizaciones de Qwen3.8-27B ni de modelos de 27B de referencia con los que comparar parametros y contexto. La unica comparacion disponible es frente a variantes Q4_0 del mismo modelo en distintos motores, resumida a continuacion:
 
-| Variante/motor | Peso efectivo | Velocidad tg128 @ d0 (MI50) | Calidad frente a FP16 | Fuente |
-|---|---:|---:|---|---|
-| llama.cpp stock + Q4_0 | ~4 bpw | 27,3 t/s | linea base Q4_0 (no reportada) | ficha del modelo |
-| sixvolts/furnace + Q4_0 | ~4 bpw | 35,1 t/s | no reportada | ficha del modelo |
-| t24-llama + Q4_0 | ~4 bpw | 37,6 t/s | no reportada | ficha del modelo |
-| t24-llama + W3P2-g64 | 3,25 bpw | 41,24 t/s | KLD 0,0749 WikiText-2 | ficha del modelo |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Qwen3.8-27B (FP16/BF16) | 27.320.697.856 | No disponible | Apache 2.0 | Modelo base, referencia |
+| Qwen3.8-27B-GGUF Q4_0 (llama.cpp estandar) | 27.320.697.856 | No disponible | Apache 2.0 | 27,3 t/s en MI50 (menor rendimiento) |
+| Qwen3.8-27B W3P2-g64 (este modelo) | 27.320.697.856 | No disponible | Apache 2.0 | 41,24 t/s en MI50, PPL 7,056 en WikiText-2 |
 
-Comparativa frente a otras familias: no disponible.
+No se dispone de datos de otros modelos de 27B o de otras cuantizaciones W3P2 comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- La cuantizacion a 3,25 bpw implica perdida de calidad medible: PPL en WikiText-2 sube de 6,551 a 7,056 y en Non-Wiki de 3,398 a 3,639, con un 11,22% y un 13,98% de elecciones Top-1 distintas respectivamente en los conjuntos evaluados; no es adecuado para tareas sensibles a precision numerica si existe acceso a la referencia FP16.
-- La aceleracion en gfx906 depende de t24-llama; en llama.cpp estandar la cuantizacion funciona sin ganancias especificas y con pp512 inferior (260 t/s frente a 330 t/s en Q4_0 sobre t24-llama).
-- La decodificacion especulativa MTP con draft-mtp d3 requiere llama-server reciente que soporte la opcion; en otros clientes o librerias puede no estar disponible.
-- No se proporcionan datos de idiomas, sesgos, alucinacion ni benchmarks generales (MMLU, HumanEval, GSM8K) para este artefacto; las evaluaciones de la ficha se limitan a calidad de cuantizacion y velocidad en MI50.
-- La ficha corresponde a una cuantizacion de terceros (tanman24) y no al modelo oficial de Qwen; las actualizaciones, soporte y validaciones dependen del autor y del repositorio mi50-llm-recipes.
-- La licencia declarada es Apache 2.0, heredada del modelo base; conviene verificar las condiciones de la licencia de Qwen/Qwen3.8-27B antes de uso comercial en produccion.
-- El registro de la cuantizacion indica 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria amplia de resultados.
-- El calibrado GPTQ empleo solo 128 ventanas de 2048 tokens; dominios muy alejados de WikiText/C4/codigo pueden degradarse por encima de las cifras publicadas.
+
+- Sesgos del modelo base: no hay informacion disponible en la model card sobre sesgos conocidos.
+- Alucinacion: no se han publicado evaluaciones especificas; la cuantizacion a 3,25 bpw introduce una perdida medible (KLD 0,0749 en WikiText-2, coincidencia Top-1 88,78 %).
+- Idiomas: la model card no declara el conjunto de idiomas soportados, por lo que no se puede garantizar rendimiento fuera del ingles.
+- Licencia: Apache 2.0 heredada del modelo base; permite uso comercial siempre que se cumplan los terminos de la licencia y se mantenga la atribucion.
+- Dependencias: las mejoras de velocidad de 51 % frente a llama.cpp estandar solo se alcanzan con el fork t24-llama y con la ruta de repack en gfx906; en resto de backends se ejecuta el camino IQ4_NL estandar.
+- La calibracion GPTQ usa solo 128 x 2048 ventanas mixtas, por lo que el comportamiento en dominios muy alejados (matematicas, codigo especializado, lenguas minoritarias) puede degradarse mas que la media.
+- El modelo base Qwen/Qwen3.8-27B no aporta datos publicos de contexto maximo ni de idiomas en la informacion disponible; conviene validar el contexto maximo real con pruebas propias.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/tanman24/Qwen3.8-27B-W3P2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de recetas MI50 del autor: https://github.com/tannerbruhn/mi50-llm-recipes
-- Especificacion del formato W3P2-g64: https://github.com/tannerbruhn/mi50-llm-recipes/blob/main/docs/FORMAT.md
-- Motor de inferencia t24-llama (gfx906): https://github.com/tannerbruhn/t24-llama
-- Actualizaciones del autor en X: https://x.com/t24_lab
+- Recetas MI50: https://github.com/tannerbruhn/mi50-llm-recipes
+- Especificacion del formato: https://github.com/tannerbruhn/mi50-llm-recipes/blob/main/docs/FORMAT.md
+- Motor de inferencia t24-llama: https://github.com/tannerbruhn/t24-llama
+- Plantilla GGUF de Unsloth: https://huggingface.co/unsloth
+- Actualizaciones del autor: https://x.com/t24_lab

@@ -5,7 +5,7 @@
   "author": "NeuralNotwerk",
   "url": "https://huggingface.co/NeuralNotwerk/nemotron-3.5-decision-8b-Glint-d1q",
   "created_at": "2026-12-28T06:27:42.000Z",
-  "updated_at": "2026-12-28T06:28:29.000Z",
+  "updated_at": "2026-12-28T07:45:40.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

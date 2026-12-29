@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Behemoth-v1.1-Magnum-v4-123B-GGUF",
+  "slug": "mradermacher-behemoth-v1-1-magnum-v4-123b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Behemoth-v1.1-Magnum-v4-123B-GGUF",
+  "created_at": "2024-10-28T19:13:11.000Z",
+  "updated_at": "2026-12-29T06:39:04.000Z",
+  "license": "mrl",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:knifeayumu/Behemoth-v1.1-Magnum-v4-123B",
+    "base_model:quantized:knifeayumu/Behemoth-v1.1-Magnum-v4-123B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 217,
+  "trending_score": 0,
+  "parameters": 122610069504,
+  "parameters_human": "122.61B",
+  "storage_bytes": 832244635776,
+  "storage_human": "832.2 GB",
+  "context_length": 131072,
+  "base_model": "knifeayumu/Behemoth-v1.1-Magnum-v4-123B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

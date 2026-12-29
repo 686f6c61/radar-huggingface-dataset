@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jinzijie-bupt/deixis-baseline-pi05-libero",
+  "slug": "jinzijie-bupt-deixis-baseline-pi05-libero",
+  "author": "jinzijie-bupt",
+  "url": "https://huggingface.co/jinzijie-bupt/deixis-baseline-pi05-libero",
+  "created_at": "2026-12-29T06:43:15.000Z",
+  "updated_at": "2026-12-29T06:44:46.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "deixis",
+    "robotics",
+    "libero",
+    "pi05",
+    "vision-language-action",
+    "instruction-following",
+    "en",
+    "dataset:jinzijie-bupt/Deixis",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3616757520,
+  "parameters_human": "3.62B",
+  "storage_bytes": 7233650272,
+  "storage_human": "7.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

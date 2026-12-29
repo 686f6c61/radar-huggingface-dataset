@@ -5,7 +5,7 @@
   "author": "koolara",
   "url": "https://huggingface.co/koolara/nbeerbower_Gemma4-Gutenberg-26B-A4B-Hybrid-Global5-GGUF",
   "created_at": "2026-12-28T11:23:45.000Z",
-  "updated_at": "2026-12-28T11:25:40.000Z",
+  "updated_at": "2026-12-28T13:53:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

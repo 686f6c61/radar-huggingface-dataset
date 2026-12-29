@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ShaoqiDong/vlal-v7-stack-blocks-mixed-trim-step-005000",
+  "slug": "shaoqidong-vlal-v7-stack-blocks-mixed-trim-step-005000",
+  "author": "ShaoqiDong",
+  "url": "https://huggingface.co/ShaoqiDong/vlal-v7-stack-blocks-mixed-trim-step-005000",
+  "created_at": "2026-12-29T05:40:21.000Z",
+  "updated_at": "2026-12-29T06:17:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 10,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3625172754,
+  "parameters_human": "3.63B",
+  "storage_bytes": 7506753296,
+  "storage_human": "7.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Women’s Shoes on Sale | Sandals, Heels, Sneakers, & Boots | Macy's",
+      "url": "https://www.macys.com/shop/sale/by-category/womens/shoes?id=13604&msockid=14987187a9a76e64255269b9a8196fb3",
+      "snippet": "Step into savings with Macy’s women’s shoes sale. Stylish footwear for every occasion at great prices. Free shipping available!"
+    },
+    {
+      "title": "Footwear | Columbia Sportswear",
+      "url": "https://www.columbia.com/c/footwear/",
+      "snippet": "Step into winter with boots built with our Omni-Heat thermal-reflective tech and Omni-Grip traction. Winter Sale: Up to 40% off."
+    }
+  ]
+}

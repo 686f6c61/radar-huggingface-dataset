@@ -1,105 +1,103 @@
 # ebfio/GLM-5.3-Steered-FLARE
 
 ## Resumen
-GLM-5.3-Steered-FLARE es un núcleo de ejecución ("runtime core") empaquetado por el usuario ebfio para el modelo GLM-5.3 de zai-org, un transformer de mezcla de expertos (MoE) de 753.000 millones de parámetros con arquitectura GlmMoeDsaForCausalLM: 78 capas, 256 expertos enrutados con top-8, un experto compartido, atención MLA pura e indexador compartido DSA, y una ventana de contexto nativa de 202.752 tokens. Sobre esta base, el autor aplica cuantización dinámica NVFP4 4-over-6 a los expertos MoE, mantiene el lm_head en BF16 y compila kernels CUDA específicos para SM103 (Blackwell Ultra).
+GLM-5.3-Steered-FLARE es un runtime core propietario para el modelo GLM-5.3, publicado por el usuario ebfio sobre Hugging Face el 21 de diciembre de 2026. Se trata de un formato "Flare" que empaqueta los pesos preparados, kernels CUDA compilados específicamente para la arquitectura SM103 (Blackwell Ultra) y grafos de ejecución CUDA capturados, con el objetivo de ejecutar el modelo completo de 753B parámetros en una única GPU NVIDIA GB300 (250,7 GiB HBM3e) sobre DGX Station. No es un modelo de propósito general distribuible en `safetensors` o `GGUF`: Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo.
 
-La particularidad del modelo es que incorpora un mecanismo de "steering" activable en tiempo de ejecución: un mismo fichero .core sirve tanto el modelo sin modificar (steering_scale = 0.0) como una variante "abliterated" con guardrails L77 (steering_scale = 1.0), con cualquier valor continuo intermedio, de forma per-request y sin VRAM adicional. Además, integra el borrador DFlash2 de 6 capas para decodificación especulativa, caché KV de 1.048.576 tokens residente al 100 % en HBM3e (46,7 GiB) y grafos SCORED_PREFILL para capturar logprobs del prompt.
+El modelo base es `zai-org/GLM-5.3` (`GlmMoeDsaForCausalLM`), una arquitectura MoE de 78 capas con 256 expertos enrutados top-8 más un experto compartido, atención MLA pura con índice compartido DSA, y 202.752 tokens de contexto nativo. El autor toma la cuantización NVFP4 de `AxionML/GLM-5.3-NVFP4` y aplica cambio dinámico de precisión "4-over-6", un head `lm_head` en BF16, y un drafter de decodificación especulativa DFlash2 (`incoai/GLM-5.3-DFlash2`, 6 capas, aceptación depth-1 del 84,05%).
 
-Es relevante para investigadores y equipos de infraestructura que necesitan ejecutar un modelo de 753B en una única GPU GB300 (250,7 GiB HBM3e) sin GPU auxiliar, con control de comportamiento (abliteration + guardrails) sin recargar pesos. Hay que advertir que el formato es propietario del runtime Flare: Transformers, vLLM, SGLang y llama.cpp no pueden cargar estos ficheros.
+La peculiaridad más destacable es la inclusión de un *steering* de activaciones conmutable en tiempo de ejecución (`steering_scale` entre 0,0 y 1,0), que permite servir el modelo original sin modificar (0,0) o una versión "abliterated" con guardrails `L77` (1,0) en el mismo proceso, sin recargar pesos y con aislamiento de caché de prefijo por petición. El repo ocupa 411,9 GB y declara licencia `zai-model-license`.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | GlmMoeDsaForCausalLM: transformer MoE con MLA (multi-head latent attention), indexador DSA compartido; 78 capas; 256 expertos enrutados top-8 + 1 experto compartido |
+| Arquitectura | MoE con MLA (Multi-head Latent Attention) y DSA (shared-indexer), 78 capas, `GlmMoeDsaForCausalLM` |
 | Parámetros totales | 753B (según model card) |
-| Parámetros activos | no disponible (top-8 de 256 expertos; el número exacto de parámetros activos no se indica) |
-| Longitud de contexto | 202.752 tokens nativos; caché KV configurables hasta 1.048.576 tokens residentes en HBM3e |
-| Tipos de cuantización | NVFP4 dinámico 4-over-6 en MoE (csf_tma_v2), MXFP8 en atención y experto compartido, BF16 en lm_head |
-| Idiomas soportados | no disponible |
-| Licencia | zai-model-license (licencia "other" del modelo base) |
-| Formato de pesos | Runtime core propietario de Flare (.core), no cargable por Transformers, vLLM, SGLang ni llama.cpp; pesos base disponibles como safetensors NVFP4 en AxionML/GLM-5.3-NVFP4 |
-| Tamaño del repositorio | 411,9 GB |
-| Requisito de hardware | GPU NVIDIA GB300 Blackwell Ultra SM103 (250,7 GiB HBM3e) + Grace LPDDR5X (496 GiB) sobre NVLink-C2C |
-| Librería / runtime | flare (binario aarch64 incluido, sha256 afd05090...) |
-| Herramientas asociadas | DFlash2 (incoai/GLM-5.3-DFlash2), grafos SCORED_PREFILL, prompt logprobs |
+| Parámetros activos | top-8 de 256 expertos enrutados + 1 experto compartido; total activo no disponible |
+| Longitud de contexto | 202.752 tokens nativos; KV cache configurada hasta 1.048.576 tokens (46,7 GiB HBM3e, 603 slots) |
+| Tipos de cuantización | NVFP4 dinámico "4-over-6" en MoE; MXFP8 en atención y proyecciones de experto compartido; `lm_head` en BF16 |
+| Idiomas soportados | No disponible (la model card no los enumera) |
+| Licencia | `zai-model-license` (categoría `other`, archivo `LICENSE` en el repo) |
+| Formato de pesos | Formato propietario Flare `.core` (pesos preparados + kernels CUDA + grafos capturados) |
+
+Otras características técnicas: dependencia de SM103, arquitectura `aarch64`, binario `flare` standalone (`sha256: afd05090c7bde30c58ca42b1bb1a3bd4ca992df61b8ebc0e6130f1065811deba`), construido sobre `NVIDIA/hyperflare-inference@v0.7.10` con PRs #1406, #1388 y #1393. Repo: 411,9 GB.
 
 ## Arquitectura y entrenamiento
-El modelo subyacente es GLM-5.3 (zai-org), un transformer MoE con 78 capas, 256 expertos enrutados con activación top-8, un experto compartido, atención MLA y un indexador DSA compartido, con contexto nativo de 202.752 tokens. La ficha no aporta datos sobre tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO del modelo base.
+El modelo subyacente es GLM-5.3, un transformer MoE de 78 capas con 256 expertos enrutados (top-8) más un experto compartido, atención MLA (Multi-head Latent Attention) y un índice compartido DSA (DeepSeek Sparse Attention), con 202.752 tokens de contexto nativo. Esta runtime core no entrena el modelo: lo adapta y cuantiza a partir de la versión NVFP4 publicada por AxionML.
 
-Sobre ese modelo, ebfio aplica una preparación específica: cuantización NVFP4 dinámica 4-over-6 con kernel CuTe-DSL csf_tma_v2 (TMA v2 inline) para los expertos MoE, MXFP8 para atención y proyecciones del experto compartido, y lm_head en BF16 completo. El runtime Flare gestiona pools elásticos de HBM sin disco con 8.192 slots, lookahead de sombra de 2 capas, 603 slots compartidos de snapshot y un mover de expertos persistente de 8 SM. Según la model card, esta configuración reduce el core de 450,42 GiB (v2) a 383,55 GiB, con una tasa de aciertos en HBM del 83,00 % (scale 0.0) y 82,12 % (scale 1.0) y 0 evicciones de snapshot. Además, empaqueta un borrador DFlash2 de 6 capas en MXFP8 (k = 7, diffusion por bloques adaptativa) con aceptación de profundidad 1 del 83,1 %–83,8 %. El steering de v3.5 y los guardrails L77 están definidos como sidecar en tiempo de exportación, sin coste de HBM persistente.
+Sobre esa base, el autor aplica varias optimizaciones de inferencia: cuantización dinámica "4-over-6" NVFP4 en el MoE implementada en CuTe-DSL con kernel `csf_tma_v2`; táctica MoE multicast `512×16_2×1` de 2 CTA (coseno de 0,999992 a M=8); un stager de prefill TMA de 8 SM (86 filas) que alcanza 9,00 ms/capa frente a 14,65 ms/capa de la variante DMA de 2 streams; lookahead shadow de 2 capas solapado en un stream compartido (`shared_shadow_stream`) con hit rate HBM del 83,41%; y un grupo global de HBM de 8.192 slots sin uso de disco. Además incorpora un drafter de decodificación especulativa DFlash2 de 6 capas en MXFP8 con aceptación depth-1 del 84,05% y grafos `SCORED_PREFILL` con cálculo de logprobs de prompt. No se indica información sobre datos de entrenamiento originales, RLHF/DPO ni composición del dataset de GLM-5.3: no disponible.
+
+El componente "steered" es un vector de dirección de activaciones (`v3.5` dual-mode) aplicado en una capa concreta (posiblemente L77, dado el nombre de los guardrails), con un sidecar de guardrails `L77` que induce salida anticipada en tiempo de ejecución. Se conmuta por petición con `steering_scale` en `[0.0, 1.0]`, sin coste adicional de VRAM (0 B de HBM persistente) y con aislamiento automático de caché de prefijo por valores de `core_parameters`.
 
 ## Capacidades
-- Generación de texto en modo text-to-text con contexto nativo de 202.752 tokens y caché KV configurable hasta 1.048.576 tokens en VRAM.
-- Decodificación especulativa mediante el borrador DFlash2, con aceptación declarada de ~83 % a profundidad 1 (70 tok/s con 1 petición concurrente, 105,1 tok/s con 4).
-- Captura de logprobs del prompt (teacher-forced, flag --prompt-logprobs) y grafos SCORED_PREFILL para scoring de prompts y evaluación de probabilidades.
-- Steering de activación en tiempo de ejecución: un mismo fichero sirve el modelo sin modificar (escala 0.0), la variante abliterated (escala 1.0) o valores continuos intermedios, por petición.
-- Guardrails L77 activables bajo demanda, con salida temprana en la capa 77.
-- Aislamiento automático de la caché de prefijos por bits de core_parameters.
-- Tool calling / function calling y capacidades de agente: no disponibles en la información aportada (la ficha no las menciona).
-- Capacidades multilingües o de visión/audio: no disponibles en la información aportada.
+- Generación de texto en modo single-turn y multi-turno con ventana de contexto nativa de 202.752 tokens.
+- Razonamiento y código: los benchmarks internos del autor evalúan dominios `code`, `chat`, `agentic` y `tool` (sin puntuaciones de MMLU/HumanEval publicadas en la model card).
+- Soporte de tool calling y function calling: aparece como dominio de benchmark (`decode-tool-c1`, `decode-tool-c4`).
+- Modo agente multi-paso: el autor reporta benchmarks `decode-agentic-c1/c2/c4`.
+- Decodificación especulativa integrada con DFlash2 (6 capas MXFP8, `k = 7`, aceptación depth-1 del 83,6%–84,1%).
+- Modo abliterated conmutable en tiempo de ejecución (`steering_scale = 1.0`) con guardrails opcionales `L77` (salida temprana).
+- Cálculo de logprobs del prompt mediante grafos `SCORED_PREFILL` (opción `--prompt-logprobs`).
+- KV cache 100% en VRAM: 1.048.576 tokens activos en 46,7 GiB, 603 slots compartidos, 0 evictions.
+- No se mencionan capacidades multimodales (visión, audio) ni multilingüismo explícito.
 
 ## Casos de uso
-- Servicio de generación de texto en un solo nodo GB300: el modelo cabe completo en una GB300 con 250,7 GiB de HBM3e y alcanza prefill de 10.567 tok/s en 8K y ~9.268 tok/s en 128K, lo que permite servir un 753B en un único chip sin GPU auxiliar.
-- Procesos de evaluación y scoring con logprobs: la captura teacher-forced de logprobs del prompt facilita tareas de filtrado de datos, evaluación de modelos y detección de alucinaciones (comprobación de probabilidad de la respuesta dada).
-- Despliegue con modos de política duales: el steering conmutable permite ofrecer versiones más o menos abliteradas según la audiencia o el cliente, sin recargar pesos y sin coste extra de HBM.
-- Atención al cliente o asistentes de contexto largo: la ventana de 202.752 tokens nativos con caché KV 100 % en VRAM de hasta 1.048.576 tokens sirve para facturas, historiales y conversaciones multi-turno extensas, siempre que se acepte el formato propietario Flare.
-- Escalado a máximo de 4 peticiones concurrentes: con max_concurrency = 4 y 0 derrame a RAM host, el sistema está diseñado para cargas de petición simultánea moderada con latencia de decodificación de 70–105 tok/s.
-- Investigación sobre técnicas de control de comportamiento: investigadores que estudien alineación, abliteration y guardrails pueden comparar dinámicamente en inferencia las variantes de escala 0.0 a 1.0 sobre el mismo modelo base.
-- Generación de código y razonamiento: el modelo base GLM-5.3 está orientado a tareas generales de texto, pero la ficha no detalla resultados específicos de código o matemáticas; su uso requeriría validación previa en esos dominios.
+- Inferencia on-premise de un modelo de 753B en un único nodo DGX Station GB300: el formato Flare permite servir el modelo completo sin repartir entre múltiples GPUs ni depender de disco, ideal para entornos con GPU aislada y alta confidencialidad de datos.
+- Agentes autónomos de larga duración: la KV cache de 1M tokens residente al 100% en HBM3e permite mantener sesiones de agente con historial muy extendido y sin eviction, manteniendo coherencia a lo largo de miles de pasos.
+- Enrutado de código y agentes coding en producción: la táctica MoE multicast `512×16_2×1` y DFlash2 elevan el throughput en escenarios `decode-code-c4` a ~101 tok/s, adecuado para asistentes de programación en IDE con latencia interactiva.
+- Atención al cliente automatizada multi-turno: el modo `tool` y la ventana extendida permiten gestionar conversaciones con integración de herramientas sin truncar el contexto del cliente.
+- Despliegue con guardrails regulados: el modo `steering_scale = 1.0` con sidecar `L77` permite render un modelo abliterated con salida temprana sobre respuestas problemáticas, alternando por petición con el modo base sin recargar pesos.
+- Investigación en seguridad de modelos: el *steering* continuo en `[0.0, 1.0]` con aislamiento de caché de prefijo facilita estudios de ablación por petición sin reinstanciar el modelo ni recompilar grafos.
+- Evaluación y monitorización con logprobs: los grafos `SCORED_PREFILL` (`--prompt-logprobs`) permiten servir puntuaciones de verosimilitud del prompt para filtrado, detección de alucinaciones en agentes o clasificación probabilística.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento aportados por el autor son de sistema:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica únicamente métricas de rendimiento de inferencia del propio runtime sobre GB300:
 
-| Métrica | Valor |
-|---|---|
-| Prefill (caché fría) | 10.567 tok/s en 8K; 10.205 tok/s en 16K (+69,1 % sobre v2); 9.268 tok/s en 128K |
-| Decodificación (DFlash2) | 70,0 tok/s (C=1); 90,3 tok/s (C=2); 105,1 tok/s (C=4) |
-| Aceptación profundidad 1 de DFlash2 | 83,1 % (scale 0.0) / 83,8 % (scale 1.0) |
-| Tasa de acierto del mover en HBM | 83,00 % (scale 0.0) / 82,12 % (scale 1.0), 0 evicciones |
-| Tiempo de carga de pesos | 15,4 s (frente a 30,2 s en v2) |
-| Tamaño del core | 383,55 GiB (frente a 450,42 GiB en v2, −66,87 GiB) |
-| Caché KV residente | 46,7 GiB HBM3e, 1.048.576 tokens, 16.384 páginas, 603 slots de snapshot |
+| Métrica | Antes (`v3`) | Después (`v4`) | Delta |
+|---|---|---|---|
+| `decode-agentic-c1` | 70,02 tok/s | 75,01 tok/s | +7,1% |
+| `decode-agentic-c2` | 83,90 tok/s | 89,19 tok/s | +6,3% |
+| `decode-agentic-c2` (scale = 1.0) | 83,40 tok/s | 92,09 tok/s | +10,4% |
+| `decode-code-c4` | 94,39 tok/s | 101,58 tok/s | +7,6% |
+| `decode-chat-c4` | 90,34 tok/s | 95,09 tok/s | +5,3% |
+| `decode-agentic-c4` | no disponible | 107,14 tok/s | — |
+| `decode-tool-c1` (scale = 1.0) | 60,59 tok/s | 70,07 tok/s | +15,6% |
+| `decode-tool-c4` (scale = 1.0) | 91,79 tok/s | 102,38 tok/s | +11,5% |
+| Prefill TMA 8 SM (M=8192, capa 10) | 14,65 ms/capa (DMA) | 9,00 ms/capa | 1,63× |
+| Coste prefill completo 75 capas dinámicas | — | 0,675 s | — |
+
+Otras métricas: hit rate HBM del mover persistente 8-SM = 83,41%; aceptación DFlash2 depth-1 = 84,05% (rango 83,6%–84,1%); coseno de similitud del MoE multicast = 0,999992 a M=8; coseno del stager TMA = 0,999990; 0 NaNs.
 
 ## Requisitos de hardware
-- GPU: una NVIDIA GB300 (Blackwell Ultra, SM103) con 250,7 GiB de HBM3e; la ficha indica explícitamente que no hace falta GPU RTX de acompañamiento.
-- Host: CPU Grace con LPDDR5X de 496 GiB conectada por NVLink-C2C; también se menciona la plataforma DGX Station GB300.
-- Empuje total del core: 383,55 GiB (66,87 GiB menos que la versión v2), con caché KV de 46,7 GiB.
-- Consumo de VRAM: no cabe en ninguna GPU de consumo (las RTX 4090 o 5090 no tienen HBM suficiente); el modelo requiere HBM3e de centro de datos.
-- Opciones de despliegue: binario aarch64 de Flare incluido en el repositorio (sha256 afd05090c7bde30c58ca42b1bb1a3bd4ca992df61b8ebc0e6130f1065811deba), compilado con NVIDIA/hyperflare-inference@v0.7.10 más los PRs #1406, #1388 y #1393. No es compatible con vLLM, Transformers, SGLang ni llama.cpp.
-- Latencia y throughput: prefill de 10.567 tok/s en 8K, decodificación de 70,0–105,1 tok/s según concurrencia (ver tabla anterior).
+- VRAM: kernels y buffers de runtime + 46,7 GiB de KV cache HBM3e; el autor reporta 383,55 GiB de presupuesto total en GB300 (pesos + KV + grafos + pool global), siendo la GPU GB300 de 250,7 GiB HBM3e la única opción viable documentada.
+- GPU: NVIDIA GB300 Blackwell Ultra (SM103, 250,7 GiB HBM3e). Arquitectura host `aarch64` (Grace LPDDR5X por NVLink-C2C). No hay mención de soporte para H100, A100, RTX 4090 ni otras GPUs consumidoras.
+- GPU de consumidor: no cabe en ninguna consumer GPU. No es compatible con RTX 4090, 3090, etc.; incluso las GPUs de datacenter Hopper/Ampere no son soportadas porque los kernels están compilados para SM103.
+- Despliegue: exclusivamente mediante el binario `flare` standalone (`aarch64`) incluido en `main/bin/linux-aarch64/flare`. Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato; para ello existe `AxionML/GLM-5.3-NVFP4` en safetensors estándar.
+- Latencia y throughput: ver tabla de benchmarks (75–107 tok/s en decode según configuración y concurrencia `C`; 101,58 tok/s en `code-c4`).
+- Requisitos de disco/estado: pool global de 8.192 slots HBM sin disco; 0 evictions; 0 spill de KV a host RAM.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Rendimiento declarado |
-|---|---|---|---|---|---|
-| ebfio/GLM-5.3-Steered-FLARE | 753B (MoE, top-8 de 256) | 202.752 nativos; caché hasta 1.048.576 | Core propietario Flare, solo GB300 SM103 | zai-model-license | 10,5K tok/s prefill 8K; 70–105 tok/s decodificación |
-| AxionML/GLM-5.3-NVFP4 | 753B (base NVFP4) | 202.752 (según modelo base) | Pesos NVFP4 estándar, cargable por runtimes habituales | zai-model-license | no disponible |
-| zai-org/GLM-5.3 | 753B (MoE) | 202.752 | Pesos originales del modelo base | zai-model-license | no disponible en la información aportada |
-| incoai/GLM-5.3-DFlash2 | 6 capas (borrador) | no disponible | Borrador MXFP8 para decodificación especulativa | no disponible | 83,1 %–83,8 % de aceptación a profundidad 1 |
-
-Nota: las alternativas listadas son el modelo base y las variantes NVFP4 del mismo linaje GLM-5.3; no se dispone de datos de comparación contra otros modelos de 753B en la información proporcionada.
+No disponible. La información proporcionada no incluye benchmarks estándar ni modelos comparables de la misma categoría (753B MoE con contexto largo y runtime core SM103). En el ecosistema Flare solo se mencionan los predecesores internos del propio autor (`v3` y `v4` dinámicos), no alternativas de terceros.
 
 ## Limitaciones y advertencias
-- Formato propietario: los ficheros .core solo se cargan con el runtime Flare para aarch64; quedan fuera Transformers, vLLM, SGLang y llama.cpp. Para despliegues estándar hay que usar AxionML/GLM-5.3-NVFP4.
-- Hardware muy específico: requiere una NVIDIA GB300 (SM103) y host Grace con NVLink-C2C; no es desplegable en GPUs de consumo ni en A100, H100 u otras.
-- La variante abliterated (steering_scale = 1.0) retira restricciones de alineación; su uso en producción exige revisión propia de seguridad y puede no ser conforme con las condiciones de la licencia zai-model-license.
-- Licencia "other" (zai-model-license): las condiciones comerciales no se detallan en la información disponible y deben revisarse en el fichero LICENSE del repositorio.
-- Idiomas soportados no documentados; las capacidades multilingües, de tool calling o de visión no se confirman en la ficha.
-- Riesgo de alucinación inherente al modelo base, no evaluado con benchmarks en la información disponible.
-- Los datos de rendimiento proceden del propio autor (model card); no hay benchmarks independientes publicados.
-- El modelo tiene 0 descargas y 0 "likes" en el momento de la consulta; la revisión por terceros es aún limitada.
+- Repo de 411,9 GB y 0 descargas/0 likes en el momento de la ficha: proyecto experimental, de un único autor (`ebfio`), sin validación comunitaria ni histórico de uso.
+- El formato Flare `.core` no es interoperable con prácticamente ninguna herramienta estándar de inferencia. El autor lo reconoce explícitamente en la model card.
+- Requiere hardware muy específico y de difícil acceso: NVIDIA GB300 + host Grace aarch64. No se ha validado en otras GPUs y no se documenta soporte multiproceso/multinodo.
+- Licencia `zai-model-license` (propietaria): no es una licencia permisiva y puede imponer restricciones para uso comercial y redistribución. Consultar el archivo `LICENSE` antes de producción.
+- La model card no enumera los idiomas soportados ni incluye benchmarks estándar de calidad (MMLU, HumanEval, GSM8K); la evaluación del usuario debe apoyarse en pruebas propias.
+- El modo "abliterated" está explícitamente etiquetado como tal: elimina mecanismos de rechazo del modelo base. El propio autor añade guardrails `L77` como mitigación, pero estos son opcionales y su eficacia no está cuantificada con métricas de seguridad.
+- El modo abliterated puede introducir sesgos, aumentar el riesgo de alucinación o degradar el rendimiento fuera de los dominios de benchmark. `steering_scale = 1.0` debe tratarse como cambio de comportamiento del modelo, no como degeneración segura.
+- La model card reporta únicamente benchmarks internos denominados `decode-*-cN`, sin equivalentes públicos ni descripción de metodología; el coseno reportado (0,99999+) es una similitud frente a la implementación de referencia, no una medida de calidad.
+- Reproducción difícil: el binario `flare` depende de versiones exactas (`v0.7.10`) y PRs concretos de `hyperflare-inference`, con un hash de integridad `afd05090...`; cualquier actualización del stack puede invalidar el core.
+- El modelo base es de terceros (`zai-org/GLM-5.3`) y esta core no documenta métricas de rendimiento base: si se necesita, hay que consultar la model card del autor original.
 
 ## Enlaces
-- Hugging Face (modelo): https://huggingface.co/ebfio/GLM-5.3-Steered-FLARE
-- Revisión gb300: https://huggingface.co/ebfio/GLM-5.3-Steered-FLARE/tree/gb300
-- Binario Flare: https://huggingface.co/ebfio/GLM-5.3-Steered-FLARE/tree/main/bin/linux-aarch64
-- Modelo base: https://huggingface.co/zai-org/GLM-5.3
-- Variante NVFP4 base: https://huggingface.co/AxionML/GLM-5.3-NVFP4
-- Variante NVFP4 alternativa: https://huggingface.co/RadixArk/GLM-5.3-NVFP4
-- Borrador especulativo: https://huggingface.co/incoai/GLM-5.3-DFlash2
-- Repositorio Flare: https://github.com/NVIDIA/hyperflare-inference
-- PR #1406: https://github.com/NVIDIA/hyperflare-inference/pull/1406
-- PR #1388: https://github.com/NVIDIA/hyperflare-inference/pull/1388
-- PR #1393: https://github.com/NVIDIA/hyperflare-inference/pull/1393
-- Recetas SM103: https://github.com/local-inference-lab/hyperflare-recipes
+- Repo en Hugging Face: https://huggingface.co/ebfio/GLM-5.3-Steered-FLARE
+- Rama de producción `--revision gb300`: https://huggingface.co/ebfio/GLM-5.3-Steered-FLARE/tree/gb300
+- Binario `flare` aarch64: https://huggingface.co/ebfio/GLM-5.3-Steered-FLARE/tree/main/bin/linux-aarch64
+- Modelo base original: https://huggingface.co/zai-org/GLM-5.3
+- Cuantización NVFP4 base: https://huggingface.co/AxionML/GLM-5.3-NVFP4
+- Cuantización NVFP4 alternativa: https://huggingface.co/RadixArk/GLM-5.3-NVFP4
+- Drafter DFlash2: https://huggingface.co/incoai/GLM-5.3-DFlash2
+- Proyecto de inferencia `hyperflare-inference`: https://github.com/NVIDIA/hyperflare-inference
+- PRs upstream referenciados: https://github.com/NVIDIA/hyperflare-inference/pull/1406 , https://github.com/NVIDIA/hyperflare-inference/pull/1388 , https://github.com/NVIDIA/hyperflare-inference/pull/1393
+- `hyperflare-recipes`: https://github.com/local-inference-lab/hyperflare-recipes

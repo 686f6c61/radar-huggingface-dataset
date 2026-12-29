@@ -1,81 +1,100 @@
 # algoprog/beryl-models
 
 ## Resumen
-Beryl models es un paquete de redes neuronales convertidas a Core ML por algoprog para su reproductor de video libre Beryl, orientado a restauracion de video en tiempo real en Apple silicon. No se entrena ningun modelo nuevo: el repositorio agrupa pesos derivados de Lada (deteccion de mosaico y restauracion BasicVSR++), QuickSRNet (superresolucion x2) y RIFE 4.25 lite (interpolacion de fotogramas), redondeados a 16 bits.
 
-El paquete cubre tres tareas encadenadas: deteccion de zonas pixeladas con segmentacion YOLO11, reconstruccion plausible de esas zonas a partir de varios fotogramas consecutivos y mejora de resolucion y fluidez hasta 60 fps. Su interes radica en que es una implementacion de extremo a extremo lista para macOS 15 o superior, con el convolucional deformable, el warping y la mezcla implementados como kernels Metal.
+Beryl models es un paquete de redes neuronales ya convertidas y cuantizadas a 16 bits, publicado por algoprog, que constituye el motor de restauracion de vídeo del reproductor gratuito Beryl. No es un modelo entrenado por algoprog: los pesos proceden de redes de terceros (Lada, QuickSRNet, RIFE y Real-ESRGAN) que se han troceado, redondeado y empaquetado para ejecutarse en chips concretos.
 
-El tamano del repositorio es de 0,1 GB y la distribucion es un archivo Core ML compilado para Mac con Apple silicon. La licencia combinada es AGPL-3.0, con componentes Apache-2.0, BSD 3-Clause y MIT.
+El paquete cubre cuatro tareas de procesado de vídeo en tiempo real: deteccion de areas pixeladas (mosaicos) con dos detectores YOLO11 de segmentacion, restauracion de esas areas mediante una red BasicVSR++ troceada en etapas, superresolucion ×2 con QuickSRNet, interpolacion de fotogramas hasta 60 fps con RIFE 4.25 lite y un refinador de detalle fino derivado de Real-ESRGAN.
+
+Su relevancia es de ingenieria de despliegue: ofrece dos formatos (Core ML `.mlmodelc` para Apple silicon con macOS 15 o superior, y ncnn `.param`/`.bin` sobre Vulkan para Windows, Linux y Macs Intel), con licencia AGPL-3.0 en el paquete y licencias dispares en los componentes originales. El repositorio ocupa 0,3 GB y se distribuye como archivos comprimidos, no como pesos safetensors o GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: segmentacion YOLO11, restauracion BasicVSR++ por partes, superresolucion QuickSRNet y estimacion de flujo RIFE 4.25 lite |
+| Arquitectura | Conjunto de redes: YOLO11 segmentation (detectores), BasicVSR++ (restauracion), QuickSRNet (superresolucion), RIFE 4.25 lite (interpolacion de movimiento) y Real-ESRGAN realesr-general-x4v3 (refinado) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (procesamiento de imagen y video) |
-| Tipos de cuantizacion | pesos redondeados a 16 bits; modelos empaquetados como Core ML (.mlmodelc) |
-| Idiomas soportados | no disponible (modelo de imagen/video, sin capacidades linguisticas) |
-| Licencia | AGPL-3.0 (con componentes Apache-2.0, BSD 3-Clause y MIT) |
-| Formato de pesos | .mlmodelc dentro de core-ml-1.tar.gz; dcn.bin para pesos del convolucional deformable |
+| Longitud de contexto | no aplica (modelos de imagen y vídeo; procesan varios fotogramas en secuencia para la restauracion) |
+| Tipos de cuantizacion | Redondeo a 16 bits (FP16) respecto a los pesos originales |
+| Idiomas soportados | no disponible |
+| Licencia | AGPL-3.0 para el paquete; componentes bajo Apache-2.0 (diseño de la red de restauracion), BSD 3-Clause (QuickSRNet, Real-ESRGAN) y MIT (RIFE) |
+| Formato de pesos | Core ML `.mlmodelc` (core-ml-2.tar.gz) y ncnn `.param`/`.bin` con Vulkan (vulkan-2.tar.gz); `dcn.bin` para pesos de convolucion deformable en Metal; `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
-El repositorio no entrena ningun modelo: contiene conversiones a Core ML de cuatro familias ya publicadas. La deteccion de mosaico usa Lada mosaic detection v4 en dos variantes (fast y accurate), basadas en segmentacion YOLO11. La restauracion emplea Lada mosaic restoration generic v1.2, basada en BasicVSR++, troceada en encode, flow, step0 a step3, upsample y dcn.bin; la reconstruccion se apoya en varios fotogramas consecutivos y delega el convolucional deformable, el warping y la mezcla a kernels Metal del motor de Beryl.
 
-La superresolucion la aportan QuickSRNet x2 en variantes small y medium (up_small, up_medium), y la interpolacion de movimiento RIFE 4.25 lite (motion_0 a motion_4 y motion_head), tomada de la version publicada con vs-rife. Todas las redes fueron redondeadas a 16 bits; no se documentan datos de entrenamiento ni procesos de RLHF o DPO, ya que se parte de los modelos originales.
+El paquete agrupa cinco familias de redes. Los detectores `detector_fast` y `detector_accurate` provienen del detector de mosaicos v4 de Lada, basado en segmentacion YOLO11. El restaurador se construye a partir de la restauracion de mosaicos generica v1.2 de Lada, que usa una arquitectura BasicVSR++, y se ha dividido en piezas (`encode`, `flow`, `step0` a `step3`, `upsample`) para encadenarlas fotograma a fotograma; la convolucion deformable, el warping y la mezcla entre partes son kernels Metal escritos en el motor de Beryl y sus pesos residen en `dcn.bin`. Para superresolucion se incluyen `up_small` y `up_medium` de QuickSRNet ×2. Para interpolacion temporal, `motion_0` a `motion_4` y `motion_head` proceden de RIFE 4.25 lite tal como se publica con vs-rife, orientados a 60 fotogramas por segundo. Por ultimo, `finer` deriva de `realesr-general-x4v3` de Real-ESRGAN, modificado en su ultima etapa para devolver el promedio en lugar de cuadruplicar la resolucion.
+
+No hubo entrenamiento en este repositorio: el autor indica explicitamente que los numeros de los pesos son los de los modelos originales redondeados a 16 bits. La fidelidad de la conversion se documenta sin benchmark publico: la diferencia frente al original es de 68,6 dB en Core ML y de 57,5 a 58,8 dB en Vulkan (medido en un Apple M2 Pro a traves de MoltenVK), expresada como PSNR sobre clips de prueba neutros. Las operaciones `Warp`, `DeformSample`, `SpyIn` y `Attend` no existen en ncnn y las aporta el motor de Beryl.
 
 ## Capacidades
-- Deteccion de zonas pixeladas o con mosaico en imagenes y fotogramas de video (dos variantes: rapida y precisa).
-- Restauracion de esas zonas mediante reconstruccion plausible a partir de fotogramas consecutivos.
-- Superresolucion x2 con dos niveles de calidad (small y medium).
-- Interpolacion de fotogramas para interpolar movimiento y alcanzar 60 imagenes por segundo.
-- Conversiones de video en pipelines de procesamiento de imagen.
-- Ejecucion acelerada en Apple silicon mediante Core ML y kernels Metal.
+
+- Deteccion de areas pixeladas o mosaicadas en imagenes y vídeo, con dos variantes de compromiso velocidad/precision.
+- Restauracion temporal de area pixelada combinando varios fotogramas consecutivos mediante flujo optico y convolucion deformable.
+- Superresolucion ×2 con dos tamanos de red (small y medium).
+- Interpolacion de fotogramas para convertir a 60 fps mediante estimacion de movimiento entre dos imagenes.
+- Refinado de detalle fino y deblocking en imagenes comprimidas, manteniendo el tamano original.
+- Ejecucion en dos backends: Core ML sobre Apple silicon (macOS 15 o superior) y ncnn sobre Vulkan en Windows, Linux y Macs Intel.
+- Excluye deliberadamente (en el reproductor Beryl) los mosaicos clasificados como cara o cabeza (clase 1); no es una capacidad del modelo en sí, sino una politica del cliente.
+- No dispone de capacidades de texto, razonamiento, tool calling, agentes, audio ni multilingues: es exclusivamente un modelo de image-to-image / vídeo.
 
 ## Casos de uso
-- Reproduccion de video con restauracion en tiempo real: Beryl aplica deteccion y restauracion mientras se reproduce el contenido, gracias a que las redes estan compiladas para Core ML y los pasos costosos corren como kernels Metal.
-- Mejora de archivos de video antiguos: el pipeline de deteccion mas restauracion mas superresolucion permite recuperar apariencia visual de material pixelado antes de archivarlo o compartirlo.
-- Conversores de video: el reproductor integra conversion de formato, usando las mismas redes para reescalado e interpolacion a 60 fps durante el proceso.
-- Postproduccion en estaciones Mac con Apple silicon: un editor puede aplicar superresolucion x2 e interpolacion de fotogramas a clips puntuales sin depender de GPU dedicadas.
-- Investigacion en restauracion de video: el repositorio sirve para estudiar el rendimiento de BasicVSR++, QuickSRNet y RIFE 4.25 lite desplegados en Core ML, con la advertencia de que no se han medido en benchmarks publicos.
-- Integracion en aplicaciones propias: `engine/deps.sh` descarga y verifica las sumas de los modelos, de modo que un desarrollador puede incorporar las redes a su propia herramienta sin pasar por el reproductor completo.
+
+- Restauracion de archivo de vídeo antiguo: el usuario reproduce material digitalizado y el motor detecta y rellena zonas pixeladas fotograma a fotograma, cogiendo informacion de fotogramas adyacentes mediante BasicVSR++.
+- Limpieza de mosaicos en contenido propio: al trabajar con grabaciones del usuario, el detector localiza el rectangulo pixelado y el restaurador sintetiza detalle plausible; util en material personal o de archivo propio.
+- Mejora de calidad de vídeo comprimido: `finer` redibuja lineas finas perdidas por compresion, actuando como filtro de deblocking y sharpening sin cambiar la resolucion.
+- Subida de escala a 2× en material 720p a 1080p/1440p: los dos modelos QuickSRNet permiten elegir entre la variante ligera y la media segun la GPU disponible.
+- Conversion de 30 a 60 fps: los modulos RIFE estiman el flujo entre pares de fotogramas y generan los intermedios, util para material deportivo o grabaciones de baja cadencia.
+- Integracion en un pipeline de postproduccion: los archivos ncnn `.param`/`.bin` pueden cargarse desde una herramienta propia con Vulkan (Windows, Linux o Mac Intel) y aplicarse por lotes a una secuencia de fotogramas.
+- Uso en aplicaciones macOS nativas: los `.mlmodelc` con pesos en `dcn.bin` y kernels Metal encajan en apps de escritorio para Apple silicon que necesiten procesado en tiempo real dentro del reproductor.
+- Prototipado de investigación sobre restauracion de vídeo: el troceado en `encode`, `flow`, `step0..step3`, `upsample` permite sustituir etapas o medir el coste de cada una sin reentrenar.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es que la red de restauracion, troceada y redondeada, reproduce las imagenes del original con una diferencia de 68,6 dB de PSNR en clips de prueba neutros.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es la fidelidad de la conversion: 68,6 dB (Core ML) y 57,5-58,8 dB (Vulkan sobre Apple M2 Pro via MoltenVK) de PSNR frente a los modelos originales en clips de prueba neutros.
 
 ## Requisitos de hardware
-- Plataforma: Mac con Apple silicon y macOS 15 o posterior (el paquete incluye modelos Core ML compilados `.mlmodelc`).
-- VRAM estimada: no disponible; el repositorio ocupa 0,1 GB, lo que indica un peso de pesos y artefactos reducido, pero no se documenta el consumo en ejecucion.
-- GPU recomendadas: chips Apple silicon (M1 o posteriores); no se documenta compatibilidad con GPU de otras marcas.
-- Despliegue: Core ML como libreria; la carga de dependencias y verificacion de sumas se hace mediante `engine/deps.sh` del proyecto Beryl.
-- Latencia y throughput: no disponibles; el modelo RIFE 4.25 lite se usa para interpolar hasta 60 imagenes por segundo, sin cifras de latencia publicadas.
+
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,3 GB y contiene pesos en 16 bits, por lo que la huella de memoria se mantiene en el rango de cientos de MB por red cargada.
+- Apple silicon: modelos `.mlmodelc` compilados para Core ML, con macOS 15 o superior; los kernels Metal (`dcn.bin`) se ejecutan en la GPU integrada.
+- Vulkan: cualquier GPU con soporte Vulkan en Windows, Linux y Macs con chip Intel; requiere implementar o enlazar las operaciones `Warp`, `DeformSample`, `SpyIn` y `Attend` del motor de Beryl (`engine/src/vulkan`).
+- GPU recomendadas: la model card no da recomendaciones por modelo; la medicion de referencia se hizo en un Apple M2 Pro.
+- Cabe en GPU de consumo: si, al tratarse de pesos de 0,3 GB en 16 bits y redes de tamano pequeno/medio; el rendimiento exacto en cada tarjeta no esta documentado.
+- Despliegue: Core ML en macOS; ncnn con Vulkan en el resto; no hay disponibles formatos GGUF, safetensors, vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponible de forma numerica; la interpolacion esta disenada para 60 fotogramas por segundo, lo que indica el objetivo de tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| algoprog/beryl-models | Paquete Core ML (deteccion, restauracion, superresolucion, interpolacion) | no disponible | no aplica | no disponible en benchmarks publicos | AGPL-3.0 (mixta) | Hugging Face y GitHub de Beryl |
-| ladaapp/lada | Restauracion y deteccion de mosaico | no disponible | no aplica | no disponible | AGPL-3.0 | Hugging Face |
-| quickSRNet (quic/aimet-model-zoo) | Superresolucion | no disponible | no aplica | no disponible | BSD 3-Clause | GitHub |
-| RIFE (Practical-RIFE / vs-rife) | Interpolacion de fotogramas | no disponible | no aplica | no disponible | MIT | GitHub |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|---|
+| Beryl models (algoprog) | Conjunto de restauracion, superresolucion e interpolacion | no disponible | no aplica | AGPL-3.0 (paquete); componentes Apache-2.0, BSD-3-Clause y MIT | Core ML y ncnn/Vulkan |
+| Lada (ladaapp/lada) | Deteccion y restauracion de mosaicos | no disponible | no aplica | no disponible | modelo base original; pesos en 16 bits aqui |
+| QuickSRNet | Superresolucion ×2 | no disponible | no aplica | BSD 3-Clause | origen en aimet-model-zoo |
+| RIFE 4.25 lite | Interpolacion de fotogramas | no disponible | no aplica | MIT | origen en Practical-RIFE y vs-rife |
+| Real-ESRGAN (realesr-general-x4v3) | Restauracion de detalle general | no disponible | no aplica | BSD 3-Clause | origen en Real-ESRGAN |
 
-La diferencia principal frente a los modelos originales es la conversion a Core ML y la integracion en un motor con kernels Metal; como contrapartida, el paquete esta restringido a macOS 15 o superior con Apple silicon.
+No se dispone de datos de rendimiento comparado con estas alternativas; la comparativa se limita a origen, licencia y formato de despliegue.
 
 ## Limitaciones y advertencias
-- Una zona restaurada es una reconstruccion plausible: la pixelacion elimina detalle de forma irreversible y el modelo no recupera lo que habia. No debe usarse el resultado para identificar personas ni para leer texto.
-- Beryl deja intactas las regiones que el detector clasifica como mosaico sobre rostro o cabeza (clase 1); conviene mantener ese comportamiento.
-- No hay resultados de benchmarks publicos de estos modelos en el repositorio; el unico dato es el PSNR de 68,6 dB frente al original en clips de prueba neutros.
-- Dependencia de plataforma: los modelos compilados son para Mac con Apple silicon y macOS 15 o superior.
-- Licencia AGPL-3.0 con componentes Apache-2.0, BSD 3-Clause y MIT; el uso distribucion de derivados debe cumplir las condiciones de cada componente.
-- No hay informacion sobre sesgos, idiomas ni contexto, al tratarse de modelos de imagen y video.
+
+- Un area restaurada es una conjetura: la pixelacion elimina detalle de forma irreversible y la red rellena algo plausible, no lo que habia. Nunca debe usarse el resultado para identificar personas ni para leer texto.
+- `finer` tambien inventa lineas: letras apenas legibles pueden convertirse en otras; Beryl aplica solo la mitad del cambio para mitigarlo.
+- El paquete excluye por diseno los mosaicos sobre cara o cabeza (clase 1); el autor pide a terceros mantener la misma exclusion.
+- Licencia AGPL-3.0 en el paquete: impone obligaciones de copyleft para uso en red y distribucion; los componentes individuales tienen licencias mas permisivas (Apache-2.0, BSD 3-Clause, MIT), por lo que conviene revisar la cadena completa antes de integrarlo en producto propietario.
+- Riesgo de artefactos temporales y parpadeo al encadenar la restauracion fotograma a fotograma si el flujo optico falla en cortes de escena o movimiento rapido.
+- Sin benchmarks publicos de calidad: las unicas medidas son de fidelidad de conversion (PSNR frente al original), no de rendimiento de restauracion.
+- Los modelos Vulkan requieren cuatro operaciones no nativas de ncnn; usarlos fuera del motor de Beryl exige reimplementarlas.
+- Los Core ML requieren macOS 15 o superior y Apple silicon; en Macs Intel hay que usar la ruta Vulkan.
+- No hay soporte de audio, texto ni otras modalidades; su uso esta limitado a imagen y vídeo.
 
 ## Enlaces
-- https://huggingface.co/algoprog/beryl-models
-- https://github.com/algoprog/beryl
-- https://github.com/algoprog/beryl/blob/main/docs/building.md#the-models
-- https://huggingface.co/ladaapp/lada
-- https://github.com/quic/aimet-model-zoo
-- https://github.com/hzwer/Practical-RIFE
-- https://github.com/HolyWu/vs-rife
-- Licencias citadas en el repositorio: licenses/Apache-2.0.txt, licenses/QuickSRNet.txt, licenses/RIFE.txt
+
+- Hugging Face: https://huggingface.co/algoprog/beryl-models
+- Repositorio del reproductor Beryl: https://github.com/algoprog/beryl
+- Documentacion de conversion de modelos: https://github.com/algoprog/beryl/blob/main/docs/building.md#the-models
+- Modelo base Lada: https://huggingface.co/ladaapp/lada
+- QuickSRNet (aimet-model-zoo): https://github.com/quic/aimet-model-zoo
+- RIFE (Practical-RIFE): https://github.com/hzwer/Practical-RIFE
+- RIFE para VapourSynth (vs-rife): https://github.com/HolyWu/vs-rife
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
+- ncnn: https://github.com/Tencent/ncnn

@@ -5,7 +5,7 @@
   "author": "inclusionAI",
   "url": "https://huggingface.co/inclusionAI/LingSante-Pulse-RefineICL-2",
   "created_at": "2026-12-22T03:05:57.000Z",
-  "updated_at": "2026-12-28T04:56:02.000Z",
+  "updated_at": "2026-12-29T03:53:20.000Z",
   "license": "mitnc-1.0",
   "license_family": "unknown",
   "pipeline_tag": "tabular-classification",
@@ -25,7 +25,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 28,
+  "likes": 43,
   "downloads_30d": 0,
   "trending_score": 26,
   "parameters": null,

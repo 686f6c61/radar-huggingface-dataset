@@ -1,106 +1,96 @@
 # precisit/Dory2.0-4B-MLX-Mixed-8.76bpw
 
 ## Resumen
+Dory2.0-4B-MLX-Mixed-8.76bpw es una cuantización mixta en formato MLX del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, desarrollada por Precisit con su cadena de herramientas `smt` (algoritmo SegKGB v2.5, `k = 4` loop-aware) y destinada a la librería `mlx-vlm` (>= 0.8.6). El modelo base es un transformer híbrido "looped" de 4B parámetros con 14 capas de entrada, 24 capas recurrentes compartidas ejecutadas entre 1 y 4 veces por token y 14 capas de salida, características que permiten escalar la precisión de razonamiento en inferencia sin añadir parámetros.
 
-Dory2.0-4B-MLX-Mixed-8.76bpw es una cuantización de precisión mixta en formato MLX del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, desarrollada por el usuario precisit mediante su pipeline SegKGB v2.5. El modelo base es una arquitectura híbrida con bucles recurrentes ("looped transformer") de 4B parámetros de NVIDIA que ejecuta 24 capas recurrentes compartidas entre 1 y 4 veces por token, combinando Householder-3 Gated DeltaProduct, NoPE GQA y MLP con activación relu². Esta versión concreta cuantiza los pesos a una media efectiva de 8,76 bits por parámetro (payload de 4,20 GiB), priorizando las capas recurrentes que se visitan 4 veces en cada token para minimizar la deriva acumulada.
+Esta variante de 8,76 bpw efectivos ocupa un payload de 4,20 GiB (55% del tamaño BF16 de 7,67 GiB) y se posiciona como la opción "casi sin pérdida" de la familia MLX de Precisit: frente al BF16 presenta una KLD media de 0,00141 y un 97,97% de acuerdo top-1 en ventanas de 16K tokens con `k = 4`. Está pensada para cadenas de razonamiento largas en Apple Silicon de 16 GB o más, donde el error de cuantización se compone recursivamente a lo largo de los bucles.
 
-La relevancia de esta ficha radica en que demuestra una estrategia de cuantización consciente de los bucles: los módulos sensibles de control y las proyecciones recurrentes se mantienen en precisión alta (o directamente en BF16), mientras que las capas de una sola pasada se comprimen más agresivamente. Según los datos del autor, el resultado es prácticamente indistinguible del BF16 de referencia, con una KLD media de 0,00141 y un 97,97% de acuerdo en top-1 en una ventana de 16K tokens, ocupando el 55% del tamaño en disco del original. Está pensada para ejecutarse en Mac con Apple Silicon de 16 GB o más.
+La relevancia actual radica en su enfoque de cuantización consciente de los bucles: en lugar de aplicar bits uniformes, protege las 205 proyecciones sensibles de control y gating en BF16 y asigna rungs intermedios de 5 y 6 bits al núcleo recurrente visitado cuatro veces por token.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer híbrido (14 capas de entrada, 24 capas recurrentes compartidas ejecutadas k=1..4 veces, 14 capas de salida) |
-| Parámetros totales | 4.116.202.816 (~4B); el conteo no está verificado por el autor de esta ficha |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible explícitamente (el autor evalúa fidelidad con ventana de 16K tokens) |
-| Tipos de cuantización | Precisión mixta: 6 bits con grupo 64, 8 bits con grupo 32, 8 bits con grupo 64 y BF16 (peso efectivo 8,76 bpw) |
-| Idiomas soportados | Inglés (en); evaluación adicional en código, matemáticas y sueco (sv) |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors para MLX (payload de 4.509.682.304 bytes / 4,200 GiB) |
+| Arquitectura | Transformer híbrido looped (14 capas de entrada -> 24 capas recurrentes compartidas ejecutadas k = 1..4 veces -> 14 capas de salida); Householder-3 Gated DeltaProduct, NoPE GQA y MLP `relu²` |
+| Parametros totales | 4.116.202.816 (según el autor, sobre los tensores cuantizables) |
+| Parametros activos | No es MoE; el coste varía con el número de bucles `k` (1 a 4), no con parámetros activos |
+| Longitud de contexto | No disponible (las evaluaciones de fidelidad se realizan a 16K tokens) |
+| Tipos de cuantizacion | Mixta MLX: `6@64` (1 módulo), `8@32` (64), `8@64` (111), BF16 (87); 8,76 bpw efectivos; histograma sobre 263 módulos candidatos |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | OpenMDW 1.1 (`openmdw-1.1`, etiquetada como `other` en Hugging Face) |
+| Formato de pesos | Safetensors (formato nativo MLX), payload exacto de 4.509.682.304 bytes (4,200 GiB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es el NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (revisión fijada `d6a003a0790b0bf3b9b03a3b3f9e452b4b50d5be`), un transformer híbrido con arquitectura "looped": un bloque de 24 capas recurrentes compartidas se ejecuta entre 1 y 4 veces por token (`k = 1..4`), flanqueado por 14 capas de entrada y 14 de salida. Combina atención NoPE con GQA, un mixer Householder-3 Gated DeltaProduct y un MLP con activación `relu²`. La ejecución repetida de las mismas capas permite ajustar el esfuerzo de cómputo en inferencia sin aumentar el número de parámetros.
 
-El modelo base Dory2.0-4B de NVIDIA emplea un diseño "looped" donde un tronco recurrente compartido de 24 capas se ejecuta entre 1 y 4 veces por token, flanqueado por 14 capas de entrada y 14 de salida. Integra bloques Householder-3 Gated DeltaProduct, atención GQA sin RoPE (NoPE) y MLP con activación relu². Este diseño permite escalar la capacidad de razonamiento en tiempo de inferencia incrementando el número de bucles (k) sin añadir parámetros, a costa de mayor latencia.
-
-La cuantización SegKGB v2.5 es específica para este modelo: calibra los 263 módulos cuantizables a k=4 con repetición exacta de prefijos multi-bucle, y mantiene intactos en BF16 205 proyecciones sensibles de control y gating (a_proj, b_proj, loop_conditioning, loop_seam, state_update.proj) y 306 tensores estructurales (conv1d.weight, RMSNorms, sesgos y vectores 1D). La asignación de bits se realiza mediante programación dinámica GCD exacta y búsqueda minimax en tres ejes. No se documenta información sobre el dataset de entrenamiento del modelo base ni sobre RLHF/DPO en la información disponible.
+Sobre esa base, Precisit aplica su cuantización SegKGB v2.5 (`k = 4` loop-aware): calibra los 263 módulos cuantizables (incluidos `embed_tokens`, `lm_head`, `mixer.z_proj` y `loop_conditioning.{down_proj,up_proj}`) con repetición exacta de prefijos multi-bucle, y asigna bits mediante programación dinámica GCD y búsqueda minimax en tres ejes, con ratio competitivo minimax de 1,0050 en el peor eje (`en`: 1,0050, `code`: 1,0008, `math`: 1,0011). Los 205 módulos sensibles de control/gating (`mixer.{a_proj,b_proj}`, `loop_conditioning.{adapter_gate,beta_head,gamma_head,gate_head}`, `loop_conditioner`, `loop_seam`, `state_update.proj`) y 306 tensores estructurales permanecen en BF16. El BPW efectivo por bloque es 8,67 en entrada, 8,89 en el núcleo recurrente (visitado 4x) y 8,71 en salida. No se dispone de información sobre datos de entrenamiento (tokens, composición, RLHF/DPO) ni sobre el procedimiento de entrenamiento del modelo base.
 
 ## Capacidades
-
-- Generación de texto en inglés con razonamiento de cadena larga.
-- Razonamiento elástico: el número de bucles k (1 a 4) escala la profundidad efectiva de cálculo.
-- Generación de código y razonamiento matemático (dominios evaluados por el autor).
-- Soporte multilingüe limitado (sueco evaluado en los tests de fidelidad; idioma declarado: inglés).
-- Etiquetas think y modo de razonamiento extendido (no documentado explícitamente, pero coherente con el perfil "long-reasoning").
-- Integración con mlx-vlm >= 0.8.6 (tag mlx-vlm) y con la librería MLX en Apple Silicon.
-- Comprensión de contexto largo (evaluado a 16K tokens en métricas de fidelidad).
+- Generación de texto y conversación en inglés (pipeline `text-generation`, `conversational`).
+- Razonamiento con esfuerzo elástico: el número de bucles `k = 1..4` permite escalar entre razonamiento rápido y razonamiento largo sin cambiar de modelo.
+- Razonamiento largo encadenado, escenario para el que se diseñó esta cuantización (drift por token compuesto a lo largo de bucles).
+- Rendimiento en código y matemáticas verificado frente al BF16 en by-domain (98,68% top-1 en `code`, 96,80% en `sv`, 98,34% en `en`, 98,07% en `recent2026`).
+- Etiquetas `mlx-vlm`, lo que sugiere compatibilidad con la infraestructura multimodal de `mlx-vlm`, aunque no se detallan capacidades de visión específicas.
+- No se menciona soporte de tool calling, function calling, agentes o capacidades de audio en la información disponible.
 
 ## Casos de uso
-
-- Razonamiento de cadena larga en local: el modelo ejecuta hasta 4 bucles recurrentes por token, lo que permite resolver problemas de múltiples pasos sin aumentar el número de parámetros; adecuado para agentes y resolución de problemas complejos en Mac de 16 GB.
-- Generación de código asistida en entornos Apple: la integración nativa con mlx-vlm y MLX permite usarlo en editores locales y servidores de desarrollo en Apple Silicon sin depender de la nube.
-- Análisis de documentos largos (hasta 16K tokens): la fidelidad medida a 16K y su baja KLD lo hacen viable para resumir, extraer y razonar sobre textos extensos.
-- Prototipado de investigación en bajo consumo: para experimentar con arquitecturas looped y cuantización adaptativa, esta versión 8,76 bpw preserva casi el 98% del comportamiento BF16.
-- Chat multi-turno conversacional en inglés: pipeline text-generation y conversacional; útil para asistentes en local con baja huella de memoria (5,52 GiB de pico a k=4).
-- Evaluación comparativa de técnicas de cuantización: sirve como referencia de alta fidelidad frente a versiones de 4,70 bpw, 5,65 bpw y 6,80 bpw de la misma colección.
-- Despliegue en flujos de razonamiento matemático y código donde la deriva por token en cadenas largas era un riesgo con cuantizaciones uniformes de 4 bits.
+- Razonamiento en cadena de larga duración en Apple Silicon: con `k = 4`, el modelo ejecuta 4 veces el núcleo recurrente por token; la cuantización loop-aware evita el drift acumulado y lo hace adecuado para problemas matemáticos o lógicos extensos en Macs de 16 GB o más.
+- Asistente local de código en macOS: el 98,68% de acuerdo top-1 respecto a BF16 en el dominio de código permite autocompletado y refactorización en local con `mlx-vlm`, sin GPU dedicada.
+- Prototipado de modelos en investigación: la familia de cuantizaciones de 4,70 a 8,76 bpw ofrece un punto de partida controlado para experimentar con relación calidad/tamaño en hardware de consumidor.
+- Evaluación de despliegue en producción en equipos Apple: el modelo ocupa 4,20 GiB de payload y pico de 5,52 GiB de RAM a `k = 4`, por lo que cabe holgadamente en un MacBook con 16 GB de memoria unificada.
+- Procesamiento de documentos con contexto de hasta 16K tokens: la fidelidad medida a 16.352 tokens permite resúmenes y análisis de documentos largos sin degradación notable respecto al BF16.
+- Inferencia con presupuesto variable de latencia: el despliegue puede servir peticiones rápidas con `k = 1` (1.004 tok/s de prefill en el ejemplo uniforme 4-bit de la comparativa) y peticiones complejas con `k = 4` (25,5 tok/s de decode en esta variante) sobre el mismo modelo.
+- Comparativa de cuantizaciones para ingeniería: el repo documenta métricas de KLD, P99 y top-1 por tier, útil para elegir la variante adecuada a un límite de memoria dado.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente a BF16 en ventana de 16K tokens, 4 dominios, k=4, Apple M5 Pro 64 GB:
+Datos de fidelidad frente a BF16 en 16K tokens y `k = 4` (4 dominios, 16.352 tokens), medidos en Apple M5 Pro 64 GB:
 
-| Modelo | Payload | BPW efectivo | KLD medio ↓ | P99 KLD ↓ | Top-1 ↑ | Prefill / Decode (k=4) | RAM pico (k=4) |
-|---|---|---|---|---|---|---|---|
-| Dory2.0-4B-BF16 (referencia) | 7,67 GiB | 16,00 | 0,00000 | 0,0000 | 100,00% | 961 / 15,7 tok/s | 8,76 GiB |
-| Cuantización uniforme 4-bit | 2,71 GiB | 5,65 | 0,08349 | 0,6866 | 85,55% | 1004 / 36,3 tok/s | 4,08 GiB |
-| NVFP4 (searched-3p5gb) | 3,26 GiB | 6,80 | 0,03534 | 0,3741 | 91,26% | no nativo en mlx-vlm | no disponible |
-| Mixed-4.70bpw | 2,25 GiB | 4,70 | 0,11036 | 0,9710 | 84,02% | 978 / 40,6 tok/s | 3,67 GiB |
-| Mixed-5.65bpw | 2,71 GiB | 5,65 | 0,03730 | 0,4011 | 90,87% | 975 / 35,2 tok/s | 4,09 GiB |
-| Mixed-6.80bpw | 3,26 GiB | 6,80 | 0,00758 | 0,0764 | 95,65% | 1000 / 30,8 tok/s | 4,64 GiB |
-| **Mixed-8.76bpw (este)** | **4,20 GiB** | **8,76** | **0,00141** | **0,0107** | **97,97%** | **1037 / 25,5 tok/s** | **5,52 GiB** |
+| Modelo | Payload | BPW ef. | KLD media (16K) | P99 KLD | Top-1 | Prefill/Decode 1K (k=4) | RAM pico |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BF16 (referencia) | 7,67 GiB | 16,00 | 0,00000 | 0,0000 | 100,00% | 961 / 15,7 tok/s | 8,76 GiB |
+| Uniform 4-bit (nativ-community) | 2,71 GiB | 5,65 | 0,08349 | 0,6866 | 85,55% | 1004 / 36,3 tok/s | 4,08 GiB |
+| NVFP4 (NVIDIA) | 3,26 GiB | 6,80 | 0,03534 | 0,3741 | 91,26% | no nativo en mlx-vlm | no disponible |
+| Mixed 4,70 bpw | 2,25 GiB | 4,70 | 0,11036 | 0,9710 | 84,02% | 978 / 40,6 tok/s | 3,67 GiB |
+| Mixed 5,65 bpw | 2,71 GiB | 5,65 | 0,03730 | 0,4011 | 90,87% | 975 / 35,2 tok/s | 4,09 GiB |
+| Mixed 6,80 bpw | 3,26 GiB | 6,80 | 0,00758 | 0,0764 | 95,65% | 1000 / 30,8 tok/s | 4,64 GiB |
+| **Mixed 8,76 bpw (este repo)** | **4,20 GiB** | **8,76** | **0,00141** | **0,0107** | **97,97%** | **1037 / 25,5 tok/s** | **5,52 GiB** |
 
-Desglose por dominio de la versión 8,76 bpw: inglés KLD 0,00122 (top-1 98,34%), código 0,00089 (98,68%), recent2026 0,00132 (98,07%), sueco 0,00221 (96,80%). P50 KLD 0,00072, P99.9 0,0368, PPL 10,5307. Identidad de tokenizer: 20/20 (100%) en round-trip. Ratio competitivo minimax exact-DP: 1,0050 (en 1,0050, code 1,0008, math 1,0011).
+Fidelidad desglosada por dominio en este tier: `en` KLD 0,00122 (98,34% top-1), `code` 0,00089 (98,68%), `recent2026` 0,00132 (98,07%), `sv` 0,00221 (96,80%). Percentiles adicionales: P50 0,00072, P99,9 0,0368, PPL 10,5307. La model card incluye una tabla de throughput elástico (`k = 1..4`) cuyo contenido está truncado en la información disponible (solo se ve el valor `243` de prefill para `k = 1`). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia nativa MLX: payload de 4,20 GiB, con RAM pico medida de 5,52 GiB a k=4 (Apple M5 Pro, 64 GB).
-- GPU recomendadas: Apple Silicon (M-series); entra en Mac de 16 GB o más según el autor.
-- No está optimizado para GPU NVIDIA/AMD (es un formato MLX, librería mlx-vlm).
-- Opciones de despliegue: MLX >= 0.33.0 con mlx-vlm >= 0.8.6; no es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual.
-- Latencia y throughput en Apple M5 Pro 64 GB (prompt de 1078 tokens, 128 tokens generados, temperatura 0,0, mediana de 3): prefill 1037 tokens/s y decode 25,5 tok/s con k=4. La comparativa muestra que el throughput decrece al aumentar los bpw (25,5 tok/s a 8,76 bpw frente a 40,6 tok/s a 4,70 bpw).
-- Compatibilidad con k=1..4: la velocidad y la memoria pico escalan con el número de bucles; la tabla de elasticidad no está completa en la información disponible más allá del encabezado.
+- Memoria: payload de 4,20 GiB y pico de RAM de 5,52 GiB con `k = 4`; cabe en Macs con 16 GB de memoria unificada o más (verificado en Apple M5 Pro 64 GB). El BF16 requiere 8,76 GiB de pico.
+- Hardware objetivo: Apple Silicon con soporte MLX; no aplica a GPU NVIDIA/AMD.
+- Despliegue: librería `mlx` (0.33.0 en las mediciones) y `mlx-vlm` >= 0.8.6. No está soportado de forma nativa en vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido (M5 Pro 64 GB, 1K prompt, `k = 4`): 1037 tok/s de prefill y 25,5 tok/s de decode, frente a 961 / 15,7 tok/s del BF16.
+- Nota: el recuento de parámetros no está verificado; no se infieren tamaños de VRAM a partir de él.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Fidelidad (top-1 @16K k=4) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mixed-8.76bpw (este) | ~4B | 16K evaluado | 97,97% | openmdw-1.1 | Hugging Face MLX |
-| Mixed-6.80bpw | ~4B | 16K evaluado | 95,65% | openmdw-1.1 | Hugging Face MLX |
-| Mixed-5.65bpw | ~4B | 16K evaluado | 90,87% | openmdw-1.1 | Hugging Face MLX |
-| BF16 de referencia | ~4B | no disponible | 100% (referencia) | openmdw-1.1 | Hugging Face BF16 |
-| Cuantización uniforme 4-bit | ~4B | no disponible | 85,55% | no disponible | Hugging Face |
+| Modelo | Tamaño/payload | Contexto | Fidelidad vs BF16 (KLD 16K) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Este repo (Mixed 8,76 bpw) | 4,20 GiB | 16K en evaluación | 0,00141 | OpenMDW 1.1 | Hugging Face, MLX |
+| Mixed 6,80 bpw (Precisit) | 3,26 GiB | 16K en evaluación | 0,00758 | OpenMDW 1.1 | Hugging Face, MLX |
+| Uniform 4-bit (nativ-community) | 2,71 GiB | 16K en evaluación | 0,08349 | No disponible | Hugging Face, MLX |
+| NVIDIA NVFP4 | 3,26 GiB | 16K en evaluación | 0,03534 | OpenMDW 1.1 | Hugging Face, NVIDIA (no nativo en mlx-vlm) |
 
-No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
+Queda fuera de la información disponible la comparación con modelos de otros fabricantes del mismo tamaño o tarea.
 
 ## Limitaciones y advertencias
-
-- Despliegue limitado a Apple Silicon y a la librería MLX; no hay soporte nativo en frameworks como vLLM, llama.cpp u Ollama.
-- El throughput decrece apreciablemente al subir de cuantización (25,5 tok/s frente a 40,6 tok/s en la versión 4,70 bpw) y al aumentar k, que puede llegar a multiplicar por 4 el coste de las capas recurrentes.
-- El idioma declarado es únicamente inglés; los resultados en sueco (96,80% top-1) son inferiores al inglés, y no hay datos sobre español.
-- El conteo de parámetros (4.116.202.816) no está verificado por el autor de la ficha; no debe usarse para inferir VRAM sin medición real.
-- Licencia openmdw-1.1 (otra licencia con condiciones); conviene revisar los términos de openmdw.ai antes de uso comercial.
-- La cuantización introduce deriva acumulativa en cadenas de razonamiento largas; los datos del autor indican KLD de 0,00141, pero con un P99.9 de 0,0368 y PPL de 10,5307 conviene validar en el caso de uso concreto.
-- Riesgo de alucinación no documentado explícitamente; se aplican las advertencias estándar de un modelo de 4B.
-- El repo está orientado a mlx-vlm >= 0.8.6; versiones inferiores pueden no ser compatibles.
+- Solo inglés: no hay soporte declarado para castellano ni otros idiomas.
+- Riesgo de alucinación inherente a un modelo de 4B parámetros; esta cuantización no añade mitigación específica.
+- En comparación con tiers más agresivos (6,80 bpw), el trade-off es memoria (4,64 vs 5,52 GiB de pico a `k = 4`) y velocidad de decode (30,8 vs 25,5 tok/s) frente a fidelidad (95,65% vs 97,97% top-1).
+- Licencia OpenMDW 1.1: consultar los términos completos antes de uso comercial; la etiqueta en Hugging Face es `other`.
+- Compatibilidad restringida a Apple Silicon con MLX; no existe versión nativa para servidores NVIDIA ni para los frameworks de inferencia dominantes.
+- La ventana de contexto no se declara en la información disponible; las pruebas de fidelidad solo cubren 16.352 tokens.
+- El recuento de parámetros indicado por el autor no está verificado.
+- La evaluación de fidelidad se realizó únicamente con `k = 4` y un único conjunto de 16.352 tokens; no consta evaluación a otros `k` ni con otras distribuciones de datos.
+- No hay información sobre tool calling, agentes ni función multimodal efectiva, a pesar de las etiquetas `mlx-vlm`.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-8.76bpw
+- Modelo en Hugging Face: https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-8.76bpw
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
 - Colección Dory2.0-4B MLX (SegKGB): https://huggingface.co/collections/precisit/dory20-4b-mlx-segkgb-6b2f543170350b9df507ec9f
-- Versión Mixed-4.70bpw: https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-4.70bpw
-- Versión Mixed-5.65bpw: https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-5.65bpw
-- Versión Mixed-6.80bpw: https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-6.80bpw
-- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Tiers de cuantización: https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-4.70bpw , https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-5.65bpw , https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-6.80bpw
+- Librería de inferencia mlx-vlm: https://github.com/Blaizzy/mlx-vlm
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Herramienta smt (precisit/smt-poc): no disponible como enlace directo en la información proporcionada

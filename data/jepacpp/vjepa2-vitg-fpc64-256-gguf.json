@@ -5,7 +5,7 @@
   "author": "jepacpp",
   "url": "https://huggingface.co/jepacpp/vjepa2-vitg-fpc64-256-GGUF",
   "created_at": "2026-09-01T17:20:00.000Z",
-  "updated_at": "2026-12-28T09:50:00.000Z",
+  "updated_at": "2026-12-28T10:53:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 678,
+  "downloads_30d": 670,
   "trending_score": 0,
   "parameters": 1034555264,
   "parameters_human": "1.03B",

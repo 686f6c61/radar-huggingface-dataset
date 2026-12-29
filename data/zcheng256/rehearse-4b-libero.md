@@ -2,121 +2,111 @@
 
 ## Resumen
 
-Rehearse-4B-LIBERO es un modelo vision-lenguaje de 5.174.964.736 parámetros (etiquetado como 4B por su base) desarrollado por el usuario zcheng256, derivado de Qwen/Qwen3.5-4B mediante ajuste supervisado. Su propósito es actuar como agente de control robótico ("robot-use-agent"): recibe el texto de la tarea, el historial de conversación multi-turno, el estado medido del robot y dos vistas de cámara (fija y de muñeca, 512×512 RGB) y devuelve un único comando JSON con siete campos de acción.
+Rehearse-4B-LIBERO es un modelo vision-lenguaje de tipo image-text-to-text desarrollado por el usuario zcheng256, consistente en una política (policy) para manipulación robótica en bucle cerrado derivada de Qwen/Qwen3.5-4B. El modelo recibe dos vistas de cámara (cámara fija y cámara de muñeca), el estado del robot y el historial de interacción, y emite un comando de efector final en formato JSON con siete componentes. Su propósito es actuar como agente robótico ("robot-use-agent") sobre el benchmark LIBERO.
 
-El modelo se entrenó en tres etapas supervisadas —mid-training de lenguaje, mid-training visual y SFT multi-turno— sobre 8 GPU A100 80 GB, con un coste total de 10,694 horas-GPU A100 y sin refuerzo por aprendizaje. En el benchmark LIBERO alcanza un 87,15% (1.743/2.000 episodios) y un 74,2% en LIBERO-Long con decodificación voraz y modo thinking desactivado.
+La relevancia del modelo radica en su coste de entrenamiento: según la model card, 10,69 horas-GPU en A100 de post-entrenamiento supervisado (2.656 actualizaciones sobre 169.984 respuestas supervisadas) bastaron para completar el 87,15 % de 2.000 episodios de LIBERO, con una ganancia de +1,75 puntos porcentuales sobre un control que pasa directamente de mid-training de lenguaje a SFT robótico. La inferencia medida en una sola A100 es de 0,692 s por decisión de media sobre 320 decisiones.
 
-Es relevante ahora porque demuestra que un modelo de ~5.000 millones de parámetros puede actuar como política de control robótico competitiva con un presupuesto de entrenamiento muy reducido, y porque libera datos de entrenamiento, trazas de evaluación de 2.000 episodios y resultados emparejados, lo que permite reproducir y auditar la contribución de cada etapa. La licencia es Apache 2.0.
+El modelo está publicado con licencia Apache 2.0, pesos en safetensors, 5.174.964.736 parámetros totales (metadatos del Hub), tamaño de repositorio de 10,4 GB y soporte declarado únicamente para inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformers, vision-language (hereda arquitectura Qwen3.5; detalles internos no disponibles) |
-| Parametros totales | 5.174.964.736 (metadatos del Hub; el nombre del modelo indica 4B) |
+| Arquitectura | Vision-lenguaje basada en Qwen/Qwen3.5-4B (transformers, pipeline image-text-to-text) |
+| Parametros totales | 5.174.964.736 (metadatos del Hub) |
 | Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors con precisión nativa) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repo de 10,4 GB, librería transformers) |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Dataset de entrenamiento | zcheng256/Rehearse-4B-Data (6.868 documentos, 110.514 imágenes distintas) |
-| Entrada visual | Dos vistas 512×512 RGB: `[agentview]` (cámara fija) y `[wrist]` (cámara de muñeca) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; la model card usa BF16 en el ejemplo de carga) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tamaño de repo: 10,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un modelo multimodal imagen-texto, y se ajusta para la tarea de control robótico en simulación LIBERO. El entrenamiento consta de tres fases estrictamente supervisadas, sin RL, ejecutadas sobre 8 NVIDIA A100 80 GB:
+El modelo parte de Qwen/Qwen3.5-4B y se adapta como política de manipulación robótica en bucle cerrado. El formato de conversación está definido por tres roles: un mensaje de sistema que fija la interfaz del robot, las convenciones de cámara y la tarea; un mensaje de usuario con el estado actual, el recordatorio de acción y dos imágenes RGB de 512 × 512 etiquetadas `[agentview]` (cámara fija) y `[wrist]` (cámara de muñeca); y un mensaje de asistente que devuelve un único comando JSON cercado con siete cambios, donde la traslación del brazo y la apertura del gripper usan convenciones de representación específicas (el texto de la model card queda truncado en ese punto).
 
-- **Mid-training de lenguaje**: 32 actualizaciones, 2.048 respuestas supervisadas, 0,545 horas-GPU A100. El modelo aprende a expresar comandos en el formato de acción del robot, convertir posiciones objetivo en desplazamientos relativos y recuperar puntos de paso anteriores (por ejemplo, un objetivo a 48 cm cuando el brazo está a 45 cm exige un comando de +3 cm).
-- **Mid-training visual**: 64 actualizaciones, 4.096 respuestas supervisadas, 0,486 horas-GPU A100. Usa trayectorias simuladas recopiladas con PEAR (mit-han-lab/Qwen3.8-27B-PEAR) para aprender a inferir el movimiento entre observaciones, predecir el efecto de un comando y escoger la siguiente acción ante un resultado inesperado.
-- **SFT multi-turno de robot**: 2.560 actualizaciones, 163.840 respuestas supervisadas, 9,663 horas-GPU A100. Emplea trayectorias verificadas por repetición de TurboRUA (336labs/TurboRUA-Data) y SPAR (manyuan97/SPAR-CoSFT-Sim), incrementando la proporción de tareas largas en cada pasada. El entrenamiento terminó en la actualización 2.560, tras dos pasadas y media.
+El entrenamiento es totalmente supervisado y se divide en tres etapas según la model card: mid-training de lenguaje (32 actualizaciones, 0,545 horas-GPU A100) para convertir instrucciones y objetivos recordados en comandos relativos; mid-training visual (64 actualizaciones, 0,486 horas-GPU A100) para inferir movimiento, predecir resultados y responder a acciones fallidas; y SFT multi-turno (2.560 actualizaciones, 9,663 horas-GPU A100) para completar tareas largas y recuperarse de errores en 2,5 pasadas. El total son 2.656 actualizaciones y 169.984 respuestas supervisadas, con un coste acumulado de 10,694 horas-GPU A100. En ocho A100 de 80 GB las actualizaciones registradas tardaron 1 h 20 min 12 s, excluyendo preentrenamiento base, preparación de datos, inferencia del profesor, extracción de características y ejecuciones de desarrollo.
 
-El total son 2.656 actualizaciones, 169.984 respuestas supervisadas y 10,694 horas-GPU A100. El dataset incluye máscaras de supervisión y el orden original de los lotes. El bucle de control es de un paso: el modelo emite un comando JSON de siete campos (incrementos de posición y variación de apertura de la pinza en centímetros, incrementos de orientación en radianes; ancho negativo cierra la pinza, positivo la abre, cero mantiene la apertura), el controlador lo ejecuta y la siguiente observación se añade a la conversación.
+El dataset zcheng256/RunUp-4B-Data incluye los diálogos originales, las imágenes, las máscaras de supervisión y el orden de los lotes. La model card menciona además un conjunto de resultados de evaluación LIBERO y una página de leaderboard (RUA Leaderboard) con el identificador rehearse-4b.
 
 ## Capacidades
 
-- Control robótico paso a paso en tareas simuladas LIBERO, con realimentación tras cada acción.
-- Comprensión de instrucciones en lenguaje natural para manipulación de objetos ("pon el cuenco negro en el cajón inferior del armario y ciérralo").
-- Razonamiento multi-turno sobre el historial de observaciones y acciones, con corrección de trayectorias.
-- Aritmética de control: conversión de posiciones absolutas a desplazamientos relativos y recuperación de puntos de paso previos.
-- Predicción del efecto de un comando y reevaluación tras resultados inesperados.
-- Comprensión de dos vistas de cámara simultáneas (fija y de muñeca) etiquetadas en el prompt.
-- Salida estructurada: un único comando JSON cercado en bloque de código con siete campos.
-- Soporte de modo thinking: las evaluaciones se realizan con thinking desactivado y decodificación voraz; el modelo puede operar con etiquetas think.
-- Solo idioma inglés.
+- Generación de comandos de acción robótica: emite un único comando JSON cercado con siete cambios a partir del estado del robot y dos imágenes.
+- Percepción visual multi-cámara: procesa simultáneamente una vista de cámara fija y una vista de muñeca, ambas de 512 × 512 RGB.
+- Razonamiento en bucle cerrado: la model card menciona capacidad de "responder a acciones fallidas" y de recuperarse de errores en tareas multi-turno.
+- Planificación multi-paso: el SFT multi-turno se orientó a completar tareas largas y recuperarse de errores a lo largo de múltiples pasos.
+- Seguimiento de historial de interacción: el prompt incluye el historial de interacción además del estado y el recordatorio de acción.
+- Control de modo de razonamiento: la model card indica "Thinking disabled" en la demo, por lo que el modelo puede operar con el modo de pensamiento desactivado (no se detalla la etiqueta ni el comportamiento exacto).
+- Idiomas: inglés únicamente según los metadatos.
+- Tool calling / function calling: no disponible como capacidad declarada; la salida es un comando JSON estructurado, no una llamada a herramienta de propósito general.
 
 ## Casos de uso
 
-- **Evaluación reproducible de políticas robóticas en LIBERO**: ejecutar el modelo sobre los 40 conjuntos de tareas y 50 estados iniciales por tarea, comparando con los resultados emparejados publicados en el dataset de evaluación para validar mejoras de entrenamiento.
-- **Control de manipulación en entornos simulados con brazo de 7 grados de libertad**: el modelo devuelve incrementos de posición y orientación junto con apertura de pinza, lo que permite conectarlo directamente a un controlador de robot en simulación sin postproceso complejo.
-- **Aprendizaje por imitación de tareas largas**: usar las trazas de demostración y el dataset de SFT para reproducir el ajuste de un modelo base en tareas de manipulación de varios pasos, como la tarea de 19 acciones del vídeo de demostración.
-- **Investigación sobre mid-training visual**: el diseño emparejado (política de control sin mid-training visual frente a Rehearse-4B con 64 actualizaciones adicionales) permite medir el impacto de añadir preentrenamiento visual sobre la tasa de éxito en tareas Long (+4,4 puntos porcentuales).
-- **Generación de datos sintéticos de control**: integrar el modelo en un bucle cerrado de simulación para producir episodios nuevos con el formato de acción JSON y alimentar el dataset de entrenamiento.
-- **Evaluación comparativa en leaderboards de agentes robóticos**: participar en el RUA Leaderboard con la configuración de decodificación voraz a temperatura 0 y thinking desactivado.
-- **Investigación sobre corrección de trayectorias**: aprovechar el entrenamiento multi-turno con el historial de observaciones y acciones para estudiar cómo el modelo reacciona ante fallos de agarre o desviaciones imprevistas.
+- Manipulación robótica en bucle cerrado sobre LIBERO: el modelo actúa como política que recibe estado y dos vistas de cámara y devuelve el siguiente comando de efector final; es su caso de uso principal y está evaluado sobre 40 tareas con 50 inicios cada una.
+- Tareas de manipulación de objetivos largos: la model card muestra que las tareas "Long" son donde se concentra la ganancia (+4,4 puntos porcentuales frente al control), con 22 de los 35 éxitos adicionales, lo que lo hace adecuado para secuencias extensas como abrir un cajón, colocar un bol y cerrarlo (demo de 19 acciones).
+- Investigación en post-entrenamiento eficiente: sirve como referencia reproducible de un pipeline de tres etapas (mid-training de lenguaje, mid-training visual y SFT multi-turno) con 10,694 horas-GPU A100 documentadas y dataset público con máscaras de supervisión y orden de lotes.
+- Evaluación comparativa de agentes robóticos: el modelo está asociado a una entrada en el RUA Leaderboard y a trazas de evaluación públicas, por lo que puede usarse como línea base en comparativas de políticas robóticas.
+- Desarrollo de demos de manipulación en una sola GPU: el repositorio RUA-RunUp incluye un benchmark de latencia y una demo en GPU única; el modelo responde en 0,692 s por decisión de media (mediana 0,672 s, percentil 95 de 0,792 s) en una A100.
+- Recuperación de errores en ejecución: al haberse entrenado explícitamente para predecir resultados y responder a acciones fallidas en el historial, encaja en escenarios donde el robot debe corregir una acción anterior fallida antes de continuar la tarea.
+- Integración mediante Transformers: puede cargarse con `AutoModelForImageTextToText` y `AutoProcessor` en BF16 sobre GPU, lo que permite incrustarlo en pipelines de investigación en Python existentes.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 40 tareas de LIBERO con 50 estados iniciales por tarea, decodificación voraz (temperatura 0) y thinking desactivado. La política de control ("Language + SFT") comparte checkpoint de lenguaje con Rehearse-4B, pero no recibió las 64 actualizaciones de mid-training visual.
+Resultados de LIBERO reportados en la model card (40 tareas, 50 inicios por tarea, un intento por inicio):
 
-| Suite LIBERO | Language + SFT | Rehearse-4B | Diferencia |
-|:---|---:|---:|---:|
-| Spatial | 439/500 (87,8%) | 444/500 (88,8%) | +1,0 pp |
-| Object | 489/500 (97,8%) | 494/500 (98,8%) | +1,0 pp |
-| Goal | 431/500 (86,2%) | 434/500 (86,8%) | +0,6 pp |
-| Long | 349/500 (69,8%) | 371/500 (74,2%) | +4,4 pp |
-| **Total** | **1.708/2.000 (85,40%)** | **1.743/2.000 (87,15%)** | **+1,75 pp** |
+| Tasa de exito (%) | Spatial | Object | Goal | Long | LIBERO |
+|---|---:|---:|---:|---:|---:|
+| Language + SFT | 87.8 | 97.8 | 86.2 | 69.8 | 85.40 |
+| RunUp-4B | 88.8 | 98.8 | 86.8 | 74.2 | 87.15 |
+| Ganancia (puntos porcentuales) | +1.0 | +1.0 | +0.6 | +4.4 | +1.75 |
 
-El mid-training visual añadió 35 episodios completados de 2.000, con la mayor ganancia en Long (22 éxitos más sobre 500 inicios). No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje en la información disponible.
+Completados: 1.743 de 2.000 episodios (frente a 1.708 del control Language + SFT). El control pasa del mid-training de lenguaje directamente al SFT robótico; la variante evaluada recibe 64 actualizaciones visuales adicionales antes de los mismos lotes de SFT y el mismo calendario de tasa de aprendizaje.
+
+Latencia de inferencia declarada: 0,692 s por decisión de media sobre 320 decisiones de 80 inicios en una A100, con mediana de 0,672 s y percentil 95 de 0,792 s, sin optimizaciones específicas de la política. En la demo del cajón se combinan 13,45 s de tiempo de decisión medido con 10,60 s de movimiento a 20 Hz, excluyendo simulación y renderizado.
+
+No se han publicado en la información disponible resultados de benchmarks generales de texto como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: los pesos ocupan 5.174.964.736 parámetros; el repo safetensors pesa 10,4 GB, lo que sugiere pesos en precisión de 16 bits. No se publican estimaciones de VRAM por cuantización.
-- **GPU de entrenamiento**: 8 NVIDIA A100 80 GB, con un coste total de 10,694 horas-GPU A100 para las tres fases.
-- **Demo en producción**: una sesión se ejecutó en una única A100 con thinking desactivado.
-- **GPU recomendadas**: A100 (entrenamiento y demo); no se especifican recomendaciones para H100, RTX 4090 ni otras tarjetas.
-- **Consumer GPU**: no disponible. No hay datos publicados sobre cuantizaciones GGUF/INT4 ni confirmación de que quepa en tarjetas de consumo.
-- **Opciones de despliegue**: librería `transformers` con pipeline `image-text-to-text`; el modelo tiene la etiqueta `endpoints_compatible`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: en la demo de una sola sesión en A100, 19 acciones con un total de 13,45 segundos de tiempo de decisión medido y 10,60 segundos de movimiento del robot a 20 Hz (excluyendo cálculo físico y renderizado). No se publican latencias medias por token ni throughput agregado.
-- **Perfil de consumo**: el entrenamiento completo requiere aproximadamente 10,7 horas-GPU A100, un presupuesto muy bajo para ajustar un modelo multimodal de este tamaño.
+- VRAM estimada: no disponible de forma explícita en la información proporcionada. Los pesos suman 5.174.964.736 parámetros y el repositorio ocupa 10,4 GB en safetensors, lo que corresponde a pesos de tamaño cercano a 8 GB en BF16; el ejemplo oficial usa `dtype=torch.bfloat16` y `device_map="cuda:0"`, sin indicar la VRAM mínima.
+- GPU recomendadas: A100, usada tanto para el entrenamiento (ocho A100 de 80 GB, 1 h 20 min 12 s de actualizaciones) como para la evaluación y la medición de latencia en una sola A100.
+- Consumer GPU: no se documenta prueba en GPU de consumo en la información disponible.
+- Opciones de despliegue: Transformers 5.10.4 con PyTorch, Accelerate, Pillow y Hugging Face Hub (ejemplo de carga verificado por el autor). La model card menciona el tag endpoints_compatible. No se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI, ni versiones cuantizadas GGUF.
+- Latencia y throughput: 0,692 s por decisión de media (mediana 0,672 s, p95 0,792 s) en una A100 sobre 320 decisiones; no se publica throughput en tokens/s. El movimiento del robot en la demo se reproduce a 20 Hz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | LIBERO (total) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rehearse-4B-LIBERO | 5.174.964.736 | No disponible | 87,15% (1.743/2.000) | Apache 2.0 | Hugging Face (transformers, safetensors) |
-| Política de control (Language + SFT, del mismo autor) | No disponible (derivada de Qwen3.5-4B) | No disponible | 85,40% (1.708/2.000) | No disponible | No publicada como modelo separado |
-| Qwen3.5-4B (base) | 4B (aprox.) | No disponible | No disponible | No disponible | Hugging Face |
-| mit-han-lab/Qwen3.8-27B-PEAR | 27B (según nombre) | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Rehearse-4B-LIBERO | 5.174.964.736 | no disponible | 87,15 % (variante RunUp-4B, 2.000 episodios) | apache-2.0 | Hugging Face (85 descargas, 1 like) |
+| Control Language + SFT | Derivado de Qwen/Qwen3.5-4B | no disponible | 85,40 % | no disponible | no disponible como checkpoint independiente en la información proporcionada |
 
-La única comparativa cuantitativa publicada es la del control emparejado sin mid-training visual (+1,75 pp a favor de Rehearse-4B). No se aportan datos para comparar con otras políticas robóticas ni con los modelos citados como fuentes de datos (TurboRUA, SPAR).
+No se dispone en la información proporcionada de datos de otras políticas robóticas comparables (por ejemplo, enfoques basados en VLA) para una comparación cuantitativa; por tanto, la única referencia documentada es el control interno Language + SFT y la variante RunUp-4B enlazada desde la model card. La comparativa con Qwen/Qwen3.5-4B como modelo base no se puede cuantificar en tareas de texto porque no se publican benchmarks generales.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado exclusivamente en simulación LIBERO; no hay evidencia de transferencia a robots físicos ni a entornos distintos de LIBERO.
-- Solo soporta inglés; no hay datos de rendimiento en otros idiomas.
-- Está especializado en un único intervalo de control (bucle de un paso con dos vistas de cámara 512×512 y estado medido del robot); fuera de ese formato de observación y de acción no hay garantías.
-- La evaluación se realiza con decodificación voraz a temperatura 0 y thinking desactivado; no se reportan resultados con decodificación estocástica ni con el modo thinking activo.
-- Riesgo de alucinación en el comando JSON: el modelo puede emitir incrementos físicamente inválidos o incoherentes con el estado descrito; se recomienda validar rangos y límites del controlador antes de ejecutar.
-- Riesgo de deriva en tareas largas: la tasa de éxito en LIBERO-Long es del 74,2%, claramente inferior a Spatial (88,8%) y Object (98,8%).
-- El tamaño real del repo (10,4 GB) y los 5.174.964.736 parámetros no coinciden con la etiqueta "4B" del nombre; conviene verificar la configuración de carga antes de dimensionar el hardware.
-- No hay cuantizaciones publicadas (GGUF, AWQ, GPTQ) ni documentación de despliegue en motores de inferencia alternativos a transformers.
-- El modelo tiene 0 descargas y 0 likes en el Hub y fue publicado el 26 de diciembre de 2026; no existe aún validación independiente de los resultados.
-- La licencia Apache 2.0 permite uso comercial, pero la cadena de licencias del modelo base y de los datasets derivados (TurboRUA, SPAR) no se detalla en la información disponible.
+- Alcance restringido: es una política robótica especializada en manipulación y el benchmark LIBERO, no un asistente generalista; el formato de conversación espera sistema con interfaz de robot, estado, recordatorio de acción y dos imágenes de 512 × 512.
+- Idioma: solo inglés según los metadatos, por lo que las instrucciones en castellano no están soportadas oficialmente.
+- Datos incompletos: la model card se corta en la descripción de las convenciones de traslación del brazo y apertura del gripper, y no detalla longitud de contexto, cuantización ni requisitos mínimos de VRAM.
+- Métricas de evaluación limitadas: las cifras publicadas corresponden a una evaluación LIBERO de 2.000 episodios descrita como cercana al benchmark RunUp-4B; no hay MMLU, HumanEval ni GSM8K, así que no hay evidencia publicada de capacidades generales de texto, código o matemáticas.
+- Riesgo de alucinación y ecológico: al derivar de un modelo de lenguaje, puede generar comandos JSON mal formados o planes inconsistentes si la observación visual está mal alineada; no se documentan tasas de fallo de parsing ni de acciones inválidas.
+- Sesgos: no se documenta ningún análisis de sesgos, de cobertura de escenas reales fuera de simulación ni de robustez a cambios de cámara o de iluminación.
+- Licencia: Apache 2.0 permite uso comercial, pero la disponibilidad de terceros requiere cumplir las condiciones de atribución; no se añaden restricciones de uso adicionales en la model card.
+- Estado del repositorio: la información de la ficha hace referencia a la variante Rehearse-4B-LIBERO, mientras que los enlaces de la model card apuntan a RunUp-4B y al dataset RunUp-4B-Data; conviene verificar que los pesos y las métricas corresponden exactamente a la misma versión.
+- Entrenamiento no reproducible por completo: las 10,694 horas-GPU A100 excluyen preentrenamiento base, preparación de datos, inferencia del profesor y extracción de características, por lo que no es un coste total.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/zcheng256/Rehearse-4B-LIBERO
-- Dataset de entrenamiento: https://huggingface.co/datasets/zcheng256/Rehearse-4B-Data
-- Resultados de evaluación LIBERO: https://huggingface.co/datasets/zcheng256/rehearse-4b-libero-eval-results
-- Trazas de 2.000 episodios: https://huggingface.co/datasets/zcheng256/rehearse-4b-libero-eval-results/tree/main/traces
-- Resultados emparejados de ambas políticas: https://huggingface.co/datasets/zcheng256/Rehearse-4B-Data/tree/main/outcomes
-- RUA Leaderboard: https://littleor.github.io/RUA-Leaderboards/
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- PEAR (fuente de trayectorias simuladas): https://huggingface.co/mit-han-lab/Qwen3.8-27B-PEAR
-- TurboRUA (datos de trayectorias verificadas): https://huggingface.co/datasets/336labs/TurboRUA-Data
-- SPAR (datos de trayectorias verificadas): https://huggingface.co/datasets/manyuan97/SPAR-CoSFT-Sim
-- Vídeo de demo en una A100: https://huggingface.co/zcheng256/Rehearse-4B-LIBERO/resolve/main/assets/drawer.mp4
-- Traza de benchmark de la demo: https://huggingface.co/datasets/zcheng256/rehearse-4b-libero-eval-results/blob/main/traces/long-03-07.json
+- Modelo en Hugging Face: https://huggingface.co/zcheng256/Rehearse-4B-LIBERO
+- Variante RunUp-4B: https://huggingface.co/zcheng256/RunUp-4B
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/zcheng256/RunUp-4B-Data
+- Resultados de evaluación LIBERO: https://huggingface.co/datasets/zcheng256/runup-4b-libero-eval-results
+- Directorio de resultados emparejados: https://huggingface.co/datasets/zcheng256/RunUp-4B-Data/tree/main/outcomes
+- Repositorio RUA-RunUp: https://github.com/JayCheng113/RUA-RunUp
+- Repositorio, sección de entrenamiento: https://github.com/JayCheng113/RUA-RunUp#training
+- Repositorio, sección de evaluación: https://github.com/JayCheng113/RUA-RunUp#evaluation
+- Benchmark y demo en GPU única: https://github.com/JayCheng113/RUA-RunUp#single-gpu-latency-and-drawer-demo
+- Leaderboard RUA: https://leaderboard.ieai.cc/model/rehearse-4b/
+- Demo de vídeo: https://huggingface.co/zcheng256/RunUp-4B/resolve/main/assets/drawer.mp4
+- Póster de la demo: https://huggingface.co/zcheng256/RunUp-4B/resolve/main/assets/drawer.jpg

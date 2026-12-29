@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 195,
+  "downloads_30d": 247,
   "trending_score": 0,
   "parameters": 39033004848,
   "parameters_human": "39.03B",
@@ -69,11 +69,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "The Best Pecan Pie Recipe - Simply Recipes",
-      "url": "https://www.simplyrecipes.com/recipes/pecan_pie/",
-      "snippet": "Oct 29, 2026 · With a homemade crust and a sweet pecan filling, this beloved pecan pie recipe is the very best one for your …Read more"
-    }
-  ]
+  "sources": []
 }

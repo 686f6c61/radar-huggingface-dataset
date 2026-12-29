@@ -2,98 +2,90 @@
 
 ## Resumen
 
-Cohere-Transcribe-2.0-Nano-Tenstorrent-Tensix es una preparación de pesos del modelo de reconocimiento automático de voz CohereLabs/cohere-transcribe-2.0-nano, adaptada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix (arquitectura Blackhole y Wormhole). No es un modelo nuevo: es una conversión cuantizada y empaquetada en componentes operativos (frontend, subsampling, 24 capas de encoder, 4 capas de decoder, cabeza de salida y alineamiento) lista para el runtime `tensix-runner`.
+Cohere-Transcribe-2.0-Nano-Tenstorrent-Tensix es una distribucion de pesos preparada por Xylolabs a partir del modelo base CohereLabs/cohere-transcribe-2.0-nano, orientada a la inferencia de reconocimiento automatico del habla (ASR) sobre aceleradores Tenstorrent Tensix (Blackhole y Wormhole). No es un modelo nuevo: es una conversion de los operandos del modelo original a formatos que las NPU de Tenstorrent pueden ejecutar directamente, con capas empaquetadas en BFP8, BF16 nativo y FP32 estatico.
 
-El interés actual de esta ficha radica en que ofrece una vía de despliegue de ASR en hardware NPU alternativo a GPU, con pesos en BFP8 y BF16 nativos y métricas publicadas sobre un chip Blackhole p300c: RTF de 0,0174, velocidad 57,36x en tiempo real y un WER del 1,16 % sobre 40 locuciones de LibriSpeech test-clean.
+El modelo resuelve transcripcion de audio multilingue (14 idiomas, incluido espanol) con deteccion automatica de idioma y segmentacion de grabaciones largas en tramos de hasta 30 segundos en puntos de silencio. Su relevancia practica es que permite ejecutar ASR de calidad en hardware Tenstorrent sin GPU, con un factor de tiempo real (RTF) de 0,0174 y un WER del 1,16 % en LibriSpeech test-clean medido sobre un chip Blackhole p300c.
 
-El modelo base es un sistema de transcripción multilingüe que cubre 14 idiomas (coreano, inglés, japonés, chino, alemán, español, francés, italiano, portugués, árabe, neerlandés, polaco, vietnamita y griego) y se distribuye bajo licencia Apache 2.0. El repositorio ocupa aproximadamente 1,0 GB.
+La arquitectura subyacente es un encoder-decoder tipo transformer con 24 capas de encoder y 4 de decoder, mas frontend, subsampling, head y alineamiento. El repositorio ocupa 1,0 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder tipo transformer para ASR (24 capas de encoder y 4 de decoder, con frontend y módulo de subsampling) |
+| Arquitectura | Encoder-decoder transformer (24 capas encoder, 4 capas decoder) con frontend, subsampling y head de alineamiento |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio procesada por buckets de frames; 9 frame buckets) |
-| Tipos de cuantizacion | BFP8 (274 operandos), BF16 nativo (506), FP32 estático (44) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio segmentado en tramos de hasta 30 s) |
+| Tipos de cuantizacion | BFP8 (274 operandos), BF16 nativo (506 operandos), FP32 estatico (44 operandos) |
 | Idiomas soportados | ko, en, ja, zh, de, es, fr, it, pt, ar, nl, pl, vi, el (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetados como componentes (`components-bfp8/`), con `load_components.py` para inspección |
-| Modelo base | CohereLabs/cohere-transcribe-2.0-nano |
-| Hardware objetivo | Tenstorrent Tensix (Blackhole, Wormhole) |
-| Tamano del repositorio | 1,0 GB |
+| Formato de pesos | safetensors (carpeta `components-bfp8/`, 0,96 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decoder orientado a reconocimiento automático de voz. El pipeline se descompone en frontend de audio, módulo de subsampling, 24 capas de encoder, 4 capas de decoder, cabeza de salida y módulo de alineamiento, organizado en 9 buckets de frames para gestionar distintas duraciones de audio. La preparación para Tensix distribuye los operandos en tres precisiones: BFP8 (formato de bloque de 8 bits específico de Tenstorrent), BF16 nativo y FP32 estático para las operaciones que requieren mayor rango dinámico.
+El modelo es una conversion de CohereLabs/cohere-transcribe-2.0-nano para NPU Tenstorrent. La estructura incluye un frontend de audio, una etapa de subsampling, 24 capas de encoder y 4 capas de decoder, una head de salida, un modulo de alineamiento y 9 "frame buckets" para gestionar distintas duraciones de entrada. Los operandos se han reclasificado en tres formatos: 274 en BFP8, 506 en BF16 nativo y 44 en FP32 estatico, lo que reduce el peso total a 0,96 GB.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card de esta conversión tampoco detalla innovaciones de decodificación (como decodificación especulativa) ni mecanismos de atención lineal. El trabajo de Xylolabs se limita a la cuantización y empaquetado de operandos para el runtime `tensix-runner`, manteniendo la arquitectura del modelo original de CohereLabs.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO. La model card tampoco detalla innovaciones tecnicas del modelo base (decodificacion especulativa, atencion lineal, etc.); solo documenta el proceso de preparacion de operandos para Tensix y el protocolo de benchmark.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en 14 idiomas: coreano, inglés, japonés, chino, alemán, español, francés, italiano, portugués, árabe, neerlandés, polaco, vietnamita y griego.
-- Transcripción de audio con alineamiento temporal mediante el módulo de alineamiento incluido en el paquete de componentes.
-- Procesamiento por buckets de frames (9 buckets), lo que permite manejar entradas de distinta duración con un coste de cómputo acotado.
-- Ejecución en aceleradores Tenstorrent Tensix (Blackhole y Wormhole) mediante `tensix-runner`.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio generativo; el modelo es exclusivamente de transcripción.
+- Reconocimiento automatico del habla (ASR) en 14 idiomas: coreano, ingles, japones, chino, aleman, espanol, frances, italiano, portugues, arabe, neerlandes, polaco, vietnamita y griego.
+- Deteccion automatica del idioma de la grabacion; se puede forzar un idioma concreto con `--language`.
+- Segmentacion automatica de grabaciones largas en tramos de hasta 30 segundos cortados en puntos de silencio.
+- Ejecucion sobre NPU Tenstorrent (Blackhole) mediante `tensix-runner` v0.4.1 o superior.
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en tiempo real: con un RTF de 0,0174 sobre Blackhole p300c (57,36x tiempo real), el modelo puede transcribir flujos de audio en directo con margen sobrado para procesar varios canales simultáneos en un solo chip.
-- Subtitulado automático multilingüe: los 14 idiomas soportados permiten generar subtítulos para contenido en español, inglés, japonés, árabe o vietnamita desde un único modelo desplegado en NPU.
-- Despliegue en edge con bajo consumo: las métricas publicadas (38,88 W y 0,678 J por segundo de audio) lo hacen adecuado para dispositivos con restricciones energéticas donde una GPU no es viable.
-- Procesamiento por lotes de archivos de audio en servidores con NPU: el particionado en 9 buckets de frames y el cargador en streaming permiten encolar audios de duración variable sin recargar el modelo (carga de 0,26 s).
-- Integración en pipelines de accesibilidad: transcripción de voz a texto para sistemas de ayuda a personas con discapacidad auditiva, aprovechando el WER del 1,16 % en inglés test-clean.
-- Análisis de grabaciones de atención al cliente: transcripción masiva de llamadas en varios idiomas para extracción posterior de métricas y búsqueda, con el modelo ejecutándose en hardware Tensix dedicado.
-- Evaluación e investigación en hardware alternativo: el paquete sirve como referencia para comparar el rendimiento de ASR en NPU Tensix frente a GPU, con protocolo de benchmark documentado en `BENCHMARKS.md`.
+- Transcripcion de reuniones y llamadas: el modelo detecta el idioma y segmenta automaticamente grabaciones largas en tramos de 30 s, lo que permite transcribir sesiones de horas sin preprocesado manual.
+- Subtitulado y accesibilidad: con un RTF de 0,0174 (57x tiempo real) sobre un solo chip Blackhole, se puede generar subtitulos casi en tiempo real para contenido en cualquiera de los 14 idiomas soportados.
+- Atencion al cliente y analitica de llamadas: transcripcion de grabaciones telefonicas en espanol, ingles, portugues o frances para alimentar sistemas de analisis de calidad y sentiment analysis.
+- Despliegue en edge sin GPU: al ejecutarse en NPU Tenstorrent con 38,88 W de consumo y 0,678 J por segundo de audio, es adecuado para entornos con restricciones termicas o de consumo electrico.
+- Archivado y busqueda de audio: transcripcion masiva de archivos de audio para indexacion y busqueda textual en repositorios documentales multilingues.
+- Pipelines de investigacion en ASR: evaluacion y comparacion de modelos de reconocimiento del habla sobre hardware no-GPU, con metricas reproducibles (WER, RTF, energia) documentadas en el repositorio.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card sobre un chip Tenstorrent Blackhole p300c en QuietBox 2 (`ttnn 0.83.0`, `tensix-runner` del 2026-12-17), sobre 40 locuciones de LibriSpeech test-clean (362,0 s de audio, pasada en caliente tras warmup de buckets):
+Medido en un chip Tenstorrent Blackhole p300c en un QuietBox 2 (`ttnn 0.83.0`, `tensix-runner` del 2026-12-17) sobre 40 enunciados de LibriSpeech test-clean (362,0 s de audio, pasada en caliente tras warmup de buckets):
 
-| Variante | Chips | RTF | Velocidad | WER | Wall (s) | Carga (s) | Potencia (W) | Energía (J/s de audio) |
+| Variante | Chips | RTF | Velocidad | WER | Wall (s) | Load (s) | Potencia (W) | Energia (J/audio-s) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `components-bfp8/` | 1 | 0,0174 | 57,36x | 1,16 % | 6,31 | 0,26 | 38,88 | 0,678 |
 
-No se han publicado en la información disponible resultados de benchmarks comparativos frente a otros modelos (MMLU, HumanEval, GSM8K u otros) ni métricas del modelo base en GPU.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que el modelo es de ASR y no de lenguaje general.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Tenstorrent Tensix, validado en un chip Blackhole p300c dentro de QuietBox 2. No hay datos de ejecución en Wormhole ni en configuraciones multi-chip.
-- VRAM: no aplica; el modelo se ejecuta sobre memoria del NPU Tensix. El repositorio de pesos ocupa 1,0 GB.
-- GPU: no se documenta soporte para GPU NVIDIA o AMD en esta preparación; el runtime es específico de Tensix (`tensix-runner`).
-- Consumo medido: 38,88 W durante la inferencia y 0,678 J por segundo de audio procesado en Blackhole p300c.
-- Latencia y throughput: RTF de 0,0174 y 57,36x tiempo real sobre el protocolo de benchmark indicado.
-- Opciones de despliegue: `tensix-runner` (clase `CohereTranscribeV2` del paquete `tensix_runner.models.cohere_transcribe_v2`), con carga mediante `hf download` del directorio `components-bfp8/` y script `load_components.py` para inspección de tensores.
-- No se documentan opciones de despliegue en vLLM, llama.cpp, Ollama o TGI para esta variante.
+- Hardware objetivo: NPU Tenstorrent Blackhole (probado en p300c dentro de QuietBox 2) y, segun los tags, tambien Tensix/Wormhole.
+- VRAM estimada: no aplica (no es GPU); el peso empaquetado ocupa 0,96 GB en disco.
+- GPU recomendadas: no aplica; el modelo esta preparado especificamente para Tensix y no para CUDA/ROCm.
+- Cabe en consumer GPU: no disponible; no se documenta ejecucion en GPU de consumo.
+- Opciones de despliegue: `tensix-runner` v0.4.1+ (repositorio XylolabsInc/tensix-runner) y descarga via `hf download` de la carpeta `components-bfp8/`.
+- Latencia y throughput: RTF 0,0174, velocidad 57,36x tiempo real, 6,31 s de wall time para 362,0 s de audio, 0,26 s de carga, 38,88 W de potencia y 0,678 J por segundo de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere-Transcribe-2.0-Nano-Tenstorrent-Tensix (esta ficha) | no disponible | no disponible | WER 1,16 % en LibriSpeech test-clean (Blackhole p300c) | Apache 2.0 | Hugging Face, runtime tensix-runner |
-| CohereLabs/cohere-transcribe-2.0-nano (modelo base) | no disponible | no disponible | no disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-| Otras variantes cuantizadas del modelo base | no disponible | no disponible | no disponible | Apache 2.0 (heredada) | no disponible |
+| Cohere-Transcribe-2.0-Nano-Tenstorrent-Tensix (este) | no disponible | no disponible (tramos de 30 s) | WER 1,16 % en LibriSpeech test-clean; RTF 0,0174 en Blackhole | Apache 2.0 | Hugging Face + tensix-runner |
+| CohereLabs/cohere-transcribe-2.0-nano (base) | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Whisper (familia OpenAI) | no disponible en esta ficha | no disponible | no disponible en esta ficha | MIT (segun versiones) | Hugging Face / OpenAI |
 
-No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría (por ejemplo, Whisper u otros sistemas ASR multilingües). La única comparación directa posible es con el modelo base de CohereLabs, del que esta ficha no incluye métricas propias.
+La comparativa se limita a estos tres por falta de datos verificables en la informacion proporcionada; no se dispone de cifras de parametros ni de benchmarks de los modelos alternativos dentro de esta ficha.
 
 ## Limitaciones y advertencias
 
-- El WER publicado (1,16 %) corresponde exclusivamente a LibriSpeech test-clean en inglés; no hay métricas para el resto de los 13 idiomas ni para audio con ruido, acentos o dominio conversacional.
-- El benchmark se realizó sobre 40 locuciones y un único chip Blackhole p300c; el rendimiento en otras configuraciones (Wormhole, multi-chip, lotes mayores) no está documentado.
-- La cuantización BFP8 puede degradar la precisión frente al modelo base en BF16/FP32; no se publica una comparación de WER entre la variante BFP8 y el modelo original.
-- El modelo está empaquetado para Tensix y depende de `tensix-runner`; no es portable a GPU ni a CPU sin una conversión adicional no documentada.
-- Riesgo de alucinación en transcripción: como todo sistema ASR encoder-decoder, puede generar texto plausible en segmentos de silencio o audio degradado; no se documentan mecanismos de detección de silencio o confianza.
-- Licencia Apache 2.0 heredada del modelo base, sin restricciones adicionales documentadas para uso comercial; el proyecto es una iniciativa comunitaria independiente y no está afiliado ni respaldado por Tenstorrent Inc.
-- Las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.; su mención en la ficha no implica respaldo.
-- No se documentan sesgos conocidos del modelo base ni limitaciones específicas de idioma más allá de la lista de 14 idiomas soportados.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; al ser una conversion del modelo base, hereda los sesgos de CohereLabs/cohere-transcribe-2.0-nano.
+- Riesgo de alucinacion: no se documenta; en ASR el riesgo tipico es la generacion de texto plausible en segmentos con ruido o silencio, pero no hay datos en la informacion disponible.
+- Limitaciones de contexto o idioma: el audio se corta en tramos de hasta 30 segundos en puntos de silencio, lo que puede afectar a grabaciones sin pausas claras; solo se soportan los 14 idiomas listados.
+- Restricciones de licencia: Apache 2.0, permite uso comercial; el `NOTICE` registra el snapshot de origen y la preparacion, y el loader en streaming usa Apache 2.0 (`CODE_LICENSE`).
+- Caveats para produccion: el modelo esta preparado exclusivamente para NPU Tenstorrent y depende de `tensix-runner` v0.4.1 o superior; no es un proyecto oficial de Tenstorrent (marcas registradas de Tenstorrent Inc.) y no hay garantia de soporte. Las metricas de benchmark son de un unico chip Blackhole p300c y un protocolo concreto (40 enunciados, pasada en caliente), por lo que no deben extrapolarse sin validacion propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Cohere-Transcribe-2.0-Nano-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Cohere-Transcribe-2.0-Nano-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/cohere-transcribe-2.0-nano-tenstorrent-tensix/
-- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio de cuantización tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Protocolo de benchmarks: https://huggingface.co/Xylolabs/Cohere-Transcribe-2.0-Nano-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/cohere-transcribe-2.0-nano-tenstorrent-tensix/
+- Repositorio de preparacion BFP/GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Protocolo de benchmarks: BENCHMARKS.md dentro del repositorio de Hugging Face

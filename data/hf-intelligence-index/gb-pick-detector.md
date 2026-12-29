@@ -2,92 +2,87 @@
 
 ## Resumen
 
-`gb-pick-detector` es un modelo de deteccion de layout documental (object detection) desarrollado por `hf-intelligence-index`, afinado a partir de `PaddlePaddle/PP-DocLayoutV3_safetensors` (PP-DocLayoutV3-S, 33 M parametros). Su proposito concreto es localizar tablas, figuras y notas al pie en paginas escaneadas de informes anuales alemanes, tarea para la que conserva las 25 etiquetas del modelo base y las mapea a tres clases funcionales.
+gb-pick-detector es un modelo de deteccion de layout documental publicado por el usuario hf-intelligence-index, especializado en informes anuales alemanes escaneados. Se trata de un fine-tuning de PaddlePaddle/PP-DocLayoutV3_safetensors (PP-DocLayoutV3-S), un detector de objetos de 33,3 millones de parametros que conserva las 25 etiquetas originales de layout del modelo base. Su proposito concreto es localizar tablas, figuras y notas al pie en paginas de informes anuales en aleman.
 
-La principal decision de diseno es reducir la resolucion de entrada del procesador de imagenes a 704 x 704 pixeles, lo que permite procesar una pagina de 1240 x 1754 en aproximadamente 1,2 s sobre dos nucleos de CPU, frente a unos 2,3 s con la configuracion original. El modelo se publica con pesos safetensors y se carga con las clases estandar `AutoModelForObjectDetection` y `AutoImageProcessor` de transformers, sin necesidad de `trust_remote_code`.
+El modelo resulta relevante por su enfoque de eficiencia: el image processor se ha fijado a 768 x 768 pixeles, con lo que una pagina de 1240 x 1754 pixeles se procesa en aproximadamente 1,5 segundos sobre dos nucleos de CPU (mediana sobre 40 paginas de muestra), frente a los 2,0-2,3 segundos del modelo base. Esto lo hace apto para pipelines de digitalizacion masiva de documentos en entornos sin GPU.
 
-Es relevante porque aborda un caso de digitalizacion documental muy especifico (informes anuales escaneados en aleman) con un modelo pequeno, rapido en CPU y de licencia permisiva, lo que lo hace viable en pipelines de extraccion de datos sin GPU dedicada. El repositorio es de 0,1 GB y no registra descargas ni likes en el momento de la consulta.
+Se carga con `AutoModelForObjectDetection` y `AutoImageProcessor` de la libreria transformers, sin necesidad de `trust_remote_code`. El repositorio ocupa 0,1 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de deteccion de objetos (PP-DocLayoutV3-S, base de PaddlePaddle) |
+| Arquitectura | Detector de objetos basado en PP-DocLayoutV3 (familia PP-DocLayout); detalles internos no disponibles |
 | Parametros totales | 33.288.957 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 704 x 704 pixeles) |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repo) |
-| Idiomas soportados | no disponibles en metadatos; orientado a aleman segun la model card |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Aleman (etiqueta declarada en la model card); resto no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | object-detection |
-| Libreria | transformers |
-| Modelo base | PaddlePaddle/PP-DocLayoutV3_safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Etiquetas | 25 del modelo base; uso operativo con 3 clases (`table`, `figure`, `footnote`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de PP-DocLayoutV3-S, un detector de layout documental de 33,3 M parametros publicado en formato safetensors por PaddlePaddle. Se trata de un modelo de vision para deteccion de objetos que predice cajas delimitadoras en coordenadas de pixel (`x_min, y_min, x_max, y_max`) sobre la imagen entregada al procesador. No dispone de componente de lenguaje ni de ventana de contexto textual: su entrada es una imagen de 704 x 704 pixeles.
+El modelo hereda la arquitectura de PP-DocLayoutV3_safetensors, un detector de layout documental de PaddlePaddle con 33,3 millones de parametros. La model card no describe la arquitectura interna (tipo de backbone, cabeza de deteccion) ni los datos de entrenamiento del modelo base. El fine-tuning esta orientado a informes anuales alemanes escaneados, con salida de cajas en formato `x_min, y_min, x_max, y_max` en pixeles de la imagen introducida al procesador.
 
-No se dispone de informacion sobre el dataset de afinado (numero de paginas, composicion, proceso de anotacion), sobre si hubo entrenamiento adicional con datos de informes anuales alemanes ni sobre tecnicas de regularizacion o aumento de datos. La unica modificacion documentada respecto al modelo base es el ajuste del procesador de imagenes a 704 x 704 pixeles para reducir el coste de inferencia. Se mantienen las 25 etiquetas originales y se descartan las clases irrelevantes (`text`, `paragraph_title`, `header`, etc.) en el postprocesado, mapeando `chart` e `image` a la clase `figure` y `footnote` y `vision_footnote` a `footnote`.
+La innovacion principal documentada es el ajuste del image processor a 768 x 768 pixeles, que reduce el coste de inferencia en CPU. No se mencionan tecnicas de RLHF, DPO ni decodificacion especulativa, ya que se trata de un modelo de deteccion, no generativo. El modelo conserva las 25 etiquetas de layout del base: para las tareas de interes, `table` se mapea a `table`, `figure` a `chart` e `image`, y `footnote` a `footnote` y `vision_footnote`; el resto de etiquetas (`text`, `paragraph_title`, `header`, etc.) se descartan en la practica de extraccion.
 
 ## Capacidades
 
-- Deteccion de tablas (`table`) en paginas escaneadas de informes anuales.
-- Deteccion de figuras, agrupando las etiquetas `chart` e `image` del modelo base.
-- Deteccion de notas al pie, agrupando `footnote` y `vision_footnote`.
-- Prediccion de cajas delimitadoras en pixeles de la imagen de entrada, en formato `x_min, y_min, x_max, y_max`.
-- Conservacion de las 25 etiquetas de layout del modelo base, utilizables si no se aplica el filtrado a las tres clases operativas.
-- Inferencia en CPU con coste reducido: aproximadamente 1,2 s por pagina de 1240 x 1754 sobre dos nucleos.
-- Carga directa con `AutoModelForObjectDetection` y `AutoImageProcessor`, sin `trust_remote_code`.
-- Compatible con endpoints gestionados (tag `endpoints_compatible`).
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente, vision generativa ni modo de audio.
+- Deteccion de layout documental en paginas de informes anuales escaneados.
+- Localizacion de tablas (etiqueta `table`).
+- Localizacion de figuras, que agrupa `chart` e `image`.
+- Localizacion de notas al pie, que agrupa `footnote` y `vision_footnote`.
+- Salida de cajas delimitadoras en pixeles (`x_min, y_min, x_max, y_max`).
+- Conserva las 25 etiquetas de layout del modelo base, aunque solo las tres categorias anteriores son de interes para la tarea declarada.
+- No se declaran capacidades de generacion de texto, tool calling, razonamiento multi-paso ni agentes: es un modelo exclusivamente de deteccion de objetos.
+- Capacidad multilingue: solo aleman declarado en la model card.
 
 ## Casos de uso
 
-- Digitalizacion de informes anuales alemanes: el modelo localiza tablas, figuras y notas al pie por pagina para segmentar el documento antes de aplicar OCR o extraccion de tablas, una tarea para la que fue afinado explicitamente.
-- Extraccion de estados financieros: al detectar la clase `table` con cajas en pixeles, se puede recortar cada region y enviarla a un motor de reconocimiento de tablas, reduciendo el area procesada por OCR.
-- Indexacion de graficos y figuras: la clase `figure` (que agrupa `chart` e `image`) permite catalogar visualizaciones de un informe para busqueda posterior o para generar descripciones con un modelo de vision-linguistico independiente.
-- Recuperacion de notas al pie: la clase `footnote` aislada de `vision_footnote` facilita asociar aclaraciones y referencias contables al cuerpo de la pagina sin mezclarlas con el texto principal.
-- Procesamiento masivo en CPU: con 1,2 s por pagina sobre dos nucleos, un servidor sin GPU puede procesar del orden de 3.000 paginas por hora y nucleo par, adecuado para lotes de informes historicos escaneados.
-- Validacion de calidad de escaneos: la ausencia de detecciones de tabla o figura en paginas donde se esperan permite marcar documentos mal escaneados o con orientacion incorrecta antes de entrar en la cadena de OCR.
-- Integracion en pipelines de extraccion documental: al cargarse con clases estandar de transformers y sin `trust_remote_code`, se incorpora a servicios de inferencia existentes sin codigo personalizado.
+- Digitalizacion de informes anuales: procesar lotes de paginas escaneadas para localizar tablas, figuras y notas al pie y separar el contenido estructurado del texto corrido, con un coste de 1,5 s por pagina en dos nucleos de CPU.
+- Extraccion de datos financieros: detectar tablas en balances y cuentas de resultados para recortarlas y enviarlas despues a un OCR o a un modelo de extraccion de tablas, reduciendo falsos positivos al filtrar las demas etiquetas.
+- Pipelines de archivo documental sin GPU: el ajuste a 768 x 768 permite desplegar el detector en servidores CPU para volumenes altos de PDF escaneados, evitando el coste de infraestructura GPU.
+- Indexacion de contenido grafico: localizar graficos e imagenes en informes para generar miniaturas o metadatos que enriquezcan un buscador documental interno.
+- Procesamiento de notas al pie: identificar el bloque de notas al pie de pagina para enlazarlo con el texto al que referencia o excluirlo de la extraccion de cuerpo.
+- Validacion de calidad de digitalizacion: usar las cajas detectadas para comprobar que un PDF contiene las tablas y figuras esperadas antes de aprobarlo en un flujo de ingesta.
+- Clasificacion y enrutado de paginas: aunque no es su tarea principal, la ausencia o presencia de tablas y figuras permite enrutar paginas a revisores humanos o a pipelines especificos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una medida de latencia: aproximadamente 1,2 s por pagina de 1240 x 1754 pixeles sobre dos nucleos de CPU, frente a unos 2,3 s con la configuracion de entrada original.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es de eficiencia: una pagina de 1240 x 1754 pixeles tarda aproximadamente 1,5 s (mediana sobre 40 paginas de muestra) sobre dos nucleos de CPU con el image processor a 768 x 768, frente a 2,0-2,3 s del modelo base.
 
 ## Requisitos de hardware
 
-- Con 33,3 M parametros y pesos safetensors de 0,1 GB, la inferencia cabe holgadamente en cualquier GPU consumer, incluso en tarjetas con 4 GB de VRAM o menos.
-- El modelo esta disenado para funcionar en CPU: la model card reporta 1,2 s por pagina de 1240 x 1754 sobre dos nucleos, lo que lo hace apto para servidores sin acelerador.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU consumer reciente (por ejemplo, RTX 3060 o superior) es mas que suficiente, aunque no hay datos de throughput en GPU.
-- Opciones de despliegue: transformers con `AutoModelForObjectDetection` y `AutoImageProcessor`; el tag `endpoints_compatible` indica compatibilidad con endpoints gestionados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia: aproximadamente 1,2 s por pagina de 1240 x 1754 en CPU con dos nucleos. Throughput en GPU: no disponible.
+- VRAM estimada: no disponible. Con 33,3 millones de parametros (0,13 GB en FP32), la huella de memoria es pequena y el modelo esta pensado para ejecutarse en CPU.
+- GPU recomendadas: no disponibles en la informacion; por tamano, cualquier GPU consumer moderna seria suficiente, pero no hay datos de rendimiento en GPU.
+- Cabe en GPU consumer: si, por tamano de parametros (33,3 M), aunque no se documentan cifras de latencia en GPU.
+- CPU: el caso de uso principal; 1,5 s por pagina de 1240 x 1754 en dos nucleos de CPU.
+- Opciones de despliegue: via transformers con `AutoModelForObjectDetection` y `AutoImageProcessor`, sin `trust_remote_code`. No se documentan soporte para vLLM, llama.cpp, Ollama ni TGI (son motores de modelos generativos; el modelo esta marcado como `endpoints_compatible`).
+- Latencia y throughput: latencia mediana de 1,5 s por pagina en dos nucleos de CPU; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Clases | Licencia | Notas |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `gb-pick-detector` | 33,3 M | imagen 704 x 704 | 25 etiquetas del base; 3 operativas (`table`, `figure`, `footnote`) | apache-2.0 | Afinado para informes anuales alemanes; ~1,2 s/pagina en 2 nucleos CPU |
-| `PaddlePaddle/PP-DocLayoutV3_safetensors` | 33 M (segun la model card) | no disponible | 25 etiquetas de layout | no disponible en la informacion | Modelo base; segun la model card, ~2,3 s/pagina con la configuracion original |
-| Otras alternativas de layout documental | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparacion en la informacion proporcionada |
+| gb-pick-detector | 33,3 M | 768 x 768 (image processor) | 1,5 s/pagina en 2 nucleos de CPU | Apache 2.0 | Hugging Face (58 descargas, 0 likes) |
+| PaddlePaddle/PP-DocLayoutV3_safetensors | no disponible en la ficha | no disponible | 2,0-2,3 s/pagina en 2 nucleos de CPU | no disponible | Hugging Face |
+| Otros detectores de layout documental | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el modelo esta orientado a informes anuales alemanes escaneados; no hay evidencia en la informacion disponible de su rendimiento en otros tipos de documento, otros idiomas o documentos nativos digitales.
-- Resolucion reducida: la entrada de 704 x 704 pixeles para paginas de 1240 x 1754 implica reescalado, lo que puede degradar la deteccion de elementos pequenos como notas al pie o tablas de baja altura. No se han publicado metricas que cuantifiquen esta perdida.
-- Filtrado de clases: en el uso operativo se descartan etiquetas como `text`, `paragraph_title` o `header`; si se necesita segmentacion completa de la pagina hay que usar las 25 etiquetas del modelo base y aplicar el mapeo manualmente.
-- Riesgo de alucinacion en deteccion: como todo detector, puede producir cajas espurias o fusionar elementos contiguos; no se documentan umbrales de confianza recomendados ni metricas de precision/recall.
-- Idiomas: los metadatos no declaran idiomas soportados; la unica referencia al aleman procede de las etiquetas y la model card.
-- Datos de entrenamiento no documentados: se desconoce el volumen y la procedencia de los datos de afinado, lo que impide evaluar sesgos o cobertura.
-- Licencia: apache-2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 2026-12-26; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni contexto textual; su uso requiere acompanarlo de otros componentes (OCR, extraccion de tablas) para obtener datos estructurados.
+- El modelo esta entrenado o ajustado para informes anuales alemanes escaneados; su rendimiento fuera de ese dominio o en otros idiomas no esta documentado.
+- Solo se declara el idioma aleman; no hay datos de comportamiento en castellano u otros idiomas.
+- La model card recomienda leer solo tres categorias (`table`, `figure`, `footnote`) y descartar el resto de etiquetas, lo que implica que la salida bruta contiene 25 clases que el usuario debe filtrar.
+- Es un detector de layout, no un extractor de contenido: no transcribe texto ni extrae valores de tablas por si mismo.
+- No hay benchmarks publicados de precision (mAP, IoU) en los datos disponibles, por lo que la calidad de deteccion no puede verificarse con cifras.
+- Riesgo de falsos positivos y negativos en paginas con layout atipico, tablas partidas o notas al pie con estilos poco frecuentes; no hay datos al respecto.
+- El modelo tiene muy poca traccion (58 descargas, 0 likes, creado el 26 de diciembre de 2026): la calidad y el mantenimiento no estan contrastados por la comunidad.
+- Los datos de sesgos no estan disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base tambien debe cumplir su propia licencia, cuya informacion no esta disponible en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hf-intelligence-index/gb-pick-detector
+- Hugging Face: https://huggingface.co/hf-intelligence-index/gb-pick-detector
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-DocLayoutV3_safetensors
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Ornith-1.5-9B-NVFP4 es una version cuantizada a NVFP4 (FP4 E2M1 con escalas por grupo de 16) del modelo multimodal ornith-ai/Ornith-1.5-9B, publicada por Xylolabs. El modelo base es un transformer con arquitectura Qwen3.5 (tag `qwen3_5`) orientado a tareas de image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto. La cuantizacion la realiza Xylolabs mediante ModelOpt (etiquetas `nvfp4`, `fp4`, `modelopt`).
+Ornith-1.5-9B-NVFP4 es una versión cuantizada en NVFP4 (W4A16) del modelo multimodal ornith-ai/Ornith-1.5-9B, publicada por Xylolabs. El modelo base pertenece a la familia Qwen3.5 (tag `qwen3_5`), por lo que se trata de un transformer de 9.000 millones de parámetros con capacidad de imagen-texto-a-texto, es decir, entrada de imágenes y texto y salida de texto. La cuantización usa el formato ModelOpt FP4 para pesos lineales, manteniendo la visión y los pesos MTP (multi-token prediction) en BF16.
 
-La ficha correspondiente al modelo base indica que este repositorio pesa 7,9 GB (7,91 GB segun los datos de precision del propio autor) y se publica con licencia MIT. La cuantizacion afecta a las 200 proyecciones del decodificador y a `lm_head`, mientras que el codificador de vision (333 tensores), `embed_tokens`, proyecciones de atencion lineal y los 15 tensores MTP se mantienen en BF16 sin cuantizar.
+El problema que resuelve es el de servir un modelo de 9B en hardware de gama alta de consumo o en los SoC de NVIDIA para inferencia de datos: los pesos ocupan 7,91 GB frente a los aproximadamente 18 GB que requeriría el BF16 equivalente, con una mediana de KL de 0,04558 y un 91,01 % de coincidencia top-1 frente a BF16 sobre 159 ventanas de 512 tokens. Es relevante porque permite ejecutar el modelo con vLLM en una sola GPU de 16 GB, incluida la NVIDIA DGX Spark.
 
-Es relevante porque permite ejecutar el modelo en tarjetas NVIDIA con soporte FP4, reduciendo el peso de 9B a ~7,9 GB y habilitando despliegue en vLLM con `modelopt_fp4` y ventana de contexto configurada de 32.768 tokens. La perdida de calidad frente a BF16 es pequena segun los datos del autor (KL medio 0.04558, top-1 91,01%).
+La licencia es MIT tanto en el modelo base como en la cuantización. El repo de pesos pesa 7,9 GB y la model card prescribe `--quantization modelopt_fp4` y una ventana máxima de 32.768 tokens en vLLM 0.35.0rc1.dev499.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 (`qwen3_5`), multimodal image-text-to-text |
-| Parametros totales | 9B (segun nombre del modelo base; no disponible verificacion independiente) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en vLLM) |
-| Tipos de cuantizacion | NVFP4 (W4A16, FP4 E2M1, grupo 16), BF16 para codificador de vision, `embed_tokens`, atencion lineal y MTP |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (familia Qwen3.5) con pesos de visión en BF16 y pesos MTP (multi-token prediction) en BF16 |
+| Parametros totales | 9B (según el nombre del modelo base; recuento oficial de parámetros no verificado en la información disponible) |
+| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
+| Longitud de contexto | 32.768 tokens en la configuración de referencia de vLLM (`--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 / FP4 (W4A16, pesos 4 bits, activaciones 16 bits generadas con NVIDIA ModelOpt); visión y MTP en BF16. Existen además versiones GGUF, MLX 8/6/4/3 bits y Tenstorrent Tensix |
+| Idiomas soportados | No disponible (la etiqueta de idiomas no está informada; la model card no documenta cobertura lingüística) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (transformers, ModelOpt NVFP4) |
+| Formato de pesos | safetensors (formato Hugging Face / transformers), con 2 shards de pesos en el repo de 7,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-9B emplea una arquitectura Qwen3.5 con componentes de atencion lineal (`linear_attn.in_proj_{a,b}`), capas MTP (multi-token prediction, 15 tensores) y un codificador de vision con 333 tensores. La cuantizacion de Xylolabs aplica FP4 E2M1 con escalas compartidas por grupo de 16 a las 200 proyecciones del decodificador y a `lm_head`; el resto de componentes permanece en BF16 bit-exacto. En la revision del 23 de diciembre de 2026 se reemplazaron los pesos para que las capas que vLLM fusiona compartan escala y los ficheros no incluyan escalas de activacion.
+El modelo es una cuantización de pesos, no un entrenamiento nuevo: se parte de los pesos oficiales de ornith-ai/Ornith-1.5-9B en el commit `489cb97981b8` y se aplica cuantización NVFP4 (FP4 de NVIDIA) mediante ModelOpt. Los pesos lineales del transformer se cuantizan como W4A16, mientras que los módulos de visión y los pesos MTP se mantienen en BF16, de modo que las capas visuales conservan la precisión original. La model card no detalla la arquitectura interna del modelo base ni sus datos de entrenamiento (tokens, composición del dataset, RLHF/DPO), por lo que esos datos figuran como no disponibles.
 
-Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no se proporcionan en la informacion disponible. La cuantizacion se realiza con ModelOpt en modo NVFP4 y los ficheros resultantes se sirven en vLLM 0.35.0rc1.dev499 con `--quantization modelopt_fp4`.
+Lo destacable del trabajo de Xylolabs es la metodología de validación y los arreglos de inferencia: la model card indica que dos shards de pesos se reemplazaron el 2026-12-23 para que las capas que vLLM fusiona compartan una única escala (simplificación de eliminación de escalas redundantes), y publica métricas de divergencia KL frente a BF16 sobre 80 ventanas de WikiText-2, 39 de chat y 40 held-out de 512 tokens, con la escala que aplica vLLM. La inferencia se recomienda con vLLM usando `--quantization modelopt_fp4`. Existe un formato GGUF y variantes MLX de 8, 6, 4 y 3 bits para Apple Silicon, además de una variante Tenstorrent Tensix.
 
 ## Capacidades
 
-- Generacion de texto a partir de imagenes y texto (pipeline `image-text-to-text`).
-- Razonamiento multimodal: entrada de imagenes junto con prompts conversacionales.
-- Conversacion multiturno (etiqueta `conversational`).
-- Prediccion multi-token (MTP) en el modelo base, si bien los tensores MTP se conservan sin cuantizar.
-- Soporte de endpoints compatibles (`endpoints_compatible`).
-- La cuantizacion afecta solo al decodificador y a `lm_head`; el codificador de vision y los embeddings mantienen precision BF16.
-- Capacidades de tool calling, function calling, agentes y audio: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno (pipeline `conversational`, `image-text-to-text`).
+- Entrada multimodal: acepta imágenes junto con texto y genera respuestas de texto (los módulos de visión se mantienen en BF16).
+- Decodificación multitoken (MTP) en BF16, lo que habilita decodificación especulativa cuando el backend la soporta.
+- Soporte de tool calling / function calling no documentado explícitamente en la model card; la familia Qwen3.5 suele soportar function calling, pero no se confirma para esta cuantización.
+- Capacidades multimodales (visión) heredadas del modelo base; no se documentan tareas concretas como OCR o grounding.
+- Capacidad multilingüe no documentada.
+- Modo de razonamiento extendido (pensamiento con etiquetas think) no documentado en la model card.
 
 ## Casos de uso
 
-- Asistentes conversacionales con imagenes: el modelo puede procesar capturas, diagramas o fotos junto con texto y mantener conversaciones de varios turnos, gracias a los 32.768 tokens de contexto configurados en vLLM.
-- Analisis documental con OCR asistido: al mantener el codificador de vision en BF16, el modelo puede leer imagenes de documentos o formularios y extraer informacion estructurada en texto, con menor degradacion que si se cuantizara el encoder.
-- Despliegue en servidores con GPU FP4 (por ejemplo NVIDIA DGX Spark, segun el ejemplo del autor): el formato NVFP4 reduce el peso a 7,91 GB y permite inferencia con vLLM usando `modelopt_fp4`.
-- Sistemas de generacion de codigo asistido desde capturas o esquemas: el modelo acepta imagenes de interfaces o diagramas y genera texto explicativo o codigo asociado, aunque no hay datos especificos de benchmarks de codigo.
-- Prototipos multilingues y chat general: con licencia MIT y pesos safetensors, se integra en pipelines de transformers o vLLM para pruebas rapidas de agentes conversacionales.
-- Entornos de investigacion sobre cuantizacion FP4: el repositorio incluye metricas de divergencia KL y ficheros CSV, lo que permite evaluar la degradacion de un modelo 9B multimodal a W4A16.
+- Servicio de un modelo multimodal de 9B en una sola GPU de 16 GB: con 7,9 GB de pesos y 1,1 GB de caché para 32K, cabe en una RTX 4080/4090, en una L4 de 24 GB o en una DGX Spark, lo que abarata la inferencia de entrada de imágenes y texto en entornos de laboratorio o edge.
+- Chat con imágenes en producción: clasificación y describición de capturas, extracción de texto de capturas de pantalla o documentos escaneados mediante preguntas en lenguaje natural, aprovechando la ventana de 32K para documentos largos con múltiples imagen.
+- Automatización de atención al cliente con adjuntos: el modelo puede gestionar conversaciones multi-turno donde el usuario sube capturas o fotos de facturas/recibos y preguntas de seguimiento, con 32K de contexto para mantener la historia.
+- Asistente de desarrollo en local: integración vía vLLM con `--quantization modelopt_fp4` para un endpoint compatible con OpenAI; útil en pipelines de CI/CD o entornos de desarrollo en una sola DGX Spark o GPU de 16-24 GB, siempre que se confirme soporte de tool calling en pruebas propias.
+- Análisis de imágenes en flujos de control de calidad: subir fotografías de producto y pedir descripciones estructuradas o detección de defectos básicos, con la ventaja de que el modelo es MIT y de 9B, fácil de desplegar junto a la línea de producción.
+- Prototipado de agentes multimodales de bajo coste: la variante GGUF (`Xylolabs/Ornith-1.5-9B-GGUF`) permite ejecutar el modelo en CPU o GPUs consumer con llama.cpp para prototipos offline sin licencias de pago.
+- Despliegue en Apple Silicon: las variantes MLX de 8, 6, 4 y 3 bits permiten ejecutar el modelo en Mac con memoria unificada en el rango de 8-16 GB, útil para asistentes de escritorio con visión.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad frente a BF16 (divergencia KL y top-1), no benchmarks academicos tipo MMLU o HumanEval. Los datos disponibles son:
+Métricas publicadas por Xylolabs frente a BF16, usando las escalas que aplica vLLM y sobre 80 ventanas de WikiText-2, 39 de chat y 40 held-out (todas de 512 tokens):
 
-| Metrica | Valor |
-|---|---|
-| Tamano | 7,91 GB |
-| WikiText-2 KL | 0.05269 |
-| Chat KL | 0.03735 |
-| Held-out KL | 0.04671 |
-| Media KL | 0.04558 |
-| Top-1 | 91,01% |
-| Respuestas | 6/7 (BF16 6/7) |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 7,91 GB | 0,05269 | 0,03735 | 0,04671 | 0,04558 | 91,01 % |
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
-|---|---|---|---|
-| NVFP4 en DGX Spark | solo pesos | 13,1 | 16,6 |
-| BF16 en DGX Spark | - | 12,9 | 16,5 |
+Perplejidad en una DGX Spark:
 
-Con activaciones tambien en 4 bits, la perplejidad sube a 13,7 y 17,3. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo servido en vLLM | Ponderacion | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4 | solo pesos, Redondeado | 13,1 | 16,6 |
+| BF16 | - | 12,9 | 16,5 |
+
+La model card advierte además que si también se cuantizan las activaciones a 4 bits, la perplejidad en la DGX Spark pasa a ser 13,7 y 17,3 (frente a 13,1 y 16,6). No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MMMU) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos NVFP4 ocupan 7,91 GB; con el cache KV para 32.768 tokens y overhead de servidor se recomienda planificar al menos 16-24 GB, aunque el dato exacto no esta disponible.
-- GPU recomendadas: el ejemplo del autor usa una NVIDIA DGX Spark (GPU con soporte FP4); tarjetas NVIDIA con soporte FP4 y memoria suficiente para 7,91 GB de pesos mas cache KV.
-- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada (depende del soporte FP4 de la GPU).
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` y `--max-model-len 32768 --gpu-memory-utilization 0.8` (probado en vLLM 0.35.0rc1.dev499). El autor publica tambien variantes GGUF y MLX, y una variante para Tenstorrent-Tensix.
-- Latencia y throughput: no disponibles.
+- VRAM: los pesos ocupan 7,91 GB y la caché de una ventana de 32K ocupa 1,1 GB. La model card recomienda planificar con una GPU de 16 GB, ya que los buffers de vLLM se suman a estas cifras (la command de referencia usa `--gpu-memory-utilization 0.8`).
+- GPU recomendadas: NVIDIA DGX Spark es el entorno de validación oficial. Cualquier GPU NVIDIA con Tensor Cores/FB4 nativo y al menos 16 GB (RTX 4080, RTX 4090, RTX 5090, L4, L40S, A100, H100) es candidata; las GPU sin soporte nativo de FP4 suelen necesitar emulación y pierden la ventaja de memoria.
+- GPU de consumo: sí, cabe en una RTX 4080/4090/5090 de 16-24 GB. No cabe en GPU de 8-12 GB salvo recurriendo a las variantes GGUF o MLX de menor tamaño.
+- Opciones de despliegue: vLLM (probado en 0.35.0rc1.dev499) con `--quantization modelopt_fp4`; GGUF para llama.cpp; MLX de 8, 6, 4 y 3 bits para Apple Silicon; build específico Tenstorrent-Tensix.
+- Latencia y throughput: no disponibles (la model card no publica tokens/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano del repo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ornith-1.5-9B-NVFP4 | NVFP4 (safetensors) | 7,91 GB | 32.768 tokens (ejemplo) | MIT | Hugging Face |
-| Ornith-1.5-9B (base) | BF16 | no disponible | no disponible | MIT | Hugging Face |
-| Ornith-1.5-9B-GGUF | GGUF | no disponible | no disponible | MIT | Hugging Face (Xylolabs) |
-| Ornith-1.5-9B-MLX-8bit / 6bit / 4bit / 3bit | MLX | no disponible | no disponible | MIT | Hugging Face (Xylolabs) |
+No hay una comparativa directa publicada en la información aportada sobre otros modelos de 9B multimodales. La comparación más relevante es entre formatos del mismo modelo:
+
+| Version | Tamano | Formato | Complejo de ejecucion |
+|---|---:|---|---|
+| Ornith-1.5-9B-NVFP4 (esta) | 7,91 GB | safetensors NVFP4 W4A16 | vLLM en GPU NVIDIA con FP4; gestión de KV en 1,1 GB a 32K |
+| Ornith-1.5-9B (BF16 original) | ~18 GB (estimado, no disponible oficialmente) | safetensors BF16 | vLLM/torch; requiere >16 GB de VRAM |
+| Ornith-1.5-9B-GGUF | No disponible | GGUF | llama.cpp en CPU o GPU consumer mixta |
+| Ornith-1.5-9B-MLX-8/6/4/3bit | No disponible | MLX | Apple Silicon |
+| Ornith-1.5-9B-Tenstorrent-Tensix | No disponible | pesos Tenstorrent Tensix | Hardware Tenstorrent (no afiliado) |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion y sesgos del modelo base: no disponibles en la informacion proporcionada.
-- La cuantizacion a W4A16 introduce una degradacion medible: Media KL de 0.04558 y perplejidad ligeramente superior a BF16 (13,1 frente a 12,9 en WikiText-2). Con activaciones en 4 bits la perdida es mayor (13,7 y 17,3).
-- La ventana de contexto de 32.768 tokens es la configuracion de ejemplo en vLLM; no se confirma si el modelo base soporta contextos mayores.
-- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue en produccion.
-- Licencia MIT heredada del modelo base, lo que permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc. (marcas Tensix, Blackhole y Wormhole son de Tenstorrent).
-- El recuento de parametros de 9B procede del nombre del modelo y no ha sido verificado de forma independiente.
-- La revision del 23 de diciembre de 2026 reemplazo los pesos; quien haya descargado versiones anteriores debe actualizarlas.
+- Alucinación: como todo modelo de 9B, puede inventar contenido; se recomienda verificación de la salida de texto y refusal en escenarios críticos.
+- Idiomas: no se documenta el conjunto de idiomas soportados; no asumir una cobertura multilingüe amplia sin probarla.
+- Riesgo de regresión por cuantización: la coincidencia top-1 con BF16 es del 91,01 % y la perplejidad sube de 12,9 a 13,1 en WikiText-2 (0,2 puntos), pero en tareas largas o de código puede acumularse deriva; usar benchmarks propios antes de producción.
+- Restricción de hardware: el formato NVFP4 está pensado para aceleradores NVIDIA con soporte FP4; en otras GPU el rendimiento puede degradarse y con activaciones NVFP4 la perplejidad empeora (13,7/17,3 en la DGX Spark).
+- Dos shards de pesos fueron reemplazados el 2026-12-23 para que las capas fusionadas por vLLM compartan escala. Descargas anteriores a esa fecha deben repetirse; ver `BENCHMARKS.md#replaced-files`.
+- Licencia MIT del modelo y de la cuantización; el repo incluye `LICENSE` y `NOTICE`. No hay afiliación con Tenstorrent Inc. (Xylolabs es un proyecto comunitario independiente).
+- La cuantización solo afecta a pesos (W4A16); no optimiza activaciones, por lo que la ventaja de memoria es en pesos, no en el pico de memoria de activación.
+- No se documentan sesgos específicos de esta versión cuantizada; heredar los del modelo base no es posible siquiera de forma cuantitativa por falta de datos en la información disponible.
 
 ## Enlaces
 
-- https://huggingface.co/Xylolabs/Ornith-1.5-9B-NVFP4
-- https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- https://huggingface.co/ornith-ai/Ornith-1.5-9B/tree/489cb97981b8654bcfcf30ce1f94ed1b62e07b53
-- https://huggingface.co/Xylolabs/Ornith-1.5-9B-GGUF
-- https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit
-- https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-6bit
-- https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-4bit
-- https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-3bit
-- https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix
-- https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- Hugging Face del modelo: https://huggingface.co/Xylolabs/Ornith-1.5-9B-NVFP4
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B (commit fijado: `489cb97981b8`)
+- GGUF: https://huggingface.co/Xylolabs/Ornith-1.5-9B-GGUF
+- MLX 8 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit
+- MLX 6 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-6bit
+- MLX 4 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-4bit
+- MLX 3 bits: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-3bit
+- Tenstorrent Tensix: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix
+- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/ornith-1.5-9b-nvfp4/
+- vLLM: https://github.com/vllm-project/vllm
+- Repositorio de la metodología: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentación de benchmarks del repo: `BENCHMARKS.md` y `accuracy-by-size.csv` (en la raíz del repo de Hugging Face)

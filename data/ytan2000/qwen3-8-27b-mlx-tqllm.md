@@ -1,100 +1,86 @@
 # YTan2000/Qwen3.8-27B-MLX-tqLLM
 
 ## Resumen
+Qwen3.8-27B-MLX-tqLLM es un reempaquetado en formato GGUF de los pesos cuantizados a 4 bits del modelo Qwen3.8-27B (publicados originalmente por mlx-community), preparado por YTan2000 para la libreria de inferencia tqLLM sobre Apple Silicon. El modelo resuelve un problema de infraestructura: permite ejecutar en chips Apple (Metal) los pesos MLX 4-bit sin recuantizar, junto con un drafter DFlash2 para decodificacion especulativa y una variante opcional con indexadores QSA que habilita atencion dispersa a partir de 48K claves.
 
-Qwen3.8-27B-MLX-tqLLM es un repositorio de pesos redistribuidos del modelo Qwen3.8-27B en cuantizacion de 4 bits, empaquetados en formato GGUF para su uso con tqLLM sobre Apple Silicon. Lo publica el usuario YTan2000 y deriva directamente de `mlx-community/Qwen3.8-27B-4bit`: no se reentrena ni se recuantiza, solo se cambia el contenedor para que el motor tqLLM lo lea nativamente en chips de Apple con Metal. El modelo original pertenece a la familia Qwen, desarrollada por Alibaba Qwen.
-
-El repositorio incluye tres artefactos: el modelo en 4 bits, un drafter DFlash2 de z-lab para decodificacion especulativa y una variante con 16 indexadores QSA (atención dispersa) que permite procesar contexto largo por encima de 48K claves. Esta ultima variante esta pensada para reducir el coste computacional de la atencion en ventanas de contexto muy grandes, hasta 256K tokens segun las pruebas del autor.
-
-Su relevancia es practica: ofrece un camino para ejecutar un modelo de 27B en 4 bits sobre Macs con memoria unificada, con cifras de decodificacion medidas en un M5 Pro de 48 GB (entre 27,5 y 62,1 tok/s segun contexto). La licencia es Apache-2.0. No obstante, el autor declara 0 descargas y 0 likes, y el pipeline no esta especificado, por lo que conviene tratarlo como un artefacto experimental de nicho.
+La relevancia reciente viene de sus cifras de rendimiento publicadas en M5 Pro de 48 GB: 51,9 tok/s a 8K de contexto, 38,9 tok/s a 128K y 27,5 tok/s a 256K, con decodificacion exacta (`--exact on`). Requiere tqLLM 1.4.1 o superior. La arquitectura, la longitud de contexto nativa y el numero exacto de parametros del modelo base no estan documentados en la informacion disponible; los metadatos del Hub indican 1.924.404.480 parametros de pesos y un repositorio de 33,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.8-27B); pesos empaquetados en GGUF para tqLLM |
-| Parametros totales | 1.924.404.480 (segun safetensors del repo; discrepante con el nombre "27B", ver limitaciones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 256K tokens en las pruebas del autor; 70K en el ejemplo de invocacion; QSA activa atencion dispersa a partir de 48K claves |
-| Tipos de cuantizacion | 4 bits (MLX 4-bit); variante con indexadores QSA en FP16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (transformers derivado de Qwen3.8-27B; soporta QSA, atencion dispersa a partir de 48K claves) |
+| Parametros totales | No disponible en la model card; metadatos del Hub: 1.924.404.480 parametros de pesos (repositorio de 33,0 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la model card; el ejemplo oficial arranca con `--context 70000` y los benchmarks cubren hasta 256K |
+| Tipos de cuantizacion | 4 bits (pesos MLX 4-bit reempaquetados a GGUF); indexadores QSA en FP16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tres ficheros: modelo, drafter y variante QSA) |
+| Formato de pesos | GGUF (tres archivos: modelo base, drafter DFlash2 y variante con QSA) |
 
 ## Arquitectura y entrenamiento
+El repositorio no entrena un modelo propio: repaqueta los pesos cuantizados a 4 bits de `mlx-community/Qwen3.8-27B-4bit` en el layout GGUF que lee tqLLM en Apple Silicon, sin recuantizar. Incluye tres artefactos: `Qwen3.8-27B-MLX-4bit.gguf` (modelo, con el mismo esquema de codigos que la version MLX), `Qwen3.8-27B-DFlash2-MLX-4bit.gguf` (drafter DFlash2 de z-lab en 4 bits, para decodificacion especulativa) y `Qwen3.8-27B-MLX-4bit-QSA.gguf` (modelo mas los 16 indexadores QSA de higa2515/Qwen3.8-27B-QSA-BF16 en FP16, que activan atencion dispersa por encima de 48K claves).
 
-El modelo subyacente es Qwen3.8-27B, un transformer de la familia Qwen. Este repositorio no entrena ni afina: toma los pesos ya cuantizados a 4 bits por mlx-community y los reempaqueta en el layout GGUF que consume tqLLM en Apple Silicon, sin recuantizar. El autor afirma que los codigos son identicos a los de `mlx-community/Qwen3.8-27B-4bit`.
-
-La innovacion tecnica del paquete es la integracion de dos componentes adicionales. Por un lado, el drafter DFlash2 de z-lab en el mismo layout, que habilita decodificacion especulativa; el autor indica que con `--exact on` cada texto generado coincide con la decodificacion plana token a token. Por otro, la variante QSA incorpora 16 indexadores de atencion dispersa (procedentes de higa2515/Qwen3.8-27B-QSA-BF16, en FP16) basados en el paper arXiv 2608.30320, que activan atencion dispersa a partir de 48K claves. El autor advierte que QSA altera el texto generado, aunque la salida especulativa sigue coincidiendo con la decodificacion plana del mismo fichero. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La innovacion tecnica principal es la integracion de QSA (referencia arXiv 2608.30320) con decodificacion especulativa exacta: `--exact on` garantiza que cada texto generado coincide con decodificacion uno a uno. Hay que tener en cuenta que el archivo QSA cambia el texto de salida (la salida especulativa sigue igualando a la decodificacion plana de ese mismo archivo) y `--qsa-from N|off` controla el umbral de activacion. Datos de entrenamiento, dataset y proceso de alineacion (RLHF/DPO) no disponibles.
 
 ## Capacidades
-
-- Generacion de texto conversacional: el tag `conversational` y el pipeline asociado indican uso en dialogos multi-turno.
-- Contexto largo: soporta ventanas de hasta 256K tokens en las pruebas del autor, con atencion dispersa QSA a partir de 48K claves para contener el coste.
-- Decodificacion especulativa: el drafter DFlash2 acelera la generacion manteniendo equivalencia exacta con la decodificacion plana cuando se activa `--exact on`.
-- Ejecucion en Apple Silicon: compatible con Metal y el motor tqLLM 1.4.1; tambien se compara con TensorFold 1.2.1 y Splash 1.4.0.
-- Endpoints compatibles: el tag `endpoints_compatible` sugiere integracion con APIs de tipo OpenAI, aunque no se detalla en la model card.
-- Capacidades de codigo, matematicas, vision, audio, tool calling o agentes: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional (pipeline `conversational`, `endpoints_compatible`).
+- Decodificacion especulativa con drafter DFlash2, con garantia de salida exacta respecto a decodificacion clasica.
+- Atencion dispersa (QSA) a partir de 48K claves, lo que permite contextos muy largos en memoria unificada.
+- Contexto medio de ejecucion documentado de hasta 70K en el ejemplo oficial y probado hasta 256K en los benchmarks.
+- Razonamiento, codigo, matematicas, tool calling y capacidades multilingues: no disponibles en la informacion proporcionada (se heredarian del modelo base, no documentadas aqui).
 
 ## Casos de uso
-
-- Asistente conversacional local en Mac: con 4 bits y memoria unificada, el modelo cabe en equipos de 48 GB y permite dialogos multi-turno sin salir del dispositivo, util para entornos con requisitos de privacidad.
-- Procesamiento de documentos largos: la ventana de hasta 256K tokens y la atencion dispersa QSA permiten resumir o consultar contratos, informes o codebases extensos en una sola pasada.
-- Generacion aumentada por recuperacion (RAG) con contexto amplio: al soportar decenas de miles de tokens, se pueden inyectar muchos fragmentos recuperados sin truncar, reduciendo perdida de informacion.
-- Desarrollo y pruebas en Apple Silicon: investigadores que necesiten reproducir resultados con tqLLM 1.4.1 disponen de un paquete listo con drafter y variante QSA para comparar latencias.
-- Evaluacion de decodificacion especulativa: el drafter DFlash2 y el modo `--exact on` permiten medir aceleraciones verificando que la salida no cambia.
-- Despliegue de bajo coste en estaciones de trabajo Mac: sustituye a GPUs dedicadas en prototipos y demos internas, con throughput medido de 27,5 a 62,1 tok/s en un M5 Pro de 48 GB.
-- Experimentacion con atencion dispersa: la variante QSA sirve para estudiar el impacto de la atencion dispersa en calidad y velocidad en contextos de 64K a 256K.
+- Inferencia local en Mac: ejecutar un modelo de 4 bits con hasta 70K de contexto mediante `tqserve` en un M5 Pro de 48 GB, con 51,9 tok/s a 8K y 38,9 tok/s a 128K.
+- Procesado de documentos largos: analisis de contratos, informes o libros completos aprovechando contextos de 64K-256K con el archivo QSA, donde la decodificacion se mantiene en 45,7 tok/s a 64K y 49,6 tok/s a 128K.
+- Asistentes conversacionales locales en Mac: el modelo declara pipeline conversacional y `endpoints_compatible`, lo que permite integrarlo como endpoint OpenAI-compatible sin salir del equipo.
+- Generacion de codigo asistida en escritorio: con decodificacion exacta y spec decoding se obtiene velocidad interactiva sin sacrificar reproducibilidad.
+- Prototipado de aplicaciones de agentes en Apple Silicon: el contexto largo y la atencion dispersa reducen el coste de mantener historiales extensos y resultados de herramientas.
+- Evaluacion comparativa de motores de inferencia: el repositorio publica tablas comparativas frente a TensorFold 1.2.1 y Splash 1.4.0, util para decidir el runtime en produccion local.
+- Investigacion sobre atencion dispersa y decodificacion especulativa: permite probar QSA y DFlash2 en un entorno real con umbral configurable (`--qsa-from`).
 
 ## Benchmarks y rendimiento
-
-El autor publica velocidades de decodificacion (tok/s) en un M5 Pro de 48 GB, una peticion, greedy y `--exact on`:
+Métricas de decodificacion (tok/s) en M5 Pro de 48 GB, una request, greedy, `--exact on`:
 
 | Contexto | 8K | 16K | 32K | 64K | 128K | 256K |
 |---|---|---|---|---|---|---|
 | tqLLM 1.4.1 | 51,9 | 62,1 | 56,1 | 48,8 | 38,9 | 27,5 |
-| tqLLM 1.4.1, fichero QSA | denso | denso | denso | 45,7 | 49,6 | no disponible |
+| tqLLM 1.4.1, archivo QSA | denso | denso | denso | 45,7 | 49,6 | no disponible |
 | TensorFold 1.2.1 | 61,0 | 54,4 | 49,9 | 41,4 | 34,7 | no cabe |
 | Splash 1.4.0 | 60,8 | 62,4 | 48,4 | 43,9 | 35,9 | 24,5 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Observacion: TensorFold domina en 8K y 16K; tqLLM y el archivo QSA mejoran a partir de 64K, con la mayor ventaja en 128K (49,6 frente a 34,7 y 35,9) y en 256K (27,5 frente a 24,5). No se publican resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: el repo ocupa 33,0 GB; en un Mac de 48 GB de memoria unificada el modelo en 4 bits y el drafter caben con margen para el contexto.
-- GPU recomendadas: Apple Silicon con Metal; el autor mide en un M5 Pro de 48 GB. No se documentan requisitos para GPUs NVIDIA o AMD.
-- GPU de consumo: no aplica en el sentido tradicional; el objetivo son chips Apple (M-series) con memoria unificada suficiente.
-- Despliegue: tqLLM 1.4.1 mediante `tqserve`; se comparan TensorFold 1.2.1 y Splash 1.4.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 27,5 a 62,1 tok/s segun contexto en M5 Pro de 48 GB; con QSA se obtienen 45,7 tok/s a 64K y 49,6 tok/s a 128K, frente a 48,8 y 38,9 sin QSA.
+- Memoria: el ejemplo de la model card usa un M5 Pro con 48 GB de memoria unificada y contexto de 70.000 tokens; TensorFold no cabe en 256K en ese hardware.
+- Peso del repositorio: 33,0 GB (incluye los tres GGUF).
+- Equipo recomendado: Apple Silicon (Metal) con al menos 48 GB de memoria unificada para contextos de 70K+; no disponibles requisitos para GPUs NVIDIA/AMD.
+- GPU consumer: el modelo esta orientado exclusivamente a Apple Silicon; no hay informacion sobre compatibilidad con RTX u otras GPU consumer.
+- Motores de despliegue: tqLLM 1.4.1 (tqllm.com) con `tqserve`; el drafter DFlash2 se pasa con `-md`.
+- Latencia/throughput conocidos: 51,9-62,1 tok/s a 8K-16K y hasta 27,5 tok/s a 256K en M5 Pro de 48 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo/motor | Tipo | Contexto | Rendimiento (128K) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YTan2000/Qwen3.8-27B-MLX-tqLLM | 1.924.404.480 (safetensors) | hasta 256K | GGUF para tqLLM | Apache-2.0 | Incluye drafter DFlash2 y variante QSA |
-| mlx-community/Qwen3.8-27B-4bit | no disponible | no disponible | MLX 4-bit | no disponible | Modelo base del que deriva |
-| higa2515/Qwen3.8-27B-QSA-BF16 | no disponible | no disponible | BF16 | Apache-2.0 | Origen de los 16 indexadores QSA |
-| z-lab/Qwen3.8-27B-DFlash2 | no disponible | no disponible | no disponible | no disponible | Drafter de decodificacion especulativa |
-
-No se dispone de datos de rendimiento de calidad para comparar con alternativas de la misma categoria.
+| Qwen3.8-27B-MLX-tqLLM (tqLLM 1.4.1) | Repack GGUF 4-bit | hasta 256K (bench) | 38,9 tok/s (49,6 con QSA) | Apache-2.0 | Hugging Face |
+| TensorFold 1.2.1 | Motor/runtime | no cabe a 256K en 48 GB | 34,7 tok/s | No disponible | No disponible |
+| Splash 1.4.0 | Motor/runtime | hasta 256K | 35,9 tok/s | No disponible | No disponible |
+| mlx-community/Qwen3.8-27B-4bit | Modelo base cuantizado | No disponible | No aplica (pesos, no runtime) | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Discrepancia de tamano: el nombre indica 27B, pero los safetensors declaran 1.924.404.480 parametros; conviene verificar antes de planificar recursos.
-- Dependencia de herramienta: requiere tqLLM 1.4.1 y no funciona con otros motores de inferencia habituales.
-- Plataforma limitada: disenado para Apple Silicon con Metal; sin soporte documentado para GPUs NVIDIA o AMD.
-- QSA altera la salida: el autor advierte que la atencion dispersa cambia el texto generado; usar `--qsa-from off` si se requiere fidelidad al modelo denso.
-- Riesgo de alucinacion: no se documentan evaluaciones de calidad ni tasas de alucinacion.
-- Idiomas: no se especifican los idiomas soportados.
-- Madurez: 0 descargas y 0 likes; artefacto experimental sin validacion comunitaria.
-- Licencia: Apache-2.0 permite uso comercial, pero debe respetarse la licencia del modelo base y de los componentes de terceros (Qwen, mlx-community, z-lab, higa2515).
-- Sin benchmarks de calidad publicados: no hay datos de MMLU, HumanEval u otros para evaluar el rendimiento real.
+- Requiere tqLLM 1.4.1 o superior; la guia de instalacion remite a docs/guides/mac.md.
+- El archivo con QSA modifica la salida de texto respecto a decodificacion densa; la garantia de exactitud solo se aplica contra la decodificacion plana del mismo archivo.
+- Compatibilidad limitada a Apple Silicon: no hay informacion sobre uso en GPUs NVIDIA/AMD.
+- Licencia Apache-2.0 en el repack; la licencia de mlx-community/Qwen3.8-27B-4bit y de Qwen3.8-27B no se detalla en la informacion disponible, por lo que conviene verificar antes de uso comercial.
+- No hay datos publicados de sesgo, riesgo de alucinacion, idiomas soportados ni benchmarks de calidad; los detalles de infraestructura de 33 GB exigen espacio y memoria unificada suficiente.
+- La model card no documenta la longitud de contexto nativa del modelo base; el techo real depende del motor y de la memoria disponible.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/YTan2000/Qwen3.8-27B-MLX-tqLLM
+- Modelo en Hugging Face: https://huggingface.co/YTan2000/Qwen3.8-27B-MLX-tqLLM
 - Modelo base: https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
-- Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Indexadores QSA: https://huggingface.co/higa2515/Qwen3.8-27B-QSA-BF16
+- Drafter DFlash2: z-lab/Qwen3.8-27B-DFlash2 (referencia citada en la model card)
+- Indexadores QSA: higa2515/Qwen3.8-27B-QSA-BF16 (referencia citada en la model card)
 - Paper QSA: arXiv 2608.30320
-- Motor tqLLM: https://tqllm.com (documentacion de Mac en docs/guides/mac.md)
+- Motor tqLLM: tqllm.com
+- Guia de Mac: docs/guides/mac.md

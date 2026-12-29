@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Solstice Prism 60M fp8 es la version cuantizada a 8 bits (weight-only, formato float8_e4m3fn) del codificador de texto Solstice Prism 60M, un modelo de 60 millones de parametros desarrollado por ThalisAI como sustituto destilado del codificador T5Gemma-2b. Su funcion es convertir prompts textuales en embeddings que alimentan al generador de pixel art Solstice 62M, un modelo de difusion de imagenes. No es un modelo generativo de texto: su pipeline en Hugging Face es `feature-extraction`.
+Solstice Prism 60M fp8 es la versión cuantizada en fp8 de Solstice Prism 60M (`ThalisAI/solstice-prism-60m-t5gemma2b`), un codificador de texto de 60 millones de parámetros destilado a partir del encoder de T5Gemma-2b y desarrollado por ThalisAI. Su función no es generar texto, sino producir representaciones (embeddings) de prompts que alimentan el modelo de generación de sprites pixel art Solstice 62M.
 
-La relevancia de esta version radica en el ahorro de recursos: el archivo `model_fp8.safetensors` ocupa 74 MB frente a los 290 MB del modelo en fp32, y el codificador consume 0,07 GB de VRAM frente a 0,27 GB, manteniendo un 96,8 % de solapamiento de silueta en las imagenes generadas respecto al codificador de referencia en fp32. La cuantizacion es solo de pesos: las activaciones se calculan en bf16 (GPU) o fp32 (CPU), por lo que no hay ganancia de velocidad, solo menor huella de memoria y descarga mas ligera.
+La pieza concreta de este repositorio es una cuantización weight-only en `float8_e4m3fn`: el archivo `model_fp8.safetensors` ocupa 74 MB frente a los 290 MB del modelo fp32, y reduce la memoria GPU del encoder de 0,27 GB a 0,07 GB. Las activaciones se siguen calculando en bf16 o fp32, por lo que la ganancia es de memoria y de tamaño de descarga, no de velocidad.
 
-La version actual (revision de diciembre de 2026) se cuantiza a partir de la version 3 del modelo base, que amplia el vocabulario a 85.895 filas (antes 57.785), mejora el manejo de mayusculas y erratas e incorpora 32 tokens de activacion reservados `<unusedN>`. El modelo se distribuye bajo los terminos de uso de Gemma.
+Es relevante ahora porque la versión 3 (25 de diciembre de 2026) amplía el vocabulario de 57.785 a 85.895 entradas, mejora el tratamiento de mayúsculas y erratas e incorpora 32 tokens reservados `<unusedN>` como disparadores, sin cambiar el formato ni el código de carga. La cuantización mantiene un solapamiento de silueta del 95,2 % respecto al encoder fp32 en la comparación publicada, lo que la hace utilizable en entornos con VRAM muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer codificador (derivado destilado de T5Gemma-2b), codigo propio `solstice_prism` con `custom_code` |
-| Parametros totales | 60 millones (aproximado, segun nomenclatura del modelo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 weight-only: capas lineales y de embedding en `float8_e4m3fn` con una escala bf16 por fila de salida (`weight x weight_scale`); resto de tensores en su dtype original |
-| Idiomas soportados | no disponible (el tokenizador es el de Gemma, sin modificar) |
-| Licencia | Gemma Terms of Use (derivado de modelo Gemma), con Gemma Prohibited Use Policy |
-| Formato de pesos | safetensors (`model_fp8.safetensors`, 74 MB); metadatos de formato `solstice-fp8-rows`; requiere PyTorch 2.1 o superior y una version de safetensors con soporte de `F8_E4M3` |
+| Arquitectura | Encoder transformer tipo T5Gemma destilado (clase `solstice_prism`, con codigo propio `modeling_solstice_prism.py`) |
+| Parametros totales | 60M (segun el nombre del modelo; el dato exacto no se detalla en la ficha) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 weight-only (`float8_e4m3fn` en lineales y embeddings, con una escala bf16 por fila de salida); se distribuye tambien la version fp32/bf16 base |
+| Idiomas soportados | No disponible (tokenizer de Gemma sin modificar) |
+| Licencia | Gemma Terms of Use, con Gemma Prohibited Use Policy |
+| Formato de pesos | `model_fp8.safetensors` (74 MB), metadatos `solstice-fp8-rows`; la version fp32 ocupa 290 MB |
+| Pipeline | feature-extraction (text-encoder) |
+| Tamano del repositorio | 0,2 GB |
+| Requisitos de carga | PyTorch 2.1 o superior y una version de safetensors compatible con `F8_E4M3` |
+| Modelo base | `ThalisAI/solstice-prism-60m-t5gemma2b` (version 3, 2026-12-25) |
+| Descargas / likes | 188 descargas, 0 likes (a fecha de la ficha) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador de texto de 60 millones de parametros obtenido por destilacion a partir del codificador T5Gemma-2b, con arquitectura de transformer tipo encoder y pipeline de extraccion de caracteristicas. El repositorio incluye codigo de modelo propio (`configuration_solstice_prism.py`, `modeling_solstice_prism.py`) junto con el tokenizador de Gemma sin modificar. La cuantizacion fp8 almacena cada peso lineal y de embedding como `float8_e4m3fn` acompanado de una escala bf16 por fila de salida, de modo que el peso efectivo es la multiplicacion de ambos; las normas, sesgos y la tabla de remapeo de tokens conservan su precision original.
+El modelo es un codificador de texto destilado que actúa como sustituto del encoder de T5Gemma-2b dentro del pipeline de Solstice. La arquitectura sigue el esquema de encoder transformer de T5Gemma, con código propio distribuido en el repositorio (`configuration_solstice_prism.py` y `modeling_solstice_prism.py`) y el tokenizer de Gemma sin modificar (`tokenizer.json`, `tokenizer.model`, `tokenizer_config.json`).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de destilacion ni el uso de tecnicas como RLHF o DPO. En cuanto a la version 3 del modelo base, la model card indica un vocabulario ampliado a 85.895 filas, mejor tratamiento de mayusculas y erratas, y 32 tokens de activacion reservados `<unusedN>`. Las activaciones se calculan en bf16 o fp32 segun el dispositivo, sin decodificacion especulativa ni atencion lineal documentadas.
+La cuantización es weight-only: cada capa lineal y de embedding guarda `<module>.weight` en `float8_e4m3fn` y `<module>.weight_scale` como una escala bf16 por fila de salida, reconstruyendo el peso efectivo como `weight × weight_scale`. El resto de tensores (norms, biases y la tabla de remapeo de tokens) conserva su dtype original. Las claves del state dict son las ordinarias del modelo. La versión 3 amplía la tabla de vocabulario a 85.895 filas y añade 32 tokens `<unusedN>` reservados como disparadores. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion de caracteristicas y embeddings de texto para condicionar modelos generativos de imagen (en concreto, el generador de pixel art Solstice 62M).
-- Codificacion de prompts en lenguaje natural para generacion de sprites de pixel art: la model card muestra 16 leyendas de ejemplo evaluadas con el modelo Regular.
-- Manejo mejorado de mayusculas y erratas en la version 3 del modelo base.
-- Vocabulario de 85.895 entradas basado en el tokenizador de Gemma, con 32 tokens de activacion reservados `<unusedN>`.
-- Ejecucion en CUDA (computo en bf16) y en CPU (computo en fp32).
-- Integracion directa en el script `generate.py` de Solstice 62M mediante el alias `prism-60m-fp8`, sin paso de conversion.
-- Integracion en ComfyUI mediante el nodo Pixel Art Nodes (`Solstice Prism 60M fp8` en el Pixel Art Text Encoder Loader, con opcion `allow_download`).
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision, audio y modo thinking: no disponible (el modelo es exclusivamente un codificador de texto).
+- Extracción de características y generación de embeddings de texto para condicionar modelos generativos (en concreto, el generador de sprites Solstice 62M).
+- Codificación de prompts descriptivos en inglés orientados a pixel art, con buen comportamiento en mayúsculas y erratas segun la ficha del autor.
+- Integración directa con el pipeline de Solstice 62M mediante el alias `prism-60m-fp8` en `generate.py` o mediante ruta local con `--text-encoder-dtype fp8`.
+- Ejecución en CUDA (cómputo en bf16) y en CPU (cómputo en fp32).
+- Integración con ComfyUI a través del nodo Pixel Art Text Encoder Loader del paquete `comfyui-pixel-art-nodes`.
+- 32 tokens `<unusedN>` reservados como disparadores para control condicional del pipeline.
+- No es un modelo generativo de texto: no tiene modo de razonamiento, tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
 
-- Generacion de sprites de pixel art desde prompts: usar el codificador como entrada textual de Solstice 62M para producir sprites consistentes con la descripcion; el ahorro de 0,20 GB de VRAM frente a la version fp32 facilita ejecutar ambos modelos en la misma GPU.
-- Despliegue en GPU de gama consumer con VRAM limitada: al consumir solo 0,07 GB de memoria para el codificador, queda mas margen para el modelo de difusion y para el codificador de imagen en tarjetas de 8-12 GB.
-- Integracion en ComfyUI: el nodo Pixel Art Text Encoder Loader expone el modelo como `Solstice Prism 60M fp8` y permite descarga automatica en el primer uso, lo que simplifica flujos de trabajo de artistas y disenadores.
-- Distribucion de packs de modelos: el archivo de 74 MB frente a 290 MB reduce el peso de descarga de un pack completo de Solstice 62M, relevante en entornos con ancho de banda limitado.
-- Prototipado rapido en CPU: el modelo puede cargarse y ejecutarse en CPU en fp32 para pruebas de codificacion de prompts sin requerir GPU.
-- Evaluacion comparativa de cuantizaciones: util como referencia para medir el impacto de fp8 en pipelines de difusion condicionada por texto (96,8 % de solapamiento de silueta y diferencia de color de 8,4 sobre 255 respecto a fp32).
-- Produccion con requisitos de fidelidad maxima: no es el caso de uso recomendado para este archivo; la model card indica usar el codificador fp32 o bf16 cuando se necesite maxima proximidad a las condiciones de entrenamiento.
+- Generación de sprites pixel art condicionada por texto: el encoder transforma la descripción (por ejemplo, "a knight in silver armour holding a sword, facing left") en el embedding que consume Solstice 62M, con 0,07 GB de VRAM frente a 0,27 GB en fp32.
+- Despliegue en GPUs de gama baja o entornos con VRAM muy ajustada: al reducir el encoder a 0,07 GB, el presupuesto de memoria queda casi íntegro para el modelo de imagen, algo crítico en tarjetas de 8 GB o menos.
+- Distribución empaquetada en aplicaciones de escritorio: el archivo de 74 MB frente a 290 MB facilita incluir el encoder en instaladores o descargas iniciales sin sacrificar calidad perceptible (95,2 % de solapamiento de silueta).
+- Flujos de trabajo en ComfyUI: carga directa como `Solstice Prism 60M fp8` en el nodo de text encoder, con descarga automática opcional (`allow_download`), útil para pipelines de generación por lotes de assets de videojuego.
+- Prototipado e iteración rápida de prompts: el tiempo de carga es prácticamente idéntico al fp32 (2,0 s frente a 2,1 s en RTX A6000), así que se puede usar como encoder por defecto durante la exploración de prompts y cambiar a fp32 solo para las tomas finales.
+- Investigación sobre cuantización weight-only en encoders pequeños: el repositorio documenta el formato (`solstice-fp8-rows`) y ofrece métricas comparativas fp8 frente a fp32, lo que sirve como referencia reproducible para estudios de cuantización en modelos de 60M.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una medicion de fidelidad del codificador en un RTX A6000 con el modelo Regular (30 pasos Heun, guidance 4), comparando 16 leyendas en dos bloques de semillas frente al codificador fp32:
+La ficha del autor publica una comparación de fidelidad del encoder, medida en una RTX A6000 con el modelo Solstice 62M 1.0 (d62-1224) Regular, 30 pasos Heun y guidance 4, sobre 16 captions y dos bloques de semilla comparados con el sprite generado por el encoder fp32 desde el mismo ruido:
 
-| Codificador | Memoria GPU | Tiempo de carga | Solapamiento de silueta | Diferencia de color (sobre 255) |
+| Encoder | Memoria GPU | Tiempo de carga | Solapamiento de silueta | Diferencia de color (de 255) |
 |---|---|---|---|---|
 | Solstice Prism 60M fp32 | 0,27 GB | 2,1 s | referencia | referencia |
-| Solstice Prism 60M fp8 (este archivo) | 0,07 GB | 2,0 s | 96,8 % | 8,4 |
+| Este archivo (fp8) | 0,07 GB | 2,0 s | 95,2 % | 12,2 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el modelo es un codificador de texto y no un modelo de generacion.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u similares) en la informacion disponible; el modelo es un encoder de características y no un modelo de generación de texto.
 
 ## Requisitos de hardware
 
-- VRAM para el codificador: 0,07 GB en fp8 frente a 0,27 GB en fp32 (datos del autor en RTX A6000).
-- GPU recomendadas: RTX A6000 (medicion oficial); cualquier GPU con soporte CUDA y PyTorch 2.1 o superior puede ejecutarlo con computo en bf16.
-- GPU consumer: cabe en cualquier GPU consumer con soporte bf16; el coste de memoria del codificador es negligible comparado con el generador de imagen Solstice 62M.
-- CPU: soportado, con computo en fp32.
-- Opciones de despliegue: libreria `transformers` con `custom_code`; script `generate.py` de Solstice 62M (alias `prism-60m-fp8` o ruta local con `--text-encoder-dtype fp8`); ComfyUI mediante Pixel Art Nodes. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la cuantizacion no reduce el tiempo de computo segun la model card (solo memoria y tamano de descarga).
+- VRAM del encoder: 0,07 GB en fp8 frente a 0,27 GB en fp32 (medido en RTX A6000).
+- GPU recomendadas: cualquier GPU CUDA con al menos 0,1 GB libre para el encoder; el requisito dominante es el del modelo de imagen Solstice 62M que lo acompaña. La medición de referencia se hizo en una RTX A6000.
+- Cabe en cualquier GPU consumer actual (RTX 30/40, incluso iGPU con soporte CUDA o CPU); el cuello de botella nunca será el encoder.
+- Ejecución en CPU: soportada, con cómputo en fp32.
+- Opciones de despliegue: `generate.py` del repositorio Solstice 62M (alias `prism-60m-fp8` o ruta local con `--text-encoder-dtype fp8`), librería `transformers` con `trust_remote_code` por el código personalizado, y ComfyUI mediante `comfyui-pixel-art-nodes`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (el formato es safetensors fp8 con escalas por fila, no GGUF).
+- Latencia y throughput: el tiempo de carga medido es de 2,0 s; no se publican cifras de latencia por prompt ni throughput. La cuantización no aporta ganancia de velocidad, solo de memoria y descarga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria GPU (codificador) | Licencia | Disponibilidad |
+| Modelo | Parametros | Memoria GPU del encoder | Fidelidad vs fp32 | Formato | Licencia |
 |---|---|---|---|---|---|
-| Solstice Prism 60M fp8 (este) | 60 M | no disponible | 0,07 GB | Gemma Terms of Use | Hugging Face, 131 descargas |
-| Solstice Prism 60M fp32 | 60 M | no disponible | 0,27 GB | Gemma Terms of Use | Hugging Face |
-| T5Gemma-2b (referencia upstream) | 2.000 M | no disponible | no disponible | Gemma Terms of Use | Hugging Face / Google |
-| Otros codificadores de texto pequenos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Solstice Prism 60M fp8 (este) | 60M | 0,07 GB | 95,2 % solapamiento de silueta; diff. color 12,2 | safetensors fp8 | Gemma Terms |
+| Solstice Prism 60M fp32/bf16 (base) | 60M | 0,27 GB | referencia | safetensors fp32/bf16 | Gemma Terms |
+| Encoder T5Gemma-2b (sustituido) | ~2B | No disponible | No disponible | No disponible | Gemma Terms |
 
-La comparativa con modelos externos de la misma categoria no esta documentada en la informacion disponible. Frente a su referencia upstream T5Gemma-2b, el modelo es aproximadamente 33 veces menor en parametros y esta destilado para la tarea especifica de condicionar el generador de pixel art.
+No se dispone de datos comparativos frente a otros encoders destilados de tamaño similar (por ejemplo, variantes de T5-small o MiniLM) dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion fp8 modifica algunos pixeles: se conservan el sujeto y la composicion de los sprites, pero difieren un pequeno porcentaje de pixeles de silueta y algunos tonos (solapamiento de 96,8 %, diferencia de color de 8,4 sobre 255).
-- Sin ganancia de velocidad: solo los pesos estan en fp8; las activaciones se computan en bf16 o fp32, asi que el ahorro es exclusivamente de memoria y de tamano de descarga.
-- Para maxima fidelidad a las condiciones de entrenamiento se recomienda el codificador fp32 o bf16.
-- El modelo no es un generador de texto: solo produce embeddings, por lo que no sirve para tareas de chat, razonamiento o codigo.
-- Requiere PyTorch 2.1 o superior y una version de safetensors con soporte de `F8_E4M3`; versiones anteriores no cargaran el archivo.
-- Uso sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; es un derivado de modelo Gemma y las restricciones de uso comercial de esos terminos aplican.
-- Cambios de revision: la version actual corresponde a la version 3 del modelo base (vocabulario de 85.895 filas); para fijar la version 2 hay que anclar la revision `4fc3b148ac87de76a8ff31fbcd26ca1b25cf7dfd`.
-- Idiomas soportados y sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica directamente al ser un codificador, pero prompts ambiguos o fuera de distribucion pueden degradar la fidelidad de los sprites generados.
+- La cuantización fp8 altera ligeramente la salida: cambia un pequeño porcentaje de píxeles de silueta y algunos tonos (diferencia de color de 12,2 sobre 255). Para la máxima fidelidad a las condiciones de entrenamiento, el autor recomienda el encoder fp32 o bf16.
+- Sin ganancia de velocidad: solo los pesos están en fp8; las activaciones se calculan en bf16 o fp32, de modo que el coste por inferencia no baja.
+- Solo sirve como encoder de texto para el pipeline Solstice; no genera texto, no razona y no soporta tool calling, agentes ni multimodalidad.
+- La ficha no documenta idiomas soportados ni longitud de contexto; el tokenizer es el de Gemma sin modificar, pero no hay confirmación de rendimiento multilingüe.
+- Licencia Gemma Terms of Use con Gemma Prohibited Use Policy: es un derivado de Gemma y el uso comercial está sujeto a esas condiciones, incluida la política de usos prohibidos.
+- Requiere PyTorch 2.1 o superior y una versión de safetensors con soporte de `F8_E4M3`; con versiones anteriores la carga falla.
+- El código del modelo es personalizado (`custom_code`), por lo que se necesita `trust_remote_code` y confiar en el repositorio del autor.
+- Repositorio con 0 likes y 188 descargas, e historial corto (creado el 15 de diciembre de 2026): existe menos validación comunitaria que en modelos consolidados.
+- La revisión `4fc3b148ac87de76a8ff31fbcd26ca1b25cf7dfd` corresponde a la versión 2 (vocabulario de 57.785 filas); fijarla evita cambios de vocabulario que podrían desalinear embeddings cacheados.
+- No se publican datos de sesgos, robustez ante prompts adversarios ni tasas de alucinación (no aplica en un encoder, pero tampoco hay evaluación de estabilidad de embeddings).
 
 ## Enlaces
 
-- [Hugging Face: ThalisAI/solstice-prism-60m-t5gemma2b-fp8](https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b-fp8)
-- [Modelo base: ThalisAI/solstice-prism-60m-t5gemma2b](https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b)
-- [Modelo de imagen: ThalisAI/solstice-62m-pixel-art](https://huggingface.co/ThalisAI/solstice-62m-pixel-art)
-- [Solstice LoRA Atlas](https://thalismind.github.io/solstice-lora-atlas/)
-- [Solstice Embedding Atlas](https://thalismind.github.io/solstice-embedding-atlas/)
-- [Solstice Prompt Library](https://thalismind.github.io/solstice-prompt-library/)
-- [ComfyUI Pixel Art Nodes](https://github.com/thalismind/comfyui-pixel-art-nodes)
-- [Gemma Terms of Use](https://ai.google.dev/gemma/terms)
-- [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy)
+- Hugging Face (este modelo): https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b-fp8
+- Modelo base (fp32/bf16): https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Modelo de imagen Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Solstice Prompt Library: https://thalismind.github.io/solstice-prompt-library/
+- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

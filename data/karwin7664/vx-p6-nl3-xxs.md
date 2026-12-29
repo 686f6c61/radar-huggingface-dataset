@@ -1,86 +1,91 @@
 # karwin7664/VX-P6-NL3-XXS
 
 ## Resumen
-VX-P6-NL3-XXS es una cuantización de 3 bits no lineal (NL3_32), especifica para el motor VoltaXceed, del modelo Qwen3.8-Flash-Next (arquitectura qwen4exp con 48 capas y MoE). Desarrollado por el usuario karwin7664, el modelo compacta pesos de aproximadamente 177.000 millones de parametros totales en un shard de GPU de 46,5 GB (2,96 bpw sin PLE) y un shard de 28,8 GB que se mapea en RAM como tabla PLE (page-cache), pensado para setups con 48 GB de VRAM (por ejemplo, tres V100 de 16 GB, dos GPU de 24 GB o una de 48 GB).
 
-Su relevancia radica en que permite ejecutar un MoE de gran escala en GPUs Volta (V100) y arquitecturas modernas mediante kernels CUDA nativos de VoltaXceed (y sus forks Turing/Ampere/Ada/Blackwell), e incluye un drafter especulativo Multi-Token Prediction (mtp.vxd) que promete hasta ~2,5× de aceleración en decodificación sin GPU extra. La licencia es Qwen Community License 1.0 (etiquetada como "other" en el Hub). No es compatible con llama.cpp estándar.
+VX-P6-NL3-XXS es una cuantización no lineal personalizada de 3 bits (NL3_32) del modelo Qwen3.8-Flash-Next, desarrollada por el usuario karwin7664 para su motor de inferencia VoltaXceed, orientado a GPUs NVIDIA Volta (V100). El modelo base es un transformer MoE de 48 capas con 512 expertos (configuración 512E-K10) y aproximadamente 177.000 millones de parámetros totales según los metadatos del Hub.
 
-## Especificaciones tecnicas
+El problema que resuelve es ejecutar un modelo MoE de gran tamaño en configuraciones de 48 GB de VRAM (por ejemplo, 3× V100 de 16 GB o 1× GPU de 48 GB). Para ello, el shard principal ocupa 46,5 GB con todos los pesos densos, de atención y de expertos enrutados (19 capas enrutadas en NL3_32), mientras que la tabla PLE (28,8 GB) reside en RAM y se mapea mediante page cache. Incluye además un borrador especulativo MTP (`mtp.vxd`, 1,89 GB) de una capa.
 
-| Parametro | Valor |
+Su relevancia radica en que permite desplegar un modelo de ~177B parámetros en hardware Volta de gama alta mediante decodificación especulativa sin pérdida (~2,5× de aceleración según el autor) y un formato propietario de cuantización. El modelo está disponible únicamente en los idiomas inglés, coreano y chino, y su ejecución requiere el motor VoltaXceed, ya que llama.cpp estándar no soporta el tipo de tensor NL3_*.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE qwen4exp (48 capas, 512E-K10; datos exactos de cabezas y dimensiones no disponibles) |
-| Parametros totales | 176.943.899.520 (metadatos Hub, pesos completos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NL3_32 (3 bits no lineal, tipo 51, empaquetado L4); 2,96 bpw no PLE en shard GPU; shard PLE en RAM |
+| Arquitectura | Transformer MoE (modelo base Qwen3.8-Flash-Next, 48 capas, 512E-K10) |
+| Parámetros totales | 176.943.899.520 (~177B, metadatos Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | NL3_32 (tipo 51, L4-packed non-linear 3-bit, 2,96 bpw sin PLE); PLE en shard aparte |
 | Idiomas soportados | en, ko, zh |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0; etiqueta "other") |
-| Formato de pesos | GGUF (split en 2 shards: 46,52 GB GPU + 28,80 GB PLE) + mtp.vxd (1,89 GB) |
+| Licencia | qwen-community-1.0 (licencia "other" en el Hub) |
+| Formato de pesos | GGUF (dos shards: 46,52 GB GPU + 28,80 GB PLE) + mtp.vxd (1,89 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo base subyacente es Qwen/Qwen3.8-Flash-Next, un transformer de tipo Mixture of Experts (MoE) con 48 capas y topología 512E-K10 (512 expertos, 10 activos por token, segun la nomenclatura de la model card). La cuantización NL3_32 almacena los pesos de expertos en 3 bits no lineales empaquetados en formato L4, decodificados por kernels nativos de VoltaXceed; el shard 1 contiene todas las capas densas, de atención y de MoE enrutado (19 capas en NL3_32) y el shard 2 contiene la tabla PLE (probablemente "Per-Layer Embeddings" / embeddings por capa) que se reside en RAM y se mapea por page-cache.
 
-No se especifican datos de entrenamiento originales del base (numero de tokens, composicion del dataset, RLHF/DPO) en la información proporcionada. Como innovaciones tecnicas de este release destacan la cuantización no lineal de 3 bits compatible con tensor cores de Volta, la inclusion de un drafter Multi-Token Prediction (MTP) de 1 capa (`mtp.vxd`, fingerprint `5a393b88a1ee86be`) detectable automaticamente por VoltaXceed para decodificación especulativa sin perdida (reportado 0 mismatches, ~2,5× de velocidad), y la compatibilidad con el ecosistema CUDAXceed (forks para sm_61 a sm_121a).
+El modelo es una cuantización del modelo base Qwen3.8-Flash-Next (identificado en la model card como `qwen4exp`), un transformer MoE con 48 capas y una configuración de 512 expertos con top-k igual a 10 (512E-K10). La cuantización NL3_32 aplica una codificación no lineal de 3 bits empaquetada en formato L4 (tipo 51) sobre los pesos de expertos enrutados, con un promedio de 2,96 bits por peso (sin contar la tabla PLE). De las 48 capas, 19 capas enrutadas usan NL3_32; el resto de pesos densos y de atención se empaquetan en el shard 1.
+
+No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), ya que la model card se limita a documentar el proceso de cuantización. Se destaca la inclusión de un borrador especulativo de una capa (`mtp.vxd`, Multi-Token Prediction) con fingerprint 5a393b88a1ee86be, que VoltaXceed detecta automáticamente para decodificación especulativa con 0 mismatches y ~2,5× de aceleración en decodificación.
 
 ## Capacidades
-- Generacion de texto conversacional (pipeline text-generation; tag `conversational`).
-- Modelo base, no instruct/chat afinado; no se reportan capacidades de razonamiento o matemáticas en modo thinking.
-- Capacidad de decodificacion especulativa mediante Multi-Token Prediction (MTP) con el drafter incluido `mtp.vxd`.
-- Multilingue limitado a ingles, coreano y chino (en, ko, zh).
-- MoE con enrutamiento de 10 expertos activos por token (segun topologia 512E-K10).
-- Soporte de `endpoints_compatible` (compatible con endpoints de texto tipo OpenAI, segun tags).
-- No se mencionan tool calling, function calling, agentes, vision ni audio en la información disponible.
+
+- Generación de texto en inglés, coreano y chino.
+- Razonamiento y conversación multi-turno (pipeline text-generation, tag conversational).
+- Decodificación especulativa mediante el módulo MTP incluido (mtp.vxd) en VoltaXceed.
+- Ejecución como servidor compatible con endpoints (`endpoints_compatible`, `vx serve`).
+- Compatibilidad con el ecosistema CUDAXceed y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed).
+- No se documentan capacidades de tool calling, agentes, visión o audio en la información disponible.
 
 ## Casos de uso
-- Despliegue de LLM MoE de gran escala en clusters de GPU Volta (V100): su diseno de 48 GB VRAM (46,5 GB GPU + 28,8 GB PLE en RAM) permite servir el modelo en tres V100 16 GB o dos tarjetas de 24 GB, escenarios donde los LLM de ~177B parametros no caben en precisiones habituales.
-- Servicio de chat en self-hosted con HTTP API: el modo `vx serve` de VoltaXceed expone el modelo en el puerto 8080, util para integraciones internas en ingles, coreano o chino.
-- Aplicaciones multilingues en ingles/coreano/chino: es adecuado para asistentes conversacionales o generacion de contenido en esos tres idiomas, que son los unicos declarados por el modelo.
-- Aceleracion de inferencia con decodificacion especulativa: el `mtp.vxd` incluido permite reducir la latencia de generacion en produccion (~2,5× sin perdida segun el autor), siendo adecuado para casos sensibles a latencia en GPU Volta/consumer.
-- Investigacion en cuantizacion extrema: puede usarse como banco de pruebas para evaluar el efecto de la cuantizacion NL3_32 (3 bits no lineales) sobre un MoE de 512 expertos frente a sus variantes CNY256 (3,55 bpw) de mayor precision.
-- Fine-tuning o evaluacion experimental sobre modelos base cuantizados: al ser un modelo base (no instruido), es apropiado como punto de partida para tareas de preentrenamiento continuado o evaluacion de perplejidad en benchmarks academicos.
+
+- Despliegue de un MoE de ~177B en granjas de V100 (3×16 GB): el shard de 46,5 GB cabe en 48 GB de VRAM dejando margen para KV cache, y la tabla PLE (28,8 GB) se sirve desde RAM vía page cache.
+- Aceleración de inferencia en producción con decodificación especulativa: el mtp.vxd incluido permite ~2,5× de velocidad de decodificación sin pérdida (0 mismatches), reduciendo la latencia por token sin GPUs adicionales.
+- Servicio de texto multiidioma (en/ko/zh): el modelo cubre inglés, coreano y chino, adecuado para aplicaciones de generación de texto de entrada/salida en esos tres idiomas mediante el modo `vx serve` con endpoints compatibles.
+- Experimentación con cuantización no lineal de 3 bits: investigadores pueden evaluar el impacto de NL3_32 frente a formatos estándar en tareas de generación y comparar contra el GGUF de referencia ISTA-DASLab Qwen3.8-Flash-Next-GSQ-RCO-GGUF.
+- Integración en stacks existentes basados en CUDAXceed: los forks por arquitectura permiten mover el mismo checkpoint entre Volta, Turing, Ampere, Ada, Hopper y Blackwell sin recodificar pesos.
+- Prototipado en investigación de modelos MoE a gran escala con presupuesto de VRAM restringido (2×24 GB o 1×48 GB), aprovechando el particionado GPU/RAM del checkpoint.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta cifras de throughput de inferencia para la familia: `187.24 tok/s` con 3 GPU y `272.70 tok/s` con 4 GPU para la variante uncensored, y `295.50 / 318.64 tok/s` para la variant CNY256.
+
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento aportado por el autor es la aceleración de ~2,5× en decodificación con decodificación especulativa y 0 mismatches.
 
 ## Requisitos de hardware
-- VRAM estimada: shard GPU de 46,52 GB + shard PLE de 28,80 GB en RAM (mapeado por page-cache); cabe en setups de 48 GB de VRAM como tres V100 16 GB, dos GPU de 24 GB o una GPU de 48 GB.
-- GPU recomendadas: V100 (principal, `sm_70`, VoltaXceed nativo), Titan V, Quadro RTX 6000/8000, RTX 2080 Ti, T4 (TuringXceed), A100 / CMP 170HX / RTX 30 (AmpereXceed), RTX 40 / L40S (AdaXceed), B200 / RTX 50 / DGX Spark (BlackwellXceed), mediante el hub CUDAXceed.
-- No cabe en una consumer GPU de menos de 48 GB (por ejemplo, RTX 4090 de 24 GB) en su configuración completa; requerirá al menos dos GPU o el uso de la variante de menor precision, no disponible.
-- Opciones de despliegue: VoltaXceed (`./build-volta/vx chat` o `./build-volta/vx serve --stages auto`) o el hub CUDAXceed y forks por arquitectura. No es compatible con llama.cpp estandar debido al tipo NL3_32 personalizado.
-- Latencia y throughput: ~2,5× de aceleracion con el drafter `mtp.vxd` (0 mismatches); cifras concretas de tok/s para esta variante XXS no disponibles (solo para uncensored/CNY256 en la familia).
+
+- VRAM estimada: 46,5 GB para el shard principal (GPU) más 28,8 GB de tabla PLE en RAM con page cache; total GPU recomendada de 48 GB.
+- Configuraciones objetivo: 3× V100 de 16 GB, 2× GPU de 24 GB o 1× GPU de 48 GB.
+- GPU recomendadas: V100/Titan V (sm_70) como objetivo nativo de VoltaXceed; compatible con Turing (sm_75), Ampere (sm_80/86), Ada (sm_89), Hopper (sm_90a) y Blackwell (sm_100a/103a/120a/121a) vía los forks correspondientes.
+- No cabe en GPUs de consumo intermedias; el shard de 46,5 GB descarta GPUs consumer de 24 GB o menos en configuración de una sola tarjeta.
+- Opciones de despliegue: VoltaXceed (`vx chat` / `vx serve --stages auto --host 0.0.0.0 --port 8080`) y el hub CUDAXceed. llama.cpp estándar no soporta los tipos NL3_*.
+- Latencia y throughput: no disponibles; el autor declara ~2,5× de aceleración en decodificación con decodificación especulativa (mtp.vxd).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Cuantizacion | VRAM requerida | Contexto | Licencia | Compatibilidad |
-|---|---|---|---|---|---|---|
-| VX-P6-NL3-XXS (este) | ~176.943.899.520 | NL3_32, 2,96 bpw | 46,5 GB GPU + 28,8 GB RAM | No disponible | Qwen Community License 1.0 | Solo VoltaXceed / CUDAXceed (no llama.cpp) |
-| VX-P6-NL3-CNY256 | No disponible (base ~177B) | 3,55 bpw | 55,5 GB GPU + 28,8 GB RAM | No disponible | Qwen Community License 1.0 | VoltaXceed / CUDAXceed (DFlash2 soportado) |
-| VX-P6-Uncensored-NL3-XXS | No disponible (base ~177B) | NL3_32, 2,96 bpw | 46,5 GB GPU + 28,8 GB RAM | No disponible | Qwen Community License 1.0 | VoltaXceed / CUDAXceed |
-| Qwen3.8-Flash-Next (base) | No disponible | No cuantizado | No disponible | No disponible | Qwen Community License 1.0 | Transformers / vLLM / otros (no datos confirmados) |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Motor/Disponibilidad |
+|---|---|---|---|---|---|
+| VX-P6-NL3-XXS | ~177B totales (MoE) | no disponible | NL3_32 (3-bit, 46,5 GB GPU + 28,8 GB PLE) | qwen-community-1.0 | VoltaXceed / CUDAXceed |
+| VX-P6-NL3-CNY256 (mismo autor) | ~177B totales (MoE) | no disponible | NL3_32, 55,5 GB; compatibilidad DFlash2 completa | qwen-community-1.0 | VoltaXceed / CUDAXceed, requiere 64 GB+ |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | ~177B totales (MoE, según base) | no disponible | GSQ-RCO en GGUF | no disponible | llama.cpp estándar |
+| Qwen/Qwen3.8-Flash-Next (base) | ~177B totales (MoE) | no disponible | pesos completos | no disponible | transformers / vLLM (no verificado en la información) |
 
 ## Limitaciones y advertencias
-- Es un modelo base (no instruct/chat); no esta optimizado para seguir instrucciones ni para conversacion directa sin ajuste previo.
-- Compatibilidad restringida: los pesos NL3_32 no funcionan en llama.cpp estandar; solo en VoltaXceed (>= v0.1.1) o forks CUDAXceed compatibles.
-- Idiomas limitados a ingles, coreano y chino; no se declara soporte para castellano.
-- Licencia Qwen Community License 1.0 (etiqueta "other"): las condiciones de uso comercial, redistribucion y atribucion deben revisarse en el fichero LICENSE del repo; no es una licencia estandar como Apache o MIT.
-- Riesgo de alucinacion propio de un modelo base de ~177B con cuantizacion agresiva de 3 bits: la perdida de precision frente a pesos completos puede degradar tareas largas o de razonamiento, aunque el autor recomienda la variante CNY256 para mayor precision.
-- El modelo depende de una tabla PLE de 28,8 GB en RAM: es necesaria RAM fisica suficiente en la maquina anfitriona además de la VRAM, lo que condiciona el despliegue en servidores.
-- El drafter `mtp.vxd` tiene un fingerprint concreto (`5a393b88a1ee86be`) y requiere deteccion por el motor; versiones de VoltaXceed anteriores a v0.1.1 no lo soportaran.
-- No se han publicado benchmarks independientes ni resultados de evaluacion estandar; las cifras de velocidad son del autor y no verificadas.
+
+- Incompatibilidad con llama.cpp estándar: los pesos usan el tipo propietario NL3_32 (tipo 51), decodificado solo por VoltaXceed ≥ v0.1.1 y el ecosistema CUDAXceed.
+- Únicamente se declaran inglés, coreano y chino; no se documenta capacidad en castellano ni en otros idiomas.
+- Licencia qwen-community-1.0 (marcada como "other" en el Hub): es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
+- Riesgo de alucinación inherente a cuantizaciones agresivas de 3 bits: no existen benchmarks publicados que cuantifiquen la degradación frente al modelo base.
+- No se han publicado resultados de benchmarks; la competitividad del modelo no está verificada de forma independiente.
+- Requiere hardware específico (48 GB de VRAM GPU + ~29 GB de RAM para la tabla PLE); el mapeo de la PLE vía page cache puede degradar el rendimiento si la RAM es limitada.
+- Los datos sobre contexto, parámetros activos y entrenamiento no están disponibles en la información proporcionada.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-P6-NL3-XXS
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantizacion base (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Modelo base (cuantización de referencia): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
 - Motor VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
 - Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Simulador/configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Simulador de configuración de GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
 - X (Twitter): https://x.com/CudaXceed
-- Variante CNY256: https://huggingface.co/karwin7664/VX-P6-NL3-CNY256
-- Variante uncensored: https://huggingface.co/karwin7664/VX-P6-Uncensored-NL3-XXS
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Variante sin censura: https://huggingface.co/karwin7664/VX-P6-Uncensored-NL3-XXS

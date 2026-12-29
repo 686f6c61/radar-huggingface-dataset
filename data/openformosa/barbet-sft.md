@@ -1,90 +1,74 @@
 # OpenFormosa/barbet-sft
 
 ## Resumen
+barbet-sft es la variante afinada mediante supervisión (SFT) de la familia Barbet, publicada por OpenFormosa el 26 de diciembre de 2026 en Hugging Face. Se trata de un modelo de generación de texto con 1.118.799.096 parámetros (aproximadamente 1,12 mil millones, según los metadatos del Hub) orientado a conversación, agentes y tool calling, con etiquetas explícitas de tool-calling y agent.
 
-OpenFormosa/barbet-sft es un modelo de generacion de texto de aproximadamente 1.118 millones de parametros (1,12 B) publicado por el proyecto OpenFormosa en el Hub de Hugging Face. Se distribuye en formato safetensors para la libreria transformers y esta etiquetado como modelo conversacional con soporte explicito de tool calling y uso como agente (tags `tool-calling`, `agent`, `conversational`). Su licencia es Apache 2.0 y los idiomas declarados son chino (`zh`) e ingles (`en`).
+El repositorio se distribuye en formato transformers con pesos safetensors, requiere código personalizado (custom_code) para su carga y tiene un tamaño de 2,2 GB, lo que sugiere pesos en precisión bf16/fp16 (dos bytes por parámetro). La model card no está incluida en la información disponible, por lo que muchos detalles de arquitectura y entrenamiento no pueden confirmarse.
 
-El sufijo `sft` indica que se trata de un ajuste supervisado (supervised fine-tuning) sobre una base previa del mismo proyecto denominada `barbet`, de la que no se detallan caracteristicas en la informacion disponible. El repositorio ocupa 2,2 GB y emplea codigo personalizado (`custom-code`, `custom_code`), lo que implica que la carga del modelo requiere `trust_remote_code=True` en transformers. El acceso es restringido (gated): es necesario aceptar las condiciones en la pagina del Hub antes de descargar los pesos.
+Su relevancia inmediata es limitada pero clara: es un modelo pequeño y con licencia Apache 2.0, lo que permite experimentación comercial sin restricciones, pero el acceso está restringido (gated) y el ecosistema publicado es aún incipiente (8 descargas y 0 likes en el momento de la consulta). Los idiomas declarados son chino (zh) e inglés (en); el castellano no figura entre los idiomas soportados.
 
-Su relevancia ahora mismo es limitada pero concreta: es un modelo pequeno de 1,12 B orientado a flujos agente y function calling en un momento en el que la mayoria de alternativas de esa escala no cubren de forma nativa el uso como agente. Aun asi, el modelo registra 0 descargas y 0 likes, fue creado el 26 de diciembre de 2026 y no hay benchmarks publicados, por lo que su evaluacion practica exige pruebas propias.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre de arquitectura declarado es `barbet`; se distribuye con codigo personalizado, no se especifica si es transformer, MoE o hibrida) |
-| Parametros totales | 1.118.799.096 (aproximadamente 1,12 B) |
-| Parametros activos | No disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors; no hay versiones GGUF ni AWQ/GPTQ en la informacion disponible) |
-| Idiomas soportados | Chino (`zh`) e ingles (`en`) |
+| Arquitectura | Transformer (variante Barbet de OpenFormosa; detalles concretos no disponibles) |
+| Parametros totales | 1.118.799.096 (~1,12B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el tamaño de 2,2 GB sugiere bf16/fp16) |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | text-generation |
-| Libreria | transformers (requiere codigo personalizado) |
-| Tamano del repositorio | 2,2 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en el Hub |
+| Formato de pesos | safetensors (librería transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
+Los metadatos del Hub indican una arquitectura del tipo Barbet, propia de OpenFormosa, con pesos safetensors y código personalizado (custom_code) necesario para instanciar el modelo en transformers. El identificador del repositorio (barbet-sft) sugiere que se trata de un ajuste supervisado sobre una base Barbet, pero no se dispone de la model card ni de documentación técnica que confirme la arquitectura exacta, el número de capas, la dimensión de atención o las innovaciones internas.
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo. Los metadatos del Hub indican unicamente que la arquitectura declarada es `barbet`, que el modelo se carga mediante codigo personalizado y que cuenta con 1.118.799.096 parametros en pesos completos. No se especifica si emplea atencion estandar, atencion lineal, una mezcla de expertos (MoE) o un esquema hibrido, ni el tamano de la ventana de contexto.
-
-Respecto al entrenamiento, el sufijo `sft` del identificador indica que el checkpoint corresponde a un ajuste supervisado sobre una base del mismo proyecto. No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO. Tampoco hay datos sobre innovaciones tecnicas como decodificacion especulativa o modos de razonamiento extendido; si la model card menciona etiquetas think, no se detalla en la informacion proporcionada.
+Tampoco está disponible información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Las etiquetas del repositorio (tool-calling, agent, conversational) apuntan a un entrenamiento orientado a conversaciones multipl-ronda y llamadas a herramientas, pero no hay cifras públicas que permitan verificarlo.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational` y el pipeline `text-generation`.
-- Soporte de tool calling y function calling, segun las etiquetas `tool-calling`.
-- Uso en modo agente, segun la etiqueta `agent`; no se detalla si hay razonamiento multi-paso explicito.
-- Multilinguee para chino e ingles (`zh`, `en`).
-- Capacidad de generacion de codigo, matematicas, vision o audio: no disponible en la informacion proporcionada.
-- Modo de razonamiento (thinking mode): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en chino e inglés.
+- Tool calling y function calling, según las etiquetas del repositorio.
+- Casos de agente y razonamiento multi-paso, según las etiquetas del repositorio.
+- Perspectiva de uso en pipelines de transformers con código personalizado (custom_code).
+- Visión, audio, modo de razonamiento explícito y capacidad multimodal: no disponibles.
+- Capacidades multilingües más allá de zh/en: no disponibles (el castellano no está declarado).
 
 ## Casos de uso
-
-- Orquestacion de agentes con llamadas a herramientas: con 1,12 B de parametros y soporte explicito de tool calling, el modelo puede gestionar el bucle de seleccion de herramienta y formateo de argumentos en un orquestador que ejecute las funciones reales, siempre que el contexto de sistema se mantenga corto por la ausencia de datos sobre la ventana de contexto.
-- Asistente conversacional bilinguee chino-ingles: puede desplegarse como chatbot de soporte en entornos donde la interaccion se reparte entre ambos idiomas, aprovechando que la licencia Apache 2.0 permite su integracion comercial sin restricciones de uso.
-- Clasificacion y reescritura de intents en pipelines internos: el modelo puede actuar como paso intermedio que traduce peticiones en lenguaje natural a llamadas estructuradas antes de ejecutar acciones en un backend, reduciendo la carga sobre el modelo principal del sistema.
-- Automatizacion de tareas de extraccion con herramientas: combinado con funciones de busqueda o acceso a bases de datos, puede decidir cuando invocar cada herramienta y construir los parametros, aunque requiere pruebas propias dado que no hay benchmarks publicados.
-- Inferencia en entornos con VRAM limitada: al ser un modelo de 1,12 B con pesos safetensors, cabe en GPU de consumo si se cuantifica a 8 o 4 bits, lo que permite prototipar agentes localmente antes de pasar a modelos mayores.
-- Base para fine-tuning propio: la combinacion de licencia Apache 2.0, tamano pequeno y formato safetensors lo hace adecuado como punto de partida para ajustes especificos de dominio en chino o ingles con recursos moderados.
-- Evaluacion comparativa de modelos pequenos para agentes: util como linea base en experimentos academicos sobre tool calling en la escala de 1 B, siempre que se documente la falta de benchmarks oficiales.
+- Asistente conversacional en inglés o chino: el modelo puede gestionar diálogos multi-turno en aplicaciones de atención al cliente o soporte interno, siempre que la ventana de contexto declarada en la configuración (no disponible en la ficha) sea suficiente para el historial.
+- Orquestación de herramientas en pipelines internos: con soporte de tool calling, puede integrarse como paso de enrutamiento que decida qué función invocar en flujos automatizados de un backend.
+- Agentes multi-paso en entornos controlados: uso como planificador ligero que descompone una tarea en subtareas y llama a herramientas intermedias; su tamaño (~1,12B) permite desplegarlo en una sola GPU consumer.
+- Prototipado de asistentes bilingües zh/en: adecuado para equipos que necesiten un modelo Apache 2.0 sin restricciones de uso comercial, en fase de validación o demo.
+- Investigación sobre ajuste SFT y comportamiento de tool calling: al ser un modelo pequeño y de licencia permisiva, sirve de base para estudiar cómo se comporta el SFT en modelos de ~1B con etiquetas de agente.
+- Despliegue en entornos con hardware limitado: con pesos de aproximadamente 2,2 GB, puede cargarse en GPUs de 8-12 GB de VRAM, lo que lo hace viable para pruebas offline en estaciones de trabajo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 1,12 B de parametros en precision de 16 bits, los pesos ocupan aproximadamente 2,2 GB, coherente con el tamano del repositorio. En cuantizacion de 8 bits se estiman unos 1,2 GB de pesos y en 4 bits unos 0,7 GB; a estas cifras hay que sumar la memoria de activaciones y KV cache, no disponible.
-- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible; por tamano, el modelo es compatible con GPU de consumo como RTX 3060, RTX 4060 Ti o RTX 4090, y con GPU de datacenter como A100 o H100 si se escala el batch.
-- Cabe en GPU de consumo: si, con toda probabilidad en GPUs con 8 GB de VRAM o mas en precision de 16 bits, y en GPUs de 6 GB o menos si se cuantiza.
-- Opciones de despliegue: vLLM, TGI y Ollama o llama.cpp no estan confirmados en la informacion disponible, ya que no hay conversiones GGUF publicadas y el modelo requiere codigo personalizado; en transformers se puede servir con `trust_remote_code=True`.
-- Latencia y throughput estimados: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 2,4-3 GB de pesos más el overhead de activaciones y KV cache; se estima un rango operativo de 4-6 GB para contexto moderado (cálculo orientativo a partir del tamaño del repo, no confirmado por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM, como RTX 3060 Ti, RTX 4060, RTX 4090, A10G, L4, A100 o H100.
+- Caben en GPU consumer: sí, es previsible que funcione en tarjetas de 8 GB o superiores en fp16/bf16; con cuantización a int8 o int4 el margen aumenta, aunque no hay listados GGUF oficiales en la información disponible.
+- Opciones de despliegue: transformers con custom_code (vía oficial), y en principio vLLM, TGI o llama.cpp si se generan artefactos compatibles, pero no hay confirmación oficial de soporte para esas herramientas en la información proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad | Benchmarks |
-|---|---|---|---|---|---|---|
-| OpenFormosa/barbet-sft | 1,12 B | No disponible | Si (segun tags) | Apache 2.0 | Gated en Hugging Face | No disponible |
-| Alternativas de escala ~1 B con tool calling | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Acceso |
+|---|---|---|---|---|---|
+| OpenFormosa/barbet-sft | ~1,12B | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Escenarios alternativos de ~1B (Llama, Qwen, Gemma) | no disponible en esta búsqueda | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente en la fuente para elaborar una comparativa con modelos concretos de la misma categoria; no se han proporcionado datos de alternativas cercanas ni resultados que permitan contrastar rendimiento.
+No se han encontrado en la información proporcionada modelos comparables documentados con los mismos datos; la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de benchmarks publicados: no hay forma de validar el rendimiento en tool calling, codigo o razonamiento sin evaluaciones propias.
-- Cero descargas y cero likes en el momento de la consulta, y repositorio creado y actualizado el mismo dia (26 de diciembre de 2026): el modelo no ha sido validado por la comunidad.
-- Requiere codigo personalizado (`custom_code`): cargarlo implica ejecutar codigo del repositorio con `trust_remote_code=True`, con el riesgo de seguridad que ello conlleva en entornos de produccion.
-- Acceso restringido (gated): no puede descargarse de forma automatica sin aceptar previamente las condiciones en el Hub, lo que condiciona pipelines de CI/CD.
-- Ventana de contexto desconocida: no se puede planificar el uso en conversaciones largas ni en tareas que exijan documentos extensos sin mediciones propias.
-- Cobertura linguistica limitada a chino e ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- Riesgo de alucinacion propio de un modelo de 1,12 B ajustado con SFT: no se han documentado medidas de mitigacion ni evaluaciones de fidelidad.
-- Sesgos no evaluados: no hay informacion sobre datos de entrenamiento, composicion del dataset ni analisis de sesgos.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero al tratarse de un ajuste sobre una base denominada `barbet` conviene verificar las condiciones de la licencia de la base original, no detalladas en la informacion disponible.
-- No se publican cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que limita su despliegue en llama.cpp, Ollama u otros motores de inferencia local sin conversion propia.
+- Acceso restringido (gated): descargar el modelo exige aceptar condiciones en Hugging Face, lo que añade fricción a pipelines de CI/CD y despliegues reproducibles.
+- Requiere custom_code: la carga en transformers no funciona con configuración estándar; el código personalizado debe auditarse antes de ejecutarlo en entornos de producción.
+- Idiomas: solo chino e inglés declarados; el castellano no está soportado, lo que invalida su uso directo en productos en español.
+- Sin benchmarks públicos: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni pruebas de tool calling; cualquier decisión de adopción debe basarse en evaluación propia.
+- Riesgo de alucinación propio de modelos pequeños de ~1B, agravado por la falta de documentación de alineación (RLHF/DPO no confirmados).
+- Comunidad incipiente: 8 descargas y 0 likes en la fecha de consulta; no hay señales de mantenimiento continuado ni de soporte de la comunidad.
+- Sesgos: no hay información publicada sobre sesgos lingüísticos, culturales o de contenido.
+- Licencia Apache 2.0 permisiva para uso comercial, pero con las obligaciones habituales de atribución; el acceso gated puede incorporar condiciones adicionales que conviene revisar antes de producción.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/OpenFormosa/barbet-sft
-- No se han encontrado otros enlaces (paper, blog, repositorio de codigo, demo) en la informacion disponible.
+- Hugging Face: https://huggingface.co/OpenFormosa/barbet-sft

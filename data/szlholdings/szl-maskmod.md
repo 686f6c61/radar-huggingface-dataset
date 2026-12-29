@@ -2,94 +2,86 @@
 
 ## Resumen
 
-`sZL-maskmod` (ID `SZLHOLDINGS/szl-maskmod`) no es un modelo de lenguaje: es un repositorio puntero publicado por SZL Holdings que, segun la propia model card auditada el 2026-12-21, no contiene ni pesos ni codigo ejecutable. El listado del repositorio son 12 ficheros y 632.509 bytes en total, limitados a model card, licencia, avisos, recursos graficos y recibos de auditoria; el tamano declarado del repo es 0,0 GB. El propio autor indica que "nada de este repositorio puede cargarse como modelo ni ejecutarse como codigo".
+SZLHOLDINGS/szl-maskmod es un repositorio de Hugging Face publicado por la organizacion SZLHOLDINGS que, segun su propia model card y una auditoria interna fechada el 21 de diciembre de 2026, no contiene pesos de modelo ni codigo fuente de kernel. El repositorio ocupa 0,0 GB y aloja 12 archivos (632.509 bytes en total): unicamente model card, licencia, avisos, recursos graficos y recibos de auditoria. No es un modelo entrenado ni evaluable, sino un puntero documental.
 
-El nombre remite a un kernel publicado en el espacio `kernels` de Hugging Face (`kernels/SZLHOLDINGS/szl-maskmod`) y desarrollado en GitHub (`szl-holdings/szl-maskmod`), que se carga mediante la libreria `kernels` (version 0.17.2 o posterior) con `get_kernel`. Su relevancia ahora es, por tanto, metodologica: documenta un caso real de desplazamiento de artefactos desde un repo de "modelo" hacia el repositorio de kernels, y sirve de advertencia para pipelines que resuelven por nombre de repo sin verificar que existan pesos descargables.
+La model card indica que el artefacto funcional se ha trasladado al repositorio de kernels `kernels/SZLHOLDINGS/szl-maskmod`, cargable mediante la libreria `kernels` (version 0.17.2 o superior) con una llamada a `get_kernel("SZLHOLDINGS/szl-maskmod", version=1, trust_remote_code=True)`. La fuente de verdad declarada es el repositorio de GitHub `szl-holdings/szl-maskmod`, cuyo flujo `hf-kernel-publish` construye, verifica y actualiza este puntero.
 
-Al no existir ficha tecnica de modelo propiamente dicha, los apartados siguientes recogen esta situacion y marcan como "no disponible" todos los parametros que la informacion proporcionada no cubre.
+Su relevancia es, por tanto, negativa para evaluacion de modelos: no existe arquitectura, tamano, contexto ni rendimiento que comparar. Resulta util unicamente como registro de trazabilidad: los tags `szl-kind:card-only` y `szl-audit:2026-12-21` documentan que el repositorio fue auditado dentro de una revision de los 401 repositorios de la organizacion, publicada en `SZLHOLDINGS/wave-logs`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene pesos de modelo; apunta a un kernel de `kernels/SZLHOLDINGS/szl-maskmod`) |
-| Parametros totales | No disponible (0,0 GB de artefactos en el repo) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (recursos graficos: CC BY 4.0) |
-| Formato de pesos | Ninguno (sin safetensors, GGUF ni pesos en otro formato) |
-| Tamano del repositorio | 0,0 GB; 12 ficheros, 632.509 bytes |
-| Libreria declarada | `kernels` (0.16 o posterior para el espacio de kernels) |
-| Fecha de creacion | 2026-11-26 |
-| Ultima actualizacion | 2026-12-21 |
+| Arquitectura | no disponible (el repositorio no contiene pesos ni codigo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (no hay archivos de pesos; el repo contiene solo documentacion y configuracion) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, procesos de alineacion (RLHF, DPO) o innovaciones tecnicas. El repositorio es de tipo `szl-kind:card-only`, es decir, solo contiene material de documentacion y auditoria, sin artefactos consumibles por un runtime de inferencia.
+No disponible. La model card no describe arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras). Tampoco hay evidencia de pesos: la propia card afirma que `from_pretrained` fallara porque faltan los archivos de pesos, y que el fallo no debe interpretarse como un problema de instalacion.
 
-Lo unico documentado es el mecanismo de distribucion: el kernel se aloja en `kernels/SZLHOLDINGS/szl-maskmod` y se invoca con `get_kernel("SZLHOLDINGS/szl-maskmod", version=1, trust_remote_code=True)` tras instalar `kernels>=0.17.2` y `torch`. El flujo `hf-kernel-publish` del repositorio de GitHub compila el kernel, lo verifica a traves de `get_kernel` y actualiza este puntero; los commits de este repo de modelo no corresponden a revisiones del kernel.
+La unica informacion tecnica operativa es el mecanismo de carga del kernel: la libreria `kernels` 0.16 y posteriores carga kernels solo desde el repositorio `kernels/SZLHOLDINGS/szl-maskmod`, y los commits de este repositorio de modelo no corresponden a revisiones del kernel. Los tags del repositorio (`szl-holdings`, `szl-kind:card-only`, `szl-audit:2026-12-21`, `license:apache-2.0`, `region:us`) confirman su naturaleza de marcador documental.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo: no disponible.
-- Vision, audio, matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidad especial verificable: el repositorio funciona como puntero documental hacia un kernel, no como artefacto ejecutable.
+- No hay capacidades de modelo verificables: el repositorio no contiene artefactos ejecutables.
+- No se puede confirmar generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se puede confirmar soporte de tool calling ni function calling.
+- No se puede confirmar soporte de agentes ni razonamiento multi-paso.
+- No se pueden confirmar capacidades multilingues (el campo de idiomas figura como no disponible).
+- El unico uso tecnico documentado es la referencia al kernel homonimo publicado en el repositorio `kernels`, invocable mediante `get_kernel`.
 
 ## Casos de uso
 
-- Verificacion de integridad en pipelines de datos: antes de descargar, un job de ingesta puede comprobar el campo `szl-kind:card-only` y el recuento de ficheros (12) para descartar repos sin pesos y evitar errores de carga en produccion.
-- Auditoria de catalogo de modelos: el repo incluye el tag `szl-audit:2026-12-21` y remite al informe de auditoria de los 401 repositorios de la organizacion en `SZLHOLDINGS/wave-logs` (`mesh/2026-12-21/org-model-audit/`), util como muestra repetible de clasificacion de repositorios por tipo de artefacto.
-- Trazabilidad de kernels: quien necesite el kernel puede seguir el flujo documentado con `kernels>=0.17.2`, `get_kernel` y `trust_remote_code=True`, revalidando la revision concreta del espacio `kernels`.
-- Formacion de desarrolladores: ejemplo de migracion de un artefacto de un repo de modelo a un repositorio de kernels y de las implicaciones de versionado (los commits del repo de modelo no equivalen a revisiones del kernel).
-- Deteccion de confusion de nombres en busquedas: util para depurar scripts que asumen que todo repo de modelos de Hugging Face contiene un `config.json` y pesos descargables.
-- Control de licencias y atribucion: la model card documenta Apache-2.0 para el paquete y CC BY 4.0 para el material grafico, con aviso de marca, lo que permite construir plantillas de cumplimiento para repositorios de tipo documental.
+- Trazabilidad de auditoria: consultar la model card para verificar que el repositorio fue auditado el 21 de diciembre de 2026 y que su clasificacion es `szl-kind:card-only`, sin necesidad de descargar artefactos.
+- Localizacion del artefacto real: usar el enlace a `kernels/SZLHOLDINGS/szl-maskmod` contenido en la card para recuperar el kernel funcional con `pip install "kernels>=0.17.2"` y `get_kernel(...)`, evitando descargar este repositorio de modelo.
+- Integracion en CI: verificar mediante el snippet documentado si el kernel homonimo responde a `get_kernel` antes de incorporarlo a un entorno, tal como hace el flujo `hf-kernel-publish` descrito en la card.
+- Registro de dependencias: fijar la licencia Apache 2.0 y el identificador del repositorio en inventarios de software de terceros sin aportar peso de modelo al paquete resultante.
+- Coordinacion de incidencias: abrir una issue en el repositorio (segun la propia card) para consultar disponibilidad, ya que no existe ruta de carga directa.
+- Monitorizacion de cambios: seguir las actualizaciones del repositorio (ultima actualizacion registrada: 26 de diciembre de 2026) para detectar si el puntero al kernel cambia de version.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No existen pesos ni codigo que puedan evaluarse, y la model card no incluye ninguna metrica (MMLU, HumanEval, GSM8K u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; no hay pesos que cargar.
-- GPU recomendadas: no aplica; el artefacto ejecutable (kernel) vive en otro repositorio y sus requisitos no estan en la informacion disponible.
-- GPU de consumo: no aplica para este repositorio.
-- Opciones de despliegue: `kernels>=0.17.2` con `torch` para el kernel referenciado, via `get_kernel("SZLHOLDINGS/szl-maskmod", version=1, trust_remote_code=True)`. No hay soporte vLLM, llama.cpp, Ollama ni TGI porque no existen pesos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplica; no hay pesos que cargar. El campo `Tamano del repo` es 0,0 GB (12 archivos, 632.509 bytes), consistente con documentacion y recursos graficos.
+- GPU recomendadas: no disponible.
+- Comportamiento en GPU de consumo: no aplica. `from_pretrained` falla por ausencia de archivos de pesos, segun la model card.
+- Opciones de despliegue: el unico camino documentado es la carga del kernel homonimo mediante la libreria `kernels` (>=0.17.2) desde `kernels/SZLHOLDINGS/szl-maskmod` con `get_kernel`, junto con el repositorio de GitHub como fuente de verdad. No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay un modelo de la misma categoria con el que comparar parametros, contexto o rendimiento, ya que el repositorio no contiene un modelo.
+No disponible. Al tratarse de un repositorio de solo documentacion sin pesos, no es comparable con modelos de su hipotetica categoria.
 
-| Aspecto | `SZLHOLDINGS/szl-maskmod` | Repos tipicos de modelos | Alternativas comparables |
-|---|---|---|---|
-| Contenido | 12 ficheros documentales, 632.509 bytes | Pesos + config + tokenizer | No disponible |
-| Parametros | No aplica | Variable | No disponible |
-| Contexto | No disponible | Variable | No disponible |
-| Licencia | Apache-2.0 / CC BY 4.0 (graficos) | Variable | No disponible |
-| Uso comercial | Permitido por licencia para el material incluido | Variable | No disponible |
+| Repositorio | Tipo de artefacto | Pesos | Licencia | Servible como modelo |
+|---|---|---|---|---|
+| SZLHOLDINGS/szl-maskmod | Card-only (documentacion y recibos) | No | Apache 2.0 | No |
+| kernels/SZLHOLDINGS/szl-maskmod | Kernel para la libreria `kernels` | No disponible | No disponible | No es un modelo; kernel cargable con `get_kernel` |
+| szl-holdings/szl-maskmod (GitHub) | Fuente de verdad del kernel | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No contiene pesos ni codigo ejecutable: cualquier intento de cargarlo como modelo fallara.
-- El nombre puede inducir a confundirlo con un modelo; el propio autor lo desmiente en la seccion inicial de auditoria.
-- `trust_remote_code=True` en el flujo documentado implica ejecutar codigo de terceros; conviene auditar la revision del kernel antes de usarlo en produccion.
-- Los commits del repositorio de modelo no son revisiones del kernel: no deben usarse como referencia de version.
-- Descargas: 0; likes: 0. No hay evidencia de adopcion ni de mantenimiento continuado mas alla de la ultima actualizacion del 2026-12-21.
-- Idiomas, contexto y sesgos: no disponibles, por lo que no se pueden evaluar riesgos de alucinacion ni cobertura linguistica.
-- Las restricciones de uso del material grafico vienen de CC BY 4.0 y del aviso de marca; no afectan al codigo bajo Apache-2.0, pero deben respetarse en republicacion.
+- El repositorio no contiene pesos de modelo ni codigo de kernel: la card lo declara explicitamente y lo respalda la auditoria del 21 de diciembre de 2026 sobre los 401 repositorios de SZLHOLDINGS.
+- `from_pretrained` fallara; la card advierte de que no debe interpretarse como un error de instalacion.
+- No debe citarse como un modelo ejecutable. La card lo etiqueta como placeholder `card-only` con aviso de politica de estate (LAP282).
+- Los commits de este repositorio no equivalen a revisiones del kernel; cualquier versionado debe hacerse contra el repositorio `kernels`.
+- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limites de contexto, al no existir modelo.
+- La licencia Apache 2.0 cubre el contenido del repositorio, pero el avatar y los recursos de marca se publican aparte bajo CC BY 4.0 con aviso de marca registrada en `szl-brand`; revise las condiciones antes de reutilizar las imagenes.
+- El repositorio registra 0 descargas y 0 likes, y no indica la version exacta del kernel que se debe fijar mas alla de `version=1` en el ejemplo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-maskmod
-- Kernel referenciado: https://huggingface.co/kernels/SZLHOLDINGS/szl-maskmod
-- Repositorio de codigo fuente: https://github.com/szl-holdings/szl-maskmod
-- Informe de auditoria de la organizacion: `SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-21/org-model-audit/`
-- Recursos de marca: https://github.com/szl-holdings/szl-brand
-- Licencia del material grafico: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
-- Aviso de marca: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/NOTICE
-- Imagen de tarjeta: https://huggingface.co/SZLHOLDINGS/szl-maskmod/resolve/main/og-card.png
+- Repositorio de modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-maskmod
+- Kernel homonimo en Hugging Face: https://huggingface.co/kernels/SZLHOLDINGS/szl-maskmod
+- Repositorio de GitHub (fuente de verdad): https://github.com/szl-holdings/szl-maskmod
+- Auditoria de la organizacion: https://huggingface.co/SZLHOLDINGS/wave-logs (ruta `mesh/2026-12-21/org-model-audit/`)
+- Recursos de marca y licencia CC BY 4.0: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
+- Aviso de marca registrada: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/NOTICE

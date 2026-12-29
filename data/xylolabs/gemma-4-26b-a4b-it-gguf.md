@@ -2,56 +2,57 @@
 
 ## Resumen
 
-Gemma 4 26B A4B IT GGUF es la version cuantizada en formato GGUF de `google/gemma-4-26B-A4B-it`, el modelo multimodal de Google DeepMind de la familia Gemma 4 publicado bajo licencia Apache 2.0. La cuantizacion la ha realizado el usuario Xylolabs (repositorio `Xylolabs/gemma-4-26B-A4B-it-GGUF`) y ofrece 18 variantes GGUF con tamanos que van de 8,29 GB a 26,86 GB, junto con proyectores para entrada de imagen, orientadas a su uso con `llama.cpp` y `llama-server`.
+Gemma 4 26B A4B IT GGUF es la cuantización en formato GGUF del modelo de instrucciones `google/gemma-4-26B-A4B-it`, desarrollada por Xylolabs para su uso con llama.cpp. El modelo base es un Mixture-of-Experts (MoE) multimodal de Google DeepMind con 25.233.142.046 parámetros en total y aproximadamente 4B parámetros activos (denominación A4B), capacitado para entrada de texto e imagen y salida de texto. La cuantización resuelve el problema de ejecutar un modelo de 26B en hardware de consumo mediante 18 ficheros GGUF de entre 8,29 GB y 26,86 GB, con proyectores multimodales para la entrada de imagen.
 
-Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 25.233.142.046 parametros totales segun los metadatos del Hub (~26B) y, por el sufijo A4B del nombre, del orden de 4B de parametros activos por token. Es un modelo instruction-tuned de tipo conversacional que acepta texto e imagen como entrada y genera texto, con soporte de razonamiento configurable (modos de "thinking"), function calling nativo y una ventana de contexto de hasta 256K tokens en los modelos medios de la familia.
+La relevancia de esta librería radica en que ofrece múltiples niveles de compresión con métricas de fidelidad frente al modelo BF16 (divergencia KL y acuerdo top-1), permitiendo a los desarrolladores elegir el equilibrio exacto entre tamaño en disco y fidelidad de salida. Además, el modelo base dispone de ventana de contexto de hasta 256K tokens, capacidades de razonamiento con modos configurables y soporte multilingüe declarado de más de 140 idiomas. La librería publica 57.531 descargas y actualización el 2026-12-28.
 
-La relevancia practica reside en que permite ejecutar un MoE multimodal de ~26B en hardware de consumo mediante cuantizaciones de 4 bits (por ejemplo `Q4_K_M` de 17,725 GB) con una fidelidad medida frente al BF16 del 95,6% de acuerdo en top-1, segun la tabla publicada por el cuantizador. El repositorio acumula 38.620 descargas y fue actualizado el 26 de diciembre de 2026.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, familia Gemma 4 (Transformer; detalles concretos de la arquitectura no disponibles en la informacion proporcionada) |
-| Parametros totales | 25.233.142.046 (~26B) |
-| Parametros activos | ~4B (inferido de la nomenclatura A4B del modelo base; no confirmado en los metadatos) |
-| Longitud de contexto | Hasta 256K tokens en los modelos medios de Gemma 4; la guia de ejecucion recomienda `-c 32768` |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_M, IQ4_NL, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K y Q8_0 (18 ficheros) |
-| Idiomas soportados | Etiquetas del repo: en y ko; la familia Gemma 4 declara soporte multilingue en mas de 140 idiomas, no verificado especificamente para esta cuantizacion |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) con proyectores multimodales para imagen |
+| Arquitectura | Mixture-of-Experts (MoE), transformer multimodal (texto + imagen) |
+| Parámetros totales | 25.233.142.046 (≈26B) |
+| Parámetros activos | ≈4B (denominación A4B del modelo base) |
+| Longitud de contexto | Hasta 256K tokens (modelo base); llama.cpp admite configuraciones de 32K y 64K en los ejemplos documentados |
+| Tipos de cuantización | 18 variantes GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, IQ3_M, Q2_K, IQ4_NL, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | La model card indica en y ko; el modelo base de Google declara más de 140 idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); tamaños de 8,29 GB a 26,86 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/gemma-4-26B-A4B-it`, un modelo de Google DeepMind de la serie Gemma 4 presentada con arquitecturas densas y MoE. Esta variante 26B A4B es la version MoE: ~26B de parametros totales con un subconjunto de expertos activado por token (~4B, segun la convencion del nombre), lo que reduce el coste computacional por token frente a un denso del mismo tamano. La familia incorpora razonamiento con modos de "thinking" configurables, soporte nativo del rol `system`, resolucion variable de imagenes, video y audio en los modelos E2B, E4B y 12B, y capacidades mejoradas de generacion de codigo y uso de herramientas.
+El modelo base `google/gemma-4-26B-A4B-it` pertenece a la familia Gemma 4 de Google DeepMind y emplea una arquitectura Mixture-of-Experts (MoE) multimodal: procesa texto e imagen con diversidad de resoluciones y relaciones de aspecto, y genera texto. El modelo tiene 25.233.142.046 parámetros totales, con aproximadamente 4B activos por token. La compresión a GGUF se realiza mediante cuantización con `imatrix` (matrices de importancia), preservando la estructura MoE y añadiendo proyectores para la entrada de imagen en los ficheros compatibles con `llama-mtmd-cli`.
 
-Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detallan en la informacion proporcionada; la model card enlaza al informe tecnico `arxiv:2607.02770` como fuente. Respecto a la cuantizacion, Xylolabs emplea cuantizacion con matrices de importancia (`imatrix`) y publica curvas de divergencia KL y de acuerdo top-1 frente al BF16 evaluadas sobre cuatro conversaciones en ingles y cuatro en coreano. Para imagen, el repo incluye los proyectores necesarios para `llama-mtmd-cli`.
+El modelo base incorpora razonamiento con "modos de pensamiento" configurables: es posible activar o desactivar la generación de cadenas de razonamiento internas antes de la respuesta final. El modelo está ajustado para instrucciones (variante IT), por lo que las técnicas de alineación como RLHF/DPO se aplican en el modelo original, aunque los detalles concretos de datos de entrenamiento (número de tokens, composición del dataset) no están disponibles en la información proporcionada. La cuantización mantiene la ventana de contexto nativa de 256K tokens del modelo base, limitada únicamente por la configuración de llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y coreano (idiomas etiquetados en el repo).
-- Razonamiento con modo de "thinking" configurable, heredado del modelo base.
-- Entrada multimodal de imagen (pipeline `image-text-to-text`) con soporte de aspecto y resolucion variables; la familia Gemma 4 anade video y audio en los modelos E2B, E4B y 12B, no en esta variante.
-- Function calling nativo y soporte de agentes autonomos.
-- Soporte nativo del rol `system` para conversaciones estructuradas.
-- Codigo y matematicas: la familia declara mejoras en benchmarks de programacion, sin cifras especificas para esta variante en la informacion disponible.
-- Despliegue como servidor compatible con API de chat mediante `llama-server` con plantilla Jinja (`--jinja`).
+- Generación de texto y razonamiento con modos de pensamiento configurables.
+- Codificación y capacidades agénticas mejoradas, según la documentación oficial de Gemma 4.
+- Procesamiento de entrada multimodal: texto e imagen con soporte de relación de aspecto y resolución variables.
+- Capacidad de procesar vídeo (documentado en la familia Gemma 4).
+- Multilingüe: el modelo base declara más de 140 idiomas; los ficheros cuantizados incluyen chats de prueba en inglés y coreano.
+- Conversación multi-turno con inserción de imágenes; pipeline `image-text-to-text`.
+- Compatibilidad con `llama-server` y `llama-mtmd-cli` en llama.cpp con `--jinja` para plantillas de chat.
+- Soporte de tool calling y function calling no documentado específicamente en la información disponible; las plantillas Jinja y el modelo IT base sugieren compatibilidad con flujos de agentes.
+- Selección determinista: el fichero `IQ4_XS` (14,965 GB) coincide con el modelo BF16 en el 94,2% de las selecciones del siguiente token.
 
 ## Casos de uso
 
-- Asistente local multimodal: con un `Q4_K_M` de 17,7 GB se puede ejecutar en una GPU de consumo de 24 GB y atender conversaciones con imagenes (capturas, diagramas, documentos) usando los proyectores incluidos.
-- Atencion al cliente automatizada: la ventana de hasta 256K tokens del modelo base permite mantener hilos multi-turno muy largos con historial y documentos adjuntos en el contexto.
-- Agente de codigo en local: el function calling nativo y el soporte de la plantilla Jinja en `llama-server` permiten conectarlo a herramientas de edicion y a flujos de CI/CD sin depender de una API externa.
-- Procesamiento de documentos y OCR asistido: la entrada de imagen con aspecto variable sirve para extraer texto estructurado de escaneos, formularios o graficos y devolver JSON.
-- Despliegue en portatiles y equipos con poca VRAM: las cuantizaciones `IQ2_M` (10,0 GB) o `IQ3_S` (11,3 GB) permiten ejecutar el MoE en GPUs de 12-16 GB o con descarga parcial a CPU mediante `-ngl`.
-- Prototipado e investigacion reproducible: las curvas KL y top-1 publicadas permiten elegir la cuantizacion que cumple un presupuesto de calidad y memoria concreto, comparando frente al BF16.
-- Servicio de inferencia en ingles y coreano: el cuantizador evalua la fidelidad de la cuantizacion sobre conversaciones en ambos idiomas, lo que respalda su uso en aplicaciones bilingues en/en-ko.
+- **Inferencia local en portátiles con GPU de 16 GB**: el fichero `IQ3_M` (12,4 GB) permite ejecutar el modelo con 32K de contexto y proyector de imagen dentro de un presupuesto de 16 GB de VRAM, siendo adecuado para asistentes conversacionales locales sin conexión a la nube.
+- **Atención al cliente multimodal**: el modelo acepta texto e imagen en la misma conversación y mantiene ventanas de contexto amplias (hasta 64K en los ficheros recomendados para 24 GB), permitiendo gestionar conversaciones multi-turno e incorporar capturas de pantalla o documentos escaneados como entrada.
+- **Generación y revisión de código en producción**: las capacidades mejoradas de código y agénticas de Gemma 4, combinadas con las plantillas Jinja, lo hacen adecuado para integrarse en pipelines de desarrollo y herramientas de revisión automática de parches.
+- **Razonamiento con cadena de pensamiento para análisis técnico**: los modos de pensamiento configurables permiten activar cadenas de razonamiento para tareas de diagnóstico lógico, depuración o resolución de problemas complejos antes de emitir la respuesta final.
+- **Procesamiento de documentos con imagen**: el proyector de imagen incluido en los ficheros GGUF permite extraer información de diagramas, tablas o gráficos, combinando extracción visual con razonamiento textual posterior.
+- **Despliegue en servidores de 32 GB para producción**: el fichero `Q8_0` (26,9 GB) ofrece fidelidad del 97,0% frente al BF16 con 64K de contexto, adecuado para servicios con requisitos de precisión altos y presupuesto de memoria moderado.
+- **Evaluación de sistemas con contexto largo**: la ventana nativa de 256K del modelo base permite analizar repositorios de código, informes extensos o conversaciones muy largas en una sola pasada (sujeto a la memoria disponible).
+- **Prototipado de agentes con tool calling**: el soporte de `--jinja` en `llama-server` y la capacidad de razonamiento del modelo permiten construir agentes de múltiples pasos que invocan herramientas externas.
 
 ## Benchmarks y rendimiento
 
-La informacion proporcionada no incluye resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Si se publica una tabla de fidelidad de la cuantizacion frente al BF16 del modelo base:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) del modelo en la información disponible. La model card proporciona únicamente métricas de fidelidad de la cuantización frente al modelo BF16:
 
-| Cuantizacion | Tamano (GB) | KL medio vs BF16 | Acuerdo top-1 |
+| Cuantización | Tamaño (GB) | KL media | Top-1 |
 |---|---:|---:|---:|
 | IQ1_S | 8,290 | 2,0432 | 46,5% |
 | IQ1_M | 8,669 | 1,3802 | 56,8% |
@@ -59,12 +60,12 @@ La informacion proporcionada no incluye resultados de benchmarks academicos (MML
 | IQ2_XS | 9,816 | 0,6463 | 72,1% |
 | IQ2_S | 9,873 | 0,4617 | 77,2% |
 | IQ2_M | 10,013 | 0,2793 | 83,3% |
+| IQ3_XXS | 11,321 | 0,1299 | 88,3% |
 | IQ3_S | 11,288 | 0,1427 | 87,3% |
-| IQ3_XXS | 11,326 | 0,2907 | 82,2% |
-| Q2_K | 11,872 | 0,1698 | 86,8% |
-| IQ3_M | 12,392 | 0,1388 | 88,7% |
+| Q2_K | 11,861 | 0,1045 | 89,9% |
+| IQ3_M | 12,384 | 0,0819 | 90,2% |
 | IQ4_NL | 13,611 | 0,0595 | 92,3% |
-| Q3_K_M | 14,386 | 0,0615 | 92,5% |
+| Q3_K_M | 14,384 | 0,0429 | 93,5% |
 | IQ4_XS | 14,965 | 0,0301 | 94,2% |
 | Q4_K_S | 16,440 | 0,0216 | 95,4% |
 | Q4_K_M | 17,725 | 0,0206 | 95,6% |
@@ -72,49 +73,47 @@ La informacion proporcionada no incluye resultados de benchmarks academicos (MML
 | Q6_K | 23,172 | 0,0082 | 97,1% |
 | Q8_0 | 26,860 | 0,0078 | 97,0% |
 
-La evaluacion se realizo sobre cuatro conversaciones en ingles y cuatro en coreano. El autor recomienda `IQ3_S` (11,29 GB) frente a `IQ3_XXS` o `Q2_K` por ser mas pequeno y con menor divergencia. No se han publicado resultados de benchmarks academicos en la informacion disponible.
+Las métricas se calculan sobre cuatro chats en inglés y cuatro en coreano; KL más baja indica mayor similitud con el GGUF BF16, y Top-1 indica el porcentaje de coincidencia en la selección del siguiente token.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 8,3 GB con `IQ1_S`, 15-16 GB con `IQ4_XS` (14,965 GB), 18-19 GB con `Q4_K_M` (17,725 GB) y ~28-30 GB con `Q8_0` (26,86 GB), anadiendo margen para la cache KV segun el contexto configurado.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para `Q4_K_M` con contexto de 32K; A100/H100 para cuantizaciones altas y contextos largos; GPUs de 12-16 GB para `IQ2_M`, `IQ3_S` o `IQ4_NL`.
-- Cabe en GPU de consumo: si, siempre que se elija una cuantizacion acorde al tamano de memoria; como diseno MoE, puede usar descarga parcial de capas a CPU (`-ngl`).
-- Opciones de despliegue: `llama.cpp` (compilacion `caea914e9d05153aa32b96a846dca543e7cb16be` o posterior), `llama-server` con `--jinja` para chat, `llama-mtmd-cli` para entrada multimodal. No se proporcionan instrucciones para vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **16 GB de memoria**: `IQ3_M` (12,4 GB) con 32K de contexto, incluyendo proyector de imagen y KV cache.
+- **24 GB de memoria**: `Q5_K_M` (19,9 GB) con 64K de contexto.
+- **32 GB o más**: `Q8_0` (26,9 GB) con 64K de contexto.
+- Los ficheros de menor tamaño (IQ1_S a IQ3_XXS) pueden ejecutarse en GPUs de consumo como RTX 4090, RTX 3090 o GPUs integradas de portátiles, siempre que el KV cache y el proyector quepan en memoria.
+- Despliegue mediante llama.cpp con `llama-server` (selector `-hf`) o `llama-mtmd-cli` para entrada de imagen; requiere llama.cpp `caea914e9d05153aa32b96a846dca543e7cb16be` o posterior.
+- Latencia y throughput no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 26B A4B IT GGUF (esta ficha) | ~26B totales, ~4B activos | Hasta 256K (base) | Imagen (texto+imagen); video y audio en variantes E2B, E4B y 12B | Apache-2.0 | GGUF en Hugging Face, compatible con llama.cpp |
-| Gemma 4 12B (familia) | 12B | 128K en modelos pequenos | Texto, imagen, video y audio | Apache-2.0 | Pesos abiertos de Google DeepMind |
-| Gemma 4 31B (familia) | 31B denso | Hasta 256K | Texto, imagen y video | Apache-2.0 | Pesos abiertos de Google DeepMind |
-| Gemma 4 E4B / E2B (familia) | Variantes pequenas | 128K | Texto, imagen, video y audio | Apache-2.0 | Orientados a dispositivo |
+| Gemma 4 26B A4B IT (GGUF, Xylolabs) | 25,2B totales / ~4B activos | 256K (base) | Texto + imagen | Apache 2.0 | Hugging Face, llama.cpp |
+| Gemma 4 12B | No disponible | 256K (medio) | Texto + imagen + vídeo + audio | Apache 2.0 | Hugging Face, Google |
+| Gemma 4 31B | No disponible | 256K | Texto + imagen | Apache 2.0 | Hugging Face, Google |
+| Alternativas de la misma categoría no incluidas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a los miembros de la propia familia Gemma 4 descritos en la model card; no se dispone de datos de modelos competidores de caracteristicas equivalentes en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos entre Gemma 4 26B A4B y otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La informacion de la model card de la cuantizacion cubre solo 18 GGUF y metricas de fidelidad frente al BF16; no consta que se hayan evaluado tareas especificas como codigo o matematicas tras la cuantizacion.
-- Las cuantizaciones por debajo de 3 bits (`IQ1_S` a `IQ2_M`) degradan severamente el acuerdo top-1 (48,9% en el peor caso), por lo que no son recomendables para uso en produccion.
-- Riesgo de alucinacion inherente a los modelos generativos; no se ha cuantificado en la informacion disponible.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas: la tarjeta etiqueta solo ingles y coreano, aunque la familia base declara mas de 140 idiomas; la calidad en otros idiomas no esta verificada.
-- Licencia Apache-2.0, que permite uso comercial con atribucion; debe revisarse el aviso `NOTICE` incluido en el repositorio.
-- El repo tiene un tamano total de 252,0 GB por los 18 ficheros; descargar solo la cuantizacion necesaria.
-- Requiere una version reciente de `llama.cpp` (commit `caea914e9d05153aa32b96a846dca543e7cb16be` o posterior) y el uso de `--jinja` para la plantilla de chat.
-- El modelo base es un MoE: el rendimiento real depende de la implementacion que active los expertos; la cuantizacion de las tablas de enrutamiento no se detalla.
+- Riesgo de alucinación inherente a los modelos generativos; en producción debe validarse su salida antes de acciones críticas.
+- Sesgos: no se documentan sesgos conocidos específicos en la información disponible; el modelo base declara soporte de más de 140 idiomas, pero la fidelidad de cuantización se ha evaluado solo en inglés y coreano, por lo que el rendimiento en otros idiomas puede diferir.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; no obstante, el modelo base tiene licencia propia de Google (Apache 2.0 según la model card) que pueden existir condiciones adicionales por verificar en el repositorio original de Google.
+- El fichero GGUF cuantizado puede presentar degradaciones de fidelidad en las cuantizaciones más agresivas (por ejemplo, IQ1_S con Top-1 del 46,5%); en producción deben evitarse cuantizaciones con KL alta si la precisión es crítica.
+- La librería ha sido actualizada el 2026-12-27 reemplazando IQ3_XXS, Q2_K, IQ3_M y Q3_K_M por ficheros más cercanos al BF16; los usuarios que hubieran descargado versiones anteriores deben volver a descargar los ficheros actualizados.
+- En contextos superiores a los recomendados por fichero (32K/64K según la tabla de hardware), puede ser necesario reducir el contexto o aumentar la memoria disponible.
+- La librería cuantizada no constituye el modelo original de Google; los resultados en producción deben validarse frente al modelo oficial `google/gemma-4-26B-A4B-it`.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-26b-a4b-it-gguf/
-- Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
+- Guía de ejecución de Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-26b-a4b-it-gguf/
+- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
 - GitHub de Google Gemma: https://github.com/google-gemma
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico: https://arxiv.org/abs/2607.02770
+- Documentación oficial: https://ai.google.dev/gemma/docs/core
+- Informe técnico (arXiv): https://arxiv.org/abs/2607.02770
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Google DeepMind Gemma: https://deepmind.google/models/gemma/
-- Fichero de benchmarks complementario: ./BENCHMARKS.md (dentro del repositorio)
+- Página de autores Google DeepMind: https://deepmind.google/models/gemma/

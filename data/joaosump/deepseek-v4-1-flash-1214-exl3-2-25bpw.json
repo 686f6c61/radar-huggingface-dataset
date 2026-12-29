@@ -5,7 +5,7 @@
   "author": "joaosump",
   "url": "https://huggingface.co/joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw",
   "created_at": "2026-12-14T22:38:31.000Z",
-  "updated_at": "2026-12-15T13:36:05.000Z",
+  "updated_at": "2026-12-28T15:20:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 9,
-  "downloads_30d": 620,
+  "downloads_30d": 628,
   "trending_score": 0,
   "parameters": 79372521840,
   "parameters_human": "79.37B",

@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Solstice Art Nouveau LoRA es un adaptador de bajo rango (LoRA) para el modelo de generación de imágenes Solstice 62M de ThalisAI, especializado en convertir sprites de pixel art en pequeñas láminas con estética Art Nouveau. El adaptador se activa anteponiendo la etiqueta `art nouveau` a cualquier caption y transforma el sujeto en una tarjeta cuadrada de fondo crema con marco ornamentado en tonos pastel y un halo o arco detrás de la figura. El modelo base es un text-to-image de 62 millones de parámetros orientado a sprites de 32 píxeles.
+Solstice Art Nouveau LoRA es un adaptador de estilo (LoRA) para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es convertir cualquier sprite pixel-art generado por el modelo base en una pequena lamina o poster de estilo Art Nouveau: el sujeto original, con sus propios colores, sobre una tarjeta cuadrada de color crema con un borde ornamentado en tonos pastel y un arco o halo detras.
 
-El LoRA tiene rango 16 y 2,5 millones de parámetros, se distribuye en safetensors (fp32 y bf16) y está publicado bajo licencia Apache 2.0. Su relevancia reside en que demuestra cómo un adaptador pequeño puede imponer un estilo visual coherente sobre un modelo generativo muy compacto, ejecutable en 1,0 a 1,4 GB de VRAM con el codificador de texto Prism 60M, lo que lo hace apto para entornos con recursos muy limitados.
+El adaptador se activa anadiendo el texto `art nouveau` al principio del prompt de la imagen. Con una fuerza de 1.0 la transformacion es practicamente sistematica en todos los sujetos, mientras que por debajo de 0.75 el efecto desaparece casi por completo. El LoRA se distribuye en formato safetensors, ocupa 0,63 millones de parametros (rango 4) y hereda la licencia Apache 2.0 del proyecto.
+
+Es relevante para desarrolladores y artistas tecnicos que trabajen con pipelines de generacion de sprites retro y necesiten variantes estilisticas consistentes sin reentrenar el modelo base completo. El adaptador es compatible con ComfyUI mediante el nodo de LoRA del paquete Pixel Art Nodes y requiere los pesos Solstice 62M 1.0 (release d62-1224).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16) sobre modelo de difusión text-to-image Solstice 62M |
-| Parametros totales | 2,5 M (solo el adaptador LoRA) |
+| Arquitectura | Adaptador LoRA sobre modelo de difusion de texto a imagen (Solstice 62M) |
+| Parametros totales | 0,63 millones (rank 4) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en fp32 y bf16) |
-| Idiomas soportados | No disponible (prompts en inglés en los ejemplos) |
+| Longitud de contexto | No disponible (no es modelo de lenguaje) |
+| Tipos de cuantizacion | fp32 (fichero principal), bf16 (fichero alternativo) |
+| Idiomas soportados | No disponible (los prompts del ejemplo estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp32 y bf16) |
+| Formato de pesos | safetensors (`art-nouveau.safetensors`, `art-nouveau.bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atención y MLP del modelo base, además de las capas de píxel. El modelo base Solstice 62M es un generador text-to-image de 62 millones de parámetros cuyo muestreo recomendado emplea 30 pasos Heun con guidance 4,0. El LoRA se entrenó con AdamW a 2e-4, batch 16 y 1.500 pasos, con mirroring activado, y la mitad de cada batch se compuso de sprites "prior" del modelo base sin la etiqueta disparadora para preservar el comportamiento original cuando el LoRA no se activa.
+El adaptador se entrena sobre el modelo base Solstice 62M, un modelo de generacion de imagenes de 62 millones de parametros especializado en pixel-art de 32px. El LoRA original se entreno con rango 16 (alpha 16) sobre todas las capas lineales de atencion, las capas lineales de MLP y las capas encargadas de generar el pixel-art, y posteriormente se redujo a rango 4 mediante el comando `reduce` del trainer del proyecto. El optimizador usado fue AdamW con learning rate 2e-4, 100 pasos de warmup, tamano de batch 16 y mirroring activado. El fichero publicado corresponde al checkpoint de paso 5.000 de una ejecucion de 5.000 pasos.
 
-El conjunto de entrenamiento consta de 249 sprites generados con Krea 2 y el LoRA de pixel art del propio autor a partir de los captions planos de 239 sujetos ordinarios y 28 figuras adultas vestidas, añadiendo términos de póster Art Nouveau al prompt de Krea. Se descartaron 18 sprites por rejilla de píxeles no limpia y se reservaron 25 para validación. La pérdida de validación bajó de 0,2920 en el modelo base a 0,1667 a los 750 pasos y 0,1602 a los 1.500; se eligió el checkpoint de 750 pasos porque altera menos el modelo base sin la etiqueta (2,4 % de aumento de pérdida frente al 3,5 % del de 1.500).
+Los datos de entrenamiento se generaron con Krea 2 y un LoRA de pixel-art propio del autor, a partir de captions de sujetos corrientes y figuras adultas vestidas con palabra clave de poster Art Nouveau (halo ornamental, colores pastel, borde decorativo). El conjunto de pares de entrenamiento asocia cada sprite generado, etiquetado con el prefijo `art nouveau`, con su caption base. Como conjunto previo (prior set) se usaron sprites planos de las mismas captions sin el trigger, generados por el propio modelo base 1.0. La mitad de cada batch corresponde a este conjunto previo.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image con estilo Art Nouveau mediante la etiqueta `art nouveau` antepuesta al caption.
-- Conversión de sprites de pixel art en tarjetas cuadradas opacas con marco ornamentado, borde pastel y halo o arco detrás del sujeto.
-- Preservación de los colores y la forma del sujeto original dentro de la tarjeta.
-- Control de intensidad del estilo mediante el parámetro de fuerza del LoRA (efecto completo a 1,0; transición parcial a 0,75; efecto casi nulo por debajo de 0,75).
-- Compatibilidad con los modelos Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser más intenso y requiere reducir la fuerza).
-- Integración con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Generacion de imagenes de estilo pixel-art con transformacion a poster Art Nouveau al anadir `art nouveau` al inicio del prompt.
+- Conservacion de los colores y la forma del sujeto original dentro de la tarjeta estilo poster.
+- Renderizado de tarjeta opaca cuadrada con borde ornamentado pastel y halo o arco decorativo.
+- Compatibilidad con pesos Solstice 62M 1.0 (release d62-1224) y, segun el autor, con los modelos Turbo (donde el efecto puede ser mas intenso).
+- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo de imagen).
+- No dibuja texto en las tarjetas generadas.
 
 ## Casos de uso
 
-- Generación de avatares y sprites estilizados: anteponiendo `art nouveau` a un caption de personaje se obtiene una tarjeta decorativa lista para usar como icono o retrato en juegos indie, con la ventaja de que el modelo cabe en 1,0 a 1,4 GB de VRAM.
-- Creación de ilustraciones para tarjetas coleccionables o cartas de juego: el formato cuadrado opaco con marco y halo encaja directamente con el diseño de cartas, y el LoRA se aplica sobre el mismo pipeline de Solstice 62M con `--lora-strength 1.0`.
-- Prototipado rápido de pósters temáticos: para un blog o una tienda, se pueden generar variantes de un mismo sujeto cambiando la semilla (por ejemplo, semillas 42 y 43) manteniendo el estilo Art Nouveau consistente.
-- Pruebas de concepto en entornos con GPU consumer: al ejecutarse con el codificador de texto Prism 60M en 1,0 a 1,4 GB de VRAM, es viable en portátiles y GPUs de gama media para experimentación de estilos.
-- Integración en flujos de ComfyUI: mediante Pixel Art Nodes se puede encadenar el LoRA con otros nodos de postprocesado para lotes de sprites con estética uniforme.
-- Investigación sobre adaptadores de estilo de bajo rango: el repositorio incluye `train-config.json` y la receta completa, lo que permite reproducir el entrenamiento y estudiar el efecto de la fuerza del LoRA y del conjunto prior en la preservación del modelo base.
+- Generacion de sprites con estetica retro-modernista: usar el LoRA con fuerza 1.0 sobre captions de objetos o personajes para obtener sprites que conservan su forma y colores originales, ideales para juegos indie con direccion de arte Art Nouveau.
+- Creacion de avatares estilizados para perfiles: aplicar `art nouveau,` delante de descripciones de personajes (por ejemplo, `old wizard with a long white beard in a blue robe`) para producir retratos de pocos pixeles con tarjeta decorativa.
+- Prototipado de cartas coleccionables: el formato de tarjeta cuadrado encaja como base para cartas de juegos digitales, con el sujeto centrado y borde ornamentado ya resuelto.
+- Exploracion creativa en ComfyUI: el LoRA se carga con el nodo de Pixel Art Nodes y permite probar distintos valores de fuerza (0.5, 0.75, 1.0) para descubrir donde aparece el efecto de tarjeta.
+- Generacion consistente de miniaturas con estilo homogeneo: al ser un LoRA ligero de solo 0,63 M de parametros, se puede combinar con otros LoRAs del ecosistema Solstice 62M sin inflar el coste de memoria.
+- Ilustraciones pequenas para landing pages o tiendas: el modo `--text-encoder prism-60m` permite ejecutar la inferencia en 1.0-1.4 GB de VRAM, haciendo viable generar pequeñas laminas decorativas en GPUs modestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de pérdida de validación durante el entrenamiento:
-
-| Metrica | Modelo base | LoRA 750 pasos | LoRA 1.500 pasos |
-|---|---|---|---|
-| Pérdida de validación (sprites held-out) | 0,2920 | 0,1667 | 0,1602 |
-| Aumento de pérdida sin trigger (256 sprites) | — | 2,4 % | 3,5 % |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU con el codificador de texto Prism 60M (`--text-encoder prism-60m`); con el codificador de texto por defecto (gated) el requisito es mayor pero no se especifica.
-- GPU recomendadas: no se indica una GPU concreta; por el rango de VRAM, cabe en GPUs consumer de gama media y baja.
-- Cabe en GPU consumer: sí, según el rango de 1,0 a 1,4 GB indicado por el autor.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M, y ComfyUI mediante Pixel Art Nodes.
-- Latencia y throughput: no disponibles. El muestreo recomendado para las imágenes de ejemplo es de 30 pasos Heun con guidance 4,0.
+- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de GPU con `--text-encoder prism-60m` segun el propio autor.
+- El modelo base completo tiene 62 M de parametros; el LoRA anade 0,63 M de parametros, practicamente sin impacto en memoria.
+- Cabe en GPUs de consumo muy modestas (cualquier GPU con al menos 2 GB de VRAM deberia ser suficiente con el codificador de texto Prism 60M).
+- Si se usa el codificador de texto por defecto, gestionado como gated, el requisito de VRAM puede ser mayor (no se especifica la cifra exacta en la informacion disponible).
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base Solstice 62M, nodo LoRA de Pixel Art Nodes en ComfyUI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El adaptador está diseñado específicamente para los pesos d62-1211 de Solstice 62M y no es compatible con otros modelos base.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Art Nouveau LoRA | 0,63 M (LoRA r4) sobre Solstice 62M | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (`ThalisAI/solstice-art-nouveau-lora`) |
+| Solstice 62M (modelo base) | 62 M | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (`ThalisAI/solstice-62m-pixel-art`) |
+| Solstice Prism 60M (text encoder) | 60 M | No disponible | Sin benchmarks publicados | No disponible en la informacion | Hugging Face (`ThalisAI/solstice-prism-60m-t5gemma2b`) |
+| Otros LoRAs Solstice | Variable | No disponible | Sin benchmarks publicados | Apache 2.0 | Catalogo LoRA Atlas (`thalismind.github.io/solstice-lora-atlas`) |
 
 ## Limitaciones y advertencias
 
-- El LoRA solo encaja con los pesos d62-1211 de Solstice 62M; no funciona con otras versiones del modelo base.
-- La tarjeta generada es opaca: el sprite deja de estar recortado y ocupa todo el cuadrado con su marco.
-- El sujeto se dibuja más pequeño para caber en el marco, por lo que se pierden detalles finos (por ejemplo, el escudo del caballero o el arco del arquero).
-- Los sujetos largos y delgados (como una espada) se dibujan en diagonal sobre la ornamentación.
-- No se genera texto en las tarjetas.
-- En los modelos Turbo el efecto puede ser más intenso y overshootear; se recomienda reducir la fuerza del LoRA.
-- Por debajo de 0,75 de fuerza casi no hay cambio; a 0,75 aproximadamente la mitad de los sujetos reciben la tarjeta.
-- Riesgo de alucinación y sesgos: no se han documentado sesgos específicos, pero el conjunto de entrenamiento es reducido (249 sprites) y procede de un único generador (Krea 2), lo que puede limitar la diversidad de estilos y sujetos.
-- La licencia Apache 2.0 permite uso comercial, pero el codificador de texto por defecto está gated y requiere aceptar sus condiciones; la alternativa Prism 60M evita esa descarga.
-- No hay información sobre idiomas soportados; los ejemplos de prompt están en inglés.
+- El efecto de tarjeta Art Nouveau solo aparece de forma sistematica con fuerza 1.0; con 0.5 la mayoria de sujetos siguen siendo sprites planos y por debajo de 0.75 casi no cambia nada.
+- El LoRA esta disenado sobre los pesos Solstice 62M 1.0 (d62-1224); usar la version beta (d62-1211) requiere los ficheros de la carpeta `d62-1211/` del repositorio.
+- En modelos Turbo el efecto puede ser mas fuerte de lo deseado, por lo que puede ser necesario reducir la fuerza del LoRA.
+- El sujeto se renderiza mas pequeno para caber en el marco, lo que provoca perdida de detalle fino en elementos pequenos (escudo del caballero, arco del arquero).
+- Sujetos largos y delgados (por ejemplo, una espada) se dibujan en diagonal sobre la ornamentacion, rompiendo la composicion esperada.
+- El LoRA no genera texto dentro de las tarjetas.
+- El LoRA puede "activarse" con la sola aparicion de `art nouveau` en el prompt aunque no se aplique el fichero, si bien el modelo base por si solo no dibuja la tarjeta, segun las pruebas del autor.
+- No se especifican sesgos ni limitaciones de idioma mas alla de que los ejemplos y captions estan en ingles.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del codificador de texto (gated) antes de desplegar en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-art-nouveau-lora
+- Repositorio Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-art-nouveau-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=art-nouveau
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio GitHub del autor: https://github.com/thalismind
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Listado de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Nodo ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor: https://github.com/thalismind
+- Todos los LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

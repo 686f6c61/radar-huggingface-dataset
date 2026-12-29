@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/ToolRL-Llama3.2-3B-GGUF",
+  "slug": "mradermacher-toolrl-llama3-2-3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/ToolRL-Llama3.2-3B-GGUF",
+  "created_at": "2025-04-23T01:24:54.000Z",
+  "updated_at": "2026-12-29T05:29:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:chengq9/ToolRL-Llama3.2-3B",
+    "base_model:quantized:chengq9/ToolRL-Llama3.2-3B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 36,
+  "trending_score": 0,
+  "parameters": 3606752256,
+  "parameters_human": "3.61B",
+  "storage_bytes": 32650213632,
+  "storage_human": "32.7 GB",
+  "context_length": 131072,
+  "base_model": "chengq9/ToolRL-Llama3.2-3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

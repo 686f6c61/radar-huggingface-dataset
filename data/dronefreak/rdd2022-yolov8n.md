@@ -1,87 +1,78 @@
 # dronefreak/rdd2022-yolov8n
 
 ## Resumen
+rdd2022-yolov8n es un detector de objetos YOLOv8 nano afinado para detectar daños en la calzada (grietas longitudinales, grietas transversales, grietas de piel de cocodrilo y baches) sobre el conjunto de datos RDD2022. Lo publica el autor dronefreak bajo la librería Ultralytics, partiendo de los pesos Ultralytics/YOLOv8, y está pensado para inspección de infraestructura, mantenimiento vial y conducción autónoma.
 
-rdd2022-yolov8n es un modelo de deteccion de objetos obtenido por ajuste fino (fine-tuning) de YOLOv8n de Ultralytics sobre el conjunto de datos RDD2022 de danos en la carretera. Lo publica el usuario dronefreak dentro del proyecto DetectionBench, una receta comun de entrenamiento y evaluacion que permite comparar de forma homogenea varios detectores sobre el mismo split. El modelo resuelve la localizacion y clasificacion de cuatro tipos de deterioro del pavimento: grieta longitudinal, grieta transversal, grieta en piel de cocodrilo y bache.
+El modelo resuelve la detección automática de cuatro clases de patología del pavimento con un coste computacional mínimo: 3,02 millones de parámetros y 8,7 GFLOPs a 640 px. Se entrenó con la receta reproducible de DetectionBench (50 épocas, batch 32, Adam, lr 0,001) sobre una partición 70/15/15 de las imágenes etiquetadas de RDD2022, obteniendo 58,8 de mAP@50 y 32,05 de mAP@50-95 en el split de test.
 
-Se trata de una red convolucional de deteccion de una sola etapa con 3.022.028 parametros (aproximadamente 3,2 M), el menor de la familia YOLOv8. Su interes practico reside en el equilibrio entre coste computacional y precision: con 8,7 GFLOPs a 640 px y una latencia de red de 0,44 ms en TensorRT bf16 sobre una RTX 4070 SUPER, alcanza 58,8 de mAP@50 y 32,05 de mAP@50-95 en el split de test, lo que lo hace desplegable en dispositivos de borde o en vehiculos para inventario de infraestructura viaria.
-
-El modelo forma parte de un zoo mas amplio (RF-DETR Nano/Small/Medium, YOLOv8s/m, YOLO26s/m) entrenado con la misma receta, lo que facilita la seleccion segun el presupuesto de latencia y precision. La licencia es AGPL-3.0 y los pesos estan en formato safetensors y PyTorch (.pt).
+Es relevante ahora porque el ecosistema open source de detección de daños viales carece de referencias pequeñas, reproducibles y evaluadas con una misma receta; este modelo ofrece además una tabla comparativa con variantes YOLOv8, YOLO26 y RF-DETR y una latencia de 0,44 ms por imagen en TensorRT bf16 sobre una RTX 4070 SUPER, lo que lo hace apto para inferencia en tiempo real en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8n (detector convolucional de una etapa, Ultralytics) |
-| Parametros totales | 3.022.028 (aproximadamente 3,2 M) |
+| Arquitectura | YOLOv8 (detector de objetos de una etapa, framework Ultralytics) |
+| Parametros totales | 3.022.028 (3,2 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen a 640 px) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; latencia declarada con TensorRT bf16 |
-| Idiomas soportados | no disponible (modelo de vision, sin componente de texto) |
+| Longitud de contexto | no disponible (modelo de visión, entrada de imagen a 640 px) |
+| Tipos de cuantizacion | no disponible en la model card; exportación a TensorRT bf16 mencionada en la medición de latencia |
+| Idiomas soportados | no disponibles (modelo de visión sin capacidades lingüísticas) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors y PyTorch (.pt, archivo `best.pt`) |
+| Formato de pesos | safetensors y best.pt (PyTorch/Ultralytics) |
 
 ## Arquitectura y entrenamiento
+Se trata de un fine-tuning del modelo Ultralytics/YOLOv8 en su variante nano (n), un detector de una sola etapa con backbone, neck de tipo panel de agregación y cabeza de detección anclada libre, con predicción de cajas y clase en una sola pasada. Según los metadatos, el modelo tiene 3.022.028 parámetros y 8,7 GFLOPs a 640 px.
 
-La arquitectura es YOLOv8n de Ultralytics, un detector de objetos de una sola etapa basado en red convolucional con cabezal de prediccion sin anclas (anchor-free). El modelo base es Ultralytics/YOLOv8 y se ha ajustado en la tarea de deteccion sobre el dataset dronefreak/RDD2022. Los metadatos del Hub indican 3.022.028 parametros de pesos completos y el autor declara 8,7 GFLOPs a 640 px.
-
-El entrenamiento se realizo durante 50 epocas con paciencia de early stopping de 10, batch 32, resolucion de entrada de 640 px, optimizador Adam con tasa de aprendizaje 0,001 y semilla 0. El split utilizado es 70/15/15 sobre las imagenes con etiquetas publicas, fusionadas entre paises; la evaluacion se hizo con `val` de Ultralytics a confianza 0,001 e IoU 0,7 en PyTorch, no sobre el motor bf16. La taxonomia se reduce a cuatro clases: longitudinal_crack, transverse_crack, alligator_crack y pothole; la quinta categoria "other" de los datos originales (unas 6.500 cajas con grietas en bloque, reparaciones y codigos especificos de pais) se descarto, por lo que esos tipos no se detectan.
+El entrenamiento se hizo con la receta de DetectionBench: 50 épocas, paciencia de 10, batch 32, imágenes a 640 px, optimizador Adam con lr 0,001 y semilla 0. El dataset es RDD2022 en su versión de dronefreak (partición 70/15/15 de las imágenes etiquetadas públicamente, agregando varios países) con cuatro clases: longitudinal_crack, transverse_crack, alligator_crack y pothole. Se descartó la quinta categoría «other» del dataset original (~6,5k cajas) para alinear la taxonomía con la puntuación del reto CRDDC2022. No se indica uso de RLHF, DPO ni otras técnicas de ajuste posteriores, al tratarse de un modelo de visión.
 
 ## Capacidades
-
-- Deteccion de objetos de cuatro clases de deterioro viario: grieta longitudinal, grieta transversal, grieta en piel de cocodrilo y bache.
-- Prediccion de cajas delimitadoras con puntuacion de confianza por instancia en imagenes de carretera a 640 px.
-- Inferencia muy rapida en GPU (0,44 ms por imagen de red en TensorRT bf16, aproximadamente 2271 FPS sin contar NMS).
-- Procesamiento de imagenes procedentes de distintos dispositivos de captura: smartphone, camara de salpicadero y dron, segun la composicion del dataset.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo de vision sin componente linguistico).
-- No dispone de modo de razonamiento ni etiquetas think; su salida es exclusivamente detecciones.
+- Detección de objetos de cuatro clases de daños viales: grieta longitudinal, grieta transversal, grieta de piel de cocodrilo y bache.
+- Salida de cajas delimitadoras con puntuación de confianza y clase, estándar en Ultralytics.
+- Inferencia sobre imágenes de carretera fijas o flujo de vídeo (paquete ultralytics).
+- Exportación a TensorRT bf16 e integración con el pipeline de entrenamiento/validación de Ultralytics.
+- No dispone de generación de texto, razonamiento, tool calling, agentes, capacidades multilingües ni modalidades de audio.
+- No incluye modo de razonamiento ni visión generativa; es exclusivamente un detector visual.
 
 ## Casos de uso
-
-- Inventario de estado del pavimento en flotas de inspeccion: procesar lotes de imagenes de camara de salpicadero para generar geopuntos de deterioro de forma automatizada, aprovechando la baja latencia para procesar miles de fotogramas por lote.
-- Priorizacion de reparaciones municipales: clasificar y localizar baches y grietas en imagenes de moviles de operarios para dimensionar el trabajo antes de una revision presencial.
-- Inspeccion aerea con dron de infraestructura viaria: integrar el modelo en un flujo de captura con dron sobre autovias y detectar deterioro de forma temprana en grandes superficies; la salida de deteccion se cruza con metadatos GPS.
-- Conteo y estadistica de danos para investigacion: usar el modelo como detector de referencia en estudios comparativos de deterioro viario entre paises o regiones, aprovechando el split y la receta documentados en DetectionBench.
-- Punto de partida (baseline) en proyectos propios: servir como modelo inicial de bajo coste que se reentrena con datos locales antes de escalar a variantes mayores del zoo (YOLOv8s/m o RF-DETR).
-- Deteccion en borde o vehiculo con recursos limitados: desplegar el modelo en jetson o portatil con GPU de consumo para preavisos en tiempo real de tramos deteriorados, gracias a sus 3,2 M de parametros y 8,7 GFLOPs.
-- Filtrado previo de imagenes sin dano: reducir el volumen de datos que llega a revision humana, dado que un tercio de las imagenes son carretera limpia y el modelo ha sido entrenado con ese tipo de negativos.
+- Inspección de carreteras con vehículo instrumentado: ejecutar el modelo sobre fotogramas de cámara de salpicadero o dron para localizar y clasificar daños en tiempo real; la latencia de 0,44 ms en TensorRT bf16 permite procesar vídeo a alta frecuencia en una GPU de consumo.
+- Mantenimiento vial municipal: analizar lotes de imágenes georreferenciadas para generar inventarios de baches y grietas y priorizar reparaciones según densidad por tramo.
+- Monitorización de autopistas con drones: aplicar el detector a ortomosaicos o fotogramas de dron para señalar grietas de piel de cocodrilo y baches donde el coste de inspección manual es alto.
+- Control de calidad de obras de asfaltado: comparar detecciones antes y después de una reparación para verificar la ausencia de grietas residuales en la superficie tratada.
+- Sistemas de alerta para conducción autónoma/ADAS: usar las detecciones de baches como señal de baja latencia (0,44 ms de red, sin NMS) para módulos de planificación de trayectoria o suspensión activa.
+- Etiquetado asistido y data mining: pre-anotar grandes lotes de imágenes de RDD2022 o campañas propias con un modelo de 3,2 M de parámetros para acelerar la revisión manual antes de reentrenar con modelos mayores como YOLOv8m o RF-DETR Medium.
+- Análisis aérea de vías rurales con hardware limitado: el tamaño de 3,2 M de parámetros permite desplegarlo en Jetson o GPU modestas para clasificar y localizar daños en rutas sin cobertura de inspección frecuente.
 
 ## Benchmarks y rendimiento
-
-Resultados declarados por el autor en el split de test (640 px, `val` de Ultralytics con confianza 0,001 e IoU 0,7; precision y recall a la mejor F1). Todos los valores estan marcados como no verificados (verified: false) en el model-index.
+Resultados declarados por el autor sobre el split de test (640 px, validación de Ultralytics con conf 0,001 e IoU 0,7; precisión y recall al mejor F1; precisión medida en PyTorch y latencia en TensorRT bf16):
 
 | Metrica | Valor |
-|---|---:|
-| mAP@50 (%) | 58,8 |
-| mAP@50-95 (%) | 32,05 |
-| Precision (%) | 62,03 |
-| Recall (%) | 56,08 |
-| Latencia de red (ms) | 0,44 (TensorRT bf16, batch 1, RTX 4070 SUPER, sin NMS) |
-| FPS declarados | 2271 (network only) |
-| FLOPs | 8,7B a 640 px |
+|---|---|
+| mAP@50 | 58,8 |
+| mAP@50-95 | 32,05 |
+| Precision | 62,03 |
+| Recall | 56,08 |
+| Parametros | 3,2 M |
+| FLOPs | 8,7 G a 640 px |
+| Latencia | 0,44 ms (2271 FPS, TensorRT bf16, batch 1, RTX 4070 SUPER, red sin NMS) |
 
-Resultados por clase en el mismo split:
+Resultados por clase (mismo split):
 
 | Clase | mAP@50 | mAP@50-95 |
-|---|---:|---:|
+|---|---|---|
 | longitudinal_crack | 52,74 | 28,56 |
 | transverse_crack | 50,57 | 24,24 |
 | alligator_crack | 61,13 | 31,92 |
 | pothole | 70,76 | 43,48 |
 
-Nota: el autor advierte que las puntuaciones no son comparables con el leaderboard oficial de CRDDC2022 (el test set del reto no tiene etiquetas publicas) y solo son comparables entre los modelos del zoo de su model card.
-
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 3,2 M de parametros el modelo es muy pequeno y, en FP32, los pesos ocupan aproximadamente 12 MB, por lo que la memoria requerida es dominada por las activaciones de la imagen y el batch.
-- GPU recomendadas: el autor mide latencia en TensorRT bf16 sobre una RTX 4070 SUPER; no se indican requisitos minimos.
-- Cabe en GPU de consumo: si, por su tamano (3,2 M de parametros); no se detalla una lista concreta de modelos verificados.
-- Opciones de despliegue: Ultralytics (PyTorch) para inferencia desde Python; exportacion a TensorRT (bf16 es el formato medido); no se menciona en la model card compatibilidad probada con vLLM, llama.cpp, Ollama o TGI, que no aplican a deteccion de objetos YOLO.
-- Latencia y throughput: 0,44 ms por imagen (aproximadamente 2271 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, red sin NMS.
+- VRAM estimada para inferencia: no disponible en la model card; con 3,2 M de parámetros y 8,7 GFLOPs a 640 px cabe holgadamente en GPU de consumo, incluso en lotes altos.
+- GPU recomendadas: RTX 4070 SUPER (medición del autor), y en general cualquier GPU NVIDIA consumer reciente; también viable en Jetson o T4 para despliegue en borde.
+- Cabe en GPU de consumo: sí; por el tamaño del modelo y el bf16 en TensorRT es esperable en tarjetas de gama media y baja.
+- Opciones de despliegue: paquete ultralytics (PyTorch), exportación a TensorRT bf16; la model card no menciona vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de visión).
+- Latencia y throughput estimados: 0,44 ms por imagen (red, sin NMS) con TensorRT bf16, batch 1, en RTX 4070 SUPER, aproximadamente 2271 FPS de red.
 
 ## Comparativa con modelos similares
-
-Modelos del mismo zoo RDD2022, con la misma receta DetectionBench y el mismo split de test. Latencia medida en TensorRT bf16 (batch 1, RTX 4070 SUPER, solo red); YOLO a 640 px y RF-DETR Nano/Small/Medium a 384/512/576 px.
+El autor publica en la misma model card un zoo de modelos afinados con la misma receta y evaluación:
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
 |---|---:|---:|---:|---:|---:|
@@ -92,27 +83,24 @@ Modelos del mismo zoo RDD2022, con la misma receta DetectionBench y el mismo spl
 | YOLO26s | 61,27 | 33,30 | 64,42 | 57,13 | 0,85 |
 | YOLO26m | 61,24 | 33,38 | 63,70 | 57,27 | 1,73 |
 | RF-DETR Nano | 60,85 | 33,22 | 65,49 | 54,30 | 1,21 |
-| **YOLOv8n** | **58,80** | **32,05** | **62,03** | **56,08** | **0,44** |
+| YOLOv8n (este modelo) | 58,80 | 32,05 | 62,03 | 56,08 | 0,44 |
 
-YOLOv8n es la variante mas rapida (0,44 ms frente a 0,79 ms de YOLOv8s y 2,22 ms de RF-DETR Medium) a cambio de entre 2 y 6 puntos de mAP@50 respecto a los modelos mayores. Las especificaciones detalladas (parametros, contexto, licencias) de estos modelos comparables no se recogen en la informacion proporcionada aparte de los resultados de la tabla; todos ellos comparten, segun el autor, la misma receta y evaluacion.
+Notas de la comparativa: la latencia es con TensorRT bf16, batch 1, RTX 4070 SUPER, solo red (sin NMS); YOLOv8 y YOLO26 se evaluaron a 640 px y RF-DETR Nano/Small/Medium a 384/512/576 px. La licencia y demás datos de las alternativas no están detallados en la información disponible.
 
 ## Limitaciones y advertencias
-
-- No es comparable con el leaderboard oficial de CRDDC2022: el test set del reto carece de etiquetas publicas y el split de test usado es una particion retenida del 15 % (70/15/15) de las imagenes etiquetadas publicamente, fusionada entre paises. Las cifras solo son comparables con los modelos del zoo del autor.
-- Desequilibrio de clases: longitudinal_crack es la clase mas frecuente (44,0 %) y pothole (18,1 %) y alligator_crack (17,9 %) son las mas raras, lo que se refleja en una precision desigual por clase (mAP@50-95 de 43,48 en pothole frente a 24,24 en transverse_crack).
-- Taxonomia reducida a cuatro clases: se descarto la categoria "other" del dataset original (unas 6.500 cajas con grietas en bloque, reparaciones y codigos especificos de pais), por lo que esos tipos de dano no se detectan.
-- Objetivos finos y dispersos: alrededor de un tercio de las imagenes no contiene dano de la taxonomia, con una media de 1,5 cajas por imagen; las grietas son estructuras finas que se pierden facilmente cuando imagenes grandes (algunas de mas de 4000 px de ancho) se reescalan a la entrada de 640 px.
-- Mezcla irregular de paises y dispositivos: las imagenes provienen de seis paises y de varios sistemas de captura (smartphone, camara de salpicadero, dron) en proporciones muy distintas; el rendimiento puede variar sustancialmente por pais y la generalizacion a regiones no vistas o a convenciones de dano distintas no esta validada.
-- Riesgo de falsos positivos y omisiones en condiciones de iluminacion, pavimento humedo o texturas parecidas a fisuras; el author no reporta tasas de error fuera del conjunto de evaluacion.
-- Precision y recall se reportan a la mejor F1, no a un umbral de confianza fijo; en produccion habra que recalibrar el umbral segun el coste de cada error.
-- Restricciones de licencia: el modelo se distribuye bajo AGPL-3.0, lo que impone obligaciones de compartir codigo fuente en servicios en red; no es una licencia permisiva para uso comercial cerrado. Los datos RDD2022 se publican bajo CC BY-SA 4.0, con obligaciones de atribucion y share-alike.
-- La latencia declarada excluye NMS y se midio en TensorRT bf16, pero la exactitud se midio en PyTorch, no sobre el motor bf16; puede haber una pequena variacion de precision al desplegar en ese formato.
-- No dispone de capacidades de texto, razonamiento ni agentes; solo debe usarse como detector de objetos.
+- No es comparable con el leaderboard oficial del reto CRDDC2022: el split de test aquí es una porción reservada del 15 % de las imágenes con etiquetas públicas, agregada entre países, y las puntuaciones solo son comparables entre los modelos del zoo de la model card.
+- Desequilibrio de clases: longitudinal_crack (44,0 %) es la clase más frecuente; pothole (18,1 %) y alligator_crack (17,9 %) son las más raras, lo que provoca diferencias notables de exactitud por clase.
+- Taxonomía de solo cuatro clases: se descartó el cajón «other» del dataset original (grietas en bloque, reparaciones, códigos por país, ~6,5k cajas), por lo que esos daños no se detectan.
+- Objetos finos y dispersos: cerca de un tercio de las imágenes no contiene daños de la taxonomía, con 1,5 cajas por imagen de media; las grietas son estructuras delgadas que se pierden al reescalar fotogramas de más de 4000 px a la entrada del modelo.
+- Mezcla desigual de países y captura: las imágenes proceden de seis países y varios sistemas de captura (móvil, cámara de salpicadero y dron) en proporciones muy distintas; la generalización a regiones o convenciones de daño no vistas no está probada.
+- Riesgo de falsos positivos y negativos ligado a la precisión y recall moderados (62,03 % y 56,08 % en test); conviene recalibrar el umbral de confianza por escenario.
+- Licencia AGPL-3.0: impone obligaciones de copyleft y de disponibilidad del código fuente en uso en red, lo que puede condicionar integraciones propietarias.
+- Datos compartidos bajo CC BY-SA 4.0 (imágenes de RDD2022): revisar los términos del dataset y la atribución antes de redistribuir imágenes o derivados.
+- El modelo se entrenó solo para visión de daños viales: no tiene capacidades de lenguaje, agentes ni tool calling.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/rdd2022-yolov8n
-- Dataset RDD2022 en Hugging Face: https://huggingface.co/datasets/dronefreak/RDD2022
+- Dataset: https://huggingface.co/datasets/dronefreak/RDD2022
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Articulo RDD2022 (arXiv:2209.08538): https://arxiv.org/abs/2209.08538
-- Repositorio de Ultralytics YOLOv8: https://github.com/ultralytics/ultralytics
+- Repositorio Ultralytics YOLOv8: https://github.com/ultralytics/ultralytics
+- Artículo RDD2022 (arXiv): https://arxiv.org/abs/2209.08538

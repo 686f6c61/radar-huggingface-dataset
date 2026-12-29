@@ -5,7 +5,7 @@
   "author": "etite",
   "url": "https://huggingface.co/etite/kinyarwanda-nemotron-3.5-asr-streaming",
   "created_at": "2026-12-28T13:27:42.000Z",
-  "updated_at": "2026-12-28T13:27:43.000Z",
+  "updated_at": "2026-12-28T19:03:21.000Z",
   "license": "etite-model-licence-agreement",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",

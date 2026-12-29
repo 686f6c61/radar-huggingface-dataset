@@ -2,91 +2,95 @@
 
 ## Resumen
 
-`pe_core_l14` es una conversion al formato Birder CLIP del modelo Perception Encoder (PE-Core-L14-336) de Meta, desarrollado por Bolya et al. Se trata de un codificador dual imagen-texto de 671,1 millones de parametros que genera embeddings conjuntos de 1024 dimensiones para tareas de clasificacion de imagenes zero-shot y recuperacion imagen-texto. El modelo mantiene los pesos y la arquitectura originales, incluido el codificador de imagenes con attention pooling, el codificador de texto y sus capas de proyeccion.
+`pe_core_l14` es una conversion al formato Birder CLIP del modelo Perception Encoder (PE-Core-L14-336) de Meta, publicado por el proyecto birder-project en Hugging Face. Se trata de un codificador dual imagen-texto de tipo CLIP con 671,1 millones de parametros, pensado para clasificacion de imagenes zero-shot y recuperacion imagen-texto, no para generacion de texto.
 
-Su relevancia radica en dos factores: por un lado, el Perception Encoder propone que las mejores representaciones visuales no estan en la salida final de la red, sino en capas intermedias, lo que mejora el rendimiento en tareas de percepcion; por otro, esta conversion permite usar el modelo con la libreria `birder-clip` dentro del ecosistema Birder, orientado a vision por computador. Con entrada de imagen de 336 x 336 pixeles y una longitud de contexto de texto de 32 tokens, esta orientado a pipelines de clasificacion y recuperacion mas que a generacion libre.
+El modelo deriva de `facebook/PE-Core-L14-336` y emplea un Vision Transformer L/14 con Rotary Position Embeddings (RoPEi) a una resolucion de entrada de 336 x 336 pixeles, con un codificador de texto de contexto maximo de 32 tokens y embeddings de 1024 dimensiones. La relevancia practica para desarrolladores reside en que expone el modelo original de Meta a traves de la libreria `birder-clip`, lo que permite cargarlo, preprocesar imagenes y calcular similitudes coseno con unas pocas lineas de codigo PyTorch.
 
-El repositorio, publicado por el proyecto birder-project bajo licencia Apache 2.0, ocupa 2,7 GB y no registra descargas ni "likes" en el momento de la consulta.
+El repo ocupa 2,7 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial e integracion en pipelines de vision por computador. Su interes principal es sustituir CLIP clasicos en tareas de clasificacion abierta y busqueda semantica de imagenes, aprovechando las mejoras de Perception Encoder en calidad de embeddings visuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP de codificador dual imagen-texto; ViT L/14 con RoPEi (Rotary Position Embedding for ViT) y attention pooling en el codificador de imagenes |
+| Arquitectura | CLIP dual encoder (Vision Transformer L/14 con RoPEi + codificador de texto) |
 | Parametros totales | 671,1 M |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 32 tokens de texto; imagen de entrada de 336 x 336 pixeles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32 tokens en texto; imagen de entrada de 336 x 336 pixeles |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch para la libreria `birder-clip` (tamano del repo: 2,7 GB) |
+| Formato de pesos | no disponible (repo de 2,7 GB en PyTorch, libreria birder-clip) |
 | Dimension del embedding | 1024 |
 | Modelo base | facebook/PE-Core-L14-336 |
-| Tarea | zero-shot image classification, image-text retrieval |
+| Libreria | birder-clip |
+| Pipeline | zero-shot-image-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador dual de tipo CLIP: un codificador de imagenes basado en Vision Transformer de tamano L/14 con Rotary Position Embedding (RoPEi) y attention pooling, y un codificador de texto con su proyeccion correspondiente, ambos produciendo embeddings de 1024 dimensiones en un espacio comun. La imagen se procesa a 336 x 336 pixeles y el texto con una ventana de 32 tokens. Esta version es una conversion fiel del modelo original `facebook/PE-Core-L14-336`: conserva los pesos y la arquitectura sin reentrenamiento, adaptandolos al formato y a la API de `birder-clip`.
+El modelo es un codificador dual de imagenes y texto al estilo CLIP. La rama visual es un Vision Transformer de tamano L/14 entrenado a 336 x 336 pixeles, con Rotary Position Embedding (RoPEi) aplicado al ViT, la innovacion descrita en el articulo de Heo et al. (arXiv:2403.13298). La rama textual produce embeddings de 1024 dimensiones y admite prompts de hasta 32 tokens. Esta es una conversion de pesos del modelo original `facebook/PE-Core-L14-336` al formato de la libreria `birder-clip`, sin reentrenamiento adicional documentado.
 
-El Perception Encoder de Bolya et al. introduce la idea de que las mejores representaciones visuales no se encuentran en la salida de la red, lo que motiva el uso de attention pooling y de representaciones intermedias. No se dispone en la informacion proporcionada de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO; estos modelos se entrenan tipicamente con aprendizaje contrastivo, pero no hay detalle especifico en la model card.
+El modelo original proviene del trabajo Perception Encoder de Bolya et al. (arXiv:2504.13181), cuyo modo de entrenamiento detallado (composicion del dataset, numero de tokens, uso de RLHF/DPO u objetivos contrastivos) no se describe en la informacion disponible. Tampoco se detalla si la conversion ha congelado o modificado capas respecto al checkpoint original. Los articulos citados (ViT, RoPE para vision y Perception Encoder) constituyen la base tecnica de referencia.
 
 ## Capacidades
 
-- Clasificacion de imagenes zero-shot mediante comparacion de embeddings de imagen y de nombres de clase en texto.
-- Recuperacion imagen-texto y texto-imagen mediante similitud coseno entre embeddings de 1024 dimensiones.
-- Extraccion de embeddings de imagen (`encode_image`) y de texto (`encode_text`) normalizados, aptos para busqueda semantica y indexacion vectorial.
-- Preprocesamiento integrado: la libreria expone `get_size_from_signature` e `inference_transform` con las estadisticas RGB del modelo.
-- Tokenizador propio cargable con `load_pretrained_tokenizer`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling ni capacidades de agente: es un modelo de representacion, no un modelo generativo.
+- Clasificacion de imagenes zero-shot mediante comparacion de un embedding visual con embeddings de prompts textuales ("a photo of a {class_name}").
+- Recuperacion imagen-texto y texto-imagen mediante similitud coseno entre embeddings normalizados de 1024 dimensiones.
+- Generacion de embeddings visuales y textuales independientes (`encode_image` y `encode_text`) reutilizables para indexacion y busqueda vectorial.
+- Clasificacion abierta sin reentrenamiento: el conjunto de clases se define en tiempo de inferencia a partir de textos candidatos.
+- Soporte de normalizacion L2 integrada en las funciones de codificacion (`normalize=True`).
+- Preprocesamiento incluido en la libreria: transformacion de inferencia y estadisticas RGB propagadas desde la configuracion del modelo (`model_info.rgb_stats`).
+- Capacidades de razonamiento, generacion de texto, codigo, matematicas, tool calling, agentes y procesamiento de audio: no disponibles (no es un modelo generativo).
 
 ## Casos de uso
 
-- Clasificacion de imagenes sin reentrenamiento: definir una lista de nombres de clase en texto y obtener probabilidades mediante softmax sobre los logits imagen-texto; util cuando no hay datos etiquetados para la categoria objetivo.
-- Etiquetado automatico de catalogos de imagen: generar descripciones candidatas y puntuar su similitud con cada imagen para preetiquetar grandes volumenes antes de una revision humana.
-- Busqueda semantica de imagenes: indexar los embeddings de imagen de 1024 dimensiones y consultar con texto mediante similitud coseno, por ejemplo en un buscador interno de archivo fotografico.
-- Filtrado y moderacion de contenido visual: definir clases o descripciones textuales de contenido no deseado y aplicar umbrales sobre las probabilidades para un primer cribado.
-- Organizacion de colecciones cientificas o de biodiversidad: el proyecto Birder y los ejemplos de la model card con especies (petirrojo europeo, zorro rojo, mariposa monarca) apuntan a clasificacion de fauna y flora sin entrenamiento especifico.
-- Recuperacion multimodal en sistemas de recomendacion: combinar embeddings de imagen y texto para recuperar elementos similares a una consulta textual o a una imagen de referencia.
-- Deteccion de duplicados y agrupamiento visual: calcular similitud entre embeddings de imagen para agrupar imagenes casi identicas o variantes de un mismo producto.
+- Clasificacion de imagenes en dominios especificos con etiquetas definidas en runtime: por ejemplo, catalogo de flora o fauna donde las clases cambian por proyecto; basta con construir los prompts "a photo of a {clase}" y obtener probabilidades via softmax sobre similitudes coseno.
+- Moderacion y filtrado de contenido visual: comparar imagenes contra listas de категорий textuales para detectar tematicas no deseadas sin entrenar un clasificador ad hoc.
+- Busqueda semantica en repositorios de imagenes: indexar embeddings de 1024 dimensiones generados con `encode_image` y consultar con descripciones en texto mediante `encode_text`, usando similitud coseno en una base vectorial.
+- Etiquetado automatico de activos digitales (fotografia, stock, archivos de producto): generar descripciones candidatas y asignar la de mayor probabilidad como etiqueta o metadato.
+- Organizacion de colecciones cientificas o de herbario: clasificar especimenes fotografiados contra taxonomias textuales; el modelo base PE-Core procede de Meta y se utilizo en investigacion sobre embeddings visuales.
+- Recuperacion de imagen por texto en aplicaciones de comercio electronico: consultas como "zapatilla deportiva azul" recuperadas frente a fotos de producto mediante recuperacion texto-imagen.
+- Clustering y deduplicacion visual: agrupar imagenes cercanas en el espacio de embeddings de 1024 dimensiones para detectar duplicados o construir clusters tematicos sin etiquetas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no reporta metricas (por ejemplo, ImageNet zero-shot, COCO retrieval o MMLU), y la busqueda web no ha proporcionado datos complementarios. Para evaluar rendimiento habria que consultar el articulo de Perception Encoder (arXiv:2504.13181) y la model card de `facebook/PE-Core-L14-336`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (FP32): aproximadamente 2,7 GB de pesos mas activaciones; en FP16/BF16, en torno a 1,4 GB de pesos. No hay datos oficiales de cuantizacion del autor.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16; tarjetas como RTX 3060, RTX 4070 o RTX 4090 son suficientes; A100 o H100 solo serian necesarias para procesamiento por lotes a gran escala.
-- Cabe en GPU de consumo: si, con holgura en FP16 en tarjetas de 6 GB o mas.
-- Opciones de despliegue: la libreria `birder-clip` con PyTorch es la via documentada; no se mencionan exportaciones a vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la documentacion. Como referencia orientativa, 671,1 M de parametros implican aproximadamente 2,7 GB en precision FP32 (coincide con el tamano del repo de 2,7 GB) y en torno a 1,4 GB en FP16/BF16, mas overhead de activaciones y lotes de imagenes.
+- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo es apto para GPUs de consumo con al menos 4-8 GB de VRAM en FP16, aunque este dato no esta confirmado en la informacion disponible.
+- Cabeza en consumer GPU: previsiblemente si (RTX 3060/4060 o superiores) por el tamano de 671 M de parametros, aunque la compatibilidad exacta no esta documentada.
+- Opciones de despliegue: la model card documenta el uso con la libreria `birder-clip` sobre PyTorch. No se menciona soporte para vLLM, llama.cpp, Ollama, TGI ni ONNX.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de texto / imagen | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| birder-project/pe_core_l14 | 671,1 M | 32 tokens / 336 x 336 | Apache 2.0 | Hugging Face, libreria `birder-clip` |
-| facebook/PE-Core-L14-336 (modelo base) | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Hugging Face, repositorio `facebookresearch/perception_models` |
-| CLIP ViT-L/14 (referencia de la literatura) | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `pe_core_l14` (birder-project) | 671,1 M | Texto 32 tokens; imagen 336 x 336 | Apache 2.0 | Hugging Face, libreria birder-clip | Conversion del PE-Core de Meta |
+| `facebook/PE-Core-L14-336` | 671,1 M (mismo modelo) | Texto 32 tokens; imagen 336 x 336 | No disponible en la info | Hugging Face, repo facebookresearch/perception_models | Modelo original de Meta |
+| CLIP ViT-L/14 (OpenAI) | no disponible en la info | no disponible en la info | no disponible en la info | no disponible en la info | Alternativa clasica de codificador dual; datos no verificados |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar resultados de rendimiento con alternativas; la unica comparacion directa documentada es con su modelo base `facebook/PE-Core-L14-336`, del que esta version es una conversion de pesos y arquitectura.
+La comparativa se limita al modelo base del que deriva esta conversion, dado que no se han encontrado datos verificables de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de representacion: no genera texto ni responde preguntas; su uso se limita a clasificacion, recuperacion y extraccion de embeddings.
-- La ventana de texto es de solo 32 tokens, lo que limita la longitud de las descripciones o nombres de clase; frases largas se truncaran.
-- La resolucion de imagen fija de 336 x 336 puede perder detalle en imagenes de alta resolucion o con objetos pequenos.
-- Riesgo de sesgos y alucinacion en el sentido de clasificaciones erroneas: los resultados zero-shot dependen de la formulacion de los prompts y de la calidad de los nombres de clase; no hay garantia de calibracion de probabilidades.
-- No hay informacion sobre idiomas soportados; los ejemplos de la model card usan texto en ingles, por lo que el rendimiento en castellano no esta verificado.
-- Aunque la licencia es Apache 2.0, esta version deriva de `facebook/PE-Core-L14-336`; conviene revisar las condiciones del modelo base antes de un uso comercial.
-- El repositorio no tiene descargas ni "likes" en el momento de la consulta, lo que indica una adopcion muy limitada y menos validacion comunitaria.
-- No se documentan cuantizaciones oficiales, por lo que el despliegue en entornos con restricciones de memoria requeriria conversiones propias.
+- Sesgos conocidos: no documentados en la model card. Los modelos de vision-lenguaje suelen heredar sesgos de sus datasets de entrenamiento, pero no se aporta informacion especifica.
+- Riesgo de alucinacion: el modelo no genera texto; sus errores se manifiestan como clasificaciones o recuperaciones incorrectas, especialmente con prompts ambiguos o clases muy cercanas semanticamente.
+- Limitacion de contexto: el codificador de texto admite como maximo 32 tokens, lo que restringe descripciones largas o clasificaciones con etiquetas extensas.
+- Resolucion fija de 336 x 336 en la rama visual, segun la especificacion del modelo base.
+- Idiomas soportados: no disponible. El vocabulario multilingue del codificador de texto no esta documentado, por lo que no se garantiza buen rendimiento en textos en castellano.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo original deriva de PE-Core de Meta; conviene verificar la licencia del modelo base antes de uso productivo.
+- Cuantizacion y despliegue: no se documentan formatos GGUF/ONNX ni esquemas de cuantizacion, lo que limita el despliegue fuera de PyTorch/birder-clip sin trabajo adicional.
+- Conversion no validada: la model card no reporta resultados que confirmen que la conversion a birder-clip reproduce el rendimiento del modelo original.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia publica de uso en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/birder-project/pe_core_l14
+- Modelo en Hugging Face: https://huggingface.co/birder-project/pe_core_l14
 - Modelo base: https://huggingface.co/facebook/PE-Core-L14-336
 - Repositorio Perception Models: https://github.com/facebookresearch/perception_models
 - Paper Perception Encoder: https://arxiv.org/abs/2504.13181
-- Paper RoPEi (Rotary Position Embedding for Vision Transformer): https://arxiv.org/abs/2403.13298
-- Paper ViT (An Image is Worth 16x16 Words): https://arxiv.org/abs/2010.11929
+- Paper Rotary Position Embedding for Vision Transformer: https://arxiv.org/abs/2403.13298
+- Paper An Image is Worth 16x16 Words: https://arxiv.org/abs/2010.11929
+- Busqueda web: no se han obtenido enlaces adicionales relevantes.

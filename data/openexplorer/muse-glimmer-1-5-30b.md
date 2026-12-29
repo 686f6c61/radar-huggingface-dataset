@@ -1,101 +1,106 @@
 # OpenExplorer/Muse-Glimmer-1.5-30B
 
 ## Resumen
-Muse-Glimmer-1.5-30B en Horizon Matrix6P es un paquete de despliegue optimizado de un modelo de 1.5B? No: el modelo es un transformer denso de 52 capas y alrededor de 30,5B de parametros segun la nomenclatura, aunque el dato exacto de parametros no se detalla en la model card. Lo publica OpenExplorer sobre el modelo base Muse-Glimmer-1.5-30B y compila su ejecucion para la plataforma Horizon Matrix6P (SoC J6P "nash-p", 4 nucleos BPU y una ventana de memoria BPU SMMU IOVA de 16,0 GiB).
+Muse-Glimmer-1.5-30B es un modelo de generacion de texto de 30B parametros desarrollado por meta-models y redistribuido/deployado por OpenExplorer para el hardware Horizon Matrix6P (J6P, `nash-p`). El repositorio desplega el modelo base `unsloth/Muse-Glimmer-1.5-30B-GGUF` (cuantizacion `UD-Q4_K_XL`) junto con un drafter de decodificacion especulativa propio, `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` (DFlash-2 de 5 capas con QAT-INT4 y `Block=16`).
 
-El pack resuelve un problema de ingenieria bastante concreto: meter la totalidad de los 52 capas del modelo, cuantizadas a 4 bits (11,89 GiB), en la memoria IOVA de la BPU sin ningun operador en CPU, y ademas sostener una longitud de contexto de hasta 1.048.576 tokens con KV global empaquetado a INT4 (3,25 GiB) y decodificacion especulativa oficial DFlash-2. Incorpora un mecanismo de cinco cubos de contexto con conmutacion en caliente (0,2 s a 1,6 s) y servidores compatibles con OpenAI Chat Completions, OpenAI Responses, OpenAI Completions y Anthropic Messages.
+La relevancia del modelo radica en que se logra inferencia completa (prefill y decode) sobre la BPU del SoC, con las 52 capas residentes en memoria ION cacheable (11.89 GiB en W4A8) y sin operadores en CPU, en un espacio de 16 GiB de IOVA. El repo incluye una estrategia de KV Cache comprimida en Packed-INT4 para las 13 capas Global NoPE, lo que permite alcanzar los 1.048.576 tokens de contexto en una unica placa mediante cinco buckets dinamicos (10K, 256K, 512K, 768K y 1024K) con conmutacion en caliente.
 
-Es relevante porque demuestra inferencia de un modelo de ~30B en una placa embebida de 16 GiB mediante co-diseno de cuantizacion, motores BPU y un LM Head alternativo en ARM SDOT, algo poco frecuente con ventanas de contexto de un millon de tokens.
+Ademas, el paquete ofrece una interfaz OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`, `/v1/completions`) y Anthropic Messages (`/v1/messages`), junto con una Web UI de monitorizacion. Por su perfil, es una propuesta orientada a sistemas embebidos AI on-board y a despliegues edge de alto contexto mas que a inferencia en datacenter GPU.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder denso de 52 capas: 39 capas locales con SWA=2048 y RoPE (theta=500.000) y 13 capas globales NoPE; H=6656; FFN=19968 con SwiGLU; GQA 32Q/2KV (16:1); head_dim=128; vocab=202.048 |
-| Parametros totales | No disponible (el nombre del modelo indica ~30B; no se detalla el conteo exacto) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M); 256K tambien soportado; cubos de 10.240, 262.144, 524.288, 786.432 y 1.048.576 |
-| Tipos de cuantizacion | Pesos W4A8 (INT4 con activaciones INT8) mediante b30.load4bit; KV INT8 y KV global Packed-INT4; LM Head Q4_K en ARM SDOT |
-| Idiomas soportados | Ingles y chino (en, zh) |
-| Licencia | Other (no se detalla el texto de la licencia en la informacion disponible) |
-| Formato de pesos | Artefactos propios para Horizon Matrix6P (BPU ION) y binarios Q4_K; modelo base disponible en GGUF (UD-Q4_K_XL) y en variante QAT-INT4 |
+| Arquitectura | Decoder denso de 52 capas (39 capas Local SWA=2048 con RoPE `theta=500.000` + 13 capas Global NoPE); `H=6656`, `FFN=19968` SwiGLU, GQA 32Q/2KV (16:1), `head_dim=128`, `vocab=202.048` |
+| Parametros totales | 30B (segun nomenclatura del modelo; desglose exacto no disponible) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M), con buckets de 10K, 256K, 512K, 768K y 1.024K |
+| Tipos de cuantizacion | W4A8 por capas (`b30.load4bit`); KV Cache INT8 por bucket 10K/256K; KV Global Packed-INT4 por buckets 512K/768K/1M; drafter DFlash-2 QAT-INT4; LM Head Q4_K (16 hilos ARMv8.2-A SDOT) en bucket 1M |
+| Idiomas soportados | Ingles (`en`) y chino (`zh`) segun tags del repositorio |
+| Licencia | `other` (no especificada en detalle en la informacion disponible) |
+| Formato de pesos | Pesos BPU en HBM con layout propio (`muse_s1_m512_i4kv_l4b.hbm`), LM Head en `lm_head.q4k.bin`; repositorio base asociado `Muse-Glimmer-1.5-30B-GGUF` (UD-Q4_K_XL) |
 
 ## Arquitectura y entrenamiento
-El modelo es un decoder transformer denso de 52 capas con una mezcla de atencion local deslizante (ventana de 2048, RoPE con theta 500.000) en 39 capas y atencion global sin RoPE en 13 capas. Emplea GQA con 32 cabezas de consulta y solo 2 cabezas KV (ratio 16:1), dimension de cabeza 128, dimension oculta 6656 y FFN SwiGLU de 19968. El vocabulario es de 202.048 tokens con el tokenizador oficial "inkling2".
+El modelo sigue una arquitectura transformer decoder-only densa de 52 capas con una mezcla inusual: 39 capas con atencion local de ventana deslizante (SWA=2048) con RoPE `theta=500.000` y 13 capas globales sin codificacion posicional (NoPE). Las dimensiones internas son `H=6656`, `FFN=19968` con activaciones SwiGLU y GQA con 32 cabezas query y 2 cabezas KV (proporcion 16:1), `head_dim=128` y un vocabulario de 202.048 entradas.
 
-El pack de OpenExplorer no cambia los pesos del modelo: los pre-cuantiza a W4A8 y los mapea a los 4 nucleos BPU del J6P. La innovacion esta en el sistema: un pipeline unico de prefill de 156 instrucciones, atencion estatica en 4 nucleos sin spill, KV emitido directamente por la BPU en INT8 o Packed-INT4, y un esquema Packed-INT4 para las 13 capas globales que empaqueta pares de cuantizados (q0, q1 en [-8..7]) en un int8 (b = q0*16 + (q1+8)) con escalas fijas, reduciendo el KV global de 1M de 6,50 GiB a 3,25 GiB. Para el cubo de 1M se libera el LM Head de la BPU y se ejecuta en 16 hilos ARMv8.2-A A78AE con instrucciones SDOT sobre `lm_head.q4k.bin` (721,4 MiB en RAM Linux), bajando el coste por token de 79,6 ms a 14,75 ms.
+En este repositorio, el entrenamiento propiamente dicho no se documenta; lo que si se describe es la pipeline de despliegue y las optimizaciones sobre BPU:
 
-La decodificacion especulativa usa el drafter oficial DFlash-2: 5 capas QAT-INT4, NKV=8, KV bidireccional FP16 con SWA-2048 (40 MiB), LM Head compartido W4 (M=16) y selector de ruta bilineal de rango 256, con tamano de bloque 16. No se aportan datos sobre el proceso de entrenamiento del modelo original (tokens, composicion del dataset o si hubo RLHF/DPO).
+- Cuantizacion W4A8 por capas con `b30.load4bit`, compartiendo el mismo slab de pesos (245,5 MB por capa, 11,89 GiB totales) entre todos los rangos (`M` en `{1, 16, 64, 128, 256, 512}`), INT8 y Packed-INT4, con conmutacion por constantes de 1,8 KB.
+- KV Cache Global en Packed-INT4 para 1M: los pares 4-bit `(q0, q1)` se empaquetan en un `si8` de forma `[1, 1048576, 128]` con `b = q0*16 + (q1+8)`, reduciendo el KV Global de 6,50 GiB a 3,25 GiB; el prefill lo genera el kernel `muse_s1_m512_i4kv_l4b.hbm` y el VPU desempaqueta en el grafo de atencion sin operadores en CPU.
+- LM Head offload a CPU ARMv8.2-A `SDOT` en 16 hilos con `vdotq_s32`, reduciendo el tiempo por token de 79,6 ms (NEON FP32) a 14,75 ms, lo que libera 650 MiB de IOVA BPU para el bucket de 1M.
+- Decodificacion especulativa mediante un drafter de 5 capas DFlash-2 con QAT-INT4, `NKV=8`, KV FP16 SWA-2048 de 40 MiB y un selector de ruta bilineal Rank-256. El tokenizer se alinea con el original `inkling2` (regex y `ignore_merges=True`) para manejar correctamente las etiquetas tool calling `<atem:function_calls>`.
+- Prefill y decode se ejecutan completamente en BPU con pipeline mega-prefill en 156 instrucciones y doble buffer asincrono (`build = 0,0 ms`).
 
 ## Capacidades
-- Generacion de texto en ingles y chino con razonamiento multi-paso a traves de contexto largo.
-- Ventana de contexto de hasta 1.048.576 tokens, con cubos intermedios de 256K, 512K y 768K.
-- Codigo y tareas de larga longitud: la model card reporta pruebas con generacion de Merge Sort y Fibonacci como cargas de codigo.
-- Llamada a herramientas: el tokenizador alinea el formato `<atem:function_calls>` para tool calling, y la API admite Responses de OpenAI, compatible con `apply_patch` de Codex CLI.
-- Servidores de inferencia compatibles con OpenAI Chat Completions, OpenAI Completions, OpenAI Responses y Anthropic Messages (compatible con Claude Code).
-- Decodificacion especulativa DFlash-2 con bloque 16, con verificacion que la model card describe como sin perdida frente a la decodificacion autorregresiva por token.
-- Gestion de cubos de contexto automatica segun "prompt_tokens + max_tokens + 32" a traves de la opcion `--auto-bucket`.
-- Vision o audio: no disponibles.
+- Generacion de texto multilingue en ingles y chino.
+- Razonamiento y generacion de codigo, con benchmarks internos propios (Merge Sort, Fibonacci) reportados en la model card.
+- Atencion de contexto ultra largo hasta 1.048.576 tokens con KV comprimido (INT8 y Packed-INT4).
+- Tool calling y function calling mediante etiquetas `atem:function_calls` alineadas con el tokenizer oficial.
+- Compatibilidad con agentes multi-paso a traves de las APIs OpenAI Chat Completions, OpenAI Responses (compatible con Codex CLI y su `apply_patch`) y Anthropic Messages (compatible con Claude Code).
+- Decodificacion especulativa de bloque (`Block=16`) con verificacion greedy 100% identica al baseline autoregresivo.
+- Interfaz de servidor unificada con Web UI de medicion de velocidad en el mismo puerto, con control de concurrencia mediante `req_id` y cola de espera.
 
 ## Casos de uso
-- Asistencia sobre corpus completos de codigo en placa empedida: con 1M tokens de contexto y el cubo de 1M activado, el modelo puede cargar un repositorio entero y responder preguntas o refactorizar sin trocear el contexto; el coste medido es de 3,05 tok/s en 1M y 7,22 tok/s en la ventana base de 4K AR.
-- Generacion de codigo en local dentro de Codex CLI: el endpoint Responses compatible con `apply_patch` permite usar el modelo como motor en un flujo de edicion de parches en una placa con 16 GiB de IOVA, con decodificacion especulativa DFlash-2 para acelerar el bufer decodificado.
-- Atencion al cliente con conversaciones largas y documentos adjuntos: el cubo de 256K con KV INT8 sin perdidas (1,625 GiB) cubre hilos multi-turno extensos sin degradar la precision del KV.
-- Agente autonomo con herramientas externas: el soporte de `<atem:function_calls>` y las APIs eliminacion de interoperabilidad con clientes existentes permiten orquestar agentes que llaman a funciones en pasos sucesivos.
-- Resumen y extraccion estructurada sobre documentos legales o tecnicos de cientos de miles de palabras: los cubos de 512K y 768K permiten ajustar la capacidades de memoria al tamano del documento, con conmutacion rapida (198 ms entre 256K y 512K).
-- Despliegue embebido en automocion o robotica con el propio SoC J6P: al residir los 52 capas en la BPU sin caida a CPU, no compite por CPU con el resto del sistema, lo que encaja en entornos de percepcion o HMI locales.
-- Evaluacion comparativa de cuantizaciones en concepciones de compresion de KV: los cubos INT8 sin perdidas y Packed-INT4 permiten medir el compromiso memoria/precision en un mismo equipo.
+- Atencion al cliente on-board de contexto largo: el modelo puede atender conversaciones multi-turno de hasta 1M tokens si se usa el bucket 1024K, lo que permite introducir manuales y transcripciones completas sin trocear.
+- Asistentes de codigo integrados en IDE o CLI: la compatibilidad explicita con Codex CLI (`apply_patch`) y Claude Code permite insertarlo como backend local en flujos de edicion y parcheado de codigo en un dispositivo embebido.
+- Copiloto de agente autonomo en robotica o automocion: las APIs OpenAI/Anthropic y el tool calling habilitan planificacion multi-paso con herramientas en un dispositivo que no depende de la nube.
+- Generacion de codigo en pipelines de CI en edge: los buckets 10K-INT8-TURBO y su soporte de DFlash-2 ofrecen baja latencia (hasta 101,7 tok/s en picos) para autocompletar y evaluar fragmentos cortos.
+- Analisis de documentos extensos (informes, expedientes, logs largos): el bucket 512K Packed-INT4 con DFlash-2 y el bucket 768K-INT4-BPULM cubren escenarios de hasta 786K tokens con costes de memoria contenidos (2,438 GiB de KV Global).
+- Resumen y extraccion sobre transcripciones de reunion en ingles o chino: el soporte bilingue y la ventana extensa permiten meter horas de audio transcrito con identificacion de hablantes y extraer acciones.
+- Serving local de inferencia sobre una placa J6P para prototipos y demos: la Web UI incluida y las APIs estandar permiten exponer un endpoint compatible con clientes OpenAI existentes sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
-Los datos publicados en la model card son metricas de despliegue sobre Horizon Matrix6P, no de evaluacion de calidad del modelo (no hay MMLU, HumanEval ni similares).
+La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K). Los datos disponibles son mediciones internas de rendimiento en hardware Horizon Matrix6P:
 
-| Metrica (Matrix6P, 4C BPU @1,5 GHz + 18x A78AE) | Valor |
-|---|---|
-| Prefill 4K, KV INT8 | 1.501,0 tok/s (2.728,8 ms) |
-| Prefill 4K con DFlash-2 | 1.429,9 tok/s |
-| Prefill 4K, Packed-INT4 KV (cubo 1M) | 1.423,1 tok/s (2.878,2 ms) |
-| DFlash-2 en Merge Sort | 45,67 tok/s (longitud media de aceptacion 7,16) |
-| DFlash-2 en Fibonacci | 41,17 tok/s (longitud media de aceptacion 6,50) |
-| DFlash-2 pico (16/16 aceptados) | 101,7 tok/s |
-| Base autorregresiva 4C | 8,02 tok/s (5,65x maximo con especulativa) |
-| Decodificacion 4K end-to-end | 25,32 tok/s (AL=4,03); tramo de codigo 31,26 tok/s (AL=4,97) |
-| Base autorregresiva 4K | 7,73 tok/s (aceleracion 3,28x a 4,04x) |
-| Decodificacion 512K | 4,29 tok/s |
-| Decodificacion 1M | 3,05 tok/s (327,6 ms/tok) |
-| Conmutacion 256K a 512K | 198 ms |
-| Conmutacion 1M a 10K | 1.623 ms |
-| LM Head ARM SDOT 16 hilos (cubo 1M) | 14,75 ms/tok frente a 79,6 ms en FP32 NEON |
+| Escenario | Metrica | Valor |
+|---|---|---|
+| 4K Prefill (INT8 KV) | Velocidad | 1.501,0 tok/s (2.728,8 ms) |
+| 4K Prefill (INT8 KV + DFlash-2) | Velocidad | 1.429,9 tok/s |
+| 4K Prefill (1M Packed-INT4 KV) | Velocidad | 1.423,1 tok/s (2.878,2 ms) |
+| Decodificacion especulativa (Merge Sort) | Velocidad / AL | 45,67 tok/s / `AL=7,16` |
+| Decodificacion especulativa (Fibonacci) | Velocidad / AL | 41,17 tok/s / `AL=6,50` |
+| Decodificacion especulativa (pico) | Velocidad | 101,7 tok/s (16/16) |
+| Decodificacion AR baseline | Velocidad | 8,02 tok/s |
+| 4K e2e con DFlash-2 (segmento codigo) | Velocidad / AL | 31,26 tok/s / `AL=4,97` |
+| 4K e2e AR baseline | Velocidad | 7,73 tok/s |
+| Sparsity efectiva del drafter | Factor | Hasta 5,65x sobre AR en Merge Sort |
+| 1M contexto (100% residente) | Velocidad | 3,05 tok/s (327,6 ms/tok) |
+| 512K contexto | Velocidad | 4,29 tok/s |
+| 4K AR en bucket 1M | Velocidad | 7,22 tok/s (138,5 ms/tok) |
 
-La propia model card afirma que la verificacion especulativa produce la misma salida que la base autorregresiva token a token; se trata de una afirmacion del autor, no de una medicion de terceros.
+No se han publicado resultados de benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
-- Plataforma objetivo: Horizon Matrix6P (J6P, "nash-p"), con 4 nucleos BPU a 1,5 GHz, 20 GiB de ION fisica y 16,0 GiB de BPU SMMU IOVA; sistema con `/usr/hobot/lib/libbpu.so`. Se incluyen `Matrix6P/libhbrt4.so` y binarios `aarch64` precompilados.
-- Memoria requerida en IOVA: 11,89 GiB para los 52 capas W4 (245,5 MB por capa); el espacio restante se reparte entre KV (0,06 GiB en 10K INT8, 1,625 GiB en 256K INT8 o 512K Packed-INT4, 2,438 GiB en 768K y 3,250 GiB en 1M) y LM Head (650 MiB en cubos de 10K a 768K).
-- RAM Linux adicional en el cubo de 1M: `lm_head.q4k.bin` de 721,4 MiB, que ejecuta la ARM en CPU.
-- No cabe en GPU de consumo: no hay rutas CUDA en el pack; el modelo base GGUF (UD-Q4_K_XL) si puede ejecutarse con llama.cpp en hardware convencional, pero no se publican requisitos para esa via.
-- Opciones de despliegue: motor propio para Matrix6P via `run.sh -s 8088`, con interfaz web de medicion y APIs HTTP; despliegue por SSH desde un PC de desarrollo; el modelo base GGUF puede usar llama.cpp o Ollama, aunque sin las optimizaciones descritas.
-- Latencia y rendimiento: segun la tabla de benchmarks anterior (1.501 tok/s de prefill en 4K INT8 y 3,05 a 45,67 tok/s en decodificacion segun cubo y decodificacion especulativa).
+- VRAM/IOVA objetivo: 16,0 GiB BPU SMMU IOVA sobre Horizon Matrix6P (J6P `nash-p`) con 20 GiB de ION fisico. No esta pensado para GPUs convencionales.
+- Pesos del modelo: 11,89 GiB en W4A8 residentes permanentemente en ION cacheable.
+- KV Cache: 0,06 GiB (bucket 10K INT8), 1,625 GiB (256K INT8 o 512K Packed-INT4), 2,438 GiB (768K Packed-INT4) y 3,25 GiB (1M Packed-INT4).
+- LM Head: BPU (4,3 ms) en los buckets 10K, 256K, 512K y 768K; 16 hilos ARMv8.2-A SDOT (14,75 ms/tok) en el bucket 1024K, con 721,4 MiB en RAM Linux.
+- Opciones de despliegue: ejecutables `aarch64` precompilados incluidos (`run.sh`), servidor HTTP con Web UI y APIs OpenAI/Anthropic; no aplica vLLM, llama.cpp, Ollama ni TGI en este hardware.
+- GPU recomendadas: no aplica; la model card no documenta ejecucion sobre GPUs.
+- Ajuste en GPU consumer: no aplica en la configuracion descrita (orientado a BPU del SoC).
+- Latencia y throughput estimados: los descritos en la tabla de benchmarks (prefill hasta 1.501 tok/s en 4K; decode AR entre 3 y 8 tok/s con variacion de contexto; decode con DFlash-2 hasta 45 tok/s en codigo, con picos de 101,7 tok/s).
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento en hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OpenExplorer/Muse-Glimmer-1.5-30B (este pack) | ~30B (nombre) | 1.048.576 tokens | Hasta 1.501 tok/s prefill y 45,67 tok/s activar decodificacion especulativa en Matrix6P | Other | Hugging Face, repo de 16,9 GB |
-| unsloth/Muse-Glimmer-1.5-30B-GGUF (modelo base) | ~30B (nombre) | No disponible en la informacion | No disponible en la informacion | No disponible | Hugging Face (GGUF UD-Q4_K_XL) |
-| meta-models/Muse-Glimmer-1.5-30B-INT4-assistant (DFlash-2) | 5 capas QAT-INT4 | No disponible (SWA 2048) | Drafter para decodificacion especulativa | No disponible | Hugging Face |
+No se han publicado comparaciones con modelos de la misma categoria en la informacion disponible. Como referencia interna del propio paquete, se pueden contrastar el modelo objetivo (30B denso, W4A8, 52 capas) con su drafter DFlash-2 (5 capas QAT-INT4) que es un componente auxiliar y no una alternativa independiente. Otras alternativas comerciales o abiertas de 30B (por ejemplo, familia Qwen/Llama equivalente) no estan referenciadas ni medidas en el repositorio.
 
-No se proporcionan otras alternativas comparables en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B (OpenExplorer, deploy Matrix6P) | 30B densos | hasta 1.048.576 tokens | `other` | Hugging Face (esta repo) |
+| Muse-Glimmer-1.5-30B-GGUF (unsloth) | 30B densos | segun configuracion GGUF | no disponible | Hugging Face (base) |
+| Muse-Glimmer-1.5-30B-INT4-assistant (meta-models) | 5 capas drafter DFlash-2 QAT-INT4 | SWA-2048 | no disponible | Hugging Face (base) |
+| Otras alternativas 30B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Licencia "other": no se detalla el texto, de modo que el uso comercial no puede presumirse hasta verificar los terminos del repo y de los modelos base.
-- Dependon de hardware concreto: los artefactos y binarios estan compilados para Matrix6P y no son portables a otro tipo de acelerador sin recompilar.
-- Solo ingles y chino; el rendimiento en espanol u otras lenguas no esta documentado.
-- La decodificacion especulativa DFlash-2 se desactiva en los cubos de 768K y 1M, que pasan a autorregresiva y caen a 4,29 y 3,05 tok/s.
-- La cuantizacion Packed-INT4 del KV global introduce una perdida adicional en las 13 capas globales; el propio nombre del perfil 512K ("INT4-DFLASH2") lo anticipa, pero no se reportan metricas de calidad por cubo.
-- Riesgo de alucinacion propio de un modelo generativo; no se incluyen evaluaciones de seguridad ni de aliniacion.
-- El estado del repo en el momento de la consulta es 0 descargas y 0 likes, con fecha de creacion del 23 de diciembre de 2026, lo que indica un artefacto muy reciente y problematic de validacion comunitaria.
-- Los LM Head en ARM SDOT solo se activan en el cubo de 1M; el resto depende de un LM Head de BPU cuya latencia se reporta como 4,3 ms.
+- Solo se ha validado sobre Horizon Matrix6P (J6P `nash-p`); fuera de ese SoC la gran mayoria de los binarios (`libhbrt4.so`, kernels HBM) no son aplicables.
+- Idiomas limitados a ingles y chino segun la metadata; el rendimiento en otros idiomas (incluido castellano) no esta documentado.
+- Licencia `other` sin terminos publicados en el repo: es imprescindible revisar la licencia original de `meta-models` y `unsloth` antes de uso comercial.
+- En el bucket 1M la decodificacion especulativa DFlash-2 se desactiva y el LM Head migra a CPU ARM (`SDOT`), por lo que el throughput cae a 3,05 tok/s.
+- El modelo puede alucinar igual que cualquier modelo generativo de 30B; no hay documentacion de mitigaciones especificas ni de evaluaciones de seguridad.
+- La cuantizacion W4A8 y la KV Packed-INT4 implican perdida frente a precision completa, y la model card no cuantifica el impacto en calidad (solo se afirma verificacion greedy identica en codigo del drafter).
+- El servidor expone APIs compatibles OpenAI/Anthropic sin autenticacion descrita; deberia protegerse con red cerrada o proxy antes de exponerlo.
+- La ausencia de benchmarks academicos (MMLU, HumanEval, GSM8K) dificulta comparar su calidad con modelos equivalentes en GPU.
 
 ## Enlaces
-- Repository Hugging Face: https://huggingface.co/OpenExplorer/Muse-Glimmer-1.5-30B
-- Modelo base GGUF: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Drafter especulativo: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant
-- Papers, blogs, repos de codigo y demos adicionales: no disponibles en la informacion proporcionada.
+- Repositorio principal: https://huggingface.co/OpenExplorer/Muse-Glimmer-1.5-30B
+- Modelo base (GGUF, UD-Q4_K_XL): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Drafter de decodificacion especulativa (DFlash-2): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant

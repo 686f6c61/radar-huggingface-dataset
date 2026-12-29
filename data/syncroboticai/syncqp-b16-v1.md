@@ -2,65 +2,70 @@
 
 ## Resumen
 
-SyncQP-B16-v1 es un modelo de percepción visual multi-tarea desarrollado por Syncrobotic (SyncRoboticai) y orientado específicamente a robots cuadrúpedos y otras plataformas robóticas con patas. A partir de una única imagen RGB y en un solo pase hacia delante, el modelo predice simultáneamente detección de objetos con máscaras de instancia (242 clases), segmentación semántica (289 clases), profundidad métrica monocular en metros y embeddings de reidentificación de personas. Todas las tareas comparten un único codificador DINOv3 ViT-B/16, de modo que el robot obtiene percepción de objetos, escena y distancia desde un solo modelo PyTorch y un único fichero `safetensors`.
+SyncQP-B16-v1 es un modelo de visión por computador multi-tarea desarrollado por Syncrobotic, orientado a la percepción de robots cuadrúpedos y otros robots con patas. A partir de una única imagen RGB y en un solo pase de inferencia, predice detección de objetos con máscaras de instancia (242 clases), segmentación semántica (289 clases), profundidad métrica monocular en metros y embeddings de reidentificación de personas.
 
-El modelo parte del checkpoint preentrenado `facebook/dinov3-vitb16-pretrain-lvd1689m` y se ajusta de forma multi-tarea sobre conjuntos de datos de detección, segmentación, profundidad y reidentificación. Su relevancia actual radica en consolidar en un único backbone ViT-B/16 varias cabezas que tradicionalmente se despliegan como modelos separados, lo que reduce la huella de memoria y la latencia en el ordenador de a bordo de un robot. El repositorio ocupa aproximadamente 0,5 GB y se distribuye bajo licencia Apache-2.0 con un componente DINOv3 sujeto a su propia licencia.
+El modelo se construye sobre un encoder DINOv3 ViT-B/16 compartido por cuatro cabezas especializadas, de forma que el robot obtiene percepción de objetos, escena y distancia desde un único modelo de PyTorch y un único fichero `safetensors` de aproximadamente 0,5 GB. Su relevancia radica en la consolidación de cuatro tareas de percepción en un backbone ViT-B, lo que reduce el coste de despliegue en plataformas robóticas con recursos computacionales limitados.
 
-## Especificaciones tecnicas
+El modelo se publica bajo una licencia compuesta: Apache-2.0 para el modelo, con componente DINOv3 sujeto a la licencia de DINOv3. Está disponible en Hugging Face con 55 descargas y 1 like en el momento de la consulta.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16) DINOv3 como codificador compartido con cuatro cabezas multi-tarea (detección con máscaras, segmentación semántica, profundidad métrica y ReID de personas) |
-| Parametros totales | no disponible (backbone ViT-B/16; el recuento exacto de parámetros del conjunto no se indica en la información proporcionada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión; no procesa texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo procesa imágenes, no texto) |
-| Licencia | apache-2.0-with-dinov3-component (Apache-2.0 salvo los pesos del codificador DINOv3, sujetos a la DINOv3 License) |
-| Formato de pesos | safetensors (librería pytorch) |
+| Arquitectura | Vision Transformer (ViT-B/16) DINOv3 con cuatro cabezas multi-tarea (detección, segmentación de instancia, segmentación semántica, profundidad métrica y ReID) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada basada en imagen) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (etiquetas de clase en inglés); el modelo procesa imágenes, no texto |
+| Licencia | Apache-2.0 con componente DINOv3 (apache-2.0-with-dinov3-component) |
+| Formato de pesos | safetensors (PyTorch); tamaño del repo 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-SyncQP-B16-v1 emplea un codificador DINOv3 ViT-B/16 (`facebook/dinov3-vitb16-pretrain-lvd1689m`) como backbone compartido, sobre el que se montan cuatro cabezas específicas de tarea: detección de objetos con máscaras de instancia sobre 242 clases, segmentación semántica sobre 289 clases, estimación de profundidad métrica monocular en metros y extracción de embeddings para reidentificación de personas. El pipeline declarado en el repositorio es `image-segmentation` y la librería es PyTorch, con pesos en `safetensors`.
+SyncQP-B16-v1 emplea como backbone el modelo `facebook/dinov3-vitb16-pretrain-lvd1689m`, un ViT-B/16 preentrenado con DINOv3 sobre el corpus LVD-1689M. Sobre este encoder compartido se han añadido cuatro cabezas de predicción que operan simultáneamente en un único pase hacia delante: detección con máscaras de instancia sobre 242 clases, segmentación semántica sobre 289 clases, profundidad métrica monocular en metros y extracción de embeddings para reidentificación de personas.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta de los datasets de ajuste, ni si se aplicaron técnicas de RLHF, DPO u otras. Los benchmarks declarados cubren COCO 2017, LVIS v1 minival, EntitySeg, SUN RGB-D, COCO-Stuff, ADE20K, MaSS13K, Market-1501, OccScanNet, Virtual KITTI 2 y DIODE outdoor, lo que indica que el ajuste multi-tarea abarca detección, segmentación, profundidad y reidentificación, aunque no se detalla la receta de entrenamiento.
+El modelo base se ha afinado (finetune) para el dominio robótico/multi-tarea. El número de tokens de entrenamiento, la composición exacta del dataset y si se aplicaron técnicas de RLHF o DPO no están disponibles en la información proporcionada. El tamaño del repositorio (0,5 GB) es consistente con un backbone ViT-B/16 más cabezas añadidas en `safetensors`.
 
 ## Capacidades
 
-- Detección de objetos con máscaras de instancia sobre 242 clases en un único pase.
-- Segmentación semántica sobre 289 clases.
-- Estimación de profundidad métrica monocular en metros (rango evaluado de 0 a 10 m en los benchmarks declarados).
-- Extracción de embeddings de reidentificación de personas (person ReID).
-- Percepción multi-tarea integrada: objetos, escena y distancia desde una sola imagen RGB y un solo modelo.
-- Orientado a robótica cuadrúpeda y plataformas con patas (etiquetas `quadruped`, `legged-robot`, `robot-perception`).
-- No se indica soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de texto o audio; es un modelo exclusivamente de visión.
+- Detección de objetos con máscaras de instancia sobre 242 clases (compatible con COCO, LVIS, EntitySeg y SUN RGB-D).
+- Segmentación semántica sobre 289 clases (evaluado en COCO-Stuff 171 clases, ADE20K 150 clases, EntitySeg y MaSS13K).
+- Estimación de profundidad métrica monocular en metros (0-10 m en las evaluaciones reportadas).
+- Reidentificación de personas (person ReID) mediante embeddings, evaluada en Market-1501.
+- Inferencia multi-tarea en un solo pase hacia delante desde una única imagen RGB.
+- Diseñado específicamente para percepción robótica en robots cuadrúpedos y con patas.
+- Soporte de tool calling / function calling: no aplica (modelo de visión, no de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingües: no aplica; las etiquetas de clase están en inglés.
+- Capacidades especiales: salida conjunta de cajas, máscaras, etiquetas, profundidad métrica y embeddings ReID.
 
 ## Casos de uso
 
-- Navegación autónoma de robots cuadrúpedos: el modelo proporciona en un solo pase detección de obstáculos, segmentación de escena y profundidad métrica en metros, lo que permite al robot estimar distancias a obstáculos y planificar trayectorias sin encadenar varios modelos.
-- Localización y seguimiento de personas en entornos robóticos: los embeddings de reidentificación (Rank-1 de 91,7 y mAP de 79,2 en Market-1501 según el autor) permiten mantener la identidad de una persona entre fotogramas y cámaras en robots de servicio o vigilancia.
-- Percepción de escena en interiores para robots de patas: con mIoU de 56,4 en SUN RGB-D y detección con AP de 57,8 en el mismo conjunto, el modelo es adecuado para segmentar suelos, paredes y mobiliario en interiores.
-- Detección y segmentación de objetos en entornos exteriores: los resultados en COCO 2017 (box AP 47,5, mask AP 40,6) y LVIS v1 (box AP 45,0, mask AP 37,8 en 136 clases mapeadas) lo hacen utilizable para inventario visual y evitación de obstáculos en exteriores.
-- Análisis de escenas con muchas clases: las 242 clases de detección y 289 de segmentación semántica permiten cubrir categorías finas en aplicaciones de robótica de campo sin modelos adicionales.
-- Estimación de distancia para manipulación o aproximación: la profundidad métrica monocular (AbsRel 0,123 y delta1 0,842 en OccScanNet en el rango 0-10 m) sirve para calcular distancias a objetos detectados en tareas de aproximación o agarre.
-- Despliegue en plataformas con recursos limitados: al compartir un único backbone ViT-B/16 y un fichero `safetensors` de unos 0,5 GB, el modelo simplifica el pipeline de percepción en el ordenador de a bordo del robot.
+- Navegación autónoma de robots cuadrúpedos: el modelo proporciona en un solo pase profundidad métrica en metros (0-10 m) y segmentación semántica de 289 clases, lo que permite al robot construir un mapa de obstáculos y distinguir terreno transitable de obstáculos en interiores y exteriores.
+- Evitación de colisiones y planificación de trayectorias: la detección de objetos con máscaras de instancia (242 clases) y la profundidad métrica permiten estimar la posición 3D de obstáculos en el entorno cercano del robot.
+- Seguimiento y conteo de personas en flotas robóticas: los embeddings de ReID (91,7 Rank-1 y 79,2 mAP en Market-1501) permiten reidentificar personas entre frames o vistas de cámara para tareas de seguimiento y asistencia.
+- Percepción de escena para inspección industrial: la segmentación semántica (ADE20K 43,0 mIoU, COCO-Stuff 46,9 mIoU) y la profundidad métrica permiten caracterizar el entorno de una planta o almacén con un solo modelo.
+- Despliegue embarcado en robots con recursos limitados: al consolidar cuatro tareas en un backbone ViT-B/16 y un único fichero `safetensors` de 0,5 GB, se reduce el número de modelos a mantener y el coste de inferencia frente a pipelines separados.
+- Análisis de imágenes de interior con profundidad y semántica: sobre SUN RGB-D obtiene 57,8 box AP y 56,4 mIoU, adecuado para aplicaciones de robótica de interiores y domótica.
+- Segmentación de entidades complejas: sobre EntitySeg obtiene 22,6 box AP y 20,0 mask AP, útil en aplicaciones que requieren separar objetos poco convencionales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados):
+Resultados declarados por el autor del modelo (no verificados, `verified: false`):
 
-| Tarea | Dataset | Metrica | Valor |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
 | Detección de objetos | COCO 2017 val | box AP | 47,5 |
 | Detección de objetos | COCO 2017 val | box AP50 | 64,1 |
 | Detección de objetos | COCO 2017 val | box AP75 | 51,5 |
-| Segmentación de instancias | COCO 2017 val | mask AP | 40,6 |
-| Segmentación de instancias | COCO 2017 val | mask AP50 | 61,6 |
-| Segmentación de instancias | COCO 2017 val | mask AP75 | 43,9 |
+| Segmentación de instancia | COCO 2017 val | mask AP | 40,6 |
+| Segmentación de instancia | COCO 2017 val | mask AP50 | 61,6 |
+| Segmentación de instancia | COCO 2017 val | mask AP75 | 43,9 |
 | Detección de objetos | LVIS v1 minival (136 clases mapeadas) | box AP | 45,0 |
-| Segmentación de instancias | LVIS v1 minival (136 clases mapeadas) | mask AP | 37,8 |
+| Segmentación de instancia | LVIS v1 minival (136 clases mapeadas) | mask AP | 37,8 |
 | Detección de objetos | EntitySeg val | box AP | 22,6 |
-| Segmentación de instancias | EntitySeg val | mask AP | 20,0 |
+| Segmentación de instancia | EntitySeg val | mask AP | 20,0 |
 | Detección de objetos | SUN RGB-D (sin B3DO) val | box AP | 57,8 |
 | Segmentación semántica | COCO-Stuff (171 clases) val | mIoU | 46,9 |
 | Segmentación semántica | ADE20K (150 clases) val | mIoU | 43,0 |
@@ -79,32 +84,36 @@ Resultados declarados por el autor del modelo (no verificados):
 | Profundidad métrica | DIODE outdoor (12 imágenes, 0-10 m) | delta1 | 0,100 |
 | Profundidad métrica | DIODE outdoor (12 imágenes, 0-10 m) | MAE (m) | 4,621 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos en estos benchmarks; los valores anteriores son los del propio modelo.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,5 GB en `safetensors`, por lo que el peso en memoria de los pesos es del orden de cientos de MB, pero no se indica el pico de VRAM con las cabezas multi-tarea activas.
-- GPU recomendadas: no se especifican en la información proporcionada.
-- Cabe en GPU de consumo: no se indica; el tamaño del backbone ViT-B/16 y el tamaño del repositorio (0,5 GB) sugieren que es viable en GPU de consumo, pero no hay confirmación en los datos disponibles.
-- Opciones de despliegue: PyTorch (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de visión de este tipo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un backbone ViT-B/16 y un repo de 0,5 GB, la inferencia en fp32 requiere del orden de 1-2 GB de VRAM, aunque el dato no está confirmado en la documentación.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño del backbone (ViT-B/16), es compatible con GPU de consumo como RTX 3090/4090 y con GPU de datacenter (A100, H100).
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 0,5 GB del repo y el backbone ViT-B/16; no confirmado por el autor.
+- Opciones de despliegue: PyTorch (librería declarada). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos sobre modelos comparables (por ejemplo, otros modelos multi-tarea de percepción robótica o variantes de DINOv3 ajustadas). La comparativa no está disponible.
+No se ha publicado en la información proporcionada una comparativa con modelos alternativos de la misma categoría. Se indica "no disponible" para parámetros, contexto, rendimiento, licencia y disponibilidad de los modelos comparables.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SyncQP-B16-v1 | no disponible | no aplica (visión) | ver tabla de benchmarks | Apache-2.0 con componente DINOv3 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados en el model-index están marcados como `verified: false`, es decir, son resultados del autor no verificados de forma independiente.
-- La licencia es `apache-2.0-with-dinov3-component`: el codificador DINOv3 incluido se rige por la DINOv3 License, que puede imponer restricciones adicionales al uso comercial respecto a Apache-2.0 puro; conviene revisar el fichero `LICENSE` del repositorio antes de usarlo en producción.
-- El modelo está orientado a percepción robótica y visión por computador; no es un modelo de lenguaje y no procesa texto, por lo que no ofrece generación de texto, razonamiento ni tool calling.
-- Los conjuntos de evaluación de profundidad son pequeños (40 imágenes en OccScanNet, 20 en Virtual KITTI 2 y 12 en DIODE outdoor), lo que limita la fiabilidad estadística de esas métricas.
-- El rendimiento en profundidad métrica cae notablemente en exteriores (AbsRel 1,053 y delta1 0,100 en DIODE outdoor), por lo que no es fiable para estimación de distancia en escenas exteriores abiertas.
-- No se dispone de información sobre sesgos, tasas de alucinación ni comportamiento en dominios distintos a los evaluados; en robótica conviene validar el modelo en el entorno real de despliegue.
-- No se indica el número de parámetros exacto ni los requisitos de VRAM, lo que dificulta planificar el despliegue sin medirlo directamente.
+- Los benchmarks declarados en el `model-index` tienen `verified: false`; no han sido verificados de forma independiente.
+- El rendimiento en profundidad métrica sobre DIODE outdoor es muy bajo (AbsRel 1,053, delta1 0,100, MAE 4,621 m), lo que sugiere degradación severa en escenas exteriores con ese dominio; el rango evaluado es 0-10 m.
+- Las evaluaciones de profundidad métrica se han realizado sobre conjuntos muy pequeños (40, 20 y 12 imágenes), por lo que la fiabilidad estadística de esas métricas es limitada.
+- El modelo está etiquetado únicamente en inglés (`language: en`); las etiquetas de clase están en inglés y no se documenta soporte multilingüe.
+- La licencia es compuesta: Apache-2.0 para el modelo, pero el encoder DINOv3 incluido está sujeto a la DINOv3 License; es necesario revisar las restricciones de uso comercial de esa licencia antes de desplegar en producción.
+- No se dispone de información sobre sesgos, tasas de alucinación, ni sobre el proceso de entrenamiento (tokens, datasets, RLHF/DPO), lo que dificulta evaluar riesgos en producción.
+- Al ser un modelo de visión multi-tarea, no soporta generación de texto, tool calling ni razonamiento multi-paso; su uso está restringido a tareas perceptivas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SyncRoboticai/SyncQP-B16-v1
-- Organización en GitHub: https://github.com/Syncrobotic
+- Hugging Face: https://huggingface.co/SyncRoboticai/SyncQP-B16-v1
+- Repositorio de Syncrobotic: https://github.com/Syncrobotic
 - Modelo base: https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m
+- Licencia: LICENSE (incluido en el repositorio de Hugging Face)

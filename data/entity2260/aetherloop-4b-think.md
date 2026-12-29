@@ -2,109 +2,103 @@
 
 ## Resumen
 
-AetherLoop-4B-Think es un modelo de lenguaje de la familia C-LPNCM / AetherLoop publicado por el usuario `entity2260` el 22 de diciembre de 2026. Se construye sobre el backbone `google/gemma-4-E4B-it`, que aporta una longitud de contexto nativa de 128 000 tokens, y le añade dos modificaciones propias: un bucle de equilibrio adaptativo con pesos atados (Weight-Tied Adaptive Equilibrium Loop) y un router epistémico de abstención calibrado con Brier score.
+AetherLoop-4B-Think es un modelo de razonamiento y generacion de texto, ajustado por el usuario `entity2260`, que parte del modelo base `google/gemma-4-E4B-it` de Google. Incorpora tres piezas propietarias del autor: un bucle de equilibrio iterativo con pesos compartidos (loop 1-8x), una penalizacion de contraccion de Banach para estabilidad numerica entre iteraciones y un router de abstencion calibrado con Brier Score que emite la etiqueta `<ABSTAIN>` (se describe como "etiqueta ABSTAIN" en la model card) cuando la evidencia del contexto es insuficiente.
 
-El problema que aborda es doble: por un lado, aumentar la profundidad efectiva de razonamiento del modelo base sin aumentar el número de parámetros entrenables; por otro, hacer que el modelo reconozca cuándo no puede responder y emita una etiqueta de abstención en lugar de alucinar. Según la model card, el ajuste cubre 258 proyecciones lineales del backbone con LoRA fusionado (r=16, alpha=32) más las cabezas del bucle y del router, con 50 091 011 parámetros entrenables.
+El modelo conserva la ventana de contexto nativa de 128.000 tokens del backbone Gemma-4-E4B y adapta las 258 proyecciones `nn.Linear` del tronco de lenguaje mediante LoRA (r=16, alpha=32), fusionada en los pesos finales en BF16. El objetivo declarado es combinar razonamiento iterativo con una senal explicita de incertidumbre para reducir alucinaciones en tareas de preguntas y respuestas fundamentadas en contexto largo.
 
-Es relevante ahora porque combina tres técnicas poco habituales en modelos de tamaño medio (loops con halting adaptativo, calibración probabilística de la confianza y abstención explícita) y porque el desarrollo se documenta como un ajuste completo realizado en una única A100 de 80 GB con 600 pasos. El interés práctico está en el comportamiento de abstención y en la posibilidad de ejecutarlo en hardware de consumo mediante GGUF.
+Su relevancia practica radica en que ofrece un esquema de abstencion calibrada en un tamanio de ~8.000 millones de parametros con contexto de 128K, distribuido tambien en una suite de GGUF del autor que cubre desde BF16 hasta Q2_K. El modelo tiene un uso muy limitado en el Hub (118 descargas, 1 like) y el autor solo declara soporte para ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer sobre `google/gemma-4-E4B-it` + bucle de equilibrio adaptativo con pesos atados y router de abstención calibrado con Brier score |
-| Parametros totales | 7 941 100 874 (según metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 128 000 tokens (contexto nativo del backbone gemma-4-E4B-it) |
-| Tipos de cuantizacion | GGUF Q8_0 (~8,5 GB) publicada en el repo GGUF; otras cuantizaciones no disponibles |
-| Idiomas soportados | inglés según la model card; el resto no está declarado (el campo de idiomas del Hub aparece vacío) |
-| Licencia | Gemma (términos de Google) |
-| Formato de pesos | safetensors (precisión bfloat16 en el repo principal); GGUF en el repo companion |
-
-Datos adicionales: tamaño del repo 15,9 GB, pipeline `text-generation`, 88 descargas y 1 like en el momento de la consulta.
+| Arquitectura | Transformer (backbone Gemma-4-E4B) con bucle de equilibrio iterativo acoplado (looped transformer, 1-8 iteraciones) y router de abstencion |
+| Parametros totales | 7.941.100.874 (metadatos del Hub); 50.091.011 parametros entrenables |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128.000 tokens nativos |
+| Tipos de cuantizacion | BF16 (safetensors), Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K (GGUF) |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (BF16) + `aetherloop_v3_heads.pt` + `aetherloop_v3_config.json`; GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it` en bfloat16 y modificaba 258 módulos `nn.Linear` del backbone de lenguaje (`q/k/v/o_proj` y `gate/up/down_proj`) mediante LoRA con rango 16 y alpha 32, fusionados limpiamente en safetensors independientes. Sobre esa base se añade un bucle de equilibrio adaptativo con pesos atados, un módulo SwiGLU con inyección de ancla (anchor-injected) de cuello de botella de 1024 dimensiones, entre K = 1 y 8 iteraciones, con halting por Adaptive Computation Time y una contracción de Banach declarada de ρ = 0,85. Este diseño sigue la línea de Deep Equilibrium Models (Bai et al., 2019) y Adaptive Computation Time (Graves, 2016), aunque en este caso el bucle se aplica con pesos compartidos y un número limitado de iteraciones.
+El backbone es `google/gemma-4-E4B-it` en BF16 con RoPE nativo y cache KV. Sobre las 258 proyecciones `nn.Linear` del tronco de lenguaje (`q/k/v/o_proj` y `gate/up/down_proj`, excluyendo codificadores de vision y audio) se aplico un LoRA con r=16, alpha=32 y dropout 0.05 que posteriormente se fusiono en los pesos mediante W' = W + (alpha/r)·B·A, de modo que la inferencia no anade capas adaptadoras adicionales. Despues se acopla un modulo denominado `EquilibriumLoopAdapter`, un cuello de botella de 1024 dimensiones con pesos compartidos entre iteraciones (K = 1..8) que refina el estado oculto final del backbone.
 
-El segundo componente diferencial es el router epistémico de abstención, una cabeza de confianza calibrada con Brier score que recibe la concatenación `[h_refined || h_base || H || H_norm]` y produce una probabilidad de confianza. Se entrenó para distinguir respuestas con contexto fundamentado frente a entradas a las que se les había eliminado el contexto necesario («needle-stripped»), de modo que el modelo emita la etiqueta de abstención en lugar de inventar. La mezcla de entrenamiento declarada es: `HuggingFaceTB/smol-smoltalk` (33 %), `open-thoughts/OpenThoughts3-1.2M` (20 %), `nvidia/OpenMathReasoning` (15 %), `zai-org/LongCite-45k` con contexto (15 %) y sin contexto (15 %), e identidad (4 %). El ajuste se realizó en 600 pasos, con batch size 8, `max_seq_len=2048` y un pico de 18,53 GB de VRAM en una A100 de 80 GB. La pérdida de entropía cruzada descendió de 2,3673 a 0,7288 (mínimo 0,4189) y la pérdida de calibración Brier de 0,4309 a 0,0000. No se especifican de forma explícita técnicas de RLHF o DPO; el entrenamiento descrito es un ajuste supervisado sobre datos mixtos.
+El bucle emplea Adaptive Computation Time con una compuerta de parada λ_k = σ(W_halt·h^(k)) que decide si salir o seguir iterando. Una penalizacion de contraccion de Banach regulariza la variacion relativa entre pasos δ_k = ||h^(k) − h^(k−1)|| / ||h^(k−1)|| hacia una razon ρ = 0.85, documentandose una convergencia del termino de penalizacion a 0.0000. Una compuerta residual con tanh(α) (alpha = 0.0996) garantiza que en el paso 0 la salida coincida con la del backbone (la model card indica step0_diff = 0.0).
+
+El router de abstencion predice una confianza calibrada p_conf a partir de la concatenacion del estado refinado, el estado base y dos medidas de entropia de la distribucion de politica (entropia de Shannon H y su version normalizada por longitud H_norm). Se supervisa con Brier Score sobre pares de contexto contestables y no contestables derivados de LongCite-45k (la model card menciona `zai-org/LongCite-45k`). El entrenamiento declarado consta de 600 pasos (loss de entropia cruzada de 2.3673 a 0.7288, Brier de 0.4309 a 0.0000) y un pulido posterior de 150 pasos (ce = 0.6090, Brier = 0.0007) con un 50 % de turnos de chat con system prompt y un 3 % de contexto estricto con etiqueta ABSTAIN, ejecutado sobre una unica NVIDIA A100-80GB.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat (`apply_chat_template`).
-- Razonamiento paso a paso, con ejemplos verificados en la model card sobre aritmética tipo cadena de pensamiento (17 × 24 descompuesto en productos parciales).
-- Generación de código Python funcional, demostrada con una función de detección de palíndromos.
-- Abstención calibrada mediante la etiqueta `<ABSTAIN>` en consultas no respondibles dado el contexto.
-- Soporte de contexto largo de hasta 128 000 tokens heredado del backbone.
-- Capacidad multilingüe: declarada únicamente para inglés.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte explícito de agentes y razonamiento multi-paso: no disponible como característica declarada; el bucle adaptativo aporta cómputo iterativo interno, pero no se documenta integración con frameworks de agentes.
-- Capacidades de visión y audio: no disponibles.
-- Modo de razonamiento extendido: no se menciona una etiqueta de pensamiento explícita en la información proporcionada.
+- Generacion de texto conversacional en ingles con seguimiento de contexto de hasta 128.000 tokens.
+- Razonamiento iterativo mediante el bucle de equilibrio con 1 a 8 iteraciones adaptativas por token de salida.
+- Resolucion de problemas matematicos paso a paso (el autor describe "step-by-step math").
+- Generacion de codigo Python (el autor describe "clean Python coding").
+- Q&A fundamentado en contexto largo, con abstencion explicita mediante la etiqueta ABSTAIN cuando no hay evidencia en el contexto.
+- Estimacion de confianza calibrada con Brier Score en la ruta de abstencion.
+- Compatibilidad declarada con `transformers`, vLLM, llama.cpp, Atomic Chat, Ollama y LM Studio.
+- No se declaran capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Sistemas de preguntas y respuestas sobre documentación extensa: con 128 000 tokens de contexto, el modelo puede ingerir contratos, expedientes técnicos o bases de conocimiento completas y responder manteniendo las referencias al pasaje citado, reduciendo la necesidad de troceado y búsqueda.
-- Atención al cliente con derivación controlada: el router de abstención permite configurar un umbral de confianza por debajo del cual la consulta se escala a un agente humano, evitando respuestas inventadas en catálogos o políticas desconocidas.
-- Asistente de programación en pipelines de CI: la generación de código Python verificada en la model card y el tamaño de 8 GB en Q8_0 permiten integrarlo en flujos de revisión estática que generen pruebas o correcciones sobre diffs.
-- Tutoría de matemáticas de nivel escolar y secundario: la mezcla incluye un 15 % de `nvidia/OpenMathReasoning` y el modelo produce descomposiciones aritméticas explícitas, útil en plataformas educativas que necesitan mostrar el razonamiento.
-- Verificación de incorrecciones en bases de datos de atención sanitaria o legal: la combinación de abstención y contexto largo permite procesar historiales extensos y señalar ausencias de evidencia en lugar de rellenar huecos.
-- Evaluación de la calibración de modelos open source: la pérdida de calibración Brier reportada y la etiqueta de abstención convierten al modelo en un banco de pruebas para investigar incertidumbre en LLM de ~8B.
-- Despliegue local en estaciones de trabajo: la versión GGUF Q8_0 de ~8,5 GB cabe en una GPU de 12-24 GB, lo que permite uso offline en entornos con requisitos de privacidad.
-- Clasificación de consultas respondibles frente a no respondibles en un pipeline RAG: el router cabe leerse como un módulo auxiliar para filtrar consultas antes de invocar modelos más grandes.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno de hasta 128.000 tokens, suficiente para historiales extensos, transacciones y documentacion de soporte, y emite la etiqueta ABSTAIN en lugar de responder cuando la informacion solicitada no figura en el contexto.
+- Q&A sobre documentos largos con abstención: en recuperacion aumentada sobre informes de cientos de paginas, el router de abstencion calibrado permite devolver ABSTAIN cuando el pasaje recuperado no contiene la respuesta, reduciendo respuestas alucinadas en dominios regulados.
+- Asistencia en programacion Python: genera funciones, explicaciones y correcciones paso a paso; el bucle iterativo favorece respuestas mas elaboradas en tareas de depuracion sin cambiar el formato de salida del chat.
+- Prototipado de agentes de razonamiento en local: al caber en GPU de consumo con GGUF Q4_K_M o Q5_K_M, sirve para probar pipelines de razonamiento multi-paso off-line con llama.cpp u Ollama antes de escalar a modelos mayores.
+- Clasificacion y filtrado con umbral de confianza: la senal p_conf permite derivar automaticamente consultas a revision humana (cola de "low confidence") cuando el modelo no alcanza τ_low.
+- Evaluacion academica de calibracion: el modelo resulta util como caso de estudio reproducible para comparar Brier Score, tasas de abstencion y coste computacional adaptativo entre 1 y 8 iteraciones.
+- Analisis de contratos y normativa en ingles: con 128K de contexto puede procesar documentos completos y responder preguntas puntuales, absteniendose si la clausula no aparece.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de entrenamiento y cuatro salidas de ejemplo verificadas en vivo:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Solo se reportan metricas internas del entrenamiento:
 
-| Tarea | Prompt | Salida reportada |
-|---|---|---|
-| Identidad | "Hi! Who are you and what can you help me with?" | Se identifica como AetherLoop-4B-Think de `entity2260` |
-| Aritmética con cadena de pensamiento | "What is 17 * 24? Show your steps." | 17 × 20 = 340; 17 × 4 = 68; 340 + 68 = 408 |
-| Código Python | "Write a Python function to check if a string is a palindrome." | `def is_palindrome(s): return s == s[::-1]` con explicación |
-| Pregunta no respondible | Contexto sobre meteorología; pregunta por contraseña de caja fuerte | Emite `<ABSTAIN>` |
+| Metrica | Fase inicial | Fin de fase 1 (600 pasos) | Fin de pulido (150 pasos) |
+|---|---|---|---|
+| Cross-entropy (ce) | 2,3673 | 0,7288 | 0,6090 |
+| Brier Score | 0,4309 | 0,0000 | 0,0007 |
+| Penalizacion de contraccion | no disponible | 0,0000 | no disponible |
 
-Métricas de entrenamiento reportadas: pérdida de entropía cruzada 2,3673 → 0,7288 (mínimo 0,4189) y pérdida de calibración Brier 0,4309 → 0,0000 en 600 pasos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Presupuesto de VRAM para el formato safetensors en bfloat16: alrededor de 16 GB solo para los pesos, más caché KV y activaciones. El propio autor reporta una A100 de 80 GB para el ajuste, con 18,53 GB de pico en entrenamiento con `max_seq_len=2048`.
-- Versión cuantizada GGUF Q8_0: aproximadamente 8,5 GB, lo que permite su ejecución en GPUs consumer de 12 GB (RTX 3060 12 GB, RTX 4070), 16 GB (RTX 4060 Ti 16 GB) y superiores.
-- En cuantizaciones menores a Q8_0 no hay datos publicados en la información disponible; la latencia y el throughput no están reportados.
-- Opciones de despliegue documentadas: `transformers` con `device_map="auto"` y bf16; `llama.cpp`, Atomic Chat, Ollama y LM Studio mediante el repo GGUF `entity2260/AetherLoop-4B-Think-GGUF`. No se menciona soporte de vLLM ni TGI.
-- Advertencia sobre metadatos: los parámetros totales declarados en el Hub (7 941 100 874) son mayores que el tamaño aparente del backbone E4B, por lo que el cálculo de VRAM en bf16 debe tomarse como estimación conservadora y verificarse al cargar los pesos.
+- Inferencia en BF16: 7,94 mil millones de parametros requieren aproximadamente 16 GB solo para pesos, mas cache KV; el repo completo ocupa 31,9 GB (incluye variantes y ficheros auxiliares).
+- Cuantizacion GGUF Q8_0: aproximadamente 8-9 GB de pesos; Q6_K, Q5_K_M y Q4_K_M entre 7 y 5 GB; Q3_K_M y Q2_K por debajo de 5 GB, aptos para GPUs de 8 GB con contexto limitado.
+- GPU recomendadas: A100-80GB para el entrenamiento completo (es la GPU citada en la model card); para inferencia con 128K de contexto ganan atractivo A100-40GB, H100 o L40S; una RTX 4090 de 24 GB permite BF16 en contextos moderados o cuantizaciones Q8_0/Q6_K en contexto largo.
+- GPUs de consumo: cabe en RTX 4090, RTX 3090, RTX 4070 Ti Super (16 GB) con Q8_0 o Q6_K, y en tarjetas de 8-12 GB con Q5_K_M, Q4_K_M o inferiores a costa de calidad y longitud de contexto.
+- Despliegue: `transformers`, vLLM, llama.cpp, Ollama, LM Studio y Atomic Chat; en llama.cpp/Ollama usar los GGUF del repo `entity2260/AetherLoop-4B-Think-GGUF`.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el coste por token es adaptativo (1-8 iteraciones del bucle), por lo que puede variar entre consultas.
+- Nota de compatibilidad: los ficheros `aetherloop_v3_heads.pt` y `aetherloop_v3_config.json` son necesarios para reproducir la ruta de bucle y la abstencion; el uso en vLLM puede requerir un adaptador de conversor especifico que no se documenta en la fuente.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para comparar benchmarks con modelos de la misma categoría. Se comparan a continuación solo atributos observables declarados, marcando los datos del resto de modelos como no disponibles en la información proporcionada.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento reportado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AetherLoop-4B-Think | 7 941 100 874 (metadatos Hub) | 128 000 | Gemma | safetensors, GGUF | Sin benchmarks públicos; pérdida CE 0,7288 y Brier 0,0000 en entrenamiento |
-| `google/gemma-4-E4B-it` (base) | no disponible en la información proporcionada | no disponible | Gemma | no disponible | no disponible |
-| Modelos ~8B alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AetherLoop-4B-Think | 7.941.100.874 (50 M entrenables) | 128K | Looped transformer + abstencion calibrada | Gemma | Hugging Face (safetensors y GGUF) |
+| google/gemma-4-E4B-it (base) | no disponible en la fuente | 128K | Transformer con vision/audio declarados en los modulos excluidos del LoRA | Gemma | Hugging Face |
+| Alternativas de ~7-8B con contexto largo (p. ej. base llama/Qwen no citadas) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de resultados de benchmarks ni de comparativas verificadas frente a otros modelos con bucle iterativo o con abstencion calibrada en el mismo rango de parametros.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no hay evaluación de sesgos en la información proporcionada; todas las limitaciones de sesgo del backbone `google/gemma-4-E4B-it` se heredan sin cambios.
-- Riesgo de alucinación: el router de abstención está calibrado con Brier score en entrenamiento, pero no se reporta tasa de falsos positivos ni de falsos negativos en validación. La calibración a 0,0000 en el conjunto de ajuste debe interpretarse con cautela como indicador de sobreajuste al formato `<ABSTAIN>` de los datos de entrenamiento.
-- Contexto: la ventana nativa de 128 000 tokens es la del backbone; el entrenamiento se hizo con `max_seq_len=2048`, por lo que el comportamiento del bucle adaptativo y del router más allá de esa longitud no está documentado.
-- Idiomas: solo se declara inglés; el comportamiento en castellano y otros idiomas no está evaluado.
-- Licencia: licencia Gemma, con términos de Google (`https://ai.google.dev/gemma/terms`) que imponen obligaciones adicionales (atribución, política de uso prohibido) distintas de una licencia OSI. Es imprescindible revisar la política de uso comercial antes de desplegar.
-- Parámetros declarados: la cifra de 7 941 100 874 parámetros en metadatos es inconsistente con el nombre comercial y con un backbone E4B; conviene verificar el tamaño real al cargar los safetensors.
-- Soporte de tool calling, agentes y multimodalidad no documentado: si el caso de uso lo requiere, hay que validarlo empíricamente.
-- Fecha y madurez: el modelo se publicó el 22 de diciembre de 2026 y tiene 88 descargas y 1 like. Es un artefacto reciente, con poca validación externa.
-- Etiqueta de abstención: la salida depende del literal `<ABSTAIN>`; los pipelines que consuman el modelo deben analizar esa cadena explícitamente y no confiar en la generación de texto libre.
+- Solo se declara soporte de ingles; el comportamiento en castellano u otros idiomas no esta documentado.
+- La licencia Gemma impone condiciones de uso y restricciones comerciales que deben revisarse antes de despliegues en produccion (`https://ai.google.dev/gemma/terms`).
+- La model card no reporta evaluaciones independientes; las cifras de ce y Brier provienen del propio entrenamiento y no garantizan generalizacion.
+- Riesgo de sobre-abstencion: el autor reconoce que el pulido con un 3 % de ABSTAIN busca evitar que las aplicaciones de chat emitan demasiadas abstenciones, lo que sugiere que un ajuste de umbral τ_low sensible puede influir en la utilidad practica.
+- El bucle iterativo con pesos compartidos no es compatible de forma estandar con todos los kernels optimizados; el uso en vLLM/llama.cpp puede implicar conversiones no documentadas y alinear la calibracion de la abstencion con los GGUF del autor.
+- El tamano de repo (31,9 GB) y los 7,94 mil millones de parametros del Hub frente a la etiqueta "4B" puede inducir confusion sobre los requisitos reales de VRAM.
+- No se documentan politicas de seguridad, sesgos ni evaluaciones de alucinacion fuera de la tarea de contexto fundamentado.
+- Modelo con muy poca adopcion (118 descargas, 1 like en la fecha de la fuente), sin garantias de mantenimiento ni soporte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/entity2260/AetherLoop-4B-Think
-- Versión GGUF: https://huggingface.co/entity2260/AetherLoop-4B-Think-GGUF
-- Colección C-LPNCM / AetherLoop: https://huggingface.co/collections/entity2260/c-lpncm-next-concept-modeling
-- Modelo base `google/gemma-4-E4B-it`: https://huggingface.co/google/gemma-4-E4B-it
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
-- LoRA (Hu et al., 2021): arXiv:2106.09685
-- Deep Equilibrium Models (Bai et al., 2019): arXiv:1909.01377
-- Adaptive Computation Time (Graves, 2016): arXiv:1603.08983
-- Next-Concept Modeling (Kumbong et al., 2026): arXiv:2610.14162
-- LongCite (Zhang et al., 2024): arXiv:2409.02897
+- GGUF del autor: https://huggingface.co/entity2260/AetherLoop-4B-Think-GGUF
+- Coleccion C-LPNCM / AetherLoop: https://huggingface.co/collections/entity2260/c-lpncm-next-concept-modeling
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Perfil del autor: https://huggingface.co/entity2260
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Referencias arXiv citadas en las etiquetas: arxiv:2106.09685 (LoRA), arxiv:1909.01377 (Adaptive Computation Time), arxiv:1603.08983, arxiv:2610.14162, arxiv:2409.02897

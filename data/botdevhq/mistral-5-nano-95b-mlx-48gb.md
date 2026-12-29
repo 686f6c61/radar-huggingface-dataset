@@ -2,104 +2,111 @@
 
 ## Resumen
 
-Mistral-5-Nano-95B-MLX-48GB es una cuantizacion no oficial de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo MoE de Mistral AI y NVIDIA destilado del ecosistema Nemotron Coalition. Lo publica el usuario `botdevhq` en formato MLX para Apple Silicon, con el objetivo de que quepa integramente en RAM en Macs de 48 GB sin offloading a SSD ni swap. El modelo base es un MoE con 95B parametros totales y 7B activos (denominacion A7B), orientado a generacion de texto, razonamiento, codigo y uso de herramientas.
+Mistral-5-Nano-95B-MLX-48GB es una conversión cuantizada en formato MLX del modelo Mistral AI NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario botdevhq (bot.dev) el 18 de diciembre de 2026 y actualizada el 28 de diciembre del mismo año. El objetivo es específico: hacer caber un modelo de arquitectura Mixture-of-Experts (MoE) con 95.000 millones de parámetros totales y 7.000 millones activos en el working set de GPU estándar de 36 GiB de un Mac de 48 GB de memoria unificada, algo que la versión en precisión completa no permite.
 
-La release v4 comprime el modelo de 57,6 GiB a 32,78 GiB en disco (29,66 GiB de pesos de texto y 3,12 GiB de torre de vision Pixtral con carga perezosa). Segun la model card, la divergencia KL frente a la version sin perdida baja a 0,0601 (frente a 0,0871 en v3) y el top-1 match sube a 88,18 %, con mejoras en 15 de 16 dominios evaluados.
+La conversión conserva todos los expertos del modelo original, pero asigna más bits a los expertos que más sufren con la compresión. El resultado ocupa 37,03 GiB en disco, de los que 33,90 GiB se cargan para texto (el shard de visión, de 3,11 GiB, permanece descargado durante las conversaciones de solo texto). Según el autor, alcanza el 96,7 % de la fidelidad de los pesos originales de Mistral medida como probabilidad del siguiente token en 71.454 posiciones y 262.144 candidatos por posición.
 
-Es relevante porque demuestra que un MoE de 95B puede servirse en hardware de consumo Apple Silicon con perdida de calidad acotada y medible, e incluye soporte de vision, tool calling y razonamiento multi-paso. No es un lanzamiento oficial de Mistral AI ni de NVIDIA.
+Es relevante para desarrolladores que quieren ejecutar localmente un modelo MoE de gran escala en Apple Silicon, sin servidor externo, con soporte de contexto largo (128.000 tokens), decodificación especulativa automática de tres tokens (MTP-3) y una licencia de pesos abiertos que exige revisar las cláusulas 2 y 3 en determinados casos de uso comercial.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer disperso) con cabeza MTP nativa de 3 pasos y torre de vision Pixtral; inferencia via MLX |
-| Parametros totales | 95B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | 7B (denominacion A7B del modelo base) |
-| Longitud de contexto | No disponible explicitamente; la model card menciona pruebas de tool checks con 32K |
-| Tipos de cuantizacion | Cuantizacion mixta con columna vertebral en 8 bits y expertos comprimidos; tamano en disco 32,78 GiB |
-| Idiomas soportados | 47 idiomas, entre ellos en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | Mixture-of-Experts (MoE) derivada del base model `mistralai/NemoChonk-Nano-95B-A7B-Preview`; tipo de transformer no especificado en la información disponible |
+| Parámetros totales | 95B (según el identificador y la model card) |
+| Parámetros activos | 7B (según el identificador A7B) |
+| Longitud de contexto | Hasta 128K tokens (131.072), verificado con dos slots de prefix cache en un Mac M4 Pro de 64 GB |
+| Tipos de cuantización | Conversión MLX con asignación variable de bits por experto (más bits en los expertos más sensibles a la compresión); niveles exactos no disponibles |
+| Idiomas soportados | 44 idiomas declarados: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (etiqueta `other`) |
+| Formato de pesos | MLX (`safetensors`), shard de visión separado de 3,11 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts con 95B parametros totales y 7B activos, pero el detalle interno de capas, atencion y composicion exacta del dataset no esta disponible en la informacion proporcionada. La model card indica que fue preentrenado conjuntamente por Mistral AI y NVIDIA dentro de la Nemotron Coalition, pero no detalla el numero de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
+La arquitectura subyacente es un transformer de tipo Mixture-of-Experts con 95B de parámetros totales y 7B activos por token, heredado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El repositorio no documenta composición del dataset, número de tokens de entrenamiento, ni si hubo RLHF, DPO u otras etapas de ajuste por preferencias; tampoco se detalla el esquema de atención (lineal, completa o híbrida). Lo que sí se documenta es la innovación técnica principal de esta publicación: una cuantización selectiva que mantiene todos los expertos y reparte los bits de precisión según la sensibilidad de cada experto a la compresión, calibrada con 70 textos, 10 materias, 71.454 posiciones y el conjunto completo de 262.144 elecciones de token.
 
-La cuantizacion de `botdevhq` mantiene una columna vertebral ("spine") en 8 bits identica byte a byte respecto a v3, la cabeza MTP nativa de 3 pasos y los shards de vision Pixtral con carga perezosa (no consumen memoria hasta que se envia una imagen). Segun la model card, todos los 512/512 expertos enrutados estan en RAM. La release v4 declara una reduccion del 31 % en divergencia KL frente a la version sin perdida respecto a v3, y mejoras destacadas en dominios de tool calling (52 %), codigo (30 %) y extraccion estructurada (30 %). No se describe decodificacion especulativa mas alla de la cabeza MTP.
+A nivel de decodificación, el runtime botdev-metal activa automáticamente MTP-3 (predicción de múltiples tokens, tres candidatos por paso) en chip M4 Pro, sin banderas adicionales. En dos prompts cortos de programación (Python y C++), el autor mide 37,3 tok/s de velocidad base frente a 46,8 tok/s con predicción especulativa de tres tokens. También se verificó una ventana de 128.000 tokens con dos slots de prefix cache: lectura de un prompt de 122,1K a 466,7 tok/s, escritura a 39,7 tok/s y 99,96 % de reutilización de caché en la consulta de seguimiento (0,65 s de tiempo hasta el primer token, 38,5 tok/s).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con soporte de modo thinking (la model card menciona `thinking: {"type": "disabled"}`).
-- Generacion de codigo en varios lenguajes, con mejoras reportadas en Go (+67 %), Rust (+50 %) y codigo web (+64 %) frente a v3.
-- Uso de herramientas y function calling: la model card reporta soporte de tool use y compatibilidad con la API `/v1/messages` de Claude Code y `/v1/messages/count_tokens`.
-- Extraccion estructurada de informacion, evaluada con 20/20 tareas en la model card.
-- Entrada de imagen mediante torre de vision Pixtral con carga perezosa; la model card reporta 48/49 comprobaciones superadas.
-- Multilingue en 47 idiomas, con mejoras reportadas en chino (59 %).
-- Despliegue local en Apple Silicon con servidor compatible OpenAI (`http://127.0.0.1:8080/v1`).
-- Integracion con clientes como `pi`, Claude Code, Cursor, Cline y Open WebUI.
+- Generación de texto y conversación multi-turno con ventana de hasta 128.000 tokens.
+- Razonamiento y matemáticas en prompts sin formato (remate de 46,9 tok/s en promedio sobre dos prompts de código y uno de matemáticas; 44,5 tok/s en formato chat).
+- Generación de código Python y C++, con mediciones específicas del autor.
+- Procesamiento de visión mediante un shard separado de 3,11 GiB que se carga bajo demanda.
+- Soporte multilingüe en 44 idiomas (europeos, asiáticos, semíticos, indoarios y otros).
+- Decodificación especulativa automática de tres tokens (MTP-3) en M4 Pro mediante el runtime botdev-metal.
+- Uso de contexto largo con reutilización de caché de prefijos (dos slots, 99,96 % de reutilización medida).
+- Soporte de tool calling, function calling y modo agente: no disponible en la información proporcionada.
+- Modo razonamiento con etiquetas think o sistema de thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac de 48 GB: sirve un endpoint compatible OpenAI y Claude API, por lo que se puede conectar Cline o Cursor a `http://127.0.0.1:8080/v1` sin enviar codigo a la nube.
-- Extraccion estructurada de documentos: la model card reporta 20/20 tareas de extraccion con 3,62 s de mediana, util en pipelines que convierten PDFs o formularios en JSON sin servidores GPU dedicados.
-- Revisiones de PR en local: la model card indica 4/8 PRs multi-archivo resueltos con 0 swapouts bajo limite de 36 GiB de GPU, aplicable a revisiones acotadas en repositorios privados.
-- Agentes con tool calling de largo alcance: los 32K de contexto referidos en las pruebas de tool checks permiten cadenas de llamadas a herramientas en flujos multi-paso.
-- Atencion al cliente multilingue: con 47 idiomas y soporte de tool calling, permite construir asistentes con llamadas a APIs internas para consultar pedidos o tickets.
-- Analisis de imagenes en local: la torre Pixtral con carga perezosa permite procesar capturas o documentos escaneados sin consumir VRAM hasta que llega una imagen.
-- Destilacion o investigacion sobre cuantizacion: la model card publica metricas de KL y top-k match frente al modelo sin perdida, lo que resulta util para estudiar el efecto de la compresion en MoE.
+- Programación asistida local en un Mac de 48 GB: el modelo presenta código en Python y C++, y el MTP-3 automático mejora el throughput de 37,3 a 46,8 tok/s en prompts de código cortos, lo que permite usarlo como asistente de autocompletado y refactorización sin salir del equipo.
+- Revisión de repositorios completos en contexto largo: con 128.000 tokens verificados y dos slots de prefix cache, se pueden cargar ficheros y diffs extensos y mantener consultas iterativas con reutilización del 99,96 % del prefijo, útil para auditorías y revisiones de código en local.
+- Análisis de documentación multilingüe: con 44 idiomas declarados, el modelo puede resumir, traducir y extraer información de contratos técnicos o documentación en castellano, francés, alemán, japonés, coreano, árabe, hindi o vietnamita en un mismo pipeline.
+- Despliegue en investigación sin GPU de datacenter: al caber en el working set de 36 GiB de GPU de un Mac de 48 GB (con un pico medido de 35,79 GiB en un Mac de 64 GB), permite experimentar con un MoE de 95B totales y 7B activos sin alquilar H100/A100.
+- Escritura asistida de documentación técnica: la combinación de razonamiento multilingüe y prompts sin formato puede generar especificaciones, guías y fichas con 40-47 tok/s, suficiente para flujos interactivos.
+- Prototipado de agentes de visión en local: el shard de visión de 3,11 GiB se carga solo cuando hace falta, de modo que un desarrollador puede arrancar primero el modo texto (33,90 GiB) y activar después la entrada de imágenes sin reconfigurar el entorno.
+- Evaluación de cuantizaciones frente al modelo original: con el dato de 96,7 % de fidelidad de pérdida frente a los pesos de Mistral, este checkpoint sirve como referencia experimental para medir el impacto de la compresión selectiva por experto en tareas propias.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de calidad de la cuantizacion contra la conversion MLX sin perdida del modelo base, no benchmarks estandar como MMLU o HumanEval:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Version | Disco / texto cargado | KL (cota inferior) | Top-1 match | Top-5 match | Confident flips |
-|---|---:|---:|---:|---:|---:|
-| v4 (este repo) | 32,78 / 29,66 GiB | 0,0601 | 88,18 % | 99,18 % | 3 / 518 |
-| v3 | 32,78 / 29,66 GiB | 0,0871 | 84,05 % | 98,70 % | 3 / 519 |
-| v2.1 (spine 8-bit) | 30,99 / 27,88 GiB | 0,1072 | 82,80 % | 98,15 % | 6 / 520 |
-| v2 (spine BF16) | 34,11 / 31,00 GiB | 0,1062 | 82,45 % | 97,81 % | 6 / 520 |
-| v1 | 34,11 / 31,00 GiB | 0,1665 | 79,16 % | 96,96 % | 18 / 518 |
+El autor solo reporta fidelidad de cuantización y medidas de rendimiento motor:
 
-Pruebas de tareas reales reportadas en M4 Pro con limite de 36 GiB: 4/4 tool checks de 32K, 20/20 tareas de extraccion (3,62 s mediana), 48/49 comprobaciones de imagen, 11/12 de codigo/razonamiento/tool y 4/8 PRs multi-archivo.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica | Valor | Contexto |
+|---|---|---|
+| Fidelidad frente a pesos originales | 96,7 % de pérdida sin cuantizar | 70 textos, 10 materias, 71.454 posiciones, 262.144 candidatos |
+| Lectura de prompt 4K | 561,4 tok/s (mediana de 561,4 / 561,2 / 561,4) | Mac M4 Pro de 64 GB, tres ejecuciones por CLI |
+| Generación base en código | 37,3 tok/s | Prompts cortos de Python y C++ |
+| Generación con MTP-3 | 46,8 tok/s (48,5 y 45,1 tok/s) | Mismos dos prompts de código |
+| Prompts sin formato (2 código + 1 mate) | 46,9 tok/s | Mac M4 Pro de 64 GB |
+| Prompts en formato chat | 44,5 tok/s | Mismos tres prompts |
+| Conversación multi-turno de 32K | 47,1 tok/s | Ejecución de código |
+| Lectura de prompt 122,1K | 466,7 tok/s | Contexto 128K, dos slots de prefix cache |
+| Escritura en 128K | 39,7 tok/s | Misma prueba |
+| Tiempo hasta primer token con caché | 0,65 s (38,5 tok/s) | Reutilización del 99,96 % |
+| Memoria GPU en arranque | 34,72 GiB | Mac M4 Pro de 64 GB |
+| Pico de memoria GPU | 35,79 GiB | Por debajo del límite de 36 GiB de un Mac de 48 GB |
+| Pico adicional de memoria wired | 36,28 GiB | Mac M4 Pro de 64 GB |
 
 ## Requisitos de hardware
 
-- RAM: el modelo requiere 32,78 GiB en disco y aproximadamente 29,66 GiB de pesos de texto cargados en memoria; la release esta pensada para Macs de 48 GB sin offloading ni swap.
-- GPU: Apple Silicon (M-series). Las pruebas publicadas se hicieron en un Mac mini M4 Pro de 64 GB con `--gpu-ceiling-gib 36` para simular el limite de 48 GB; la model card advierte que v4 no se ha probado en un Mac fisico de 48 GB.
-- No esta soportado en GPU NVIDIA ni AMD en este formato; MLX es específico de Apple Silicon.
-- Despliegue: runtime `botdevhq/mlx-serve` v26.12.4-botdev.12 y CLI `botdev-local` 0.2.7 o superior; expone API compatible OpenAI en `http://127.0.0.1:8080/v1` y soporta `/v1/messages` estilo Claude.
-- Vision: los 3,12 GiB de torre Pixtral se cargan de forma perezosa y no consumen memoria hasta recibir una imagen; `--no-vision` desactiva el modo imagen.
-- Latencia y throughput: no disponibles de forma agregada; la model card reporta 3,62 s de mediana para extraccion estructurada en M4 Pro bajo el limite de 36 GiB.
+- VRAM/memoria unificada: 34,72 GiB en arranque y 35,79 GiB de pico medido en un Mac M4 Pro de 64 GB, con 36,28 GiB de pico adicional de memoria wired; el objetivo declarado es el working set de GPU de 36 GiB de un Mac de 48 GB, aunque el autor indica que no ha confirmado el encaje en un Mac físico de 48 GB.
+- Almacenamiento: descarga de 37,03 GiB en disco; 33,90 GiB cargados en modo texto y 3,11 GiB adicionales para el shard de visión, que permanece descargado en chat de texto.
+- GPU recomendadas: Apple Silicon (M4 Pro con 64 GB es la plataforma de todas las mediciones); GPU CUDA (A100, H100, RTX 4090) no son compatibles con este formato MLX.
+- GPU de consumo: encaja en Mac de 48 GB y 64 GB de memoria unificada; no encaja en Mac de 32 GB ni inferiores, ni tampoco en GPUs de consumo con 24 GB.
+- Despliegue: librería MLX y runtime botdev / botdev-metal; vLLM, llama.cpp, Ollama y TGI no están soportados por ser formatos distintos.
+- Latencia y throughput: según las mediciones del autor, 37,3 tok/s base y 46,8 tok/s con MTP-3 en código, 44,5-47,1 tok/s en chat y multi-turno de 32K, 466,7 tok/s de lectura de prompt a 122,1K y 0,65 s de primer token con caché caliente.
+- Contexto configurable por la aplicación según memoria libre y número de conversaciones abiertas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad / notas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato/Plataforma | Licencia | Notas |
 |---|---|---|---|---|---|
-| botdevhq/Mistral-5-Nano-95B-MLX-48GB (v4) | 95B totales / 7B activos | 32K referido en checks, no especificado | KL 0,0601 vs lossless, top-1 88,18 % | mistral-5-ecosystem-open-weight-license | MLX, 32,78 GiB en disco |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | no disponible | Referencia sin perdida | mistral-5-ecosystem-open-weight-license | HF, pesos originales (57,6 GiB) |
-| v3 del mismo repo | 95B / 7B activos | 32K referido en checks | KL 0,0871, top-1 84,05 % | mistral-5-ecosystem-open-weight-license | MLX, mismo tamano que v4 |
+| Mistral-5-Nano-95B-MLX-48GB (este) | 95B totales, 7B activos | 128K | MLX, Mac de 48 GB | mistral-5-ecosystem-open-weight-license | Conversión cuantizada del siguiente |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales, 7B activos | No disponible | Pesos originales de Mistral AI | Licencia del modelo base | Referencia de fidelidad: 96,7 % de pérdida; no cabe en 36 GiB de GPU estándar |
+| Estándar Mistral 5 Nano 95B para Mac de 96 GB | 95B totales, 7B activos | 128K | MLX | mistral-5-ecosystem-open-weight-license | Divulgado en la model card por tamaño de máquina; fidelidad superior; requiere 96 GB |
 
-No se dispone de comparativas frente a otros MoE del mismo rango (por ejemplo, variantes oficiales de Mistral o modelos NVIDIA Nemotron) en la informacion proporcionada.
+No se dispone de más modelos comparables en la misma categoría en la información proporcionada. Los tres analizados comparten la misma base, de modo que la comparación real es de formato y fidelidad, no de arquitectura.
 
 ## Limitaciones y advertencias
 
-- No es un lanzamiento oficial de Mistral AI ni de NVIDIA; es una cuantizacion de terceros y la model card lo declara explicitamente.
-- La licencia es `mistral-5-ecosystem-open-weight-license` (campo `license: other`). Hay que revisar el archivo `LICENSE.md` antes de uso comercial; las condiciones concretas no estan disponibles en el extracto.
-- La cuantizacion introduce perdida medible: KL 0,0601 frente al modelo sin perdida, con 3 confident flips sobre 518 y 11,82 % de posiciones sin coincidencia top-1. No es intercambiable con el modelo base para tareas de muy alta precision.
-- Solo funciona en Apple Silicon via MLX; no hay soporte GGUF, vLLM, TGI ni llama.cpp en este repo.
-- La model card advierte de que v4 no se ha probado en un Mac fisico de 48 GB; las pruebas se hicieron en M4 Pro de 64 GB con limite artificial de 36 GiB, por lo que puede haber margen de memoria insuficiente en equipos reales de 48 GB.
-- La puntuacion 4/8 en PRs multi-archivo indica que no es fiable para tareas de programacion complejas sin supervision humana.
-- No se han publicado resultados de benchmarks estandar, por lo que la calidad absoluta en tareas generales no se puede comparar directamente con otros modelos.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible, pero aplica el comportamiento estandar de un modelo de lenguaje cuantizado.
-- El recuento de parametros 95B procede del nombre del modelo y no esta verificado, segun la propia metadata de Hugging Face.
+- La fidelidad está documentada como 96,7 % de pérdida frente a los pesos originales de Mistral; el 3,3 % restante implica una degradación medible en las probabilidades de token y, potencialmente, en tareas exigentes de código o razonamiento. La evaluación se hizo con promedios agregados, no por tarea individual.
+- El encaje en un Mac físico de 48 GB no está confirmado: el autor realizó todas las mediciones en un Mac M4 Pro de 64 GB y extrapoló al límite de 36 GiB de GPU de un Mac de 48 GB.
+- El shard de visión de 3,11 GiB y las mediciones de texto sugieren que la modalidad visual no es el camino de rendimiento optimizado; no hay datos de rendimiento multimodal publicados.
+- Riesgo de alucinación: no hay datos del modelo base ni del cuantizado en la información disponible; el comportamiento es el del base `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
+- Sesgos: no hay análisis de sesgos publicado en el repositorio; la cobertura de 44 idiomas no garantiza calidad homogénea fuera de los idiomas principales.
+- Licencia: el modelo se publica bajo `mistral-5-ecosystem-open-weight-license`, y el autor remite a las secciones 2 y 3 del `LICENSE.md` para quienes ofrezcan el modelo como servicio o cuyos grupos superen los 1.000 millones de dólares de ingresos en 12 meses consecutivos, en cuyo caso puede requerirse una licencia separada de Mistral. Es obligatorio mantener la licencia y la atribución junto al modelo.
+- Restricción de plataforma: la conversión es MLX y, por tanto, exclusiva de Apple Silicon; no existe variante GGUF ni CUDA en el repositorio.
+- La ventana de 128.000 tokens está verificada con dos slots de prefix cache y sin swap en un Mac de 64 GB; contextos largos con multiple chats abiertos o en un Mac de 48 GB pueden no sostener las mismas cifras.
+- El recuento de parámetros del repositorio figura como "alcance del recuento de parámetros sin verificar": hay que tomar los 95B/7B como cifras del identificador y de la model card, no como pesos medidos.
 
 ## Enlaces
 
-- Repo en Hugging Face: https://huggingface.co/botdevhq/Mistral-5-Nano-95B-MLX-48GB
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime mlx-serve: https://github.com/botdevhq/mlx-serve
-- Guia de instalacion y configuracion: https://bot.dev/local
-- Guia de conexion de clientes: https://bot.dev/local#connect
-- Tag v1: https://huggingface.co/botdevhq/Mistral-5-Nano-95B-MLX-48GB/tree/v1
+- [Ficha de Hugging Face: botdevhq/Mistral-5-Nano-95B-MLX-48GB](https://huggingface.co/botdevhq/Mistral-5-Nano-95B-MLX-48GB)
+- [Modelo base en Hugging Face: mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- [Guía de instalación de bot.dev en Mac](https://bot.dev/local)
+- [Contacto de licencias de Mistral AI](https://mistral.ai/contact/)
+- [LICENSE.md del repositorio](https://huggingface.co/botdevhq/Mistral-5-Nano-95B-MLX-48GB/blob/main/LICENSE.md)

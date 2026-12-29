@@ -2,104 +2,111 @@
 
 ## Resumen
 
-BX-Qwen3-32B-NVFP4-VTQ es un checkpoint cuantizado del modelo Qwen/Qwen3-32B, un transformer denso de 32.000 millones de parametros desarrollado originalmente por Alibaba Qwen. La publicacion corre a cargo del usuario karwin7664 y se distribuye en formato GGUF con pesos cuantizados en NVFP4 (FP4 E2M1) y una variante hibrida "Win16G" que combina attention y head en NVFP4 con el bloque FFN en cuantizacion vectorial VTQ_T3. El objetivo es ejecutar un modelo de 32X en GPUs Blackwell de consumo (RTX 50, RTX PRO 6000, DGX Spark) con los pesos residiendo integramente en VRAM.
+BX-Qwen3-32B-NVFP4-VTQ es una cuantización en formato GGUF nativo del modelo denso Qwen3-32B de Alibaba, publicada por el usuario karwin7664 dentro de su ecosistema de motores de inferencia CUDAXceed y BlackwellXceed-Dense. El modelo resuelve el problema de desplegar un transformer denso de 32 000 millones de parámetros en GPUs de consumo con memoria limitada mediante cuantización de peso a NVFP4 (FP4 E2M1) nativo para arquitecturas Blackwell y una variante híbrida que combina atención y cabeza en NVFP4 con capas feed-forward cuantizadas con VTQ 1.0.
 
-El repositorio incluye ademas dos modelos auxiliares para decodificacion especulativa: un drafter DFlash de 5 capas y batch 16 derivado de AICP-Labs/qwen3-32b-dflash-en-zh (1,35 GiB) y un companion Qwen3-0.6B (326 MiB), ambos tambien en NVFP4. La relevancia practica reside en que el artefacto principal de 17,17 GiB o la variante de 13,14 GiB caben en tarjetas de 32 GB y 16 GB respectivamente, permitiendo inferencia de un modelo denso de 32X en hardware de escritorio con aceleracion nativa de Tensor Cores FP4.
+La ficha incluye además artefactos auxiliares para decodificación especulativa: un drafter DFlash de cinco capas cuantizado en NVFP4 y el modelo Qwen3-0.6B como drafter de acompañamiento. El repositorio ocupa 34,3 GB y contiene cuatro ficheros GGUF con diferentes configuraciones de memoria dirigidas a GPUs RTX 50, RTX PRO 6000, B200 y DGX Spark. Es relevante ahora porque demuestra emparejamiento de cuantización FP4 nativa con speculative decoding sobre silicio Blackwell, con verificación de integridad por SHA256.
 
-El proyecto esta ligado a un ecosistema propio de motores de inferencia (CUDAXceed, BlackwellXceed-Dense, AdaXceed-Dense) y a la herramienta de cuantizacion VTQ 1.0. Se trata, por tanto, de un checkpoint de nicho dependiente de ese toolchain, no de un GGUF generico compatible con llama.cpp u Ollama.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen/Qwen3-32B) |
-| Parametros totales | 32.000 millones (segun modelo base; recuento de parametros no verificado en el repo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (valor usado en la linea de comandos de ejemplo del autor) |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1) nativa; hibrida Win16G: NVFP4 en attention/head + VTQ_T3 en FFN |
-| Idiomas soportados | no disponible (la model card cita pruebas de generacion coherente en ingles y coreano) |
+| Arquitectura | Transformer denso (Qwen3-32B) convertido a GGUF |
+| Parámetros totales | 32 000 millones (modelo base Qwen/Qwen3-32B); tamaño del recuento sin verificar por el autor |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32 768 tokens en el ejemplo de arranque de la model card |
+| Tipos de cuantización | NVFP4 (FP4 E2M1); híbrida NVFP4 + VTQ_T3; VTQ 1.0 vector/lattice |
+| Idiomas soportados | No disponible en la model card; se mencionan generación en inglés y coreano en las verificaciones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (v3, segun la herramienta VTQ 1.0) |
+| Formato de pesos | GGUF (archivo principal y drafter DFlash también en GGUF NVFP4) |
+
+Tamaños de los artefactos incluidos según la model card:
+
+| Fichero | Formato | Tamaño | GPU recomendada |
+|---|---|---|---|
+| `qwen3_32b_nvfp4.gguf` | NVFP4 nativo | 17,17 GiB | RTX 5090 32 GB a VRAM completa + DFlash |
+| `qwen3_32b_win16g_nvfp4_vtq.gguf` | Híbrido NVFP4 + VTQ_T3 FFN | 13,14 GiB | RTX 5070 Ti 16 GB / RTX 5080 16 GB a VRAM completa + DFlash |
+| `qwen3_32b_dflash_nvfp4.gguf` | DFlash 5 capas, B=16, NVFP4 | 1,35 GiB | Drafter incluido |
+| `qwen3_0.6b_nvfp4.gguf` | Qwen3-0.6B autoregresivo en NVFP4 | 326 MiB | Drafter de acompañamiento |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-32B es un transformer denso con attention causal estandar; el checkpoint aqui publicado no modifica la arquitectura, solo la precision de los pesos. La cuantizacion se realiza con VTQ 1.0, descrito por el autor como un cuantizador vectorial/de reticulado GGUF v3 sin calibracion (calibration-free). La variante Win16G reduce el tamano del bloque FFN mediante cuantizacion vectorial VTQ_T3 mientras mantiene attention y head en NVFP4, lo que explica el salto de 17,17 GiB a 13,14 GiB.
+El modelo deriva directamente de Qwen/Qwen3-32B, un transformer denso de 32 000 millones de parámetros. La conversión se ha realizado con el cuantizador VTQ 1.0 (calibration-free, GGUF v3, cuantización vectorial y de red) y se ha empaquetado en formato GGUF compatible con el motor BlackwellXceed-Dense (`bxd`). Los pesos están cuantizados a FP4 E2M1 (NVFP4) nativo para unidades tensor de Blackwell; en la variante Win16G, la atención y la cabeza de salida permanecen en NVFP4 mientras que las capas feed-forward se cuantizan con el esquema VTQ_T3 para reducir la huella a 13,14 GiB.
 
-El sistema de decodificacion especulativa usa un drafter DFlash de 5 capas con batch 16 (1,35 GiB) y, opcionalmente, un companion Qwen3-0.6B (326 MiB). El autor declara que todos los artefactos pasaron verificacion end-to-end en GPU fisica con generacion coherente en ingles y coreano y verificacion sin perdida de la decodificacion especulativa, con sumas de comprobacion en `SHA256SUMS.txt`. No se aportan datos sobre el dataset de entrenamiento del modelo base, fases de RLHF/DPO ni composicion del corpus, mas alla de lo ya publicado por Qwen para Qwen3-32B.
+Para acelerar la generación, el repositorio empaqueta dos drafter de decodificación especulativa: un modelo DFlash de cinco capas en NVFP4 (AICP-Labs/qwen3-32b-dflash-en-zh) y Qwen3-0.6B en NVFP4 como drafter de acompañamiento. La model card indica que la verificación especulativa es sin pérdida y que se ha validado en hardware físico con generación coherente en inglés y coreano. Los datos de entrenamiento del modelo base Qwen3-32B (número de tokens, composición del dataset, RLHF/DPO) no se detallan en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el modelo base Qwen3-32B (capacidades heredadas del original; la model card no las detalla de forma individual).
-- Decodificacion especulativa verificada sin perdida con drafter DFlash NVFP4 y companion Qwen3-0.6B.
-- Ejecucion nativa en Tensor Cores FP4 sobre GPUs Blackwell (sm_120a/121a) y puente NVFP4 a FP8 (QMMA) en Ada Lovelace (sm_89).
-- Idiomas: el autor cita generacion coherente en ingles y coreano; el conjunto completo de idiomas de Qwen3-32B no se detalla en el repositorio.
-- Compatibilidad con endpoints (tag `endpoints_compatible` en el repositorio).
-- No se documentan tool calling, function calling, uso de agentes ni modo thinking en esta ficha de cuantizacion; dependerian del modelo base y del motor de inferencia.
+- Generación de texto y razonamiento heredados del modelo base Qwen3-32B.
+- Generación de código y matemáticas según las capacidades de Qwen3-32B (no detalladas en la model card).
+- Decodificación especulativa sin pérdida con drafter DFlash y Qwen3-0.6B incluidos.
+- Compatibilidad nativa con motores CUDAXceed, BlackwellXceed-Dense y sus forks para Ada y Hopper.
+- Ejecución en GPUs de consumo Blackwell (RTX 50, RTX PRO 6000, DGX Spark).
+- Multilingüe: se verifican generaciones en inglés y coreano; no se documenta la lista completa de idiomas.
+- Etiquetas think: no se menciona su soporte en la model card.
 
 ## Casos de uso
 
-- Despliegue local en workstation Blackwell con 16 GB o 32 GB de VRAM: la variante Win16G (13,14 GiB) permite cargar el modelo completo en una RTX 5070 Ti o RTX 5080 con el drafter DFlash, sin offload a CPU. Es el escenario principal para el que fue empaquetado.
-- Asistencia de codigo de baja latencia en desarrollo local: el autor reporta E[tau] de 7,08 en pruebas orientadas a codigo, lo que se traduce en varias tokens aceptadas por paso de verifica­cion y reduce la latencia percibida frente a decodificacion autorregresiva estandar.
-- Generacion estructurada (JSON, plantillas, salidas tabulares): el autor reporta E[tau] de 11,59 en pruebas de estructura, el mejor valor de sus mediciones; util para pipelines que emiten salida formateada repetitiva donde el drafter acepta muchos tokens.
-- Inferencia en servidor de desarrollo con API HTTP: el comando `bxd serve --ctx 32768 --port 8080` expone el modelo como servidor con 32.768 tokens de contexto, adecuado para prototipos internos y pruebas de integracion.
-- Evaluacion de cuantizacion NVFP4 en investigacion: el repositorio incluye dos variantes del mismo modelo base (NVFP4 nativa y hibrida Win16G) que permiten comparar perdida de calidad frente a ahorro de VRAM en el mismo entorno.
-- Validacion de pipelines de decodificacion especulativa: al incluir drafter DFlash y companion 0.6B con checksums, sirve como caso de prueba reproducible para medir tasas de aceptacion en Blackwell.
-- Escenarios multilingues limitados a ingles/coreano: el autor declara verificacion E2E en ambos idiomas con vocabulario de prueba propio (`sparkDash` EN y `sparkDash-KO`).
+- Asistente conversacional de contexto largo: con 32 768 tokens de ventana, el modelo puede gestionar hilos multi-turno con documentos adjuntos en GPUs de 16 GB si se usa la variante Win16G.
+- Generación de código en local: Qwen3-32B conserva su capacidad de síntesis de código al cuantizarse a FP4, lo que permite llevarlo a un portátil con RTX 5080 o a un nodo con RTX 5090.
+- Prototipado de pipelines de decodificación especulativa: al incluir drafter DFlash y Qwen3-0.6B, el repositorio permite medir tasas de aceptación (E[τ] de 7,08 en código y 11,59 en estructurados según la model card) sin entrenar drafter propios.
+- Evaluación de cuantización NVFP4 en producción: útil para comparar la calidad de salida en FP4 frente a FP8 o BF16 antes de decidir un despliegue a gran escala.
+- Servicio de inferencia con `bxd serve`: la model card documenta un arranque con contexto de 32 768 tokens y puerto 8080, apto para levantar una API OpenAI-compatible en un solo nodo.
+- Investigación en cuantización vectorial: el esquema VTQ 1.0 permite replicar la conversión desde Qwen/Qwen3-32B sin calibrar.
+- Aplicaciones donde la privacidad exige inferencia local: al ejecutarse en GPUs de consumo sin servicios externos, encaja en entornos con datos sensibles.
 
 ## Benchmarks y rendimiento
 
-| Configuracion | Suite | Temp | Throughput | Notas |
-|---|---|---|---|---|
-| Blackwell sm_120a (NVFP4 + Win16G NVFP4-VTQ + DFlash) | `sparkDash` EN + `sparkDash-KO`, best-of-3 | 0,0 / 0,7 | no cuantificado en tok/s en la ficha | E[tau] = 7,08 (codigo) / 11,59 (estructura), verificado en V100 |
+La model card no publica tablas de benchmarks académicos (MMLU, HumanEval, GSM8K). Los únicos datos cuantitativos son métricas del motor de decodificación especulativa:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El throughput en tok/s figura en la model card como columna pero sin cifra numerica en el texto extractado; solo se aportan valores de E[tau] de aceptacion del drafter. Cualquier comparacion numerica con otros modelos cuantizados no esta respaldada por datos del repositorio.
+| Configuración | Suite | Temp | Rendimiento |
+|---|---|---|---|
+| Blackwell sm_120a (NVFP4 + Win16G NVFP4-VTQ + DFlash) | sparkDash EN + sparkDash-KO | 0,0 / 0,7 | Full-VRAM nativo FP4 + VTQ; E[τ] objetivo de 7,08 (código) y 11,59 (estructurado) verificado en V100 |
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para modelo principal: 17,17 GiB (NVFP4 nativa) o 13,14 GiB (hibrida Win16G NVFP4-VTQ).
-- Drafter DFlash NVFP4: 1,35 GiB adicionales. Companion Qwen3-0.6B NVFP4: 326 MiB.
-- Total con DFlash: aproximadamente 14,5 GiB (variante Win16G) o 18,5 GiB (variante NVFP4 nativa), sin contar margen para KV cache a 32.768 tokens.
-- GPUs objetivo Blackwell: RTX 5090 32 GB (recomendada por el autor para NVFP4 nativa), RTX 5070 Ti 16 GB y RTX 5080 16 GB (recomendadas para la variante Win16G), RTX PRO 6000, DGX Spark.
-- GPUs Ada compatibles via puente NVFP4 a FP8: RTX 40, L40S, RTX 6000 Ada (sm_89), segun los forks AdaXceed-Dense y AdaXceed.
-- Funcionamiento en consumer GPU: si, en RTX 50 con 16 GB o 32 GB; en Ada con la ruta de conversion a FP8.
-- Motores de despliegue: `bxd` (BlackwellXceed-Dense), CUDAXceed como hub unificado, forks AdaXceed-Dense y BlackwellXceed. No hay soporte declarado para llama.cpp, vLLM, TGI ni Ollama: el formato GGUF aqui es v3 con cuantizacion vectorial VTQ especifica de la herramienta del autor.
-- Latencia y throughput: no disponibles en tok/s; solo se publica E[tau] del drafter (7,08 en codigo, 11,59 en estructura).
+- VRAM estimada: 17,17 GiB para el fichero `qwen3_32b_nvfp4.gguf` y 13,14 GiB para `qwen3_32b_win16g_nvfp4_vtq.gguf`, más 1,35 GiB del drafter DFlash y 326 MiB del companion.
+- GPUs equivalentes mencionadas en la model card: RTX 5090 32 GB (variante NVFP4 completa), RTX 5070 Ti 16 GB y RTX 5080 16 GB (variante Win16G), B200, B300 Ultra, RTX PRO 6000 y DGX Spark.
+- Compatibilidad con Ada Lovelace (RTX 40, L40S, RTX 6000 Ada) y Hopper (H100, H200, GH200) usando los forks AdaXceed y HopperXceed (con puente NVFP4 → FP8 QMMA para Ada).
+- Despliegue: motor propio `bxd` (comando `bxd serve`), ecosistema CUDAXceed; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles como cifras en tok/s; solo se documentan los valores E[τ] citados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BX-Qwen3-32B-NVFP4-VTQ | 32X | 32.768 | NVFP4 nativa y hibrida VTQ_T3 en GGUF | Apache 2.0 | Requiere motores CUDAXceed/BlackwellXceed; incluye drafter |
-| Qwen/Qwen3-32B (original) | 32X | no disponible en esta ficha | BF16 safetensors | Apache 2.0 | Referencia sin cuantizar; necesita ~64 GB en BF16 |
-| Cuantizaciones GGUF genericas de Qwen3-32B (Q4_K_M, Q5_K_M) | 32X | depende del runtime | GGUF estandar | Apache 2.0 | Compatibles con llama.cpp/Ollama; no usan NVFP4 ni decodificacion especulativa NVFP4 |
-| AICP-Labs/qwen3-32b-dflash-en-zh | no disponible | no disponible | Drafter especulativo | no disponible | Solo drafter; se incluye aquí empaquetado en NVFP4 |
+| BX-Qwen3-32B-NVFP4-VTQ (este) | 32 000 M | 32 768 | E[τ] 7,08 / 11,59 (speculative) | Apache 2.0 | Hugging Face, ecosistema CUDAXceed |
+| Qwen/Qwen3-32B original | 32 000 M | No disponible en la ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face oficial |
+| AICP-Labs/qwen3-32b-dflash-en-zh | No disponible | No disponible | Usado aquí como drafter de 5 capas | No disponible | Hugging Face |
 
-No se dispone de datos numericos de rendimiento en esta ficha para comparar throughput ni calidad frente a cuantizaciones GGUF convencionales del mismo modelo base. Los datos de Qwen3-32B original se limitan a la referencia de parametros y licencia.
+Dado que Qwen3-32B es la referencia directa, cualquier comparación con otros modelos de 30-32B (Llama 3.3 70B, Gemma 2 27B, DeepSeek-R1-Distill-Qwen-32B) requeriría datos de benchmarks que no aparecen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de toolchain propietario del autor: el GGUF v3 con VTQ y NVFP4 nativa no es compatible con llama.cpp, Ollama, vLLM ni TGI segun la informacion disponible; la ejecucion requiere bxd, CUDAXceed o los forks AdaXceed/BlackwellXceed.
-- Relevancia acotada al hardware: las cifras de rendimiento estan verificadas en GPUs Blackwell; en otras arquitecturas se aplican rutas de compatibilidad (puente NVFP4->FP8 en Ada) sin datos de rendimiento publicados.
-- Documentacion escasa: no se especifican tasas de perdida de calidad tras cuantizacion FP4 ni comparacion numerica con el modelo base en BF16.
-- Idiomas declarados limitados a pruebas en ingles y coreano; el resto del soporte multilingue de Qwen3-32B no esta verificado en este checkpoint.
-- No se aportan datos de sesgos, tasas de alucinacion, benchmarks de seguridad ni evaluaciones de robustez.
-- Repositorio de autor individual con 0 likes y 1915 descargas; sin proceso de revision independiente documentado. Los checksums SHA256SUMS.txt son el unico control de integridad aportado.
-- Licencia Apache 2.0 heredada del modelo base; conviene verificar tambien las condiciones del drafter AICP-Labs, cuya licencia no figura en la informacion disponible.
-- La ficha no confirma soporte de tool calling, agentes ni modo thinking; cualquier uso en produccion con esas capacidades debe validarse contra el motor de inferencia y el modelo base.
+- El modelo requiere el motor `bxd` o sus forks (CUDAXceed, BlackwellXceed-Dense, AdaXceed, HopperXceed); no se garantiza funcionamiento con llama.cpp, Ollama o vLLM estándar.
+- La cuantización NVFP4 puede introducir pérdida de precisión en tareas sensibles (razonamiento largo, matemáticas de varias etapas) frente a BF16.
+- En GPUs Ada (RTX 40) la ejecución NVFP4 se hace mediante puente a FP8 QMMA, con un posible impacto adicional en latencia.
+- El autor indica que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos o VRAM a partir de él.
+- Licencia Apache 2.0 del modelo base, pero las herramientas y motores dependen de los términos de los repositorios externos referenciados en la model card.
+- Riesgo de alucinación habitual en modelos generativos de 32 000 millones de parámetros, no evaluado en la ficha.
+- No se documentan sesgos conocidos ni la lista completa de idiomas soportados por el modelo cuantizado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/BX-Qwen3-32B-NVFP4-VTQ
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/BX-Qwen3-32B-NVFP4-VTQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
 - Drafter DFlash: https://huggingface.co/AICP-Labs/qwen3-32b-dflash-en-zh
 - Companion Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Fork BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Motor unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Motor BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
 - Fork AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- Fork HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
 - Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
 - Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- Herramienta de cuantizacion VTQ: https://github.com/wjsghk7664/VTQ
-- Simulador de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (Twitter): https://x.com/CudaXceed
+- Fork HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Cuantizador VTQ: https://github.com/wjsghk7664/VTQ
+- Foro de discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Simulador interactivo: https://wjsghk7664.github.io/CUDAXceed/
+- Cuenta de X: https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664

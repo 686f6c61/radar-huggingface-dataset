@@ -2,111 +2,111 @@
 
 ## Resumen
 
-kanana-2-o-1.3b-NVFP4 es una cuantizacion a 4 bits con el formato NVFP4 (mediante la libreria compressed-tensors) del modelo omnimodal kanana-2-o-1.3b de Kakao. El modelo original comprende texto, imagen y audio y responde siempre en texto, con soporte para coreano e ingles. Esta version, publicada por Xylolabs, ocupa 1.44 GB en un unico shard, frente a los 1.53B parametros del modelo en BF16.
+Kanana-2-o-1.3b-NVFP4 es una cuantización en NVFP4 (4 bits de peso, activaciones en 16 bits, W4A16) del modelo omnimodal kanana-2-o-1.3b de Kakao, publicada por Xylolabs sobre el checkpoint base `kakaocorp/kanana-2-o-1.3b` (commit `5112669c1f03`). El modelo original es un sistema *any-to-any* de unos 1,53B parámetros totales que entiende texto, imagen y audio y responde en texto, construido sobre el LLM kanana-2-1.3b-instruct (1,29B) más encoders "tiny" de visión (98,7M) y audio.
 
-La relevancia de esta cuantizacion radica en que mantiene las 224 proyecciones del decodificador de texto en FP4 con grupo de 16, mientras que los embeddings, el codificador de vision, el codificador de audio y las normalizaciones permanecen en BF16. Segun la model card, la divergencia KL media frente a BF16 es de 0.04998 y la coincidencia top-1 del 88.91% sobre ventanas de 512 tokens, lo que permite desplegar un modelo multimodal completo en hardware de gama media o entornos con VRAM limitada.
+La relevancia de esta versión concreta está en el empaquetado: reduce los pesos a 1,44 GB en un único `model.safetensors` compatible con `compressed-tensors`, vLLM 0.34.0 y SGLang, manteniendo los encoders de visión y audio en BF16. Según la model card, con decodificación en vLLM sobre una NVIDIA DGX Spark y cuantizando solo pesos, la perplejidad en WikiText-2 pasa de 36,7 (BF16) a 38,6, con una divergencia KL media de 0,04998 y un 88,91% de acuerdo top-1 frente a BF16 sobre 154 ventanas de 512 tokens (80 de WikiText-2, 35 de chat y 39 held-out).
 
-El modelo esta pensado para aplicaciones de reconocimiento de voz, traduccion en streaming, comprension de documentos e imagenes y tool calling desde peticiones tanto escritas como habladas. Requiere el plugin de vLLM de Kakao incluido en el propio repositorio.
+El interés práctico es disponer de un modelo omnimodal (STT con diarización, comprensión de imagen y documento, tool calling por voz) en un espacio de memoria que cabe en GPUs de 8 GB, algo poco habitual en la categoría de modelos que combinan audio, visión y lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Omnimodal: LLM decoder-only (kanana-2-1.3b-instruct) + vision encoder tiny + audio encoder tiny |
-| Parametros totales | 1.53B (LLM 1.29B, vision encoder 98.7M, audio encoder 122M, proyectores 17.8M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32768 tokens (configurado en el ejemplo de vLLM de la model card) |
-| Tipos de cuantizacion | NVFP4 (W4A16, group-16 FP4 en 224 proyecciones del decodificador de texto; embeddings, encoders y normas en BF16) |
-| Idiomas soportados | Coreano (ko), ingles (en) |
-| Licencia | kanana-open-license (license: other) |
-| Formato de pesos | safetensors (compressed-tensors), un unico shard de 1.44 GB |
+| Arquitectura | LLM kanana-2-1.3b-instruct con encoder de visión tiny y encoder de audio tiny (modelo omnimodal texto/imagen/audio → texto); arquitectura interna del transformer no detallada en la información disponible |
+| Parametros totales | ~1,53B en el modelo base (LLM 1,29B + visión 98,7M + audio; el resto del desglose no está disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (ejemplo de servicio con `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 W4A16 (pesos de 4 bits, activaciones de 16 bits) con `compressed-tensors`; encoders de visión y audio en BF16 |
+| Idiomas soportados | Coreano (ko) y inglés (en) |
+| Licencia | kanana-open-license (Kanana Open License Agreement, etiquetada como `other`) |
+| Formato de pesos | safetensors (repo de 1,4 GB; archivo `model.safetensors` de 1,44 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base kanana-2-o-1.3b combina un LLM tipo transformer decoder-only (kanana-2-1.3b-instruct, 1.29B parametros) con dos codificadores ligeros: un vision encoder tiny de 98.7M parametros acoplado mediante un proyector MLP de patch merger 2x2 (6.8M) y un audio encoder tiny de 122M parametros con proyector 1-D C-Abstractor (11M). El resultado es un modelo any-to-any que acepta texto, imagen y audio de forma conjunta y produce respuestas en texto.
+El modelo es una cuantización, no un entrenamiento nuevo: Xylolabs parte del checkpoint `kakaocorp/kanana-2-o-1.3b` y aplica cuantización NVFP4 a los pesos del LLM, dejando los encoders de visión (`kanana-2-vision-encoder-tiny`, 98,7M) y audio (`kanana-2-audio-encoder-tiny`) en BF16. El pipeline declarado es `any-to-any`, con salida únicamente en texto. La arquitectura interna del backbone (tipo de atención, normalización, etc.) no se detalla en la información disponible.
 
-Esta version concreta es una cuantizacion posterior al entrenamiento realizada por Xylolabs. Todas las proyecciones del decodificador de texto (224) se cuantizan a FP4 con grupo de 16, mientras que los modulos de entrada multimodal y las normas se mantienen en BF16. Los pesos se han redondeado unicamente a nivel de pesos (sin escalas de activacion), y las capas que vLLM fusiona comparten una unica escala. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
+Sobre el proceso de cuantización, la card reporta métricas de fidelidad frente a BF16 usando las escalas de peso que aplica vLLM: KL media de 0,04998, acuerdo top-1 del 88,91%, y perplejidades de 38,6 (WikiText-2) y 43,5 (held-out) frente a 36,7 y 41,8 en BF16. Se advierte explícitamente de que esas cifras corresponden a cuantizar solo pesos; con activaciones también en 4 bits la perplejidad sube a 49,9 y 51,4. No se proporcionan datos sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en coreano e ingles.
-- Comprension de imagen y documentos (vision encoder tiny).
-- Reconocimiento automatico del habla (ASR), incluyendo transcripcion multi-hablante de hasta 7 hablantes y hasta 20 minutos con etiquetas de hablante y marcas de tiempo.
-- Traduccion y transcripcion en streaming entre coreano e ingles, emitiendo texto en bloques cortos para subtitulos o interpretacion en vivo.
-- Respuesta a preguntas habladas (spoken QA) y comprension conjunta de audio, imagen y texto en una misma peticion.
-- Tool calling (function calling) tanto desde peticiones escritas como habladas, mediante la interfaz estandar `tools` de OpenAI.
-- Razonamiento multi-paso para agentes, segun la model card y los tags (`omnimodal`, `any-to-any`).
+- Comprensión omnimodal: texto, imagen y audio en una misma petición, con respuesta en texto (por ejemplo, una pregunta hablada sobre una foto o un documento).
+- Comprensión de documentos e imágenes mediante el encoder de visión tiny.
+- Reconocimiento de voz (ASR/STT) en coreano e inglés.
+- ASR multispeaker: transcripción de conversaciones de hasta 7 hablantes y hasta 20 minutos, con etiquetas de hablante y marcas de tiempo.
+- STT y traducción en streaming: emite texto en bloques cortos mientras llega el audio, para subtítulos de baja latencia e interpretación simultánea entre coreano e inglés.
+- Respuesta a preguntas habladas (spoken question answering).
+- Tool calling / function calling desde peticiones escritas o habladas, mediante la interfaz estándar `tools` de OpenAI.
+- Conversación general multi-turno en coreano e inglés.
 
 ## Casos de uso
 
-- Atencion al cliente por voz: el modelo transcribe y responde a peticiones habladas en coreano o ingles, con tool calling para acciones como consultar pedidos o modificar reservas; su contexto de 32768 tokens permite mantener conversaciones multi-turno con historial largo.
-- Subtitulacion y traduccion en directo: la transcripcion y traduccion en streaming emite texto en bloques cortos mientras llega el audio, adecuado para subtitulos de baja latencia o interpretacion simultanea coreano-ingles.
-- Transcripcion de reuniones multi-hablante: el ASR con etiquetas de hablante y marcas de tiempo procesa conversaciones de hasta 7 hablantes y 20 minutos, util para actas y analisis de reuniones.
-- Comprension de documentos e imagenes: el vision encoder integrado permite extraer informacion de capturas, facturas o imagenes combinadas con preguntas en texto, por ejemplo en flujos de clasificacion documental.
-- Asistentes de accesibilidad: un usuario puede hacer una pregunta hablada sobre una foto o un documento y recibir una respuesta textual.
-- Automatizacion con agentes y herramientas: la interfaz `tools` de OpenAI permite integrar el modelo en un orquestador de agentes que invoque APIs desde instrucciones escritas o dictadas por voz.
-- Despliegue en entornos con VRAM limitada: al ocupar 1.44 GB en FP4, puede ejecutarse en GPUs de consumo o en nodos tipo DGX Spark, habilitando pruebas locales de un modelo multimodal completo.
+- Subtitulado en directo: usar el modo de streaming STT para emitir bloques de texto mientras llega el audio en una retransmisión o reunión, con latencia baja gracias a la emisión incremental.
+- Interpretación simultánea coreano-inglés: traducción en streaming sobre la misma señal de audio, adecuada para videollamadas o eventos binacionales.
+- Actas de reuniones: transcripción multispeaker de hasta 7 participantes y 20 minutos con etiquetas y timestamps, suficiente para generar resúmenes con hablante asignado.
+- Asistentes de voz con acciones: tool calling desde voz permite que un asistente telefónico invoque funciones (consultar pedidos, reservar) usando la interfaz `tools` de OpenAI.
+- Comprensión de documentos escaneados o fotografiados: preguntas sobre facturas, recibos o capturas en coreano o inglés usando el encoder de visión y el contexto de 32K para documentos largos.
+- Atención al cliente en dispositivo: con pesos de 1,4 GB y un plan de GPU de 8 GB, se puede desplegar en un nodo local o edge para soporte en coreano e inglés sin depender de la nube.
+- Accesibilidad: describir imágenes o leer documentos en voz alta e interactuar por voz, combinando visión y audio en una sola petición.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, medidos en vLLM sobre NVIDIA DGX Spark y comparados con el modelo en BF16:
+Métricas de fidelidad de la cuantización frente a BF16 (154 ventanas de 512 tokens: 80 de WikiText-2, 35 de chat, 39 held-out), con las escalas que aplica vLLM:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Tamano del fichero | 1.44 GB |
-| KL WikiText-2 | 0.03920 |
-| KL Chat | 0.06786 |
-| KL Held-out | 0.04288 |
-| KL media | 0.04998 |
-| Coincidencia top-1 | 88.91% |
-| Respuestas correctas | 6/7 (BF16: 6/7) |
+| Tamaño del archivo | 1,44 GB |
+| WikiText-2 KL | 0,03920 |
+| Chat KL | 0,06786 |
+| Held-out KL | 0,04288 |
+| Mean KL | 0,04998 |
+| Acuerdo top-1 | 88,91% |
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad Held-out |
+| Servido en vLLM (NVIDIA DGX Spark) | Redondeo | WikiText-2 perplejidad | Held-out perplejidad |
 |---|---|---:|---:|
-| Xylolabs NVFP4, DGX Spark | solo pesos | 38.6 | 43.5 |
-| BF16, DGX Spark | - | 36.7 | 41.8 |
+| Xylolabs NVFP4 | solo pesos | 38,6 | 43,5 |
+| BF16 | - | 36,7 | 41,8 |
 
-La model card indica ademas que, si se cuantizan tambien las activaciones a 4 bits, la perplejidad en DGX Spark sube a 49.9 y 51.4 en lugar de 38.6 y 43.5. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota de la card: con activaciones también en 4 bits, la perplejidad en DGX Spark fue 49,9 y 51,4. No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (inferencia): el fichero de pesos ocupa 1.44 GB; con cache KV y overhead de ejecucion, se estima holgadamente por debajo de 4 GB en configuraciones tipicas.
-- GPU recomendadas: NVIDIA DGX Spark (entorno de referencia de la model card); al soportar NVFP4, se beneficia de GPUs NVIDIA con soporte nativo de FP4 (familia Blackwell y posteriores).
-- GPU de consumo: el tamano de 1.44 GB permite teoricamente ejecutarlo en GPUs consumer con VRAM suficiente, pero el formato NVFP4 puede requerir hardware o kernel con soporte especifico; no confirmado en la informacion disponible.
-- Despliegue: vLLM 0.34.0 con el plugin de Kakao incluido en la carpeta `vllm/` del repositorio; tambien etiquetado para SGLang. No se menciona soporte de llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles; la model card menciona emision en bloques cortos para streaming de baja latencia, sin cifras concretas.
+- Pesos en disco/RAM: 1,4 GB (archivo `model.safetensors` de 1,44 GB).
+- Caché KV para un contexto de 32K: 1,5 GB.
+- VRAM recomendada: 8 GB aproximadamente, sumando pesos, caché KV y los buffers de vLLM.
+- Cabe en GPUs de consumo con 8 GB o más (la card no enumera modelos concretos); el ejemplo oficial usa una NVIDIA DGX Spark.
+- Despliegue: vLLM 0.34.0 con el plugin de Kakao incluido en `requirements.txt` (`vllm serve . --served-model-name kanana-o --trust-remote-code --max-model-len 32768`); SGLang aparece en los tags como soportado. No se mencionan llama.cpp ni GGUF en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| kanana-2-o-1.3b-NVFP4 (este) | 1.53B | 32768 | kanana-open-license | NVFP4 compressed-tensors | Multimodal texto/imagen/audio, ko/en |
-| kakaocorp/kanana-2-o-1.3b (BF16) | 1.53B | 32768 (configurado) | kanana-open-license | safetensors BF16 | Modelo base sin cuantizar, mayor precision y mayor tamano |
-| kakaocorp/kanana-2-1.3b-instruct | 1.29B | no disponible | no disponible | safetensors | Solo LLM de texto, sin encoders de vision ni audio |
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Xylolabs/kanana-2-o-1.3b-NVFP4 | ~1,53B (cuantizado a 1,44 GB) | 32K | texto, imagen, audio → texto | kanana-open-license | Hugging Face, vLLM, SGLang |
+| kakaocorp/kanana-2-o-1.3b (BF16) | ~1,53B | 32K (según la card de la variante) | texto, imagen, audio → texto | kanana-open-license | Hugging Face |
+| kakaocorp/kanana-2-1.3b-instruct | 1,29B | no disponible | solo texto | kanana-open-license | Hugging Face |
 
-No se dispone de datos de otros modelos multimodales comparables en la informacion proporcionada.
+No hay en la información disponible comparativas de rendimiento con modelos de terceros de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo admite coreano e ingles; no se garantiza rendimiento en otros idiomas.
-- La cuantizacion introduce degradacion medible: KL media de 0.04998, top-1 del 88.91% y perplejidad de 38.6 frente a 36.7 en BF16; en aplicaciones sensibles a la precision conviene validar frente al modelo BF16.
-- Si se cuantizan tambien las activaciones a 4 bits, la perplejidad empeora significativamente (49.9 y 51.4).
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones especificas de fidelidad en la informacion disponible.
-- La licencia kanana-open-license es una licencia "other" con condiciones propias; es necesario revisar LICENSE y NOTICE antes de cualquier uso comercial.
-- Requiere codigo personalizado (`trust-remote-code`) y el plugin de vLLM de Kakao; el despliegue con otras herramientas (llama.cpp, Ollama, TGI) no esta documentado.
-- El soporte de NVFP4 depende del hardware y del stack de vLLM indicado (vLLM 0.34.0); en GPUs sin soporte de FP4 podria no ejecutarse o hacerlo con menor eficiencia.
-- El contexto de 32768 tokens se indica como configuracion del ejemplo de vLLM; no se especifica la longitud de contexto nativa del modelo base.
+- Licencia Kanana Open License Agreement (`other`), no una licencia estándar permisiva: el uso debe cumplir las leyes aplicables y las Guidelines for Responsible AI de Kakao, y esa obligación se traslada a cualquiera a quien se pasen los archivos. Revisar `LICENSE` y `NOTICE` antes de uso comercial.
+- Idiomas limitados a coreano e inglés; el rendimiento en castellano no está documentado y es probable que sea deficiente.
+- La cuantización introduce pérdida: 88,91% de acuerdo top-1 y un incremento de perplejidad de 36,7 a 38,6 en WikiText-2. Con activaciones en 4 bits la degradación es notable (perplejidad 49,9/51,4), por lo que esta version debe usarse como W4A16.
+- Al ser un modelo de 1,3B, el riesgo de alucinación en razonamiento complejo, matemáticas o generación de código no está acotado por benchmarks publicados; no se han publicado resultados de MMLU, HumanEval o GSM8K.
+- Longitud maxima de transcripción: 20 minutos y 7 hablantes según la card; fuera de ese rango no hay garantía.
+- Requiere `--trust-remote-code` y código personalizado (`custom_code` en los tags), lo que implica revisar el código antes de ejecutarlo en producción.
+- El archivo `model.safetensors` se reemplazó el 2026-12-23 (capas que vLLM fusiona comparten una escala); las descargas anteriores deben repetirse.
+- No se detallan sesgos conocidos en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-NVFP4
+- Hugging Face del modelo: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-NVFP4
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
+- Commit del modelo base usado: https://huggingface.co/kakaocorp/kanana-2-o-1.3b/tree/5112669c1f031c13c2e648c23fdaaa6e33ad88e3
 - LLM base: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct
-- Vision encoder: https://huggingface.co/kakaocorp/kanana-2-vision-encoder-tiny
-- Audio encoder: https://huggingface.co/kakaocorp/kanana-2-audio-encoder-tiny
-- Blog de Kakao: https://tech.kakao.com/posts/853
-- Repositorio del metodo de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-NVFP4/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-NVFP4/blob/main/accuracy-by-size.csv
-- Paper 1 (arXiv:2605.27984): https://arxiv.org/abs/2605.27984
-- Paper 2 (arXiv:2604.19782): https://arxiv.org/abs/2604.19782
+- Encoder de visión: https://huggingface.co/kakaocorp/kanana-2-vision-encoder-tiny
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/kanana-2-o-1.3b-nvfp4/
+- vLLM: https://github.com/vllm-project/vllm
+- Blog técnico de Kakao: https://tech.kakao.com/posts/853
+- Guía de IA responsable de Kakao: https://www.kakaocorp.com/page/responsible/detail/guidelinesForResponsibleAI
+- Repositorio de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

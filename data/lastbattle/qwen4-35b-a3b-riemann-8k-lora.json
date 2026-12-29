@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "id": "lastbattle/Qwen4-35B-A3B-Riemann-8K-LoRA",
+  "slug": "lastbattle-qwen4-35b-a3b-riemann-8k-lora",
+  "author": "lastbattle",
+  "url": "https://huggingface.co/lastbattle/Qwen4-35B-A3B-Riemann-8K-LoRA",
+  "created_at": "2026-12-29T12:06:31.000Z",
+  "updated_at": "2026-12-29T12:07:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "lean4",
+    "theorem-proving",
+    "formal-mathematics",
+    "math",
+    "reasoning",
+    "lora",
+    "llama-cpp",
+    "unsloth",
+    "qwen4",
+    "moe",
+    "riemann-8k",
+    "minif2f",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:WaltonFuture/Riemann-8K-SFT",
+    "arxiv:2612.32252",
+    "arxiv:2109.00110",
+    "arxiv:2106.09685",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 50135040,
+  "parameters_human": "50.1M",
+  "storage_bytes": 273725525,
+  "storage_human": "274 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen4-35B-A3B-GGUF, Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Lean 4 Formal Theorem Proving",
+      "dataset": "miniF2F-test (40-problem stratified subset, Lean v4.24.0)",
+      "metric": "Pass@1 (Lean 4 Verified)",
+      "value": 47.5
+    },
+    {
+      "task": "Lean 4 Formal Theorem Proving",
+      "dataset": "miniF2F-test (40-problem stratified subset, Lean v4.24.0)",
+      "metric": "Pass@1 Delta vs. Base Qwen4-35B-A3B",
+      "value": 15
+    },
+    {
+      "task": "Lean 4 Formal Theorem Proving",
+      "dataset": "miniF2F-test (40-problem stratified subset, Lean v4.24.0)",
+      "metric": "Base Retention Rate",
+      "value": 100
+    },
+    {
+      "task": "Held-out Theorem-Disjoint Riemann-8K Validation (75 proofs)",
+      "dataset": "Riemann-8K-SFT (<=14K theorem-disjoint val)",
+      "metric": "Cross-Entropy Loss",
+      "value": 0.84855
+    },
+    {
+      "task": "Held-out Theorem-Disjoint Riemann-8K Validation (75 proofs)",
+      "dataset": "Riemann-8K-SFT (<=14K theorem-disjoint val)",
+      "metric": "Perplexity",
+      "value": 2.3362
+    },
+    {
+      "task": "Held-out Theorem-Disjoint Riemann-8K Validation (75 proofs)",
+      "dataset": "Riemann-8K-SFT (<=14K theorem-disjoint val)",
+      "metric": "Assistant Token Accuracy",
+      "value": 75.29
+    },
+    {
+      "task": "Held-out Theorem-Disjoint Riemann-8K Validation (75 proofs)",
+      "dataset": "Riemann-8K-SFT (<=14K theorem-disjoint val)",
+      "metric": "Final Lean Proof Token Accuracy",
+      "value": 99.92
+    }
+  ],
+  "sources": []
+}

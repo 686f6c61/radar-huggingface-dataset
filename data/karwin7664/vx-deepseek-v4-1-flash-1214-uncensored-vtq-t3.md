@@ -2,108 +2,103 @@
 
 ## Resumen
 
-La ficha describe el modelo `VX-DeepSeek-V4.1-Flash-1214-Uncensored-VTQ-T3`, una cuantización GGUF v3 del modelo `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored`, que a su vez deriva del `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Publicado por el usuario `karwin7664`, el checkpoint está diseñado específicamente para GPUs Volta (`Tesla V100 sm_70`) y se distribuye con el formato propietario VTQ 1.0 (`VTQ_T3`, 3.125 bpw, tipo GGML 66).
+VX-DeepSeek-V4.1-Flash-1214-Uncensored-VTQ-T3 es una cuantización GGUF v3 en formato propietario VTQ 1.0 (variante `VTQ_T3`, 3,125 bits por peso, tipo GGML 66) del modelo `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored`, a su vez un derivado "uncensored"/"abliterated" de `deepseek-ai/DeepSeek-V4.1-Flash-1214`. La publica el usuario karwin7664 dentro del ecosistema VoltaXceed/CUDAXceed, con el objetivo explícito de permitir inferencia nativa en GPU Volta (Tesla V100, `sm_70`) y en configuraciones híbridas x86_64 AVX2.
 
-El modelo conserva la arquitectura MoE de DeepSeek con 40 capas y 384 expertos enrutados, con 551.880.835.184 parámetros totales según los metadatos del Hub. La cuantización reduce el peso de los expertos enrutados hasta los 3.125 bits por peso usando superbloques E8 trellis de 128 elementos, mientras que las proyecciones densas se mantienen en `Q8_0` y las capas críticas (embeddings, normas, routers, compressors, indexers y mHC) permanecen en BF16/F32 sin pérdida.
+El modelo base es un transformer MoE de 40 capas y 384 expertos enrutados con 551.880.835.184 parámetros totales según los metadatos del Hub (543,58 B en el bloque MoE enrutado, según la model card). La cuantización reduce el repositorio a 228,7 GB, lo que lo hace desplegable en hardware de gama alta pero muy alejado de una GPU de consumo. La model card incluye además un borrador especulativo DSpark de tres capas (5,64 GiB) y depende de sidecars Engram (FP8 sin pérdida, 188,83 GiB) y Vision (BF16, 925,6 MiB) alojados en un repositorio compartido.
 
-La versión incorpora un borrado parcial de restricciones mediante "abliteración" (62 tensores densos FP8 ramp-ablated) y se acompaña de un drafter especulativo DSpark de 3 capas y de sidecars compartidos para Engram y visión. Su relevancia es concreta: permite ejecutar un modelo de más de 500 mil millones de parámetros en hardware Volta con VRAM relativamente limitada gracias a la cuantización agresiva, una combinación poco frecuente en el ecosistema GGUF.
+Su relevancia radica en tres factores: la licencia MIT heredada, la apuesta por hardware Volta descatalogado pero abundante en clústeres, y el uso de cuantización vectorial/lattice sin calibración (VTQ 1.0). No hay información sobre benchmarks, idiomas soportados ni datos de entrenamiento del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas, 384 expertos enrutados, shared experts) |
-| Parametros totales | 551.880.835.184 |
+| Arquitectura | Transformer MoE (40 capas, 384 expertos enrutados), con sidecars Engram y Vision y borrador especulativo DSpark de 3 capas |
+| Parametros totales | 551.880.835.184 (metadatos del Hub); 543,58 B en MoE enrutado segun la model card |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | VTQ_T3 (3.125 bpw) en expertos enrutados; Q8_0 en densas; FP8/BF16/F32 sin pérdida en embeddings/normas/routers/compressors/indexers/mHC |
+| Tipos de cuantizacion | VTQ 1.0 `VTQ_T3` (3,125 bpw, tipo GGML 66) para MoE enrutado; Q8_0 para proyecciones densas (wo_a/b, wq_a/b, wkv, shared experts); BF16/F32 sin perdida para embeddings, normas, routers, compresores, indexadores y mHC; FP8 para sidecar Engram; BF16 para sidecar Vision |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF v3 |
+| Formato de pesos | GGUF v3 (archivo principal + borrador `VX-DeepSeek-V4.1-Flash-1214-DSpark-VTQ-T3.gguf` de 5,64 GiB + sidecars Engram y Vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer con mezcla de expertos: 40 capas y 384 expertos enrutados, con expertos compartidos (`shared_experts`) y proyecciones densas habituales (`wo_a/b`, `wq_a/b`, `wkv`). Según la model card, 62 tensores densos FP8 fueron sometidos a "ramp abliteration" en `layers.0..39.attn.wo_b` y `layers.10..39.ffn.shared_experts.w2`, verificados con SHA-256 frente a los shards del Hub. No hay detalles sobre el corpus de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO.
+El modelo es una mezcla de expertos con 40 capas y 384 expertos enrutados. La cuantización aplica `VTQ_T3` a los pesos MoE con superbloques E8 trellis de 128 elementos, obteniendo 16,17 dB de SQNR respecto a la fuente MXFP4. Las proyecciones densas (`wo_a/b`, `wq_a/b`, `wkv` y expertos compartidos) se mantienen en Q8_0 con 45,01 dB de SQNR medio y 43,96 dB en el peor caso, mientras que embeddings, normas, routers, compresores, indexadores y mHC se conservan en BF16/F32 sin pérdida. El proceso de cuantización VTQ 1.0 es libre de calibración (calibration-free) según el repositorio de la herramienta.
 
-La cuantización VTQ 1.0 es el elemento técnico más diferencial: los expertos enrutados se codifican con `VTQ_T3` (3.125 bpw) usando superbloques E8 trellis de 128 elementos, con un SQNR de 16.17 dB respecto al MXFP4 de origen. Las proyecciones densas usan `Q8_0` (SQNR medio 45.01 dB, mínimo 43.96 dB). Embeddings, normas, routers, compressors, indexers y mHC se mantienen en BF16/F32. El paquete incluye un drafter especulativo DSpark de 3 capas (`VX-DeepSeek-V4.1-Flash-1214-DSpark-VTQ-T3.gguf`, 5.64 GiB, bit-idéntico al upstream) y sidecars compartidos: Engram FP8 (188.83 GiB, capas 1 y 14) y visión BF16 (925.6 MiB).
+El modelo base `OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored` incorpora 62 tensores densos FP8 "ramp-ablated" en `layers.0..39.attn.wo_b` y `layers.10..39.ffn.shared_experts.w2`, verificados mediante SHA-256 frente a los shards LFS de Hugging Face. La model card no proporciona detalles sobre datos de entrenamiento (tokens, composición del dataset, uso de RLHF o DPO), aunque sí menciona un borrador especulativo DSpark de tres capas incluido como archivo separado y conservado bit a bit idéntico al original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `conversational`).
-- Razonamiento y matemáticas (heredado del modelo base DeepSeek-V4.1-Flash, no detallado en la ficha).
-- Generación de código (función estándar en la familia DeepSeek, no detallada).
-- Capacidad multimodal de visión mediante el sidecar BF16 de 925.6 MiB.
-- Mecanismo Engram en capas 1 y 14 (FP8), presumiblemente memoria/recuperación externa.
-- Decodificación especulativa mediante el drafter DSpark de 3 capas.
-- Funcionamiento sin censura parcial (62 tensores abliterados).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Soporte nativo en `CUDAXceed` y sus forks (VoltaXceed, AmpereXceed, AdaXceed, BlackwellXceed, TuringXceed).
+- Generación de texto conversacional (tag `conversational` y `endpoints_compatible` en el Hub).
+- Razonamiento y procesamiento de contexto mediante el bloque MoE del modelo base, sin datos publicados de rendimiento.
+- Soporte multimodal de visión a través del sidecar Vision en BF16 alojado en el repositorio compartido.
+- Memoria auxiliar Engram (FP8 sin pérdida, capas 1 y 14) mediante sidecar de 188,83 GiB.
+- Decodificación especulativa con el borrador DSpark de tres capas.
+- Comportamiento "uncensored" y "abliterated": se eliminan o atenúan los mecanismos de rechazo en los tensores indicados.
+- Compatibilidad con motores de inferencia del ecosistema Xceed: CUDAXceed, VoltaXceed (`sm_70`, objetivo principal), AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed y TuringXceed.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia en GPUs Volta (Tesla V100 de 16/32 GiB): el modelo está específicamente optimizado para `sm_70`, y la cuantización VTQ-T3 reduce el peso a ~3.125 bpw en los expertos permitiendo cargar un modelo de >500B con menos VRAM que el checkpoint FP8 original.
-- Despliegue en clústeres V100 existentes: organizaciones con gran parque de V100 pueden aprovechar el modelo sin migrar a Ampere o Ada, gracias a los forks de CUDAXceed.
-- Investigación sobre cuantización extrema en MoE: la combinación E8 trellis + SQNR documentado permite reproducir y validar metodologías de cuantización a 3 bits por peso.
-- Aplicaciones conversacionales sin filtros editoriales: el proceso de abliteración permite usar el modelo en escenarios donde las restricciones del modelo base son un problema (redacción técnica, análisis de contenidos sensibles, role-play).
-- Generación multimodal con visión: el sidecar BF16 permite procesar imágenes junto al texto, útil en tareas de captioning y descripción de documentos.
-- Aceleración con decodificación especulativa: el drafter DSpark de 3 capas puede integrarse en el pipeline de `VoltaXceed` para mejorar throughput en aplicaciones interactivas.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la degradación introducida por VTQ-T3 frente al checkpoint Uncensored original en FP8.
+- Investigación de alineación y red-teaming: el modelo permite evaluar cómo responde una variante sin censura a instrucciones sensibles, útil para estudios comparativos frente al modelo base original.
+- Inferencia en infraestructura Volta legacy: clústeres con Tesla V100 (`sm_70`) pueden ejecutar el modelo mediante VoltaXceed sin necesidad de recompilar para Ampere o superiores.
+- Despliegue en entornos con AVX2: la model card indica soporte para inferencia híbrida x86_64 AVX2, útil en servidores sin GPU de última generación.
+- Generación de texto conversacional en inglés o idiomas del modelo base: el tag `conversational` y `endpoints_compatible` permiten exponerlo como API compatible con endpoints estándar a través de `vx serve`.
+- Experimentación con decodificación especulativa: el borrador DSpark incluido permite medir la ganancia de throughput frente a inferencia sin drafter, con un coste de disco de 5,64 GiB adicionales.
+- Proyectos de investigación multimodal con presupuesto de VRAM alto: el sidecar Vision en BF16 permite análisis de imágenes siempre que se disponga de al menos 189 GiB en disco para los sidecars Engram y Vision.
+- Evaluación de cuantizaciones lattice/vectoriales: sirve como caso de estudio de VTQ 1.0 con métricas SQNR publicadas (16,17 dB en MoE, 45,01 dB en proyecciones densas).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos cuantitativos publicados son las métricas de fidelidad de la cuantización:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Metrica | Valor | Fuente |
-|---|---|---|
-| SQNR VTQ_T3 vs MXFP4 (expertos enrutados) | 16.17 dB | model card |
-| SQNR Q8_0 medio (proyecciones densas) | 45.01 dB | model card |
-| SQNR Q8_0 mínimo (proyecciones densas) | 43.96 dB | model card |
-| Fidelidad DSpark drafter | 100% bit-idéntico | model card |
-| Fidelidad sidecars Engram/Vision | 100% SHA-256 idéntico | model card |
+La model card únicamente reporta métricas de fidelidad de la cuantización: 16,17 dB SQNR para el bloque MoE enrutado frente a la fuente MXFP4, y 45,01 dB de media / 43,96 dB en el peor caso para las proyecciones densas Q8_0. No hay datos de MMLU, HumanEval, GSM8K ni comparativas de calidad frente al modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo principal ocupa 228.7 GB en disco. Con los sidecars (Engram 188.83 GiB + Visión 925.6 MiB) procedentes del repo compartido, el total ronda ~400 GB si se cargan completos. No se indica el layout exacto por GPU ni si Engram puede offloadeares.
-- GPU recomendadas: Tesla V100 (target nativo, `sm_70`). Compatible con A100, RTX 30/40/50, L40S, B200, RTX PRO 6000 y Quadro RTX Turing mediante los forks correspondientes de CUDAXceed.
-- Cabe en consumer GPU: no con el modelo completo; sí en configuraciones multi-GPU o con offloading extremo. No se documenta.
-- Opciones de despliegue: `vx serve` (VoltaXceed) como comando principal de la model card; `CUDAXceed` como hub unificado y forks por arquitectura. No se mencionan vLLM, llama.cpp estándar, Ollama ni TGI: la cuantización VTQ_T3 usa un tipo GGML (`66`) propietario, por lo que solo los motores del ecosistema Xceed lo soportan.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el archivo GGUF principal más el borrador DSpark ocupan aproximadamente 219 GiB, por lo que la inferencia completa necesita al menos esa cantidad más el overhead de KV cache y estados intermedios. Con los sidecars Engram (188,83 GiB) y Vision (925,6 MiB), el espacio total en disco supera los 408 GiB.
+- GPU recomendadas: el objetivo nativo es Tesla V100 (`sm_70`) mediante VoltaXceed. El ecosistema Xceed cubre también A100 (`sm_80`), RTX 30 (`sm_86`), RTX 40 / L40S (`sm_89`), H100 / H200 (`sm_90a`), Blackwell (`sm_100a/103a/120a/121a`) y Turing (`sm_75`).
+- Consumer GPU: 551.880.835.184 parámetros totales en GGUF de 219 GiB no caben en ninguna GPU de consumo (incluidas RTX 4090 con 24 GB). Es necesaria una configuración multi-GPU de nivel empresarial.
+- Opciones de despliegue: `vx serve ./VX-DeepSeek-V4.1-Flash-1214-Uncensored-VTQ-T3 --host 0.0.0.0 --port 8080` mediante VoltaXceed; compatible con otros motores del ecosistema Xceed (CUDAXceed como hub unificado, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed, TuringXceed). No hay evidencia de compatibilidad directa con llama.cpp, vLLM, Ollama o TGI, ya que VTQ 1.0 es un formato propietario.
+- Latencia y throughput estimados: no disponible en la información proporcionada. El borrador DSpark está pensado para acelerar la decodificación, pero no se publican tasas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Motor |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| VX-DeepSeek-V4.1-Flash-1214-Uncensored-VTQ-T3 | 551.880.835.184 | no disponible | MIT | GGUF v3 (VTQ_T3) | CUDAXceed/VoltaXceed |
-| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (base) | no disponible en la ficha | no disponible | MIT (según la card del derivado) | FP8 | diverso |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (original) | no disponible en la ficha | no disponible | no disponible | no disponible | diverso |
+| VX-DeepSeek-V4.1-Flash-1214-Uncensored-VTQ-T3 | 551,88 B totales (543,58 B en MoE enrutado) | no disponible | MIT | GGUF v3 VTQ 1.0 | Hugging Face, motores Xceed |
+| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (base sin cuantizar) | no disponible | no disponible | MIT (heredada) | safetensors probablemente | Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base original) | no disponible | no disponible | no disponible en la información | no disponible | Hugging Face |
 
-No se dispone de datos suficientes sobre alternativas comparables para incluir métricas de rendimiento ni contexto. La comparativa relevante es entre el checkpoint original (FP8), el checkpoint Uncensored en FP8 y esta cuantización VTQ-T3, que reduce el tamaño a ~3.125 bpw en los expertos pero necesita motores propios.
+No esta disponible la comparacion con otros modelos de la misma categoria (mismo tamaño o misma tarea) porque la informacion proporcionada no incluye datos de contexto, benchmarks ni parametros del modelo original.
 
 ## Limitaciones y advertencias
 
-- La abliteración de 62 tensores FP8 puede introducir degradaciones en capacidades generales o incrementar comportamientos inseguros; no se documentan evaluaciones de seguridad ni de calidad tras el proceso.
-- La cuantización a 3.125 bpw produce un SQNR de 16.17 dB, notablemente inferior al ~45 dB de las capas densas, por lo que la degradación de calidad de los expertos enrutados no puede descartarse sin evaluaciones aguas abajo.
-- No se indica la longitud de contexto real ni los idiomas soportados en la información disponible.
-- El tipo GGML 66 (VTQ_T3) es propietario del ecosistema Xceed: no es compatible con llama.cpp estándar, Ollama, vLLM ni TGI. Esto limita la portabilidad y la integración en pilas convencionales.
-- El repo principal pesa 228.7 GB, y los sidecars compartidos suman ~190 GiB adicionales: el almacenamiento y el ancho de banda de memoria son requisitos reales.
-- La licencia MIT del derivado no garantiza que el modelo base (no documentado en la ficha) cubra los mismos términos; conviene verificar la licencia de `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de uso comercial.
-- La ficha del Hub tiene 0 likes y 502 descargas, sin pipeline declarado: el soporte de la comunidad es bajo y la documentación técnica detallada del upstream no está en esta ficha.
-- El uso de "uncensored" implica responsabilidad del operador en entornos de producción y potenciales problemas con cláusulas de uso aceptable en los servicios de hosting.
+- El modelo es "uncensored" y "abliterated": se han desactivado mecanismos de rechazo en 62 tensores densos FP8, lo que aumenta el riesgo de generar contenido inapropiado, ilegal o inseguro. No debe desplegarse en aplicaciones de cara al público sin filtros y moderación adicionales.
+- La cuantización VTQ_T3 del bloque MoE (3,125 bpw) introduce pérdida de precisión medible (16,17 dB SQNR) frente a la fuente MXFP4; se espera cierta degradación de calidad respecto al modelo sin cuantizar, no medida en benchmarks.
+- El formato VTQ 1.0 es propietario del ecosistema Xceed: no es compatible de forma documentada con llama.cpp, vLLM, TGI ni Ollama, lo que restringe las opciones de producción y crea dependencia de un conjunto de repositorios mantenidos por un único autor.
+- Los sidecars Engram (188,83 GiB) y Vision (925,6 MiB) se alojan en un repositorio separado y deben descargarse o enlazarse explícitamente; sin ellos el modelo queda incompleto.
+- La model card no documenta el dataset de entrenamiento, los idiomas efectivamente soportados ni el riesgo concreto de alucinación del modelo base.
+- La licencia MIT heredada permite uso comercial, pero debe respetarse la licencia original del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, cuya información no está disponible en la documentación consultada.
+- No se publican benchmarks de calidad, por lo que cualquier decisión de producción debería ir precedida de una evaluación propia frente al modelo original sin cuantizar.
+- El modelo ocupa 228,7 GB en disco más los sidecars (más de 408 GB en total), lo que dificulta el almacenamiento y transferencia en entornos cuotificados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/VX-DeepSeek-V4.1-Flash-1214-Uncensored-VTQ-T3
-- Modelo base Uncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
-- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Sidecars compartidos: https://huggingface.co/karwin7664/VX-DeepSeek-V4.1-Flash-1214-Shared
-- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Fork VoltaXceed (target V100): https://github.com/wjsghk7664/VoltaXceed
-- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- Herramienta de cuantización VTQ: https://github.com/wjsghk7664/VTQ
-- Simulador y setup GPU interactivo: https://wjsghk7664.github.io/CUDAXceed/
+- Hugging Face (modelo): https://huggingface.co/karwin7664/VX-DeepSeek-V4.1-Flash-1214-Uncensored-VTQ-T3
+- Repositorio de sidecars compartidos: https://huggingface.co/karwin7664/VX-DeepSeek-V4.1-Flash-1214-Shared
+- Modelo base uncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- CUDAXceed (hub de motores): https://github.com/wjsghk7664/CUDAXceed
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- VTQ (herramienta de cuantización): https://github.com/wjsghk7664/VTQ
+- Configuración interactiva de GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Red social del autor: https://x.com/CudaXceed
+- X (Twitter): https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664

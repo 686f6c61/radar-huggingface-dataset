@@ -2,117 +2,104 @@
 
 ## Resumen
 
-Irodori-TTS-v5-Small-RDNA-HIP es un paquete de pesos y binarios precompilados para el sistema de síntesis de voz Irodori-TTS v5 Small, orientado a la ejecución nativa en GPUs AMD RDNA 3 y RDNA 4 mediante HIP/ROCm y en CPU x86-64 con soporte para AVX512, AVX2 y modo escalar. El modelo base, Aratako/Irodori-TTS-v5-Small, es un sistema text-to-speech en japonés basado en flow matching con un decodificador de códec semántico DACVAE y una variante MeanFlow de 4 pasos. Este repositorio no entrena un modelo nuevo: empaqueta los pesos en formatos binarios propios (`.rird`, `.rdac`, `.ilfm`, `.icpu`) y distribuye ejecutables Windows portables.
+Irodori-TTS-v5-Small-RDNA-HIP es un empaquetado de pesos y binarios derivado de Aratako/Irodori-TTS-v5-Small, un modelo de sintesis de voz (text-to-speech) en japones de la familia Irodori. Este repositorio, publicado por Roland2531, no reentrena el modelo: redistribuye los pesos del modelo base en contenedores binarios propietarios optimizados para ejecutarse con un motor HIP nativo en tarjetas AMD RDNA 4 y RDNA 3 bajo Windows, ademas de una ruta alternativa 100 % CPU con instrucciones AVX-512 y AVX2.
 
-La relevancia de esta ficha está en su enfoque de despliegue: ofrece una ruta completa sin dependencias externas para inferencia TTS en japonés sobre hardware AMD RDNA y sobre CPU pura, con cuantización INT8 opcional del bloque DiT, decodificación de 24 kHz y 48 kHz conmutables por petición y controles de paridad numérica frente a PyTorch FP32. El tamaño del repositorio es de 8,7 GB y la licencia declarada es MIT, aunque el modelo base y los componentes DACVAE proceden de autores distintos y deben verificarse por separado.
+El modelo resuelve la inferencia TTS de alta calidad a 48 kHz en Japonés sobre hardware AMD, un escenario historicamente mal cubierto por las librerias PyTorch/ROCm. El repositorio incluye dos artefactos principales: un motor GPU (`rdna_irodori.exe`, v1.1) con pesos F16/FP32 en formato `.rird` y `.rdac`, y un motor CPU (`irodori_cpu.exe`, v2.3.1) con pesos cuantizados INT8 o BF16 en `.icpu` y `.ilfm`.
+
+Es relevante para desarrolladores que necesiten desplegar TTS en Japonés en equipos con GPU Radeon o en servidores sin GPU, con latencia medida (RTF ≈ 0,047 en RX 9070) y cero dependencias externas en la ruta CPU. La licencia del modelo base y de este empaquetado es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Text-to-speech con flow matching y MeanFlow de 4 pasos; bloque DiT con atención transformer, codificador de texto ModernBERT y códec semántico DACVAE (24 kHz Fast-Decoder y 48 kHz Semantic-DACVAE) |
-| Parametros totales | No disponible en la informacion proporcionada |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos GPU: F16 mixto (matrices 2D en FP16, normas, sesgos, AdaLN, MLP de condicionamiento y predictor de duracion en FP32) y DACVAE 100 % FP32. Pesos CPU: INT8 W8A8 con Group-K=80 en MLP del DiT y atencion BF16; variante completa en BF16; SpeakerEnc en FP32 |
-| Idiomas soportados | Japones (`ja`) |
-| Licencia | MIT (licencia declarada en el repositorio; los modelos base tienen licencias propias que deben comprobarse) |
-| Formato de pesos | `.rird` (mixed-precision F16 para RDNa/HIP), `.rdac` (DACVAE FP32), `.ilfm` (DualCodec unificado para CPU), `.icpu` (DiT y ModernBERT preempaquetados para CPU); tambien ejecutables `.exe` y paquetes `.zip` |
+| Arquitectura | TTS con flow matching (RF-DiT) y MeanFlow de 4 pasos; encoder de texto ModernBERT; codec de audio DACVAE semantico (24 kHz / 48 kHz) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16 mixto (`.rird`), FP32 nativo (`.rdac`, `.ilfm`), W8A8 INT8 Group-K=80 (`.icpu`), BF16 (`.icpu`) |
+| Idiomas soportados | japones (ja) |
+| Licencia | MIT |
+| Formato de pesos | `.rird` (F16 mixto), `.rdac` (FP32), `.icpu` (INT8/BF16), `.ilfm` (FP32); no son safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de síntesis de voz en dos etapas. La primera es un generador de tokens semanticos basado en flow matching con variante MeanFlow de 4 pasos, implementado mediante un bloque DiT con atención transformer y un codificador de texto derivado de ModernBERT; el predictor de duracion y las capas de condicionamiento residen en FP32 incluso en la distribucion GPU. La segunda etapa es un decodificador de codigo semantico DACVAE, disponible en dos modalidades: un Fast-Decoder a 24 kHz (`fast24k`) y un Semantic-DACVAE a 48 kHz (`dacvae48k`), con codificador compartido de 48 kHz en el paquete CPU unificado.
+El modelo base combina un encoder de texto ModernBERT, un decoder de difusion por flow matching (RF-DiT) con atencion y MLP GeGLU, y un codec de audio DACVAE semantico de 32 dimensiones con encoder compartido a 48 kHz y decoder a 24 kHz o 48 kHz segun la ruta. La variante MeanFlow (Irodori-TTS-v5-Small-MF) permite generar audio en 4 pasos de integracion, lo que reduce drasticamente el coste de inferencia respecto a un muestreo de difusion completo. El condicionamiento de voz se realiza mediante un encoder de hablante (`SpeakerEnc`) y modulacion AdaLN.
 
-El repositorio no documenta el proceso de entrenamiento del modelo base: no se proporcionan cifras de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO ni detalles del ajuste fino realizado por el autor del empaquetado. Las innovaciones destacadas son de implementacion y despliegue: kernels SIMD con microkernels G80 W8A8 residentes en registros, SDPA FP32 sin desbordamiento de pila con seis filas, remuestreo Blackman-Harris-32, paginacion por demanda por mmap en el formato DualCodec y un binario GPU FAT de seis arquitecturas (`gfx1200/gfx1201/gfx1100..gfx1103`). Se declaran pruebas de paridad frente a PyTorch FP32 mediante `--verify-gold`, con SNR de 113,88 dB en el decodificador de 24 kHz y 117,03 dB en el DACVAE de 48 kHz.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. Las innovaciones que documenta este repositorio son de implementacion mas que de modelado: decodificacion con grafos persistentes de DACVAE, fusion de bias `.c1`, cache de tokens de texto (`text_lru`), cache de grafos por bucket (`DitGraphLru`), ring de LoRA empaquetado de 4×16 MiB, resampler Blackman-Harris-32 y decodificador `ADALN` de 199,2 MiB en la ruta CPU. En GPU se usa politica F16 mixta con normas, sesgos, AdaLN, proyectores y predictor de duracion en FP32 nativo; en CPU se usa W8A8 para el MLP del DiT con atencion BF16 o FP32 en SDPA.
 
 ## Capacidades
 
-- Síntesis de voz text-to-speech en japones a 24 kHz y 48 kHz, con conmutacion dinamica por peticion entre `fast24k` y `dacvae48k`.
-- Generacion con MeanFlow de 4 pasos, lo que reduce el numero de evaluaciones del modelo en comparacion con muestreo iterativo convencional.
-- Control de hablante mediante un modulo `SpeakerEnc` en FP32 y condicionamiento por atributos integrado en la arquitectura DiT.
-- Inferencia en GPU AMD RDNA 4 y RDNA 3 mediante HIP/ROCm, con pesos de mezcla F16/FP32 y DACVAE sin cuantizar.
-- Inferencia en CPU x86-64 con cinco niveles de ISA: `AVX512_FULL`, `AVX512_VNNI`, `AVX2_VNNI`, `AVX2_FMA` y `SCALAR`, sin DLL externas.
-- Modo INT8 en CPU con cuantizacion Group-K=80 del MLP del DiT y atencion en BF16, con SpeakerEnc en FP32.
-- Tokenizador Unigram embebido en los archivos de pesos.
-- No se documentan capacidades de reconocimiento de voz, vision, tool calling, agentes ni razonamiento multi-paso, ya que el modelo es exclusivamente TTS.
+- Sintesis de voz en japones a partir de texto, con salida WAV a 24 kHz o 48 kHz.
+- Control de voz mediante `SpeakerEnc` y embeddings de hablante; el motor CPU aplica una lista blanca (`whitelist`) de voces expuesta por HTTP.
+- Inferencia en 4 pasos MeanFlow en la ruta CPU, con prediccion de duracion y alineacion de fonemas mediante tokenizer Unigram embebido.
+- Ejecucion en GPU AMD RDNA 4 y RDNA 3 mediante HIP/ROCm 10.2 en Windows x64 (binario fat de 6 arquitecturas `gfx1200`, `gfx1201`, `gfx1100` a `gfx1103`).
+- Ejecucion en CPU x86-64 sin DLL externas, con cinco niveles de ISA seleccionados en peso (`AVX512_FULL`, `AVX512_VNNI`, `AVX2_VNNI`, `AVX2_FMA`, `SCALAR`).
+- API HTTP embebida con `/healthz`, streaming SPSC, `Expect: 100-continue` y limite `seconds <= 60.0`.
+- Generacion con LoRA: el motor GPU mantiene un ring de 4×16 MiB con base inmutable.
+- No dispone de capacidades de vision, audio de entrada (ASR), tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Generacion de locuciones en japones en un servidor sin GPU: el motor CPU puro permite sintetizar audio con 0 MiB de VRAM, usando la variante INT8 (`Irodori_v5_Small_MF_INT8_DIT.icpu`) o BF16 (`Irodori_v5_Small_MF_BF16.icpu`) segun la tolerancia a perdida de fidelidad.
-- Integracion en estaciones de trabajo con GPU AMD RDNA 3 o RDNA 4: el binario FAT cubre las arquitecturas `gfx1200/gfx1201/gfx1100..gfx1103` y usa aproximadamente 1,80 GiB de VRAM dedicada en una RX 9070 con pesos F16 y DACVAE FP32.
-- Servicio de API local: el paquete CPU incluye `start_api.ps1`, lo que permite levantar una interfaz de sintesis en Windows sin dependencias externas; la conmutacion por peticion entre 24 kHz y 48 kHz permite ofrecer distintas calidades segun el cliente.
-- Generacion de contenido con requisitos de precisión de 48 kHz: el uso de `Semantic_DACVAE_JA_32d_F32.rdac` en GPU o de `dacvae48k` en CPU permite salida a 48 kHz con decodificador sin cuantizar.
-- Despliegue en entornos Windows x64 sin instalacion de Python ni CUDA/ROCm completo: los bundles `irodori_cpu-v2.3-dualcodec-win64.zip` y `rdna_irodori-v1.0-win64-rocm10.2-gfx1201.zip` incluyen ejecutable, DLLs o scripts y ficheros de licencias.
-- Prototipado de herramientas de accesibilidad o lectores de texto en japones: el modelo es ligero para CPU y puede ejecutarse en equipos con AVX2 o incluso en modo escalar, aunque con menor rendimiento.
-- Evaluacion de cuantizacion y paridad numerica: el modo `--verify-gold` permite comparar la salida INT8 o BF16 con la referencia PyTorch FP32, util en pipelines de control de calidad.
+- Doblaje o locucion en japones en produccion audiovisual: el modelo genera audio a 48 kHz nativo con control de hablante, util para voces sinteticas en videos o audio-guías sin depender de servicios en la nube.
+- Prototipado TTS en equipos con GPU Radeon: el binario HIP v1.1 permite ejecutar la inferencia en Windows sobre RDNA 4 (verificado en RX 9070) con ~1,80 GiB de VRAM dedicada y RTF 0,047, adecuado para estaciones de trabajo con hardware AMD.
+- Despliegue en servidores sin GPU: la ruta CPU `irodori_cpu.exe` (0 MiB de VRAM, sin DLL externas) cubre el caso de entornos virtualizados o servidores con CPU AVX-512 donde no hay acelerador disponible.
+- Integracion en pipelines de generacion de contenido: la API HTTP con `/healthz` y streaming permite encadenar la sintesis dentro de flujos que producen videos, podcasts o audiolibros en Japonés por lotes.
+- Ajuste estilistico mediante LoRA: el ring de LoRA del motor GPU permite cargar adaptadores sobre una base inmutable, util para adaptar el timbre o la prosodia a un dominio concreto sin reentrenar.
+- Evaluacion de modelos TTS en Japonés: el script `--verify-gold` documenta paridad frente a PyTorch FP32 con metricas de PSNR (DACVAE 98,77 dB en encode, 114,24 dB en decode), util como referencia reproducida para comparar implementaciones.
+- Subtitulado o audiodescripcion automatizada: al soportar entradas de texto largas por llamada (hasta 60 s de audio configurable) y prediccion de duracion, se puede sincronizar la locucion con la duracion objetivo de clips.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento y fiabilidad publicados por el autor son mediciones internas de inferencia y paridad numerica:
+| Metrica | Valor | Contexto |
+|---|---|---|
+| DACVAE encode | 98,77 dB (PSNR) | Paridad con PyTorch FP32 |
+| ModernBERT | 71,36 dB | Paridad con PyTorch FP32 |
+| RF-DiT step 0 | 65,14 dB | Paridad con PyTorch FP32 |
+| RF-DiT 40 pasos CFG | 47,65 dB | Paridad con PyTorch FP32 |
+| DACVAE decode 48 kHz | 114,24 dB | Paridad con PyTorch FP32 |
+| Latencia warm total | 655,7 ms | 13,84 s de audio a 48 kHz, RX 9070 |
+| RTF | 0,047 | RX 9070 `gfx1201`, Windows ROCm 10.2 |
+| VRAM dedicada | ~1,80 GiB | Con `--cpu-encoders` |
 
-| Medida | Resultado declarado |
-|---|---|
-| Paridad Fast-Decoder 24 kHz frente a PyTorch FP32 | 113,88 dB, `cos=1.0000000` |
-| Paridad Semantic-DACVAE 48 kHz frente a PyTorch FP32 | 117,03 dB, `cos=1.0000000`, max 0,000003 |
-| Paridad DiT INT8 4 pasos, `AVX512_FULL` | 21,55 dB |
-| Paridad DiT INT8 4 pasos, `AVX512_VNNI` | 22,95 dB |
-| Paridad DiT BF16 frente a PyTorch FP32 | 32,2 dB con 8 semillas |
-| Estabilidad INT8 en 16 semillas aleatorias | 0/16 por debajo de 18 dB; media 25,67 dB; minimo 18,33 dB |
-| SNR de forma de onda 24 kHz INT8 frente a BF16 | 16,58 dB (frente a 9,91 dB en v2.2) |
-| Error espectral Log-STFT INT8 | 0,0213 (2,48x menor que los 0,0530 de v2.2) |
-
-Datos de velocidad medidos en Ryzen 7 9800X3D con Windows 11 x64 y 0 MiB de VRAM (clip `9,92 s` `01_daily`):
-
-| Configuracion | Tiempo | Factor de tiempo real |
-|---|---:|---:|
-| INT8 G=80 + fast24k, AVX512_FULL, 12T | 185,6 ms | 53,5x RT |
-| INT8 G=80 + fast24k, AVX512_FULL, 8T | 230,3 ms | 43,1x RT |
-| INT8 G=80 + fast24k, AVX512_VNNI, 8T | 321,0 ms | 30,9x RT |
-| INT8 G=80 + fast24k, AVX2_VNNI, 12T / 8T | 455,8 ms / 593,3 ms | 21,8x RT / 16,7x RT |
-| INT8 G=80 + fast24k, AVX2_FMA, 8T | 831,5 ms | 11,9x RT |
-| INT8 G=80 + dacvae48k, AVX512_FULL, 12T | 1156,2 ms | 8,6x RT |
-| BF16 + fast24k, AVX512_FULL, 12T | 227,1–235,3 ms | 42,2–43,7x RT |
-
-El consumo de memoria residente en CPU se situa entre 1516,8 MiB y 1731,8 MiB segun configuracion. En GPU, el autor indica aproximadamente 1,80 GiB de VRAM dedicada en una AMD Radeon RX 9070 (`gfx1201`, Windows ROCm 10.2); no se publican cifras de velocidad GPU completas en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores son de fidelidad numerica frente a PyTorch y de rendimiento del binario, no comparativas de calidad de audio.
 
 ## Requisitos de hardware
 
-- VRAM en GPU AMD RDNA 3/RDNA 4: aproximadamente 1,80 GiB dedicados en RX 9070 con pesos F16 (`Irodori_v5_Small_RDNA_F16.rird`, 2,30 GiB en disco) y DACVAE FP32 (`Semantic_DACVAE_JA_32d_F32.rdac`, 353,6 MiB).
-- Ficheros de pesos CPU: 2,35 GiB para el modelo INT8 y 2,49 GiB para el BF16; consumo residente medido de 1,52–1,73 GiB.
-- GPU recomendadas: el binario declara soporte para `gfx1200`, `gfx1201`, `gfx1100`, `gfx1101`, `gfx1102` y `gfx1103`, es decir, RDNA 4 y RDNA 3 de AMD. No se documenta soporte para A100, H100 ni GPUs NVIDIA.
-- GPU de consumo: si, en tarjetas AMD RDNA 3 y RDNA 4 compatibles con los objetivos de compilacion mencionados; no se indica compatibilidad con RTX 4090 ni otras GPU NVIDIA.
-- CPU sin GPU: el paquete `cpu/` funciona con 0 MiB de VRAM y requiere un procesador x86-64 con AVX2 o AVX-512 para las rutas vectorizadas; existe un nivel escalar de reserva.
-- Opciones de despliegue: ejecutables Windows x64 standalone (`irodori_cpu.exe` y `rdna_irodori.exe`), bundles ZIP portables, y script `start_api.ps1` para levantar una API local. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en CPU, entre 185,6 ms y 1156,2 ms para un clip de 9,92 s segun ISA, precision y decodificador (de 53,5x a 8,6x tiempo real). No se publican cifras de latencia GPU completas.
-- GPU AMD requiere ROCm 10.2 en Windows para el bundle `rdna_irodori-v1.0-win64-rocm10.2-gfx1201.zip`.
+- VRAM GPU: ~1,80 GiB dedicada en RX 9070 con `--cpu-encoders` y pesos `.rird` de 2,30 GiB mas `.rdac` de 353,6 MiB.
+- GPU soportadas: RDNA 4 (`gfx1200`, `gfx1201`) verificadas en hardware en RX 9070; RDNA 3 (`gfx1100` a `gfx1103`) solo auditadas a nivel de compilacion y de ISA sin derrame de registros.
+- GPU consumer: cabe en tarjetas AMD RDNA 3 y RDNA 4 con al menos 4 GiB de VRAM; no esta soportado NVIDIA ni GPU integrada.
+- CPU: el binario `irodori_cpu.exe` requiere x86-64 con una de las ISAs disponibles; AVX-512 recomendado, con fallback a AVX2 y modo escalar. El bundle en `.ilfm` ocupa 388,91 MiB y los pesos `.icpu` 2,35 GiB (INT8) o 2,49 GiB (BF16), con paginacion por demanda via `mmap()`.
+- Opciones de despliegue: binarios Windows (`.exe`) con API HTTP embebida; no hay integracion con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 655,7 ms warm total para 13,84 s de audio en RX 9070 (RTF 0,047). En CPU no se han publicado cifras de latencia ni de throughput.
+- Sistema operativo: Windows x64; el bundle GPU incluye 7 DLL de ROCm 10.2 y las librerias de kernel.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada para enfrentar este paquete con otros modelos TTS japoneses (por ejemplo, modelos de la familia Irodori en formato PyTorch original o sistemas TTS alternativos). La comparativa disponible se limita a las variantes internas de este repositorio:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Irodori-TTS-v5-Small-RDNA-HIP | no disponible | no disponible | RTF 0,047 en RX 9070; paridad PSNR documentada | MIT | Hugging Face (este repo), 0 descargas |
+| Irodori-TTS-v5-Small (base) | no disponible | no disponible | no disponible | MIT (segun el repo derivado) | Hugging Face |
+| Aratako/Irodori-TTS-v5-Small-MF | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Aratako/Semantic-DACVAE-Japanese-32dim | codec (parametros no disponibles) | no disponible | no disponible | no disponible | Hugging Face |
 
-| Variante | Precision | Tamano | Despliegue | Rendimiento declarado |
-|---|---|---:|---|---|
-| `Irodori_v5_Small_RDNA_F16.rird` | F16 mixto + DACVAE FP32 | 2,30 GiB + 353,6 MiB | AMD RDNA 3/4, HIP | ~1,80 GiB VRAM en RX 9070; velocidad no disponible |
-| `Irodori_v5_Small_MF_INT8_DIT.icpu` | INT8 W8A8 G=80 + BF16 atencion + SpeakerEnc FP32 | 2,35 GiB | CPU x86-64 | Hasta 53,5x RT en AVX512_FULL |
-| `Irodori_v5_Small_MF_BF16.icpu` | BF16 + SpeakerEnc FP32 | 2,49 GiB | CPU x86-64 | Hasta 43,7x RT en AVX512_FULL |
+La comparativa con modelos TTS en Japones alternativos (estilo VITS, StyleTTS2 o modelos comerciales) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta japones (`ja`); no hay evidencia de capacidades multilingues en la informacion disponible.
-- El repositorio no documenta el dataset de entrenamiento ni evaluaciones de sesgo, por lo que los sesgos del modelo base no pueden evaluarse con los datos proporcionados.
-- La cuantizacion INT8 del DiT introduce degradacion medible: paridad de 21,55–22,95 dB frente a PyTorch FP32, inferior a la variante BF16 (32,2 dB). En la version v2.3 se declara ausencia de colapso en 16 semillas, pero la fidelidad final depende del caso de uso.
-- No se publican mediciones completas de velocidad en GPU; el rendimiento en RDNA 3 o RDNA 4 distinta de la RX 9070 no esta cuantificado.
-- Los ejecutables distribuidos son binarios Windows x64; no se proporcionan instrucciones ni binarios para Linux o macOS.
-- La licencia del repositorio es MIT, pero los modelos base (`Aratako/Irodori-TTS-v5-Small`, `Aratako/Semantic-DACVAE-Japanese-32dim` y sus variantes) tienen licencias propias que deben revisarse antes de uso comercial.
-- El repositorio incluye ficheros binarios y ejecutables de gran tamano (8,7 GB totales); conviene verificar los hashes SHA-256 publicados antes de ejecutarlos.
-- No se documenta soporte de tool calling, agentes, vision, audio de entrada ni otras capacidades fuera de TTS.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y ausencia de validacion externa por parte de la comunidad.
+- Solo soporta japones (`language: ja`); no se ha anunciado soporte multilingue.
+- No hay datos publicados sobre sesgos, calidad subjetiva (MOS), ni evaluacion de alucinacion en la sintesis (pronunciacion incorrecta o artefactos).
+- La ruta GPU ha sido verificada en hardware unicamente en RX 9070 (`gfx1201`); para `gfx1200` y RDNA 3 solo hay auditoria de compilacion e ISA, sin pruebas funcionales.
+- El binario GPU depende de ROCm 10.2 en Windows; no hay paquetes Linux ni integracion con frameworks estandar (safetensors, GGUF).
+- El motor CPU esta limitado a x86-64 y Windows; los niveles de ISA se seleccionan en tiempo de ejecucion, pero el rendimiento en CPU no esta medido publicamente.
+- La API HTTP tiene limite `seconds <= 60.0` y una lista blanca de voces; audios o voces fuera de esa lista no se procesan.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion nula y ausencia de validacion externa; para produccion se recomienda validar el binario (SHA-256 disponibles) y comparar con el modelo base en PyTorch.
+- El modelo es un finetune/empaquetado de terceros: los pesos no han sido reentrenados por el autor de este repositorio, y la licencia MIT proviene del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Roland2531/Irodori-TTS-v5-Small-RDNA-HIP
-- Repositorio del motor: https://github.com/ruina37520198-a11y/Irodori-RDNA-HIP
+- Repositorio en Hugging Face: https://huggingface.co/Roland2531/Irodori-TTS-v5-Small-RDNA-HIP
+- Motor de inferencia (repositorio GitHub): https://github.com/ruina37520198-a11y/Irodori-RDNA-HIP
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
-- Modelo base MeanFlow: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF
-- Códec DACVAE japones: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
-- Decodificador rapido DACVAE: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim-Fast-Decoder
+- Variante MeanFlow: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF
+- Codec DACVAE semantico en Japonés: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
+- Decoder rapido DACVAE: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim-Fast-Decoder

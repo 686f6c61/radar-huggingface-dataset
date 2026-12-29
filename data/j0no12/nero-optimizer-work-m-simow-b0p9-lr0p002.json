@@ -40,7 +40,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-27T09:40:54.525Z",
-  "removal_pattern": "author_purge",
+  "removal_pattern": "account_gone",
   "renamed_to": "nerology/nero-optimizer-work-m-simow-b0p9-lr0p002",
   "renamed_at": "2026-12-06T08:33:44.747Z",
   "benchmarks": [],

@@ -2,107 +2,109 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-35B-A3B-GGUF es la conversión a formato GGUF del modelo multimodal MiniCPM-V 4.7 en su variante 35B-A3B, publicada por Xylolabs a partir de los pesos originales de OpenBMB. El modelo base es un transformer multimodal de tipo Mixture of Experts (MoE) con 34.659.889.792 parámetros totales, de los cuales aproximadamente 3.000 millones se activan por token, orientado a tareas de imagen-texto-a-texto (comprensión de imágenes, múltiples imágenes y vídeo). Esta variante GGUF está pensada para ejecutarse con llama.cpp, incluyendo el codificador visual (mmproj) empaquetado junto con los ficheros cuantizados.
+MiniCPM-V-4.7-35B-A3B-GGUF es la versión cuantizada en formato GGUF del modelo multimodal MiniCPM-V 4.7 (variante 35B-A3B), desarrollado por OpenBMB y publicada por Xylolabs para su uso con llama.cpp. El modelo es el primer Mixture-of-Experts (MoE) de la familia MiniCPM-V: cuenta con 34.659.889.792 parámetros totales (aproximadamente 35B), de los cuales unos 3B se activan por token, y está orientado a tareas de comprensión de imagen y texto (pipeline image-text-to-text), con capacidad para imágenes individuales, múltiples imágenes y vídeo.
 
-El interés de esta publicación reside en que permite desplegar un MoE multimodal de 35B en hardware de gama alta de consumo mediante cuantizaciones imatrix, con ficheros desde 13,21 GB (IQ3_XXS) hasta 36,84 GB (Q8_0). Xylolabs documenta curvas de divergencia KL y acuerdo top-1 frente al modelo BF16, así como comparativas con publicaciones de otros autores. La licencia Apache-2.0 se mantiene igual que en el modelo original.
+La relevancia de esta publicación radica en que facilita la ejecución del modelo en hardware modesto y en dispositivos de borde: la model card cita decodificación de más de 13 tokens/s con 3 GB de memoria en un iPhone 17 Pro Max, gracias a técnicas como Lookahead Expert Scheduling (LES), cuantización por capas de gran granularidad y muestreo especulativo DSpark. La distribución de ficheros GGUF cubre desde configuraciones IQ3_XXS de 13,21 GB hasta Q8_0 de 36,84 GB, permitiendo elegir según la memoria disponible (16 GB, 24 GB, 32 GB o 48+ GB) y contextos de hasta 256K.
 
-La relevancia temporal del modelo radica en sus mecanismos de eficiencia: compresión temprana de tokens visuales intra-ViT (herencia de LLaVA-UHD v4), compresión visual mixta 4x/16x y, en el ecosistema de OpenBMB, técnicas como Lookahead Expert Scheduling y decodificación especulativa DSpark orientadas a inferencia en dispositivo.
+El repo ocupa 136,1 GB e incluye tanto los pesos de lenguaje cuantizados como el codificador de visión (mmproj, Q8_0). La licencia es Apache-2.0, igual que el modelo base, lo que facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de tipo Mixture of Experts (MoE) con codificador visual ViT y compresión temprana de tokens visuales intra-ViT |
-| Parametros totales | 34.659.889.792 |
-| Parametros activos | Aproximadamente 3B (variante 35B-A3B) |
-| Longitud de contexto | No disponible de forma explícita en la información proporcionada (el ejemplo de llama-server usa `-c 32768`) |
-| Tipos de cuantizacion | Q8_0, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_XXS (imatrix); codificador visual mmproj en Q8_0 |
-| Idiomas soportados | No disponible de forma explícita; la evaluación menciona inglés, coreano y código |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con fichero mmproj para el codificador visual |
+| Arquitectura | Transformer multimodal con MoE (Mixture-of-Experts); codificacion visual tipo ViT con compresion temprana intra-ViT (LLaVA-UHD v4) y compresion mixta 4x/16x |
+| Parametros totales | 34.659.889.792 (~35B) |
+| Parametros activos | ~3B por token (variante 35B-A3B) |
+| Longitud de contexto | Hasta 256K (segun memoria; 32K en 16 GB, 128K en 24-32 GB, 256K en 48+ GB) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_XXS (imatrix) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (libreria gguf, para llama.cpp); incluye mmproj Q8_0 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM-V 4.7 35B-A3B es el primer MoE de la familia MiniCPM-V de OpenBMB. Combina un codificador visual basado en ViT con un decoder MoE de 35B parámetros totales y unos 3B activos por token. El codificador aplica compresión temprana de tokens visuales dentro del propio ViT (técnica procedente de LLaVA-UHD v4), lo que reduce el cómputo en las capas posteriores del encoder, y admite compresión visual mixta 4x/16x para ajustar el nivel de detalle frente al coste de inferencia. Hereda las capacidades de la familia para una imagen, múltiples imágenes y vídeo.
+El modelo se basa en una arquitectura multimodal Transformer con capas MoE: 35B parametros totales y aproximadamente 3B activos por token. El componente de vision emplea la tecnica de compresion temprana intra-ViT introducida en LLaVA-UHD v4, que comprime los tokens visuales dentro del propio codificador de vision para reducir el computo en capas posteriores, y admite compresion mixta de tokens visuales 4x/16x. La cuantizacion publicada en este repo emplea cuantizacion por capas de gran granularidad e imatrix para preservar la calidad en versiones de menos de 4,5 bits por peso (Q3_K_M e IQ3_XXS).
 
-No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La model card original menciona mejoras en capacidades de base y eficiencia de codificación visual, y el ecosistema OpenBMB asocia al modelo técnicas como Lookahead Expert Scheduling (LES) y muestreo especulativo DSpark, orientadas a inferencia en dispositivo. La publicación de Xylolabs añade cuantización fina por capas con imatrix y el codificador visual en Q8_0; advierte que se requiere llama.cpp b13263 o superior porque versiones anteriores colocan mal los bordes entre tiles de imagen, lo que desplaza las coordenadas que devuelve el modelo.
+La model card indica que el modelo base se combina con mecanicas de eficiencia como Lookahead Expert Scheduling (LES), pensada para ejecucion MoE fluida en dispositivo, y la integracion de muestreo especulativo DSpark. No se proporcionan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF, DPO u otras de alineacion. Tampoco se detalla el regimen de entrenamiento multimodal (resoluciones, mezcla de datos de imagen, texto y video).
 
 ## Capacidades
 
-- Comprensión de imagen única, múltiples imágenes y vídeo (pipeline image-text-to-text).
-- Generación de texto y razonamiento multimodal; el modelo original responde sin modo de razonamiento salvo que se le pida, y en llama-server este se desactiva con `--reasoning off`.
-- Conversación multi-turno en formato de chat del modelo.
-- Lectura de texto en imágenes (OCR): en la evaluación de Xylolabs describe correctamente 16 de 16 imágenes de prueba y misread un 1,1 % de caracteres en inglés en 32 páginas renderizadas con el encoder mmproj Q8_0.
-- Soporte de localización de coordenadas en imágenes (la advertencia sobre los bordes entre tiles sugiere uso en tareas de detección o grounding).
-- Multilingüe parcial: la evaluación cubre inglés, coreano y código; el texto coreano pequeño resulta difícil para el modelo.
-- Compatible con endpoints (`endpoints_compatible`) según las etiquetas del repositorio.
-- Soporte de tool calling, function calling y agentes: no disponible de forma explícita en la información proporcionada.
+- Generacion de texto y respuesta a preguntas sobre imagenes (image-text-to-text).
+- Comprension de imagen individual, multiples imagenes y video.
+- Modo de razonamiento ("thinking") activable o desactivable; la model card indica que el modelo original responde sin razonamiento salvo que se le pida, y muestra como desactivarlo en llama-server con `--reasoning off`.
+- Comprension de texto en imagenes y OCR: la model card reporta pruebas sobre paginas de texto en ingles renderizadas (1,05 % de caracteres mal leidos con el codificador Q8_0).
+- Soporte de conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue via API.
+- Capacidades multilingues: no detalladas en la informacion disponible; se cita manejo de texto en coreano como caso de prueba, con la advertencia de que el texto coreano pequeno es dificil para el modelo.
+- Capacidades de agente y tool calling: no confirmadas en la informacion disponible.
 
 ## Casos de uso
 
-- Lectura y extracción de documentos: el modelo puede procesar páginas renderizadas y extraer texto con una tasa de error del 1,1 % en inglés según la evaluación de Xylolabs, con opciones de compresión visual 4x/16x para ajustar coste y detalle.
-- Análisis de capturas de pantalla y UI: la capacidad de devolver coordenadas en la imagen permite localizar elementos, siempre que se use llama.cpp b13263 o superior para evitar desplazamientos por los bordes entre tiles.
-- Asistencia multimodal en escritorio o portátil: los ficheros IQ4_XS (19,54 GB) y Q3_K_M (16,84 GB) permiten ejecutar un MoE de 35B en GPUs de consumo con buena fidelidad (KL 0,0208 y 0,0424 frente a BF16).
-- Procesamiento de vídeo en pipelines offline: al soportar vídeo, puede generar descripciones o responder preguntas sobre secuencias, con la ventaja de que solo se activan unos 3B parámetros por token.
-- Automatización de tareas documentales multilingües: cubre inglés y coreano en la evaluación, útil para clasificación o extracción de documentos mixtos, con la caveat de que el coreano en cuerpo pequeño presenta errores.
-- Despliegue en servidor con llama.cpp: `llama-server` expone el modelo como API compatible con clientes de chat y descarga automáticamente el mmproj Q8_0, lo que facilita prototipos y agentes de código que consulten imágenes.
-- Análisis de imágenes médicas o técnicas: no recomendado sin validación, pero el modelo puede usarse como primera pasada de descripción o triaje de material visual en entornos controlados.
+- Atencion al cliente con soporte de imagenes: el modelo puede recibir capturas de pantalla, fotos de producto o facturas y responder preguntas multi-turno en una ventana de hasta 128K-256K tokens, adecuada para historiales largos de conversacion.
+- OCR y digitalizacion de documentos: la capacidad de leer paginas de texto renderizadas permite extraer informacion de formularios, recibos o documentos escaneados, con la advertencia de revisar caracteres en idiomas de alfabeto no latino.
+- Descripcion y analisis de video: al soportar video, se puede usar para resumir contenido audiovisual, detectar eventos o generar subtitulos descriptivos en pipelines de moderacion o accesibilidad.
+- Asistente visual en dispositivos de borde: la combinacion de MoE con 3B activos y las cuantizaciones IQ3_XXS/IQ4_XS permite ejecutar el modelo en equipos con 16-24 GB de memoria, y la model card cita ejecucion en iPhone 17 Pro Max con 13+ tokens/s y 3 GB de memoria.
+- Analisis de documentos tecnicos multi-imagen: la compresion mixta 4x/16x de tokens visuales reduce el coste de procesar varias imagenes de alta resolucion, util para manuales, diagramas o capturas de interfaz.
+- Automatizacion de control de calidad visual: en pipelines de inspeccion, el modelo puede describir y comparar imagenes enviadas mediante llama-server o una API compatible con endpoints.
+- Base para agentes multimodales: combinando el modo conversacional, la compatibilidad con endpoints y la ejecucion en llama.cpp, se puede integrar en flujos donde un agente consulta imagenes en pasos intermedios; no obstante, el soporte de tool calling no esta confirmado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada. La evaluación de cuantización de Xylolabs frente al modelo BF16 es la siguiente:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card de la publicacion GGUF si aporta metricas de fidelidad de la cuantizacion frente al modelo BF16 (divergencia KL media y acuerdo top-1 en WikiText-2, chat en formato propio, coreano y codigo, ejecutado en NVIDIA H200):
 
-| Cuantizacion | Tamano | KL medio | Acuerdo top-1 | Respuestas correctas |
-|---|---:|---:|---:|---:|
-| Q8_0 | 36,84 GB | 0,0033 | 98,17 % | 7/7 |
-| Q5_K_M | 26,46 GB | 0,0075 | 96,88 % | 7/7 |
-| Q4_K_M | 22,12 GB | 0,0141 | 95,67 % | 7/7 |
-| IQ4_XS | 19,54 GB | 0,0208 | 94,93 % | 7/7 |
-| Q3_K_M | 16,84 GB | 0,0424 | 92,77 % | 6/7 |
-| IQ3_XXS | 13,21 GB | 0,1022 | 88,72 % | 6/7 |
+| Cuantizacion | Tamano | KL media | Top-1 |
+|---|---:|---:|---:|
+| Xylolabs Q8_0 | 36,84 GB | 0,0033 | 98,17 % |
+| Xylolabs Q5_K_M | 26,46 GB | 0,0075 | 96,88 % |
+| Xylolabs Q4_K_M | 22,12 GB | 0,0141 | 95,67 % |
+| Xylolabs IQ4_XS | 19,54 GB | 0,0208 | 94,93 % |
+| Xylolabs Q3_K_M | 16,84 GB | 0,0424 | 92,77 % |
+| Xylolabs IQ3_XXS | 13,21 GB | 0,1022 | 88,72 % |
 
-Según la model card, un cambio de tamaño de batch por sí solo produce un KL medio de aproximadamente 0,002 en BF16, por lo que los ficheros con una brecha menor están al nivel del ruido de medición. La evaluación se hizo con llama.cpp en una NVIDIA H200 con todas las capas en GPU, sobre WikiText-2, chat en el formato del modelo y texto coreano y código reservados. En la model card original de OpenBMB se afirma que, en modo Instruct, 35B-A3B obtiene una puntuación global superior a Qwen3.6 35B-A3B con menos tiempo de inferencia; no se proporcionan cifras detalladas. OpenBMB también indica 13+ tokens/s con 3 GB de memoria en iPhone 17 Pro Max con LES y DSpark.
+La model card senala que un cambio de tamano de batch por si solo produce en BF16 una KL media de aproximadamente 0,002, por lo que diferencias menores que ese valor son equivalentes al ruido. Ademas, sobre 16 imagenes de prueba el codificador de vision Q8_0 y el BF16 describieron correctamente 16 de 16; en 16 paginas de texto en ingles renderizadas, misread 1,05 % frente a 1,14 % de caracteres respectivamente. La model card tambien afirma que, en modo Instruct, 35B-A3B obtiene una puntuacion global superior en menos tiempo de inferencia que Qwen3.6 35B-A3B, sin cifras concretas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 13,21 GB (IQ3_XXS) y 36,84 GB (Q8_0) solo para los pesos del modelo de lenguaje, más aproximadamente 1 GB del codificador visual mmproj Q8_0 y el espacio de caché KV.
-- Q4_K_M (22,12 GB) es la opción equilibrada recomendada en el quickstart; IQ4_XS (19,54 GB) reduce requisitos sin apenas pérdida de calidad.
-- GPU recomendadas: NVIDIA H200 o A100 para Q8_0 y contextos largos; RTX 4090 (24 GB) o RTX 5090 para Q4_K_M/IQ4_XS con contexto moderado; configuraciones de menos VRAM pueden usar Q3_K_M (16,84 GB) o IQ3_XXS (13,21 GB).
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB o más con Q4_K_M o IQ4_XS; en tarjetas de 16 GB con IQ3_XXS o Q3_K_M, a costa de mayor divergencia KL.
-- Opciones de despliegue: llama.cpp (llama-server con `-hf Xylolabs/MiniCPM-V-4.7-35B-A3B-GGUF:Q4_K_M`), descarga automática del mmproj; requiere llama.cpp b13263 o superior.
-- Latencia y throughput: no disponibles en la información proporcionada para GPU; OpenBMB reporta 13+ tokens/s en iPhone 17 Pro Max con técnicas específicas de su stack.
+- Memoria recomendada segun cuantizacion (de la model card): 16 GB con IQ3_XXS (13,2 GB) y contexto 32K; 24 GB con IQ4_XS (19,5 GB) y 128K; 32 GB con Q5_K_M (26,5 GB) y 128K; 48 GB o mas con Q8_0 (36,8 GB) y 256K. Estos calculos incluyen KV cache, proyector de imagen y 1 GB de buffers.
+- GPU recomendadas: no se especifica una lista de GPU concretas en la informacion disponible; las mediciones de fidelidad se hicieron en NVIDIA H200 con todas las capas en GPU.
+- GPU de consumo: las cuantizaciones IQ3_XXS (13,2 GB) e IQ4_XS (19,5 GB) encajan en GPUs de consumo de 16 GB y 24 GB respectivamente; Q4_K_M (22,12 GB) es la opcion habitual para 24 GB con margen reducido.
+- Dispositivos de borde: la model card cita ejecucion fluida en iPhone 17 Pro Max con 3 GB de memoria y 13+ tokens/s de decodificacion.
+- Opciones de despliegue: llama.cpp (llama-server o llama-cli), recomendando la build b13263 o posterior porque versiones anteriores colocan mal los bordes entre tiles de imagen y desplazan las coordenadas de salida. Comando de ejemplo de la model card: `llama-server -hf Xylolabs/MiniCPM-V-4.7-35B-A3B-GGUF:Q4_K_M -c 32768 --reasoning off`. El proyector `mmproj` en Q8_0 se descarga automaticamente. Tambien se menciona el soporte de endpoints.
+- Latencia y throughput: no se publican cifras de latencia ni throughput por GPU; solo el dato indicado de 13+ tokens/s en iPhone 17 Pro Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniCPM-V 4.7 35B-A3B (esta GGUF) | 35B totales, 3B activos | No disponible (ejemplo con 32K) | Superior a Qwen3.6 35B-A3B en modo Instruct según OpenBMB; KL y top-1 detallados frente a BF16 | Apache-2.0 | GGUF en Hugging Face; pesos originales en openbmb |
-| Qwen3.6 35B-A3B | 35B totales, MoE | No disponible | Referencia comparativa de OpenBMB; queda por debajo en puntuación global en modo Instruct según esa fuente | No disponible en la información | No disponible en la información |
-| MiniCPM-OCR 1.0 (basado en MiniCPM-V 4.6) | No disponible en la información | No disponible | SOTA en Real5-OmniDocBench y OCRBench v2 según OpenBMB | No disponible en la información | Repositorio OpenBMB/MiniCPM-OCR |
-| MiniCPM-V 4.7 35B-A3B-DSpark | 35B totales, 3B activos | No disponible | Variante con muestreo especulativo DSpark | No disponible en la información | Hugging Face openbmb/MiniCPM-V-4.7-35B-A3B-DSpark |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| MiniCPM-V-4.7-35B-A3B (este GGUF, Xylolabs) | ~35B | ~3B | 32K-256K segun memoria | Apache-2.0 | GGUF en HF | MoE multimodal, imagen/video, ejecucion en dispositivo |
+| MiniCPM-V-4.7-35B-A3B (OpenBMB, base) | ~35B | ~3B | no disponible | Apache-2.0 | HF (BF16 y variantes) | Modelo original del que se cuantiza esta publicacion |
+| MiniCPM-V-4.7-35B-A3B-DSpark | ~35B | ~3B | no disponible | no disponible | HF (enlace en model card) | Variante con muestreo especulativo DSpark |
+| Qwen3.6 35B-A3B | ~35B | ~3B | no disponible | no disponible | no disponible en la info | Referencia de comparacion de la model card: en modo Instruct, MiniCPM-V 4.7 35B-A3B obtiene mayor puntuacion global en menos tiempo de inferencia |
 
-No se dispone de datos suficientes para una comparativa numérica homogénea frente a otros modelos de la misma categoría.
+La informacion disponible no incluye cifras de benchmarks estandar que permitan una comparacion cuantitativa adicional con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: no se documenta tasa de alucinación en la información proporcionada; como en cualquier MLLM, conviene validar salidas en tareas críticas.
-- El texto coreano de tamaño pequeño es difícil para el modelo, con errores tanto con el encoder Q8_0 como con BF16.
-- El codificador visual Q8_0 rinde igual que BF16 en la evaluación de Xylolabs, pero las cuantizaciones por debajo de 4,5 bpw (Q3_K_M e IQ3_XXS) degradan claramente la precisión (KL 0,0424 y 0,1022, y 6/7 respuestas correctas).
-- Requiere llama.cpp b13263 o superior: versiones anteriores colocan mal los bordes entre tiles de imagen, lo que desplaza las coordenadas devueltas por el modelo.
-- El modelo original responde sin razonamiento prolongado salvo que se le pida; en llama-server hay que desactivar el modo pensamiento con `--reasoning off` si se busca replicar ese comportamiento. La publicación no incluye etiquetas explícitas de razonamiento.
-- Licencia Apache-2.0: uso comercial permitido con las obligaciones habituales de aviso de licencia y NOTICE; no se imponen restricciones adicionales en la información disponible.
-- Idiomas soportados no documentados de forma exhaustiva; la evaluación cubre inglés, coreano y código.
-- El tamaño del repo (135,7 GB) incluye todas las cuantizaciones; descargar solo el fichero deseado.
+- Riesgo de alucinacion propio de modelos generativos multimodales; no se aportan evaluaciones especificas de fiabilidad factual en la informacion disponible.
+- El texto pequeno en coreano es dificil para el modelo tanto con el codificador Q8_0 como con BF16 (advertencia explicita de la model card).
+- El modelo original responde sin razonamiento salvo que se le pida; llama-server activa el razonamiento por defecto, por lo que hay que desactivarlo con `--reasoning off` para reproducir el comportamiento por defecto del modelo.
+- Requiere llama.cpp build b13263 o posterior: versiones anteriores colocan mal los bordes entre tiles de imagen y desplazan las coordenadas que devuelve el modelo, lo que afecta a tareas de localizacion.
+- Las cuantizaciones por debajo de 4,5 bits por peso (Q3_K_M e IQ3_XXS) degradan de forma notable la fidelidad: IQ3_XXS presenta una KL media de 0,1022 y un 88,72 % de acuerdo top-1 frente a BF16; deben usarse solo en configuraciones con memoria limitada.
+- La informacion sobre idiomas soportados no esta disponible; no se puede asumir cobertura equivalente en todos los idiomas.
+- No se confirman capacidades de tool calling ni de agentes multi-paso en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el fichero NOTICE del repositorio (referido en la model card) por si incluye avisos adicionales.
+- Derechos de uso, condiciones de servicio del endpoint y politicas de datos no se detallan en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM-V-4.7-35B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/MiniCPM-V-4.7-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
 - Variante DSpark: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B-DSpark
-- Repositorio GitHub de MiniCPM-V: https://github.com/openbmb/MiniCPM-V
-- Repositorio GitHub de MiniCPM-OCR: https://github.com/OpenBMB/MiniCPM-OCR
-- Fork llama.cpp con soporte LES: https://github.com/OpenBMB/llama.cpp-omni
-- Repositorio LLaVA-UHD v4: https://github.com/THUMAI-Lab/LLaVA-UHD-v4
-- Repositorio del cuantizador de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks de cuantización: https://huggingface.co/Xylolabs/MiniCPM-V-4.7-35B-A3B-GGUF/blob/main/BENCHMARKS.md
-- CSV de precisión por tamaño: https://huggingface.co/Xylolabs/MiniCPM-V-4.7-35B-A3B-GGUF/blob/main/accuracy-by-size.csv
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/minicpm-v-4.7-35b-a3b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio MiniCPM-V: https://github.com/openbmb/MiniCPM-V
+- Repositorio MiniCPM-OCR: https://github.com/OpenBMB/MiniCPM-OCR
+- llama.cpp-omni (tecnica LES): https://github.com/OpenBMB/llama.cpp-omni
+- LLaVA-UHD v4: https://github.com/THUMAI-Lab/LLaVA-UHD-v4
+- Ficheros auxiliares del repo: BENCHMARKS.md, accuracy-by-size.csv, accuracy-mean-kl-dark.png, accuracy-top1-dark.png (en la raiz del repositorio GGUF)
+- Licencia: LICENSE y NOTICE en la raiz del repositorio GGUF

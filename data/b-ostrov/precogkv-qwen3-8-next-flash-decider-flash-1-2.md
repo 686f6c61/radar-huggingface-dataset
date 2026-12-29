@@ -2,108 +2,111 @@
 
 ## Resumen
 
-PreCogKV v3 es un paquete de adaptadores de cache KV publicado por B-ostrov que permite transferir estados de cache entre dos modelos distintos: un modelo principal Qwen3.8-Flash-Next de 122B y un modelo auxiliar "Decider" pplx-decider-flash-v1.2 de 4B. No es un modelo generativo independiente, sino un conjunto de pesos auxiliares (proyector de guiado, mapeador de teleportacion KV y constantes de normalizacion) que se cargan junto a los modelos base mediante el runtime `precog-kv`, un proxy compatible con la API de OpenAI.
+PreCogKV-Qwen3.8-Next-Flash-Decider-Flash-1.2 es un paquete de pesos complementarios (no un LLM autonomo) desarrollado por B-ostrov que anade transferencia de KV cache entre modelos y pesos de enrutamiento de herramientas sobre el modelo congelado Qwen/Qwen3.8-Flash-Next (122B) y el modelo emisor perplexity-ai/pplx-decider-flash-v1.2 (4B). Resuelve el coste de prefill en contexto largo: un modelo pequeno "Decider" precomputa la KV cache y un mapeador la teleporta al modelo principal congelado sin reentrenarlo.
 
-El problema que aborda es la latencia y el coste de las tareas agenticas y de tool calling en modelos grandes: el Decider de 4B procesa el contexto de forma barata y su cache KV se mapea al modelo principal de 122B para que este "herede" la comprension del contexto sin reprocesarlo completo. El paquete incluye el proyector v2.0 (523 MB, 16 ranuras virtuales de guiado QSA con supresion no lexica de `no_tool`), el mapeador NativeMapperV3-6L (316,7 MB en BF16, 158,2M de parametros) y las constantes de normalizacion (118 MB).
+El repositorio incluye tres componentes: un KV Mapper NativeMapperV3-6L de 158,2M de parametros (316,7 MB en BF16), un Steering Projector v2.0 (523,3 MB) y constantes de normalizacion (118,0 MB), con un total de repositorio de 1,0 GB. El autor reporta una mejora de precision en tareas de recuperacion exacta de IDs en contexto largo del 52,3% al 93,2% (41/44), una reduccion del 88,4% del tiempo de GPU del modelo principal y una aceleracion extremo a extremo de 2,67x (3,44x sobre 100GbE).
 
-Es relevante porque propone un enfoque alternativo a la decodificacion especulativa clasica: en lugar de acelerar los tokens del modelo grande, reduce el trabajo de prefijo de contexto desplazando la representacion KV desde un modelo pequeno. El autor reporta una mejora de 40,9 puntos porcentuales en precision sobre el modelo nativo en una suite de 44 casos sin solapamiento y una aceleracion de 3,54x en la pista de 14 tareas del mapeador, con un tamano de repositorio total de 1,0 GB.
+Es relevante porque ataca el cuello de botella del prefill en despliegues agenticos con ventanas de contexto largas manteniendo el modelo principal intacto, compatible con llama.cpp (KV Hadamard Q8_0) y TensorFold (splice BF16 puro en Metal, PR #12032), ademas de una via de ejecucion del Gatekeeper y el Steering Projector en Apple Neural Engine.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mapeador Transformer hibrido Conv-BiRoPE + SwiGLU de 6 capas (NativeMapperV3-6L) con cabezas de prediccion pre-RoPE de K/V/Idx; proyector QSA de 16 ranuras virtuales; modelos base Qwen3.8-Flash-Next (122B, MoE segun nomenclatura del autor) y pplx-decider-flash-v1.2 (4B) |
-| Parametros totales | 158,2M en el mapeador; el paquete completo no declara el total y los modelos base no se incluyen en el repo |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los benchmarks cubren entradas de hasta 12,5K tokens en las pruebas OOD) |
-| Tipos de cuantizacion | Pesos del mapeador en BF16 con normas y `gamma[36, 48]` en FP32; cuantizacion Q8_0 Hadamard (H256 en K, H64 en V) aplicada durante el entrenamiento del modelo base principal; NVFP4 usado en la fase de entrenamiento end-to-end |
-| Idiomas soportados | no disponibles en la metadata; los benchmarks incluyen pruebas en ruso (registros cirilicos de 6,5K a 8,4K tokens) |
+| Arquitectura | Paquete de adaptadores sobre transformer congelado: KV Mapper de 6 capas (NativeMapperV3-6L), Steering Projector v2.0 y Gatekeeper de 32 capas; esquema de teleportacion de KV cache (PCKV v1) |
+| Parametros totales | Mapper: 158,2M parametros; Steering Projector: 523,3 MB; constantes de normalizacion: 118,0 MB. Totales del paquete: no disponible |
+| Parametros activos | No aplica (no es un modelo MoE en si; el paquete depende de Qwen3.8-Flash-Next de 122B y del emisor de 4B) |
+| Longitud de contexto | No disponible en el repositorio; los benchmarks reportados cubren 3,1K-12,6K tokens |
+| Tipos de cuantizacion | BF16 (TensorFold, PCKV v1); Q8_0 (KV Hadamard en llama.cpp); Q8 y BF16 en el paquete hermano v3.2 |
+| Idiomas soportados | Ingles y ruso (segun la model card); el tag de la ficha de Hugging Face indica en, ru y las tareas de evaluacion incluyen RU, UUID, CSV, MD, YAML y logfmt |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`precog_mapper_v3_qwen38.safetensors`, `precog_projector_v2.0.safetensors`, `precog_consts_v1.0.safetensors`) |
+| Formato de pesos | Safetensors (libreria safetensors); compatibilidad con GGUF via llama.cpp y con MLX-oQ4-MTP para TensorFold |
 
 ## Arquitectura y entrenamiento
 
-El componente central es `NativeMapperV3-6L`, un tronco de 6 capas completamente bidireccional que combina convoluciones Conv-BiRoPE con bloques SwiGLU, con atajos directos de copia desde `main_token_embd` (`k_skip`, `v_skip`, `idx_skip`). Predice conjuntamente K, V e Indice en espacio pre-RoPE para las 12 capas QSA del modelo receptor y aplica una compuerta de retencion GDN aprendida por cabeza (`gamma[36, 48]`, 9 KB). El conjunto ocupa 316,7 MB frente a 1,05 GB de la version anterior `MapperV7`, una reduccion de 3,3x. El proyector `Steering Projector v2.0` expone 16 ranuras de guiado virtuales alineadas por token con supresion no lexica de `no_tool`, y el paquete de constantes almacena `kv_mean`/`kv_std`, `idx_mean`/`idx_std` y estados recurrentes de referencia por capa.
+El modelo principal y el emisor no se reentrenan: Qwen3.8-Flash-Next (122B) permanece congelado y pplx-decider-flash-v1.2 (4B) actua como modelo emisor que genera la KV cache en un prefill mas barato. El paquete PreCogKV aplica un KV Mapper de 6 capas (NativeMapperV3-6L, 158,2M de parametros, 316,7 MB en BF16) que sustituye al mapeador legacy de 4 ficheros y 1,05 GB de la version v2, ganando 18,2 puntos porcentuales de precision en datos no vistos. Un Steering Projector v2.0 (523,3 MB) decide si una herramienta debe invocarse y guia el enrutamiento, y un Gatekeeper de 32 capas ejecuta la comprobacion de acceso.
 
-El entrenamiento del mapeador se estructura en dos etapas. La etapa 1 aplica destilacion de atencion local por capa (`LLA`) durante 20 epocas, cacheando las queries post-RoPE del receptor junto con K, V e Indice pre-RoPE en 8 capas ascendentes del Decider v1.2 (`[3, 7, 11, 15, 19, 23, 27, 31]`), optimizando conjuntamente perdidas contrastivas de KV denso, coseno/MSE de salida de atencion LLA y KL de atencion; el autor reporta `K_cos = 0.845`, `V_cos = 0.794`, `Idx_cos = 0.907` y `LLA_cos = 0.985`. La etapa 2 entrena de extremo a extremo con el modelo 122B congelado y cuantizacion recta a traves de Q8_0 Hadamard compatible con `llama.cpp`, anadiendo KL de logits sobre Top-64 nativo, penalizacion por senuelos de 1 caracter, margen analytical SimPO a nivel de secuencia y refuerzo de tokens de diferencia 8x con `tail = 256` de reproduccion nativa. No se reporta el volumen de tokens de entrenamiento.
+La innovacion principal es la teleportacion de KV cache entre modelos ("cache-to-cache", "speculative-prefill") implementada en dos modos: PCKV v1 con splice BF16 puro sobre Metal en TensorFold y KV Hadamard en Q8_0 con llama.cpp. El Gatekeeper (21.047 operaciones en Apple Neural Engine, p50 de 273 ms) y el Steering Projector (99 operaciones ANE, p50 de 0,881 ms) pueden ejecutarse integramente en la Neural Engine de Apple Silicon sin consumir GPU. La regla estricta de emparejamiento es usar exclusivamente Decider v1.2 con este paquete; no se han publicado detalles sobre el dataset de entrenamiento ni sobre el uso de RLHF o DPO para el mapeador.
 
 ## Capacidades
 
-- Transferencia de cache KV entre modelos de distinta escala (4B a 122B) mediante mapeo ciego sin acceso al texto original por parte del modelo principal.
-- Tool calling y function calling, con una tasa de acierto reportada de 16/16 en el traspaso de argumentos de herramienta sobre tablas financieras de hasta 11K tokens.
-- Razonamiento agente multi-paso: cadenas MCP multi-paso evaluadas con 3/3 tareas completadas.
-- Extraccion estructurada en multiples formatos: CSV, Markdown, YAML, logfmt y UUID (11/12 en la suite OOD-12).
-- Supresion no lexica de llamadas a herramienta (`no_tool`) con 0/35 fugas de frases en ingles y 72/72 en enrutado OOD de herramientas.
-- Procesamiento multilingue parcial: pruebas sobre registros empresariales en cirilico ruso con senuelos de 1 caracter, 2/2 superadas.
-- Integracion con `llama.cpp` via GGUF del modelo base y exposicion como proxy compatible con la API de OpenAI.
-- Guiado mediante 16 ranuras de proyeccion alineadas por token en las capas QSA.
+- Teleportacion de KV cache entre un modelo emisor de 4B y un modelo principal congelado de 122B, reduciendo el trabajo de prefill del modelo principal.
+- Prefill especulativo con reutilizacion de KV cache en contextos largos (evaluado en el rango de 3,1K a 12,6K tokens).
+- Recuperacion exacta de identificadores en tablas largas en formatos CSV, Markdown, YAML, logfmt, UUID y texto en ruso.
+- Enrutamiento de herramientas (tool routing) sin fuga de frases: 72/72 (100%) en tareas OOD con 0/35 casos de leakage, segun el autor.
+- Soporte de razonamiento agentico en varios pasos, orientado a flujos MCP con ahorro de tiempo de pared.
+- Ejecucion sidecar del Gatekeeper y del Steering Projector en Apple Neural Engine, sin operaciones en GPU.
+- Compatibilidad con llama.cpp mediante proxy compatible con OpenAI, y con TensorFold en modo de dos maquinas o de un solo Mac.
+- Generacion de texto mediante el modelo principal Qwen3.8-Flash-Next; no es un modelo standalone.
 
 ## Casos de uso
 
-- Atendimiento de contexto largo en produccion: el Decider de 4B procesa prefijos de hasta 12,5K tokens y el mapeador transfiere la representacion KV al 122B, evitando reprocesar el contexto en el modelo grande. Apropiado cuando el texto de entrada se reutiliza entre peticiones (reutilizacion de prefijo caliente).
-- Agentes con tool calling en cadenas MCP: el paquete puede montarse en un proxy compatible con OpenAI y enrutar peticiones single-tool y multi-paso; el autor reporta 14/14 tareas en la pista del mapeador. Util para orquestadores que necesitan mantener el estado del contexto entre llamadas a herramientas.
-- Extraccion estructurada de registros empresariales: tablas financieras, CSV, YAML, logfmt y registros en cirilico, con mapeo directo de K/V/Indice que preserva argumentos exactos de herramienta. Adecuado para pipelines ETL donde la precision del argumento es critica.
-- Enrutado de solicitudes por clasificador ligero: el Decider de 4B decide si se invoca una herramienta y el proyector de guiado impone `no_tool` de forma no lexica, evitando disparos espurios por palabras clave en el prompt.
-- Reduccion de huella de memoria en despliegues divididos: con el mapeador en 316,7 MB (frente a 1,05 GB de la version anterior) y las constantes en 118 MB, es viable repartir el procesamiento del Decider y el modelo principal entre nodos separados (el autor usa Apple Silicon M3 Ultra/M2 Ultra con RDMA y un DGX Spark GB10).
-- Inferencia acelerada de tareas cortas: la pista de 3 tareas MCP single-tool paso de 262,1 s a 27,9 s (aceleracion 9,40x) sobre hardware del autor; aplicable a endpoints interactivos donde el coste dominante es el prellenado de contexto.
+- **Recuperacion exacta de IDs en contexto largo:** en pipelines de auditoria o compliance sobre registros CSV, YAML o logfmt extensos, el mapeador evita el prefill completo y permite consultar identificadores concretos con una precision del 93,2% en datos no vistos, frente al 52,3% del modelo principal sin el paquete.
+- **Atencion al cliente con historial extenso:** con ventanas de 3K a 12K tokens el ahorro del 88,4% en tiempo de GPU del modelo principal reduce el coste por conversacion multi-turno y mantiene la paridad de precision (13/13 en las tareas medidas).
+- **Enrutamiento agentico de herramientas en servidores MCP:** el Steering Projector decide que herramienta invocar con una tasa de acierto del 100% en 72 consultas fuera de distribucion y sin fuga de frases; encaja en flujos de agentes con muchas herramientas donde la seleccion erronea degrada la cadena.
+- **Despliegue en Mac de un solo equipo:** el Gatekeeper completo de 32 capas y el Steering Projector corren en el Apple Neural Engine (273 ms p50 y 0,881 ms p50), reduciendo el tiempo de pared de MCP de 110,9 s a 45,8 s sin necesitar host CUDA externo.
+- **Aceleracion de inferencia en centro de datos de dos maquinas:** el modo de dos maquinas con TensorFold sobre Metal sirve un proxy compatible con OpenAI y logra hasta 3,44x de aceleracion sobre 100GbE en las 13 tareas evaluadas.
+- **Generacion de codigo asistida con contexto de documentacion larga:** al evitar re-preprocesar documentacion extensa en cada turno, el paquete permite servir sesiones de autocompletado o refactorizacion sobre ficheros y logs grandes en llama.cpp con KV Hadamard Q8_0.
+- **Evaluacion de agentes sobre texto en ruso:** el paquete esta validado con tareas en ruso ademas de ingles, lo que lo hace util para pruebas de recuperacion de entidades en corpora multilingues.
 
 ## Benchmarks y rendimiento
 
-Suite en vivo sin solapamiento exacto de IDs (44 casos, `PRECOG_EXACT_ID_GUARD=0`):
+Datos reportados por el autor del repositorio:
 
-| Modelo | Set-1 no visto (16) | Set-2 nuevos (16) | Set-2 8K-12,5K (8) | OOD-12 | Total (44) | Huella del mapeador |
-|---|---|---|---|---|---|---|
-| Qwen3.8-122B nativo | 13/16 (81,3 %) | 8/16 (50,0 %) | 3/8 (37,5 %) | 2/12 (16,7 %) | 23/44 (52,3 %) | — |
-| PreCogKV v2 (MapperV7) | 15/16 (93,8 %) | 10/16 (62,5 %) | 2/8 (25,0 %) | 8/12 (66,7 %) | 33/44 (75,0 %) | 1,05 GB (4 ficheros) |
-| PreCogKV v3 (NativeMapperV3) | 16/16 (100,0 %) | 14/16 (87,5 %) | 7/8 (87,5 %) | 11/12 (91,7 %) | 41/44 (93,2 %) | 316,7 MB (1 fichero) |
+| Metrica | PreCogKV | Nativo Qwen3.8-122B | Mejora |
+|---|---|---|---|
+| Precision en recuperacion exacta de IDs en datos no vistos (blind, PRECOG_EXACT_ID_GUARD=0) | 41/44 (93,2%) | 23/44 (52,3%) | +40,9 pp |
+| Tiempo de GPU del modelo principal (13 tareas, 3,1K-12,6K tokens) | 31,7 s | 273,9 s | -88,4% |
+| Tiempo por tarea en TensorFold Metal | 1,68-2,96 s | 6-44 s | - |
+| Paridad de precision en las 13 tareas | 13/13 (100%) | 13/13 (100%) | - |
+| Aceleracion extremo a extremo en LAN | 2,67x | 1x | 2,67x |
+| Aceleracion extremo a extremo en 100GbE | 3,44x | 1x | 3,44x |
+| Enrutamiento de herramientas OOD | 72/72 (100%) | - | 0/35 de leakage |
+| Gatekeeper en Apple Neural Engine | 21.047 ops ANE, p50 273 ms | - | 0 ops GPU |
+| Steering Projector en Apple Neural Engine | 99 ops ANE, p50 0,881 ms | - | - |
+| Tiempo de pared MCP | 45,8 s | 110,9 s | 2,42x |
+| Mapper v3 frente a v2 en precision no vista | 158,2M parametros / 316,7 MB | 4 ficheros / 1,05 GB | 3,3x mas pequeno, +18,2 pp |
 
-Pista del mapeador v1 (14 tareas, sin el test externo `mcp.tutu.ru`):
-
-| Pista | Tareas | 122B nativo (Think) | PreCogKV v3 (CUDA Spark) | Precision | Aceleracion |
-|---|---|---|---|---|---|
-| MCP single-tool | 3 | 262,1 s | 27,9 s | 3/3 (100 %) | 9,40x |
-| MCP cadena multi-paso | 3 | 53,0 s | 41,3 s | 3/3 (100 %) | 1,28x |
-| Extraccion estructurada | 8 | 51,8 s | 34,5 s | 8/8 (100 %) | 1,50x |
-| Total | 14 | 366,9 s | 103,7 s | 14/14 (100 %) | 3,54x |
-
-Precision agregada en las cuatro suites independientes (Set-1, Set-2, OOD-12 y Mapper-14): 55/58 (94,8 %). El coste del mapeador se situa en alrededor de 80 ms de forward mas 4-6 ms de preprocesado GPU (RoPE, Hadamard y empaquetado FP16). No se reportan resultados de MMLU, HumanEval, GSM8K ni otros benchmarks academicos.
+No se han publicado resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 000 MB para el mapeador (316,7 MB en BF16), 523,3 MB para el proyector y 118 MB para las constantes; el modelo base Qwen3.8-Flash-Next de 122B no forma parte del repo y su huella depende de la cuantizacion (el autor usa Q8_0 con KV Hadamard).
-- El Decider de 4B y el modelo principal pueden ejecutarse en nodos distintos: el autor reporta una configuracion con Apple Silicon M3 Ultra y M2 Ultra por RDMA mas un DGX Spark GB10 con CUDA para el mapeador.
-- GPU recomendadas: el autor ha validado CUDA en DGX Spark GB10 (para `precog-spark-mapper`) y MPS en Apple Silicon; no hay datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: los adaptadores (menos de 1 GB en total) caben en cualquier GPU consumer, pero el modelo principal de 122B requiere cuantizacion agresiva o reparto en multiples dispositivos; no se especifican resultados para RTX 4090.
-- Opciones de despliegue: `precog-kv serve` (proxy compatible con OpenAI) con `--mode single`, apuntando a los endpoints del modelo principal y del Decider; requiere `llama.cpp` con GGUF del modelo base y la extraccion previa de `token_embd.weight` en FP16 con `precog-kv extract-embd`.
-- Latencia: mapeador 80 ms de forward mas 4-6 ms de GPU (RoPE, Hadamard, empaquetado FP16) segun el autor; la aceleracion end-to-end en la pista de 14 tareas es de 3,54x.
+- VRAM: el paquete en si ocupa 1,0 GB en disco; el mapeador de 158,2M de parametros en BF16 son 316,7 MB. El consumo total de VRAM depende del modelo principal Qwen3.8-Flash-Next (122B), para el que no se detalla configuracion de memoria en el repositorio.
+- GPU recomendadas: el autor valida TensorFold Metal sobre Apple Silicon; no indica modelos concretos de NVIDIA, aunque el modo de dos maquinas asume un host CUDA externo para el Decider.
+- Consumer GPU: el paquete cabe en cualquier GPU con 1-2 GB libres; el modelo principal no se especifica. El Gatekeeper y el Steering Projector pueden ejecutarse en Apple Neural Engine sin GPU.
+- Opciones de despliegue: llama.cpp (KV Hadamard Q8_0, con proxy compatible con OpenAI y extraccion de token_embd en F16 desde un GGUF), TensorFold (PCKV v1 en Metal, sea en dos maquinas o en un solo Mac), MLX-oQ4-MTP como directorio de modelo principal, y configuracion DGX Spark mediante el flag --decider-mode spark.
+- Latencia y throughput: p50 de 273 ms para el Gatekeeper de 32 capas (21.047 ops ANE) y 0,881 ms p50 para el Steering Projector (99 ops ANE); 1,68-2,96 s por tarea en TensorFold Metal frente a 6-44 s nativos; reduccion del tiempo de pared MCP de 110,9 s a 45,8 s.
 
 ## Comparativa con modelos similares
 
-| Enfoque | Idea | Modelos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PreCogKV v3 (este) | Mapeo KV de modelo pequeno a modelo grande | Decider 4B + Qwen3.8-122B | no disponible | Apache 2.0 | Hugging Face y GitHub del autor |
-| PreCogKV v2 | Version anterior del mapeo KV | MapperV7 (1,05 GB) + 122B | no disponible | no disponible en la ficha | Repositorio del autor |
-| Decodificacion especulativa clasica | Propuestas de un modelo borrador validado por el modelo grande | p. ej. EAGLE, Medusa | no disponible | variable | vLLM, `llama.cpp` |
-| MTP K=4 (usado por el autor en el modelo base) | Prediccion multi-token nativa de Qwen3.8 | Qwen3.8-Flash-Next | no disponible | seguida del base | `llama.cpp` |
+| Paquete | Modelo principal congelado | Emisor | Tamano del mapeador | Precision blind | Aceleracion E2E | Runtimes |
+|---|---|---|---|---|---|---|
+| PreCogKV-Qwen3.8-Next-Flash-Decider-Flash-1.2 | Qwen3.8-Flash-Next (122B) | pplx-decider-flash-v1.2 (4B) | 316,7 MB | 41/44 (93,2%) | 2,67x (3,44x en 100GbE) | TensorFold, llama.cpp, Mac ANE |
+| PreCogKV-Qwen4-35B-A3B-Decider-Flash-1.3 | Qwen4-35B-A3B | pplx-decider-flash-v1.3 | 328,1 MiB | 114/120 (95,0%) en Q8 / 113/120 en BF16 | 1,94x (hasta 3,1x) | TensorFold, llama.cpp, Mac ANE |
+| PreCogKV v2 (mapper legacy) | Qwen3.8-Flash-Next (122B) | no disponible | 1,05 GB en 4 ficheros | 18,2 pp por debajo de v3 en datos no vistos | no disponible | llama.cpp |
 
-No se dispone de una comparativa con modelos de la misma categoria fuera de las variantes citadas por el autor, y los datos de parametros y contexto de las alternativas no estan disponibles en la informacion proporcionada.
+No se han encontrado en la informacion disponible alternativas de codigo abierto equivalentes a este esquema de teleportacion de KV cache entre modelos con modelo principal congelado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autosuficiente: requiere descargar y servir Qwen3.8-Flash-Next (122B) y pplx-decider-flash-v1.2 (4B) por separado, mas extraer `token_embd.weight` en FP16 del GGUF principal.
-- Los benchmarks estan autoevaluados por el autor sobre hardware especifico (Apple Silicon con RDMA y DGX Spark), con 14 y 44 tareas de alcance reducido; no hay replicacion independiente ni benchmarks academicos estandar.
-- La metadata de idiomas no esta declarada; las pruebas multilingues se limitan a ruso, por lo que el comportamiento en castellano u otras lenguas no esta verificado.
-- Riesgo de alucinacion y errores de argumento latente: la transferencia de KV es ciega y dependiente de la calidad del mapeador; un mapeo incorrecto puede propagar contexto erroneo al modelo principal sin posibilidad de deteccion directa.
-- La licencia Apache 2.0 cubre los adaptadores, pero el uso comercial queda sujeto a las licencias independientes de los modelos base (Qwen3.8-Flash-Next y pplx-decider-flash-v1.2), que deben verificarse por separado.
-- El paquete se publico el 26 de diciembre de 2026, sin descargas ni valoraciones registradas; el runtime `precog-kv` es externo y no se ha auditado.
-- Los resultados OOD-12 incluyen solo 12 casos y el Set-2 de contexto largo solo 8, por lo que las tasas porcentuales tienen alta varianza estadistica.
-- Algunos identificadores de modelos y articulos arXiv citados (por ejemplo `arxiv:2610.15095` o `Qwen3.8-Flash-Next`) no son verificables de forma independiente en la informacion disponible.
+- No es un LLM autonomo: requiere descargar y servir Qwen/Qwen3.8-Flash-Next y perplexity-ai/pplx-decider-flash-v1.2 por separado, con sus requisitos de hardware propios.
+- Regla estricta de emparejamiento: solo es compatible con Decider v1.2; usarlo con otras versiones no esta validado y puede degradar la precision.
+- La model card marca `inference: false` en el repositorio, lo que indica que no debe usarse de forma aislada como modelo de inferencia.
+- La longitud de contexto nativa del paquete no esta documentada; los benchmarks solo cubren 3,1K-12,6K tokens.
+- Los benchmarks reportados son del autor (53 descargas, 1 like en Hugging Face) y no han sido reproducidos por terceros; la precision del 93,2% se mide con PRECOG_EXACT_ID_GUARD=0, un guard desactivado en modo blind.
+- Riesgo de alucinacion propio del modelo principal; el paquete no elimina este comportamiento, solo reduce coste de prefill y guia el enrutamiento.
+- El soporte de idiomas se limita a ingles y ruso en los datos publicados; para otros idiomas no hay evaluacion.
+- El uso comercial esta permitido bajo licencia Apache 2.0, pero el modelo principal y el emisor tienen sus propias licencias que deben revisarse por separado.
+- El enrutamiento sin fuga de frases se ha medido con un conjunto pequeno (72 consultas OOD, 35 comprobaciones de leakage); puede no generalizar a dominios muy alejados.
+- El sidecar ANE solo esta disponible en Apple Silicon; el modo de un solo Mac no funciona en Linux ni en hosts CUDA.
+- La integracion con TensorFold depende de un PR abierto (PR #12032) no fusionado en el momento de la consulta, lo que puede implicar inestabilidad de API.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/B-ostrov/PreCogKV-Qwen3.8-Next-Flash-Decider-Flash-1.2
-- Repositorio de runtime: https://github.com/b-ostrov/PreCog-kv
-- Articulos citados en los tags, no verificados: `arxiv:2510.03215`, `arxiv:2610.15095`, `arxiv:2606.13594`, `arxiv:2609.00891`
-- Modelo base principal: Qwen/Qwen3.8-Flash-Next (referenciado en la model card, sin enlace directo)
-- Modelo base auxiliar: perplexity-ai/pplx-decider-flash-v1.2 (referenciado en la model card, sin enlace directo)
-- Imagen de resultados de benchmarks: `./assets/chart_precog_v3_qwen38_matlab.png` en el repositorio del modelo
+- Hugging Face: https://huggingface.co/B-ostrov/PreCogKV-Qwen3.8-Next-Flash-Decider-Flash-1.2
+- Repositorio GitHub del proyecto: https://github.com/b-ostrov/PreCog-kv
+- Modelo principal: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Modelo emisor: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
+- Paquete hermano v3.2: https://huggingface.co/B-ostrov/PreCogKV-Qwen4-35B-A3B-Decider-Flash-1.3
+- Pull request de TensorFold (PCKV v1): https://github.com/ashhart/TensorFold/pull/12032
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Articulos referenciados en los tags: arxiv:2510.03215, arxiv:2610.15095, arxiv:2606.13594, arxiv:2609.00891

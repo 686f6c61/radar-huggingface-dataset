@@ -2,106 +2,113 @@
 
 ## Resumen
 
-Qwen3-1.7B-CoreML es una conversión a Core ML de Qwen3-1.7B, el modelo de texto denso de 1.700 millones de parámetros de la familia Qwen3 de Alibaba, realizada por Xylolabs para ejecutarse sobre la Apple Neural Engine (ANE). El paquete incluye pesos cuantizados a 8 bits, ocupa 2,1 GB en el repositorio y limita la ventana de contexto a 2.048 tokens compartidos entre prompt y respuesta. Su propósito es ofrecer inferencia local acelerada por hardware en chips Apple Silicon con macOS 15 o superior, mediante el runtime xyloNPU de Xylolabs.
+Xylolabs/Qwen3-1.7B-CoreML es una conversión a formato Core ML del modelo Qwen/Qwen3-1.7B, empaquetado específicamente para ejecutarse en el Apple Neural Engine (ANE) de los chips Apple Silicon. Lo publica Xylolabs, un proyecto centrado en acelerar la inferencia de modelos open source en NPUs de dispositivos Apple mediante su runtime xyloNPU. El modelo resuelve un problema concreto: permitir inferencia local de un LLM de 1.700 millones de parámetros en ordenadores Mac sin GPU dedicada, aprovechando el Neural Engine con pesos cuantizados a 8 bits.
 
-La relevancia de esta conversión está en el rendimiento en hardware de consumo: en un Mac mini con M4, el modelo produce el primer token en 90 ms con un prompt de 25 tokens, 315 ms con uno de 199 tokens, y genera a 19 tokens por segundo. Frente a la alternativa Qwen3-1.7B-ctx1024-CoreML, con 1.024 tokens de contexto, esta versión sacrifica velocidad (24 tokens/s y 68 ms de prefilling en la variante corta) a cambio de duplicar la ventana.
+La relevancia actual radica en la combinación de tamaño compacto (repo de 2,1 GB), ventana de contexto limitada a 2.048 tokens en total (prompt más respuesta) y un rendimiento medido de 29 tokens por segundo en un Mac mini con M4, con una latencia de primer token de 48 ms. El modelo mantiene una divergencia KL muy baja respecto al original en FP32 (0,0010 en WikiText-2), lo que indica una cuantización cuidadosa.
 
-El modelo hereda la licencia Apache-2.0 del modelo original. La model card declara una divergencia KL de 0,0010 respecto al modelo FP32 de referencia en WikiText-2 y del 0,0009 en Wikipedia en coreano, con tasas de coincidencia del 98,6 % y el 98,2 % en el token más probable. No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+Al estar basado en Qwen3-1.7B, hereda la arquitectura transformer densa del modelo original y su licencia Apache-2.0, pero con las restricciones propias de la conversión a Core ML: requiere macOS 15 o posterior, Apple Silicon, y el runtime xyloNPU v0.4.0 o superior para ejecutarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), convertido a Core ML para Apple Neural Engine |
-| Parametros totales | 1.700 millones (modelo base Qwen/Qwen3-1.7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (prompt y respuesta juntos) |
-| Tipos de cuantizacion | Pesos de 8 bits |
-| Idiomas soportados | No disponible (la model card incluye evaluacion en coreano; no se declara la lista de idiomas) |
+| Arquitectura | Transformer denso (base: Qwen/Qwen3-1.7B) convertido a Core ML para Apple Neural Engine |
+| Parametros totales | 1,7 mil millones (1.7B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 2.048 tokens en total (prompt + respuesta), divididos en 4 bloques de 512 |
+| Tipos de cuantizacion | Pesos en 8 bits (Core ML) |
+| Idiomas soportados | No disponibles en la ficha; el modelo base Qwen3 soporta multilingue, con pruebas del autor en ingles y coreano |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (paquete .mlmodel/.mlpackage), 2,1 GB en el repositorio |
+| Formato de pesos | Core ML (model.mlmodel particionado en part-00 a part-03 y ane.json) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el transformer denso de Qwen3-1.7B, base de la familia Qwen3 de Alibaba, del que no se detallan en la información disponible ni la composición del dataset ni el proceso de entrenamiento (RLHF, DPO u otras etapas). Xylolabs no ha reentrenado el modelo: ha realizado una conversión y cuantización a 8 bits compatible con Core ML y la Apple Neural Engine, por lo que el comportamiento lingüístico y de razonamiento proviene del modelo original.
+El modelo es una conversión a Core ML de Qwen/Qwen3-1.7B, un transformer denso de 1.700 millones de parámetros desarrollado por el equipo Qwen (Alibaba). No se han publicado detalles específicos del entrenamiento de Qwen3-1.7B en la información disponible de esta ficha, por lo que se remite a la model card del modelo original. La conversión de Xylolabs no reentrena el modelo: cuantiza los pesos a 8 bits y los empaqueta para el Apple Neural Engine mediante su pipeline basado en tensix-bfp-gptq.
 
-La innovación técnica documentada está en la conversión: los pesos de 8 bits se comparan contra la referencia original en FP32 en la propia Neural Engine, con una divergencia KL de 0,0010 en WikiText-2 y 0,0009 en Wikipedia en coreano, y una coincidencia en el token más probable del 98,6 % y el 98,2 % respectivamente. La model card indica que esta conversión se aproxima más al original que otras compilaciones de 8 bits o menos del archivo BENCHMARKS.md. El runtime xyloNPU ejecuta la inferencia sin el paso de razonamiento del modelo (modo think desactivado) y siempre selecciona el token más probable (decodificación greedy).
+La innovación técnica destacable de esta conversión es la gestión de la caché KV dividida en cuatro bloques de 512 tokens, donde cada paso de decodificación lee únicamente los bloques en uso, lo que mejora el rendimiento en contextos largos (de 29 tokens/s en el primer bloque a 25 tokens/s en el último). El runtime xyloNPU ejecuta la inferencia sin el paso de razonamiento del modelo original (thinking mode desactivado) y con decodificación greedy (selección del token más probable). La precisión medida frente al original en FP32 es muy alta: divergencia KL de 0,0010 en WikiText-2 con un 98,6% de coincidencia en el token más probable, y 0,0009 en Wikipedia en coreano con un 98,2% de coincidencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y otros idiomas, según las capacidades del modelo Qwen3 base.
-- Razonamiento y matemáticas en el rango propio de un modelo de 1,7B; no se documentan evaluaciones específicas.
-- Generación de código y soporte de conversaciones multi-turno dentro del límite de 2.048 tokens.
-- Servidor compatible con la API de chat de OpenAI (`/v1`) mediante `xylo-npu serve`.
-- Ejecución local en hardware Apple Silicon, sin necesidad de GPU dedicada ni conexión a la nube.
-- Decodificación greedy forzada: el runtime declara que siempre elige el token más probable.
-- Modo think no disponible en esta conversión, según la model card.
+- Generación de texto y conversación multi-turno en el formato OpenAI chat completions (vía `xylo-npu serve`).
+- Razonamiento y respuesta a preguntas generales, heredadas de Qwen3-1.7B.
+- Capacidades multilingües del modelo base; el autor valida precisión en inglés y coreano.
+- Decodificación greedy (sin muestreo ni thinking mode en la inferencia con xyloNPU).
+- Servidor HTTP compatible con la API de OpenAI en `http://127.0.0.1:8000/v1`.
+- Ejecución en local sin conexión, aprovechando el Neural Engine del chip Apple.
+- Limitación importante: ventana de 2.048 tokens compartida entre prompt y respuesta, insuficiente para tareas que requieran contextos extensos.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en macOS: el modelo se sirve en `http://127.0.0.1:8000/v1` con una interfaz compatible con la API de OpenAI, lo que permite integrarlo en aplicaciones de escritorio sin salida a Internet.
-- Autocompletado y respuestas rápidas en Mac mini M4: con 90 ms hasta el primer token en prompts cortos, es adecuado para interfaces que requieren feedback casi inmediato.
-- Resumen y extracción de información en documentos breves: la ventana de 2.048 tokens cubre correos, mensajes y párrafos de documentación, con inferencia a 19 tokens/s.
-- Prototipado de agentes de código en local: la integración con coding agents mediante el prompt de arranque de xyloNPU y la API compatible con OpenAI permite exponer el modelo como endpoint local de bajo consumo.
-- Evaluación de hardware Apple Silicon en investigación: útil como referencia para comparar latencias y tasas de tokens entre generaciones de chips (M4 y posteriores) con hardware de consumo.
-- Aplicaciones multiplataforma Core ML en iOS/macOS: el formato Core ML permite empaquetar el modelo dentro de una aplicación de Apple y aprovechar la Neural Engine sin dependencias de Python en tiempo de ejecución.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones breves de hasta 2.048 tokens totales a 29 tokens/s en un Mac mini M4, con latencia de primer token de 48 ms, adecuado para preguntas puntuales sin depender de la nube.
+- Autocompletado y generación de texto en aplicaciones de escritorio nativas de macOS: al integrarse como Core ML, se puede empaquetar dentro de una app sin framework Python y ejecutarse íntegramente en el Neural Engine.
+- Prototipado de chatbots en Apple Silicon sin GPU: útil para desarrolladores que quieren evaluar el comportamiento de un LLM de 1.7B en local antes de pasar a soluciones escalables con vLLM o llama.cpp.
+- Tareas de clasificación y respuesta corta enriqueciendo pipelines existentes: la API compatible con OpenAI permite sustituir llamadas a endpoints remotos por un servicio local en `127.0.0.1:8000`.
+- Desarrollo de agentes y automatizaciones en entornos con privacidad estricta: al ejecutarse en el dispositivo no se envía información a servicios externos, útil para resúmenes de documentos personales de hasta ~1.700 tokens de contenido.
+- Educación y demos técnicas sobre inferencia en NPUs: el runtime xyloNPU permite mostrar cómo se compila y ejecuta un transformer en el Neural Engine de Apple, con métricas de KL y tokens/s controladas.
+- Aplicaciones de traducción e interacción en inglés/coreano: la validación del autor en Wikipedia en coreano (KL 0,0009) sugiere buen comportamiento en tareas multilingües acotadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Divergencia KL en WikiText-2 (vs. FP32) | 0,0010 |
-| Divergencia KL en Wikipedia en coreano (vs. FP32) | 0,0009 |
-| Coincidencia en el token más probable (WikiText-2) | 98,6 % |
-| Coincidencia en el token más probable (coreano) | 98,2 % |
-| Primer token, prompt de 25 tokens (Mac mini M4) | 90 ms |
-| Primer token, prompt de 199 tokens (Mac mini M4) | 315 ms |
-| Velocidad de generación (Mac mini M4) | 19 tokens/s |
-| Arranque inicial con compilación de macOS | ~1 min 30 s |
-| Arranques posteriores | ~3 s |
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. El autor proporciona métricas propias de velocidad y fidelidad a la cuantización:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La comparación con la variante de contexto corto (Qwen3-1.7B-ctx1024-CoreML) da 68 ms y 225 ms de primer token y 24 tokens/s, con pesos y respuestas idénticos.
+| Metrica | Valor |
+|---|---|
+| Tokens/s (0-512 tokens de contexto) | 29 tokens/s |
+| Tokens/s (513-1.024 tokens) | 27 tokens/s |
+| Tokens/s (1.025-1.536 tokens) | 26 tokens/s |
+| Tokens/s (1.537-2.048 tokens) | 25 tokens/s |
+| Velocidad de lectura del prompt (hasta 512 tokens) | 1.488 tokens/s |
+| Velocidad de lectura del prompt (1.537-2.048 tokens) | 1.020 tokens/s |
+| Latencia del primer token (Mac mini M4, pregunta corta) | 48 ms |
+| Divergencia KL vs. FP32 (WikiText-2) | 0,0010 |
+| Coincidencia token más probable (WikiText-2) | 98,6% |
+| Divergencia KL vs. FP32 (Wikipedia coreano) | 0,0009 |
+| Coincidencia token más probable (Wikipedia coreano) | 98,2% |
+
+Los datos de velocidad fueron medidos en un Mac mini con chip M4. No se especifica el chip exacto del Mac mini ni la RAM instalada.
 
 ## Requisitos de hardware
 
-- Apple Silicon con macOS 15 o superior; la inference se ejecuta en la Apple Neural Engine.
-- Repositorio de 2,1 GB y aproximadamente 9,5 GB de espacio libre en disco para las copias que macOS compila.
-- Dependencias de entorno: Python 3.14, uv, Rust 1.100 o superior y xyloNPU v0.3.0 o posterior.
-- No cabe en GPU de consumo PC (no es un formato GPU); la ruta de despliegue es exclusivamente Core ML en hardware Apple.
-- Despliegue: CLI `xylo-npu run`, servidor `xylo-npu serve` (API compatible con OpenAI en `127.0.0.1:8000/v1`).
-- Rendimiento medido en Mac mini M4: 90 ms de primer token con prompt de 25 tokens, 315 ms con prompt de 199 tokens, 19 tokens/s de generación.
-- No se dispone de datos de latencia o throughput para otros chips Apple (M1, M2, M3, M4 Pro/Max).
+- Diseñado exclusivamente para Apple Silicon (Neural Engine); no se puede ejecutar en GPUs NVIDIA ni AMD con este empaquetado.
+- Requiere macOS 15 o posterior.
+- Repo de 2,1 GB en disco; el autor recomienda unos 19 GB libres adicionales para las copias que macOS compila para el Neural Engine.
+- Rendimiento de referencia: Mac mini M4 con 29 tokens/s y latencia de primer token de 48 ms.
+- No cabe en GPUs de consumo estándar (RTX 4090, etc.) con este formato; para esas plataformas habría que usar el Qwen3-1.7B original en GGUF/safetensors con llama.cpp, Ollama o vLLM.
+- Opciones de despliegue: runtime propio xyloNPU (v0.4.0 o superior) con comandos `xylo-npu fetch`, `xylo-npu run` y `xylo-npu serve`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en el formato Core ML.
+- Requisitos adicionales del runtime: Python 3.14, `uv` y Rust 1.100 o superior.
+- El primer arranque tarda cerca de un minuto mientras macOS prepara el modelo para el Neural Engine; los arranques posteriores tardan unos 2 segundos.
+- Durante los primeros ~3 minutos tras el primer arranque, las respuestas que superen 512 tokens pueden pausarse hasta 20 segundos mientras el runtime prepara el resto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-1.7B-CoreML | 1,7B, pesos 8 bits (2,1 GB) | 2.048 tokens | 90 ms primer token, 19 tokens/s (M4); KL 0,0010 en WikiText-2 | Apache-2.0 | Hugging Face, requiere xyloNPU |
-| Qwen3-1.7B-ctx1024-CoreML | 1,7B, pesos 8 bits | 1.024 tokens | 68 ms primer token, 24 tokens/s (M4); KL no indicado | Apache-2.0 | Hugging Face, requiere xyloNPU |
-| Qwen/Qwen3-1.7B (original) | 1,7B | Contexto de Qwen3-1.7B (no detallado en la información disponible) | No disponible en esta ficha | Apache-2.0 | Hugging Face |
-| Otras compilaciones de 8 bits o menos de Qwen3-1.7B | 1,7B | No disponible | Mencionadas en BENCHMARKS.md sin cifras publicadas en la info disponible | No disponible | No disponible |
+| Xylolabs/Qwen3-1.7B-CoreML | 1,7B | 2.048 tokens (prompt + respuesta) | Core ML, Apple Neural Engine | Apache-2.0 | Decodificación greedy, sin thinking; 29 tokens/s en M4 |
+| Qwen/Qwen3-1.7B (original) | 1,7B | Superior al límite de esta conversión (consultar model card original) | Safetensors / PyTorch | Apache-2.0 | Modelo base; soporta thinking mode y muestreo |
+| Qwen3-4B-CoreML u otras conversiones Core ML | 4B | No disponible | Core ML | Apache-2.0 | Mayor capacidad pero requisitos de memoria y latencia superiores |
+| Llama-3.2-1B-Instruct | 1,24B | Mayor (según model card) | Safetensors / GGUF | Llama 3.2 Community License | Alternativa de tamaño similar, no optimizada para ANE |
 
-No se dispone de datos comparativos frente a otros modelos de tamaño similar (Llama 3.2 1B, Gemma 2 2B) en la información proporcionada.
+No se dispone de más comparativas publicadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 2.048 tokens en total para prompt y respuesta, insuficiente para documentos largos o conversaciones extensas.
-- El modo de razonamiento del modelo (step think) queda desactivado en xyloNPU, por lo que se pierde la capacidad de cadena de pensamiento de Qwen3.
-- Decodificación siempre greedy: no hay control de temperatura ni muestreo, lo que reduce la diversidad de las respuestas.
-- Solo funciona en Apple Silicon con macOS 15 o superior; no es portable a Linux, Windows ni GPU de PC.
-- Requiere un proceso de compilación inicial de unos 90 segundos y ~9,5 GB de disco.
-- No se documentan sesgos del modelo convertido; al ser una cuantización del original, hereda los sesgos de Qwen3-1.7B (no detallados en la información disponible).
-- Riesgo de alucinación propio de un modelo de 1,7B, no evaluado en la model card.
-- Licencia Apache-2.0 permite uso comercial; es necesario revisar el fichero NOTICE incluido en el repositorio para las atribuciones y avisos de terceros.
-- La evaluación publicada mide fidelidad frente al FP32 original (KL y coincidencia de token), no calidad de tareas; no hay evidencia de rendimiento en benchmarks estándar.
+- Solo funciona en Apple Silicon con macOS 15 o posterior; no es portable a Linux, Windows ni GPUs convencionales.
+- La ventana de contexto está limitada a 2.048 tokens compartidos entre prompt y respuesta, lo que restringe seriamente tareas de contexto largo.
+- El runtime xyloNPU ejecuta sin thinking mode y siempre de forma greedy, por lo que no se reproduce la calidad máxima del Qwen3-1.7B original (no hay muestreo ni razonamiento explícito).
+- Requiere la versión v0.4.0 o superior de xyloNPU; builds anteriores de los archivos son incompatibles (changelog del 2026-12-27).
+- El primer arranque es lento (~1 minuto) y las respuestas largas pueden pausarse hasta 20 segundos durante los primeros minutos.
+- Consumo de disco elevado: 2,1 GB del repo más hasta ~19 GB de copias compiladas por macOS; si falta espacio, macOS las elimina y el siguiente arranque vuelve a ser lento.
+- Riesgo de alucinación propio de un LLM de 1,7B; la cuantización a 8 bits introduce desviaciones mínimas (KL 0,0010) pero medibles.
+- Licencia Apache-2.0 permite uso comercial, pero el autor incluye un archivo NOTICE que conviene revisar.
+- La ficha del modelo no declara oficialmente la lista de idiomas soportados; aunque el modelo base es multilingüe, el autor solo valida calidad en inglés y coreano.
+- No hay benchmarks estandarizados publicados (MMLU, HumanEval, GSM8K) para esta conversión, por lo que la evaluación de calidad debe basarse en las métricas de fidelidad respecto al FP32.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-1.7B-CoreML
-- Variante de contexto corto: https://huggingface.co/Xylolabs/Qwen3-1.7B-ctx1024-CoreML
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-1.7B-CoreML
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen3-1.7b-coreml/
 - Repositorio xyloNPU: https://github.com/XylolabsInc/xyloNPU
-- Repositorio de assets y referencia: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentación de uv: https://docs.astral.sh/uv/
-- BENCHMARKS.md: referenciado en la model card sin URL directa disponible
-- NOTICE: incluido en el repositorio, sin URL directa disponible
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmark detallado (BENCHMARKS.md): https://huggingface.co/Xylolabs/Qwen3-1.7B-CoreML/blob/main/BENCHMARKS.md
+- Aviso de licencia (NOTICE): https://huggingface.co/Xylolabs/Qwen3-1.7B-CoreML/blob/main/NOTICE

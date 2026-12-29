@@ -1,76 +1,83 @@
 # Chrissstopher/witness
 
 ## Resumen
-Witness es un paquete de modelos de síntesis de voz (text-to-speech) publicado por el usuario Chrissstopher, que reempaqueta los pesos de la familia Chatterbox de Resemble AI en un formato propietario denominado `.cbw`, pensado para ser consumido por la aplicación Witness. No es un modelo entrenado desde cero: el autor indica explícitamente que "no se entrenó ningún modelo para esta página", sino que se han convertido, reordenado y cuantizado pesos de Chatterbox (v2, v3), Chatterbox Turbo, Chatterbox Nano y los modelos multilingües específicos de idioma (zh-cmn, pt-br, hi, es-es, es-mx-latam, pt-pt).
+Witness es un paquete de modelos de texto a voz (TTS) empaquetado en formato propietario `.cbw` para el programa Witness, un reproductor y generador de voz que carga los pesos sin necesidad de PyTorch. El autor del repositorio, Chrissstopher, no ha entrenado ningún modelo: ha convertido y reorganizado los pesos de los modelos Chatterbox de Resemble AI (v2, v3, Turbo, Nano, variantes multilingües y Phonon 31M de Gradium) para que el programa Witness pueda leerlos. La relevancia de este repositorio es que agrupa en un único lugar los modelos base, los módulos de flujo, vocoder, codificador de voz y el watermarker Perth, con conversiones a Vulkan y Metal para ejecución en GPU de consumo.
 
-El repositorio ocupa 28,1 GB e incluye componentes separados: modelos de lenguaje (`t3*.cbw`), modelos de flujo (`flow*.cbw`), vocoders (`vocoder*.cbw`), codificador de voz (`voice*.cbw`), watermarking Perth (`watermark.cbw`, `detector.cbw`) y utilidades de tokenización para chino (`zh.cbw`). Su relevancia práctica reside en la portabilidad del stack completo de Chatterbox a Vulkan y Metal con el watermark Perth siempre activo, aunque el formato no es compatible con las librerías estándar de Hugging Face.
+Al tratarse de una redistribución de pesos existentes en un formato propio, las capacidades reales (idiomas, clonación de voz, calidad) provienen de los modelos Chatterbox subyacentes: arquitectura TTS autoregresiva con clonación por prompt, 23 idiomas en las variantes v2/v3 y watermark Perth integrado en la síntesis. El repositorio ocupa 28,2 GB y aloja múltiples archivos separados por componente (LM de texto a tokens de voz, flujo, vocoder, vocabulario, detector de voz).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basado en Chatterbox (modelo de lenguaje T3 + modelo de flujo + vocoder); detalles internos no disponibles |
-| Parametros totales | no disponible (repo total 28,1 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Formato propietario `.cbw`; se mencionan pesos en 16 bits y descomposición de números en "partes" (split) para algunos modelos; no disponible la lista de niveles de cuantización |
-| Idiomas soportados | ar, da, de, el, en, es, fi, fr, he, hi, it, ja, ko, ms, nl, no, pl, pt, ru, sv, sw, tr, zh (23 idiomas, con variantes es-es, es-mx-latam, pt-br, pt-pt, zh-cmn) |
-| Licencia | MIT y otros (mit-and-others); vocabulario con Modified MIT; componentes BSD/ISC; detalles en LICENSES.txt |
-| Formato de pesos | `.cbw` (propietario de Witness); procede de safetensors de ResembleAI |
+| Arquitectura | TTS autoregresivo por componentes (LM de texto a tokens de voz, flow matching para espectrograma, vocoder neuronal); pesos en formato propio `.cbw` |
+| Parametros totales | No disponible (suma de LM Chatterbox + flujo + vocoder + encoders de voz; no desglosados en la información) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (no es un modelo de contexto de texto) |
+| Tipos de cuantizacion | Pesos en 16 bits (t3.cbw); `t3-v3-split.cbw` y `metal/t3-v3-split.cbw` con números divididos en partes equivalentes para GPU Vulkan y Metal |
+| Idiomas soportados | ar, da, de, el, en, es, fi, fr, he, hi, it, ja, ko, ms, nl, no, pl, pt, ru, sv, sw, tr, zh (cobertura de 23 idiomas en v2/v3; variantes específicas para es-ES, es-MX-Latam, pt-BR, pt-PT, hi, zh-cmn) |
+| Licencia | MIT para los archivos convertidos, con componentes bajo otras licencias (`mit-and-others`, detalle en LICENSES.txt); vocabulario de Turbo/Nano bajo Modified MIT |
+| Formato de pesos | `.cbw` (formato propio de Witness); originales redistribuidos en safetensors, JSON y tokenizer |
 
 ## Arquitectura y entrenamiento
-La arquitectura corresponde a la familia Chatterbox de Resemble AI: un modelo de lenguaje autorregresivo T3 que genera tokens de habla a partir de texto, seguido de un modelo de flujo que convierte tokens en espectrograma y un vocoder que lo transforma en audio muestra a muestra. El repo incluye variantes `t3-v2`, `t3-v3`, `t3` (inglés), `t3-zh-cmn`, `t3-pt-br`, `t3-hi`, `t3-es-es`, `t3-es-mx-latam`, `t3-pt-pt`, `turbo` (con vocabulario propio) y `nano`. Los "flow" son `flow.cbw` (basado en `s3gen.safetensors`) y `flow_turbo.cbw` (dos pasos, `s3gen_meanflow.safetensors`).
+Witness no entrena modelos: empaqueta los pesos de Resemble AI Chatterbox (Chatterbox base, Turbo, Nano, y las variantes multilingües zh-cmn, pt-br, hi, es-es, es-mx-latam, pt-pt) y Phonon 31M de Gradium. Cada archivo `.cbw` corresponde a un componente del pipeline de síntesis: `t3` (transformador de texto a tokens de voz), `flow`/`flow_turbo` (modelo de flujo matching que convierte tokens de voz en espectrograma), `vocoder`/`vocoder-v3` (que convierte el espectrograma en audio), `voice`/`voice_turbo` (tokenizador de voz, encoder de hablante y encoder de voz para clonación por prompt) y `watermark`/`detector` (codificador y decodificador de Perth).
 
-No hubo entrenamiento en este repositorio: las transformaciones documentadas incluyen reordenación de tensores, mezcla de pesos y normas (vocoder), conversión a 16 bits (`t3.cbw`), descomposición de números en partes equivalentes (`t3-v3-split.cbw` y versión Metal), y tablas auxiliares para la transformada de Fourier, remuestreo y codificación del watermark Perth. La voz se obtiene de una grabación mediante un tokenizador de habla, speaker encoder y voice encoder (`voice.cbw`), con una ventana de 400 números para Turbo y Nano (`voice_turbo.cbw`).
+Las transformaciones aplicadas a los originales son estructurales, no de valores: reordenación de tensores, almacenamiento en 16 bits para el modelo inglés (`t3.cbw`), división de números en partes equivalentes para las variantes Vulkan/Metal, multiplicación de pesos y normas en el vocoder, y tablas precalculadas de transformada de Fourier y cambio de frecuencia de muestreo para el watermarker. No hay información disponible sobre los conjuntos de entrenamiento, número de tokens, ni procesos de alineación (RLHF/DPO) de los modelos base, porque el autor no los modifica.
 
 ## Capacidades
-- Síntesis de voz (TTS) multilingüe en 23 idiomas, incluyendo variantes regionales de español (es-es, es-mx-latam) y portugués (pt-br, pt-pt).
-- Clonación de voz a partir de un audio de referencia (`voice.cbw`).
-- Modelos específicos por idioma para mandarín, hindi y portugués, además de los modelos multilingües generados para 23 lenguas.
-- Variantes de eficiencia: Turbo (flujo en dos pasos) y Nano (presumiblemente pensados para menor huella de cómputo; tamaños exactos no disponibles).
-- Watermarking obligatorio con Perth: `watermark.cbw` inserta la marca y `detector.cbw` la detecta.
-- Tokenización de chino mediante `zh.cbw` (spacy-pkuseg, tablas de caracteres Cangjie).
-- Gestión automática de componentes: el comando `witness get v3` descarga lo necesario; salida en WAV (`-o archivo.wav`).
-- Aceleración por Vulkan (tarjetas gráficas) y Metal (GPU de Mac) mediante archivos `-split`.
+- Generación de voz a partir de texto (text-to-speech) en 23 idiomas.
+- Clonación de voz mediante prompt de audio (lectura de un hablante desde una grabación a través del componente `voice`).
+- Variantes específicas para español de España, español de Latinoamérica, portugués de Brasil, portugués de Portugal, hindi y mandarín.
+- Modelos optimizados de tres tamaños: Chatbbox base, `turbo` (dos pasos de flujo, más rápido) y `nano` (menor tamaño).
+- Aplicación automática de watermark Perth a toda la síntesis generada con Chatterbox.
+- Detección de watermark mediante el componente `detector`.
+- Generación por lotes y salida a WAV mediante la CLI de Witness (`witness "texto" -o salida.wav`).
+- Ejecución en GPUs consumidoras mediante bins Vulkan y Metal (`t3-v3-split.cbw`).
+- No incluye tool calling, agentes, razonamiento multietapa ni visión: es una suite puramente de síntesis de voz.
 
 ## Casos de uso
-- Audiolibros y narración en español peninsular: usar `t3-es-es.cbw` junto con `flow_turbo.cbw` y `vocoder-v3.cbw` para sintetizar capítulos largos desde texto, aprovechando la variante regional específica para una prosodia más natural.
-- Atención al cliente con voz personalizada: clonación de voz mediante `voice.cbw` a partir de locuciones de marca para mantener consistencia en respuestas automáticas, con watermark Perth que permite auditar el contenido generado.
-- Localización de vídeos y podcasts: un mismo texto puede renderizarse en 23 idiomas con `t3-v3.cbw` o con modelos por idioma, reduciendo coste frente a doblaje humano.
-- Accesibilidad y lectura de pantalla: integración en aplicaciones de lectura que conviertan texto de documentos, noticias o correos en audio con voces clonadas del propio usuario.
-- Generación de voz para personajes de videojuego: combinar múltiples referencias de voz y las variantes Turbo/Nano para diálogos dinámicos en tiempo de ejecución en GPUs de consumo.
-- Prototipado en macOS con Metal: usar los archivos de `metal/` para experimentar con TTS clonado en ordenadores Apple sin infraestructura CUDA.
-- Comprobación de procedencia de audio: usar `detector.cbw` para verificar si una grabación sintetizada contiene la marca Perth, útil en flujos de moderación de contenido.
+- Locución de audiolibros y narración de contenidos largos: el modelo TTS convierte capítulos de texto en audio con voz consistente; las variantes es-ES y es-MX-Latam permiten escoger variedad dialectal sin reentrenar.
+- Atención telefónica y agentes de voz en local: integrando el pipeline las empresas pueden sintetizar respuestas en tiempo real sin depender de APIs de terceros, usando Turbo para baja latencia y Nano para dispositivos con poca VRAM.
+- Audiolibros y podcast multilingües: la cobertura de 23 idiomas permite adaptar el mismo guion a múltiples mercados con un único despliegue y un archivo de voz por idioma.
+- Accesibilidad para lectura de documentos: conversión de PDFs, correos y noticias a audio para personas con discapacidad visual, ejecutada íntegramente en la máquina del usuario.
+- Prototipado de personajes y doblaje en videojuegos: clonación de voces desde muestras cortas y generación rápida de diálogos de prueba con el modelo Turbo.
+- Verificación de integridad de audio en producción: el componente `detector.cbw` permite comprobar que una grabación salió de Chatterbox gracias al watermark Perth, útil para políticas anti-suplantación.
+- Investigación sobre TTS sin PyTorch: el formato `.cbw` y los bins Vulkan/Metal facilitan la evaluación comparativa de los modelos Chatterbox en entornos minimalistas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de MOS, WER ni comparativas de rendimiento de los archivos convertidos.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible numéricamente; el repo completo ocupa 28,1 GB, pero cada inferencia carga solo los componentes necesarios (`witness get v3`), por lo que la huella es fraccionaria.
-- GPU recomendadas: no disponibles datos concretos; se mencionan soporte explícito para Vulkan (tarjetas gráficas discreta) y Metal (Mac), lo que implica compatibilidad con GPUs de consumo y Apple Silicon.
-- Cabe en GPU de consumo: presumiblemente sí para modelos Nano y Turbo, aunque no se especifican modelos concretos (RTX 4090, etc.).
-- Opciones de despliegue: exclusivamente la aplicación Witness (`witness get v3`, `witness "texto" -o salida.wav`). La model card indica que Chatterbox y otras herramientas no pueden leer los archivos `.cbw`.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 28,2 GB en total, pero cada ejecución solo carga los componentes necesarios (`t3*`, `flow*`, `vocoder*`, `voice*`, `watermark*`).
+- Los bins `t3-v3-split.cbw` y `metal/t3-v3-split.cbw` están preparados para GPUs con Vulkan y para la GPU de Mac (Metal), lo que señala como objetivo principal hardware de consumo (Apple Silicon y tarjetas con Vulkan).
+- Tamaño de VRAM por componente: no disponible. Al ser un TTS con LM tipo transformer y flujo, se espera uso inferior a una RTX 4090/RTX 3090 (24 GB) pero no hay cifra confirmada en la información.
+- No se detalla compatibilidad con CUDA, vLLM, llama.cpp, Ollama ni TGI; el único runtime soportado es Witness (`witness get v3`).
+- Latencia y throughput: no disponibles; la variante `flow_turbo` (dos pasos) sugiere un objetivo de mayor velocidad frente a `flow.cbw`.
+- Los modelos originales safetensors de Resemble AI y Phonon pueden usarse con sus propias herramientas si el usuario prefiere un stack estándar.
 
 ## Comparativa con modelos similares
-| Modelo | Tipo | Idiomas | Formato | Licencia | Disponibilidad |
+
+| Modelo | Tipo | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Witness (Chrissstopher) | Paquete TTS Chatterbox reconvertido | 23 | `.cbw` propietario | MIT y otros | Hugging Face (repo `Chrissstopher/witness`) |
-| Chatterbox (ResembleAI) | TTS original con clonación de voz | inglés y familia multilingüe | safetensors | MIT u otras según variante | Hugging Face (oficial ResembleAI) |
-| Chatterbox Turbo / Nano | Variantes de eficiencia de Chatterbox | según variante | safetensors | MIT | Hugging Face (oficial ResembleAI) |
-| Chatterbox Multilingual (es-es, es-mx-latam, etc.) | Variantes regionales | un idioma por modelo | safetensors | MIT | Hugging Face (oficial ResembleAI) |
+| Witness (Chrissstopher) | Paquete TTS con T3 + flow + vocoder + watermark | 23 | MIT y otras | `.cbw` propio | Hugging Face, 0 descargas, 0 likes |
+| Resemble AI Chatterbox (base original) | TTS con clonación de voz | 1 + variantes multilingües | MIT | safetensors | Hugging Face ResembleAI |
+| Resemble AI Chatterbox Multilingual (v2/v3) | TTS multilingüe | 23 | MIT | safetensors | Hugging Face ResembleAI |
+| Gradium Phonon 31M | TTS ligero | inglés (phonon-31m-en) | no disponible | safetensors | Hugging Face gradium |
+
+El paquete Witness no aporta calidad propia: su utilidad frente a los originales es la unificación en un único formato y la disponibilidad de bins Vulkan/Metal para el runtime Witness. Para un despliegue estándar con Python, los repositorios de Resemble AI y Gradium son la opción preferente.
 
 ## Limitaciones y advertencias
-- No es un modelo original: es un repaquete no afiliado a Resemble AI; la calidad heredada es la de los modelos Chatterbox subyacentes.
-- Los archivos `.cbw` solo los lee Witness; no son compatibles con librerías estándar de Hugging Face, vLLM, llama.cpp ni otras herramientas de inferencia TTS.
-- El watermark Perth siempre se inserta en el audio generado; no es opcional dentro de Witness.
-- Licencia "mit-and-others": las condiciones por componente (vocabulario Modified MIT, componentes BSD/ISC, "las redes detrás" de flow y vocoder) deben revisarse en `LICENSES.txt` antes de uso comercial.
-- Riesgo de uso indebido de clonación de voz: la clonación requiere consentimiento de la persona cuya voz se replica; el watermark facilita la detección pero no impide el abuso.
-- No hay datos públicos de evaluación ni de calidad subjetiva (MOS) para este paquete.
-- El repo no especifica requisitos exactos de VRAM ni latencias por modelo, lo que complica el dimensionamiento de producción.
-- Ausencia de descargas y likes (0/0) en el momento de la consulta; proyecto muy reciente (creado y actualizado el 26-12-2026).
+- El código de Witness y los `.cbw` no son compatibles con el ecosistema PyTorch/Hugging Face `transformers`; para usarlos hay que instalar Witness desde el repositorio de GitHub del autor.
+- No hay datos de entrenamiento, benchmarks ni evaluación de calidad publicados en el repositorio.
+- La licencia es una combinación de MIT y otras (vocabularios bajo Modified MIT, componentes de Perth/MIT, redes de terceros señaladas en `LICENSES.txt`); antes de uso comercial hay que revisar el archivo de licencias completo para confirmar restricciones de cada componente.
+- Todos los audios generados con Chatterbox llevan watermark Perth, lo que puede no ser deseable en algunos usos comerciales o de doblaje.
+- Al no haber sido entrenado ni ajustado por Chrissstopher, los sesgos y la alucinación (pronunciación errónea, voces inestables) heredan los de los modelos base; no se documentan en el repositorio.
+- El modelo es TTS: no procesa razonamiento, código ni contexto largo de texto, y no se especifica cobertura prosódica ni capacidad de control de emoción/estilo.
+- El proyecto tiene 0 descargas y 0 likes, sin evidencia de adopción ni mantenimiento continuado.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Chrissstopher/witness
-- Licencias: https://huggingface.co/Chrissstopher/witness/blob/main/LICENSES.txt
-- Resemble AI: https://huggingface.co/ResembleAI
-- Watermark Perth: https://github.com/resemble-ai/Perth
+- Repositorio en Hugging Face: https://huggingface.co/Chrissstopher/witness
+- Archivo de licencias: https://huggingface.co/Chrissstopher/witness/blob/main/LICENSES.txt
+- Programa Witness (GitHub): https://github.com/chris9154/witness
+- Chatterbox (Resemble AI): https://huggingface.co/ResembleAI
+- Whisperer de watermark Perth: https://github.com/resemble-ai/Perth
+- Phonon (Gradium): https://huggingface.co/gradium

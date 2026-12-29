@@ -2,105 +2,94 @@
 
 ## Resumen
 
-RWKV7-Decision-2.9B es un modelo de decisión construido sobre una columna vertebral recurrente RWKV-7, desarrollado por RWKV-Agent-Lab. No es un modelo generativo al uso: recibe un estado (texto o JSON) y una o varias preguntas tipadas, y devuelve en una sola pasada una probabilidad calibrada para cada opción, sin generar texto libre. Es un ajuste fino completo del modelo base RWKV7-G1l 2.9B, con 2.948.065.280 parámetros reales según los pesos safetensors.
+RWKV7-Decision-2.9B es un modelo de decisión construido sobre una columna vertebral recurrente RWKV-7, desarrollado por RWKV-Agent-Lab como un fine-tune completo de RWKV7-G1l-2.9B. A diferencia de un modelo generativo convencional, recibe un estado (texto o JSON) y un conjunto de preguntas tipadas, y devuelve una probabilidad calibrada por cada opción en una sola pasada, sin generar texto. Con 2.948.065.280 parámetros y una ventana de contexto de 34.304 tokens, está diseñado para tareas de clasificación, enrutamiento de LLM, guardrails y puntuación con niveles ordenados.
 
-El modelo resuelve el problema del enrutamiento y la clasificación determinista en pipelines de agentes: en lugar de pedir a un LLM que "elija" una opción mediante generación autoregresiva (con riesgo de formato, latencia y alucinación), devuelve directamente una distribución de probabilidad sobre opciones predefinidas. Soporta tres tipos de pregunta: elección entre N opciones nombradas (hasta 255 en una pasada), sí/no (probabilidad de que una afirmación sobre el estado sea cierta) y puntuación sobre 2 a 10 niveles ordenados.
-
-Su relevancia radica en que es el primer modelo de la serie Jev-Style de decisión montado sobre RWKV-7, lo que aporta una ventaja estructural: el estado se lee una sola vez y el estado recurrente resultante es un vector de tamaño fijo por capa, de modo que múltiples preguntas sobre el mismo estado continúan desde una copia de ese vector sin reprocesar la entrada. El contexto de entrenamiento del modelo base es de 34.304 tokens. La licencia es Apache-2.0 y los pesos están en abierto.
+El modelo es relevante porque traslada el paradigma "system-one" (decisión rápida y calibrada) a una arquitectura recurrente: el estado se lee una única vez y el estado recurrente resultante es un vector de tamaño fijo por capa, del que continúa cada pregunta. Es la primera entrega de la serie Jev-Style sobre RWKV-7 y se distribuye con pesos abiertos bajo licencia Apache-2.0, con formatos safetensors y GGUF para llama.cpp, así como un runtime y un servidor HTTP propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 (recurrente, backbone del modelo base RWKV7-G1l 2.9B) |
-| Parametros totales | 2.948.065.280 |
+| Arquitectura | RWKV-7 (recurrente, transformer-like sin atención cuadrática) |
+| Parametros totales | 2.948.065.280 (2,95 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 34.304 tokens (contexto con el que se entrenó el modelo base) |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M (formato GGUF); bfloat16 en el runtime de referencia |
+| Longitud de contexto | 34.304 tokens |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M (en la versión GGUF); bfloat16 en el checkpoint Transformers |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (layout oficial de Transformers con trust_remote_code); GGUF para llama.cpp |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (Transformers), GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en RWKV-7, una arquitectura recurrente con estado de tamaño fijo por capa, en lugar de un transformer con atención cuadrática. Esta elección es central para su función: el estado de entrada (texto o JSON) se procesa una única vez y el vector recurrente resultante se reutiliza para cada pregunta, de forma que varias consultas sobre el mismo estado no requieren volver a leer la entrada. El modelo es un ajuste fino completo (full fine-tune) del checkpoint RWKV7-G1l 2.9B, entrenado con un contexto de 34.304 tokens.
+El modelo parte de RWKV7-G1l-2.9B-20261031, un checkpoint RWKV-7 en diseño oficial de Transformers (con `trust_remote_code`). RWKV-7 es una arquitectura recurrente que sustituye la atención por una actualización de estado, de modo que el estado recurrente tras leer la entrada es un vector de tamaño fijo por capa. El fine-tune completo (no adaptadores) convierte esa columna vertebral en un cabezal de decisión: la respuesta se lee de los logits de códigos de opción de un solo token en una posición fija de un renderizado también fijo.
 
-La innovación clave no está en el entrenamiento generativo sino en la calibración: el modelo fue ajustado, calibrado y evaluado con un scorer específico que se distribuye sin modificar bajo `src/` (con hashes sha256 en `manifest.json`). Las temperaturas de calibración se ajustaron sobre filas de calibración propias, nunca sobre ítems de benchmark. La decisión se lee de los logits de códigos de opción de un solo token en una posición fija de un renderizado determinado, lo que exige usar el runtime propietario para obtener decisiones (aunque los pesos cargan también con `AutoModelForCausalLM`). El modelo se comercializa como "system-one", es decir, una decisión rápida de una sola pasada sin cadena de razonamiento.
+El entrenamiento se realizó sobre el modelo base de 2,95 B y la evaluación se hizo con protocolos fijados antes de la ejecución y temperaturas de calibración ajustadas únicamente en filas de calibración propias, nunca en ítems de benchmark. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO; tampoco documenta mejoras adicionales como decodificación especulativa. El modelo se distribuye junto a un scorer evaluado (`rwkv7_decision.py`), con el código bajo `src/` verificable por `sha256` en `manifest.json`.
 
 ## Capacidades
 
-- Clasificación y decisión tipada: elección entre opciones nombradas (`choice`), probabilidad de verdad de una afirmación (`noul`, sí/no) y distribución sobre niveles ordenados (`score`).
-- Elección de hasta 255 opciones en una sola pasada; más opciones requieren dos rondas.
-- Múltiples preguntas sobre un mismo estado en una sola llamada, leyendo el estado una única vez.
-- Salida calibrada como distribución de probabilidad, apta para umbrales y enrutamiento.
-- Capacidad de contexto largo: estados de hasta 34.304 tokens.
-- Soporte de estados en texto plano o JSON estructurado.
-- Capacidades multilingües limitadas a inglés y chino.
-- No genera texto libre: no puede responder fuera de las opciones proporcionadas.
-- Casos de uso etiquetados por el autor: enrutamiento de LLM, guardarraíles, clasificación y calibración.
+- Decisiones de elección (`choice`): selecciona una entre N opciones con nombre, hasta 255 en una sola pasada y más en dos rondas.
+- Preguntas booleanas (`noul`): devuelve la probabilidad de que una afirmación sobre el estado sea verdadera.
+- Puntuación ordenada (`score`): distribución de probabilidad sobre 2 a 10 niveles ordenados, con etiquetas y descripciones opcionales.
+- Preguntas múltiples en una sola llamada: el estado se lee una vez y cada pregunta parte de una copia del estado recurrente.
+- Calibración explícita: las probabilidades están calibradas mediante temperaturas ajustadas en filas propias.
+- Soporte de entrada en texto o JSON estructurado.
+- Capacidades multilingües: inglés y chino.
+- Servidor HTTP propio (`/v1/systemone`) y runtime CLI; no requiere paquetes adicionales para el servidor.
+- Compatible con `AutoModelForCausalLM` para carga de pesos, aunque las decisiones exigen el runtime específico porque dependen de logits en una posición fija.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado un estado con el texto del ticket, el plan del cliente y el historial, el modelo devuelve la probabilidad de cada equipo (facturación, técnico, ventas) en una sola pasada, lo que permite umbrales de derivación automática y revisión humana solo en casos de baja confianza.
-- Guardarraíles en pipelines de agentes: preguntas de tipo sí/no sobre si una acción propuesta cumple una política, con probabilidad calibrada que permite fijar umbrales de bloqueo antes de ejecutar la acción.
-- Enrutamiento de consultas a distintos LLM: clasificar cada petición entrante hacia el modelo más adecuado (barato o caro, generalista o especializado) usando la distribución de probabilidad como señal de confianza.
-- Triaje de urgencia: puntuación sobre niveles ordenados (por ejemplo, no urgente, pronto, inmediato) para priorizar colas de atención, aprovechando la salida `score` sobre 2 a 10 niveles.
-- Clasificación de documentos largos: estados de hasta 34.304 tokens permiten clasificar contratos, informes o hilos de conversación completos sin truncar, leyendo el estado una sola vez.
-- Moderación y control de calidad: preguntas sí/no sobre afirmaciones concretas (por ejemplo, si un texto contiene una solicitud de reembolso o una queja) para filtrar y etiquetar contenido en lote.
-- Extracción de señales en pipelines de datos: procesar estados JSON estructurados y devolver decisiones consistentes y reproducibles, adecuado para tareas de etiquetado a gran escala donde la generación libre introduciría variabilidad.
+- Enrutamiento de tickets de soporte: se pasa el ticket en JSON con plan, historial y mensaje; el modelo devuelve la probabilidad de cada equipo (`billing`, `tech`, `sales`). La salida calibrada permite fijar un umbral de confianza y escalar a humano cuando ninguna opción supera ese umbral. En la model card, con un ticket de cargo duplicado, `billing` obtiene 0,974.
+- Guardrails de entrada y salida: preguntas `noul` del tipo "el mensaje contiene datos personales" o "la respuesta pide credenciales", con probabilidad calibrada para gating sin generar texto. Al no poder responder fuera de las opciones dadas, el modelo no puede desviarse con contenido nuevo.
+- Priorización de urgencia: con preguntas `score` sobre niveles ordenados ("no urgente", "pronto", "inmediatamente"), se obtiene la distribución y se envía a la cola adecuada. La model card muestra una distribución 0,457 / 0,203 / 0,339 para un ticket de reembolso.
+- Moderación y política de contenido: clasificación multilabel usando varias preguntas `noul` en una sola llamada sobre un estado, con el estado leído una vez, lo que reduce el coste respecto a ejecutar un modelo generativo por pregunta.
+- Evaluación de agentes: usar el modelo como juez binario o de puntuación con criterios declarados, por ejemplo "la respuesta cumple el requisito X" o "¿qué nivel de calidad tiene?", aprovechando la calibración para agregar probabilidades en un conjunto.
+- Long-context states: clasificación o extracción de decisiones sobre documentos largos en inglés o chino (hasta 34.304 tokens), como resumen de incidentes o informes, en los que el rendimiento en estados largos (66,5 % frente a 23,6 % del base) supone una ventaja frente a correlacionar el estado sin fine-tune.
+- Backend de decisión para pipelines: la API HTTP `/v1/systemone` permite integrar el modelo como microservicio en un flujo de CI/CD, agentes o automatización de back-office sin generar tokens intermedios, con una sola pasada por estado.
 
 ## Benchmarks y rendimiento
 
-Resultados autoejecutados por el autor con protocolos fijados antes de la ejecución. La suite pública Decision Index 0.3 se ejecutó completa (140.178 peticiones puntuables, 0 errores) en una A100 80GB en bfloat16.
-
-| Metrica | RWKV7-Decision-2.9B | Modelo base sin ajustar |
+| Métrica | RWKV7-Decision-2.9B | RWKV7-G1l-2.9B (base sin fine-tune) |
 |---|---:|---:|
-| Decision Index 0.3 (índice público) | 47,04 | 15,4 (en muestra de 6.406 peticiones; este modelo en esa muestra: 45,4) |
-| Índice bruto | 59,84 | no disponible |
-| Knowledge & Reasoning | 26,0 | no disponible |
-| Language | 47,7 | no disponible |
-| Retrieval & Classification | 63,3 | no disponible |
-| Tools & Automation | 63,5 | no disponible |
-| Arts & Taste | 37,2 | no disponible |
-| Tareas no vistas (precisión sobre tareas, held-out propio) | 71,5 % | 56,5 % |
-| Estados largos (precisión sobre tareas, held-out propio) | 66,5 % | 23,6 % |
+| Decision Index 0.3 (índice público, auto-ejecución) | **47,04** | 15,4 sobre una muestra de 6.406 peticiones de la suite |
+| Tareas no vistas (precisión por tarea, hold-out propio) | **71,5 %** | 56,5 % |
+| Estados largos (precisión por tarea, hold-out propio) | **66,5 %** | 23,6 % |
+| Contexto de entrenamiento del base | 34.304 tokens | 34.304 tokens |
 
-Nota del autor: el índice público no forma parte de la puntuación oficial del board (Decision Index 0.4, solo con tests privados) y no es una entrada oficial hasta revisión de los mantenedores. Las columnas de área son habilidades corregidas por azar multiplicadas por 100.
+Desglose del Decision Index 0.3 público (índice bruto 59,84): Knowledge & Reasoning 26,0; Language 47,7; Retrieval & Classification 63,3; Tools & Automation 63,5; Arts & Taste 37,2. La ejecución completa consta de 140.178 peticiones puntuables, todas respondidas, con 0 no soportadas y 0 errores, en bfloat16 sobre una A100 80 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en bfloat16, aproximadamente 5,9 GB de pesos más overhead de runtime; en GGUF Q8_0 alrededor de 3,1 GB, Q6_K unos 2,4 GB y Q5_K_M unos 2,1 GB (estimaciones a partir de los 2,95B parámetros).
-- GPU recomendadas: A100 80GB para las evaluaciones completas del autor; NVIDIA L4 validada en el ejemplo de la model card en bfloat16.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantizaciones GGUF (RTX 3060/4060 y superiores); en bfloat16 requiere alrededor de 8 GB.
-- Opciones de despliegue: runtime propio `rwkv7_decision` (Python) para obtener decisiones; llama.cpp mediante los GGUF publicados; los pesos cargan con `AutoModelForCausalLM` de Transformers con `trust_remote_code`, aunque las decisiones requieren el runtime.
-- Latencia y throughput: no disponible de forma agregada; el autor reporta una sola lectura del estado para múltiples preguntas, lo que reduce el coste por consulta en lotes de preguntas sobre el mismo estado.
+- VRAM estimada para inferencia: alrededor de 6 GB en bfloat16 (2,95 B × 2 bytes), con margen para el contexto; aproximadamente 5,9 GB en disco para el repo de safetensors. En GGUF, entre aproximadamente 2 y 6 GB según cuantización (Q5_K_M, Q6_K, Q8_0, F16 no disponible en cifras exactas en la información proporcionada).
+- GPU recomendadas: A100 80 GB (configuración usada para la evaluación completa en bfloat16); NVIDIA L4 (configuración usada en el ejemplo de la model card). No se han publicado medidas en RTX 4090, H100 ni otras tarjetas.
+- GPU de consumo: por tamaño, cabe en GPUs consumer con 8 GB o más en cuantizaciones GGUF, y en 8-12 GB en bfloat16; no hay medidas oficiales de latencia o throughput en estas tarjetas.
+- Opciones de despliegue: runtime propio `rwkv7_decision.py`, servidor HTTP `systemone_server.py` (127.0.0.1:8000 por defecto, sin autenticación, una petición a la vez, texto solo), carga de pesos con Transformers (`trust_remote_code`) y `AutoModelForCausalLM`, y GGUF para llama.cpp (F16, Q8_0, Q6_K, Q5_K_M). No se documenta soporte de vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles, salvo la nota de que el servidor atiende una petición a la vez y la indicación de que el estado se lee una única vez para varias preguntas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RWKV7-Decision-2.9B | 2,95B | 34.304 | Decisión calibrada sobre RWKV-7 | Apache-2.0 | Pesos abiertos (safetensors, GGUF) |
-| Jev-Style-2B-Decision-v4 | ~2B | no disponible | Decisión calibrada (serie anterior) | no disponible en la información | Pesos abiertos en Hugging Face |
-| RWKV7-G1l 2.9B (base) | 2,95B | 34.304 | Modelo generativo recurrente | no disponible en la información | Pesos abiertos en Hugging Face |
-
-La comparación con modelos generativos de tamaño similar no es directa: este modelo no compite en generación de texto sino en clasificación y decisión calibrada, donde su ventaja es devolver distribuciones de probabilidad en una pasada frente a la generación autoregresiva de un LLM. No se han publicado comparativas frente a clasificadores dedicados en la información disponible.
+| Modelo | Parámetros | Contexto | Decision Index 0.3 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| **RWKV7-Decision-2.9B** | 2,95 B | 34.304 | 47,04 | Apache-2.0 | Hugging Face (safetensors + GGUF) |
+| RWKV7-G1l-2.9B (base) | 2,95 B | 34.304 | 15,4 (muestra de 6.406 peticiones; este modelo en la misma muestra: 45,4) | no disponible en la información proporcionada | Hugging Face |
+| Jev-Style-2B-Decision-v4 | no disponible (nombre sugiere 2 B) | no disponible | no disponible | no disponible | Hugging Face (`chaoliangUNSW/Jev-Style-2B-Decision-v4`) |
 
 ## Limitaciones y advertencias
 
-- Solo inglés y chino; no hay soporte declarado de castellano ni de otros idiomas.
-- No genera texto: únicamente devuelve probabilidades sobre las opciones proporcionadas, por lo que no sirve para tareas abiertas.
-- Las decisiones requieren el runtime propietario (`rwkv7_decision`); cargar los pesos con `AutoModelForCausalLM` no basta para obtener decisiones correctas.
-- Los resultados son autoejecutados por el autor; el índice público no es una entrada oficial del board hasta revisión de los mantenedores.
-- El modelo base está entrenado con 34.304 tokens de contexto; estados más largos quedan fuera de su ventana.
-- Riesgo de calibración dependiente del dominio: las temperaturas se ajustaron sobre filas de calibración propias, y la fiabilidad de las probabilidades puede degradarse en distribuciones de datos muy distintas.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del runtime distribuido.
-- El modelo es un ajuste fino completo de un checkpoint concreto (RWKV7-G1l 2.9B, 20261031); cambios en el renderizado o en el formato de las preguntas pueden alterar las salidas.
-- No se han publicado análisis de sesgos en la información disponible.
+- El modelo no puede responder fuera de las opciones que se le dan; no es un generador de texto libre y no debe usarse como tal.
+- Las decisiones dependen de un runtime y un renderizado fijos: cargar los pesos con `AutoModelForCausalLM` no basta para obtener decisiones; hay que reproducir el scorer y la posición exacta de los logits.
+- Idiomas limitados a inglés y chino; sin datos de comportamiento en castellano en la información disponible.
+- Riesgo de alucinación reducido por diseño (solo probabilidades sobre opciones), pero las probabilidades pueden estar mal calibradas fuera de las distribuciones de entrenamiento y de las temperaturas ajustadas; conviene revalidar umbrales en producción.
+- La model card no documenta sesgos, composición del dataset ni riesgos de seguridad; no hay información sobre sesgos conocidos.
+- El servidor HTTP incluido no tiene autenticación y escucha por defecto en 127.0.0.1; no debe exponerse directamente sin una capa de autenticación.
+- Licencia Apache-2.0 permite uso comercial, pero la model card no detalla condiciones adicionales ni términos del dataset de entrenamiento.
+- El modelo se encuentra en estado experimental o de comparación frente a su base, y no se publican medidas de latencia ni de throughput fuera de las configuraciones citadas.
+- Las evaluaciones son auto-ejecutadas por el autor; no hay verificaciones independientes en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RWKV-Agent-Lab/RWKV7-Decision-2.9B
-- GGUF para llama.cpp: https://huggingface.co/RWKV-Agent-Lab/RWKV7-Decision-2.9B-GGUF
+- Hugging Face: https://huggingface.co/RWKV-Agent-Lab/RWKV7-Decision-2.9B
+- Versión GGUF para llama.cpp: https://huggingface.co/RWKV-Agent-Lab/RWKV7-Decision-2.9B-GGUF
 - Modelo base: https://huggingface.co/RWKV/RWKV7-G1l-2.9B-20261031
-- Serie Jev-Style: https://jevstyle.com
 - Modelo anterior de la serie: https://huggingface.co/chaoliangUNSW/Jev-Style-2B-Decision-v4
+- Serie Jev-Style: https://jevstyle.com

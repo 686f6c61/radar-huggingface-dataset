@@ -5,7 +5,7 @@
   "author": "Stax124",
   "url": "https://huggingface.co/Stax124/anime-pose-detection",
   "created_at": "2026-12-04T21:41:47.000Z",
-  "updated_at": "2026-12-17T21:04:26.000Z",
+  "updated_at": "2026-12-28T14:30:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 88,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

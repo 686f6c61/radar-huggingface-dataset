@@ -2,82 +2,101 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-1B-AX650 es una variante del modelo multimodal MiniCPM-V 4.7 en su version de 1B de parametros, publicada por AXERA-TECH y orientada a la plataforma AX650. Se trata de un paquete de pesos preparado para ejecutarse en el hardware de IA de borde (edge AI) de Axera, no de un modelo entrenado desde cero por este autor. La model card publicada es minima: unicamente declara la licencia Apache 2.0, sin descripcion de arquitectura, datos de entrenamiento ni instrucciones de uso.
+MiniCPM-V-4.7-1B-AX650 es la conversión cuantizada y compilada de openbmb/MiniCPM-V-4.7-1B para los aceleradores de IA de borde AX650 de AXERA (AX650N, AX650A, AX8850), publicada por AXERA-TECH y pensada para ejecutarse con el framework de inferencia ax-llm. Combina un codificador visual SigLIP de 27 capas con un backbone de texto Qwen3.5 de 24 capas con atención híbrida 3:1, lo que permite procesar imagen, texto y vídeo en un modelo de aproximadamente 1.000 millones de parámetros.
 
-Por la nomenclatura, el modelo pertenece a la familia MiniCPM-V, desarrollada por OpenBMB y el equipo de Tsinghua, especializada en modelos vision-language compactos pensados para despliegue en dispositivos con recursos limitados. La variante de 1B apunta a inferencia en NPUs de bajo consumo, lo que resulta relevante ahora porque permite llevar capacidades de comprension de imagen y texto a camaras, pasarelas IoT y equipos industriales sin depender de la nube.
+La relevancia de este repositorio es que lleva un VLM multimodal a un SoC NPU de bajo consumo con pesos ya reempaquetados: el LLM se cuantiza a GPTQ Int8 (grupo 128) y el codificador visual a U16, y se distribuyen dos variantes del codificador visual, una de 16x (64 tokens por imagen, alta velocidad) y otra de 4x (256 tokens por imagen, alta fidelidad para OCR denso), intercambiables mediante un campo de `config.json`.
 
-La ficha se redacta con la informacion disponible; los datos tecnicos que el autor no ha publicado se marcan explicitamente como no disponibles.
+El repositorio ocupa 2,6 GB y contiene modelos `.axmodel` compilados para NPU, no pesos estándar de PyTorch, por lo que solo es utilizable en hardware AXERA con ax-llm. La licencia es Apache 2.0 y el modelo soporta los idiomas declarados en la model card: chino (zh) e inglés (en).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nomenclatura, modelo vision-language de la familia MiniCPM-V) |
-| Parametros totales | no disponible (la denominacion indica 1B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato orientado a la plataforma AX650) |
-| Idiomas soportados | no disponible |
+| Arquitectura | VLM: codificador visual SigLIP de 27 capas + backbone de texto Qwen3.5 de 24 capas con atención híbrida lineal/completa 3:1 (`full_attention_interval = 4`) |
+| Parametros totales | 1B (según nombre del modelo y observación del modelo base); no disponible el desglose exacto por componente |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 2048 tokens (`CTX2048`); prefill máximo 1024 tokens, bloques de prefill de 256 tokens |
+| Tipos de cuantizacion | LLM: GPTQ Int8 con group size 128 (`G128`); codificador visual: `U16`; embeddings en bfloat16 (`model.embed_tokens.weight.bfloat16.bin`, matriz 248094 x 1024) |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.axmodel` compilados para NPU AX650 (24 capas de texto + norm/lm_head + dos codificadores visuales) y bin de embeddings en bfloat16; no se distribuyen safetensors ni GGUF |
+
+Otras especificaciones relevantes de la model card: resolución de entrada visual fija de 448 x 448 con `patch_size = 14`, modo de razonamiento desactivado por defecto (`enable_thinking = false`), muestreo greedy por defecto (`enable_temperature = false`) con `repetition_penalty = 1.1` y ventana de 64, y bitácora de inicialización que reporta `max_token_len : 2047` y `kv_cache_size : 512`.
 
 ## Arquitectura y entrenamiento
 
-La model card no incluye informacion sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Por el nombre y el ecosistema de origen, se trata previsiblemente de un modelo de la familia MiniCPM-V 4.7 adaptado por AXERA-TECH para la NPU AX650, con pesos convertidos o cuantizados para dicho acelerador.
+La arquitectura es de tipo transformador multimodal con dos torres. El codificador visual es un SigLIP de 27 capas que incluye una innovación de compresión temprana dentro de capa con dos modos, `16x` y `4x`: el modo `16x` emite 64 tokens visuales por imagen (rejilla 8 x 8) y pesa 598 MB, mientras que el modo `4x` emite 256 tokens (rejilla 16 x 16) y pesa 515 MB. El backbone de texto es un Qwen3.5 de 24 capas con atención híbrida 3:1, es decir, tres capas de atención lineal por cada capa de atención completa (`full_attention_interval = 4`, con capa completa de referencia en el índice 3), lo que reduce el coste de atención en prefill y decode.
 
-No se dispone de detalles sobre innovaciones tecnicas del modelo base (por ejemplo, mecanismos de vision o compresion de tokens visuales) que puedan verificarse en la informacion proporcionada. Cualquier afirmacion al respecto deberia contrastarse con la documentacion oficial de MiniCPM-V y de AXERA-TECH.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base. En cuanto al ajuste para AX650, el repositorio aplica cuantización GPTQ Int8 al LLM, cuantización U16 al codificador visual y compilación a `.axmodel` para la NPU, separando el modelo en capas lógicas (24 ficheros de capa, uno de norm + LM head) y manteniendo los embeddings en bfloat16. El comportamiento por defecto prioriza fiabilidad sobre creatividad: modo think apagado y decodificación greedy con penalización de repetición.
 
 ## Capacidades
 
-- Comprension de imagenes y texto: la nomenclatura V indica capacidad vision-language, aunque la model card no detalla tareas concretas.
-- Generacion de texto en respuesta a entradas multimodales: inferido del tipo de modelo; no confirmado en la documentacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio, vision en video): no disponible.
+- Comprensión de imagen y generación de texto sobre imagen (pipeline `image-text-to-text`): descripción de escenas, respuesta a preguntas visuales y razonamiento sobre el contenido de la imagen.
+- Comprensión de múltiples imágenes y de vídeo, según la model card del modelo base.
+- OCR de texto fino y reconocimiento de tablas, recibos y marcadores pequeños, especialmente con el modo visual `4x` de 256 tokens.
+- Conversación de múltiples turnos en la misma sesión, con gestión manual de KV Cache mediante `/reset` en el cliente interactivo.
+- Modo de razonamiento opcional mediante etiquetas think, desactivado por defecto en esta configuración.
+- Idiomas: chino e inglés.
+- Despliegue como servicio con API compatible con OpenAI (`axllm serve`, endpoint `/v1/chat/completions`), lo que facilita integrarlo en clientes existentes.
+- No consta soporte de tool calling, function calling, audio ni generación de imagen en la información disponible.
 
 ## Casos de uso
 
-- Inspeccion visual en el borde: despliegue en dispositivos con NPU AX650 para clasificar o describir imagenes de camaras industriales o de vigilancia en local, evitando enviar video a la nube.
-- Pasarelas IoT con comprension de imagen: equipos de bajo consumo que reciben una foto y devuelven una descripcion textual o una etiqueta, aprovechando la variante de 1B.
-- Asistentes embebidos en terminales: integracion en dispositivos con pantalla para responder preguntas sobre una imagen capturada por el usuario.
-- Automatizacion de inventario y logistica: lectura de etiquetas o codigos visuales en dispositivos de mano con acelerador AX650.
-- Sistemas de accesibilidad en local: descripcion de escenas o documentos para usuarios con discapacidad visual, ejecutada en hardware dedicado sin conexion.
-- Prototipado de aplicaciones multimodales en entornos con restricciones de privacidad: procesamiento local de imagenes sensibles (documentos, rostros) sin salida a servidores externos.
-- Evaluacion de la familia MiniCPM-V en NPUs de terceros: uso como referencia para desarrolladores que quieran medir prestaciones del modelo base sobre AX650.
+- OCR en dispositivos de borde: con el modo visual `4x` (256 tokens por imagen) el modelo resuelve texto denso en etiquetas, recibos y formularios en una NPU AX650 sin necesidad de conexión a la nube.
+- Lectura de contadores y marcadores industriales: una cámara fija procesa imágenes a 448 x 448 en la placa y el modelo responde con los valores leídos; el perfil `16x` sirve para verificación rápida con 228,7 ms por imagen.
+- Asistente de accesibilidad en dispositivo: descripción de escenas en tiempo casi real con TTFT de aproximadamente 963 ms en modo `16x` y una velocidad de decodificación de en torno a 19,7 tokens/s.
+- Análisis de vídeo o de múltiples imágenes en un nodo de borde: al soportar secuencias de varias imágenes y una ventana de contexto de 2048 tokens, permite resumir un lote de fotogramas o clasificar imágenes de un flujo de inspección.
+- Atención al cliente o mesa de ayuda bilingüe chino-inglés con entrada de imagen: el endpoint OpenAI-compatible de `axllm serve` permite conectar el dispositivo a una aplicación existente y responder consultas sobre capturas o documentos.
+- Automatización documental en redes privadas: procesamiento local de documentos con requisitos de privacidad, dado que la inferencia se ejecuta íntegramente en la NPU del dispositivo sin salida de datos.
+- Prototipado y evaluación de VLM de borde: el intercambio de codificador visual por configuración permite comparar latencia (963 ms frente a 2233 ms de TTFT) y calidad de reconocimiento con el mismo LLM cuantizado.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+Los únicos datos cuantitativos facilitados por el autor son mediciones de ejecución en AX650:
+
+| Modo visual | Tokens visuales | Tamano del codificador | Tiempo NPU por imagen | TTFT (imagen única) | Velocidad de decode |
+|---|---|---|---|---|---|
+| `16x` (por defecto) | 64 (8 x 8) | 598 MB | ~228,7 ms | ~963,0 ms (entrada total ~89 tokens) | ~19,7 token/s |
+| `4x` (alta fidelidad) | 256 (16 x 16) | 515 MB | ~586,6 ms | ~2233,2 ms (entrada total ~281 tokens) | ~19,8 token/s |
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de una variante para AX650, el despliegue previsto es sobre NPU dedicada, no sobre VRAM de GPU.
-- GPU recomendadas: no disponible; el target declarado es la plataforma AX650 de Axera.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI para esta variante).
-- Latencia y throughput estimados: no disponible.
+- Plataforma obligatoria: SoC de la serie AX650 de AXERA (AX650N, AX650A, AX8850, entre otros), con backend en chip o backend AXCL sobre PCIe (x86 o aarch64). Los ficheros `.axmodel` no se ejecutan en GPU convencionales.
+- No cabe en GPU de consumo ni en CPU con los formatos distribuidos: no hay pesos GGUF ni safetensors publicados en este repositorio.
+- Memoria: la bitácora de ejemplo durante la inicialización muestra `remain_cmm(8976 MB)` tras cargar el modelo, dato de memoria disponible del sistema, no del consumo del modelo; el consumo exacto de RAM/NPU no está publicado.
+- Despliegue: framework ax-llm, instalable con el script `install.sh` de la rama `axllm` o compilando con `build_ax650.sh`, `build_axcl_x86.sh` o `build_axcl_aarch64.sh`; también hay disponibilidad de imagen Docker según el README de ax-llm.
+- Modos de servicio: `axllm run` para terminal interactiva y `axllm serve --port 8000` para API compatible con OpenAI.
+- Latencia y throughput en AX650: TTFT de ~963 ms en modo `16x` y ~2233 ms en modo `4x`; decode de ~19,7 a ~19,8 tokens/s; la cuantización domina los requisitos de memoria (2,6 GB de repositorio con dos codificadores visuales incluidos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniCPM-V-4.7-1B-AX650 | no disponible (1B por nombre) | no disponible | Apache 2.0 | Hugging Face (AXERA-TECH) |
-| Modelos MiniCPM-V de OpenBMB | no disponible en esta ficha | no disponible | no disponible | Hugging Face (OpenBMB) |
-| Otras variantes de MiniCPM-V para NPUs | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Plataforma objetivo | Cuantizacion | Licencia |
+|---|---|---|---|---|---|
+| openbmb/MiniCPM-V-4.7-1B | 1B | No disponible en esta ficha | GPU/CPU genérica | No disponible en esta ficha | No disponible en esta ficha |
+| AXERA-TECH/MiniCPM-V-4.7-1B-AX650 | 1B | 2048 | NPU AX650 | GPTQ Int8 (G128) + U16 | Apache 2.0 |
+| Otros VLM de 1B para borde (p. ej. familias Qwen-VL de pequeño tamaño) | No disponible | No disponible | GPU/NPU variadas | GGUF, Int8, entre otras | No disponible en esta ficha |
 
-No se dispone de datos de rendimiento ni de especificaciones verificadas de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
+Los datos del modelo base y de alternativas no están incluidos en la información proporcionada; la única comparación cuantitativa disponible es interna al repositorio (perfiles `16x` frente a `4x`).
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni evaluaciones de robustez del modelo.
-- No se especifican idiomas soportados; el comportamiento multilingue es desconocido.
-- No se indican la longitud de contexto ni las condiciones de cuantizacion, lo que impide estimar limites practicos de uso.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones del modelo base MiniCPM-V y de las herramientas de conversion a AX650.
-- Al ser un paquete orientado a hardware especifico (AX650), su portabilidad a otras plataformas no esta documentada y puede no ser directa.
-- No hay informacion sobre proceso de entrenamiento, datos ni evaluaciones; no deberia asumirse comportamiento equivalente al modelo base sin verificacion previa.
-- Descargas y likes nulos en el momento de la consulta sugieren un artefacto poco validado por la comunidad; conviene probar en entorno de staging antes de produccion.
+- Solo es ejecutable en hardware AXERA AX650 con ax-llm; no hay pesos estándar (safetensors, GGUF) para usar en vLLM, llama.cpp, Ollama o TGI.
+- Contexto limitado a 2048 tokens y prefill máximo de 1024, con bloques de prefill de 256: insuficiente para documentos largos o conversaciones extensas sin reiniciar el estado.
+- Resolución visual fija de 448 x 448: las imágenes grandes se reducen, lo que penaliza el OCR de texto muy pequeño salvo que se use el modo `4x`.
+- Idiomas declarados únicamente chino e inglés; el rendimiento en castellano no está documentado.
+- Modo de razonamiento desactivado por defecto y decodificación greedy: reduce la variabilidad pero también la calidad en tareas abiertas si no se ajusta `post_config.json`.
+- Riesgo de alucinación en OCR y descripción de imágenes inherente a un modelo de 1B, agravado por la cuantización Int8; conviene validación humana en flujos críticos.
+- El repositorio no incluye matrices de evaluación ni comparativas de calidad frente al modelo base, por lo que el impacto de la cuantización GPTQ Int8 no está documentado.
+- Limitación práctica de instalación: el script descarga código de una rama de GitHub y requiere compilación o imagen Docker; no se distribuye como paquete binario independiente verificado en el repositorio.
+- Uso comercial permitido por Apache 2.0, pero deben revisarse las obligaciones de atribución y las licencias del modelo base y del framework de inferencia antes de distribuir un producto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AXERA-TECH/MiniCPM-V-4.7-1B-AX650
+- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/MiniCPM-V-4.7-1B-AX650
+- Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
+- Framework de inferencia ax-llm: https://github.com/AXERA-TECH/ax-llm
+- Documentación de configuración de ax-llm: https://github.com/AXERA-TECH/ax-llm/blob/axllm/docs/configuration.md
+- Script de instalación: https://raw.githubusercontent.com/AXERA-TECH/ax-llm/axllm/install.sh
+- README de ax-llm: https://github.com/AXERA-TECH/ax-llm/blob/axllm/README.md

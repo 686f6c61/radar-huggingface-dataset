@@ -2,122 +2,107 @@
 
 ## Resumen
 
-Gece-1 es un modelo text-to-speech en turco desarrollado por el usuario de Hugging Face baranyalcin, disenado para sintetizar voz femenina de un solo hablante a 48 kHz en formato mono. Su propuesta principal es la eficiencia: con 9,8 millones de parametros y un paquete ONNX de 40 MB, puede ejecutarse completamente en local sobre una CPU de portatil a aproximadamente 5 veces la velocidad en tiempo real con dos hilos.
+Gece-1 es un modelo compacto de síntesis de voz (text-to-speech) para turco, desarrollado por baranyalcin y publicado en Hugging Face bajo licencia CC BY 4.0. Con solo 9,8 millones de parámetros (6,8M para el modelo acústico y 3,0M para el decodificador) y un tamaño de 40 MB en formato ONNX, el modelo está diseñado para ejecutarse completamente offline en CPU, lo que lo hace apto para entornos con recursos muy limitados. Genera audio mono a 48 kHz y, según el autor, funciona aproximadamente 5 veces más rápido que el tiempo real en la CPU de un portátil con dos hilos.
 
-El modelo combina una arquitectura de flow-matching con un decodificador de estilo HiFi-GAN y se publica en ONNX y safetensors, lo que facilita su integracion en aplicaciones de escritorio, asistentes offline y herramientas de accesibilidad sin depender de servicios en la nube. La licencia CC BY 4.0 permite uso comercial con atribucion.
-
-Su relevancia actual radica en que cubre un nicho poco poblado: TTS neuronal en turco de muy bajo coste computacional. Frente a alternativas bajo 50 millones de parametros, se situa dentro del grupo con menor tasa de error de palabra (2,71 % de WER en Freya-TR-Eval), aunque con margen de mejora en naturalidad percibida (2,99 de UTMOS).
+La arquitectura combina un transformer con flow matching en la parte acústica y un decodificador al estilo HiFi-GAN. El modelo dispone de una única voz femenina y está entrenado exclusivamente para turco. Su relevancia radica en la eficiencia: consigue una síntesis inteligible en un tamaño de apenas 40 MB, lo que permite integrarlo en asistentes locales, herramientas de accesibilidad y prototipos sin depender de servicios en la nube. En la evaluación Freya-TR-Eval obtiene un WER del 2,71 % y un CER del 0,60 %, con una naturalidad UTMOS de 2,99 sobre 5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de flow-matching con decodificador estilo HiFi-GAN |
-| Parametros totales | 9,8 M (6,8 M en el modelo acustico y 3,0 M en el decodificador) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y safetensors; no se documentan variantes cuantizadas) |
+| Arquitectura | Transformer con flow matching y decodificador estilo HiFi-GAN |
+| Parametros totales | 9,8M (modelo acústico 6,8M; decodificador 3,0M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (distribución en ONNX y safetensors) |
 | Idiomas soportados | Turco (tr) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX y safetensors (acoustic.safetensors y decoder.safetensors, cada uno con su .json de configuracion) |
-
-Otras especificaciones relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Tarea | Text-to-speech |
-| Frecuencia de muestreo | 48 kHz, mono |
-| Voz | Un solo hablante, femenina |
-| Tamano del paquete ONNX | 40 MB |
-| Tamano del repositorio | 0,1 GB |
-| Velocidad | Aproximadamente 5x tiempo real en CPU de portatil con 2 hilos |
+| Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-Gece-1 emplea un modelo acustico basado en flow-matching transformer, una formulacion generativa que modela la distribucion del audio condicionada por el texto mediante un campo vectorial aprendido, en lugar de la regresion directa usada en los TTS autoregresivos clasicos. El modelo acustico cuenta con 6,8 millones de parametros. La salida se convierte en forma de onda mediante un decodificador de 3,0 millones de parametros de estilo HiFi-GAN, que actua como vocoder neural.
+El modelo se compone de dos módulos: un modelo acústico de 6,8M de parámetros basado en un transformer con flow matching, y un decodificador de 3,0M de parámetros con arquitectura inspirada en HiFi-GAN que convierte las representaciones acústicas en audio a 48 kHz. Los pesos del decodificador proceden del modelo Okur de Ahmet Hakan Besel (CC BY 4.0) y se utilizan sin modificaciones.
 
-El decodificador no es original: los pesos proceden de Okur, el modelo TTS de Ahmet Hakan Besel, y se reutilizan sin cambios bajo la misma licencia CC BY 4.0. La model card no indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO; todos esos datos quedan como no disponibles. Tampoco se documentan tecnicas de decodificacion especulativa ni atencion lineal.
+No se proporcionan datos sobre el corpus de entrenamiento, el número de tokens, la duración del audio utilizado ni si hubo etapas de ajuste fino con RLHF o DPO. El repositorio ocupa 0,1 GB e incluye los grafos ONNX con sus ajustes de ejecución y los pesos en safetensors acompañados de archivos de configuración JSON.
 
 ## Capacidades
 
-- Sintesis de voz en turco a partir de texto, con salida de audio mono a 48 kHz.
-- Voz unica femenina, sin soporte de clonacion ni de cambio de hablante.
-- Inferencia completamente offline sobre CPU, sin requisito de GPU.
-- Interfaz de linea de comandos (paquete `gece` instalable via pip) y API de Python documentada en el repositorio de GitHub.
-- Distribucion en ONNX, lo que permite ejecucion con runtimes estandar como ONNX Runtime.
-- Pesos en safetensors para integracion en PyTorch.
-- No se documenta soporte de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Generación de voz a partir de texto en turco, con salida mono a 48 kHz.
+- Voz única femenina y un solo hablante.
+- Inferencia completamente offline sobre CPU, sin necesidad de GPU.
+- Ejecución con formato ONNX y también pesos en PyTorch (safetensors).
+- Interfaz de línea de comandos mediante el paquete `gece` y API en Python a través del repositorio GitHub.
+- Demo interactiva en navegador alojada como Space de Hugging Face.
 
 ## Casos de uso
 
-- Asistentes de voz offline en escritorio: el modelo puede generar respuestas habladas en turco sin conexion, con 40 MB de huella en disco y ejecucion a 5x tiempo real en CPU, lo que permite integrarlo en aplicaciones Electron, Qt o Tauri sin enviar texto a servidores externos.
-- Herramientas de accesibilidad: lectura en voz alta de noticias, documentos o interfaces para usuarios con discapacidad visual, aprovechando la salida a 48 kHz para una reproduccion mas clara en altavoces y auriculares.
-- Prototipado rapido de productos de voz: el pipeline de una linea (`gece "texto" -o salida.wav`) permite validar guiones de voz, demos de asistentes o pruebas de experiencia de usuario en horas en lugar de contratar grabaciones.
-- Sistemas de informacion publica en turco: anuncios en transporte, avisos de turnos en clinicas o mensajes de megafonia en entornos sin conectividad, donde el modelo por CPU y el bajo consumo de memoria lo hacen viable en hardware modesto.
-- Generacion de audio para contenido educativo y audiolibros de bajo presupuesto: al ser licencia CC BY 4.0 con atribucion, se puede usar en materiales publicados comercialmente.
-- Investigacion en TTS de bajos recursos: el modelo sirve como linea base reproducible para experimentar con flow-matching, vocoders ligeros y evaluacion en turco sobre Freya-TR-Eval.
-- Integracion en pruebas automatizadas de sistemas de voz: generar transcripciones sinteticas en turco para testear pipelines de ASR o sistemas de respuesta de voz interactiva.
+- Asistentes de voz locales para aplicaciones de escritorio: el modelo puede sintetizar respuestas en turco sin conexión y con un consumo de recursos mínimo, adecuado para equipos sin GPU.
+- Herramientas de accesibilidad: lectura de textos en pantalla para usuarios con discapacidad visual, aprovechando la ligereza del modelo para ejecutarse en segundo plano en CPU.
+- Prototipado rápido de interfaces conversacionales: la instalación mediante `pip install gece` y su CLI permiten generar audio en segundos durante fases de diseño.
+- Sistemas embebidos y dispositivos de bajo consumo: los 40 MB en ONNX y la ejecución en CPU con dos hilos facilitan su despliegue en hardware limitado.
+- Generación de avisos y notificaciones habladas en turco para aplicaciones industriales o de automoción con requisitos de privacidad (procesamiento local).
+- Investigación en síntesis de voz de bajo coste: el modelo sirve como punto de partida para experimentos con flow matching y decodificadores ligeros en lenguas de recursos medios.
+- Educación y aprendizaje de turco: producción de audio de apoyo para material didáctico generado automáticamente.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre Freya-TR-Eval (495 frases en turco, tres tomas por frase):
+Evaluación en Freya-TR-Eval (495 frases en turco, tres tomas cada una):
 
 | Metrica | Gece-1 |
 |---|---|
 | Word error rate (WER) | 2,71 % |
 | Character error rate (CER) | 0,60 % |
-| Frases sin error de palabra | 83,8 % |
+| Frases sin errores de palabra | 83,8 % |
 | Naturalidad (UTMOS, sobre 5) | 2,99 |
 
-Comparativa con modelos abiertos de menos de 50 millones de parametros, ejecutada con los mismos scripts (faster-whisper large-v3 sobre audio limitado a 8 kHz y UTMOS22 sobre audio de banda completa):
+Comparativa con modelos abiertos de menos de 50M de parámetros (PatientDesk re-run):
 
 | Modelo | Parametros | WER % (menor es mejor) | UTMOS (mayor es mejor) |
 |---|---|---|---|
-| Antalia-2 Mini | 7,6 M | 1,09 | 3,18 |
-| Gece-1 | 9,8 M | 2,71 | 2,99 |
-| Piper (dfki) | 16 M | 3,41 | 3,71 |
-| Coqui GlowTTS | 28 M | 10,93 | 3,09 |
-| Meta MMS-TTS | 36 M | 6,38 | 3,79 |
+| Antalia-2 Mini | 7,6M | 1,09 | 3,18 |
+| Gece-1 | 9,8M | 2,71 | 2,99 |
+| Piper (dfki) | 16M | 3,41 | 3,71 |
+| Coqui GlowTTS | 28M | 10,93 | 3,09 |
+| Meta MMS-TTS | 36M | 6,38 | 3,79 |
 
-La model card advierte de que UTMOS fue entrenado en ingles y debe interpretarse como una guia aproximada para audio en turco.
+Nota: Gece-1 se evaluó con los mismos scripts (faster-whisper large-v3 sobre audio limitado a 8 kHz y UTMOS22 sobre audio de banda completa). UTMOS se entrenó en inglés, por lo que debe interpretarse como una orientación aproximada.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU. El modelo esta pensado para inferencia en CPU; el paquete ONNX ocupa 40 MB.
-- GPU recomendadas: no se documentan requisitos de GPU; el modelo puede ejecutarse en cualquier CPU x86 o ARM moderna.
-- GPUs de consumo: irrelevante, ya que no necesita acelerador grafico. En una CPU de portatil con 2 hilos alcanza aproximadamente 5x tiempo real.
-- Opciones de despliegue: el modelo se publica en ONNX (ejecutable con ONNX Runtime) y en safetensors para PyTorch; la via oficial es el paquete pip `gece` o el repositorio de GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS.
-- Latencia y throughput: la unica cifra publicada es la velocidad de aproximadamente 5x tiempo real en CPU de portatil con 2 hilos; no se detalla la latencia de primera palabra ni el throughput en otros hardware.
+- Inferencia en CPU con 2 hilos: aproximadamente 5 veces más rápido que el tiempo real en el CPU de un portátil, según el autor.
+- El modelo completo ocupa 40 MB en ONNX, por lo que puede ejecutarse en cualquier equipo con unos pocos cientos de MB de RAM disponible.
+- No requiere GPU; cabe en cualquier GPU de consumo si se desea acelerar la inferencia.
+- Despliegue mediante ONNX Runtime (grafo ONNX incluido) o PyTorch con los pesos safetensors; también existe el paquete `gece` con CLI y el repositorio GitHub para integración en Python.
+- Latencia y throughput detallados: no disponibles (solo la referencia de 5x tiempo real en CPU con 2 hilos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | WER (%) | UTMOS | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Licencia | WER % | UTMOS | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Antalia-2 Mini | 7,6 M | Turco (segun la comparativa de la model card) | 1,09 | 3,18 | no disponible | no disponible |
-| Gece-1 | 9,8 M | Turco | 2,71 | 2,99 | CC BY 4.0 | ONNX y safetensors en Hugging Face |
-| Piper (dfki) | 16 M | Turco (segun la comparativa) | 3,41 | 3,71 | no disponible en esta ficha | no disponible |
-| Coqui GlowTTS | 28 M | Turco (segun la comparativa) | 10,93 | 3,09 | no disponible en esta ficha | no disponible |
-| Meta MMS-TTS | 36 M | Turco (segun la comparativa) | 6,38 | 3,79 | no disponible en esta ficha | no disponible |
-
-Los datos de esta tabla provienen de la reevaluacion de PatientDesk (freya-tr-eval-rerun) citada por el autor. Gece-1 ofrece la huella ONNX mas pequena del grupo junto con Antalia-2 Mini, pero pierde en WER y UTMOS frente a Antalia-2 Mini y en naturalidad frente a Piper y MMS-TTS.
+| Gece-1 | 9,8M | Turco | CC BY 4.0 | 2,71 | 2,99 | Hugging Face, ONNX y safetensors |
+| Antalia-2 Mini | 7,6M | Turco | No disponible en la información | 1,09 | 3,18 | No disponible en la información |
+| Piper (dfki) | 16M | Turco | No disponible en la información | 3,41 | 3,71 | No disponible en la información |
+| Coqui GlowTTS | 28M | Turco | No disponible en la información | 10,93 | 3,09 | No disponible en la información |
+| Meta MMS-TTS | 36M | Turco | No disponible en la información | 6,38 | 3,79 | No disponible en la información |
 
 ## Limitaciones y advertencias
 
-- Un solo hablante y un solo idioma: no admite clonacion de voz, cambio de hablante ni sintesis en otros idiomas distintos del turco.
-- Naturalidad limitada: con 2,99 de UTMOS, la propia model card senala la naturalidad como la principal area de mejora para futuras versiones.
-- Entradas cortas: las frases completas funcionan mejor; los textos muy cortos pueden resultar menos claros.
-- Riesgo de errores de pronunciacion en nombres propios, siglas y extranjerismos, no cuantificado en la informacion disponible.
-- No hay datos publicados sobre sesgos, composicion del dataset de entrenamiento ni comportamiento en dominios especializados (medico, juridico, tecnico).
-- Licencia CC BY 4.0: permite uso comercial y modificaciones, pero exige atribucion adecuada. El decodificador procede de Okur (Ahmet Hakan Besel) y tambien se distribuye bajo CC BY 4.0, por lo que la atribucion debe incluir esa dependencia.
-- Uso responsable: el autor pide indicar a los oyentes que la voz es sintetica y prohibe su uso para suplantar personas, enganar o cometer fraude. El modelo es una voz sintetica concreta, por lo que no esta pensado para imitar a individuos reales.
-- El modelo se distribuye "tal cual", sin garantia.
-- Metrica de naturalidad: UTMOS esta entrenado en ingles y solo debe leerse como indicador orientativo en turco.
+- Una única voz femenina y un solo idioma (turco); no admite otros idiomas ni clonación de voz.
+- Las frases completas funcionan mejor que las entradas muy cortas, que pueden resultar menos claras.
+- La naturalidad (UTMOS 2,99) es el principal punto de mejora según el autor y queda por debajo de alternativas como MMS-TTS (3,79) o Piper (3,71).
+- UTMOS está entrenado en inglés, por lo que la métrica de naturalidad debe leerse como aproximada.
+- Riesgo de errores de pronunciación o inteligibilidad en textos con abreviaturas, extranjeros o puntuación atípica; no hay datos específicos sobre sesgos.
+- Uso responsable: informar de que la voz es sintética, no suplantar identidades ni emplear el modelo para fraude o engaño.
+- Licencia CC BY 4.0: el uso comercial está permitido con atribución al autor y a Ahmet Hakan Besel por los pesos del decodificador.
+- El modelo se distribuye "tal cual", sin garantía.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; base de usuarios muy reducida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/baranyalcin/Gece-1
-- Repositorio de GitHub: https://github.com/baranylcn/gece-tts
-- Dataset de evaluacion Freya-TR-Eval: https://huggingface.co/datasets/freyavoice/freya-tr-eval
-- Reevaluacion PatientDesk: https://huggingface.co/datasets/PatientdeskAI/freya-tr-eval-rerun
-- Modelo Okur (origen del decodificador): https://huggingface.co/ahakan/okur-tts
+- Demo en navegador: https://huggingface.co/spaces/baranyalcin/Gece-1-demo
+- Repositorio GitHub: https://github.com/baranylcn/gece-tts
+- Dataset Freya-TR-Eval: https://huggingface.co/datasets/freyavoice/freya-tr-eval
+- Re-evaluación PatientDesk: https://huggingface.co/datasets/PatientdeskAI/freya-tr-eval-rerun
+- Decodificador Okur (Ahmet Hakan Besel): https://huggingface.co/ahakan/okur-tts
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

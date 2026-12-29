@@ -2,112 +2,105 @@
 
 ## Resumen
 
-Hy4.1-flash-NC-z3 es una versión experimental de la tabla de embeddings (lookup table) del modelo tencent/Hy4.1-flash, un modelo MoE de Tencent, publicada por ngocchau-ai. No es un modelo completo: el repositorio contiene únicamente la tabla comprimida, y requiere un "core" en formato GGUF con el resto de pesos para funcionar. La propuesta consiste en reducir la tabla original en BF16 (126,7 GB) a 15,84 GB mediante un proceso de compresión asimétrica propio de NgocChau-AI, una reducción de 8x respecto al BF16.
+Hy4.1-flash-NC-z3 es una cuantización experimental del modelo tencent/Hy4.1-flash, publicada por ngocchau-ai el 26 de diciembre de 2026. Se trata de una compresión asimétrica del modelo base que separa el núcleo de pesos (55,45 GB en GGUF con cuantización Q2_K para los expertos) de su tabla de embeddings o lookup table, reducida de 126,7 GB en BF16 a 15,84 GB (una compresión de 8x respecto a la tabla original, no respecto al modelo completo). El conjunto ocupa 71,3 GB en disco, frente a un modelo base con 155.577.737.805 parámetros totales según los metadatos del Hub.
 
-La pieza clave es `z3run`, una herramienta de espacio de usuario que presenta la tabla comprimida a llama.cpp como un fichero ordinario y decodifica solo las filas que se leen, sin desempaquetar nada a disco. El modelo resultante, combinado con un core de 2 bits (56,3 GB), ocupa 72,1 GB frente a los 183,0 GB de la versión BF16, lo que permite acercar un modelo de esta escala a máquinas con mucha RAM o almacenamiento rápido.
+El modelo se distribuye como parte del proyecto Tam (Kén Tằm, "seda de gusano"), un lector de código abierto para tablas de embeddings comprimidas, y requiere el binario `z3run` de este mismo repositorio para que llama.cpp pueda leer la tabla durante la inferencia. Según el autor, es un lanzamiento de prueba para evaluar el proceso de compresión asimétrica, no apto para producción.
 
-Es relevante porque explora una vía distinta a la cuantización clásica (quantización de pesos) para reducir el coste de memoria de tablas de embeddings grandes en modelos MoE, manteniendo compatibilidad con llama.cpp sin modificarlo. El autor lo marca explícitamente como lanzamiento experimental para evaluación, no para producción.
+La relevancia actual reside en que demuestra una técnica de compresión que permite cargar un modelo MoE de más de 150.000 millones de parámetros en equipos con 64 GB de RAM (o más) sin descomprimir la tabla a disco, a costa de una degradación medida en perplejidad del 1,16 % (95 % IC +0,08 % a +2,28 %) respecto a la tabla original del autor, aunque la pérdida del núcleo Q2_K no está incluida en esa medición.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según tags del repo; arquitectura detallada no disponible) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (en las pruebas se usaron ventanas de 256 tokens, no es la ventana del modelo) |
-| Tipos de cuantizacion | El repositorio contiene tabla comprimida propietaria (formato `.z3`); el core de referencia es GGUF IQ2_M (2 bits) |
-| Idiomas soportados | No disponibles |
-| Licencia | tencent-hy-license (Tencent Hy License) |
-| Formato de pesos | Tabla: `.z3` (comprimida, leída vía `z3run`); core: GGUF |
+| Arquitectura | MoE (según tags del repositorio; detalles de capas, número de expertos y atención no disponibles) |
+| Parametros totales | 155.577.737.805 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de uso con llama.cpp emplea `-c 4096`) |
+| Tipos de cuantizacion | Núcleo GGUF: expertos Q2_K con importancia por experto, salida Q8_0, matrices grandes Q6_K, resto como en el original. Tabla de embeddings: formato propietario Z3 (24 bytes por fila frente a 192 en BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | tencent-hy-license (otra; ver LICENSE en el repositorio del modelo) |
+| Formato de pesos | GGUF (núcleo) + .z3 (tabla de lookup table comprimida) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es tencent/Hy4.1-flash, según los metadatos del repositorio. Este repositorio no entrena ni modifica el modelo: contiene exclusivamente una tabla de embeddings comprimida directamente desde los pesos originales de Tencent mediante el proceso de compresión asimétrica de NgocChau-AI (proyecto Tam, "Kén Tằm"). El paquete también incluye el binario `z3run` para Linux (x64) y un helper para Windows, que requiere el driver Dokan 2.
+El modelo base, tencent/Hy4.1-flash, es un modelo de mezcla de expertos (MoE) según los tags del repositorio, cuyos metadatos de pesos suman 155.577.737.805 parámetros. No se dispone en la información proporcionada de detalles sobre número de capas, número de expertos, mecanismo de atención, ventana de contexto nativa ni sobre el corpus y proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO, etc.), por lo que estos datos deben consultarse en la ficha del modelo original en Hugging Face.
 
-La validación de la tabla consistió en comprobar 19.904 filas en 311 posiciones frente a los pesos de Tencent, con todas las filas en su posición correcta (error medio 7,2%, peor 9,3%, medido como 1 - coseno²). Un detalle técnico importante: la tabla no conserva las longitudes de fila porque Hy4.1-flash normaliza cada fila tras leerla; no debe usarse con modelos que necesiten esas longitudes. El modelo base, según los tags, es MoE, pero la información proporcionada no detalla número de parámetros, capas ni proceso de entrenamiento.
+La innovación técnica de esta variante es el proceso de compresión asimétrica desarrollado por NgocChau-AI: los expertos se cuantizan a 2 bits (Q2_K) seleccionando la cuantización por experto según un criterio de importancia (calculado con pasajes de las mismas fuentes de texto usadas para la evaluación), mientras que la tabla de embeddings se almacena en formato Z3 con 24 bytes por fila en lugar de 192. El binario `z3run` presenta la tabla comprimida como un fichero ordinario a llama.cpp y decodifica solo las filas leídas, sin descomprimir a disco. La verificación sobre 19.904 filas en 311 posiciones frente a los pesos originales de Tencent reporta todas las filas en su posición correcta (error medio del 7,2 %, peor caso del 9,3 %, medido como 1 − cos²). El vision encoder y el modelo draft para decodificación especulativa no están incluidos.
 
 ## Capacidades
 
-- Generación de texto (pipeline: text-generation).
-- El modelo base es de tipo MoE con expertos, gestionables con `-cmoe` en llama.cpp para mantener expertos en RAM o disco.
-- No se ha probado nada más que texto; el modelo de draft para decodificación especulativa no está incluido.
-- No se han ejecutado benchmarks de tarea; las capacidades específicas del modelo base (código, matemáticas, etc.) no están verificadas en esta build.
-- No hay información sobre tool calling, agentes, visión u otras modalidades en esta versión.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento: la model card informa de que el modelo entra en modo de pensamiento y, en una prueba de tres preguntas truncadas a 56 tokens, alcanzó la respuesta correcta en las dos preguntas con respuesta única (Hanói; 17 × 6 + 25 = 127).
+- El tag `endpoints_compatible` sugiere compatibilidad con la API de endpoints de Hugging Face.
+- Capacidades de visión: no disponibles en esta variante (no incluidas en el paquete).
+- Capacidades de código, matemáticas y tool calling: no verificadas de forma específica en la información proporcionada; la evaluación de perplejidad incluyó textos de Matemáticas, Vietnamita, código y artículos enciclopédicos en inglés.
+- Multilingüe: no disponible (no se listan idiomas en los metadatos).
 
 ## Casos de uso
 
-- Evaluación de compresión de embeddings: cargar la tabla y medir el cambio de perplejidad frente a la tabla BF16 de Tencent con un core fijo (procedimiento exacto descrito por el autor).
-- Investigación sobre representación de tablas de embeddings: usar la tabla como sujeto de estudio para técnicas de compresión asimétrica, comparando métricas de error por fila.
-- Prototipado de despliegue de modelos MoE en hardware limitado: probar llama.cpp con `-ngl 99 -cmoe` y validar la combinación de tabla comprimida + core 2-bit en una máquina con poca VRAM y suficiente disco.
-- Reproducción y verificación: ejecutar `--check` sobre la tabla completa para confirmar la huella `4be1e15461afe66d` y la integridad de las filas.
-- Desarrollo de herramientas compatibles: portar el formato `.z3` a motores alternativos (el autor señala que Cautreo aún no soporta esta arquitectura ni este formato, y pide contribuciones).
-- Análisis de latencia con memoria insuficiente: estudiar el comportamiento de lectura de expertos desde disco (en la prueba del autor, 0,16 tok/s en generación con T4 y 13,6 GB de RAM).
-- Benchmarking de rendimiento en NVMe/RAM abundante: el autor solicita reportes de máquinas con mucha RAM o NVMe rápido, donde este formato podría ser viable.
+- Evaluación de técnicas de cuantización extrema: el repositorio está diseñado para experimentar con el proceso de compresión asimétrica de NgocChau-AI y medir su impacto en perplejidad frente a la tabla original, tal como hicieron con 8 textos en una T4.
+- Investigación sobre inferencia de modelos MoE con streaming de expertos: permite estudiar el comportamiento de llama.cpp con `-ngl 99 -cmoe -lzm on` cuando los expertos residen en memoria principal o en disco.
+- Pruebas de despliegue de un modelo de más de 150.000 millones de parámetros en máquinas con 64 GB o más de RAM y NVMe rápido, donde el tamaño completo no cabría de otro modo.
+- Experimentación con el proyecto Tam y el lector de tablas comprimidas: sirve como banco de ensayos para el formato Z3 y para futuras integraciones del motor Cautreo, que todavía no admite esta arquitectura.
+- Prototipos internos de asistente conversacional con modo de pensamiento: útil para validar respuestas de razonamiento en entornos de laboratorio, sin garantías de producción.
+- Docencia y divulgación técnica: ilustra en práctica cómo se puede comprimir una tabla de embeddings un 8x con respecto a BF16 con un impacto medido en perplejidad de entre +0,08 % y +2,28 %.
 
 ## Benchmarks y rendimiento
 
-Cambio de perplejidad de la tabla comprimida frente a la tabla BF16 original, con el mismo core 2-bit, 32 ventanas de 256 tokens, en Tesla T4 (Colab, 15 GB GPU, 2 hilos CPU, 13,6 GB RAM), llama.cpp b13683 CUDA:
-
-| Conjunto | Cambio de perplejidad | Nota |
+| Tabla de lookup | Tamaño | Perplejidad (8 textos, menor es mejor) |
 |---|---|---|
-| Matemáticas | +4,18% / -2,72% | Dos conjuntos |
-| Vietnamita | +0,54% / -1,07% | |
-| Código | +1,26% / +2,39% | |
-| Wikitext | +2,23% / +0,69% | |
-| Media geométrica (8 conjuntos) | +0,92% (8,6658 a 8,7452) | Intervalo 95%: -0,43% a +2,26% |
+| Filas originales de Tencent, BF16 | 126,7 GB | 6,880 |
+| Tabla de este repositorio, 8x | 15,84 GB | 6,960 (+1,16 %; IC 95 % +0,08 % a +2,28 %) |
 
-Velocidad (una ejecución de tres prompts):
+- Textos de evaluación: Matemáticas, Vietnamita, código y artículos enciclopédicos en inglés, dos de cada tipo, 32 ventanas de 256 tokens por texto. Variación por texto entre −0,76 % y +3,06 %.
+- La pérdida del núcleo Q2_K no está incluida en estos números: el autor no pudo ejecutar el modelo sin cuantizar de Tencent para comparar.
+- El núcleo se cuantizó con datos de importancia de otros pasajes de las mismas fuentes, por lo que la perplejidad absoluta podría ser algo mejor que en texto no relacionado.
+- Velocidad en una T4 de Colab con llama.cpp b13683 y expertos en streaming desde disco: 0,17 tokens/s generados (dos rondas, tres prompts, 32 tokens cada uno) tras una espera de unos 3 minutos para leer el prompt; 147 y 236 tokens tardaron 182 s, y un prompt corto de 31 tokens tardó 252 s a 0,14 tokens/s.
+- El chat solo se probó con tres preguntas truncadas a 56 tokens.
 
-| Tabla | Prompt | Generación |
-|---|---|---|
-| 4-bit Xylolabs (35,6 GB) | 1,01 tok/s | 0,17 tok/s |
-| Esta tabla (15,84 GB) | 1,01 tok/s | 0,16 tok/s |
-
-Notas del autor: estos números miden el error añadido por la tabla, no la pérdida del core 2-bit frente al modelo original; los textos son cortos (8.192 tokens), solo se probó un core y no hubo benchmarks de tarea. No hay benchmarks de tarea publicados en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- Tamaño combinado: tabla 15,84 GB + core 2-bit 56,3 GB = 72,1 GB en disco (se recomiendan ~73 GB libres).
-- VRAM: en las pruebas se cargaban hasta 13 GB en GPU con `-ngl 99 -cmoe`; el resto de expertos lee de RAM o disco.
-- RAM: para velocidad utilizable, el autor recomienda 64 GB o más para retener el core de 56 GB (no probado por el autor).
-- GPU: Tesla T4 (15 GB) usada en las pruebas; la combinación cabe parcialmente en GPU de 15 GB. No hay datos de H100, A100 o RTX 4090.
-- Despliegue: llama.cpp b13681 o posterior, con `z3run` del repo o compilado desde el proyecto Tam. Linux necesita `fusermount3` (paquete fuse3); Windows requiere Dokan 2 y el helper solo se probó en una muestra pequeña, no con la tabla completa.
-- Latencia y throughput: con 13,6 GB de RAM y expertos en disco, ~0,16 tok/s en generación y ~1,01 tok/s en prompt; los prompts individuales varían entre 0,14 y 0,19 tok/s. No se ha medido con RAM suficiente.
-- El motor Cautreo (alternativa orientada a poca memoria) todavía no soporta Hy4.1-flash.
+- Almacenamiento: unos 72 GB libres en disco (55,45 GB del núcleo GGUF más 15,84 GB de tabla, más ficheros auxiliares).
+- VRAM: alrededor de 13 GB de VRAM como máximo en las pruebas del autor con `-ngl 99 -cmoe`, quedando los expertos en RAM o disco.
+- RAM: el autor recomienda 64 GB o más para un uso con velocidad razonable, aunque indica que no lo ha probado; Colab tiene memoria insuficiente y obliga a leer los expertos de disco en cada token.
+- GPU recomendadas: no disponibles; la única medida reportada es una T4 de Colab, con 0,17 tokens/s.
+- Cabe en GPU de consumo: el modelo completo no cabe en ninguna GPU de consumo; el núcleo con streaming de expertos puede ejecutarse en una T4 con resultados muy lentos.
+- Despliegue: llama.cpp b13681 o posterior (ejemplo con llama-server y `z3run`), y futura integración en Cautreo (no operativa aún para esta arquitectura).
+- Entorno: Linux con `fusermount3` (paquete `fuse3`) o Windows con el driver Dokan 2.
+- Latencia y throughput: 0,17 tokens/s en T4 con expertos en disco; no hay datos para máquinas con la tabla y el núcleo en RAM.
 
 ## Comparativa con modelos similares
 
-| Elemento | Tabla BF16 Tencent | Tabla 4-bit Xylolabs (IQ2_M) | Esta tabla (`.z3`) |
-|---|---|---|---|
-| Tamaño de tabla | 126,7 GB | 35,6 GB | 15,84 GB |
-| Total con core 2-bit | 183,0 GB | 91,9 GB | 72,1 GB |
-| Licencia | Tencent Hy License | Tencent Hy License | Tencent Hy License |
-| Uso | Referencia | Alternativa GGUF | Experimental |
-| Herramienta | llama.cpp estándar | llama.cpp estándar | llama.cpp + `z3run` |
+No se dispone de datos de modelos comparables publicados con esta técnica de compresión:
 
-Comparativa de modelos completos de misma categoría: no disponible en la información proporcionada.
+| Modelo | Parámetros totales | Contexto | Perplejidad / Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4.1-flash-NC-z3 | 155.577.737.805 (metadatos) | no disponible | Perplejidad 6,960 (tabla 8x, 8 textos) | tencent-hy-license | Hugging Face, GGUF + .z3 |
+| tencent/Hy4.1-flash | no disponible | no disponible | Perplejidad 6,880 con tabla BF16 (núcleo BF16) | Tencent HY License | Hugging Face |
+| Otros modelos Z3 de NgocChau-AI (p. ej. Qwen4-35b-NC-z3) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un lanzamiento experimental: el propio autor indica que no es para producción.
-- No es un modelo autónomo: falta el core GGUF; el repo contiene solo la tabla.
-- Solo se probó entrada de texto; no se incluye draft model para decodificación especulativa.
-- El error de la tabla puede ser notable en algunos textos (hasta +4,18% de perplejidad en un conjunto de matemáticas) y el intervalo de confianza superior supera el +2%.
-- No hay benchmarks de tarea; no deben asumirse las puntuaciones publicadas de Tencent para esta build.
-- No conserva longitudes de fila; no debe usarse con modelos que las necesiten.
-- El rendimiento en máquinas con poca RAM es muy lento (0,16 tok/s en T4 con 13,6 GB).
-- El soporte en Windows solo se probó parcialmente; la tabla completa solo se ejecutó en Linux.
-- Licencia tencent-hy-license: el autor indica que se distribuye bajo la misma licencia que tencent/Hy4.1-flash; revisar restricciones de uso comercial en el fichero LICENSE.
-- Cautreo no puede ejecutar Hy4.1-flash todavía; el único motor funcional conocido es llama.cpp.
-- Riesgo de alucinación y sesgos: no hay datos específicos en la información disponible; aplican los del modelo base, no evaluados aquí.
+- Lanzamiento experimental: la model card indica explícitamente que no está destinado a producción.
+- La pérdida de cuantización del núcleo Q2_K no está cuantificada; solo se ha medido el efecto de la tabla de embeddings.
+- Riesgo de alucinación: no evaluado; la prueba de chat fue meramente orientativa (tres preguntas, 56 tokens).
+- Solo se ha probado la parte de texto; el encóder de visión y el modelo draft de decodificación especulativa no están disponibles.
+- Las longitudes de fila no se conservan en la tabla, porque Hy4.1-flash normaliza cada fila tras leerla; la tabla no debe usarse con modelos que requieran longitudes.
+- No se ha probado el entorno Windows con la tabla completa (solo con una muestra pequeña).
+- La versión de `z3run` de otros repositorios (por ejemplo, el de Qwen4) no sirve para esta tabla y devuelve "not a table file".
+- Licencia tencent-hy-license: es necesario revisar el fichero LICENSE del repositorio del modelo base para conocer las restricciones de uso comercial.
+- Idiomas soportados no declarados en los metadatos; no se debe asumir cobertura multilingüe más allá de los idiomas presentes en la evaluación (inglés y vietnamita).
+- La perplejidad medida puede ser algo optimista por haberse usado datos de importancia de pasajes relacionados con el texto de evaluación.
+- El rendimiento en T4 (0,17 tokens/s) es inadecuado para uso interactivo; la viabilidad práctica depende de disponer de suficiente RAM para mantener el núcleo cargado.
+- El motor Cautreo todavía no soporta esta arquitectura ni el formato de tabla.
 
 ## Enlaces
 
-- [ngocchau-ai/Hy4.1-flash-NC-z3 (Hugging Face)](https://huggingface.co/ngocchau-ai/Hy4.1-flash-NC-z3)
-- [tencent/Hy4.1-flash (modelo base)](https://huggingface.co/tencent/Hy4.1-flash)
-- [Xylolabs/Hy4.1-flash-GGUF (core de referencia)](https://huggingface.co/Xylolabs/Hy4.1-flash-GGUF)
-- [Proyecto Tam (fuente de z3run)](https://github.com/ngocchau-ai/tam)
-- [Cautreo (motor para poca memoria)](https://github.com/ngocchau-ai/Cautreo)
-- [Discusión pública del proyecto](https://huggingface.co/ngocchau-ai/Qwen4-35b-NC-z3/discussions/1)
-- [Dokan 2 (driver requerido en Windows)](https://github.com/dokan-dev/dokany/releases)
+- Modelo en Hugging Face: https://huggingface.co/ngocchau-ai/Hy4.1-flash-NC-z3
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Repositorio del proyecto Tam: https://github.com/ngocchau-ai/tam
+- Repositorio de Cautreo: https://github.com/ngocchau-ai/Cautreo
+- Driver Dokan 2 (Windows): https://github.com/dokan-dev/dokany/releases
+- Discusión pública para reportar resultados: https://huggingface.co/ngocchau-ai/Qwen4-35b-NC-z3/discussions/1

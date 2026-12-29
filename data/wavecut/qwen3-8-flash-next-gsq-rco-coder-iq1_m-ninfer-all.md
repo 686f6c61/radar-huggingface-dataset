@@ -2,99 +2,113 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-all es una conversión en formato NInfer v4, realizada por WaveCut, del build GSQ-RCO Coder que ISTA-DASLab derivó de Qwen3.8-Flash-Next (modelo MoE multimodal de Qwen). La variante combina poda de expertos enrutados (se conservan 256 de los 512 expertos por capa, seleccionados por su utilidad para código, uso agéntico de herramientas, visión y razonamiento espacial) con almacenamiento de pesos a unos 3,5 bits por peso, lo que arroja una media efectiva de 1,89 bits por parámetro del modelo original.
+Este repositorio contiene una conversión a NInfer v4 del modelo Qwen3.8-Flash-Next-GSQ-RCO-Coder, un modelo MoE multimodal (texto e imagen) de Qwen, publicado originalmente por ISTA-DASLab en formato GGUF y adaptado por WaveCut para el runtime NInfer-all. La variante GSQ-RCO aplica poda de expertos (conserva 256 de los 512 expertos enrutados por capa) y cuantización de precisión mixta que ronda los 3,5 bits por peso, lo que da lugar a una huella global equivalente de 1,89 bits por parámetro (etiqueta IQ1_M), aunque ningún tensor se almacena en ese tipo.
 
-El paquete integra en un único archivo el modelo de texto con torre de visión, el drafter DFlash2 de incoai y un bloque MTP de decodificación especulativa. Su objetivo es ejecutar un modelo MoE grande en una sola GPU de 24 GB manteniendo los expertos en memoria de host o en disco, una técnica de offloading selectivo que reduce drásticamente el requisito de VRAM a costa de ancho de banda de CPU/PCIe.
+El paquete es un único archivo `.ninfer` de 30,75 GiB que integra los pesos de texto, la torre de visión, un drafter DFlash2 de incoai y un bloque MTP para decodificación especulativa. Requiere el runtime NInfer-all (versión 2026-12-17.1 o posterior) y una tabla de n-gramas FP8 adicional de 48,38 GiB. Su objetivo es ejecutar un modelo MoE de código con visión en una sola GPU de 24 GB manteniendo los expertos en memoria de host o en disco.
 
-Es relevante ahora porque el formato IQ1_M agresivo con poda de expertos permite inferencia local de un modelo de la clase Qwen3.8-Flash en hardware de consumo, y porque el runtime NInfer-all aporta decodificación especulativa (DFlash2 + MTP) y una tabla n-gram FP8 auxiliar para reducir la penalización de latencia derivada del offloading.
+Es relevante porque demuestra que la poda selectiva de expertos combinada con cuantización agresiva y decodificación especulativa permite desplegar modelos MoE grandes en hardware de consumo, a costa de un runtime propio y de una licencia comunitaria con condiciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (texto + torre de visión), con poda de expertos y cuantización mixta GSQ-RCO |
-| Parámetros totales | No disponible (el repo ocupa 66,0 GB; el archivo NInfer v4 pesa 30,75 GiB) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible en la model card; los ejemplos de ejecución usan `--max-context 32768` |
-| Tipos de cuantización | IQ1_M nominal (1,89 bits/parámetro efectivos), expertos a ~3,5 bits/peso, cuantización mixta GSQ-RCO, tabla n-gram FP8, drafter Q4_0, MTP shared-Q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | Qwen-Community-License-1.0 (`license: other`) |
-| Formato de pesos | NInfer v4 (`.ninfer`), derivado de GGUF |
+| Arquitectura | MoE transformer con torre de visión, bloque MTP y drafter DFlash2 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; los scripts de ejemplo usan `--max-context 32768` |
+| Tipos de cuantizacion | IQ1_M (equivalente global de 1,89 bits/parámetro); expertos enrutados a ~3,5 bits/parámetro; tabla de n-gramas FP8; MTP en Q8_0 shared; drafter DFlash2 en Q4_0 |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-community-license-1.0 (`other`) |
+| Formato de pesos | `.ninfer` (NInfer v4); los pesos base de origen están en GGUF |
+
+Datos adicionales del repositorio:
+
+| Dato | Valor |
+|---|---|
+| Tamaño del repo | 66,0 GB |
+| Archivo principal | `Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-ninferall-v4.ninfer` (30,75 GiB) |
+| Tabla de n-gramas requerida | `Edge0-ngram-table-FP8-ninfer-v3.ninfer` (48,38 GiB) |
+| Runtime mínimo | NInfer-all 2026-12-17.1 (primer release que lee v4); validado con 2026-12-24.3 |
+| Librería | `ninfer` |
+| Pipeline | `image-text-to-text` |
+| Descargas / likes | 5.170 / 6 |
+| Creación / actualización | 2026-10-05 / 2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-El modelo origen es Qwen3.8-Flash-Next, un transformer de mezcla de expertos con 512 expertos enrutados por capa y capacidades de visión (pipeline `image-text-to-text`). ISTA-DASLab aplicó un proceso GSQ-RCO que retiene 256 expertos por capa —los relevantes para código, uso agéntico de herramientas, visión y razonamiento espacial— y los almacena con cuantización mixta a ~3,5 bits por peso. WaveCut realiza la conversión a NInfer v4 e incorpora tres componentes de aceleración: el drafter DFlash2 de incoai (en GGUF Q4_0 de nazeshinjite), un bloque MTP shared-Q8_0 de Unsloth y una tabla n-gram FP8 externa (Edge0-ngram-table-FP8, 48,38 GiB) necesaria para el runtime.
+El modelo base es Qwen3.8-Flash-Next, un transformer de mezcla de expertos con capacidades de visión. La variante GSQ-RCO de ISTA-DASLab realiza una poda de expertos que conserva 256 de los 512 expertos enrutados por capa, seleccionados por su utilidad para código, uso agéntico de herramientas, visión y razonamiento espacial, y los almacena con precisión mixta de aproximadamente 3,5 bits por peso. La etiqueta IQ1_M indica el presupuesto efectivo de 1,89 bits por parámetro del modelo original, no el tipo de almacenamiento de ningún tensor.
 
-No se dispone de información sobre el número total de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en esta ficha. ISTA-DASLab reporta para su segundo build (octubre de 2026) menos bucles repetitivos y mejores puntuaciones de código respecto al primer build; los archivos v3 se conservan en el repositorio exclusivamente por compatibilidad con lanzadores antiguos.
+La conversión de WaveCut empaqueta en un solo archivo el modelo de texto, la torre de visión, el drafter DFlash2 de incoai (cuantizado a Q4_0) y un bloque MTP en Q8_0 shared de Unsloth para decodificación especulativa. Además, la ejecución depende de una tabla de n-gramas FP8 externa de 48,38 GiB, lo que sugiere un mecanismo de decodificación asistida por n-gramas junto con el drafter y el bloque MTP. No se proporcionan datos de entrenamiento, composición del dataset ni detalles de RLHF o DPO. La model card indica que esta es la segunda compilación de pesos de ISTA-DASLab (octubre de 2026) y que, respecto a la primera, presenta menos bucles degenerados y mejores puntuaciones en código.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general.
-- Generación y comprensión de código, con especialización declarada del proceso de poda en tareas de programación.
-- Uso agéntico de herramientas (tool calling / function calling) y razonamiento multi-paso.
-- Comprensión de imágenes y razonamiento espacial mediante torre de visión integrada.
-- Decodificación especulativa con drafter DFlash2 y bloque MTP para acelerar la generación.
-- Capacidad multilingüe: no disponible (no se documentan idiomas soportados).
-- Modo de razonamiento extendido: no disponible en la información proporcionada.
+- Generación de texto y razonamiento general en el dominio de código y uso agéntico.
+- Generación y asistencia de código, incluyendo tareas de razonamiento espacial y visión aplicada a código.
+- Entrada multimodal de imagen y texto (`image-text-to-text`) mediante la torre de visión incluida en el archivo.
+- Uso de herramientas y escenarios agénticos: la poda de expertos se orientó explícitamente a "agentic tool use".
+- Decodificación especulativa nativa mediante drafter DFlash2, bloque MTP y tabla de n-gramas FP8 externa.
+- Ejecución con expertos enrutados en memoria de host o en disco, lo que permite inferencia en GPU de 24 GB.
+- Idiomas soportados: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede autocompletar, refactorizar y explicar código en una estación de trabajo con una única GPU de 24 GB, manteniendo los expertos en RAM de host o en disco.
-- Agentes autónomos con tool calling: al soportar function calling y razonamiento multi-paso, es adecuado para pipelines de agentes que encadenan llamadas a APIs y herramientas en entornos locales sin coste de API.
-- Revisión de código asistida en CI/CD: integrado detrás de un servidor NInfer, puede analizar diffs y sugerir correcciones antes del merge, con el contexto configurado a 32K tokens.
-- Análisis de capturas de pantalla y diagramas: la torre de visión permite interpretar interfaces, diagramas de arquitectura o gráficos de error en flujos de depuración.
-- Generación de código a partir de especificaciones con imagen: por ejemplo, convertir un mockup o diagrama UML en esqueleto de código merced a la entrada image-text-to-text.
-- Experimentación en investigación sobre cuantización extrema: el paquete sirve como banco de pruebas para estudiar el impacto de IQ1_M con poda de expertos en calidad de código y alucinación.
-- Despliegue en entornos con VRAM limitada: el modo `--expert-residency disk` permite ejecutar el modelo con menos RAM de host, útil en máquinas con poca memoria pero SSD rápido.
+- Asistente de código en una estación de trabajo con una única GPU de 24 GB: el modelo puede servir autocompletado y generación de funciones manteniendo los expertos enrutados en RAM de host (`--expert-residency host`), lo que reduce la VRAM necesaria a la de los pesos densos y la caché KV.
+- Entornos con poca memoria de host: con `--expert-residency disk` los expertos permanecen en el archivo `.ninfer`, permitiendo arrancar el modelo en máquinas con menos RAM a cambio de mayor latencia por lectura de disco.
+- Revisión de capturas de pantalla y diagramas: al incluir torre de visión, el modelo puede recibir una imagen de interfaz o de arquitectura junto con una pregunta en texto y devolver código o explicaciones.
+- Flujos agénticos de edición de repositorio: la poda de expertos priorizó el uso de herramientas y el razonamiento multi-paso, por lo que encaja en bucles de agente que invocan herramientas de búsqueda y edición.
+- Despliegue mediante contenedor: la imagen `ghcr.io/iamwavecut/ninfer-all:cuda13.4` permite levantar el servidor `ninfer-serve` en Linux o Windows con CUDA 13.4 sin compilar el runtime.
+- Evaluación comparativa de técnicas de compresión: el repositorio sirve como referencia reproducible para medir el impacto de poda de expertos y cuantización de ~3,5 bits sobre calidad de código, usando la primera y la segunda compilación de pesos como puntos de comparación.
+- Servicio con contexto de 32k tokens: los ejemplos de la model card arrancan con `--max-context 32768`, adecuado para ficheros de código de tamaño medio y conversaciones multi-turno largas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona mejoras cualitativas de ISTA-DASLab en el segundo build (menos bucles, mayores puntuaciones de código) pero no incluye cifras de MMLU, HumanEval, GSM8K ni de otros conjuntos.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona cualitativamente que la segunda compilación de ISTA-DASLab presenta "menos bucles y mejores puntuaciones de código" que la primera, sin cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo está diseñado para una sola GPU NVIDIA de 24 GB; con `--expert-residency host` se reservan aproximadamente 25,1 GB de memoria de host para fijar los expertos en RAM, manteniendo en GPU los más usados.
-- Modo alternativo: `--expert-residency disk` reduce el uso de RAM de host, pero los expertos se leen del archivo, lo que aumenta la latencia.
-- GPU recomendadas: no hay una lista oficial; el requisito declarado es una GPU NVIDIA de 24 GB (por ejemplo, RTX 3090, RTX 4090, RTX A5000 o L4/L40S con memoria suficiente). El runtime es CUDA (imagen Docker `cuda13.4`).
-- Cabida en GPU de consumo: sí, en tarjetas de 24 GB con offloading de expertos a host o disco.
-- Opciones de despliegue: NInfer-all (runtime obligatorio, versión 2026-12-17.1 o posterior para leer archivos v4; verificado con 2026-12-24.3), binarios para Linux y Windows, imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Dependencia adicional obligatoria: la tabla n-gram FP8 Edge0-ngram-table-FP8-NInfer-all (48,38 GiB) debe descargarse aparte y pasarse con `--ngram-table`.
-- Latencia y throughput: no disponibles. La decodificación especulativa (DFlash2 + MTP) está orientada a mitigar la penalización de latencia del offloading.
+- VRAM: el modelo está diseñado para ejecutarse en una sola tarjeta NVIDIA de 24 GB. El archivo de pesos ocupa 30,75 GiB, por lo que no cabe íntegro en VRAM y los expertos enrutados se colocan en host o en disco.
+- Memoria de host: con `--expert-residency host` la model card indica reservar 25,1 GB de RAM para los expertos; la tabla de n-gramas FP8 añade 48,38 GiB de archivo en disco.
+- GPU recomendadas: una GPU NVIDIA con 24 GB de VRAM (el autor lo ilustra con "one 24 GB card"); no se detallan modelos concretos más allá de la imagen CUDA 13.4.
+- Consumer GPU: sí cabe en tarjetas de 24 GB, una vez separados los expertos a host o disco.
+- Despliegue: únicamente NInfer-all (binarios Linux/Windows o imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.ninfer`.
+- Latencia y throughput: no disponibles. La decodificación especulativa con DFlash2 y MTP está orientada a mejorar el rendimiento, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-all (esta ficha) | No disponible (repo 66 GB, archivo 30,75 GiB) | No disponible (ejemplos a 32K) | Sin benchmarks publicados | Qwen-Community-License-1.0 | Hugging Face, runtime NInfer-all |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (base de esta conversión) | Misma base GSQ-RCO | No disponible | Sin benchmarks publicados | No disponible en la información | Hugging Face, formato GGUF |
-| incoai/Qwen3.8-Flash-Next-DFlash2 (drafter) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen/Qwen3.8-Flash-Next (modelo original) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-all (este) | no disponible (equivalente de 1,89 bits/parámetro) | no disponible; ejemplos con 32.768 | `.ninfer` (NInfer-all) | qwen-community-license-1.0 | HF, runtime NInfer-all |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF | no disponible | no disponible | GGUF | no disponible | HF |
+| incoai/Qwen3.8-Flash-Next-DFlash2 | drafter, no es un LLM completo | no disponible | no disponible | no disponible | HF |
+| Unsloth/Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | GGUF (incluye bloque MTP) | no disponible | HF |
 
-La comparativa entre alternativas equivalentes no está disponible con datos verificables en esta información; el elemento diferencial de esta ficha es el empaquetado en un solo archivo NInfer con drafter y MTP incluidos y el requisito de 24 GB de VRAM mediante offloading.
+Los tres modelos comparables son fuentes de los componentes de este paquete (pesos base, drafter y bloque MTP respectivamente), no alternativas equivalentes de despliegue completo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: la propia model card señala que el primer build presentaba bucles y puntuaciones de código inferiores; el segundo build reduce dichos bucles, pero la cuantización a 1,89 bits efectivos introduce degradación de calidad no cuantificada.
-- La poda descarta 256 de los 512 expertos por capa, lo que puede penalizar dominios fuera de código, uso agéntico, visión y razonamiento espacial.
-- Restricción de licencia: Qwen-Community-License-1.0 no es una licencia de código abierto permisiva estándar; es necesario revisar `LICENSE` para uso comercial.
-- Compatibilidad de runtime restringida: el archivo `.ninfer` v4 solo lo lee NInfer-all 2026-12-17.1 o posterior; no funciona con herramientas GGUF estándar.
-- Verificar la versión del archivo: `Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-ninfer-v3.ninfer` procede del primer build de ISTA-DASLab y no debe confundirse con `ninferall-v4.ninfer`.
-- Requisito de almacenamiento y memoria significativo: ~30,75 GiB del modelo más 48,38 GiB de la tabla n-gram, además de hasta ~25,1 GB de RAM de host en modo `host`.
-- Idiomas soportados no especificados en la documentación.
-- Longitud máxima de contexto no especificada fuera de los ejemplos de configuración (32.768 tokens).
+- Requiere un runtime específico: solo funciona con NInfer-all 2026-12-17.1 o posterior; no es portable a vLLM, llama.cpp ni Ollama en el formato `.ninfer`.
+- Dependencia externa obligatoria: la tabla de n-gramas FP8 de 48,38 GiB debe descargarse aparte; sin ella el ejemplo de ejecución no funciona.
+- Poda de expertos agresiva: se descartan 256 de los 512 expertos enrutados por capa, orientados a código, agentes y visión; el rendimiento en otros dominios puede degradarse respecto al modelo Qwen3.8-Flash-Next original.
+- Cuantización muy agresiva (equivalente de 1,89 bits/parámetro, expertos a ~3,5 bits): es esperable una pérdida de calidad frente a cuantizaciones de 4-8 bits, así como mayor riesgo de bucles o incoherencias, que la model card reconoce al destacar la mejora de la segunda compilación.
+- Mezcla de versiones y compilaciones: existe un archivo v3 antiguo con la primera compilación de pesos; la propia model card advierte de reemplazarlo si se descargó.
+- Licencia qwen-community-license-1.0 (categoría `other`): no es una licencia open source estándar; hay que revisar sus condiciones de uso comercial antes de producción.
+- Idiomas y sesgos: no se publica información sobre idiomas soportados ni sobre sesgos conocidos; riesgo de alucinación inherente a modelos de lenguaje y no cuantificado por el autor.
+- Sin benchmarks públicos en la información disponible, por lo que no es posible verificar las afirmaciones de calidad frente a alternativas.
+- El propio autor menciona que financia las alquileres de GPU para las pruebas de NInfer-all con fondos propios, lo que introduce un riesgo de continuidad de mantenimiento y soporte del runtime.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-all
-- Modelo base GGUF (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF
-- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Drafter DFlash2 (incoai): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
-- Drafter DFlash2 en Q4_0 GGUF (nazeshinjite): https://huggingface.co/nazeshinjite/Qwen3.8-Flash-Next-DFlash2-GGUF
-- MTP shared-Q8_0 (Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Tabla n-gram FP8 requerida: https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-all
+- Repositorio en Hugging Face: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-all
+- Archivo de pesos v4: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-all/blob/main/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-ninferall-v4.ninfer
+- Tabla de n-gramas FP8: https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-all
+- Pesos base GGUF de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (revisión `9f47b00b7e93`)
+- Modelo Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Drafter DFlash2 de incoai: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Drafter DFlash2 en GGUF Q4_0: https://huggingface.co/nazeshinjite/Qwen3.8-Flash-Next-DFlash2-GGUF (revisión `cbe1b23f1466`)
+- MTP Q8_0 shared de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/tree/766911a6b7369840a91dbcd95f9f997acaab6cd6/MTP (revisión `766911a6b736`)
 - Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
 - Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Guía de configuración de Qwen3.8-Flash-Next en NInfer: https://iamwavecut.github.io/ninfer-all/docs/qwen3-8-flash-next.html
-- Contacto del autor: https://selit.ski/#contact
-- Referencias arXiv citadas en las etiquetas: arxiv:2604.18556, arxiv:2605.00649
+- Release validada 2026-12-24.3: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-24.3
+- Guía de configuración: https://iamwavecut.github.io/ninfer-all/docs/qwen3-8-flash-next.html
+- Imagen Docker: `ghcr.io/iamwavecut/ninfer-all:cuda13.4`
+- Artículos referenciados en los tags: arXiv 2604.18556 y arXiv 2605.00649 (no se dispone de URL directa en la información proporcionada)

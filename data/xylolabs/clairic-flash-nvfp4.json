@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/clairic-flash-NVFP4",
   "created_at": "2026-12-08T21:52:37.000Z",
-  "updated_at": "2026-12-28T01:02:23.000Z",
+  "updated_at": "2026-12-28T10:42:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 949,
+  "downloads_30d": 977,
   "trending_score": 0,
   "parameters": 9653104368,
   "parameters_human": "9.65B",

@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF es una recopilación de cuantizaciones GGUF distribuidas por el usuario CreeJee, construida mediante la fusión (merge) de varios derivados del modelo base Qwen4-35B-A3B: la variante Swift de ukisai, el fine-tune sin censura Heretic de OS-Software, los modelos de ciberseguridad Cyber-Frost-35B (Blackfrost-AI) y Qwen4-35B-A3B-Cyber (rezraf, versión v4) y los LoRA de corrección multilingüe y anti-fuga de idioma de Baguvics y LPFchan.
+Swift-Qwen4-35B-A3B Heretic-Cyber-Multilingual-Fix-GGUF es un paquete de cuantizaciones GGUF publicado por CreeJee que fusiona sobre el tronco Qwen4-35B-A3B una combinación de ajustes orientados a ciberseguridad ofensiva y defensiva, reducción de negativas (abliteration), corrección multilingüe y corrección de fuga entre idiomas. El resultado es una mezcla ortogonal en la que los módulos recurrentes `linear_attn` (denominados Frozen-GDN) permanecen congelados al 100 % y los cambios se concentran en 44 matrices no recurrentes y en el experto compartido.
 
-El objetivo del proyecto es combinar tres propiedades en un único paquete listo para usar con llama.cpp, LM Studio y Ollama: reducción de rechazos (denominada "abliterated" o "Heretic" en la model card), capacidades de ciberseguridad ofensiva y defensiva (red-team, blue-team, purple-team, AppSec y YARA) y corrección de fugas de caracteres CJK/coreanos en la generación multilingüe. El repositorio incluye diez niveles de cuantización pre-fusionados, un proyector multimodal en BF16 y un LoRA independiente de 227,3 MiB.
+El repositorio se distribuye como 10 niveles de cuantización pre-fusionados que abarcan desde GSQ-RCO (`IQ2_S`, `Q2_K_XL`, `IQ3_XXS`, `IQ3_S`) hasta Unsloth Dynamic (`UD-IQ4_XS`, `UD-Q4_K_XL`, `UD-Q5_K_M`, `UD-Q5_K_XL`, `UD-Q6_K_XL`, `UD-Q8_K_XL`), junto con un `mmproj-BF16.gguf` para entrada de imagen y una LoRA independiente de 227,3 MiB con rango r=96. La licencia es Apache 2.0 y la pipeline declarada es `image-text-to-text`.
 
-La ficha del modelo declara que la arquitectura es un transformer híbrido con módulos recurrentes de atención lineal (Gated DeltaNet, 150 módulos `linear_attn`) y atención QSA, con mezcla de expertos (MoE), soporte de visión y decodificación especulativa mediante borradores DFlash2. El modelo se publica bajo licencia Apache 2.0 y está orientado a investigación de seguridad autorizada y experimentación local controlada.
+Su relevancia práctica reside en que empaqueta en un único conjunto de archivos GGUF capacidades que normalmente exigen varios modelos separados: razonamiento conciso con trazas think reducidas, generación de reglas YARA y análisis de vulnerabilidades, y soporte multilingüe corregido, todo ejecutable con llama.cpp, LM Studio u Ollama.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con MoE, atención QSA y 150 módulos recurrentes de atención lineal (Gated DeltaNet) |
-| Parámetros totales | 35B (según la denominación del modelo; el recuento de parámetros no está verificado) |
-| Parámetros activos | 3B (según la denominación A3B; no verificado) |
-| Longitud de contexto | 1M tokens (declarado en la model card para la recurrencia Frozen-GDN) |
-| Tipos de cuantización | GGUF: GSQ-RCO (IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S), Unsloth Dynamic (UD-IQ4_XS, UD-Q4_K_XL, UD-Q5_K_M, UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL) |
-| Idiomas soportados | No disponibles explícitamente; la model card menciona corrección multilingüe y anti-fuga de CJK/coreano |
+| Arquitectura | Mezcla de expertos (MoE) Qwen4 con módulos recurrentes `linear_attn` congelados (Frozen-GDN), módulos QSA y `shared_expert`; pipeline `image-text-to-text` |
+| Parametros totales | No disponible de forma verificada; el identificador indica 35B totales y A3B activos, pero el recuento de parámetros aparece sin verificar en el repositorio |
+| Parametros activos | No disponible de forma verificada (la nomenclatura A3B sugiere aproximadamente 3B activos) |
+| Longitud de contexto | Hasta 1M tokens según la model card (recurrencia sin bucle de los módulos Frozen-GDN) |
+| Tipos de cuantizacion | GGUF en 10 niveles: IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S, UD-IQ4_XS, UD-Q4_K_XL, UD-Q5_K_M, UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL; proyector `mmproj-BF16.gguf`; LoRA independiente en GGUF |
+| Idiomas soportados | No disponible (el nombre indica corrección multilingüe y las etiquetas mencionan coreano, sin listado oficial) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado), proyector multimodal `mmproj-BF16.gguf`, LoRA GGUF independiente (`r=96`, 227,3 MiB) y borradores de decodificación especulativa (Q8_0: 431 MB; Q4_K_M: 240 MB) |
+| Formato de pesos | GGUF (shards, con cuantizaciones dinámicas); LoRA `r=96` en GGUF; borradores especulativos MTP en GGUF (`Q8_0` y `Q4_K_M`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el resultado de una fusión ortogonal de múltiples derivados sobre pesos BF16 de una sola pasada. La model card describe una protección de subespacios en FP64 que proyecta fuera del delta de ciberseguridad las direcciones de rechazo del componente Heretic (top-6 direcciones SVD) y las direcciones de idioma `u_lang` en 50 escritores no recurrentes, con residuos por debajo de 1e-12 de la norma. Los 150 módulos `linear_attn` permanecen 100 % congelados respecto a las ediciones de ciberseguridad (134 intactos y 16 con `out_proj` Heretic+Baguvics), lo que preserva la recurrencia de contexto largo.
+El modelo parte de `ukisai/Swift-Qwen4-35B-A3B`, un Qwen4 MoE con 150 módulos `linear_attn` recurrentes que habilitan la recurrencia de contexto de 1M tokens y trazas de razonamiento concisas. Sobre esa base se aplica una fusión ortogonal que combina: `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic` para la eliminación de direcciones de rechazo mediante 44 escritores 2D BF16 (32 no recurrentes más 16 `linear_attn.out_proj`), con las 6 direcciones principales de Heretic protegidas mediante proyección FP64 `(I - Q Q^T)`; `Blackfrost-AI/Cyber-Frost-35B` para red-team, ingeniería inversa y caza de bugs, aplicado con rango 32 SVD tras sustracción Arm-1 (ratio mediano Arm-1 de 0,28852 y mediana `s[31]/s[32]` de 2,5972x); y `rezraf/Qwen4-35B-A3B-Cyber` v4 para blue-team, AppSec y YARA. Los pesos de mezcla indicados son QSA 0,35, `shared_expert` 0,25 y `linear_attn` 0,0, es decir, congelado.
 
-Las ediciones de ciberseguridad afectan a 160 matrices no recurrentes (QSA y `shared_expert`): el componente Cyber-Frost aporta con pesos QSA de 0,35 y `shared_expert` de 0,25, mientras que el componente Cyber de rezraf v4 se aplica con escala 0,80. La corrección multilingüe combina los LoRA de Baguvics y LPFchan v3.2 sobre 190 matrices de atención (escala 1,0) y `lm_head` cuantizado en 8 bits/S8_K (escala 0,80). El tamaño relativo de la edición de ciberseguridad sobre las 160 matrices es de 0,16 % mínimo, 0,51 % mediano y 1,22 % máximo tras la proyección.
-
-En cuanto al entrenamiento, la model card no documenta datos de preentrenamiento, número de tokens, composición del dataset ni uso de RLHF o DPO para los componentes fusionados. Se menciona el uso de etiquetas think para trazas de razonamiento concisas y la inclusión de borradores MTP/DFlash2 para decodificación especulativa.
+Los módulos recurrentes se mantienen al 100 % congelados frente a las ediciones de ciberseguridad (134 intactos en la rama Clean y 16 `out_proj` con Heretic más Baguvics), lo que preserva la estabilidad de la recurrencia de contexto largo bajo modificaciones de estilo. La corrección multilingüe procede de `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` y la fuga entre idiomas se corrige con `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con trazas concisas mediante etiquetas think.
-- Conocimiento de ciberseguridad ofensiva y defensiva: red-team, blue-team, purple-team, AppSec, análisis de vulnerabilidades y reglas YARA.
-- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`, proyector `mmproj-BF16.gguf`).
-- Corrección multilingüe con mitigación de fuga de caracteres CJK y coreanos.
-- Modo sin censura ("uncensored", "abliterated") con reducción de rechazos en dominios de seguridad.
-- Decodificación especulativa mediante borradores DFlash2 (MTP) para acelerar la inferencia.
+- Generación de texto y razonamiento con trazas think concisas.
+- Redacción y ajuste de reglas YARA para detección.
+- Tareas de ingeniería de seguridad ofensiva: red-team, ingeniería inversa y búsqueda de vulnerabilidades.
+- Tareas de blue-team y AppSec: análisis defensivo, triaje y revisión de superficie de ataque.
+- Entrada de imagen junto a texto mediante el proyector `mmproj-BF16.gguf`.
+- Decodificación especulativa mediante borradores DFlash2 empaquetados en `MTP/`.
+- Soporte de LoRA independiente (`r=96`) aplicable en tiempo de inferencia con `--lora`.
+- Corrección multilingüe y mitigación de fuga entre idiomas.
+- Modo sin rechazo (abliterated): el modelo no aplica las negativas originales del Qwen4 base.
 - Compatibilidad declarada con llama.cpp, LM Studio y Ollama.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Análisis de vulnerabilidades en laboratorios autorizados: el modelo incorpora ajustes específicos de bug-hunting y reversing que permiten discutir cadenas de explotación y mitigaciones en un entorno local controlado.
-- Generación de reglas YARA y firmas de detección: la fusión incluye el componente blue-team/AppSec pensado para producir detección defensiva en pipelines de seguridad.
-- Ejercicios de red-team y CTF: el modo sin censura y las capacidades de razonamiento con etiquetas think facilitan el análisis de retos y la planificación de ataques simulados dentro de marcos autorizados.
-- Experimentación local con contexto largo: la recurrencia Gated DeltaNet con contexto declarado de 1M tokens permite procesar documentos extensos de seguridad o registros de auditoría en una sola pasada.
-- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones IQ2_S o Q4_K_XL reducen el peso del modelo para ejecutarlo con llama.cpp u Ollama sin infraestructura de servidor.
-- Análisis de capturas o documentación con componente visual: el proyector multimodal permite incluir imágenes (por ejemplo, diagramas de red o pantallazos) en tareas de análisis de seguridad.
-- Evaluación comparativa de derivados Qwen4: el paquete agrega diez niveles de cuantización y un LoRA independiente, útil para medir el efecto de la cuantización y de la fusión en tareas multilingües.
+- Revisión de reglas de detección: generar y depurar reglas YARA a partir de muestras descritas o de indicadores, aprovechando el componente blue-team de la fusión y la capacidad de tool calling en bucles de validación.
+- Laboratorio de red-team en entorno controlado: elaboración de hipótesis de explotación, análisis de binarios y reconocimiento sobre rangos autorizados, con las negativas reducidas que habitualmente bloquean este tipo de consultas.
+- Análisis de vulnerabilidades en código propio: revisión de fragmentos fuente con el componente AppSec y generación de informes de impacto y remediación.
+- Asistente de operaciones SOC: correlación de alertas de multiple paso con contexto largo (hasta 1M tokens declarados) para sostener cadenas de evidencia extensas sin truncar.
+- Documentación técnica multilingüe: redacción de informes de incidentes en varios idiomas aprovechando el ajuste Multilingual-Fix y la corrección de fuga entre idiomas.
+- Análisis de capturas y diagramas: ingestión de imagen junto a texto con `mmproj-BF16.gguf` para describir topologías de red o capturas de interfaces de herramientas de seguridad.
+- Despliegue local en estaciones de trabajo: uso de las variantes `IQ2_S` o `UD-Q4_K_XL` en llama.cpp u Ollama para pruebas sin exponer datos fuera de la máquina.
+- Ajuste específico sobre la base: aplicar la LoRA pública `r=96` con `--lora` para reproducir el comportamiento Heretic-Cyber sobre otros pesos Qwen4 de la misma familia.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una sección de "Test results (rezraf v4)" y métricas de fusión (por ejemplo, `med_arm1_ratio = 0.28852`, `median s[31]/s[32] = 2.5972x`), pero no se han proporcionado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) con valores numéricos comparables.
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas internas del proceso de fusión: ratio mediano Arm-1 de 0,28852 y mediana `s[31]/s[32]` de 2,5972x para el rango 32 SVD del componente Cyber-Frost.
 
 ## Requisitos de hardware
 
-- No se dispone de cifras oficiales de VRAM en la información proporcionada; la model card solo detalla tamaños de archivo de las cuantizaciones.
-- Tamaño del repositorio completo: 300,2 GB, distribuido entre diez niveles de cuantización y archivos auxiliares.
-- Ejemplos de tamaños citados en la model card: `GSQ-RCO-IQ2_S` con shard 1 de 13,19 GiB y `UD-Q5_K_M` con 27,02 + 15,36 GB (parche de tronco Q8_0 en una pasada).
-- Los borradores de decodificación especulativa ocupan 431 MB (Q8_0) y 240 MB (Q4_K_M); el proyector multimodal es `mmproj-BF16.gguf`; el LoRA independiente pesa 227,3 MiB.
-- Opciones de despliegue documentadas: llama.cpp, LM Studio y Ollama; la model card cita también los formatos GSQ-RCO y Unsloth Dynamic.
-- GPU recomendadas, latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: la model card no publica cifras de VRAM. El repositorio ocupa 300,2 GB en total por incluir los 10 niveles de cuantización; el nivel mayor (`UD-Q8_K_XL`) exige el mayor presupuesto y los niveles `IQ2_S` y `UD-Q4_K_XL` los menores. El recuento de parámetros está sin verificar, por lo que no se ofrecen estimaciones derivadas.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU de consumo: no confirmado; el rango de cuantizaciones desde `IQ2_S` a `UD-Q4_K_XL` está pensado para hardware limitado, pero sin datos oficiales de VRAM no puede afirmarse qué tarjeta concreta lo soporta.
+- Opciones de despliegue: llama.cpp, LM Studio y Ollama (declaradas en las etiquetas); los borradores DFlash2 de `MTP/` (431 MB en Q8_0, 240 MB en Q4_K_M) permiten decodificación especulativa en llama.cpp.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Tipo | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF | 35B (A3B, no verificado) | 1M declarado | Apache 2.0 | Fusión con ciberseguridad, modo sin censura y corrección multilingüe; 10 cuantizaciones GGUF |
-| ukisai/Swift-Qwen4-35B-A3B | 35B (A3B, no verificado) | 1M declarado | No disponible en la información | Base de la fusión; razonamiento conciso y recurrencia Gated DeltaNet |
-| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B (A3B, no verificado) | No disponible | No disponible en la información | Aporte de eliminación de rechazos (Heretic) |
-| Blackfrost-AI/Cyber-Frost-35B | 35B (A3B, no verificado) | No disponible | No disponible en la información | Aporte red-team, reversing y bug-hunting |
-
-Los datos de rendimiento comparativo entre estos modelos no están disponibles en la información proporcionada.
+| CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF | Qwen4-35B-A3B MoE congelado GDN, fusión de 9 bases | 1M tokens (declarado) | Apache 2.0 | 10 niveles GGUF, LoRA r=96, proyector de imagen |
+| CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF | Misma base sin los componentes Cyber | 1M tokens (declarado) | Apache 2.0 | Hermano del mismo autor; sin ajustes Cyber-Frost ni Cyber |
+| ukisai/Swift-Qwen4-35B-A3B | Base Qwen4-35B-A3B con razonamiento conciso y Frozen-GDN | 1M tokens | No disponible | Modelo base directo de esta fusión |
+| rezraf/Qwen4-35B-A3B-Cyber (v4) | Especialización en blue-team y AppSec | No disponible | No disponible | Uno de los componentes integrados; rango 32, alpha 32 |
+| Blackfrost-AI/Cyber-Frost-35B | Especialización en red-team | No disponible | No disponible | Otro componente integrado; aplicado con peso QSA 0,35 y `shared_expert` 0,25 |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura ("uncensored", "abliterated"): la reducción de rechazos implica un mayor riesgo de generar contenido ofensivo o peligroso; la model card restringe su uso a investigación de seguridad autorizada, análisis de vulnerabilidades, laboratorios CTF y experimentación local controlada.
-- La model card declara que el modelo se distribuye "AS IS" y que el usuario asume toda la responsabilidad sobre las salidas.
-- Riesgo de alucinación no evaluado: no hay benchmarks publicados que permitan estimar la fiabilidad en tareas generales.
-- La corrección multilingüe se centra en fugas de CJK y coreano; el comportamiento en otros idiomas no está documentado.
-- El recuento de parámetros (35B totales, 3B activos) no está verificado y no debe usarse para inferir VRAM.
-- Los archivos pueden cambiar entre versiones (la model card advierte de sustituciones de shards entre rezraf v3 y v4); conviene verificar los SHA-256 al descargar.
-- El LoRA independiente y los borradores especulativos tienen licencias y avisos propios (`DFLASH_LICENSE`, `DFLASH_NOTICE`) que deben revisarse además de la licencia Apache 2.0 del repositorio.
-- La fusión aplica proyecciones ortogonales y escalas sobre pesos de terceros; el efecto combinado sobre el rendimiento general no está cuantificado en la información disponible.
+- Modelo explícitamente abliterated: se eliminan las direcciones de rechazo, por lo que puede producir contenido que el Qwen4 base rechazaría; los usuarios asumen la responsabilidad de sus salidas.
+- Fusión de nueve modelos base con pesos de mezcla manuales (QSA 0,35, `shared_expert` 0,25): el comportamiento puede degradarse de forma no uniforme en tareas no relacionadas con seguridad o idiomas, especialmente fuera del dominio cubierto por las LoRA de corrección.
+- Riesgo de alucinación inherente a modelos de tamaño medio con decodificación especulativa; las trazas think son concisas y la información disponible no cuantifica tasas de error.
+- Los requisitos de hardware no están documentados y el recuento de parámetros está sin verificar, lo que complica el dimensionamiento en producción.
+- Los pesos se actualizan con frecuencia: la revisión del 25 de diciembre sustituye rezraf v3 por v4 y solo cambia el shard 1, lo que puede dejar copias locales inconsistentes si se descargan archivos de fechas distintas.
+- El modelo se distribuye bajo Apache 2.0 y el autor declara uso previsto para seguridad autorizada, análisis de vulnerabilidades, reglas de detección de blue-team y laboratorios controlados, pero la licencia no exime de la normativa aplicable al uso de herramientas ofensivas.
+- La compatibilidad declarada se limita a llama.cpp, LM Studio y Ollama; no hay constancia de integración con servidores de inferencia como vLLM o TGI.
+- Los idiomas soportados no están listados de forma oficial; el nombre menciona multilingüismo y las etiquetas citan coreano, sin cobertura documentada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF
-- Rama con la versión anterior rezraf v3: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF/tree/rezraf-v3
-- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Variante sin censura Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Componente Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Componente Cyber de rezraf: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
-- LoRA anti-fuga de idioma: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Base GSQ-RCO GGUF de ukisai: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Base GSQ-RCO GGUF de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Repositorio principal: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF
+- Rama de la versión rezraf v3: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF/tree/rezraf-v3
+- Apple Silicon oMLX: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Unified-oMLX
+- Multilingual-Fix GSQ-RCO: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-GSQ-RCO-GGUF
+- Multilingual-Fix Unsloth UD: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Unsloth-UD-GGUF
+- Heretic GGUF: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF
+- Strata: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Strata
+- Basalt: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
+- Base principal: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Variante GGUF base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- Variante GSQ-RCO base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- ISTA-DASLab GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Heretic sin censura: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Qwen4-35B-A3B-Cyber v4: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
+- LoRA de corrección de fuga entre idiomas: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- LoRA de corrección multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

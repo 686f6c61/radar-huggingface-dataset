@@ -2,52 +2,51 @@
 
 ## Resumen
 
-QWEN4-35b-A3B-mxfp4-AB-QD-GGUF es una cuantización GGUF personalizada de la arquitectura Mixture-of-Experts Qwen3.5-35B-A3B, publicada por el usuario eloperadorcosmico. El paquete aplica una cuantización dinámica híbrida que combina MXFP4 (Microscaling FP4, 4 bits) en las capas de expertos feed-forward con precisión alta (Q8_0/BF16) en atención, router y embeddings, además de una intervención de "abliteration" que neutraliza las direcciones de rechazo mediante steering de activaciones.
+QWEN4-35b-A3B-mxfp4-AB-QD-GGUF es una conversión a GGUF de la arquitectura MoE Qwen3.5-35B-A3B (35 000 millones de parámetros totales, ~3 000 millones activos por token), empaquetada por el usuario eloperadorcosmico. El modelo base es Qwen/Qwen3.5-35B-A3B y esta variante aplica tres modificaciones acumulativas: abliteración para eliminar direcciones de rechazo, eliminación de los tensores multimodales para dejarlo como modelo solo de texto y cuantización mixta dinámica en formato MXFP4 con calibración mediante imatrix.
 
-El modelo conserva la estructura MoE del base: 35 000 millones de parámetros nominales con aproximadamente 3000 millones activos por token, lo que permite velocidades de generación propias de un modelo pequeño con la profundidad de conocimiento de uno grande. La variante está purgada de tensores multimodales ("de-modalized") para operar como motor exclusivamente textual, y está optimizada para rotación dinámica de expertos (expert offloading) entre VRAM y RAM del sistema en llama.cpp.
+El repositorio publica dos variantes con filosofías de compromiso distintas: la variante QD, en un único archivo GGUF de 42,1 GB (39 230 GiB) con expertos en MXFP4 y la tabla PLE en Q8_0, y la variante QE, de 26,3 GB (24 529 GiB), que comprime 32 de los 41 bloques de expertos a Q2_K guiado por un imatrix estratificado de 128 fragmentos y reduce la tabla PLE de Q8_0 a MXFP4, lo que supone un ahorro del 37,5 % respecto a la variante dinámica.
 
-Es relevante para desarrolladores que quieran ejecutar un MoE de 35B en hardware de consumo mediante descarga selectiva de expertos a CPU, con licencia Apache 2.0. El repositorio tiene 42,1 GB y no registra descargas ni likes en el momento de la consulta.
+La relevancia de este empaquetado es práctica: la arquitectura MoE híbrida qwen4exp, con SSM, atención, hyper-connections y 256 expertos por capa, queda disponible en llama.cpp con soporte CUDA, Flash Attention y descarga selectiva de tensores a RAM del sistema. Esto permite ejecutar las 41 capas activas completas en un rango de 16 GB a 24 GB de VRAM en el caso de la variante QE, o incluso en GPUs de 6 GB a 16 GB mediante rotación de expertos en RAM, con una ventana de contexto configurable de 16 384 a 32 768 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer con router de expertos |
-| Parametros totales | 56.376.690.560 (dato real de safetensors del base); nominalmente etiquetado como 35B |
-| Parametros activos | ~3B por token (A3B) |
-| Longitud de contexto | 32 768 tokens (configurado en los ejemplos de llama.cpp; máximo nativo no disponible) |
-| Tipos de cuantizacion | MXFP4 en expertos FFN; Q8_0/BF16 en atención, router y embeddings; esquema dinámico híbrido |
+| Arquitectura | MoE híbrida qwen4exp (SSM + atención + hyper-connections), 256 expertos por capa, 35B-A3B |
+| Parametros totales | 35B (56 376 690 560 parametros segun metadatos del Hub) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | No especificada en la model card; los ejemplos de uso configuran 16 384 y 32 768 tokens |
+| Tipos de cuantizacion | GGUF mixta: F32 (routers, ssM y normas), Q8_0/Q6_K (tronco denso), MXFP4 y Q2_K (expertos), Q8_0 y MXFP4 (tabla PLE) |
 | Idiomas soportados | es, en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único de 42,1 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (dos archivos: 42,1 GB variante QD y 26,3 GB variante QE) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con enrutamiento por token: cada token activa un subconjunto de expertos feed-forward (~3B parámetros activos de los 35B nominales). El paquete GGUF no reentrena el modelo; parte de Qwen/Qwen3.5-35B-A3B y aplica tres transformaciones: cuantización dinámica híbrida, abliteration y eliminación de proyectores multimodales.
+El modelo base Qwen/Qwen3.5-35B-A3B emplea una arquitectura híbrida denominada qwen4exp en la documentación del empaquetador: combina capas de espacio de estados (SSM), atención y hyper-connections, con 256 expertos por capa y 41 capas activas más la tabla per_layer_token_embd (PLE). La tasa de activación de ~3 000 millones de parámetros por token mantiene un coste computacional por token similar al de un modelo denso de 3B, lo que explica la viabilidad de técnicas de descarga a RAM y rotación de expertos.
 
-La cuantización dinámica preserva en alta precisión (Q8_0/BF16) las capas de atención (attn_q, attn_k, attn_v, attn_output), el router y los embeddings, para mantener decisiones de enrutamiento estables y coherencia semántica en contextos largos. Los expertos FFN (ffn_*_exps) se cuantizan a MXFP4, reduciendo la huella por experto y el tráfico PCIe durante la rotación CPU↔GPU. La abliteration neutraliza direcciones ortogonales de rechazo mediante intervención sobre activaciones, según declara el autor. No se dispone de información sobre el dataset de entrenamiento original, número de tokens ni proceso de RLHF/DPO del modelo base.
+El empaquetador no documenta datos de entrenamiento del modelo base, número de tokens, composición del dataset ni procesos de RLHF o DPO. Sí detalla el proceso de cuantización: en la variante QE se calibra con un imatrix estratificado de 128 fragmentos repartidos en cinco dominios, se mantienen intactos los routers, los tensores ssm_* y las normas en F32, se preserva el tronco denso (token_embd, output, attn, hc_*, shexp) en Q8_0 y Q6_K, se fijan 9 de 41 capas de expertos como anclas en MXFP4 y se comprimen 32 de 41 bloques de expertos a Q2_K. El resultado es un grafo de cómputo activo de aproximadamente 14,0 GiB. La abliteración se realizó mediante intervención sobre activaciones para anular direcciones ortogonales de rechazo.
 
 ## Capacidades
 
-- Generación de texto conversacional y seguimiento de instrucciones multi-turno.
-- Razonamiento analítico multi-paso, según declara el autor tras la abliteration.
-- Programación y generación de código.
-- Soporte de contexto largo (hasta 32 768 tokens en la configuración de ejemplo).
-- Capacidades multilingües limitadas a español e inglés.
-- Ejecución con rotación dinámica de expertos (offloading CPU↔GPU) en llama.cpp.
-- Compatible con Flash Attention (-fa) y descarga selectiva de expertos por regex (-ot).
-- Compatible con endpoints (tag endpoints_compatible).
-- Sin capacidades multimodales: los tensores de visión/audio fueron eliminados (text-only).
+- Generación de texto conversacional en español e inglés.
+- Razonamiento analítico y seguimiento de instrucciones, según declara el autor tras la abliteración.
+- Generación de código fuente y respuesta con formato estructurado.
+- Matemáticas: no se documentan benchmarks, pero el autor menciona la preservación de la fidelidad en razonamiento y formato tras la cuantización.
+- Capacidad de contexto extendido: los ejemplos oficiales usan 16 384 y 32 768 tokens, con atención Flash activada.
+- Enrutamiento MoE con 256 expertos por capa, usado para rotación de expertos y descarga selectiva de tensores.
+- Modo solo texto: los tensores multimodales del modelo base han sido eliminados.
+- No incluye soporte de visión, audio ni vídeo.
 
 ## Casos de uso
 
-- Asistente de código en estación de trabajo: con 6-16 GB de VRAM y 48-64 GB de RAM, el modelo rota expertos MXFP4 desde RAM y permite autocompletado y revisión de código en local sin depender de la nube.
-- Atención al cliente automatizada: la ventana de 32 768 tokens permite gestionar conversaciones multi-turno con historial extenso y documentación de soporte inyectada en el contexto.
-- Generación de documentación técnica bilingüe (es/en): el soporte nativo de ambos idiomas facilita la traducción y redacción de manuales y guías.
-- Procesamiento de contratos o informes largos: el contexto de 32K y la atención en alta precisión permiten resumir y extraer cláusulas de documentos extensos.
-- Servidor de inferencia local con llama-server: el modo híbrido parcial (primeros bloques de expertos en GPU) ofrece un endpoint compatible con APIs para integrar en herramientas internas.
-- Prototipado de agentes y pipelines de razonamiento: la baja activación por token (~3B) mantiene latencias aceptables en hardware modesto para tareas de varios pasos.
-- Investigación sobre abliteration y cuantización MoE: sirve como referencia para estudiar el efecto de MXFP4 en el enrutamiento de expertos y la estabilidad semántica.
+- Asistentes conversacionales en español con VRAM limitada: la variante QE ejecuta las 41 capas activas en 16 a 24 GB de VRAM manteniendo el contexto en 16 384 tokens, adecuada para atención al cliente en producción.
+- Rotación de expertos en hardware modesto: con GPU de 6 GB a 16 GB y descarga de los tensores ffn_.*_exps a RAM del sistema, el modelo permite entornos de desarrollo o prototipado en una única RTX 3060 o RTX 4060.
+- Procesamiento de documentos largos en pipelines de análisis: el contexto de 16 384 a 32 768 tokens con la tabla PLE en RAM permite analizar informes o contratos sin segmentación previa.
+- Generación y revisión de código en entornos con GPU de 24 GB: al estar en formato GGUF y soportar llama-server, se puede integrar como endpoint HTTP compatible con OpenAI en flujos de CI o revisión automática de PR.
+- Fine-tuning y cuantización experimental: el imatrix documentado y la separación entre anclas MXFP4 y expertos Q2_K sirve de referencia para equipos que investigan calibración de MoE en baja precisión.
+- Evaluación de arquitecturas híbridas SSM + atención: investigadores pueden comparar el comportamiento del modelo en contextos largos con Flash Attention y descarga de tensores, útil para validar estrategias de asignación VRAM/RAM.
+- Despliegue serverless con tolerancia a latencia moderada: la activación de ~3B parámetros por token mantiene un throughput razonable en esquemas híbridos, permitiendo atender concurrencia media en un servidor con una única GPU de 24 GB.
 
 ## Benchmarks y rendimiento
 
@@ -55,33 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6-16 GB para modo rotación de expertos (tronco de atención, router y caché KV en VRAM; expertos en RAM); 16-24 GB para modo híbrido parcial; 48 GB o más para carga completa en GPU.
-- RAM del sistema: 48-64 GB recomendados para el modo de rotación de expertos.
-- GPU recomendadas: RTX 4090 (24 GB) para modo híbrido parcial; A100/H100 (40-80 GB) para carga completa; GPUs de 6-16 GB (por ejemplo, RTX 3060/4060 Ti/4070) para modo rotación.
-- Cabe en GPU de consumo: sí, con offloading de expertos a RAM; no cabe completo en GPUs de menos de 48 GB.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) con soporte CUDA; Flash Attention; descarga selectiva de expertos con -ot.
-- Latencia y throughput: no disponibles de forma medida; el autor afirma que la baja tasa de activación (~3B) mantiene velocidad alta incluso con rotación de expertos, pero no aporta cifras.
+- Variante QD (42,1 GB, 39 230 GiB): requiere GPU con al menos 48 GB de VRAM (A100 80 GB, H100, RTX 6000 Ada o A6000 de 48 GB) para carga completa de las capas en GPU.
+- Variante QE (26,3 GB, 24 529 GiB): las 41 capas activas caben en 16 GB a 24 GB de VRAM si se descarga la tabla PLE a RAM del sistema, por lo que es ejecutable en una RTX 4090 (24 GB) o una RTX A6000. El grafo de cómputo activo aproximado es de 14,0 GiB.
+- Modo de rotación de expertos: con GPU de 6 GB a 16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) descargando además los tensores ffn_.*_exps a RAM del sistema, a costa de mayor latencia.
+- Opciones de despliegue: llama.cpp y llama-server con soporte CUDA, Flash Attention (-fa) y opciones de offload (-ot); no se documenta compatibilidad con vLLM, TGI, Ollama ni endpoints textuales, aunque el tag endpoints_compatible figura en el Hub.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QWEN4-35b-A3B-mxfp4-AB-QD-GGUF | ~35B / ~3B | 32 768 (config.) | Apache 2.0 | GGUF | Abliterado, text-only, MXFP4, offloading |
-| Qwen/Qwen3.5-35B-A3B (base) | ~35B / ~3B | no disponible | Apache 2.0 | safetensors | Modelo original sin abliterar ni cuantizar |
-| Qwen2.5-32B (denso) | 32B / 32B | no disponible | Apache 2.0 | safetensors, GGUF | Denso, sin offloading de expertos; mayor coste por token |
+| QWEN4-35b-A3B-mxfp4-AB-QD-GGUF | 35B totales / ~3B activos | No especificada; 16 384-32 768 en ejemplos | Sin benchmarks publicados | apache-2.0 | Hugging Face, GGUF en dos variantes |
+| Qwen/Qwen3.5-35B-A3B (base) | 35B / ~3B activos | No disponible en esta búsqueda | Sin datos en la información disponible | No disponible en esta búsqueda | Hugging Face |
+| Alternativas MoE de 30-40B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han encontrado en la información proporcionada otros modelos de la misma categoría con datos comparables. La única referencia documental es el modelo base Qwen/Qwen3.5-35B-A3B, del que esta ficha no reproduce benchmarks.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina rechazos, lo que puede aumentar la probabilidad de generar contenido inapropiado o inseguro; requiere filtros adicionales en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
-- La cuantización MXFP4 en expertos puede degradar ligeramente la calidad frente al modelo base en precisión completa; no hay mediciones publicadas.
-- Idiomas limitados a español e inglés; el rendimiento en otros idiomas no está garantizado.
-- El contexto máximo nativo del modelo base no se especifica; los 32 768 tokens son la configuración de ejemplo, no necesariamente el límite arquitectónico.
-- El repositorio no registra descargas ni validación de la comunidad; la calidad del empaquetado no está contrastada de forma independiente.
-- El uso comercial está permitido por Apache 2.0, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado.
-- El rendimiento depende críticamente del ancho de banda PCIe y de la RAM del sistema en modo offloading; no hay cifras de latencia publicadas.
+- Alucinaciones: al ser un modelo cuantizado con expertos en Q2_K, la variante QE puede incrementar la tasa de errores factuales frente a la variante QD y frente al modelo base; el autor no publica métricas de evaluación.
+- Idiomas: solo se documentan español e inglés; el comportamiento en otros idiomas no está garantizado.
+- Abliteración: la modificación de activaciones puede aumentar la probabilidad de respuestas sensibles a preguntas delicadas y alterar filtros de seguridad estándar; revisar antes de exponerlo a usuarios finales.
+- Cuantización agresiva: la tabla PLE en MXFP4 y 32 de 41 bloques de expertos en Q2_K suponen pérdidad de precisión que puede afectar a tareas de código y razonamiento prolongado; para producción estable, considerar la variante QD.
+- Licencia: apache-2.0 según el Hub, sin restricciones comerciales documentadas por el empaquetador, pero el uso debe verificar también las condiciones del modelo base Qwen/Qwen3.5-35B-A3B.
+- Hardware: el modo de rotación de expertos descarga tensores a RAM del sistema, por lo que la latencia depende del ancho de banda de la memoria principal y puede degradarse notablemente respecto a la ejecución completa en GPU.
+- Solo texto: no ofrece capacidades multimodales por diseño.
+- Modelo pequeño generador de código: no hay datos publicados de HumanEval, MMLU ni GSM8K que respalden afirmaciones de calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eloperadorcosmico/QWEN4-35b-A3B-mxfp4-AB-QD-GGUF
+- Modelo en Hugging Face: https://huggingface.co/eloperadorcosmico/QWEN4-35b-A3B-mxfp4-AB-QD-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B

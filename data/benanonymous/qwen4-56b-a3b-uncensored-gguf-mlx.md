@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Qwen 4 56B A3B Uncensored es una distribucion comunitaria cuantizada del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario benANONYMOUS. Se trata de una variante ablitetada (sin mecanismos de rechazo) y cuantizada en formatos GGUF y MLX, orientada a ejecucion local en llama.cpp y en entornos Apple Silicon. El repositorio combina el peso completo declarado en metadatos (56.376.690.560 parametros) con un etiquetado de "56B A3B" que sugiere una arquitectura de mezcla de expertos con aproximadamente 3.000 millones de parametros activos por token, aunque el propio autor advierte que esa designacion es nominal y que la configuracion real debe consultarse en los ficheros del repositorio.
+Qwen4-56B-A3B-Uncensored-GGUF.MLX es una distribucion cuantizada y "abliterated" (sin las capas de rechazo habituales) de un modelo de la familia Qwen4, publicada por el usuario benANONYMOUS en Hugging Face. El repositorio se presenta como una compilacion comunitaria de 56.376.690.560 parametros (designacion "56B A3B" del propio autor) con variantes en formato GGUF para llama.cpp y en formato MLX para Apple Silicon, orientadas a inferencia local en GPU de consumo y equipos Mac.
 
-La relevancia actual del modelo radica en su enfoque de cuantizacion mixta extrema: los ficheros IQ1_M (22,4 GB) e IQ3_M (26,8 GB) permiten cargar un modelo de mas de 56.000 millones de parametros en hardware de consumo con 16 GB de VRAM mas memoria del sistema, mediante una mezcla por capas y por expertos con proteccion selectiva de tensores criticos. El repositorio incluye tambien una disposicion "Strata" alternativa con tronco dividido, tabla PLE compartida, mmproj BF16 para vision y perfiles de residencia de expertos.
+El modelo se declara como derivado de Qwen/Qwen4-35B-A3B, con arquitectura de mezcla de expertos (MoE) segun las etiquetas del repositorio, y con soporte multimodal de tipo image-text-to-text. La model card advierte explicitamente de que la designacion "a3b" se mantiene como parte del nombre y que los metadatos arquitectonicos autoritativos deben consultarse en los ficheros de configuracion y tokenizador del propio repositorio, no en la documentacion de terceros.
 
-El pipeline declarado es image-text-to-text, por lo que el modelo conserva capacidades multimodales de entrada de imagen y texto. La licencia declarada es Apache 2.0, heredada del modelo base.
+Su relevancia actual radica en que ofrece variantes de cuantizacion mixta de muy baja precision (IQ1_M, IQ3_M, Q3_K_XL, Q5_K_XL) que permiten ejecutar un modelo de decenas de miles de millones de parametros en tarjetas de 24-48 GB de VRAM o en Mac de 48-64 GB de RAM unificada, algo que las versiones BF16 completas no permiten.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) de la familia Qwen4; diagrama de arquitectura no verificado en el repositorio |
+| Arquitectura | Mezcla de expertos (MoE) de la familia Qwen4, segun etiquetas del repositorio; diagrama de la model card es conceptual y no verificado capa por capa |
 | Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | Aproximadamente 3.000 millones segun la designacion "A3B" del nombre; no confirmado en la configuracion |
+| Parametros activos | No disponible (la designacion "A3B" sugiere del orden de 3B activos, pero no se confirma en los datos proporcionados) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ1_M, IQ3_M, IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16 (GGUF y MLX) |
+| Tipos de cuantizacion | GGUF: IQ1_M, IQ3_M, IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16. MLX: IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16, MLX3, MLX5. Cuantizacion mixta de precision (clases 1/3/5) con excepciones forzadas por forma |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF, MLX; mmproj BF16 para vision |
-| Tamano del repositorio | 1309,3 GB |
-| Etiqueta de pipeline | image-text-to-text |
+| Formato de pesos | GGUF (llama.cpp) y MLX (Apple Silicon); el repositorio tambien declara safetensors y transformers en los tags del Hub |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura MoE de la familia Qwen4. Esta distribucion comunitaria aplica un proceso de abliteracion (eliminacion de direcciones de rechazo en los pesos) seguido de cuantizacion mixta. El autor etiqueta el proceso con referencias a ist-daslab (GSQ, RCO), Unsloth, Huihui y Swift, lo que sugiere el uso de tecnicas de cuantizacion de precision mixta y ajuste posterior, aunque el repositorio no documenta el pipeline de entrenamiento ni el numero de tokens utilizados.
+La model card describe el modelo como perteneciente a la familia Qwen4 con arquitectura MoE, pero subraya que el diagrama incluido es un esquema conceptual de inferencia MoE y no un diagrama verificado del checkpoint concreto. Los metadatos relevantes (enrutamiento de expertos, longitud de contexto, tokenizador) deben tomarse de los ficheros de configuracion del repositorio. El modelo base declarado es Qwen/Qwen4-35B-A3B, mientras que el nombre del repositorio indica 56B, una discrepancia que la propia model card reconoce al advertir que el repositorio Huihui-AI enlazado corresponde a un modelo de 35B y no debe asumirse que describa este build de 56B.
 
-La innovacion tecnica principal de esta distribucion es el esquema de cuantizacion hibrida 1/3/5 clases sobre el modelo BF16: las compuertas (gates) se cuantizan a IQ1_M, los expertos down protegidos y los tensores pequenos a Q3/Q5, el token embedding y la salida a Q5_K, y la tabla PLE (n-gram) a IQ4_NL por una restriccion de forma (128 columnas, incompatible con bloques de 256). Los tensores 1-D de normas y router se copian en F32, `ple_conv1d` en F16, y se fijan en flotante `hc_*_fn` (F32), `engram_kv` e `indexer.proj` (BF16) por requisitos del motor. La copia Strata separa el tronco, comparte un fichero Engram en Q5_0 construido desde el tensor PLE BF16 e incluye un `expert-profile.bin` uniforme que puede recalibrarse.
+En cuanto a la cuantizacion, los builds IQ1_M e IQ3_M son cuantizaciones hibridas estrictas de clases 1/3/5 sobre el modelo BF16: puertas en IQ1_M, expertos down protegidos en IQ3 y tensores pequenos en Q3/Q5, con embedding de tokens y salida en Q5_K. La tabla PLE (n-gram) se cuantiza en IQ4_NL en ambos casos porque su forma de 128 columnas no admite tipos de bloque de 256. Las normas 1-D y los tensores de router se copian en F32, `ple_conv1d` en F16 por restriccion de forma, y se fijan en float los tensores requeridos por el motor (`hc_*_fn` en F32, `engram_kv` e `indexer.proj` en BF16). Los tags mencionan tecnicas de post-entrenamiento, razonamiento con "efficient-thinking" y "token-efficient", pero no se proporcionan detalles sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento con modo de pensamiento eficiente en tokens (etiquetas think, segun las etiquetas "reasoning", "efficient-thinking" y "token-efficient").
-- Entrada multimodal imagen-texto (pipeline image-text-to-text y mmproj BF16 en la copia Strata).
-- Soporte de agentes y razonamiento multi-paso (etiquetas "agentic" y "terminal-bench").
-- Generacion de codigo, con enfasis declarado en tareas de terminal y entornos de linea de comandos.
-- Comportamiento sin rechazos (abliterated/uncensored), con menor tasa de negativas.
-- Cuantizacion mixta optimizada para inferencia local en llama.cpp y MLX.
+- Generacion de texto conversacional y multimodal image-text-to-text (el pipeline declarado es image-text-to-text).
+- Razonamiento y modo de pensamiento eficiente en tokens, segun los tags "reasoning", "efficient-thinking" y "token-efficient"; la model card no detalla el formato de las etiquetas think.
+- Capacidades agenticas y de uso en terminal, segun los tags "agentic" y "terminal-bench".
+- Soporte de cuantizacion mixta de precision para despliegue con huella de memoria reducida.
+- Vision: requiere cargar el proyector `mmproj-qwen4-56b-a3b-uncensored-bf16.gguf` (0,9 GB).
+- Perfil "uncensored"/"abliterated": se ha eliminado o reducido el comportamiento de rechazo del modelo base.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de terminal y automatizacion de shell: el modelo puede generar comandos y scripts para tareas de sistema y agentes de terminal, aprovechando su entrenamiento orientado a "terminal-bench" y su capacidad de razonamiento multi-paso.
-- Desarrollo de codigo en local sin conexion: con los ficheros IQ1_M e IQ3_M se puede desplegar en un equipo de escritorio con GPU de 16 GB y RAM abundante, sin depender de APIs externas.
-- Analisis de capturas de pantalla y documentos escaneados: la entrada image-text-to-text y el mmproj BF16 permiten extraer texto e interpretar interfaces en flujos de automatizacion.
-- Investigacion en seguridad de modelos: al ser una variante abliterada, sirve para estudiar tasas de rechazo, sesgos y comportamientos no filtrados en entornos controlados.
-- Prototipado de agentes autonomos: el soporte de razonamiento multi-paso y tool calling implicito en la familia Qwen4 permite construir pipelines de varios agentes en hardware de consumo.
-- Despliegue en Apple Silicon para desarrollo de aplicaciones de escritorio: los builds MLX permiten ejecutar el modelo en Mac con memoria unificada, integrandolo en apps nativas.
-- Evaluacion de tecnicas de cuantizacion extrema: el esquema 1/3/5 clases y la copia Strata sirven para medir el impacto de IQ1_M frente a IQ3_M en calidad y velocidad.
+- Inferencia local en GPU de consumo: con la variante IQ1_M (22,4 GB) el modelo cabe en una GPU de 24 GB de VRAM con descarga completa de pesos, lo que permite ejecutar un MoE de 56B en equipos de escritorio con RTX 3090 o 4090.
+- Despliegue en Apple Silicon: las variantes MLX3 (25,2 GB) y MLX5 (39,1 GB) estan pensadas para Mac de 48 GB y 64 GB de RAM unificada respectivamente, integrandose en flujos de trabajo MLX nativos de macOS.
+- Analisis de imagenes y documentos: al ser un modelo image-text-to-text con proyector multimodal, puede emplearse para describir imagenes, extraer informacion de capturas o diagramas y responder preguntas sobre contenido visual.
+- Flujos agenticos y de terminal: los tags "agentic" y "terminal-bench" indican orientacion a tareas de varios pasos con herramientas; es adecuado para asistentes de linea de comandos o automatizacion de tareas tecnicas donde se requiere razonamiento encadenado.
+- Razonamiento con presupuesto de tokens ajustado: las etiquetas "efficient-thinking" y "token-efficient" apuntan a escenarios donde el coste por consulta importa, como clasificacion, extraccion estructurada o resumen con ventanas de salida cortas.
+- Investigacion sobre modelos sin censura: el perfil abliterated lo hace util para estudiar comportamiento de modelos sin capas de rechazo, evaluar sesgos y comparar respuestas frente al modelo base Qwen4-35B-A3B.
+- Prototipado con llama.cpp: la distribucion GGUF en ficheros unicos con PLE embebido simplifica la carga en llama.cpp y en envoltorios compatibles, util para pruebas rapidas de concepto en entornos sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de velocidad de inferencia, no benchmarks de calidad. Hardware: AMD Ryzen 9 5950X (16c/32t), 121 GiB RAM, AMD Radeon RX 6800 XT 16 GB (gfx1030, ROCm/HIP), Ubuntu 26.04.1 LTS, ficheros en espejo ZFS de 2 discos HDD de 16 TB. Prompt de 860 tokens (chat API) o 836 tokens (modo generate Strata, IDs crudos). Generacion de 59-128 tokens, temperatura 0 (greedy), razonamiento desactivado, KV int8 (Q8).
-
-| Build | Motor | Prefill | Decode |
-|---|---|---:|---:|
-| IQ1_M | Strata (motor nativo q4_lite, `--spec 2`, perfil uniforme) | 364 tok/s | 104 tok/s |
-| IQ3_M | Strata | 308 tok/s | 71,5 tok/s |
-
-El autor indica que todas las salidas fueron codigo correcto y completo para los prompts probados, con el modelo residente en RAM/VRAM. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los tags mencionan "terminal-bench", pero no se aportan puntuaciones numericas ni comparaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para IQ1_M: 22,4 GB en un unico fichero (con PLE embebido); en la copia Strata, 10,3 GB de tronco mas fichero Engram compartido y mmproj.
-- VRAM/RAM para IQ3_M: 26,8 GB en un unico fichero; en Strata, 14,7 GB de tronco mas Engram y mmproj.
-- Variantes IQ3_XXS, Q3_K_XL, Q5_K_XL y BF16: no disponibles en cuanto a tamano de fichero exacto en la informacion proporcionada.
-- GPU de referencia usada por el autor: AMD Radeon RX 6800 XT 16 GB (gfx1030, ROCm/HIP), con 121 GiB de RAM del sistema.
-- Cabe en GPU de consumo si se combina VRAM y RAM del sistema; el autor indica que el conjunto de expertos cabe comodamente en memoria en ese equipo.
-- Opciones de despliegue: llama.cpp (GGUF), motor Strata nativo (q4_lite, con `--spec 2`), y MLX para Apple Silicon.
-- Latencia y throughput medidos: prefill 308-364 tok/s y decode 71,5-104 tok/s en el hardware indicado.
+- VRAM estimada para inferencia (descarga completa de pesos, contexto moderado, segun la tabla de la model card):
+  - IQ1_M GGUF: 22,4 GB, 24 GB de VRAM.
+  - IQ3_M GGUF: 26,8 GB, 32 GB de VRAM.
+  - Q3_K_XL GGUF: 30,9 GB, 32 GB de VRAM.
+  - Q5_K_XL GGUF: 43,2 GB, 48 GB de VRAM.
+- Mac: MLX3 requiere 25,2 GB y 48 GB de RAM unificada; MLX5 requiere 39,1 GB y 64 GB de RAM unificada (incluye 6 GiB de sobrecarga de sistema/motor y cache KV int8 a contexto maximo).
+- Vision: anadir 0,9 GB para el proyector `mmproj-qwen4-56b-a3b-uncensored-bf16.gguf`.
+- GPU recomendadas: tarjetas de 24 GB (RTX 3090, RTX 4090) para IQ1_M; 32 GB (A6000, RTX 5090 si aplica) para IQ3_M y Q3_K_XL; 48 GB (A6000 Ada, L40S, A100 40/80 GB) para Q5_K_XL. No se especifican modelos concretos en la model card.
+- Cabe en GPU de consumo: si, la variante IQ1_M en GPUs de 24 GB; las demas requieren VRAM de gama profesional o Mac de 48-64 GB.
+- Opciones de despliegue: llama.cpp para GGUF; MLX para Apple Silicon. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponible.
+- Nota sobre el layout: el repositorio incluye dos copias, una "stock" en la raiz con GGUFs unicos de 22,4 GB y 26,8 GB, y una carpeta `strata/` con GGUFs divididos (10,3 y 14,7 GB) mas directorios `pack/` en formato iq_pack, disenados para colocacion por niveles VRAM + RAM + NVMe y que no necesitan residir completamente en memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen 4 56B A3B Uncensored (este) | 56,4 B (aprox. 3 B activos) | No disponible | GGUF, MLX, safetensors | Apache 2.0 | Decode 71,5-104 tok/s (RX 6800 XT, IQ1/IQ3) | Hugging Face, 15.208 descargas |
-| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | No disponible | Apache 2.0 | No disponible | Hugging Face |
-| Repositorio Huihui-AI Qwen4 35B A3B abliterated GGUF | No disponible | No disponible | GGUF | No disponible | No disponible | Hugging Face (referencia del autor) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-56B-A3B-Uncensored (este) | 56.376.690.560 | No disponible | No disponible | Apache 2.0 | GGUF y MLX en Hugging Face |
+| Qwen/Qwen4-35B-A3B (base declarado) | No disponible en los datos | No disponible | No disponible | No disponible en los datos | Hugging Face |
+| Huihui-AI Qwen4 35B A3B abliterated GGUF | 35B (segun nombre) | No disponible | No disponible | No disponible en los datos | GGUF, referenciado en la model card |
 
-La comparativa con otras alternativas de la misma categoria MoE abliterada no esta disponible en la informacion proporcionada.
+La model card advierte que el repositorio Huihui-AI corresponde a un modelo de 35B y no debe asumirse que sus detalles arquitectonicos, tamanos de cuantizacion o instrucciones de ejecucion describan este build de 56B. No se dispone de datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la reduccion de rechazos no implica que las salidas sean precisas, seguras, legales o apropiadas; es necesario revisar las salidas antes de usarlas.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks de calidad publicados.
-- La identidad del modelo es incierta: el autor advierte que la designacion "56B A3B" es nominal y que el repositorio Huihui-AI vinculado corresponde a un modelo Qwen4 35B A3B abliterado distinto, no a este build.
-- El diagrama de arquitectura del repositorio es un esquema conceptual de inferencia MoE, no una verificacion capa por capa del checkpoint.
-- El autor no proporciona comandos de lanzamiento copiables porque los nombres exactos de fichero, la configuracion de contexto y las versiones de runtime compatibles no se han establecido de forma independiente.
-- La distribucion de ficheros por variante (IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16) debe confirmarse contra los directorios subidos; no hay garantia de disponibilidad completa.
-- La cuantizacion IQ1_M a 1 bit por peso puede degradar la calidad frente a IQ3_M o BF16, aunque no se publican datos cuantitativos al respecto.
-- Los idiomas soportados no estan documentados.
-- Aunque la licencia declarada es Apache 2.0, el uso comercial de una variante abliterada debe evaluarse frente a politicas de proveedor y requisitos legales del caso de uso.
+- La identidad del modelo es confusa: el nombre indica 56B, el modelo base declarado es de 35B y la propia model card reconoce la discrepancia. La arquitectura, el enrutamiento de expertos y la longitud de contexto deben verificarse en los ficheros de configuracion del repositorio.
+- El diagrama de arquitectura es conceptual y no esta verificado capa por capa.
+- No se proporciona comando de lanzamiento ni versiones de runtime validadas para este build de 56B; la model card indica que deben usarse los ficheros e instrucciones de la release concreta.
+- El perfil "uncensored"/"abliterated" elimina o reduce las capas de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado y complica el cumplimiento normativo en produccion.
+- Riesgo de alucinacion: no se aportan evaluaciones de fidelidad; en modelos abliterated el comportamiento fuera de distribucion puede degradarse.
+- Las cuantizaciones de muy baja precision (IQ1_M, IQ3_M) introducen perdida de calidad frente a BF16, especialmente en tareas de razonamiento y codigo.
+- No se especifican idiomas soportados ni evaluaciones multilingues; el uso en espanol no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B y de los datos de entrenamiento originales, no detalladas aqui.
+- El repositorio ocupa 333,7 GB, por lo que la descarga completa no es practica; debe seleccionarse la variante concreta.
+- La cuantizacion mixta con excepciones forzadas por forma (PLE en IQ4_NL, `ple_conv1d` en F16, tensores fijados en F32/BF16) exige runtimes que soporten esos tipos y no todos los motores GGUF lo garantizan.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/benANONYMOUS/Qwen4-56B-A3B-Uncensored-GGUF.MLX
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Discord comunitario: https://discord.gg/nW6XkHmd3W
-- YouTube del autor: https://www.youtube.com/@frozennorthproductions
+- Repositorio en Hugging Face: https://huggingface.co/benANONYMOUS/Qwen4-56B-A3B-Uncensored-GGUF.MLX
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Discord de la comunidad: https://discord.gg/nW6XkHmd3W
+- Canal de YouTube del autor: https://www.youtube.com/@frozennorthproductions
+- Hugging Face (portal general): https://huggingface.co/

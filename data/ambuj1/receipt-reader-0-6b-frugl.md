@@ -1,109 +1,98 @@
 # ambuj1/receipt-reader-0.6b-frugl
 
 ## Resumen
+`receipt-reader-0.6b-frugl` es un ajuste fino (fine-tuning) del modelo `Qwen/Qwen3-0.6B` especializado en extraer ítems, cantidades, precios y total de tickets de compra a partir de texto ya digitalizado (por OCR o escáner). Lo publica el usuario `ambuj1` el 25 de diciembre de 2026 y emplea el framework `frugl` para el entrenamiento y el servicio.
 
-receipt-reader-0.6b-frugl es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3-0.6B desarrollado por el usuario ambuj1, especializado en la extraccion estructurada de informacion a partir del texto de tickets y recibos. El modelo recibe el texto plano procedente de un escaner o de un sistema OCR y devuelve una linea por articulo con la cantidad, el nombre y el precio, ademas de una ultima linea con el importe total. Su objetivo es resolver un problema acotado y repetitivo —la digitalizacion de gastos— de forma completamente local y sin coste por llamada.
+El modelo transforma una lista de líneas de ticket en un formato estructurado de tres campos separados por `|` (cantidad, nombre, precio) más una última línea `total | importe`. Con solo 596 millones de parámetros y un archivo cuantizado de 1,2 GB, se ejecuta en equipos de consumo (el autor reporta ~1 segundo por ticket en un MacBook Air) y sirve para automatizar gastos sin enviar documentos a APIs de terceros.
 
-La relevancia del modelo radica en su relacion rendimiento/tamano: con aproximadamente 596 millones de parametros y un unico archivo de 1,2 GB en formato GGUF f16, alcanza un 82 % de acierto completo en 187 recibos no vistos, a la par de modelos MoE de 35.000 millones de parametros y muy por encima del modelo base Qwen3-0.6B sin ajustar (1 %). El ajuste se realizo con LoRA de rango 16 sobre el conjunto de datos CORD v2 (recibos de comercios y restaurantes de Indonesia) durante 1.500 pasos en una sola GPU T4.
-
-La arquitectura subyacente es la de Qwen3-0.6B (transformer denso), con contexto no especificado en la informacion disponible. El modelo se distribuye bajo licencia Apache 2.0 y esta orientado a un unico dominio: extraccion de gastos e informacion de documentos, con soporte conversacional mediante chat template y despliegue sencillo en local a traves de Ollama, frugl o la libreria transformers.
+Su relevancia es práctica: el autor evalúa el ajuste en 187 tickets nunca vistos de CORD v2 y obtiene un 82% de respuestas totalmente correctas frente al 1% del modelo base sin ajustar, igualando el resultado de un modelo MoE de 35 mil millones de parámetros activados. El repo pesa 2,4 GB e incluye pesos en `safetensors` y `GGUF` (f16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (fine-tuning de Qwen/Qwen3-0.6B) |
-| Parametros totales | 596.049.920 |
+| Arquitectura | Transformer decoder-only (Qwen3) |
+| Parametros totales | 596.049.920 (metadatos Hub); el autor indica "0.6 billion weights" |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuye un GGUF f16 de 1,2 GB; otros formatos no indicados) |
-| Idiomas soportados | Ingles (en), indonesio (id) |
+| Tipos de cuantizacion | GGUF F16 (archivo `receipt-reader-0.6b-f16.gguf`); otras cuantizaciones no disponibles |
+| Idiomas soportados | Inglés (en) e indonesio (id); entrenado con tickets de Indonesia |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors y GGUF (f16) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
+Modelo base: `Qwen/Qwen3-0.6B`, un transformer decoder-only denso de 596 millones de parámetros (todos los pesos activos en cada paso). El ajuste se realiza sobre el texto de los tickets, no sobre imágenes: la entrada es la salida de un OCR o escáner en líneas.
 
-El modelo parte del checkpoint Qwen/Qwen3-0.6B, un transformer denso de aproximadamente 596 millones de parametros, y se ajusta mediante LoRA de rango 16 sobre 600 recibos del conjunto CORD v2 (`naver-clova-ix/cord-v2`, Clova AI, licencia CC BY 4.0). El entrenamiento completo consta de 1.500 pasos ejecutados en 47 minutos sobre una sola GPU T4 con la herramienta frugl 0.5.7; la actualizacion LoRA se fusiona (merge) en los pesos finales, por lo que el modelo distribuido no requiere adaptadores adicionales.
-
-El pipeline es offline en dos etapas: primero un escaner u OCR extrae el texto del recibo, y despues el modelo transforma ese texto en una lista estructurada (`cantidad | nombre | precio` por articulo y una linea final `total | importe`). El ajuste se realizo con prompts de sistema que definen el formato de salida, y el autor recomienda usar temperatura 0 para inferencia determinista. Se eliminaron del conjunto de entrenamiento copias cercanas a los recibos de prueba para evitar fugas de datos, aunque se advierte que una misma tienda puede aparecer tanto en entrenamiento como en prueba. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+Entrenamiento: 600 tickets del dataset `naver-clova-ix/cord-v2`, LoRA de rango 16, 1.500 pasos durante 47 minutos en una única GPU T4 con frugl 0.5.7. El adaptador se fusiona en los pesos finales. El autor indica que eliminó copias cercanas de los tickets de test del conjunto de entrenamiento, aunque una misma tienda puede aparecer en ambos. El formato de salida entrenado es `cantidad | nombre | precio` por ítem y `total | importe` en la última línea. No se especifican técnicas de RLHF, DPO ni decodificación especulativa.
 
 ## Capacidades
-
-- Extraccion de informacion estructurada a partir de texto de recibos: devuelve una linea por articulo con cantidad, nombre y precio, y una linea final con el total.
-- Suma correcta de importes con formatos locales (separadores de miles como `56,000` convertidos a `56000`).
-- Gestion de elementos adicionales del recibo: ignora modificadores y opciones impresas bajo un articulo (por ejemplo, "Less Sugar").
-- Interpretacion de subtotales, impuestos, pagos en efectivo y cambios para obtener el total correcto.
-- Relleno de cantidad por defecto (1) cuando el recibo no indica unidades.
-- Interfaz conversacional compatible con API estilo OpenAI (`/v1/chat/completions`) y con `pipeline` de transformers.
-- Soporte para tool calling, agentes o razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponibles (el modelo trabaja solo con texto).
-- Idiomas: ingles e indonesio.
-- Inferencia determinista: soporta `temperature: 0` y `do_sample=False` para resultados reproducibles.
+- Extracción estructurada de tickets: una línea por ítem con `cantidad | nombre | precio` y una línea final `total | importe`.
+- Razonamiento numérico simple sobre los importes del ticket (suma de subtotal, aplicado de impuestos y descuentos para obtener el total).
+- Uso mediante chat conversacional (pipeline de `transformers` o endpoint compatible con OpenAI a través de `frugl serve`).
+- Soporte de instrumentación para fine-tuning propio (`frugl new` con datasets en CSV con columnas de texto y campos objetivo).
+- Ejecución local vía Ollama con `Modelfile` incluido.
+- Idiomas: inglés e indonesio, orientado al vocabulario de tickets de Indonesia.
+- Sin capacidad multimodada: no procesa imágenes directamente, requiere OCR previo.
 
 ## Casos de uso
-
-- Digitalizacion local de gastos: el modelo recibe el texto de un recibo obtenido con un escaner u OCR y devuelve articulos y total en formato delimitado por barras, listo para insertarse en una hoja de calculo o base de datos. Al ejecutarse en local, los datos fiscales no salen del equipo.
-- Automatizacion de notas de gastos para PYMES: integrado via frugl o Ollama, procesa en lotes los recibos de un dia o un mes y prepara registros contables sin coste por llamada (el autor estima unos 9.000 USD por millon de recibos con Claude Opus a precio de lista).
-- Verificacion de totales en caja: la salida incluye una linea `total | importe` que puede contrastarse con el total registrado en el sistema de facturacion para detectar discrepancias (183 de 187 totales correctos en la prueba).
-- Extraccion de articulos para analisis de consumo: la descomposicion en `cantidad | nombre | precio` permite clasificar productos y analizar patrones de compra sin exponer datos a un servicio externo.
-- Asistente de gastos en aplicaciones de finanzas personales: el modelo puede gestionar la conversion de texto de tickets a estructuras en tiempo real en un portatil o movil con aceleracion basica; el autor documenta aproximadamente 1 segundo por recibo en un MacBook Air.
-- Adaptacion a otros dominios documentales: el mismo proceso de entrenamiento (LoRA sobre Qwen3-0.6B con frugl) puede reproducirse con facturas u ordenes volcando los textos y los campos deseados en un CSV, lo que permite reutilizar la receta para documentos propios.
-- Despliegue en entornos con privacidad estricta: al distribuirse con licencia Apache 2.0 y pesos GGUF, puede integrarse en infraestructura on-premise con Ollama sin depender de API externas.
+- Gestión de gastos de viaje en PYMES: un empleado fotografía el ticket, el OCR genera texto y el modelo produce una lista normalizada que se vuelca a una hoja de cálculo o ERP; el modelo local evita enviar justificantes a APIs externas.
+- Automatización de contabilidad en pequeñas cadenas de restauración en Indonesia: se ingieren los tickets del día por lote y se agregan los importes por tienda y fecha sin depender de servicios de terceros.
+- Conciliación de caja registradora: se pasa el texto del ticket de cierre y se compara el total extraído con el arqueo de efectivo para detectar descuadres.
+- Prototipado de flujos de OCR + extracción en un portátil: con ~1 segundo por ticket en un MacBook Air y un archivo de 1,2 GB, es viable iterar sobre un hoja de gastos de 500 tickets en menos de 10 minutos sin GPU.
+- Generación de datasets sintéticos de tickets: el modelo puede usarse para reetiquetar tickets parseados por otros sistemas y construir corpus de entrenamiento para modelos más grandes.
+- Anonimización previa al procesamiento en la nube: se ejecuta el modelo en local para segmentar ítems y precios y solo se envían los campos agregados al sistema central, minimizando la exposición de datos personales.
+- Punto de partida para fine-tuning propio: el propio autor documenta repetir el entrenamiento sobre tickets de facturas u órdenes con `frugl new`, reemplazando el CSV de entrada.
 
 ## Benchmarks y rendimiento
+El autor reporta en la model card la siguiente evaluación sobre 187 tickets de test nunca vistos (temperatura 0, respuesta contada como correcta solo si todos los ítems, cantidades, precios y total son exactos):
 
-Prueba sobre 187 recibos de las particiones de validacion y test de CORD v2 no vistos durante el entrenamiento, evaluados una vez a temperatura 0. Un recibo se considera correcto solo si todos los articulos, cantidades, nombres y el total son exactos y no se anade nada:
-
-| Modelo | Acierto completo (187 recibos) |
+| Modelo | Aciertos totales (187 tickets) |
 |---|---|
-| Claude Opus 5.5 | 169 (90 %) |
-| Este modelo (0,6B) | 154 (82 %) |
-| Qwen3.6-35B-A3B con thinking activado (35B) | 154 (82 %) |
-| Qwen3-0.6B base con 7 ejemplos y consejos | 87 (47 %) |
-| Qwen3-0.6B base sin ajuste | 2 (1 %) |
+| Claude Opus 5.5 | 169 (90%) |
+| receipt-reader-0.6b-frugl | 154 (82%) |
+| Qwen3.6-35B-A3B con thinking activado | 154 (82%) |
+| Qwen3-0.6B con 7 ejemplos y prompt | 87 (47%) |
+| Qwen3-0.6B sin ajuste | 2 (1%) |
 
-Datos adicionales de la prueba: 183 de 187 totales correctos para este modelo. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor añade 183 totales correctos sobre 187. La metodología y el script de evaluación están en el repo (archivo `test.py`, requiere frugl). No hay resultados publicados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: alrededor de 1,2 GB en f16 (peso del archivo GGUF) mas el overhead de ejecucion; en cuantizaciones de menor precision (no publicadas) cabria en menos de 1 GB.
-- GPU recomendadas: GPU consumer con 4-8 GB de VRAM (RTX 3050, RTX 4060, RTX 4090) o incluso CPU con BLAS; el autor documento ejecucion en un MacBook Air con aproximadamente 1 segundo por recibo.
-- Cabe en GPU consumer: si, con margen amplio; incluso en integradas modernas con memoria unificada.
-- Opciones de despliegue: Ollama (Modelfile incluido en el repositorio), frugl (servidor compatible con la API de OpenAI en macOS y Linux; en Linux requiere `libopenblas-dev` y multiplica por siete la velocidad de respuesta), `transformers` con `pipeline`, y Text Generation Inference (TGI) por compatibilidad de endpoints e `text-generation-inference` en las etiquetas.
-- Latencia estimada: aproximadamente 1 segundo por recibo en un MacBook Air; en Linux con OpenBLAS el autor indica respuestas unas siete veces mas rapidas.
-- Entrenamiento reproducible: LoRA rango 16, 1.500 pasos en 47 minutos en una sola GPU T4, o en una GPU gratuita de Colab.
+- RAM/VRAM para inferencia: ~1,2 GB para el GGUF F16; aproximadamente 1,2–2 GB en fp16 cargado en memoria (según backend). Con cuantización int8/int4 no se aportan cifras en la model card, no disponibles.
+- GPU recomendadas: no hay requisitos mínimos documentados. La evaluación se ejecuta en CPU (MacBook Air con ~1 s por ticket). El entrenamiento se hizo en una única GPU T4 durante 47 minutos.
+- Cabe ampliamente en GPUs de consumo (RTX 3060, RTX 4060, RTX 4090, Apple Silicon M1 o superior) dado su tamaño de ~0,6 B parámetros.
+- Opciones de despliegue: Ollama (con el `Modelfile` incluido), `frugl serve` (expone API compatible con OpenAI por HTTP en el puerto 8080), pipeline de `transformers` en Python.
+- Latencia y rendimiento: ~1 segundo por ticket en un MacBook Air según el autor; el autor indica que en Linux instalar `libopenblas-dev` acelera las respuestas ~7 veces. Throughput agregado no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Acierto completo en la prueba | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en test (187 tickets) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| receipt-reader-0.6b-frugl | 596M | No disponible | 154/187 (82 %) | Apache 2.0 | Hugging Face, Ollama, frugl |
-| Claude Opus 5.5 | No disponible | No disponible | 169/187 (90 %) | Propietaria | API de pago |
-| Qwen3.6-35B-A3B (thinking) | 35B (MoE, activos no disponibles) | No disponible | 154/187 (82 %) | No disponible | No disponible |
-| Qwen3-0.6B base | 596M | No disponible | 2/187 (1 %) | Apache 2.0 | Hugging Face |
+| receipt-reader-0.6b-frugl | 0,6 B (denso) | no disponible | 82% exacto | Apache 2.0 | HF, Ollama, frugl |
+| Qwen3-0.6B (base) | 0,6 B (denso) | no disponible | 1% (sin ajuste), 47% (con 7 ejemplos) | Apache 2.0 | HF |
+| Qwen3.6-35B-A3B con thinking | 35 B totales (MoE) | no disponible | 82% | no disponible en la información | no disponible en la información |
+| Claude Opus 5.5 | no disponible | no disponible | 90% | propietaria | API de Anthropic |
 
-La comparativa se limita a los datos publicados en la model card: el modelo iguala en acierto a un MoE de 35.000 millones de parametros (con modo thinking) y se queda a 8 puntos porcentuales de un modelo propietario de frontera, con un coste por llamada nulo y ejecucion local.
+La ventaja diferencial es la combinación de tamaño reducido (0,6 B), ejecución local y precisión comparable a un MoE de 35 B en esta tarea específica. El coste por millón de tickets estimado por el autor es ~$9.000 con Claude Opus a precio de lista, frente a coste de cómputo local para este modelo.
 
 ## Limitaciones y advertencias
-
-- Alcance de dominio estricto: esta entrenado sobre recibos de comercios y restaurantes de Indonesia del conjunto CORD v2; no se ha validado en otros paises, monedas, formatos de recibo o idiomas distintos del ingles e indonesio.
-- Los textos de la prueba provienen del dataset y no de fotografias reales; es obligatorio usar un escaner u OCR previo y, segun el autor, probar con recibos propios antes de confiar en el modelo en produccion.
-- Riesgo de alucinacion: puede omitir articulos, inventar lineas o sumar mal el total; el acierto completo reportado es del 82 %, de modo que aproximadamente uno de cada cinco recibos tendra algun error en la prueba.
-- Posible solapamiento de tiendas entre entrenamiento y prueba: aunque se eliminaron copias cercanas de los recibos de test, una misma tienda puede aparecer en ambos conjuntos, lo que puede inflar ligeramente la cifra de acierto.
-- Sensibilidad al formato: depende del prompt de sistema que define el formato `cantidad | nombre | precio` y `total | importe`; el autor recomienda temperatura 0 y no se documenta comportamiento fuera de ese esquema.
-- Licencia Apache 2.0 sin restricciones conocidas para uso comercial, pero el conjunto de datos CORD v2 esta bajo CC BY 4.0, por lo que conviene verificar las obligaciones de atribucion si se redistribuyen derivados.
-- Modelo muy pequeno (596M): su capacidad general de lenguaje y de razonamiento fuera de la tarea de extraccion es limitada y no debe emplearse como asistente general.
-- No hay informacion disponible sobre sesgos sistematicos, longitud de contexto maxima ni cuantizaciones oficiales distintas de f16.
-- Fecha del modelo: creado el 25 de diciembre de 2026; el ecosistema referenciado (Claude Opus 5.5, Qwen3.6-35B-A3B) corresponde a los datos de la model card y no ha sido contrastado externamente en esta ficha.
+- Entrada solo texto: el modelo no procesa imágenes; requiere un paso previo de OCR o escáner, y la calidad del OCR condiciona la precisión.
+- Sesgo de dominio: entrenado con 600 tickets de CORD v2 (comercios y restaurantes de Indonesia); el vocabulario y las monedas son de ese dataset.
+- Riesgo de alucinación en tickets con formato atípico, monedas no familiares o ítems con modificadores o descuentos complejos. El autor no garantiza el total cuando los subtotales no son explícitos.
+- Evaluación limitada: 187 tickets, temperatura 0, sin métricas parciales; no hay datos de context length ni de comportamiento en entradas más largas.
+- La misma tienda puede aparecer en train y test, lo que puede inflar ligeramente el score en dominios conocidos.
+- La licencia Apache 2.0 permite uso comercial; el dataset CORD v2 es CC BY 4.0 y conviene citar la atribución en producción.
+- El autor declara explícitamente que no se use sin probar con tickets propios antes de confiar en él.
+- Idiomas: aunque la model card lista en e id, no hay benchmark fuera de tickets indonesios.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ambuj1/receipt-reader-0.6b-frugl
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio de frugl: https://github.com/ambujone/frugl
-- Ejemplos de entrenamiento con frugl: https://github.com/ambujone/frugl/tree/main/examples/jobs
-- Notebook de Colab con el entrenamiento: https://colab.research.google.com/github/ambujone/frugl/blob/main/notebooks/receipt.ipynb
-- Resultados completos de los 187 recibos: https://ambujone.github.io/frugl/receipts.html
-- Descarga de Ollama: https://ollama.com/download
+- Hugging Face: https://huggingface.co/ambuj1/receipt-reader-0.6b-frugl
+- Repositorio frugl: https://github.com/ambujone/frugl
+- Respuestas del set de test: https://ambujone.github.io/frugl/receipts.html
+- Ejemplos de entrenamiento: https://github.com/ambujone/frugl/tree/main/examples/jobs
+- Notebook Colab de entrenamiento: https://colab.research.google.com/github/ambujone/frugl/blob/main/notebooks/receipt.ipynb
 - Dataset CORD v2: https://github.com/clovaai/cord
-- Licencia del dataset CORD (CC BY 4.0): https://github.com/clovaai/cord/blob/master/LICENSE-CC-BY
+- Licencia del dataset CORD v2: https://github.com/clovaai/cord/blob/master/LICENSE-CC-BY
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Ollama: https://ollama.com/download
+- Archivo GGUF del modelo: https://huggingface.co/ambuj1/receipt-reader-0.6b-frugl/resolve/main/receipt-reader-0.6b-f16.gguf
+- Modelfile para Ollama: https://huggingface.co/ambuj1/receipt-reader-0.6b-frugl/resolve/main/Modelfile

@@ -2,107 +2,114 @@
 
 ## Resumen
 
-`Xylolabs/gemma-4-26B-A4B-it-MLX-3bit` es una cuantización a 3 bits en formato MLX de `google/gemma-4-26B-A4B-it`, el modelo multimodal de Google DeepMind dentro de la familia Gemma 4. Xylolabs convierte y cuantiza los pesos originales mediante OBS (quantization-aware) para su uso con `mlx-lm` en hardware Apple Silicon, reduciendo el repositorio a 13,2 GB para escenarios con memoria limitada.
+Gemma 4 26B A4B es un modelo multimodal de Google DeepMind publicado en la familia Gemma 4, disenado para tareas de generacion de texto, codigo, razonamiento y comprension de imagen con soporte nativo de function calling. Su nombre indica una arquitectura Mixture-of-Experts (MoE) de unos 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token, lo que lo situa en el rango de "medium models" de la familia, con una ventana de contexto de hasta 256K tokens.
 
-El modelo base es un Mixture-of-Experts (MoE) de 26B parámetros totales con unos 4B activos por token (de ahí la nomenclatura A4B), multimodal (texto e imagen) y con una ventana de contexto de hasta 256K tokens. Incluye modos de razonamiento configurables (etiquetas think), soporte de function calling y system prompt nativo, lo que lo hace relevante para agentes autónomos y despliegue local en portátiles Apple.
+El modelo que describe esta ficha es la version cuantizada a 3 bits en formato MLX publicada por Xylolabs (ID `Xylolabs/gemma-4-26B-A4B-it-MLX-3bit`), derivada de `google/gemma-4-26B-A4B-it`. Xylolabs aplica una cuantizacion OBS (Optimal Brain Surgeon) con un mapa de precision por capas (precision map) que mantiene las proyecciones de atencion y el router en 8 bits, los embeddings en 6 bits, las primeras y ultimas capas MoE en 4 bits, los expertos intermedios en 3 bits y la torre de vision y los parametros de normalizacion en BF16/FP32. El resultado es un repo de 13,2 GB pensado para ejecucion local con `mlx-lm` en hardware Apple Silicon.
 
-La cuantización aplica una precisión mixta: atención y router en 8 bits, embeddings en 6 bits, las capas MLP de los extremos en 4 bits y el resto de MLP y los 30x128 expertos switch_glu en 3 bits, con el vision tower y las normalizaciones en BF16/FP32. El resultado es un compromiso agresivo entre tamaño y fidelidad: según mediciones del autor sobre WikiText-2 frente a BF16, la KL media es 2,89 con un top-1 de 51,30%, muy por debajo de la variante 4-bit (KL 1,86, top-1 59,86%).
+Es relevante porque permite ejecutar un MoE multimodal de 26B totales con contexto largo en equipos con memoria unificada limitada, a cambio de una perdida notable de fidelidad frente a BF16 (segun las mediciones del autor, top-1 de 51,30% en WikiText-2 y KL de 2,891). La cuantizacion se ofrece bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer con vision tower integrado |
-| Parametros totales | 26B (nomenclatura del modelo base; recuento sin verificar) |
-| Parametros activos | 4B (nomenclatura A4B; recuento sin verificar) |
-| Longitud de contexto | Hasta 256K tokens (modelo base) |
-| Tipos de cuantizacion | MLX 3-bit con precisión mixta: 8-bit afin (atención y router, group_size=64), 6-bit (embeddings), 4-bit (MLP de capas 0–2 y 27–29), 3-bit (MLP capas 3–26 y expertos switch_glu), BF16/FP32 (vision tower, normas) |
-| Idiomas soportados | Más de 140 idiomas en el modelo base; no disponibles por separado en esta cuantización |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, capas de atencion y router en 8 bits; 30 capas con 128 expertos (indicado en el precision map) |
+| Parametros totales | 26B (segun denominacion del modelo; no se proporciona desglose verificado) |
+| Parametros activos | 4B (segun denominacion "A4B"; no se publica cifra exacta verificada) |
+| Longitud de contexto | Hasta 256K tokens para los modelos medianos de Gemma 4 (dato de la familia, no especifico de esta cuantizacion) |
+| Tipos de cuantizacion | Cuantizacion mixta por capas: 8-bit affine (group_size=64) en atencion y router; 6-bit affine (group_size=64) en embeddings; 4-bit affine (group_size=64) en MLP de capas 0-2 y 27-29; 3-bit affine (group_size=64) en MLP de capas 3-26 y expertos switch_glu; BF16/FP32 en vision_tower, embed_vision y parametros norm/scale |
+| Idiomas soportados | Mas de 140 idiomas segun la familia Gemma 4 (no se detalla para esta cuantizacion) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | MLX (safetensors), libreria `mlx-lm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-26B-A4B-it` es un Mixture-of-Experts de tamaño medio de la familia Gemma 4 de Google DeepMind. La arquitectura combina una torre de visión que procesa imágenes con resolución y relación de aspecto variable, y un backbone de lenguaje con 30 capas y 128 expertos por bloque (`switch_glu`) activados de forma dispersa. El grupo A4B queda en el rango de "modelos medianos" con 256K de contexto, frente a los 128K de los modelos pequeños de la familia. La variante `it` es la versión instrucción-ajustada, con soporte nativo de system prompt, function calling y modos de razonamiento configurables (etiquetas think).
+El modelo base `google/gemma-4-26B-A4B-it` pertenece a la familia Gemma 4 de Google DeepMind, que combina variantes densas y Mixture-of-Experts. El 26B A4B usa MoE: 30 capas con 128 expertos que se activan parcialmente por token (de ahi "A4B", unos 4.000 millones de parametros activos). El precision map publicado por Xylolabs enumera las estructuras `language_model.model.layers.*.self_attn.*`, `router.proj`, `experts.switch_glu.*`, `embed_tokens`, `vision_tower` y `embed_vision`, lo que confirma tanto el componente MoE como la torre de vision del modelo multimodal.
 
-Esta cuantización concreta ha sido generada por Xylolabs sobre el checkpoint `4d7ae4984b7d` mediante OBS (quantization-aware), aplicando una precisión distinta por grupo de capas: la atención y el router se mantienen en 8 bits para preservar la calidad del routing MoE; los embeddings en 6 bits; las MLP de las primeras y últimas capas en 4 bits; y el núcleo (capas 3–26 y todos los expertos switch_glu) en 3 bits con group_size=64. El vision tower, embed_vision y los parámetros de norma y escala quedan en BF16/FP32. El resultado son dos archivos de pesos de aproximadamente 13,177 GB en total, clasificado por el autor como uso para memoria limitada por debajo de 4,5 bits por peso.
+El modelo base es instruction-tuned (`-it`) y forma parte de una familia que incluye modos de razonamiento configurables ("thinking modes"), soporte nativo de system prompt y function calling para flujos agénticos. La model card de la familia indica que los modelos medianos soportan 256K tokens de contexto y mas de 140 idiomas. No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset ni metodologia de RLHF/DPO del modelo base; la model card de Xylolabs no detalla el procedimiento de calibracion OBS mas alla de indicar que es OBS y el mapa de precision resultante.
+
+La cuantizacion emplea precision mixta: los modulos sensibles (atencion, router, embeddings, torre de vision, primeros y ultimos bloques MLP) se mantienen en mayor precision, mientras que los expertos intermedios se comprimen a 3 bits. La model card reporta mediciones de fidelidad frente a BF16 en WikiText-2, chat y texto held-out usando `mlx-lm` sobre NVIDIA H200.
 
 ## Capacidades
 
-- Generación de texto con razonamiento de varios pasos y modos de razonamiento configurables (etiquetas think).
-- Comprensión de imágenes con soporte de resolución y relación de aspecto variable; el modelo base soporta además vídeo y audio (audio nativo en E2B, E4B y 12B).
-- Generación de código y soporte de function calling / tool calling nativo.
-- Construcción de agentes autónomos con system prompt nativo.
-- Capacidades multilingües: más de 140 idiomas en el modelo base.
-- Conversación multi-turno habilitada por el pipeline `image-text-to-text` y contexto de hasta 256K tokens.
-- Razonamiento matemático y de dominio general gracias al ajuste por instrucciones del modelo base.
+- Generacion de texto y razonamiento con modos de "thinking" configurables (herencia de la familia Gemma 4).
+- Comprension de imagen (pipeline `image-text-to-text`), con soporte de relacion de aspecto y resolucion variable segun la familia; el precision map confirma la presencia de `vision_tower` y `embed_vision`.
+- Soporte de video y audio limitado a otros tamanos de la familia (E2B, E4B, 12B); no indicado para 26B A4B.
+- Programacion y capacidades agénticas mejoradas, con function calling nativo.
+- Soporte nativo de system prompt.
+- Multilingue: mas de 140 idiomas segun la familia (no verificado para esta cuantizacion).
+- Instrucciones conversacionales ("-it"); el tag `conversational` aparece en el repo.
 
 ## Casos de uso
 
-- Asistente de programación local en Mac: ejecutar `mlx-lm` con la cuantización 3-bit permite generar, revisar y completar código en una estación Apple Silicon sin salida a la nube, con contextos largos para repos medianos.
-- Agente autónomo con function calling: el modelo soporta tool calling nativo y system prompt, por lo que puede integrarse como agente ejecutor de llamadas a API y pipelines de automatización.
-- Análisis de documentos con imágenes en local: capturas, diagramas y facturas escaneadas se procesan con el vision tower en BF16, manteniendo la calidad visual aunque el lenguaje esté cuantizado a 3 bits.
-- Atención al cliente multi-turno: la ventana de 256K tokens permite mantener historiales largos de conversación sin truncar, y el modelo base cubre más de 140 idiomas para atención internacional.
-- Prototipado de IA multimodal en investigación: servir el modelo con `mlx-lm` sobre un equipo de escritorio permite comparar variantes 3/4/6/8-bit frente a BF16 usando los scripts de `BENCHMARKS.md` del autor.
-- Generación de informes sobre documentos extensos: el contexto de 256K permite resumir y razonar sobre PDFs largos convertidos a texto en una sola pasada.
-- Despliegue en dispositivos Apple con memoria comprometida: los 13,2 GB de pesos permiten cargar el modelo en un Mac con 16–32 GB de RAM unificada sin recurrir a servidores.
-- Evaluación de la calibración de cuantizaciones: usar los datos de KL y top-1 de la model card para decidir si 3-bit es aceptable para la tarea frente a 4-bit o 6-bit.
+- Asistente local en Mac con memoria unificada moderada: gracias a los 13,2 GB del repo, se puede cargar con `mlx-lm` en equipos Apple Silicon con 16-24 GB de memoria unificada para tareas conversacionales de uso personal o prototipado.
+- Comprension de imagenes en escritorio: el pipeline `image-text-to-text` permite describir capturas, leer graficos y responder preguntas sobre imagenes en local, util para flujos privados donde no se quiere enviar datos a la nube.
+- Agentes con function calling en local: el soporte nativo de herramientas y system prompt permite construir agentes que ejecuten acciones sobre herramientas locales (sistema de archivos, APIs internas) sin depender de servicios externos.
+- Razonamiento con contexto largo en documentos: la ventana de hasta 256K tokens del modelo base facilita analisis de documentacion extensa o codigo de gran tamano cuando la cuantizacion 3-bit resulta aceptable.
+- Generacion de codigo asistida en entornos con poca memoria: util como copiloto local cuando no es posible servir una version BF16 o 8-bit, aceptando menor fidelidad.
+- Prototipado rapido de aplicaciones multimodales en macOS: el quickstart de una sola linea con `mlx_lm.generate` permite iterar rapidamente sobre prompts e integraciones antes de migrar a una cuantizacion superior.
+- Evaluacion comparativa de cuantizaciones: los ficheros de 3, 4, 6 y 8 bits publicados por el autor permiten medir el impacto de la compresion en tareas concretas antes de elegir despliegue.
 
 ## Benchmarks y rendimiento
 
-Tabla de fidelidad frente a BF16 del modelo base, medida por el autor en NVIDIA H200 con `mlx-lm` (KL divergence y acuerdo top-1):
+La model card de Xylolabs publica mediciones de fidelidad frente a BF16 en WikiText-2, chat y texto held-out, medidas con `mlx-lm` sobre NVIDIA H200. No son benchmarks de tarea (MMLU, HumanEval, GSM8K), sino divergencia KL y concordancia top-1 respecto a la referencia BF16.
 
-| Cuantizacion | Tamano (GB) | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| MLX 3-bit (esta) | 13.177 | 2.891 | 51.30% | 2.380 | 60.12% | 2.499 | 56.50% | 7/7 |
-| MLX 4-bit | 14.468 | 1.860 | 59.86% | 1.488 | 66.80% | 1.699 | 63.73% | 7/7 |
-| MLX 6-bit | 21.647 | 0.997 | 71.93% | 0.692 | 78.81% | 0.880 | 75.31% | 7/7 |
-| MLX 8-bit | 26.811 | 0.744 | 76.27% | 0.502 | 82.75% | 0.634 | 79.60% | 7/7 |
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs MLX 3-bit | 13,177 | 2,891399 | 51,30% | 2,380369 | 60,12% | 2,499309 | 56,50% |
+| Xylolabs MLX 4-bit | 14,468 | 1,860242 | 59,86% | 1,487521 | 66,80% | 1,699165 | 63,73% |
+| Xylolabs MLX 6-bit | 21,647 | 0,997255 | 71,93% | 0,692054 | 78,81% | 0,879581 | 75,31% |
+| Xylolabs MLX 8-bit | 26,811 | 0,743817 | 76,27% | 0,501671 | 82,75% | 0,634294 | 79,60% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible para esta cuantización. El informe técnico de Gemma 4 (`arxiv:2607.02770`) recoge las métricas del modelo base sin cuantizar.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada para inferencia: los pesos ocupan 13,177 GB; con overhead de MLX y KV cache para el MoE A4B, el consumo real estará por encima, en torno a 16 GB mínimo. Para uso con contexto de decenas de miles de tokens conviene disponer de 32 GB o más.
-- GPU recomendadas: equipos Apple Silicon; el autor midió la calibración en NVIDIA H200, aunque MLX está orientado a Apple. Con `mlx-lm`, un M2/M3/M4 Ultra (64–192 GB unificada) es el entorno cómodo para el contexto de 256K.
-- Cabe en GPU consumer: no aplica en el sentido tradicional; en GPUs NVIDIA habría que usar otro formato (GGUF o FP). En Apple Silicon, los Mac de 16 GB son el límite inferior; los de 32 GB o más son el escenario recomendado.
-- Opciones de despliegue: `mlx-lm` (la vía oficial, `mlx_lm.generate --model Xylolabs/gemma-4-26B-A4B-it-MLX-3bit --prompt "Hello"`), y el Model Zoo de Xylolabs en `modelzoo.xylolabs.com`. No se dispone de versiones GGUF, vLLM ni TGI de esta cuantización.
-- Latencia y throughput: no disponibles.
+- Tamano del repo: 13,2 GB; el fichero de pesos de la cuantizacion 3-bit reporta 13,177 GB, por lo que la inferencia requiere memoria unificada o VRAM superior a esa cifra mas el overhead de KV cache y runtime.
+- Entorno de ejecucion previsto: `mlx-lm` sobre Apple Silicon (memoria unificada). Es habitual que un modelo de este tamano quepa en Mac con 32 GB de memoria unificada; con 16 GB puede resultar ajustado segun longitud de contexto, aunque no se especifica cifra en la informacion disponible.
+- GPUs recomendadas: no se especifican para este formato; el formato MLX esta orientado a Apple Silicon. El autor midio fidelidad en una NVIDIA H200 (hardware de servidor), pero eso no implica soporte de ejecucion en CUDA sin conversiones adicionales.
+- Posibilidad de ejecucion en GPU de consumo: no indicado para CUDA. En Apple Silicon con memoria unificada es donde el formato MLX tiene sentido.
+- Opciones de despliegue: `mlx-lm` (libreria indicada por el autor). No consta soporte directo para vLLM, llama.cpp u Ollama con estos pesos MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (tecnica) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Xylolabs/gemma-4-26B-A4B-it-MLX-3bit` (esta) | 26B totales / 4B activos | hasta 256K | KL WikiText-2 2.891, top-1 51.30% | Apache 2.0 | 3-bit MLX, 13.2 GB |
-| `Xylolabs/gemma-4-26B-A4B-it-MLX-4bit` | 26B totales / 4B activos | hasta 256K | KL 1.860, top-1 59.86% | Apache 2.0 | 4-bit MLX, 14.5 GB |
-| `Xylolabs/gemma-4-26B-A4B-it-MLX-6bit` | 26B totales / 4B activos | hasta 256K | KL 0.997, top-1 71.93% | Apache 2.0 | 6-bit MLX, 21.6 GB |
-| `Xylolabs/gemma-4-26B-A4B-it-MLX-8bit` | 26B totales / 4B activos | hasta 256K | KL 0.744, top-1 76.27% | Apache 2.0 | 8-bit MLX, 26.8 GB |
-| `google/gemma-4-26B-A4B-it` (BF16) | 26B totales / 4B activos | hasta 256K | Referencia | Apache 2.0 | Pesos originales en Hugging Face |
+Comparativa entre cuantizaciones del mismo modelo base publicadas por el autor:
 
-Las únicas alternativas directamente comparables publicadas por el mismo autor son las variantes cuantizadas en 4, 6 y 8 bits del mismo modelo base; no se dispone de datos de otros modelos de la misma categoría (MoE multimodal de ~26B) en la información disponible.
+| Modelo | Tamano | Contexto | Licencia | Formato | Disponibilidad |
+|---|---:|---|---|---|---|
+| `Xylolabs/gemma-4-26B-A4B-it-MLX-3bit` | 13,177 GB | hasta 256K (familia) | Apache 2.0 | MLX / safetensors | Hugging Face (488 descargas) |
+| `Xylolabs/gemma-4-26B-A4B-it-MLX-4bit` | 14,468 GB | hasta 256K (familia) | Apache 2.0 | MLX / safetensors | Hugging Face |
+| `Xylolabs/gemma-4-26B-A4B-it-MLX-6bit` | 21,647 GB | hasta 256K (familia) | Apache 2.0 | MLX / safetensors | Hugging Face |
+| `Xylolabs/gemma-4-26B-A4B-it-MLX-8bit` | 26,811 GB | hasta 256K (familia) | Apache 2.0 | MLX / safetensors | Hugging Face |
+| `google/gemma-4-26B-A4B-it` (BF16) | no disponible | hasta 256K (familia) | Apache 2.0 | safetensors | Hugging Face |
+
+La 3-bit es la opcion mas pequena (el "below 4.5 bits per weight" de la model card), con mayor divergencia KL y menor concordancia top-1. La 4-bit apenas ocupa 1,3 GB mas y mejora el top-1 unos 8-9 puntos porcentuales; la 6-bit y 8-bit son considerablemente mas fieles pero duplican el espacio.
 
 ## Limitaciones y advertencias
 
-- Esta es una cuantización agresiva a 3 bits con precisión mixta: la divergencia KL frente a BF16 es alta (2.89 en WikiText-2, 2.49 en held-out) y el acuerdo top-1 cae al 51–56%, por lo que el autor la recomienda expresamente para "memoria limitada". Para tareas de precisión conviene usar 4-bit o superior.
-- El modelo base es MoE; la cuantización del router en 8-bit y de los expertos en 3-bit puede inducir un routing menos fiable en prompts poco representativos, con degradación no medible con los benchmarks disponibles.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta cuantización, ni latencia o throughput medidos; las cifras de calidad son solo frente a BF16.
-- Riesgo de alucinación: como cualquier modelo de lenguaje de nueva generación sin datos de evaluación de factibilidad específicos, la cuantización puede aumentar las alucinaciones al bajar la fidelidad de la salida.
-- Limitaciones de idioma: el modelo base cubre >140 idiomas, pero no hay evaluación de la degradación multilingüe específica para la cuantización 3-bit.
-- Requiere biblioteca `mlx` y hardware Apple Silicon; no es directamente usable en GPU NVIDIA sin reconversión a otro formato.
-- Licencia Apache 2.0 del modelo base, pero el aviso de licencia de Gemma 4 de Google (`ai.google.dev/gemma/docs/gemma_4_license`) puede imponer obligaciones adicionales de uso aceptable que deben revisarse antes de un uso comercial en producción.
-- El recuento de parámetros no está verificado por Hugging Face; los 26B/4B provienen del nombre del modelo base.
-- El modelo base soporta audio solo en las variantes E2B, E4B y 12B; esta variante 26B no incluye audio.
+- Fidelidad reducida: la medicion de la propia model card muestra top-1 de 51,30% en WikiText-2, 60,12% en chat y 56,50% en held-out respecto a BF16, con KL entre 2,38 y 2,89. No es un modelo equivalente al original.
+- La cuantizacion 3-bit se recomienda explicitamente para uso con memoria limitada; para produccion de calidad, el autor publica variantes de mayor precision.
+- Contexto: la cifra de 256K corresponde a la familia Gemma 4; no se especifica si la cuantizacion 3-bit mantiene la misma ventana funcional. En entornos con memoria justa, la longitud efectiva puede quedar limitada por la KV cache.
+- Idiomas: el soporte de mas de 140 idiomas proviene de la documentacion de la familia, no de una evaluacion de esta cuantizacion; la degradacion 3-bit puede afectar de forma desigual a idiomas menos representados.
+- Sesgos: no se proporciona informacion especifica sobre sesgos en la model card de la cuantizacion; los modelos de la familia Google Gemma traen sus propios avisos y politicas de uso.
+- Alucinacion: sin datos especificos; la perdida de precision frente a BF16 puede incrementar errores en tareas de razonamiento y codigo.
+- Restricciones de licencia: los pesos se distribuyen bajo Apache 2.0; conviene revisar los terminos del modelo base de Google (documentacion de licencia de Gemma 4) para uso comercial.
+- Dependencia de ecosistema: el formato MLX limita la ejecucion a entornos macOS/Apple Silicon con `mlx-lm`; no hay soporte indicado para vLLM, TGI, llama.cpp ni Ollama.
+- No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) que permitan evaluar capacidades reales tras la cuantizacion.
+- El recuento de parametros totales y activos se infiere del nombre del modelo; la model card no publica cifras verificadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-3bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-3bit
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/gemma-4-26b-a4b-it-mlx-3bit/
-- `mlx-lm`: https://github.com/ml-explore/mlx-lm
-- Variantes cuantizadas del mismo autor: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-8bit, https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-6bit, https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-4bit
-- Informe técnico: https://arxiv.org/abs/2607.02770
-- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
+- Variante 8-bit: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-8bit
+- Variante 6-bit: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-6bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-MLX-4bit
+- Guia de model zoo: https://modelzoo.xylolabs.com/m/gemma-4-26b-a4b-it-mlx-3bit/
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Informe tecnico (arXiv:2607.02770): https://arxiv.org/abs/2607.02770
+- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
 - GitHub de Google Gemma: https://github.com/google-gemma
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentación de Gemma 4: https://ai.google.dev/gemma/docs/core
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Documentacion: https://ai.google.dev/gemma/docs/core
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

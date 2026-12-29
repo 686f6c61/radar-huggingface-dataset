@@ -2,90 +2,93 @@
 
 ## Resumen
 
-`szl-receiptagent-qwen35-0.8b-v3` es un adaptador LoRA (formato PEFT) publicado por SZLHOLDINGS sobre el modelo base `Qwen/Qwen3.5-0.8B`, orientado a generación de texto conversacional en el dominio de agentes de recibos (*receipt agent*). El repositorio contiene tanto el adaptador como un checkpoint completo fusionado (`model.safetensors` + `config.json`, cargable con `transformers`), generado mediante una fusión en CPU documentada en `merge_receipt.json`. El modelo base pertenece a la familia Qwen3.5 en su variante de 0,8 mil millones de parámetros, una escala pensada para ejecución local y despliegues con recursos limitados.
+`szl-receiptagent-qwen35-0.8b-v3` es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base `Qwen/Qwen3.5-0.8B`, orientado a tareas de agente para recibos (ReceiptAgent) y a generación de texto conversacional. El repositorio se distribuye con la librería PEFT y contiene, además del adaptador, un checkpoint fusionado en precisión completa en la raíz (`model.safetensors` + `config.json`) generado por una fusión en CPU del adaptador sobre su base declarada, según indica la propia model card.
 
-La relevancia de esta ficha es metodológica más que de rendimiento: el autor documenta un sistema de "evidencia" (licencia, base, entrenamiento, evaluación, firma, held-out, benchmarks estándar y código fuente) con estados explícitos, y declara que los benchmarks estándar (MMLU-Pro, GPQA-Diamond, GSM8K) **no se han ejecutado**. No hay resultados de evaluación comparables publicados en la información disponible, por lo que cualquier afirmación sobre calidad debe tratarse con cautela.
+El modelo resuelve el problema de ejecutar un agente de dominio acotado (procesamiento de recibos) en un entorno de muy bajo coste computacional, ya que se apoya en una base de 0,8B de parámetros. Es relevante ahora por su enfoque de trazabilidad: la model card incluye un esquema de "recibos" de entrenamiento, evaluación y fusión con hashes SHA-256, aunque la propia card reconoce que las firmas están ausentes (SIGNED: GAP) y que no se han ejecutado benchmarks estándar.
 
-El modelo se distribuye con licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines propietarios, siempre que se respeten las obligaciones de atribución del modelo base y del adaptador.
+La licencia declarada es Apache 2.0, tanto en la card como en el modelo base, lo que facilita su uso comercial. Los idiomas soportados no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5_text`); adaptador LoRA sobre `Qwen/Qwen3.5-0.8B` |
-| Parametros totales | No disponible de forma verificada. El nombre del repositorio indica escala 0,8B para el modelo base; el recuento de parámetros del adaptador no está verificado |
+| Arquitectura | Transformer (heredada de `Qwen/Qwen3.5-0.8B`) con adaptador LoRA (familia `qwen3_5_text`) |
+| Parametros totales | 0,8B en el modelo base (según nombre del repo); número exacto del adaptador no disponible |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio incluye pesos en precisión completa fusionados; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (modelo base y tarjeta) |
-| Formato de pesos | PEFT/LoRA (librería `peft`) + checkpoint fusionado en `safetensors` con `config.json` para `transformers` |
+| Tipos de cuantizacion | No disponibles (el repositorio incluye safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT y checkpoint fusionado en precisión completa) |
+| Libreria | peft |
+| Tarea / pipeline | text-generation / conversational |
+| Tamano del repo | 6,1 GB |
+| Modelo base | Qwen/Qwen3.5-0.8B |
 
 ## Arquitectura y entrenamiento
 
-El artefacto principal es un adaptador LoRA entrenado sobre `Qwen/Qwen3.5-0.8B`, un modelo de lenguaje de tipo transformer de la familia Qwen3.5. El repositorio incluye además un checkpoint fusionado de precisión completa obtenido mediante una fusión en CPU del adaptador con su base declarada, documentada en `merge_receipt.json`. Según la propia tarjeta, el adaptador es el artefacto de referencia para todas las cifras y el checkpoint fusionado no añade claims adicionales ni dispone de un recibo held-out separado.
+El artefacto principal es un adaptador LoRA (PEFT) construido sobre `Qwen/Qwen3.5-0.8B`, un transformer de 0,8B parámetros de la familia Qwen 3.5. El repositorio también aloja un checkpoint fusionado en precisión completa en la raíz del repo, obtenido mediante una fusión en CPU del adaptador sobre su base, documentada en `merge_receipt.json`. La propia model card aclara que el adaptador es el artefacto de referencia para cualquier cifra y que los bytes fusionados no añaden claims independientes.
 
-En cuanto al entrenamiento, la tarjeta declara la existencia de un recibo de entrenamiento (`training_receipt.laptop-blackwell.json`), lo que sugiere un entrenamiento ejecutado en hardware de tipo portátil con GPU Blackwell, pero no se detallan el número de tokens, la composición del dataset, ni si se aplicaron técnicas de alineamiento como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). El estado de evidencia declarado es: LICENSE presente, BASE presente, TRAIN presente, EVAL presente, SIGNED con hueco (GAP), HELD-OUT desconocido, STD BENCH no ejecutado y GITHUB desconocido.
+El entrenamiento se documenta mediante un recibo (`training_receipt.laptop-blackwell.json`), lo que sugiere que el ajuste se realizó en hardware tipo laptop con GPU Blackwell. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se describe ninguna innovación arquitectónica adicional más allá del ajuste LoRA. La evaluación se registra en ficheros `eval_dev_named_n.json` y `eval_dev_named_n.bound.json`, pero no se ha encontrado evidencia de held-out verificado ni de benchmarks estándar ejecutados.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo multi-turno (pipeline `text-generation`, tag `conversational`).
-- Especialización declarada en tareas de agente de recibos (*receipt agent*), según el nombre del repositorio; el alcance exacto de esta especialización no está documentado.
-- Capacidad de ejecutarse como adaptador PEFT sobre el modelo base o como checkpoint fusionado con `transformers`.
+- Generación de texto conversacional en tarea de agente ("conversational", "text-generation").
+- Procesamiento de recibos (ReceiptAgent) como dominio de especialización según el nombre del repositorio.
+- Capacidad de agente multi-turno inferida del pipeline `conversational`, aunque no se documenta explícitamente.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el nombre sugiere orientación a agentes, sin evidencia documentada).
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible. El tag `qwen3_5_text` indica una variante de texto.
+- Capacidades multilingües: no disponibles (idiomas declarados como no disponibles).
+- Capacidades de visión, audio o thinking mode: no disponibles.
 
 ## Casos de uso
 
-- Extracción estructurada de datos de recibos y facturas: el modelo puede recibir texto OCR de un recibo y devolver campos normalizados (fecha, comercio, importe, impuestos) en un formato JSON acordado. Su escala de 0,8B permite ejecutarlo en local dentro del propio flujo de captura documental.
-- Clasificación y enrutado de documentos financieros: como paso previo a un pipeline contable, el modelo puede etiquetar el tipo de documento y decidir si requiere revisión humana, reduciendo el coste frente a modelos de mayor tamaño.
-- Asistente conversacional de soporte para consultas sobre gastos: con el modelo base Qwen3.5-0.8B y el adaptador, se puede desplegar un chatbot ligero que responda preguntas sobre recibos ya procesados en un entorno con recursos limitados.
-- Prototipado rápido de agentes en portátil: al haberse entrenado y fusionado en hardware de tipo portátil (según el recibo de entrenamiento), es adecuado para ciclos de iteración cortos en máquinas de desarrollo sin GPU de datacenter.
-- Evaluación de pipelines de adaptadores LoRA: el repositorio sirve como ejemplo reproducible de un flujo con recibos de entrenamiento, fusión y evaluación, útil para equipos que diseñan sus propios procesos de auditoría de modelos.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite integrar el adaptador en productos comerciales cerrados, siempre que se mantenga la atribución correspondiente.
-- Filtrado previo en sistemas de gestión documental: usar el modelo para descartar documentos irrelevantes antes de enviarlos a un modelo mayor, ahorrando coste de inferencia.
+- Extracción estructurada de campos de recibos: el adaptador está especializado en recibos, por lo que puede usarse para convertir texto de tickets en JSON con campos como fecha, importe, comercio e impuestos, aprovechando su bajo coste computacional.
+- Procesamiento por lotes en backend de contabilidad: al estar construido sobre una base de 0,8B puede ejecutarse en CPU o en GPUs de gama baja, haciéndolo viable para pipelines masivos de digitalización de gastos.
+- Asistente conversacional de validación de gastos: el pipeline conversacional permite mantener intercambios para aclarar datos faltantes en un recibo antes de registrarlo.
+- Integración en ERPs o apps de gasto: al ser un adaptador LoRA de 0,8B y licencia Apache 2.0, puede incrustarse en servicios ligeros sin restricciones comerciales conocidas.
+- Prototipado agéntico con presupuesto mínimo: útil como baseline para experimentar con pipelines de agentes sobre recibos antes de migrar a modelos mayores.
+- Evaluación de metodologías de trazabilidad de modelos: los recibos SHA-256 y el esquema de evidencia de la card pueden usarse como caso de estudio sobre auditoría de adaptadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La tarjeta declara explícitamente el estado **NOT RUN** para MMLU-Pro, GPQA-Diamond y GSM8K, sin intervalos de confianza ni procedencia de recibo. Tampoco se han publicado resultados de evaluaciones específicas del dominio de recibos más allá de los ficheros `eval_dev_named_n.json` y `eval_dev_named_n.bound.json`, cuyos valores no se detallan en la información proporcionada.
+La model card declara explícitamente que los benchmarks estándar no se han ejecutado (`NOT_RUN`). En la información disponible no figuran resultados de MMLU, MMLU-Pro, GPQA-Diamond, GSM8K, HumanEval ni otros. Los ficheros `eval_dev_named_n.json` y `eval_dev_named_n.bound.json` existen en el repositorio, pero sus cifras no están reproducidas en la información proporcionada.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa basada en el modelo base de 0,8B (sin confirmar por el autor), la inferencia en fp16 requeriría del orden de 1,6-2 GB de VRAM, y en cuantización de 4 bits podría bajar a menos de 1 GB; estas cifras son estimaciones y no están respaldadas por documentación del repositorio.
-- GPU recomendadas: no disponible. El recibo de entrenamiento menciona hardware "laptop-blackwell", lo que sugiere que el entrenamiento se realizó en una GPU de portátil de arquitectura Blackwell; no se especifica el modelo concreto.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo base, aunque no hay confirmación documentada.
-- Opciones de despliegue: `transformers` (checkpoint fusionado) y `peft` (adaptador). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia del modelo base 0,8B en FP16: aproximadamente 1,6-2,0 GB; el tamaño exacto del adaptador no se documenta.
+- Cabe en GPUs de consumo: RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares con holgura; también en GPUs integradas y CPU con cuantización (aunque no se documentan cuantizaciones específicas para este repo).
+- Despliegue posible con vLLM, llama.cpp, Ollama o TGI usando el checkpoint fusionado; el adaptador PEFT es cargable con `transformers` + PEFT.
+- Los receipts de entrenamiento mencionan una "laptop Blackwell", sugiriendo que el ajuste se realizó en un portátil con GPU Blackwell.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3` | Base 0,8B (adaptador LoRA) | No disponible | Apache 2.0 | Hugging Face, 256 descargas | Especializado en agentes de recibos; benchmarks no ejecutados |
-| `Qwen/Qwen3.5-0.8B` (modelo base) | 0,8B | No disponible | Apache 2.0 | Hugging Face | Modelo generalista sobre el que se entrena el adaptador |
-| Otros adaptadores LoRA de 0,8B para tareas documentales | Variable | No disponible | Variable | Variable | No disponible en la información proporcionada |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría; la única comparación fiable es con el modelo base, del que este repositorio es una especialización.
+| `szl-receiptagent-qwen35-0.8b-v3` | 0,8B base + LoRA | No disponible | Apache 2.0 | Hugging Face (public) | Especializado en recibos, agente conversacional |
+| `Qwen/Qwen3.5-0.8B` (base) | 0,8B | No disponible | Apache 2.0 | Hugging Face | Modelo generalista del que deriva |
+| Otros adaptadores ReceiptAgent de SZLHOLDINGS (iteraciones hermanas) | 0,8B | No disponible | Apache 2.0 | Hugging Face | La card menciona "sibling / older iteration" |
+| Modelos de la familia Qwen 2.5/3 de 0,5B-1,5B | 0,5B-1,5B | Hasta 32K en algunos casos | Apache 2.0 / otras | Hugging Face | Alternativas generalistas; benchmarks no están disponibles para esta comparativa |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks estándar: MMLU-Pro, GPQA-Diamond y GSM8K figuran como NOT RUN, por lo que no hay evidencia pública de calidad general.
-- Estado de evidencia incompleto: el recibo de firma (SIGNED) está marcado como GAP, el conjunto held-out es desconocido y el código fuente en GitHub es desconocido. Esto limita la reproducibilidad y la auditoría independiente.
-- El checkpoint fusionado no tiene recibo held-out propio; según la tarjeta, no añade claims más allá del adaptador.
-- Alcance de especialización poco documentado: el nombre sugiere un agente de recibos, pero no se describe el dataset, el formato de salida esperado ni las métricas de evaluación del dominio.
-- Idiomas soportados no disponibles: no se puede asumir un buen rendimiento multilingüe.
-- Riesgo de alucinación: no cuantificado; en tareas de extracción de datos financieros conviene validar las salidas con reglas o revisión humana.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse la atribución del modelo base y del adaptador; no se ha encontrado fichero NOTICE adicional.
-- Repositorio con 6,1 GB de tamaño: incluye pesos fusionados en precisión completa, lo que puede resultar pesado para despliegues con almacenamiento limitado.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo base generalista, hereda los sesgos de este.
+- Riesgo de alucinación: no cuantificado; no hay benchmarks ni evaluación held-out verificada.
+- Firma y trazabilidad: la card marca `SIGNED: GAP` y `HELD-OUT: UNKNOWN`, por lo que las cifras de la card no están firmadas criptográficamente.
+- Benchmarks estándar: la propia card indica `NOT_RUN` para MMLU-Pro, GPQA-Diamond y GSM8K.
+- Idiomas: no disponibles; puede no cubrir adecuadamente idiomas distintos del inglés o chino del modelo base.
+- Licencia: Apache 2.0 tanto en el adaptador como en el base, sin NOTICE obligatorio detectado; no obstante, conviene verificar la licencia del modelo base original.
+- Fusión: el checkpoint fusionado no tiene recibo propio de held-out, por lo que las evaluaciones sobre el fusionado no equivalen a las del adaptador.
+- Producción: la falta de benchmarks estándar y de evaluación held-out recomienda validación propia antes de desplegar en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3
-- Revisión concreta citada en la tarjeta: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/tree/73115c1d2fcb12750b2b45762e74bb42572aadfc
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Recibo de fusión: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/73115c1d2fcb12750b2b45762e74bb42572aadfc/merge_receipt.json
-- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/73115c1d2fcb12750b2b45762e74bb42572aadfc/training_receipt.laptop-blackwell.json
-- Evaluación de desarrollo: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/73115c1d2fcb12750b2b45762e74bb42572aadfc/eval_dev_named_n.json
-- Evaluación de desarrollo (variante bound): https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/73115c1d2fcb12750b2b45762e74bb42572aadfc/eval_dev_named_n.bound.json
+- Recibo de fusión: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/main/merge_receipt.json
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/main/training_receipt.laptop-blackwell.json
+- Evaluaciones: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/main/eval_dev_named_n.json
+- Evaluaciones enlazadas: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3/blob/main/eval_dev_named_n.bound.json
+- GitHub: no disponible (la card marca `UNKNOWN`)

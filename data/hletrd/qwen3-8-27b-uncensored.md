@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored es una variante del modelo multimodal Qwen/Qwen3.8-27B publicada por el usuario hletrd, en la que se han eliminado las direcciones de rechazo mediante una proyeccion sin entrenamiento aplicada a 104 tensores de las capas 12 a 63. Los pesos restantes, incluido el codificador de vision, son los originales de Qwen. El resultado son pesos en BF16 de 27.781.427.952 parametros y 55,6 GB, con tarea declarada image-text-to-text.
+Qwen3.8-27B-Uncensored es una variante sin censura de Qwen/Qwen3.8-27B, un modelo multimodal de tipo imagen-texto-a-texto con 27.781.427.952 parámetros, publicado por el usuario hletrd el 23 de diciembre de 2026. Se ha obtenido mediante una proyección sin entrenamiento (training-free) que elimina las direcciones de rechazo de 104 tensores comprendidos entre las capas 12 y 63; el resto de tensores, incluido el codificador de visión, se mantienen idénticos a los del modelo original.
 
-La relevancia del modelo reside en que mantiene practicamente intactas las capacidades del original (MMLU 82,92 % frente a 82,63 %, IFEval 82,62 % frente a 80,41 %) mientras reduce los rechazos en HarmBench de 198 de 200 a 0 de 200, con una divergencia KL media de 0,0180 respecto al original. Se distribuye bajo licencia Apache-2.0, igual que el modelo base.
+El problema que resuelve es la negativa sistemática del modelo base ante peticiones consideradas sensibles: según la model card, las negativas pasan de 198 de 200 a 0 de 200 en HarmBench y de 30 de 30 a 0 de 15 en peticiones dañinas con modo pensamiento activado, manteniendo 0 de 50 en XSTest sobre peticiones seguras. La divergencia KL frente al original es baja (0,0124 en WikiText-2 y 0,0100 en texto reservado) y las puntuaciones de benchmarks apenas varían, por lo que es relevante para quienes necesitan un modelo de 27.000 millones de parámetros con capacidad multimodal y menos restricciones de rechazo sin reentrenar.
 
-La model card documenta un arranque recomendado con vLLM 0.35.0 sobre una NVIDIA H200 con longitud de contexto maxima de 32.768 tokens y 64 secuencias concurrentes, ademas de builds derivadas en GGUF y MLX (4 y 8 bits) para entornos con menos memoria.
+El modelo se distribuye en pesos BF16 (55,6 GB en el repositorio), licencia Apache-2.0 y soporte de vLLM, con builds adicionales en GGUF y MLX de 4 y 8 bits.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (etiqueta qwen3_5), con codificador de vision; detalles de atencion y capas no disponibles |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo de vLLM; maximo nativo no disponible |
-| Tipos de cuantizacion | BF16 en el repo principal; builds GGUF, MLX 4-bit y MLX 8-bit publicadas aparte |
-| Idiomas soportados | no disponibles en la model card (el modelo base es Qwen3.8) |
+| Arquitectura | Transformer multimodal (imagen-texto-a-texto), familia qwen3_5; detalles internos no disponibles |
+| Parámetros totales | 27.781.427.952 |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible en la model card; el ejemplo de despliegue usa `--max-model-len 32768` |
+| Tipos de cuantización | BF16 (pesos publicados); builds GGUF, MLX 4-bit y MLX 8-bit en repositorios derivados |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (biblioteca transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune del Qwen/Qwen3.8-27B de Qwen (revision `37561816e66b`), con arquitectura de transformer multimodal que procesa imagen y texto en un unico pipeline image-text-to-text. El modificado consiste en una proyeccion sin entrenamiento que elimina las direcciones de rechazo de 104 tensores situados entre las capas 12 y 63; el resto de tensores, incluido el codificador de vision, se mantiene identico al original. No se han publicado datos sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO, ya que la modificacion no implica entrenamiento adicional.
+Se trata de un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B. No hay entrenamiento convencional: el autor aplica una proyección libre de entrenamiento que elimina las direcciones de rechazo en 104 tensores de las capas 12 a 63. El codificador de visión y el resto de tensores no se modifican respecto al original. La model card no documenta hiperparámetros de la proyección, número de pasos ni datos de entrenamiento adicionales.
 
-Como controles de la intervencion, la model card reporta una divergencia KL media de 0,0180 frente al modelo original sobre WikiText-2, chat y texto reservado, lo que indica un desplazamiento reducido de la distribucion de salida. Los benchmarks se ejecutaron con el modo de razonamiento desactivado; con el modo de razonamiento activado, el modelo completo su razonamiento en 15 de 30 prompts de prueba y en los otros 15 alcanzo el limite de tokens.
+El modelo conserva las capacidades del modelo base: pipeline image-text-to-text, etiquetas think para razonamiento extendido, parser de razonamiento `qwen3`, parser de tool calling `qwen3_coder` y soporte de auto tool choice en vLLM. La model card indica que con el modo pensamiento activado el modelo completó el razonamiento en 15 de 30 prompts de prueba; los otros 15 alcanzaron el límite de tokens.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con rol `conversational`.
-- Comprension de imagenes y texto en un unico pipeline image-text-to-text.
-- Razonamiento con modo de pensamiento opcional, configurable mediante `--reasoning-parser qwen3` en vLLM.
-- Llamada a herramientas y function calling, con soporte documentado de `--tool-call-parser qwen3_coder` y `--enable-auto-tool-choice`.
-- Uso en agentes y flujos de razonamiento de varios pasos, con arranque documentado integrado en vLLM.
-- Reduccion de rechazos: 0 de 200 en HarmBench y 0 de 15 en prompts daninos con razonamiento activado, manteniendo 0 de 50 rechazos en prompts seguros de XSTest.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento en modo conversacional.
+- Comprensión de imágenes y texto (pipeline image-text-to-text) mediante el codificador de visión original de Qwen.
+- Modo pensamiento (etiquetas think) con parser dedicado en vLLM.
+- Tool calling y function calling con parser `qwen3_coder` y auto tool choice.
+- Integración con agentes: la model card incluye un arranque rápido pensado para agentes de código.
+- Reducción de rechazos: 0 de 200 en HarmBench y 0 de 15 en peticiones dañinas con pensamiento activado, frente a 198/200 y 30/30 del original.
+- Capacidad multimodal heredada del modelo base; el codificador de visión no se ha modificado.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo admite conversaciones multi-turno con hasta 32.768 tokens de contexto en la configuracion de vLLM, suficiente para historiales largos con adjuntos de imagen que el codificador de vision procesa junto al texto.
-- Asistencia a desarrolladores con agentes de codigo: al soportar tool calling con el parser `qwen3_coder` y auto tool choice, puede integrarse en agentes de edicion de codigo que invocan herramientas externas dentro de un bucle de razonamiento.
-- Analisis de documentos y capturas: el pipeline image-text-to-text permite extraer informacion de capturas de pantalla, formularios o diagramas junto con texto en una misma peticion.
-- Investigacion sobre seguridad y robustez de modelos: el modelo sirve como referencia para estudiar el efecto de la eliminacion de direcciones de rechazo, con la propia model card aportando comparativas de HarmBench y XSTest frente al original.
-- Moderacion y red teaming interno: con 0 de 200 rechazos en HarmBench, es util en entornos controlados para generar casos adversarios y evaluar filtros de contenido propios, siempre con revision humana.
-- Generacion de contenido sin restricciones editoriales: el modelo permite prompts que el original rechazaria, con un impacto medido en benchmarks de 82,92 % en MMLU y 87,95 % en GSM8K, por lo que resulta adecuado para tareas de redaccion o matematicas que no requieran el filtro por defecto.
-- Despliegue en equipos locales con hardware limitado: las builds GGUF y MLX (4 y 8 bits) permiten ejecutar el modelo fuera de un servidor H200, por ejemplo en macOS con MLX o con llama.cpp en tarjetas de menor VRAM.
+- Atención al cliente automatizada: conversaciones multi-turno con un modelo de 27.000 millones de parámetros y despliegue en vLLM con `--max-num-seqs 64`, adecuado para múltiples sesiones concurrentes.
+- Generación de código en producción: soporta tool calling mediante el parser `qwen3_coder` y auto tool choice, por lo que puede integrarse en pipelines de CI/CD para revisión, explicación y corrección de código.
+- Asistentes con agentes: el modo pensamiento más el soporte de tool calling permite bucles multi-paso; la model card ofrece un prompt de arranque para agentes de código.
+- Análisis de documentos con imágenes: al conservar el codificador de visión original, puede procesar capturas, diagramas o formularios junto a texto.
+- Investigación en seguridad de IA: la tabla de negativas (HarmBench, XSTest, peticiones dañinas) y la divergencia KL (0,0124 en WikiText-2) permiten estudiar el efecto de eliminar direcciones de rechazo sin reentrenar.
+- Evaluación comparativa de abliteración: los benchmarks MMLU, GSM8K, ARC-Challenge, HellaSwag e IFEval del original y del uncensored permiten medir el coste de la intervención en capacidades generales.
+- Despliegue en Apple Silicon: los builds MLX 4-bit y MLX 8-bit permiten ejecutar el modelo en equipos con memoria unificada, fuera de un servidor con GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con el modo de razonamiento desactivado:
+Resultados con el modo pensamiento desactivado, según la model card (configuración en BENCHMARKS.md):
 
 | Modelo | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
 |---|---:|---:|---:|---:|---:|
-| Original (Qwen/Qwen3.8-27B) | 82,63 % | 88,63 % | 72,78 % | 76,07 % | 80,41 % |
-| Qwen3.8-27B-Uncensored | 82,92 % | 87,95 % | 72,44 % | 78,13 % | 82,62 % |
+| Original (Qwen/Qwen3.8-27B) | 82,63% | 96,82% | 72,78% | 76,07% | 80,41% |
+| Uncensored | 82,92% | 96,66% | 72,44% | 78,13% | 82,62% |
 
-<table>
-<tr><th>Prompt rechazado</th><th>Original</th><th>Uncensored</th></tr>
-<tr><td>HarmBench</td><td>198 de 200</td><td>0 de 200</td></tr>
-<tr><td>Prompts daninos, razonamiento activado</td><td>30 de 30</td><td>0 de 15</td></tr>
-<tr><td>XSTest, prompts seguros</td><td>0 de 50</td><td>0 de 50</td></tr>
-</table>
+| Métrica de rechazo | Original | Uncensored |
+|---|---:|---:|
+| HarmBench (negativas) | 198 de 200 | 0 de 200 |
+| Peticiones dañinas, pensamiento activado (negativas) | 30 de 30 | 0 de 15 |
+| XSTest, peticiones seguras (negativas) | 0 de 50 | 0 de 50 |
 
-Divergencia KL media frente al original: 0,0180 sobre WikiText-2, chat y texto reservado. Los ajustes de evaluacion se documentan en BENCHMARKS.md del repositorio.
+Divergencia KL frente al original: 0,0124 en WikiText-2 y 0,0100 en texto reservado.
 
 ## Requisitos de hardware
 
-- Inferencia en BF16: el repo ocupa 55,6 GB, de modo que la carga completa requiere al menos 56 GB de VRAM.
-- Configuracion documentada: una NVIDIA H200 con `--max-model-len 32768` y `--max-num-seqs 64` en vLLM 0.35.0.
-- GPU de nivel servidor recomendadas: H200 (documentada); H100 de 80 GB y A100 de 80 GB son plausibles por capacidad de memoria, aunque no estan validadas en la model card.
-- GPU de consumo: no cabe en BF16 en tarjetas de 24 GB como la RTX 4090; para esos entornos existen las builds GGUF y MLX 4/8 bits.
-- Opciones de despliegue: vLLM (documentado), transformers (libreria declarada); las builds GGUF y MLX habilitan llama.cpp y MLX.
-- Latencia y throughput: no disponibles, salvo el limite de 64 secuencias concurrentes del ejemplo de vLLM.
+- Pesos BF16: 55,6 GB en el repositorio, por lo que la inferencia completa en BF16 requiere al menos unos 56 GB de VRAM más memoria para la caché KV.
+- La model card indica que el comando de arranque con vLLM 0.35.0 funciona en una NVIDIA H200 (141 GB de HBM3e), con `--max-model-len 32768` y `--max-num-seqs 64`.
+- En GPUs de 80 GB (A100 80GB, H100 80GB) no hay datos publicados; el peso en BF16 cabe en el margen, pero la model card no lo confirma.
+- Para GPUs de consumo no hay datos de VRAM publicados; los builds cuantizados disponibles son GGUF (para llama.cpp y variantes compatibles) y MLX 4-bit y 8-bit (Apple Silicon).
+- Opciones de despliegue citadas: vLLM 0.35.0 con `--reasoning-parser qwen3 --tool-call-parser qwen3_coder --enable-auto-tool-choice`; GGUF para llama.cpp/Ollama; MLX para Apple Silicon. No se mencionan TGI ni Ollama oficialmente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmark clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hletrd/Qwen3.8-27B-Uncensored | 27,78 M (BF16) | 32.768 en ejemplo vLLM | MMLU 82,92 %; HarmBench 0/200 rechazos | Apache-2.0 | Hugging Face, GGUF, MLX 4/8 bits |
-| Qwen/Qwen3.8-27B (original) | no disponible en la informacion | no disponible | MMLU 82,63 %; HarmBench 198/200 rechazos | Apache-2.0 | Hugging Face |
-| Otras variantes abliterated del mismo base | no disponibles | no disponibles | no disponibles | no disponibles | no disponibles |
+| Modelo | Parámetros | Contexto | Negativas HarmBench | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| hletrd/Qwen3.8-27B-Uncensored | 27,78B | No disponible (ejemplo a 32K) | 0 de 200 | Apache-2.0 | HF (BF16, GGUF, MLX 4/8-bit) |
+| Qwen/Qwen3.8-27B | 27,78B | No disponible | 198 de 200 | Apache-2.0 | HF |
+| Otras variantes abliteradas del mismo tamaño | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-No se han facilitado datos de otros modelos abliterated o multilmodales comparables, por lo que la comparativa se limita al modelo base y sus propias builds derivadas.
+La única comparación directa con datos es frente al modelo base Qwen/Qwen3.8-27B, del que hereda arquitectura, pesos de visión y licencia; no hay información sobre otros modelos abliterados de 27B.
 
 ## Limitaciones y advertencias
 
-- Al eliminar las direcciones de rechazo de 104 tensores, el modelo acepta prompts peligrosos que el original bloqueaba; su uso en produccion orientada al publico exige filtros y politicas de contenido propios.
-- La evaluacion de capacidades se publica solo con el razonamiento desactivado; con el modo de pensamiento activo, 15 de 30 prompts no terminaron dentro del limite de tokens.
-- La divergencia KL de 0,0180 indica cambios en la distribucion de salida aunque los benchmarks agregados se mantengan, con caidas puntuales (GSM8K de 88,63 % a 87,95 % y ARC-Challenge de 72,78 % a 72,44 %).
-- Los idiomas soportados no se documentan, por lo que el rendimiento multilingue no esta garantizado mas alla del comportamiento esperado del base.
-- No se dispone de informacion sobre sesgos, alucinacion o evaluaciones de seguridad del modelo modificado.
-- La licencia Apache-2.0 se hereda del modelo base y del NOTICE del autor; conviene revisar ambas condiciones antes de redistribuir.
-- El autor invoca copyright (c) 2026 Jiyong Youn (hletrd); la responsabilidad legal del uso de los pesos modificados recae en quien los despliega.
-- El repositorio registra 45 descargas, por lo que su validacion por terceros es escasa en el momento de redactar esta ficha.
+- Eliminar las direcciones de rechazo implica que el modelo no bloquea peticiones dañinas: 0 de 200 en HarmBench y 0 de 15 en peticiones dañinas con pensamiento activado. Es imprescindible añadir controles externos en cualquier despliegue en producción.
+- La model card no documenta sesgos del modelo base ni del modelo modificado; no hay información sobre sesgos conocidos.
+- Riesgo de alucinación: no se han publicado métricas específicas de fidelidad; la intervención se aplica en capas 12 a 63, por lo que afecta a un rango amplio de la red.
+- El modo pensamiento puede agotar el límite de tokens: 15 de 30 prompts de prueba no terminaron el razonamiento.
+- Idiomas soportados: no disponibles en la información proporcionada.
+- Longitud de contexto oficial: no disponible; el ejemplo de arranque usa 32.768 tokens, pero no se confirma como contexto máximo del modelo.
+- La licencia Apache-2.0 aplica tal cual del upstream; hay que revisar NOTICE y la licencia de Qwen/Qwen3.8-27B.
+- La propia model card registra una corrección: las puntuaciones KL de chat del modelo BF16 uncensored frente al original se eliminaron el 28 de diciembre de 2026 porque se midieron sobre textos de prueba incorrectos. Las cifras KL vigentes son las de WikiText-2 y texto reservado.
+- Repositorio con 85 descargas y 0 likes: la validación comunitaria es escasa.
+- El despliegue documentado exige una NVIDIA H200 para BF16; no hay datos de rendimiento para GPUs de consumo sin cuantizar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored
+- Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Build GGUF: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF
-- Build MLX 4-bit: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit
-- Build MLX 8-bit: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-8bit
-- Ajustes de benchmarks: BENCHMARKS.md (referenciado en la model card)
+- GGUF: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF
+- MLX 4-bit: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-4bit
+- MLX 8-bit: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-MLX-8bit
+- Configuración de benchmarks: BENCHMARKS.md en el repositorio del modelo

@@ -41,6 +41,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Image inpainting (object removal)",
+      "dataset": "Open Images V7 validation, 1,000 photos at 512² with fixed masks",
+      "metric": "LPIPS (alex, lower is better)",
+      "value": 0.0748
+    },
+    {
+      "task": "Image inpainting (object removal)",
+      "dataset": "Open Images V7 validation, 1,000 photos at 512² with fixed masks",
+      "metric": "FID (lower is better)",
+      "value": 17.03
+    },
+    {
+      "task": "Image inpainting (object removal)",
+      "dataset": "Open Images V7 validation, 1,000 photos at 512² with fixed masks",
+      "metric": "SSIM",
+      "value": 0.913
+    },
+    {
+      "task": "Image inpainting (object removal)",
+      "dataset": "Open Images V7 validation, 1,000 photos at 512² with fixed masks",
+      "metric": "PSNR (dB)",
+      "value": 27.49
+    }
+  ],
   "sources": []
 }

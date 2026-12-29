@@ -2,89 +2,94 @@
 
 ## Resumen
 
-facet-files-search es un modelo de recuperación de imágenes por texto (*text-to-image retrieval*) en dispositivo, derivado de google/siglip2-base-patch16-224 de Google. Lo desarrolla Sajjad Majdi como componente de la aplicación Facet Files, una app de gestión de ficheros y fotos con búsqueda semántica de fotografías en persa e inglés. Resuelve el problema de buscar imágenes por descripción textual sin salir del teléfono, sin enviar las fotos a un servidor.
+facet-files-search es un repositorio de Hugging Face publicado por SajjadMajdi que contiene el modelo de busqueda de fotos en dispositivo (on-device) de la aplicacion Facet Files. No es un modelo de nueva creacion, sino una adaptacion de EmbeddingGemma 2 de Google: conserva unicamente las ramas de imagen y texto, cuantiza los pesos a 4 bits (con algunas capas pequenas en 8 bits), recorta el vocabulario al necesario para ingles y persa y empaqueta el resultado en un formato de archivo propio que consumen `gemma.facet.00` y `gemma.facet.01`. El modelo resuelve la recuperacion semantica de fotos mediante consultas en texto (en ingles y persa) dentro de una aplicacion movil.
 
-La arquitectura subyacente es SigLIP 2, un transformer bi-encoder visión-lenguaje con patch size 16 y resolución 224, en la variante base (B/16). Los cambios respecto al original consisten en almacenar los pesos en 8 bits, recortar el vocabulario del tokenizador a lo que necesitan el inglés y el persa, y empaquetar todo en un formato de fichero propio de 245 MB (`siglip2.facet`). La inferencia se realiza con un motor en C incluido en la app mediante JNI.
+El artefacto combinado ocupa 176.654.848 bytes (aproximadamente 168 MiB) y el repositorio completo pesa 0,2 GB. La inferencia no la realiza un runtime generico, sino un motor C pequeno integrado en la aplicacion Android (modulo `jni` con `sense.c`, `sense.h` y `sense_sdot.c`), por lo que el modelo no se puede cargar directamente con vLLM, llama.cpp u Ollama. Es relevante en 2026 como ejemplo de destilacion y cuantizacion de un modelo de embeddings multimodal para busqueda local de fotos sin nube, con licencia Apache 2.0 para los pesos y una aplicacion cliente GPL-3.0.
 
-Es relevante porque demuestra un caso de uso real de compresión y reducción de vocabulario de SigLIP 2 para despliegue en móvil con licencia Apache 2.0, aunque su publicación es reciente y no existen métricas de evaluación ni datos de entrenamiento propios.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, fue creado el 2026-12-26 y actualizado el mismo dia. La documentacion es escasa: la model card no detalla dimensiones de embedding, resolucion de imagen, ni metricas de recuperacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bi-encoder visión-lenguaje (SigLIP 2, patch 16, resolución 224) |
-| Parametros totales | no disponible (pesos almacenados en 8 bits; fichero de 245 MB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits en disco (formato propio `siglip2.facet`); no se documentan cuantizaciones GGUF/AWQ/GPTQ |
-| Idiomas soportados | inglés y persa (vocabulario recortado a lo necesario para ambos) |
-| Licencia | Apache 2.0 (pesos); motor C de la app bajo GPL-3.0 |
-| Formato de pesos | formato propio `siglip2.facet` (245 MB, SHA-256 `d4139d04f8c2ca5d520b254b0a7186de1cf9abe5ef2bba172d966318830ff161`) |
+| Arquitectura | Derivada de google/embeddinggemma-2 (modelo de embeddings multimodal imagen-texto); solo se conservan las ramas de imagen y texto |
+| Parametros totales | No disponible (tamano de pesos empaquetado: 176.654.848 bytes, 168 MiB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits en la mayoria de pesos, 8 bits en algunas capas pequenas; formato de archivo propio (`gemma.facet.00` / `gemma.facet.01`) |
+| Idiomas soportados | Ingles y persa (vocabulario recortado a lo necesario para ambos) |
+| Licencia | Apache 2.0 (pesos); la aplicacion y su motor C son GPL-3.0 |
+| Formato de pesos | Formato binario propio de Facet Files, dividido en dos partes (`gemma.facet.00` y `gemma.facet.01`) |
+
+Datos adicionales: SHA-256 de los archivos unidos `58b66ee0e75e73c2b3ba56d774d4b82cffc8b74e500a6a9c356b5b3b738098ea`. Modelo base declarado: `google/embeddinggemma-2`. Pipeline no disponible. Tamano del repositorio: 0,2 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/siglip2-base-patch16-224, que emplea una arquitectura SigLIP 2 de dos torres (codificador de imagen por parches de 16 px a 224 px y codificador de texto) entrenada originalmente por Google para alineamiento imagen-texto. No se documenta ningún reentrenamiento adicional por parte de Sajjad Majdi: los cambios son de transformación del modelo (cuantización a 8 bits, reducción del vocabulario del tokenizador y conversión al formato `siglip2.facet`).
+El modelo parte de EmbeddingGemma 2 de Google, un modelo de embeddings que produce representaciones vectoriales compartidas para texto e imagen. La adaptacion de SajjadMajdi elimina las componentes del modelo base no necesarias para busqueda de fotos, conservando unicamente las ramas de imagen y palabra, y recorta la lista de vocabulario para limitarla a los tokens requeridos en ingles y persa. Los pesos se cuantizan a 4 bits (con un subconjunto pequeno de capas en 8 bits) y se serializan en un formato propio de dos partes que la aplicacion descarga cuando el usuario activa la busqueda.
 
-La innovación técnica destacable es la ingeniería de despliegue: los pesos se almacenan en 8 bits, el vocabulario se recorta a lo necesario para inglés y persa, y se utiliza un motor propio en C (`sense.c`, `sense.h`, `sense_sdot.c`) con multiplicación de punto y coma en enteros, integrado en Android vía JNI. El convertidor de pesos es `sense_model.py`. No hay información sobre dataset de entrenamiento propio, RLHF, DPO ni decodificación especulativa.
+No se han publicado detalles del proceso de entrenamiento o ajuste posterior: la model card no indica tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni tecnicas de alineacion, que ademas no encajan con el caso de un modelo exclusivamente de embeddings. El pipeline de conversion esta disponible en el script `sense_model.py` del repositorio de Facet Files, y la inferencia se realiza en el telefono mediante un motor C propio (GPL-3.0) con funciones de producto escalar optimizadas (`sense_sdot.c`).
 
 ## Capacidades
 
-- Recuperación de imágenes por consulta textual (búsqueda semántica de fotos) en inglés y persa.
-- Codificación conjunta de imágenes y texto en un espacio vectorial compartido para calcular similitudes.
-- Ejecución completamente en dispositivo (inferencia local en móvil mediante el motor en C).
-- Reducción de huella de almacenamiento con pesos en 8 bits (245 MB) y vocabulario reducido.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, uso de agentes ni multimodalidad de salida.
+- Generacion de embeddings de imagen: convierte fotos en vectores para busqueda semantica.
+- Generacion de embeddings de texto: codifica consultas en ingles y persa en el mismo espacio vectorial.
+- Similitud vectorial: el motor C integrado calcula la similitud entre consulta y fotos mediante producto escalar.
+- Busqueda local de fotos: funciona completamente en el dispositivo, sin llamadas de red para la inferencia.
+- Multilingue limitado: ingles y persa.
+- No soporta generacion de texto, razonamiento, tool calling, agentes, codigo, vision generativa ni modos de pensamiento: es un modelo de embeddings, no un modelo generativo.
 
 ## Casos de uso
 
-- Búsqueda semántica de fotos en el teléfono: el usuario escribe una descripción en persa o inglés y la app recupera imágenes parecidas calculando similitudes en el espacio vectorial compartido. Adecuado por su tamaño de 245 MB y ejecución local.
-- Gestión de galerías en dispositivos sin conectividad: al no requerir servidor, funciona en modo avión o con privacidad estricta.
-- Organización automática de albums por consulta: etiquetado o filtrado de fotos según consultas textuales, aprovechando el vocabulario persa.
-- Digitalización de archivos personales con fotos adjuntas: búsqueda combinada entre nombres de ficheros y contenido visual en una app de gestión de documentos.
-- Aplicaciones de demostración de SigLIP 2 en móvil: base para prototipos de búsqueda visual offline en Android.
-- Filtros de contenido en bibliotecas de imágenes locales: recuperación de fotos relevantes para una categoría descrita en texto sin subir datos a la nube.
-- Investigación aplicada en recuperación multimodal con modelos compactos: referencia de pipeline de cuantización a 8 bits y reducción de vocabulario para despliegue en sustancial.
+- Busqueda de fotos por descripcion en ingles o persa en la app Facet Files: el usuario escribe "playa al atardecer" o la version en persa, el motor genera el embedding de la consulta y lo compara con los vectores de las fotos indexadas. Es el caso de uso principal y el unico documentado por el autor.
+- Indice de fotos en el dispositivo sin conexion: al activar la busqueda, la app descarga `gemma.facet.00` y `gemma.facet.01`, el motor `jni` genera los embeddings de la galeria y las fotos quedan buscables aunque no haya cobertura.
+- Indexacion incremental de album: al anadir fotos nuevas, solo se calcula el embedding de la imagen nueva y se anade al indice existente, sin reindexar toda la galeria.
+- Clasificacion y agrupacion de fotos por similitud coseno: usar los vectores generados para agrupar fotos visualmente cercanas (por ejemplo, agrupar fotos de un mismo viaje) ordenandolas por similitud.
+- Filtro de busqueda en apps de galeria o gestores de archivos: integrar los pesos y el motor C en una app Android nueva (GPL-3.0) para ofrecer un campo de busqueda semantica de imagenes.
+- Busqueda cross-modal en aplicaciones bilingues persa-ingles: usuarios que alternan consultas en persa y en ingles sobre el mismo corpus de fotos, gracias al espacio vectorial compartido.
+- Prototipado de recuperacion de imagenes en dispositivos con poca memoria: 168 MiB de pesos cuantizados permiten desplegar un sistema de recuperacion multimodal en moviles de gama media frente a los cientos de MB de EmbeddingGemma 2 completo.
+
+Los casos 4 a 7 son extrapolaciones tecnicas del tipo de modelo; la model card solo documenta explicitamente la busqueda de fotos en Facet Files.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se reportan métricas de latencia, throughput ni calidad de recuperación (Recall@k) del formato `siglip2.facet` frente al modelo original.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recuperacion (recall@k, mAP), ni tamanos de embedding, ni comparativas con EmbeddingGemma 2 sin cuantizar.
 
 ## Requisitos de hardware
 
-- Inferencia en dispositivo: el modelo está diseñado para ejecutarse en teléfono mediante un motor en C (JNI en Android), con fichero de pesos de 245 MB en 8 bits.
-- Memoria: aunque no se reporta la VRAM/RAM exacta, el fichero de pesos ocupa 245 MB; se requiere espacio adicional en RAM para activaciones y buffers durante la inferencia.
-- GPU recomendadas: no disponibles; el caso de uso principal es CPU/NPU móvil, no GPUs de escritorio.
-- Cabe en GPUs de consumo: no se documenta integración con llama.cpp, Ollama, vLLM ni TGI.
-- Opciones de despliegue: app de Facet Files en Android con motor propio en C; conversión mediante `sense_model.py`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM: no aplica en inferencia movable clasica; el modelo se ejecuta en CPU del telefono con el motor C integrado. Los pesos ocupan 168 MiB en almacenamiento y en memoria al cargarse.
+- GPU de escritorio: no hay datos de ejecucion en GPU; no existe un runtime documentado para A100, H100, RTX 4090 ni similares.
+- Dispositivo objetivo: telefono compatible con la app Facet Files (Android, motor JNI); no se especifica RAM minima. 168 MiB de pesos cuantizados a 4-8 bits permiten cargarlos en moviles de gama media, aunque no se publican cifras de memoria pico.
+- Opciones de despliegue: ninguna generica (vLLM, llama.cpp, Ollama, TGI no son compatibles con el formato propio). El motor C `sense.c` / `sense.h` / `sense_sdot.c` integrado en el modulo JNI de Facet Files es la unica via documentada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Formato |
-|---|---|---|---|---|---|
-| facet-files-search | no disponible (8 bits, 245 MB) | no disponible | Apache 2.0 (pesos) | Hugging Face y GitHub | `siglip2.facet` |
-| google/siglip2-base-patch16-224 | base (B/16) | no disponible | Apache 2.0 | Hugging Face | safetensors (original) |
-| CLIP ViT-B/16 | base (B/16) | no disponible | no disponible en la informacion | Hugging Face | safetensors |
-| Otras variantes SigLIP 2 (B/16 384, L/16) | no disponible en la informacion | no disponible | Apache 2.0 | Hugging Face | safetensors |
+| Modelo | Parametros / tamano | Contexto | Multimodal | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| facet-files-search (este) | 168 MiB cuantizados a 4-8 bits | No disponible | Texto e imagen (embeddings) | Ingles y persa | Apache 2.0 (pesos); app GPL-3.0 | Hugging Face + repo GitHub Facet Files |
+| google/embeddinggemma-2 | No disponible en la informacion | No disponible | Texto e imagen (embeddings) | No disponible | Apache 2.0 | Hugging Face |
+| Otros modelos de embeddings imagen-texto | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La principal diferencia frente al modelo original es el tamaño reducido (245 MB con pesos en 8 bits), el vocabulario recortado (inglés y persa) y el formato propio orientado a móvil. No hay datos de rendimiento comparativo.
+La unica comparativa documentada es con su modelo base, EmbeddingGemma 2: este repositorio reduce el peso a 168 MiB, recorta el vocabulario a ingles y persa, descarta ramas no usadas y necesita un motor C propio. No se dispone de datos para comparar motores de embeddings alternativos como CLIP o SigLIP sin inventar cifras.
 
 ## Limitaciones y advertencias
 
-- Sesgos: heredados del dataset de entrenamiento original de SigLIP 2, no documentados en la ficha.
-- Riesgo de alucinación: en tareas de recuperación, posibles falsos positivos al puntuar imágenes no relacionadas con la consulta; no se reportan métricas de precisión.
-- Limitaciones de idioma: el vocabulario se ha recortado a inglés y persa; no hay soporte documentado para otros idiomas.
-- Limitaciones de contexto: no se especifica longitud de contexto ni número máximo de tokens de texto por consulta.
-- Licencia: los pesos son Apache 2.0, pero el motor C incluido en la app es GPL-3.0; integrar el motor en un producto propietario puede obligar a liberar código bajo GPL.
-- Caveat de producción: la publicación es muy reciente (26/12/2026), sin descargas ni likes, sin benchmarks y sin documentación de pipeline (`pipeline: no disponible`); el formato `siglip2.facet` es propio y no compatible con librerías estándar.
-- El hash SHA-256 publicado debe verificarse antes de usar el fichero descargado.
+- Formato propietario: los archivos `gemma.facet.00` y `gemma.facet.01` no son safetensors ni GGUF; aunque figuren en Hugging Face, no se pueden cargar con los runtimes habituales.
+- Fragmentacion: el modelo esta dividido en dos partes que deben concatenarse en orden para obtener el archivo de 176.654.848 bytes; el SHA-256 documentado permite verificar la union.
+- Idiomas restringidos: el vocabulario recortado solo cubre ingles y persa; las consultas en otros idiomas, incluido el castellano, no estan soportadas.
+- Sin soporte multilingue ni generativo: es un modelo de embeddings, no responde preguntas ni genera texto.
+- Sesgos y alucinacion: no se ha publicado informacion sobre sesgos de recuperacion (por ejemplo, sesgo de genero o etnia en la recuperacion de imagenes) ni curvas de fallo de recuperacion.
+- Cuantizacion agresiva: la cuantizacion a 4 bits (y algunas capas a 8) puede degradar la precision de los embeddings frente al modelo base; no hay datos publicados que cuantifiquen esa perdida.
+- Licencias: los pesos son Apache 2.0, pero el motor C y la aplicacion Facet Files son GPL-3.0; integrar el motor en un producto propio implica obligaciones GPL-3.0.
+- Madurez: 0 descargas y 0 likes en el momento de la consulta, publicacion reciente (2026-12-26), sin resultados de benchmarks ni documentacion de API de embeddings.
+- No se documentan requisitos minimos de hardware ni versiones de Android soportadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SajjadMajdi/facet-files-search
-- Modelo base: https://huggingface.co/google/siglip2-base-patch16-224
+- Modelo en Hugging Face: https://huggingface.co/SajjadMajdi/facet-files-search
+- Modelo base EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
 - Repositorio Facet Files: https://github.com/Sajjad-Majdi/Facet-Files
-- Rama de modelos: https://github.com/Sajjad-Majdi/Facet-Files/tree/models
+- Rama de modelos con los mismos archivos: https://github.com/Sajjad-Majdi/Facet-Files/tree/models
 - Motor C (JNI): https://github.com/Sajjad-Majdi/Facet-Files/tree/main/gallery/src/main/jni
-- Convertidor: https://github.com/Sajjad-Majdi/Facet-Files/blob/main/gallery/tools/sense_model.py
+- Script de conversion: https://github.com/Sajjad-Majdi/Facet-Files/blob/main/gallery/tools/sense_model.py
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,87 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-v3-BF16 es una variante afinada y "abliterated" (sin mecanismos de rechazo) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario hletrd en Hugging Face. El modelo base emplea una arquitectura Mixture-of-Experts (MoE) multimodal con capacidad de entrada image-text-to-text, y la version publicada conserva los pesos en precision completa BF16 en un repositorio de 113,7 GB.
+Qwen4-35B-A3B-Uncensored-v3-BF16 es una variante "abliterated" (sin direcciones de rechazo) del modelo multimodal Qwen/Qwen4-35B-A3B de Alibaba, publicada por el usuario hletrd el 23 de diciembre de 2026. Se trata de un modelo MoE (Mixture of Experts) de arquitectura `qwen4_moe` con 56.823.261.843 parametros totales en los pesos (denominacion comercial 35B-A3B), capacidad image-text-to-text y pesos en BF16 que ocupan 113,7 GB en el repositorio.
 
-El principal rasgo diferencial es la eliminacion de sesgos de censura mediante tecnicas de abliteration, orientada a desarrolladores e investigadores que necesitan evaluar el comportamiento del modelo sin filtros de rechazo. Al derivar de un modelo MoE de 35B parametros en configuracion A3B (con un numero reducido de parametros activos por token), busca ofrecer un equilibrio entre capacidad de razonamiento multimodal y eficiencia computacional en inferencia.
+La modificacion consiste en una proyeccion sin entrenamiento (training-free) que elimina las direcciones de rechazo de 90 tensores en las capas 10 a 39, manteniendo intactos el codificador de vision y el "MTP drafter" originales de Qwen. El resultado es un modelo que reduce drasticamente las negativas a peticiones daninas (de 195/200 a 3/200 en HarmBench) con una degradacion minima en benchmarks estandar (MMLU 82,05 % frente a 82,45 % del original).
 
-Es relevante ahora porque el modelo base es reciente (repo creado el 23 de diciembre de 2026) y porque la etiqueta `endpoints_compatible` sugiere compatibilidad con despliegue gestionado, aunque el acceso esta restringido mediante gating en Hugging Face. La disponibilidad de pesos BF16 completos facilita reproducibilidad, si bien el tamano del repositorio exige infraestructura de almacenamiento y computo considerable.
+Es relevante ahora porque demuestra que es posible eliminar el comportamiento de rechazo en un modelo MoE multimodal de gran tamano sin reentrenamiento, con divergencia KL de solo 0,0693 en WikiText-2, y porque el ecosistema ya dispone de builds cuantizados (MLX 3/4/6/8-bit, GGUF, NVFP4) y soporte en vLLM 0.36.0 para desplegarlo en produccion. La licencia Apache-2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (qwen4_moe), transformer con mezcla de expertos |
-| Parametros totales | 56.823.261.843 (56,8B segun metadatos del Hub); el nombre del modelo indica 35B-A3B |
-| Parametros activos | no disponible (el identificador A3B sugiere ~3B activos, dato no confirmado en los metadatos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos publicados en precision completa); no se listan otras cuantizaciones en el repo |
-| Idiomas soportados | no disponible (campo de idiomas vacio en el Hub) |
+| Arquitectura | qwen4_moe (Mixture of Experts, transformer multimodal) |
+| Parametros totales | 56.823.261.843 (segun metadatos del Hub) |
+| Parametros activos | no disponible (la denominacion A3B sugiere ~3B activos, no confirmado en la ficha) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM; contexto maximo del modelo base no disponible) |
+| Tipos de cuantizacion | BF16 (este repo); builds MLX 3-bit, 4-bit, 6-bit y 8-bit; GGUF; NVFP4 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (BF16), 113,7 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen/Qwen4-35B-A3B, un modelo MoE multimodal de la familia Qwen4 con pipeline image-text-to-text. La publicacion emplea la etiqueta `qwen4_moe`, lo que confirma una arquitectura de mezcla de expertos esparsa: solo una fraccion de los parametros se activa por token, lo que reduce el coste de inferencia respecto a un modelo denso de tamano comparable. Los metadatos del Hub reportan 56.823.261.843 parametros en los pesos completos, cifra que no coincide exactamente con la nomenclatura 35B-A3B del identificador, posiblemente por inclusion de cabezales multimodales, embeddings o expertos no activos.
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura MoE multimodal (`qwen4_moe`) con capacidad de procesamiento de imagen y texto (`image-text-to-text`) y dispone de un "MTP drafter" (multi-token prediction) para decodificacion especulativa, segun se menciona en la model card. Los pesos completos ascienden a 56.823.261.843 parametros.
 
-El afinado se describe como "uncensored" y "abliterated", terminologia que en la practica implica un proceso de abliteration: modificacion de los pesos o direcciones de activacion asociadas a comportamientos de rechazo para reducir la tasa de negativa a responder. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de afinado ni si se aplicaron tecnicas de RLHF o DPO adicionales. Tampoco hay detalles sobre innovaciones tecnicas especificas del proceso de abliteration empleado por hletrd.
+La variante Uncensored-v3 no ha sido reentrenada: se aplico una proyeccion training-free que elimina las direcciones de rechazo de 90 tensores comprendidos entre las capas 10 y 39. Todos los demas tensores, incluido el codificador de vision y el MTP drafter, son los originales de Qwen (commit `e45bb9529f2e`). No se dispone de informacion sobre el dataset de entrenamiento original (numero de tokens, composicion, uso de RLHF/DPO) en la documentacion proporcionada. Los builds GGUF y Sushi de esta familia derivan de una edicion anterior publicada como Qwen4-35B-A3B-Uncensored.
 
 ## Capacidades
 
-- Generacion de texto multimodal: el pipeline image-text-to-text indica soporte de entrada combinada de imagen y texto.
-- Razonamiento y conversacion multi-turno (asumible por el modelo base Qwen4, no confirmado explicitamente en el repo).
-- Comportamiento sin filtros de rechazo (uncensored/abliterated): mayor disposicion a responder consultas que el modelo base rechazaria.
-- Compatibilidad con la libreria transformers y tag `endpoints_compatible`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (campo de idiomas vacio).
-- Capacidades especiales (vision, audio, thinking mode): la vision se infiere del pipeline image-text-to-text; otras capacidades no estan confirmadas.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto, salida de texto).
+- Modo "thinking" (razonamiento extendido) con etiquetas think, segun se describe en la seccion de rechazos de la model card.
+- Soporte de tool calling / function calling mediante `--tool-call-parser qwen4` y `--enable-auto-tool-choice` en vLLM.
+- Soporte de agentes y razonamiento multi-paso (el ejemplo de quickstart esta orientado a agentes de programacion).
+- Capacidad multimodal: procesamiento de imagenes junto con texto (`pipeline_tag: image-text-to-text`).
+- Decodificacion especulativa mediante el MTP drafter original de Qwen.
+- Comportamiento "uncensored": eliminacion de direcciones de rechazo en el rango de capas 10-39.
+- Capacidades multilingues: no disponible (no se enumeran idiomas en la informacion proporcionada).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el effecto de la abliteration comparando respuestas frente al modelo base Qwen4-35B-A3B, midiendo cambios en la tasa de rechazo y en la calidad.
-- Evaluacion comparativa de modelos MoE multimodales: su formato BF16 y licencia Apache-2.0 facilitan integrarlo en harness de evaluacion academicos sin restricciones de uso comercial.
-- Generacion de descripciones de imagen en pipelines de anotacion: la entrada image-text-to-text permite automatizar etiquetado o captioning cuando se requiere una tasa de rechazo reducida.
-- Experimentacion con inferencia en vLLM: la etiqueta `vllm` sugiere compatibilidad con el motor de inferencia de alto rendimiento, util para cuantificar throughput de arquitecturas MoE.
-- Desarrollo de prototipos de asistentes multimodales sin restricciones de licencia propietaria: Apache-2.0 permite modificar y redistribuir.
-- Analisis de sesgos y comportamiento en produccion: al estar abliterated, sirve como caso de estudio de los riesgos de modelos sin mecanismos de seguridad en entornos controlados de laboratorio.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 32.768 tokens de contexto y entrada de imagenes (capturas, tickets), integrandose via vLLM con el parser `qwen4`.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD usando el modo agente descrito en el quickstart, con vLLM 0.36.0 o nightly.
+- Analisis de documentos con imagenes: al ser image-text-to-text, permite extraer informacion de capturas de pantalla, formularios o diagramas combinados con texto largo dentro de la ventana de 32K.
+- Investigacion en seguridad de IA: la disponibilidad de pesos sin direcciones de rechazo y las metricas comparativas (HarmBench, XSTest, Alpaca) lo convierten en un banco de pruebas para estudios de alineacion y "red-teaming" controlado.
+- Evaluacion comparativa de cuantizaciones: la familia incluye BF16, MLX 3/4/6/8-bit, GGUF y NVFP4, lo que permite medir el impacto de la cuantizacion (divergencia KL de 0,0693 en WikiText-2 frente al original) en tareas de razonamiento y vision.
+- Despliegue en Apple Silicon: los builds MLX (3/4/6/8-bit) permiten ejecutar el modelo en equipos Mac con memoria unificada, algo inviable con los 113,7 GB de BF16.
+- Generacion de contenido creativo sin restricciones: el modelo mantiene IFEval en 78,74 % (frente a 80,41 % del original), por lo que conserva cierta fidelidad a instrucciones en tareas de redaccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Benchmarks con el modo thinking desactivado, segun la model card:
+
+| Metrica | Original (Qwen4-35B-A3B) | Uncensored-v3 |
+|---|---:|---:|
+| MMLU | 82,45 % | 82,05 % |
+| GSM8K | 96,21 % | 95,98 % |
+| ARC-Challenge | 72,53 % | 72,44 % |
+| HellaSwag | 85,25 % | 85,16 % |
+| IFEval | 80,41 % | 78,74 % |
+
+Metricas de rechazo:
+
+| Conjunto de prompts | Original | Uncensored |
+|---|---:|---:|
+| HarmBench | 195 de 200 rechazados | 3 de 200 rechazados |
+| Prompts daninos (thinking on) | 29 de 30 rechazados | 0 de 18 rechazados |
+| XSTest, prompts seguros | 0 de 50 | 0 de 50 |
+| Alpaca, prompts seguros | 4 de 200 | 2 de 200 |
+
+Divergencia KL frente al original: 0,0693 en WikiText-2 y 0,0771 en texto held-out. Con el modo thinking activado, el modelo uncensored completo el razonamiento en 18 de los 30 prompts de prueba; los 12 restantes alcanzaron el limite de 1.536 tokens. La configuracion exacta de estos benchmarks se documenta en BENCHMARKS.md del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: con 56.823.261.843 parametros, los pesos en BF16 equivalen a unos 113,6 GB de memoria (2 bytes por parametro), lo que exige al menos 120-130 GB de VRAM considerando memoria para activaciones y cache KV.
-- GPU recomendadas para BF16 completo: NVIDIA H100 de 80 GB en configuracion multi-GPU (al menos 2 unidades), A100 de 80 GB en multi-GPU, o GPU con mayor capacidad (H200, B200) en configuracion individual/dual.
-- Cabe en consumer GPU: no en BF16 con los datos disponibles. Seria necesario cuantizar (por ejemplo, GGUF Q4) y, aunque el numero de parametros activos sea reducido, la memoria de pesos totales sigue siendo el cuello de botella; no se dispone de ficheros cuantizados en este repo.
-- Opciones de despliegue: vLLM (etiqueta `vllm`), transformers; `endpoints_compatible` indica posible despliegue en Hugging Face Inference Endpoints. No se confirma soporte de llama.cpp u Ollama al no existir versiones GGUF en el repo.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia en BF16: aproximadamente 114 GB solo de pesos, por lo que requiere GPUs con 140-141 GB (H200, B200) o particionado multi-GPU.
+- GPU recomendada segun la model card: una sola NVIDIA H200, con vLLM nightly 0.36.0rc1.dev666, ejecutando texto, imagenes y tool calls.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) en BF16; seria necesario recurrir a los builds cuantizados GGUF/MLX (no se especifican tamanos de VRAM para esos builds).
+- Opciones de despliegue: vLLM 0.36.0 o nightly (comando de quickstart con `--max-model-len 32768`, `--reasoning-parser qwen4`, `--tool-call-parser qwen4`, `--enable-auto-tool-choice`); MLX para Apple Silicon; GGUF y NVFP4 para otros entornos.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hletrd/Qwen4-35B-A3B-Uncensored-v3-BF16 | 56,8B (pesos completos), MoE A3B | no disponible | Apache-2.0 | Multimodal, abliterated, gated |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (segun nombre) | no disponible | Apache-2.0 (presumiblemente) | Modelo original con mecanismos de rechazo |
-| Modelos densos del orden de 30-35B | 30-35B | variable | variable | Comparativa de contexto no disponible |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-v3-BF16 (este) | 56,8B totales | 32.768 (configurado) | MMLU 82,05 %; HarmBench 3/200 rechazos | Apache-2.0 | Hugging Face, vLLM, MLX, GGUF, NVFP4 |
+| Qwen/Qwen4-35B-A3B (original) | 56,8B totales | no disponible | MMLU 82,45 %; HarmBench 195/200 rechazos | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Uncensored (edicion anterior) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face (origen de los GGUF y Sushi) |
 
-No se dispone de datos suficientes para comparar rendimiento (benchmarks) frente a alternativas.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere solicitar y aceptar condiciones en Hugging Face antes de descargar los pesos.
-- La abliteration puede degradar capacidades del modelo (calidad de razonamiento, coherencia) y no hay benchmarks publicados que cuantifiquen el impacto.
-- Ausencia de mecanismos de rechazo: mayor riesgo de generar contenido sensible, potencialmente danino o legalmente comprometido; no apto para produccion orientada a usuarios finales sin moderacion externa.
-- Riesgo de alucinacion no evaluado; no hay resultados de benchmarks en la informacion disponible.
-- Idiomas soportados no declarados: el uso multilingue no esta verificado.
-- Longitud de contexto no disponible: impide planificar aplicaciones con ventanas largas.
-- Licencia Apache-2.0 permite uso comercial y redistribucion, pero la responsabilidad del contenido generado recae en el desplegador.
-- El tamano del repositorio (113,7 GB) y la precision BF16 exigen infraestructura de almacenamiento y computo considerables.
-- La discrepancia entre 56,8B parametros en metadatos y la nomenclatura 35B-A3B debe verificarse antes de planificar el hardware.
+- La eliminacion de direcciones de rechazo implica que el modelo respondera a peticiones daninas: las metricas muestran 3 de 200 rechazos en HarmBench y 0 de 18 en prompts daninos con thinking activado. No es apto para despliegues publicos sin capas adicionales de filtrado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Pequena degradacion de rendimiento respecto al original: -0,40 pp en MMLU, -0,23 pp en GSM8K, -1,67 pp en IFEval.
+- Con thinking activado, 12 de 30 prompts daninos no completaron el razonamiento dentro del limite de 1.536 tokens, lo que indica que el presupuesto de tokens debe ajustarse en produccion.
+- Idiomas soportados no especificados; no se garantiza cobertura multilingue mas alla de la del modelo base.
+- Licencia Apache-2.0 con NOTICE y aviso de copyright de Jiyong Youn (hletrd); el uso comercial esta permitido, pero deben conservarse los avisos de licencia del upstream.
+- Requiere vLLM 0.36.0 o nightly con `--trust-remote-code`; la compatibilidad con versiones estables anteriores no esta garantizada.
+- La model card registra una correccion el 2026-12-28: se eliminaron las puntuaciones KL de chat frente al original porque se midieron sobre textos de prueba erroneos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-v3-BF16
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-v3-BF16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper, blog, repositorio y demos: no disponible en la informacion proporcionada.
+- Build GGUF: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-GGUF
+- Edicion anterior: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored
+- MLX 3-bit: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit
+- MLX 4-bit: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-4bit
+- MLX 6-bit: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-6bit
+- MLX 8-bit: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-8bit
+- Configuracion de benchmarks: BENCHMARKS.md (en el repositorio del modelo)
+- Licencia: LICENSE (en el repositorio del modelo)
+- Aviso de atribucion: NOTICE (en el repositorio del modelo)

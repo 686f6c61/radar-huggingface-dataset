@@ -5,7 +5,7 @@
   "author": "Sefaria",
   "url": "https://huggingface.co/Sefaria/BERURIA-NER",
   "created_at": "2026-12-22T17:39:02.000Z",
-  "updated_at": "2026-12-24T11:08:17.000Z",
+  "updated_at": "2026-12-28T12:46:03.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "token-classification",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 79,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 154219785,
   "parameters_human": "154.2M",
@@ -54,12 +54,12 @@
     {
       "title": "Sefaria: a Living Library of Jewish Texts Online",
       "url": "https://www.sefaria.org/",
-      "snippet": "Dear Friend, Sefaria is counting on you to support the Library. Every dollar you contribute — matched 1 to 1 by a generous donor — …Read more"
+      "snippet": "Sefaria is home to 3,000 years of Jewish texts. We are a nonprofit organization offering free access to texts, translations, and …"
     },
     {
-      "title": "Textes juifs en français - Sefaria",
-      "url": "https://www.sefaria.org/translations/fr",
-      "snippet": "La plus grande bibliothèque gratuite de textes juifs disponibles à lire en ligne en hébreu, français et anglais, y compris Torah, …Read more"
+      "title": "Tanakh | The Sefaria Library",
+      "url": "https://www.sefaria.org/texts/Tanakh",
+      "snippet": "Support Sefaria Sefaria is an open source, nonprofit project. Support us by making a tax-deductible donation. Make a Donation"
     },
     {
       "title": "Sefaria",
@@ -67,9 +67,9 @@
       "snippet": "Sefaria ... Sefaria"
     },
     {
-      "title": "Sefaria - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Sefaria",
-      "snippet": "Sefaria is an online open source, [1] free content, digital library of Jewish scriptural, theological, philosophical, legal, mystical, …Read more"
+      "title": "Jewish Texts in English - sefaria.org.il",
+      "url": "https://www.sefaria.org.il/translations/en?set-language-cookie",
+      "snippet": "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, …"
     },
     {
       "title": "Sheets on Sefaria",

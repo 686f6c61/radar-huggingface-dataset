@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Solstice Tifa LoRA es un adaptador LoRA de bajo rango para el modelo de generacion de imagenes Solstice 62M, especializado en generar sprites de pixel art de 32×32 del personaje Tifa Lockhart (Final Fantasy VII). Lo desarrolla ThalisAI (thalismind) y se distribuye bajo licencia Apache 2.0 en formato safetensors. El adaptador fija la identidad del personaje (rostro, pelo oscuro largo, ojos) y delega la ropa, la pose y el encuadre al prompt de texto.
+Solstice Tifa LoRA es un adaptador LoRA de bajo rango (rank 6, 0,9 millones de parametros) para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI. Su funcion es especializar el modelo base en la generacion de sprites pixel art de 32x32 del personaje Tifa Lockhart (Final Fantasy VII), manteniendo el rostro y el pelo oscuro del personaje y tomando la vestimenta, la pose y el angulo del prompt.
 
-Tecnicamente es un LoRA de rango 16 en fp32 (con variante bf16 de la mitad de tamano) entrenado sobre 252 sprites sinteticos de 32×32 RGBA generados con Krea 2 Turbo y los LoRA de pixel art del mismo autor. El adaptador solo es compatible con los pesos d62-1211 del modelo base Solstice 62M, tanto en la variante Regular como en las Turbo (donde el efecto puede ser mas intenso y conviene bajar la fuerza).
+El modelo resuelve un problema muy concreto: los modelos de difusion generalistas rara vez reproducen con fidelidad personajes de videojuegos a resolucion de sprite clasico. Este LoRA, entrenado sobre sprites sinteticos, permite controlar proporciones mediante dos palabras clave (`game proportions` y `film proportions`), asi como vistas frontales, traseras, laterales y retratos de busto.
 
-Su relevancia es acotada pero concreta: demuestra un flujo completo de personalizacion de un modelo de difusion pequeno (62M de parametros) para pixel art de personajes, con control de proporciones mediante palabras clave (`game proportions` / `film proportions`) y soporte en ComfyUI a traves del nodo LoRA de Pixel Art Nodes. El repo pesa 0.0 GB segun Hugging Face y no registra descargas ni likes en el momento de la consulta.
+Es relevante por su eficiencia: el adaptador pesa 0,1 GB en el repositorio y esta disenado para ejecutarse junto a un modelo base de 62 millones de parametros, lo que permite inferencia en GPU de consumo con entre 1,0 y 1,4 GB de VRAM usando el codificador de texto alternativo Solstice Prism 60M. La version actual es d62-1224 (2026-12-27) y la licencia de los pesos es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | No disponible (el modelo base tiene 62M; el LoRA es rango 16) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | fp32 (archivo principal) y bf16 (variante `tifa.bf16.safetensors`) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (pesos); ver seccion de derechos del personaje en la model card |
-| Formato de pesos | safetensors (`tifa.safetensors`, `tifa.bf16.safetensors`) |
-| Modelo base | ThalisAI/solstice-62m-pixel-art (release d62-1211) |
-| Version | d62-1211 (2026-12-14) |
-| Resolucion de salida | 32×32 sprites RGBA |
-| Fuerza recomendada | 1.0 |
+| Arquitectura | LoRA (adaptador de bajo rango, rank 6) sobre modelo base de difusion Solstice 62M |
+| Parametros totales | 0,9 millones (adaptador LoRA) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; pesos en fp32 y bf16 |
+| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
+| Licencia | Apache 2.0 (pesos); ver condiciones del personaje en la model card |
+| Formato de pesos | safetensors (`tifa.safetensors` en fp32, `tifa.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 que se aplica sobre los pesos del modelo base Solstice 62M (release d62-1211). La model card indica que el LoRA "solo encaja con los pesos d62-1211", por lo que no es portable a otras versiones del modelo base. El formato de archivo coincide con el de los LoRA propios del release.
+El adaptador es un LoRA de rank 6 con 0,9 millones de parametros que se aplica sobre el modelo base Solstice 62M (version d62-1224 / 1.0, variante Regular). No se dispone de informacion sobre la arquitectura interna del modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-El entrenamiento se realizo sobre 252 sprites sinteticos de 32×32 RGBA generados localmente con Krea 2 Turbo text-to-image y los LoRA de pixel art del autor (ThalisAI/Krea-2-Pixel-Art-LoRAs), a partir de prompts que nombran al personaje y describen la ropa. Cada outfit se dibujo en ocho direcciones. Los outfits incluidos en el entrenamiento son: camiseta blanca corta con tirantes negros, minifalda, guantes y botas rojas; chaleco negro con cremallera, shorts y media falda; vestido azul-violeta oscuro; sombrero vaquero con chaleco y falda de cuero marron; vestido qipao negro sin mangas; y bikini blanco con pareo azul. La model card indica que el LoRA aprendio el rostro y el pelo del personaje y toma la ropa del prompt, de modo que outfits nuevos tambien funcionan.
-
-No se documentan detalles de hiperparametros, numero de pasos, learning rate ni funcion de perdida en la informacion disponible.
+Segun la model card, el LoRA fue entrenado sobre sprites sinteticos. El adaptador aprende el rostro y el cabello del personaje a partir de las palabras clave `Tifa Lockhart`, mientras que la vestimenta se toma del prompt. El entrenamiento cubre prendas concretas (camiseta blanca con tirantes negros, minifalda, guantes y botas rojas; chaleco negro con pantalon corto; vestido azul violaceo; sombrero vaquero con chaleco de cuero; qipao negro; biquini blanco con pareo azul) y tambien generaliza a prendas nuevas. Existen dos controles de proporciones: `game proportions` (cabeza grande y cuerpo corto) y `film proportions` (figura esbelta de unas siete cabezas). Los retratos de busto se entrenaron sin palabra clave de proporciones.
 
 ## Capacidades
 
-- Generacion de sprites de pixel art de 32×32 de Tifa Lockhart a partir de prompts de texto.
-- Control de proporciones mediante palabras clave: `game proportions` (cabeza grande, cuerpo corto, estilo sprite clasico) y `film proportions` (figura esbelta de unas siete cabezas, rostro de pocos pixeles).
-- Encuadres soportados: cuerpo completo y retratos de cabeza y hombros; vistas frontal, tres cuartos, lateral y trasera.
-- Transferencia de ropa desde el prompt: el LoRA mantiene identidad (rostro y pelo) y aplica el vestuario descrito, incluidos outfits no vistos en entrenamiento.
-- Acciones y poses descritas en texto (por ejemplo, caminar), aunque la direccion y la pose varian segun la semilla.
+- Generacion de sprites pixel art de 32x32 de Tifa Lockhart a partir de prompts de texto.
+- Control de proporciones mediante `game proportions` y `film proportions`.
+- Vistas multiples: frontal, tres cuartos, lateral y trasera.
+- Encuadres de cuerpo completo y retratos de busto (hasta los hombros).
+- Generacion de vestimenta a partir de la descripcion del prompt, incluyendo prendas no vistas en entrenamiento.
+- Compatible con modelos Regular y Turbo de Solstice 62M; en Turbo el efecto puede ser mas intenso y conviene bajar la fuerza del LoRA.
 - Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un adaptador de generacion de imagen.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo text-to-image).
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos 2D: el LoRA produce sprites de 32×32 de un personaje concreto en varias vistas y encuadres, listos para integrarse en hojas de sprites de un juego retro o pixel art.
-- Prototipado rapido de personajes: permite iterar sobre vestuario y pose cambiando solo el prompt, manteniendo la identidad del personaje fijada por el LoRA, lo que acelera la exploracion de disenos.
-- Creacion de assets para mods y fan games: al fijar el rostro y el pelo de Tifa, se pueden generar variantes de ropa (por ejemplo, abrigo verde de invierno y bufanda roja) sin reentrenar.
-- Control de estilo de proporciones: la eleccion entre `game proportions` y `film proportions` permite generar el mismo personaje en estilo sprite clasico o en estilo mas realista, util para comparar estilos en un mismo proyecto.
-- Flujos de trabajo en ComfyUI: el adaptador se carga con el nodo LoRA de Pixel Art Nodes, lo que permite encadenarlo con otros nodos de postproceso o con el modelo base en un pipeline de generacion por lotes.
-- Investigacion sobre personalizacion de modelos pequenos: sirve como caso de estudio de un LoRA de rango 16 entrenado con datos sinteticos sobre un modelo de difusion de 62M, con medicion del drift (3.8% de aumento de loss en 256 sprites ordinarios sin el nombre del personaje).
-- Generacion de retratos de personaje: la model card senala que los retratos de cabeza y hombros son la parte mas solida del adaptador, utiles para avatares o iconos de 32×32.
+- Generacion de assets para videojuegos 2D: produccion de sprites de 32x32 de un personaje concreto en distintas vistas (frontal, trasera, lateral) a partir de prompts, util para prototipado rapido de hojas de sprites.
+- Creacion de retratos para interfaces de dialogo: encuadre de busto con vista tres cuartos, adecuado para avatares de personajes en juegos o demos.
+- Exploracion de vestuario: el LoRA permite describir prendas nuevas y comparar atuendos sobre el mismo personaje manteniendo consistencia facial.
+- Prototipado de conceptos visuales: generar variantes con proporciones de juego clasico (`game proportions`) o proporciones realistas (`film proportions`) para decidir el estilo del proyecto.
+- Flujos de trabajo en ComfyUI: integracion del adaptador en nodos personalizados para pipelines de generacion de pixel art con control de semilla y fuerza del LoRA.
+- Experimentacion en entornos con recursos limitados: al usar el codificador Solstice Prism 60M, la inferencia cabe en 1,0 a 1,4 GB de VRAM, lo que permite probar variaciones en GPU de consumo o portatiles.
+- Generacion de hojas de personaje con semillas fijas: replicar vistas concretas (por ejemplo, semilla 0 para frontal y semilla 1 para trasera y retrato) para mantener consistencia entre frames.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una medida cualitativa de drift: en 256 sprites ordinarios mantenidos fuera del entrenamiento, el LoRA incrementa la loss del modelo base un 3.8% cuando el prompt no incluye el nombre del personaje.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1.0 y 1.4 GB de GPU si se usa el text encoder alternativo `prism-60m` (Solstice Prism 60M), segun la model card.
-- El text encoder por defecto esta restringido (gated) y requiere descarga autenticada; el autor recomienda `--text-encoder prism-60m` para evitar esa descarga y reducir el consumo de memoria.
-- GPU recomendadas: no se especifican modelos concretos. Por el consumo indicado (1.0-1.4 GB), cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores.
-- Opciones de despliegue: script `generate.py` del repositorio del modelo base; integracion en ComfyUI via Pixel Art Nodes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: entre 1,0 y 1,4 GB de GPU si se usa el codificador de texto alternativo Solstice Prism 60M (`--text-encoder prism-60m`). El codificador por defecto esta restringido (gated) y requiere descarga autorizada.
+- GPU recomendadas: no se especifican modelos concretos en la model card; por el consumo de memoria, el modelo cabe en practicamente cualquier GPU de consumo moderna.
+- Cabe en GPU de consumo: si, con el codificador alternativo; el consumo estimado de 1,0 a 1,4 GB es inferior al de la mayoria de GPUs de consumo actuales.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y ComfyUI mediante Pixel Art Nodes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la informacion de la busqueda. Como referencia estructural, el propio autor publica otros LoRA para el mismo modelo base (listados en Hugging Face bajo `base_model:adapter:ThalisAI/solstice-62m-pixel-art`), pero no se incluyen sus especificaciones.
+No se dispone de informacion sobre modelos comparables de la misma categoria (LoRA de pixel art sobre modelos de difusion pequenos) en la informacion proporcionada.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solstice Tifa LoRA | 0,9M (LoRA) | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El LoRA solo es compatible con los pesos d62-1211 del modelo base Solstice 62M; no funciona con otras versiones.
-- En las variantes Turbo del modelo base el efecto del LoRA puede ser mas intenso; la model card recomienda reducir la fuerza si se sobrepasa.
-- Drift medido: en 256 sprites ordinarios fuera del entrenamiento, el LoRA aumenta la loss del modelo base un 3.8% cuando el prompt no incluye el nombre del personaje.
-- En prompts sin `Tifa Lockhart`, el LoRA puede generar figuras genericas proximas al personaje (mujer de pelo oscuro, artista marcial) y aparecen pixeles sueltos junto a algunos objetos (se menciona una manzana).
-- La direccion y la pose varian segun la semilla, incluso con el mismo prompt.
-- En retratos no se debe usar la palabra clave de proporciones: los retratos se entrenaron sin ella.
-- La licencia Apache 2.0 cubre los pesos, pero la model card remite a la seccion "Sources and rights" para los derechos del personaje Tifa Lockhart; conviene revisarla antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB, lo que sugiere una publicacion muy reciente o sin traccion.
-- El text encoder por defecto esta restringido (gated), lo que anade un paso de autenticacion al despliegue.
+- El adaptador esta especializado exclusivamente en el personaje Tifa Lockhart; fuera de ese personaje su utilidad no es previsible.
+- Los prompts se muestran en ingles; no hay informacion sobre soporte de otros idiomas.
+- Existe riesgo de alucinacion visual y de artefactos propios de un modelo base de 62M parametros, especialmente en retratos con caras de pocos pixeles (`film proportions`).
+- En los modelos Turbo el efecto del LoRA puede ser demasiado intenso; la model card recomienda reducir la fuerza del adaptador.
+- Los retratos de busto no deben incluir palabras clave de proporciones, segun la model card.
+- La version actual (d62-1224) solo es compatible con los pesos 1.0 del modelo base; la carpeta `d62-1211/` contiene la version beta para los pesos anteriores.
+- Aunque los pesos tienen licencia Apache 2.0, la model card remite a una seccion de fuentes y derechos relativa al personaje; conviene revisar las restricciones de uso comercial de la propiedad intelectual asociada.
+- El codificador de texto por defecto esta restringido (gated), lo que anade un paso administrativo al despliegue salvo que se use Solstice Prism 60M.
+- No hay informacion sobre sesgos, longitud de contexto ni metricas de calidad objective (FID, CLIP score, etc.).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-tifa-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder alternativo (Solstice Prism 60M): https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=tifa
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor: https://github.com/thalismind
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-tifa-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=tifa
+- Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Repositorio del autor: https://github.com/thalismind
+- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Prompts exactos de la model card: [prompts.txt](https://huggingface.co/ThalisAI/solstice-tifa-lora/blob/main/prompts.txt)

@@ -1,102 +1,100 @@
 # UnimeType/Transliteration-4B
 
 ## Resumen
+UnimeType Transliteration 4B es un modelo de conversión de escritura (transliteración) orientado a mensajes cotidianos con mezcla de idiomas. Lo desarrolla UnimeType, autor de una aplicación de teclado que integra la función "Convert", y está afinado a partir de Qwen/Qwen3.5-4B. Su tarea es convertir texto escrito en caracteres latinos —Pinyin, Romaji, hindi romanizado y Hinglish, y Arabizi— al sistema de escritura destino correspondiente: chino simplificado, japonés, devanagari o árabe, dejando intactos los términos ingleses, nombres de producto, URLs, código, números, puntuación y emoji.
 
-UnimeType Transliteration 4B es un modelo de conversión de escritura (transliteración) desarrollado por UnimeType, un proyecto centrado en la entrada de texto multilingüe en dispositivos. El modelo parte de Qwen3.5-4B y se ha ajustado finamente para una tarea muy concreta: convertir texto romanizado (Pinyin, Romaji, hindi romanizado, Hinglish y Arabizi) a su escritura nativa (chino simplificado, japonés, devanagari y árabe), preservando intactos los términos en inglés, nombres de producto, URLs, código, números, puntuación y emoji que aparezcan mezclados en la frase.
-
-La relevancia del modelo está en su enfoque: no es un traductor ni un asistente general, sino un motor de conversión de script pensado para teclados móviles y de escritorio. Con 4.205.751.296 parámetros y una ventana de contexto validada de 2.048 tokens, está diseñado para frases cortas de chat y mensajes mixtos, no para documentos largos. Se distribuye en formato MLX de 6 bits (tamaño de archivo 3,42 GB) para Apple Silicon, con exportaciones adicionales en safetensors estándar y GGUF Q8_0.
-
-El repositorio corresponde a la versión 1.0 del modelo; el propio autor lo conserva por reproducibilidad y remite a la generación 3.0 como la recomendada actualmente. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales más allá de las obligaciones de atribución de la propia licencia.
+El modelo se distribuye en formato MLX de 6 bits para Apple silicon, con exportaciones adicionales en safetensors y GGUF Q8_0, y está publicado bajo licencia Apache 2.0. Es relevante ahora porque cubre un caso de uso estrecho pero muy extendido en dispositivos: escribir con caracteres latinos familiarizados y obtener el sistema de escritura correcto en una sola pasada, sin depender de servicios en la nube. La model card indica que esta versión está marcada como reemplazada por lanzamientos posteriores (Transliteration 3.0, 3.4 y 3.5), que se conserva por compatibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B, familia qwen3_5) |
-| Parametros totales | 4.205.751.296 (4B class) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 2.048 tokens usados en validación; longitud máxima nativa no disponible |
-| Tipos de cuantizacion | MLX 6-bit affine, group size 64; exportación GGUF Q8_0; safetensors en coma flotante estándar |
-| Idiomas soportados | en, zh, ja, hi, ar (entrada romanizada en latín, salida en escritura nativa) |
+| Arquitectura | No disponible (modelo afinado sobre Qwen/Qwen3.5-4B; la model card no describe la arquitectura interna) |
+| Parametros totales | No disponible de forma verificada; el identificador comercial indica 4B y el recuento de parámetros de Hugging Face figura sin verificar |
+| Parametros activos | No disponible |
+| Longitud de contexto | 2048 tokens (contexto usado para validación según la model card) |
+| Tipos de cuantizacion | 6 bits (MLX); GGUF Q8_0 en repositorio separado; safetensors en punto flotante estándar |
+| Idiomas soportados | en, zh, ja, hi, ar (según metadatos de Hugging Face) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (repo principal), safetensors, GGUF |
+| Formato de pesos | MLX safetensors (6-bit), safetensors estándar, GGUF Q8_0 |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino (fine-tuning) de Qwen/Qwen3.5-4B, cuantizado a 6 bits para ejecución con MLX en Macs con Apple silicon. La model card no detalla la arquitectura interna del modelo base —transformer denso o híbrido—, ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del ajuste.
 
-El modelo es un ajuste fino del transformer decoder-only Qwen3.5-4B. No se documenta en la información disponible la composición exacta del dataset de ajuste, el número de tokens de entrenamiento, ni si se emplearon técnicas de RLHF o DPO. La model card describe el objetivo de entrenamiento de forma funcional: conversión contextual de script con preservación de elementos que no deben transformarse (inglés, código, URLs, Markdown, números y emoji).
-
-La innovación principal no es arquitectónica sino de producto: el modelo opera en modo de conversión directa, sin modo de razonamiento (thinking desactivado), con temperatura 0 y un máximo de 128 tokens de salida para mensajes cortos. Está empaquetado en MLX para ejecución local en Apple Silicon, lo que lo orienta a inferencia en dispositivo (teclado móvil y de escritorio) más que a servidores. Las exportaciones a safetensors y GGUF amplían la compatibilidad con otros runtimes, aunque la model card advierte que dichas exportaciones documentan un error conocido de salto de línea final en árabe y validaciones específicas por runtime.
+La información disponible se limita a la funcionalidad objetivo: conversión de texto romanizado a cuatro sistemas de escritura (chino simplificado, japonés, hindi en devanagari y árabe), con preservación de elementos que deben permanecer sin cambios (inglés, nombres de producto, URLs, código, números, puntuación, saltos de línea, Markdown y emoji). La model card advierte explícitamente de un error conocido en árabe relacionado con una nueva línea final, y recomienda desactivar el modo de razonamiento (etiquetas think) y usar temperatura 0 con un máximo de 128 tokens para mensajes cortos.
 
 ## Capacidades
-
-- Conversión de Pinyin (con y sin tonos) a caracteres chinos simplificados.
-- Conversión de Romaji a japonés con mezcla de kanji, hiragana y katakana.
+- Conversión de Pinyin y Pinyin sin marcas tonales a caracteres chinos simplificados.
+- Conversión de Romaji a kanji, hiragana y katakana.
 - Conversión de hindi romanizado y Hinglish a devanagari, preservando términos en inglés.
 - Conversión de Arabizi y árabe romanizado conversacional a escritura árabe, preservando inglés.
-- Preservación de términos en inglés, nombres de producto, vocabulario técnico, URLs, correos electrónicos y fragmentos de código.
-- Preservación de puntuación, saltos de línea, Markdown, números y emoji.
-- Detección implícita de texto que ya está en la escritura destino, que debe devolverse sin cambios.
-- Manejo de frases mixtas y mensajes conversacionales cortos.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de tarea única.
-- No realiza traducción, reescritura, pulido ni explicación; solo conversión de script.
+- Preservación de inglés, nombres de producto, vocabulario técnico, URLs, direcciones de correo y fragmentos de código dentro del texto convertido.
+- Mantenimiento de puntuación, saltos de línea, Markdown, números y emoji.
+- Detección implícita de texto que ya está en el sistema de escritura destino, que no debe modificarse.
+- Salida directa del texto convertido, sin explicaciones ni formato adicional.
+- Modo conversacional y generación de texto (pipeline `text-generation`).
+- No dispone de soporte documentado de tool calling, function calling ni razonamiento multi-paso; el modo de razonamiento se recomienda desactivado para esta tarea.
 
 ## Casos de uso
-
-- Teclados móviles y de escritorio: integración en la app UnimeType (iOS, iPadOS, Android, macOS y Windows en beta) para que el usuario escriba en latín y convierta a la escritura deseada con una pulsación. El tamaño de 3,42 GB en 6 bits y el contexto de 2.048 tokens encajan con mensajes de chat típicos.
-- Mensajería mixta en entornos laborales: frases como `aaj meeting hai` o `ashita Tokyo de meeting ga arimasu` se convierten preservando los términos en inglés, algo habitual en equipos internacionales que mezclan inglés con la lengua local.
-- Soporte al cliente en mercados asiáticos y de Oriente Medio: agentes que escriben en romanización rápida pueden generar respuestas en la escritura nativa sin cambiar de teclado, manteniendo nombres de producto y enlaces intactos.
-- Localización de contenido generado por usuarios: normalización de comentarios, reseñas y chats escritos en Pinyin, Romaji o Arabizi antes de almacenarlos o mostrarlos en la interfaz en su script nativo.
-- Procesamiento de entradas en buscadores y formularios: conversión previa de consultas romanizadas a la escritura nativa para mejorar la coincidencia con índices en chino, japonés, hindi o árabe.
-- Herramientas de accesibilidad y aprendizaje de idiomas: utilidades que muestran al estudiante cómo se escribe en script nativo lo que acaba de teclear en romanización, con preservación de números y puntuación para no alterar el texto original.
-- Preprocesado en pipelines de NLP: paso previo de normalización de script antes de tareas posteriores (clasificación, moderación, extracción de entidades) en corpus multilingües con mezcla de latín y escrituras nativas.
+- Mensajería en dispositivos móviles: el usuario escribe con caracteres latinos y el modelo devuelve el mensaje en el sistema de escritura correcto. Su contexto de 2048 tokens y su diseño para frases cortas lo hacen adecuado para chat de baja latencia en local.
+- Teclado y aplicación de escritura: integración directa en la función "Convert" de la app UnimeType, donde el modelo convierte la entrada del usuario sin salir del dispositivo y sin dependencias de red.
+- Soporte a usuarios multilingües en atención al cliente: conversión de mensajes en Hinglish o Arabizi a hindi o árabe estándar para su procesamiento posterior, preservando nombres de producto y URLs que aparecen en la conversación.
+- Documentación técnica con términos mezclados: conversión de notas o instrucciones escritas en Pinyin o Romaji que contienen términos en inglés, comandos y fragmentos de código, que deben quedar intactos al pasar al sistema de escritura local.
+- Publicación de contenido en soportes mixtos: adaptación de titulares o mensajes cortos escritos en caracteres latinos a la escritura local para redes sociales o boletines en chino, japonés, hindi o árabe.
+- Procesamiento de entrada de voz o dictado: transcripción romanizada de audio convertida a la escritura nativa como paso previo a la revisión humana.
+- Prototipado en Mac con Apple silicon: ejecución local mediante MLX-LM o LM Studio para pruebas de conversión sin GPU dedicada y con modelo de 6 bits en memoria unificada.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación histórica con coincidencia exacta del texto final, pero el contenido proporcionado se interrumpe antes de detallar las cifras. Tampoco se ofrecen datos de latencia ni throughput.
+La model card cita cifras de lanzamientos posteriores (por ejemplo, 74,0 % para Transliteration-3.4-4B y 88,4 % de precisión estricta en cuatro idiomas para Transliteration-2.0-4B v2.1), pero no atribuye ninguna métrica a este modelo en concreto.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repo MLX de 6 bits ocupa 3,42 GB en disco; en memoria unificada de Apple Silicon se requiere un espacio comparable más el overhead del runtime. La exportación GGUF Q8_0 y la de safetensors en coma flotante requieren más memoria (del orden de 8-9 GB para fp16, estimación no confirmada en la información disponible).
-- GPU recomendadas: el formato principal es MLX, orientado a Apple Silicon (series M1, M2, M3, M4). Para GGUF y safetensors, cabe en GPUs de consumo con 8-12 GB de VRAM, como RTX 3060, RTX 4060 Ti o RTX 4070; en A100 y H100 se ejecutaría sobradamente, aunque el modelo está pensado para dispositivo.
-- Cabe en GPU de consumo: sí, en el rango de 8-12 GB de VRAM para cuantizaciones de 6-8 bits.
-- Opciones de despliegue: MLX-LM y LM Studio (Apple Silicon); llama.cpp u Ollama para la exportación GGUF; vLLM o TGI para la exportación safetensors si se necesita servir en GPU.
-- Latencia y throughput: no disponibles en la información proporcionada. El diseño con temperatura 0 y salida máxima de 128 tokens sugiere una latencia baja para mensajes cortos, pero no hay cifras publicadas.
+- Inferencia en MLX sobre Apple silicon con pesos de 6 bits; el tamaño del repositorio es de 6,9 GB, aunque la model card no indica la VRAM ni la memoria unificada necesaria.
+- La cuantización de 6 bits reduce el consumo frente a pesos en punto flotante, pero no se documenta la huella exacta.
+- No hay datos publicados de GPU compatibles ni de si cabe en GPU de consumo (RTX 4090, etc.): los pesos principales están en formato MLX, pensado para Mac, y existe un repositorio GGUF Q8_0 para ejecución con llama.cpp.
+- Opciones de despliegue: MLX-LM, LM Studio (runtime compatible con MLX) y llama.cpp mediante la exportación GGUF Q8_0. No se documenta soporte de vLLM ni TGI.
+- Latencia y throughput estimados: no disponible. La model card solo indica un máximo recomendado de 128 tokens para mensajes cortos y una temperatura de 0.
+- Configuración recomendada: razonamiento desactivado (etiquetas think), temperatura 0, máximo 128 tokens en mensajes cortos, contexto de validación de 2048 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| UnimeType Transliteration 4B | 4,2B | 2.048 tokens validados | Transliteración de 4 scripts | Apache 2.0 | MLX, safetensors, GGUF |
-| Qwen3.5-4B (modelo base) | 4B class | no disponible | Generación de texto general | no disponible en la información | Hugging Face |
-| UnimeType Transliteration 2.0-4B | 4B class | no disponible | Transliteración (4 idiomas) | no disponible en la información | Hugging Face |
-| UnimeType Transliteration 3.0-4B | 4B class | no disponible | Transliteración (12 idiomas) | no disponible en la información | Hugging Face |
+| UnimeType Transliteration-4B (este) | ~4B (no verificado) | 2048 tokens validados | Apache 2.0 | MLX 6-bit, safetensors, GGUF Q8_0 | Versión marcada como reemplazada |
+| UnimeType Transliteration-3.4-4B | 4B (según nombre) | No disponible | Apache 2.0 (no confirmado) | No disponible | Recomendado para 12 idiomas; la model card cita 74,0 % |
+| UnimeType Transliteration-3.0-4B | 4B (según nombre) | No disponible | No disponible | No disponible | Familia 3.0 (0.8B/2B/4B/9B), hasta +16 pp de precisión ciega |
+| UnimeType Transliteration-3.5-zh-4B / 9B | 4B y 9B | No disponible | No disponible | No disponible | Orientados a chino + inglés; el 9B se presenta como modelo insignia |
+| Qwen/Qwen3.5-4B (base) | 4B (según nombre) | No disponible | No disponible | No disponible | Modelo base antes del ajuste fino |
 
-La comparación con modelos de propósito general no es directa: este modelo sacrifica el razonamiento y la generación abierta por una tarea de conversión de script muy acotada. Frente a sus propias versiones posteriores, la 3.0 amplía a 12 idiomas y reporta hasta +16 puntos porcentuales de precisión ciega, según la model card.
+La comparación con alternativas externas de la misma categoría (transliteración romanizada a escritura nativa) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Es un modelo de tarea única: no traduce, no reescribe, no explica y no mantiene conversaciones. Usarlo fuera de la conversión de script produce resultados no fiables.
-- El autor advierte explícitamente de que la preservación de términos en inglés, URLs, código y emoji no está garantizada; recomienda revisar las salidas antes de usarlas.
-- Error conocido de salto de línea final en árabe en las exportaciones safetensors y GGUF.
-- Ventana de contexto validada de solo 2.048 tokens: no apto para documentos largos ni para conversaciones multi-turno extensas.
-- Riesgo de alucinación y de conversiones incorrectas en palabras ambiguas, especialmente en Pinyin sin tonos y en Arabizi, donde una misma secuencia latina puede corresponder a varias lecturas.
-- Sesgos lingüísticos y de dominio no documentados; el modelo se entrenó para mensajes cotidianos y vocabulario técnico en inglés, por lo que puede fallar en jerga regional o dialectos no representados.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo se distribuye como versión 1.0 preservada por reproducibilidad; el autor recomienda migrar a la generación 3.0.
-- El formato principal MLX limita el despliegue directo a Apple Silicon; para otras plataformas hay que recurrir a las exportaciones GGUF o safetensors, con validación propia.
+- La model card indica revisar las salidas antes de usarlas: la preservación de inglés, URLs, código y puntuación no está garantizada.
+- Error conocido en árabe relacionado con una nueva línea final, documentado en las exportaciones de safetensors y GGUF.
+- Esta versión está marcada como reemplazada (superseded) y se mantiene pública solo por compatibilidad; se recomienda migrar a Transliteration-3.4-4B o a los modelos 3.5 para chino e inglés.
+- El alcance idiomático se limita a chino, japonés, hindi y árabe como destinos, con inglés como idioma preservado; no se documenta soporte para otros sistemas de escritura.
+- La arquitectura, los datos de entrenamiento y el origen del ajuste fino no están documentados; no se puede evaluar el sesgo por composición del dataset.
+- Riesgo de alucinación en la conversión de términos ambiguos o nombres propios: la model card no ofrece métricas de precisión para esta versión.
+- El modelo usa etiquetas think en el pipeline de generación; para esta tarea la model card recomienda desactivarlas, por lo que conviene verificar la configuración del runtime.
+- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y verificar las condiciones del modelo base Qwen/Qwen3.5-4B.
+- Los pesos principales están en formato MLX, orientado a Apple silicon; en otros entornos hay que recurrir a las exportaciones safetensors o GGUF, que la model card asocia a validaciones específicas por runtime.
+- El modelo está diseñado para mensajes cortos (máximo recomendado de 128 tokens); textos largos pueden degradar la preservación de elementos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/UnimeType/Transliteration-4B
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Exportación safetensors: https://huggingface.co/UnimeType/Transliteration-4B-Safetensors/tree/main
-- Exportación GGUF: https://huggingface.co/UnimeType/Transliteration-4B-GGUF/tree/main
-- Versión 2.0-4B: https://huggingface.co/UnimeType/Transliteration-2.0-4B
-- Versión 2.0-0.8B: https://huggingface.co/UnimeType/Transliteration-2.0-0.8B
-- Versión 3.0-4B: https://huggingface.co/UnimeType/Transliteration-3.0-4B
-- Colección de la versión 3.0: https://huggingface.co/collections/UnimeType/unimetype-transliteration-30-6b195ff092b85e9a6d3a7a80
-- Playground interactivo: https://huggingface.co/spaces/UnimeType/Transliteration-Playground
-- Descarga de la app UnimeType: https://unimetype.com/download
-- Convertidor Pinyin a chino: https://unimetype.com/tools/pinyin-to-chinese
-- Convertidor Romaji a hiragana: https://unimetype.com/tools/romaji-to-hiragana
-- Convertidor inglés a hindi: https://unimetype.com/tools/english-to-hindi
-- Convertidor translit a cirílico: https://unimetype.com/tools/translit-to-cyrillic
+- Repositorio Hugging Face: https://huggingface.co/UnimeType/Transliteration-4B
+- Pesos en safetensors: https://huggingface.co/UnimeType/Transliteration-4B-Safetensors/tree/main
+- Pesos GGUF Q8_0: https://huggingface.co/UnimeType/Transliteration-4B-GGUF/tree/main
+- Lanzamiento recomendado (12 idiomas): https://huggingface.co/UnimeType/Transliteration-3.4-4B
+- Versión para chino e inglés (4B): https://huggingface.co/UnimeType/Transliteration-3.5-zh-4B
+- Versión para chino e inglés (9B): https://huggingface.co/UnimeType/Transliteration-3.5-zh-9B
+- Colección Transliteration 3.0: https://huggingface.co/collections/UnimeType/unimetype-transliteration-30-6b195ff092b85e9a6d3a7a80
+- Transliteration-3.0-4B: https://huggingface.co/UnimeType/Transliteration-3.0-4B
+- Transliteration-2.0-4B: https://huggingface.co/UnimeType/Transliteration-2.0-4B
+- Transliteration-2.0-0.8B: https://huggingface.co/UnimeType/Transliteration-2.0-0.8B
+- Espacio de demostración: https://huggingface.co/spaces/UnimeType/Transliteration-Playground
+- Descarga de la aplicación: https://unimetype.com/download
+- Conversor Pinyin a chino: https://unimetype.com/tools/pinyin-to-chinese
+- Conversor Romaji a japonés: https://unimetype.com/tools/romaji-to-hiragana
+- Conversor Hinglish a hindi: https://unimetype.com/tools/english-to-hindi
+- Conversor translit a cirílico: https://unimetype.com/tools/translit-to-cyrillic

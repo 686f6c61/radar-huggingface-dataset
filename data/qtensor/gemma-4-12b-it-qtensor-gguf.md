@@ -1,103 +1,101 @@
 # Qtensor/gemma-4-12b-it-qtensor-GGUF
 
 ## Resumen
+QTensor/gemma-4-12b-it-qtensor-GGUF es un conjunto de cuantizaciones GGUF de tipo post-training quantization (PTQ) generadas por el autor Qtensor a partir del modelo base google/gemma-4-12B-it, orientadas a ejecucion local en portatiles con 6 GB de VRAM y GPU de escritorio con 8 GB. La propuesta tecnica es una asignacion mixta de precision por capas mediante un problema de mochila 0-1 ponderado por la informacion de Fisher (Fisher-weighted 0-1 Knapsack PTQ), junto con un proyector de vision empaquetado en `mmproj-Q8_0.gguf` que conserva `v.patch_embd.weight` en F32 para evitar la saturacion del canal de imagen.
 
-QTensor Gemma 4 12B Edge GGUFs es un conjunto de cuantizaciones GGUF de `google/gemma-4-12B-it` publicadas por el usuario Qtensor, orientadas a ejecución local en hardware de gama baja (portátiles con 6 GB de VRAM y GPUs Windows de 8 GB). El modelo es multimodal image-text-to-text, con un proyector de visión separado (`mmproj-Q8_0.gguf`) que preserva el peso `v.patch_embd.weight` en F32 para evitar artefactos de saturación en visión.
+El modelo resultante es multimodal (pipeline image-text-to-text) y se distribuye en dos variantes principales: `QTensor-6G-IQ3_XXS`, de 4,2997 GiB en disco, pensada como opcion por defecto para GPU de 6 GB, y `QTensor-8G-IQ3_S`, de 4,5997 GiB, con menor distorsion de la distribucion de tokens (KLD 1,0392 frente a 1,2570) para GPU de 8 GB. Ambas caben en el rango de 5,0 a 5,9 GiB de VRAM pico con contexto de 8K y permiten descargar las 49 capas en GPU sin desbordamiento a CPU.
 
-La propuesta técnica es una cuantización post-entrenamiento (PTQ) sin reentrenamiento basada en Fisher-weighted 0-1 Knapsack, con asignación mixta de precisión por capas (sin FFNs en 2 bits, claves globales en Q6_K/Q8_0 y embeddings atados en Q3_K). Se ofrecen dos niveles: `QTensor-6G-IQ3_XXS` (4,2997 GiB) para 6 GB y `QTensor-8G-IQ3_S` (4,5997 GiB) para 8 GB. El modelo base tiene 11.907.350.576 parámetros de pesos completos.
-
-Su relevancia actual radica en que permite descargar completamente en GPU las 49/49 capas en tarjetas de 6-8 GB con contexto de 8K, manteniendo métricas de razonamiento matemático y código (MATH-500, HumanEval) superiores a la cuantización `UD-IQ3_XXS` de Unsloth según los datos del autor.
+La relevancia actual reside en que el artefacto ofrece alternativas cuantizadas de 4,3 a 4,6 GiB para un modelo de 11,9 mil millones de parametros, con trazas de evaluacion verificadas publicadas en un dataset companion, y evita el uso de capas FFN en 2 bits, un compromiso habitual en cuantizaciones IQ3 agresivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con proyector de visión separado; arquitectura interna del base no detallada en la información disponible |
-| Parametros totales | 11.907.350.576 (pesos completos, metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (configuración de referencia en los ejemplos de ejecución) |
-| Tipos de cuantizacion | GGUF: IQ3_XXS (tier 6G), IQ3_S (tier 8G), asignación mixta por capas con Q6_K/Q8_0 en claves globales y Q3_K en embeddings atados; proyector de visión en Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (imagen-texto) del modelo base google/gemma-4-12B-it; detalles de capas y atencion no disponibles en la informacion proporcionada |
+| Parametros totales | 11.907.350.576 (11,9 mil millones) segun metadatos del Hub |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens en las configuraciones de referencia publicadas; longitud maxima nativa no disponible |
+| Tipos de cuantizacion | IQ3_XXS y IQ3_S con asignacion mixta de precision por capas (Q6_K/Q8_0 en claves globales, Q3_K en embeddings atados), sin FFN en 2 bits; proyector de vision `mmproj-Q8_0.gguf` |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (librería llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), mas `mmproj-Q8_0.gguf` para vision |
 
 ## Arquitectura y entrenamiento
+El conjunto se compone de cuantizaciones PTQ sin entrenamiento adicional (*training-free*) del modelo google/gemma-4-12B-it, ejecutadas con llama.cpp y orientadas a inferencia en el borde. La asignacion de precision se resuelve como un problema de mochila 0-1 con pesos derivados de la informacion de Fisher, de modo que las capas mas sensibles conservan precision (Q6_K/Q8_0 en claves globales, Q3_K en los embeddings atados) mientras que el resto se comprime a IQ3. La model card destaca que ninguna capa FFN se degrada a 2 bits.
 
-El repositorio no entrena un modelo nuevo: cuantiza `google/gemma-4-12B-it` mediante una técnica de PTQ denominada Fisher-weighted 0-1 Knapsack. El procedimiento asigna precisiones mixtas por capa resolviendo un problema de mochila 0-1 ponderado por la información de Fisher, con la restricción explícita de no usar FFNs en 2 bits y de mantener claves globales en Q6_K/Q8_0 y embeddings atados en Q3_K. El resultado se empaqueta en GGUF con sufijos de tier (`-IQ3_XXS`, `-IQ3_S`) para autodetección en Hugging Face, Ollama y llama.cpp.
-
-El componente de visión se distribuye aparte como `mmproj-Q8_0.gguf` (0,1481 GiB). Según el autor, los proyectores `F16` upstream cuantizan `v.patch_embd.weight` a F16, lo que provoca saturación y overflow en visión (salidas tipo "white" o `<unused32>`); este proyector conserva ese peso en F32 exacto con 0 NaN en pruebas con imágenes azules, rojas y multicolor. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO.
+El componente multimodal se separa en un proyector GGUF independiente de 0,1481 GiB (`mmproj-Q8_0.gguf`) que mantiene `v.patch_embd.weight` en F32 exacto, con cero valores NaN en pruebas de vision con azul, rojo y multicombinacion de colores. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni la presencia de RLHF o DPO, ya que estos datos corresponden al modelo base y no se aportan en la informacion disponible. La modalidad de audio nativa de Gemma 4 (`gemma4ua`) se describe como experimental en llama.cpp y no forma parte del alcance de esta publicacion, que cubre texto y vision.
 
 ## Capacidades
-
-- Generación de texto conversacional (pipeline `conversational`, `endpoints_compatible`).
-- Razonamiento matemático: MATH-500 con 67% en modo estricto y 70-71% con verificación SymPy según el tier.
-- Generación de código: HumanEval con 96,0% (48/50) en el tier 6G y 94,0% (47/50) en el tier 8G.
-- Razonamiento de cadena larga: prueba de cierre de CoT a 4K con 3/5 en 6G y 2/5 en 8G (4/5 con salida limpia en ambos).
-- Capacidad multimodal image-text-to-text mediante el proyector `mmproj-Q8_0.gguf`.
-- Soporte de plantilla Jinja (`--jinja`) para chat y tool calling según el ecosistema llama.cpp.
-- Ejecución con offload completo en GPU (49/49 capas) en tarjetas de 6-8 GB.
-- Modo de cuantización de KV cache configurable (`q8_0` o `f16`).
+- Generacion de texto conversacional y razonamiento con cadena de pensamiento (etiquetas think en modelo instruct), con cierres correctos de 4K CoT medidos en 3/5 casos (variante 6G) y 2/5 (variante 8G).
+- Comprension imagen-texto mediante el proyector `mmproj-Q8_0.gguf`, con inferencia de vision sobre GPU o CPU.
+- Rendimiento de codigo medido con HumanEval: 96,0% (48/50) en la variante 6G y 94,0% (47/50) en la 8G.
+- Aritmetica y matematicas de nivel intermedio: 67% estricto y 70% con evaluacion SymPy en MATH-500 para la 6G; 67% estricto y 71% SymPy para la 8G.
+- Compatibilidad con `llama-server`, LM Studio y Ollama, incluyendo plantilla Jinja (`--jinja`) para prompt conversacional y tool calling heredado del modelo base.
+- Ejecucion con descarga completa en GPU de 49/49 capas y KV cache cuantizado en Q8_0 o F16.
+- Multilingue: no especificado en la informacion proporcionada; los idiomas del modelo base no se enumeran.
 
 ## Casos de uso
-
-- Asistente de código en portátil de 6 GB: con `QTensor-6G-IQ3_XXS` y KV cache en `q8_0` se mantienen 49/49 capas en GPU con 5,34 GiB de pico a 8K de contexto, lo que permite autocompletado y generación de funciones HumanEval-grade (96% en la evaluación del autor) sin depender de la nube.
-- Análisis de documentos e imágenes en equipo de oficina: el pipeline image-text-to-text con `mmproj-Q8_0.gguf` permite extraer texto, describir capturas o responder preguntas sobre diagramas desde LM Studio u Ollama en una GPU de 8 GB.
-- Razonamiento matemático asistido: MATH-500 con 70-71% en modo SymPy lo hace adecuado para tutores de matemáticas de nivel secundaria y primeros cursos universitarios, con verificación simbólica posterior.
-- Automatización de atención al cliente multi-turno: la ventana de 8K tokens y el formato conversacional permiten mantener historiales largos de conversación en local, sin coste por token y con la licencia Apache-2.0.
-- Prototipado de agentes con tool calling: la compatibilidad con `--jinja` y `endpoints_compatible` permite integrar el modelo en flujos de agentes que invocan funciones locales (ficheros, shell, APIs) en entornos con GPU modesta.
-- Evaluación y benchmarking reproducible en CI: el autor publica 2.945 filas de trazas crudas en `Qtensor/gemma-4-edge-benchmarks`, lo que permite reproducir comparativas entre cuantizaciones con paridad 1:1 de tokenización.
-- Despliegue edge en Windows con GPU de 8 GB: el tier `IQ3_S` con KV `f16` y visión en GPU alcanza 5,89 GiB de pico a 8K y 109,3 tok/s, suficiente para aplicaciones de escritorio con requisitos de privacidad.
+- Asistente conversacional en portatil de 6 GB: con `-c 8192`, KV en Q8_0 y `--no-mmproj-offload`, el pico de VRAM baja a 5,0312 GiB, lo que permite mantener conversaciones multi-turno sin swap ni desbordamiento a CPU.
+- Generacion de codigo asistida en local: el 96,0% en HumanEval (48/50) de la variante IQ3_XXS respalda autocompletado, explicacion de funciones y generacion de pruebas unitarias integradas en editores, usando el servidor compatible con la API de llama.cpp.
+- Analisis de capturas y diagramas en equipos sin GPU dedicada de gama alta: `mmproj-Q8_0.gguf` permite procesar imagenes en CPU (`--no-mmproj-offload`) manteniendo vision exacta en F32 y un pico de 5,03 a 5,33 GiB.
+- Despliegue en escritorio Windows con GPU de 8 GB: la variante IQ3_S con KV F16 alcanza 5,8947 GiB de pico a 8K y 109,3 tok/s, adecuada para aplicaciones de escritorio con vision y contexto largo sin spillover a CPU.
+- Prototipacion de agentes con razonamiento multi-paso: los cierres de cadena de pensamiento de 4K registrados (3/5 y 4/5 salidas limpias segun configuracion) permiten cadenas de herramientas y prompts en bucle con `--jinja`.
+- Evaluacion offline de calidad de cuantizaciones: las trazas de 2.945 filas publicadas en `Qtensor/gemma-4-edge-benchmarks` permiten reproducir comparativas frente a cuantizaciones UD-IQ3_XXS con decodificacion greedy determinista.
+- Inferencia en contenedores o entornos con `llama.cpp` y Ollama: la carga directa con `ollama run hf.co/Qtensor/gemma-4-12b-it-qtensor-GGUF:IQ3_XXS` simplifica el despliegue en equipos de desarrollo sin instalacion manual de pesos.
 
 ## Benchmarks y rendimiento
+Evaluaciones publicadas por el autor (decodificacion greedy, `temperature=0.0`, `top_k=1`, `seed=42`, `cache_prompt=false`, `llama-server` con CUDA 13.5 y `--ubatch-size 512`, proyector `mmproj-Q8_0.gguf`):
 
-Datos publicados por el autor (evaluación secuencial en el mismo `llama-server`, CUDA 13.5, RTX 5080 con Windows 11, `--ubatch-size 512`, `mmproj-Q8_0.gguf`, decodificación greedy con `temperature=0.0`, `top_k=1`, `seed=42`, `cache_prompt=false`):
+| Metrica | QTensor-6G-IQ3_XXS | QTensor-8G-IQ3_S |
+|---|---|---|
+| Tamano en disco (GiB / GB) | 4,2997 / 4,6168 | 4,5997 / 4,9389 |
+| KLD frente a BF16 | 1,2570 | 1,0392 |
+| Perplejidad | no disponible | 75,81 |
+| Top-1 agreement | no disponible | 68,13% |
+| MATH-500 (estricto / SymPy) | 67% / 70% | 67% / 71% |
+| HumanEval (50) | 96,0% (48/50) | 94,0% (47/50) |
+| Cierre de CoT 4K | 3/5 (4/5 salida limpia) | 2/5 (4/5 salida limpia) |
+| VRAM pico 8K, q8_0 KV + vision | 5,3378 GiB | no disponible en la tabla principal |
+| VRAM pico 8K, sin offload de mmproj | 5,0312 GiB | 5,3317 GiB |
+| VRAM pico 8K, F16 KV + vision | 5,5934 GiB | 5,8947 GiB |
+| Velocidad de decodificacion 8K | 110,0 tok/s (q8_0 KV), 114,2 tok/s (F16 KV) | 109,3 tok/s (F16 KV), 105,5 tok/s |
 
-| Metrica | QTensor-6G-IQ3_XXS | QTensor-8G-IQ3_S | UD-IQ3_XXS (Unsloth) |
-|---|---|---|---|
-| Tamano en disco (GiB / GB) | 4,2997 / 4,6168 | 4,5997 / 4,9389 | 4,3211 GiB (referencia citada) |
-| KLD vs BF16 | 1,2570 | 1,0392 | no disponible |
-| PPL | no disponible | 75,81 | no disponible |
-| Top-1 agreement | no disponible | 68,13% | no disponible |
-| MATH-500 (estricto / SymPy) | 67% / 70% | 67% / 71% | +5% a +6% inferior según el autor |
-| HumanEval (50) | 96,0% (48/50) | 94,0% (47/50) | +6% a +8% inferior según el autor |
-| Cierre de CoT a 4K | 3/5 (4/5 salida limpia) | 2/5 (4/5 salida limpia) | no disponible |
-| Pico VRAM a 8K (q8_0 KV + visión GPU) | 5,3378 GiB | no disponible | no disponible |
-| Pico VRAM a 8K (f16 KV + visión GPU) | 5,5934 GiB | 5,8947 GiB | no disponible |
-| Velocidad de decodificación a 8K | 110,0 tok/s (q8_0) / 114,2 tok/s (f16) | 109,3 tok/s (f16) / 105,5 tok/s (q8_0 con CPU mmproj) | no disponible |
+La model card afirma mejoras de entre +5% y +6% en MATH-500 y de entre +6% y +8% en HumanEval frente a Unsloth UD-IQ3_XXS, aunque la tabla comparativa completa con el modelo de referencia no se incluye en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 5,03-5,59 GiB de pico a 8K para el tier 6G; 5,33-5,89 GiB para el tier 8G, según configuración de KV cache y offload del proyector de visión.
-- GPU recomendadas: cualquier GPU con 6 GB o más para el tier 6G (portátiles de 6 GB) y 8 GB o más para el tier 8G (GPUs Windows de 8 GB). El autor midió en una RTX 5080 con Windows 11 y CUDA 13.5.
-- Compatibilidad con GPU de consumo: sí, en tarjetas de 6 GB y 8 GB con offload completo (49/49 capas). El proyector de visión puede descargarse a CPU con `--no-mmproj-offload` si el margen de VRAM es ajustado.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama (vía `hf.co/Qtensor/gemma-4-12b-it-qtensor-GGUF:IQ3_XXS` o `:IQ3_S`).
-- Banderas recomendadas: `--ubatch-size 512` (el valor 2048 añade +0,4073 GiB de buffer CUDA0 sin ganancia en 6 GB), `-c 8192`, `-ctk q8_0 -ctv q8_0`, `--jinja`, `-ngl 99 --fit off` o `--fit on`.
-- Latencia y throughput: 110,0 tok/s (6G, q8_0 KV), 114,2 tok/s (6G, f16 KV), 109,3 tok/s (8G, f16 KV) y 105,5 tok/s (8G, q8_0 KV con CPU mmproj), medidos en RTX 5080.
+- VRAM estimada: 5,0312 GiB (6G, q8_0 KV y vision en CPU) a 5,5934 GiB (6G, F16 KV y vision en GPU) en contexto de 8192 tokens; en la variante 8G, de 5,3317 GiB a 5,8947 GiB.
+- GPU objetivo segun el autor: portatiles con 6 GB de VRAM y GPU de escritorio Windows con 8 GB. Las pruebas detalladas se realizaron en una RTX 5080 con Windows 11 y CUDA 13.5.
+- Cabe en GPU de consumo: si, en tarjetas de 6 GB y 8 GB con descarga completa de 49/49 capas y sin desbordamiento a CPU.
+- Opciones de despliegue: `llama-server`, LM Studio, Ollama y el resto del ecosistema llama.cpp compatible con GGUF. Requiere `--ubatch-size 512` (el valor por defecto) para evitar 0,4073 GiB extra de buffer de computo CUDA0 en tarjetas de 6 GB.
+- Throughput y latencia: 110,0 tok/s con KV q8_0 y 114,2 tok/s con KV F16 en la variante 6G; 109,3 tok/s (F16 KV) y 105,5 tok/s (q8_0 KV, sin offload de vision) en la 8G, medidos a contexto de 8K en la configuracion de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| QTensor-6G-IQ3_XXS (este) | 11,9 B | 8192 | GGUF | Apache-2.0 | Tier 6G, KLD 1,2570, HumanEval 96% |
-| QTensor-8G-IQ3_S (este) | 11,9 B | 8192 | GGUF | Apache-2.0 | Tier 8G, KLD 1,0392, PPL 75,81 |
-| Unsloth UD-IQ3_XXS | 12 B (base Gemma 4 12B) | no disponible | GGUF | Apache-2.0 | 4,3211 GiB; el autor reporta MATH-500 y HumanEval inferiores en 5-8 puntos |
-| QTensor gemma-4-26b-a4b-it | 26 B (MoE) | no disponible | GGUF | no disponible | Variante MoE de la misma serie, orientada a 16 GB |
+| Aspecto | QTensor-6G-IQ3_XXS | QTensor-8G-IQ3_S | Unsloth UD-IQ3_XXS |
+|---|---|---|---|
+| Tamano en disco | 4,2997 GiB | 4,5997 GiB | 4,3211 GiB |
+| KLD frente a BF16 | 1,2570 | 1,0392 | no disponible |
+| Perplejidad | no disponible | 75,81 | no disponible |
+| MATH-500 (estricto / SymPy) | 67% / 70% | 67% / 71% | entre 5 y 6 puntos inferior segun el autor |
+| HumanEval (50) | 96,0% | 94,0% | entre 6 y 8 puntos inferior segun el autor |
+| Proyector de vision | `mmproj-Q8_0.gguf` (F32 en `v.patch_embd.weight`) | idem | no disponible |
+| Licencia | apache-2.0 | apache-2.0 | no disponible |
+
+Alternativa de mayor tamano en el mismo catalogo del autor: `Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF`, un MoE de 26B con 4B activos orientado a entornos con 16 GB de VRAM. El resto de comparativas con modelos de la misma categoria no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantización IQ3_XXS/IQ3_S introduce distorsión medible respecto a BF16 (KLD de 1,0392 a 1,2570); no es apta para tareas que requieran fidelidad numérica alta sin verificación posterior.
-- La modalidad de audio nativa de Gemma 4 (`gemma4ua`) está marcada como experimental en llama.cpp upstream; esta release cubre solo texto y visión.
-- El proyector de visión debe ser el `mmproj-Q8_0.gguf` incluido; usar proyectores F16 upstream provoca saturación en visión según el autor.
-- No se han publicado datos de idiomas soportados en la información disponible; el rendimiento multilingüe no está verificado en esta ficha.
-- Riesgo de alucinación propio de modelos de 12 B en modo conversacional; se recomienda validar salidas matemáticas con SymPy y código con tests ejecutables.
-- El cierre de CoT a 4K es limitado (2/5 en 8G, 3/5 en 6G), lo que puede afectar a razonamientos largos sin truncamiento.
-- Los benchmarks son del autor y se midieron en una única RTX 5080; no hay verificación independiente en la información disponible.
-- Licencia Apache-2.0 en el repositorio de cuantización; deben respetarse además los términos del modelo base `google/gemma-4-12B-it`.
+- Alucinacion y sesgos: no se publican evaluaciones de sesgo ni tasas de alucinacion; al ser una cuantizacion agresiva de 3 bits con KLD de 1,0392 a 1,2570 frente a BF16, la deriva distribucional es medible y afecta especialmente a tareas de razonamiento largo.
+- Idioma: los idiomas soportados figuran como no disponibles; el rendimiento fuera de ingles y de los idiomas del modelo base no esta verificado.
+- Audio: la modalidad de audio nativa de Gemma 4 (`gemma4ua`) es experimental en llama.cpp y no esta cubierta por esta publicacion, que solo cubre texto y vision.
+- Vision: es obligatorio usar el `mmproj-Q8_0.gguf` empaquetado; los proyectores F16 de upstream cuantizan `v.patch_embd.weight` a F16 y provocan saturacion de vision (salidas como "white" o tokens `<unused32>`).
+- CoT: en contexto de 4K la tasa de cierre correcto es baja (3/5 en la variante 6G y 2/5 en la 8G), por lo que no es recomendable para tareas que dependan de razonamiento encadenado largo sin validacion.
+- Rendimiento de hardware: los datos de velocidad y VRAM se midieron en una RTX 5080 con Windows 11 y CUDA 13.5; el rendimiento en otras GPU puede diferir. Usar `--ubatch-size 2048` anade 0,4073 GiB de buffer en tarjetas de 6 GB sin ganancia.
+- Licencia: apache-2.0 declarada en el repositorio de la cuantizacion; conviene verificar las condiciones del modelo base google/gemma-4-12B-it antes de un uso comercial, ya que la informacion disponible no detalla terminos adicionales.
+- La comparativa frente a Unsloth UD-IQ3_XXS procede del propio autor; las cifras concretas de ese modelo de referencia no se han publicado en la informacion disponible.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Qtensor/gemma-4-12b-it-qtensor-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Qtensor/gemma-4-12b-it-qtensor-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Dataset de benchmarks: https://huggingface.co/datasets/Qtensor/gemma-4-edge-benchmarks
-- Variante MoE 26B: https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF
-- Colección QTensor Gemma 4 Edge Series: https://huggingface.co/collections/Qtensor/qtensor-gemma-4-edge-series-6b1b6179853e784a2346c8a0
+- Dataset de trazas de evaluacion: https://huggingface.co/datasets/Qtensor/gemma-4-edge-benchmarks
+- Variante MoE de 26B del mismo autor: https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF
+- Coleccion QTensor Gemma 4 Edge Series: https://huggingface.co/collections/Qtensor/qtensor-gemma-4-edge-series-6b1b6179853e784a2346c8a0

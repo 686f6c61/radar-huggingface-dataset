@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "hyu-nlp-eva-team-54/20261227_confidence-pilot3-random_lr2e-6-warmup10_rar-med4314-nonneg_qwen3-4b_s42_240to280",
+  "slug": "hyu-nlp-eva-team-54-20261227_confidence-pilot3-random_lr2e-6-warmup10_rar-med4314-nonneg_qwen3-4b_s42_240to280",
+  "author": "hyu-nlp-eva-team-54",
+  "url": "https://huggingface.co/hyu-nlp-eva-team-54/20261227_confidence-pilot3-random_lr2e-6-warmup10_rar-med4314-nonneg_qwen3-4b_s42_240to280",
+  "created_at": "2026-12-29T05:54:30.000Z",
+  "updated_at": "2026-12-29T11:33:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 18,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 386170558654,
+  "storage_human": "386.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

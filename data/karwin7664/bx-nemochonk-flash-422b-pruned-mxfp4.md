@@ -2,96 +2,116 @@
 
 ## Resumen
 
-BX-NemoChonk-Flash-422B-Pruned-MXFP4 es una conversión a GGUF v3 de la arquitectura NemoChonk-Flash-422B-A24B-Preview de Mistral, publicada por el usuario karwin7664 bajo el ecosistema CUDAXceed/BlackwellXceed. Se trata de un modelo MoE grande, con backbone denso y torre de visión de tipo Pixtral, cuantizado a MXFP4 en los expertos enrutados y a Q8_0 en las capas densas, y podado por neurona muerta expert por experto.
+BX-NemoChonk-Flash-422B-Pruned-MXFP4 es una conversion a GGUF v3 realizada por el usuario karwin7664 a partir del modelo base `mistralai/NemoChonk-Flash-422B-A24B-Preview`, un modelo multimodal de tipo imagen-texto a texto con arquitectura MoE y capacidades de vision (etiqueta pixtral). La conversion aplica poda de neuronas muertas por experto, empaquetado ragged con alineamiento a 64, cuantizacion MXFP4 para los expertos enrutados y Q8_0 para el backbone denso, con el objetivo de ejecutar el modelo en GPU Blackwell (sm_120a y sm_121a) a velocidad nativa de Tensor Core.
 
-El formato está orientado de forma explícita a GPU NVIDIA Blackwell (sm_120a/sm_121a, es decir RTX 50, B200, RTX PRO 6000 y DGX Spark), con kernels nativos para tensor cores de 5.ª generación en FP4/MXFP8 y soporte de descarga híbrida a CPU con AVX2/FMA. El conjunto ocupa 184,20 GiB en 11 shards, más un sidecar MTP de 5,85 GiB y otro de visión BF16 de 3,16 GiB.
+La relevancia de esta variante es practica: el pipeline de conversion combina una poda del 16,31 por ciento de neuronas muertas (67,15 mil millones de parametros eliminados) con cuantizacion selectiva que reduce el backbone denso a unos 15,13 GiB de VRAM, liberando aproximadamente 15 GiB en una RTX 5090 de 32 GB para cache KV, expertos calientes en VRAM y decodificacion especulativa MTP completamente residente en memoria de video.
 
-Su relevancia actual es acotada pero específica: es una referencia práctica de cómo comprimir un MoE de gran tamaño eliminando neuronas muertas de ReLU² y reempaquetando cada experto a un múltiplo de 64, manteniendo el resto del modelo en precisiones más altas (BF16/F32) para tensores sensibles. La licencia mistral-5-ecosystem-open-weight-license condiciona su uso comercial.
+El modelo se distribuye como 11 ficheros GGUF con un tamano total de repositorio de 207,5 GB. La conversion esta disenada para los motores de inferencia CUDAXceed y BlackwellXceed del mismo autor, y cuenta con un puerto de ejecucion portable para arquitecturas Hopper, Ada, Ampere, Turing y Volta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido con backbone denso, capas SSM y torre de visión Pixtral (30 capas); "Per-Expert Ragged pad64" en los expertos enrutados |
-| Parámetros totales | No disponible en la model card (la poda elimina 67,15B de parámetros por neuronas muertas) |
-| Parámetros activos | No disponible; el nombre del modelo base indica A24B |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | MXFP4 en expertos enrutados, Q8_0 en capas densas, BF16 y F32 en tensores sensibles |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" con fichero LICENSE.md) |
-| Formato de pesos | GGUF v3 (11 shards), GGUF para MTP y visión |
+| Arquitectura | Transformer MoE con vision (Pixtral), componente SSM y atencion DSA; ragged MoE con poda de neuronas muertas |
+| Parametros totales | 422B (nominal, segun nombre del modelo base); tras poda se eliminan 67,15B parametros (16,31 por ciento de neuronas muertas) |
+| Parametros activos | 24B (A24B, segun nombre del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (GGUF tipo 39) para expertos enrutados; Q8_0 para backbone denso; BF16 para `ssm_alpha/beta` e `indexer`; F32 para normas, router, `ssm_conv1d`, `ssm_a`, `ssm_dt.bias` y `wide_res_*` |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (Other) |
+| Formato de pesos | GGUF v3 (11 shards; MXFP4 MoE + Q8_0 Dense) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio publica una conversión cuantizada del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, no una nueva fase de entrenamiento. La arquitectura combina un bloque MoE con expertos enrutados y capas de atención/SSM con tensores especiales (`ssm_alpha`, `ssm_beta`, `ssm_conv1d`, `ssm_a`, `ssm_dt.bias`), además de un indexador DSA y una torre de visión Pixtral de 30 capas.
+El modelo base es un MoE multimodal de 422B parametros totales y 24B activos con componentes de vision tipo Pixtral, atencion DSA (DeepSeek Sparse Attention, por la mencion al tensor `indexer`) y modulos SSM. La conversion de karwin7664 no reentrena el modelo, sino que aplica una cadena de transformaciones: deteccion de neuronas muertas en las capas `ReLU^2` de cada experto (comprobando si una fila de `w1` o una columna de `w2` es todo ceros, incluyendo el signo del nibble), compactacion de cada experto superviviente a un tamano multiplo de 64 (`ceil_64(n_alive)`), y cuantizacion selectiva.
 
-La innovación principal es la poda de neuronas muertas por experto sobre ReLU²: se detectan filas completamente nulas en `ffn_up_exps.weight` (`w1`) o columnas nulas en `ffn_down_exps.weight` (`w2`), comprobando tanto nibbles `+0.0` como `-0.0`, y se compacta cada experto superviviente a `ceil_64(n_alive)`, con el resultado almacenado en `ffn_exp_ff` como I32[512]. El autor reporta 67,15B de parámetros eliminados y un 16,31 % de neuronas muertas. `w1` se conserva bit-exacto (0,0000000) mediante reordenación de nibbles de intercalado a SplitHalf32; `w2` es bit-exacto en los 5.166 expertos no podados y presenta SQNR ≥ 26,97 dB (coseno ≥ 0,99925) en los expertos tempranos compactados. Los tensores sensibles se mantienen en BF16 (SSM alpha/beta y el indexador DSA) o F32 (normas, router `ffn_gate_inp`, `exp_probs_b.bias`, `ssm_conv1d`, `ssm_a`, `ssm_dt.bias`, `wide_res_*`).
+Los detalles tecnicos destacables de la conversion incluyen: reordenamiento de nibbles de intercalado a `SplitHalf32` sin recuantizacion para `w1` (bit-exacto, 0,0000000), conservacion bit-exacta para `w2` en los 5.166 expertos no podados y factor de calidad minimo de 26,97 dB (coseno >= 0,99925) en los expertos compactados tempranos, y SQNR de aproximadamente 45,3 dB para el backbone denso en Q8_0. Los tensores sensibles se mantienen en precision completa (BF16 o F32). No se proporcionan datos sobre el proceso de entrenamiento del modelo base (tokens, composicion del dataset, RLHF o DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y conversación a partir de un modelo multimodal de entrada imagen-texto.
-- Procesado de imágenes mediante la torre de visión Pixtral incluida como sidecar BF16.
-- Razonamiento multi-paso sustentado en capas SSM y mixtas, con sesión de decodificación especulativa mediante el sidecar MTP.
-- Ejecución de MoE con enrutado por experto y caché LRU dinámica de expertos calientes en VRAM sobre capas ragged.
-- Descarga híbrida CPU-GPU con AVX2/FMA sin copia para configuraciones de una sola GPU de 32 GB.
-- Punto de entrada a través de motores CUDAXceed/BlackwellXceed, con soporte declarado para B200, RTX PRO 6000, serie RTX 50 y DGX Spark.
-- Capacidades de llamada a herramientas (tool calling) no documentadas en la información disponible.
+- Generacion de texto y conversacion multi-turno (pipeline `image-text-to-text`, etiqueta `conversational`).
+- Procesamiento de imagenes y texto combinados: entrada de imagen y texto a texto, con arquitectura de vision Pixtral.
+- Razonamiento y generacion de codigo: capacidades inferibles de la arquitectura del modelo base; no se publican evaluaciones en la informacion disponible.
+- Soporte de arquitectura MoE enrutada: 24B parametros activos por token sobre 422B totales.
+- Inferencia acelerada en GPU Blackwell mediante `mma.m16n8k64.kind::mxf4nvf4` para prefill (1.677 TFLOPS) y GEMV de warp con `cvt.rn.f16x2.e2m1x2` para decode.
+- Offload hibrido CPU-GPU sin copia con AVX2/FMA para configuraciones de una sola GPU (RTX 5090 de 32 GB mas RAM del host).
+- Cache LRU dinamica de expertos calientes en VRAM sobre capas ragged.
+- Decodificacion especulativa MTP (Multi-Token Prediction) 100 por ciento residente en VRAM.
+- Atencion DSA con tensor `indexer` en BF16: atencion dispersa para reducir coste en contextos largos (longitud exacta no disponible).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio multimodal en datacenter Blackwell: uso del modelo para procesar imágenes y texto a través de la torre Pixtral, aprovechando los kernels FP4/MXFP8 nativos de B200 o RTX PRO 6000 para prefill.
-- Despliegue en RTX 5090 (32 GB): el backbone denso en Q8_0 ocupa ~15,13 GiB y los embeddings se quedan en host (1,46 GiB), liberando VRAM para KV cache y expertos calientes MXFP4 mediante la caché LRU y la descarga AVX2/FMA, según el autor.
-- Generación especulativa con MTP en GPU única: el sidecar MTP (5,85 GiB) se mantiene 100 % en VRAM según la model card, lo que permite decodificación especulativa sin salir del acelerador.
-- Investigación sobre poda de MoE: el formato "Per-Expert Ragged pad64" y la doble comprobación de ceros `+0,0`/`-0,0` sirven de referencia para caracterizar neuronas muertas en modelos grandes.
-- Evaluación comparativa de cuantización MXFP4 frente a BF16: el autor documenta la reducción de VRAM en el backbone denso frente a 28 GiB en BF16, un caso útil para estudios de trade-off calidad/memoria.
-- Puesta a punto de motores CUDA concretos (CUDAXceed, BlackwellXceed, AdaXceed, AmpereXceed): el repositorio actúa como artefacto de prueba para validar kernels y capas MoE híbridas.
+- Asistente multimodal de produccion en una unica GPU Blackwell: el modelo cabe en una RTX 5090 de 32 GB gracias a las aproximadamente 15,13 GiB del backbone en Q8_0 mas el offload hibrido de expertos MXFP4 a RAM del host, lo que permite desplegar un modelo de 422B parametros sin clúster.
+- Analisis de documentos con imagenes: tablas, capturas y diagramas procesados con la torre de vision Pixtral y el backbone de lenguaje en un solo pipeline `image-text-to-text`.
+- Atencion al cliente con contexto conversacional: la combinacion de 24B parametros activos y atencion DSA mantiene baja la latencia por token mientras soporta conversaciones multi-turno; la longitud de contexto exacta no esta publicada.
+- Generacion de codigo asistida por pruebas en CI/CD: el modelo puede integrarse mediante los motores CUDAXceed o BlackwellXceed en pipelines de desarrollo, aprovechando la decodificacion especulativa MTP para reducir la latencia de generacion.
+- Investigacion sobre poda y cuantizacion de MoE: la variante incluye una metodologia reproducible (deteccion de neuronas muertas, compactacion `ceil_64` por experto, reordenamiento de nibbles sin recuantizacion) util como referencia para trabajos sobre eficiencia en modelos MoE.
+- Evaluacion de kernels para Blackwell: sirve como banco de pruebas para validar `mma.m16n8k64.kind::mxf4nvf4` en prefill y GEMV MXFP4, con metricas de SQNR publicadas (~45,3 dB en dense, >= 26,97 dB en expertos compactados).
+- Inferencia sobre hardware no Blackwell: los repositorios HopperXceed, AdaXceed, AmpereXceed, TuringXceed y VoltaXceed ofrecen ejecucion portable (Q8-act con CUDA portable) para H100, L40S, A100, RTX 30, T4 y V100.
+- Prototipado de sistemas agenticos: la ventana de contexto y la dimension total del modelo permiten experimentar con razonamiento en varios pasos, aunque no hay documentacion de tool calling en la informacion disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las unicas metricas publicadas son de calidad de la conversion y de rendimiento de kernel:
 
-El autor sí aporta cifras de fidelidad de la conversión y prestaciones declaradas del motor: SQNR ~45,3 dB para el backbone denso Q8_0, SQNR ≥ 26,97 dB en los expertos podados, y rendimientos teóricos de 1.677 TFLOPS para MXFP4 en tensor cores Blackwell y 838 TFLOPS para MXFP8 en prefill. No se ofrecen resultados de MMLU, HumanEval, GSM8K ni test de calidad del modelo respecto al original.
+| Metrica | Valor | Ambito |
+|---|---|---|
+| SQNR dense Q8_0 | ~45,3 dB | Backbone denso |
+| Bit-exactitud `w1` | 0,0000000 | Todos los expertos |
+| Bit-exactitud `w2` | 0,0000000 | 5.166 expertos no podados |
+| Calidad `w2` compactado | >= 26,97 dB (cos >= 0,99925) | Expertos tempranos compactados |
+| Prefill MXFP4 (Blackwell) | 1.677 TFLOPS | `mma.m16n8k64.kind::mxf4nvf4` |
+| Prefill MXFP8 (Blackwell) | 838 TFLOPS | Backbone denso |
+| KV cache devuelto | ~15 GiB | 1x RTX 5090 32 GB |
+| Parametros eliminados | 67,15B (16,31 por ciento) | Poda de neuronas muertas |
+
+No se dispone de latencias ni throughput end-to-end publicados.
 
 ## Requisitos de hardware
 
-- VRAM total del conjunto principal: 184,20 GiB (197,78 GB) en 11 shards, frente a ~231 GiB sin podar según el autor.
-- Sidecars adicionales: MTP 5,85 GiB y visión BF16 3,16 GiB.
-- Backbone denso Q8_0: ~15,13 GiB de VRAM más 1,46 GiB de embeddings en host.
-- GPU objetivo principal: NVIDIA Blackwell en cualquiera de sus variantes: B200, RTX PRO 6000, RTX 5090 (32 GB), DGX Spark.
-- GPU compatibles en modo portátil según el ecosistema: Ada Lovelace (RTX 40, L40S, RTX 6000 Ada), Ampere (A100, RTX 30), Turing (T4, 2080 Ti) y Volta (V100).
-- Cabe en consumer GPU? No entera; en una RTX 5090 cabe el backbone Q8_0, la caché de expertos calientes y el MTP, con el resto descargado a CPU y RAM de host mediante AVX2/FMA.
-- Motores de despliegue recomendados: CUDAXceed (hub principal), BlackwellXceed (build nativo Blackwell) y adaptaciones portables AdaXceed, AmpereXceed, TuringXceed y VoltaXceed. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; el autor cita sólo cifras teóricas de TFLOPS de kernels.
+- VRAM estimada: aproximadamente 15,13 GiB para el backbone denso Q8_0 en GPU, 1,46 GiB de embeddings en host, y expertos MXFP4 servidos desde cache LRU en VRAM mas offload hibrido a RAM del host. El tamano total de pesos convertidos es de 184,20 GiB (197,78 GB) en 11 shards, frente a 28,0 GiB del backbone oficial en BF16.
+- GPU objetivo nativo: Blackwell generacion 5 (`sm_120a` / `sm_121a`), es decir, RTX 50, B200, B300 Ultra, RTX PRO 6000 y DGX Spark.
+- GPU compatibles: Hopper (`sm_90a`: H100 SXM5/PCIe/NVL, H200, GH200) con ejecucion nativa; Ada (`sm_89`: RTX 40, L40S, RTX 6000 Ada), Ampere (`sm_80/86`: A100, RTX 30), Turing (`sm_75`: T4, 2080 Ti) y Volta (`sm_70`: V100) solo con ejecucion portable y Q8-act.
+- Configuracion minima practica: no es viable en GPU de consumo con menos de 32 GB salvo esquemas de offload muy agresivos; la documentacion plantea explicitamente el caso 1x RTX 5090 32 GB + RAM del host.
+- Despliegue: motores CUDAXceed y BlackwellXceed (y forks por arquitectura del mismo autor) con soporte GGUF v3; no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; solo se reportan cifras de TFLOPS de kernel y ahorro de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BX-NemoChonk-Flash-422B-Pruned-MXFP4 (este) | No disponible; 67,15B podados | No disponible | Sin benchmarks publicados | mistral-5-ecosystem-open-weight-license | Hugging Face, GGUF |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | Indicado A24B en el nombre, no verificado | No disponible | No disponible | Mistral (original) | Hugging Face, modelo base |
-| Versión sin podar (~231 GiB) | No disponible | No disponible | No disponible | Igual que el original | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BX-NemoChonk-Flash-422B-Pruned-MXFP4 | 422B totales / 24B activos (post-poda -67,15B) | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (GGUF, 11 shards) |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos | no disponible | no disponible en la informacion | Hugging Face (modelo base oficial) |
+| NemoChonk Flash 422B en BF16 (referencia de memoria) | 422B totales / 24B activos | no disponible | no disponible | Backbone 28,0 GiB en BF16 segun la model card |
 
-Los tres modelos comparten arquitectura y licencia base; la diferencia es la cuantización MXFP4/Q8_0 y la poda por neuronas muertas. No se han encontrado otras alternativas documentadas en la información disponible.
+No se conocen otros modelos comparables del mismo tamano o categoria mencionados en la informacion disponible; los unicos puntos de comparacion son el modelo base oficial y su variante BF16 indicada en la model card.
 
 ## Limitaciones y advertencias
 
-- La poda elimina el 16,31 % de neuronas por experto y 67,15B de parámetros; el autor no publica evaluación de calidad frente al modelo original, sólo SQNR de los pesos.
-- Los expertos tempranos compactados presentan SQNR ≥ 26,97 dB en `w2`, por debajo de las cotas bit-exactas de los no podados, lo que implica una posible degradación local no medida.
-- El repositorio advierte que el recuento de parámetros no está verificado: no conviene inferir tamaño de pesos ni VRAM a partir de él.
-- Requiere GPUs Blackwell para las rutas nativas FP4/MXFP8; en arquitecturas anteriores la compatibilidad depende de builds portátiles y de cuantizaciones alternativas declaradas en el ecosistema Xceed.
-- No se documentan idiomas soportados ni longitud de contexto: cualquier uso multilingüe o de contexto largo requiere validación específica.
-- La licencia es "other" (mistral-5-ecosystem-open-weight-license) con condiciones contractuales adicionales; revisar el fichero LICENSE.md antes de uso comercial.
-- Riesgo de alucinación no evaluado en la información disponible.
-- Ausencia de evidencia sobre tool calling, comportamiento en producción y sesgos: no hay benchmarks ni informes que lo respalden.
+- Licencia `mistral-5-ecosystem-open-weight-license`: es una licencia de otro tipo, con condiciones propias que deben revisarse en `LICENSE.md` antes de cualquier uso comercial; no se detallan los terminos en la informacion disponible.
+- Es una conversion de terceros (karwin7664), no oficial de Mistral AI; el modelo base indicado es una preview, lo que implica que la version subyacente puede cambiar.
+- La poda de neuronas muertas es irreversible: la variante no reproduce exactamente los pesos del modelo base, aunque la conversion reporta bit-exactitud en `w1` y en los 5.166 expertos `w2` no podados.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para esta variante.
+- Idiomas soportados no documentados; no hay garantia de calidad multilingue mas alla de la que ofrezca el modelo base.
+- Longitud de contexto no documentada, factor critico para planificar despliegues con conversaciones o documentos largos.
+- Dependencia de los motores CUDAXceed/BlackwellXceed del mismo autor: en otros runtimes (vLLM, llama.cpp, Ollama, TGI) el formato GGUF v3 con MXFP4 tipo 39 y expertos ragged `pad64` probablemente no sea compatible; la ejecucion en GPU no Blackwell requiere Q8-act portable.
+- El recuento de parametros del repositorio no ha sido verificado; no debe inferirse el tamano de peso ni la VRAM real a partir del nombre del modelo.
+- Sin likes ni discusiones publicadas en la model card (0 likes, 1559 descargas en el momento de la consulta): soporte comunitario limitado.
+- El repositorio ocupa 207,5 GB; el almacenamiento y el ancho de banda de RAM del host son requisitos reales para el offload hibrido.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/karwin7664/BX-NemoChonk-Flash-422B-Pruned-MXFP4
+- Hugging Face: https://huggingface.co/karwin7664/BX-NemoChonk-Flash-422B-Pruned-MXFP4
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Repositorio BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Forks compatibles: https://github.com/wjsghk7664/AdaXceed , https://github.com/wjsghk7664/AmpereXceed , https://github.com/wjsghk7664/TuringXceed , https://github.com/wjsghk7664/VoltaXceed
-- Simulador y configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks del autor: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Perfil en X: https://x.com/CudaXceed
+- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Simulador interactivo de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664

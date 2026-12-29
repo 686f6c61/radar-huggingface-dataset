@@ -1,98 +1,97 @@
 # anatolicvs/qwen3-vl-2b-construction-policy-lora
 
 ## Resumen
-Se trata de un conjunto de tres adaptadores LoRA (uno por semilla) sobre el modelo base Qwen3-VL-2B-Instruct, publicado por el usuario anatolicvs. El modelo recibe dos fotogramas de una camara de obra separados por un segundo y devuelve un unico objeto JSON con la fase de trabajo de la maquina y las cajas delimitadoras de la pila, el vertido, el cazo y la propia maquina. El objetivo es investigacion y educacion dentro de un proyecto de vision para maquinaria de construccion, con foco en modelos pequenos que puedan ejecutarse en un flujo de camara en vivo.
 
-La propuesta resuelve el problema de llevar a un flujo en tiempo real el etiquetado de un "profesor" mucho mayor: Qwen3.5-397B-A17B-FP8, demasiado grande para una camara en directo, etiqueta los clips y un estudiante de 2B aprende de esas etiquetas mediante destilacion y LoRA. El adaptador ocupa unos 69,8 MB por semilla (209,4 MB en total) y se distribuye bajo licencia Apache-2.0. Las maquinas entrenadas son `wheel_loader` (cargadora de ruedas) y `excavator` (excavadora).
+`anatolicvs/qwen3-vl-2b-construction-policy-lora` es un conjunto de tres adaptadores LoRA (PEFT) para el modelo base Qwen/Qwen3-VL-2B-Instruct, orientados a tareas de visión-lenguaje aplicadas a maquinaria de construcción. Desarrollado por el usuario anatolicvs, resuelve un problema concreto: dado un par de fotogramas separados un segundo (de una cámara de obra), devuelve un único objeto JSON con la fase de trabajo de la máquina y las cajas delimitadoras de la máquina, el cúmulo, la descarga y el cazo.
 
-Es relevante ahora porque demuestra una receta reproducible (rank 16, dos videos publicos, 238 clips por estudiante, tres semillas) que acerca la calidad de cajas del profesor (IoU medio 0,67) a un modelo 2B (IoU medio 0,64-0,65) con latencia compatible con un flujo de video, aunque con una fiabilidad de fase muy limitada (0,38-0,42 frente a 0,52 del profesor).
+Cada adaptador aprende por destilación de un profesor Qwen3.5-397B-A17B-FP8 que etiquetó 238 clips de dos vídeos públicos; con rango 16 y 69,8 MB por adaptador, se obtiene una mejora sustancial frente al modelo sin entrenar (fase correcta de 0,09 a entre 0,38 y 0,42; IoU medio de cajas de 0,00 a 0,64-0,65). Es relevante ahora porque reutiliza un VLM de 2B accesible y lo especializa con LoRA baratos para un nicho hasta ahora dominado por modelos mucho mayores (el profesor de 397B logra 0,52 de fase y 0,67 de IoU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer vision-language multimodal Qwen3-VL-2B-Instruct |
-| Parametros totales | Modelo base de 2B (2 mil millones); adaptador LoRA: no disponible el detalle exacto, fichero de 69,8 MB por semilla |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos del adaptador son safetensors en precision de entrenamiento; el uso mostrado emplea bfloat16) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (solo cubre los ficheros del adaptador; los videos de entrenamiento no tienen licencia declarada) |
-| Formato de pesos | safetensors (`adapter_model.safetensors`) con `adapter_config.json` |
+| Arquitectura | VLM transformer (base Qwen3-VL-2B-Instruct) + adaptadores LoRA PEFT (rango 16) |
+| Parametros totales | 2B en el modelo base + adaptador de 69,8 MB por seed |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos LoRA en safetensors; el uso documentado es bfloat16) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (solo sobre los archivos del adaptador) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
-El modelo es un adaptador LoRA de rango 16 acoplado a Qwen3-VL-2B-Instruct, que es un modelo de lenguaje multimodal con vision (vision-language) que procesa imagen y texto para generar texto. El adaptador se entrena sobre prompt con schema predefinido: dos imagenes (un segundo de separacion, redimensionadas a 640x360) y un prompt de chat construido por `schema.messages`, con el nombre de la maquina (`wheel_loader` o `excavator`). La salida es un unico objeto JSON con la fase de trabajo y las cuatro cajas `[x1, y1, x2, y2]` normalizadas en rango 0-1000 respecto al ancho y alto del fotograma.
 
-El entrenamiento consistio en destilar etiquetas de un profesor Qwen3.5-397B-A17B-FP8 que etiqueto los clips de dos videos publicos de Physical Intelligence. Cada estudiante aprendio de 238 clips con LoRA rank 16, learning rate 2e-4 y batch 32. Se retuvieron dos planos completos de camara (59 clips) como validacion y se tomo el checkpoint de la epoca con menor perdida sobre ellos. Se entrenaron tres semillas (`seed0`, `seed1`, `seed2`) usando los trabajos de Slurm 26245055 (semillas 0 y 1) y 26239142 (semilla 2), con el codigo en `integrations/policy_api` del repositorio `intelligentmachinevision`. Las tareas de generacion se evaluaron con vLLM y decodificacion guiada.
+El VLM de entrada es Qwen3-VL-2B-Instruct en formato bfloat16; encima se cargan tres adaptadores LoRA (uno por seed: seed0, seed1 y seed2) con rango 16. Cada adaptador se ha entrenado con 238 clips etiquetados por el profesor Qwen3.5-397B-A17B-FP8, con learning rate 2e-4 y batch 32. Se reservaron dos planos completos de cámara (59 clips) como conjunto de validación y el checkpoint elegido por seed es el de menor pérdida en esa validación.
+
+La entrada es un par de fotogramas separados un segundo, redimensionados a 640x360, y la plantilla de chat incluye el tipo de máquina (`wheel_loader` o `excavator`). La salida es un único objeto JSON con la fase de trabajo y cuatro cajas delimitadoras normalizadas a escala 0-1000 (`x1, y1, x2, y2`). La evaluación de las métricas del autor se hizo con vLLM y decodificación guiada (*guided decoding*). El código y la configuración del entrenamiento viven en el repositorio del proyecto (`integrations/policy_api`, script `slurms/policy_api_dl.sh`; trabajos Slurm 26245055 y 26239142).
 
 ## Capacidades
-- Entrada multimodal imagen-texto: dos fotogramas de una camara (separados por un segundo) y texto de prompt.
-- Generacion de un objeto JSON estructurado con la fase de trabajo de la maquina y cajas delimitadoras de pila, vertido, cazo y maquina.
-- Deteccion de objetos especifica de maquinaria de construccion (cargadora de ruedas y excavadora).
-- Regresion de cajas normalizadas en escala 0-1000.
-- Salida generada con decodificacion guiada (evaluacion con vLLM) para respetar el formato JSON.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues.
-- No se declara modo de razonamiento extendido ni etiquetas think en la informacion proporcionada.
+
+- Predicción de fase de trabajo de un wheel loader o una excavadora a partir de dos fotogramas consecutivos.
+- Detección de cuatro entidades con cajas delimitadoras: máquina, cúmulo, descarga y cazo.
+- Salida estructurada en JSON con esquema fijo, pensada para parsing determinista (`schema.messages`, `schema.parse`).
+- Razonamiento multi-frame (dos imágenes en la misma llamada al modelo).
+- Integración con `transformers` y `peft` mediante `AutoProcessor` y `AutoModelForImageTextToText`.
+- Compatible con decodificación guiada en vLLM para forzar el formato JSON.
+- Capacidades del modelo base Qwen3-VL-2B-Instruct no documentadas en esta ficha (texto general, QA visual, etc.) disponibles por herencia, aunque no han sido evaluadas aquí.
 
 ## Casos de uso
-- Monitorizacion de fase de trabajo en obra: el adaptador clasifica la fase de una cargadora o excavadora a partir de dos fotogramas consecutivos, permitiendo un registro automatizado de actividad sin etiquetado manual. Es adecuado porque consume un JSON directamente tipado, aunque la fiabilidad de fase es baja (0,38-0,42 en test).
-- Deteccion y seguimiento aproximado de la maquina y su entorno: las cajas de maquina, pila, vertido y cazo permiten un recuento basico de objetos en el encuadre y un analisis de ocupacion. El IoU medio de 0,64-0,65 lo hace util para analisis de investigacion, no para control preciso.
-- Investigacion academica en destilacion de modelos vision-language: sirve de referencia reproducible para comparar destilacion profesor 397B a estudiante 2B, con tres semillas y logs de entrenamiento incluidos.
-- Educacion y practica con PEFT: el ejemplo de carga con `PeftModel.from_pretrained` y `AutoModelForImageTextToText` sirve para ensenar a cargar adaptadores LoRA sobre modelos multimodales.
-- Prototipado de pipelines de vision en obra en borde: el estudiante 2B esta pensado para responder lo bastante rapido para un flujo de camara, segun el propio autor, sirviendo para validar arquitecturas antes de escalar a modelos mayores.
-- Punto de partida para nuevos dominios: el schema y el pipeline de etiquetado por profesor pueden reutilizarse con otros videos para generar adaptadores especificos de maquina o de tarea.
-- Evaluacion comparativa con otros adaptadores de la familia: permite comparar contra `florence-2-construction-boxes-lora` y `nemotron-vla-so101-metaworld` en deteccion y accion en construccion.
+
+- Etiquetado automático de vídeo de obra: el adaptador convierte cada par de fotogramas en una anotación JSON (fase + cajas), útil para generar datasets anotados en nuevos sitios antes de revisarlos manualmente.
+- Análisis de productividad de maquinaria: la fase de trabajo y la posición de la máquina permiten estimar tiempos de ciclo (carga, descarga, excavación) a partir de secuencias de clips.
+- Monitorización de seguridad y ocupación: las cajas del cazo y del cúmulo permiten detectar si la máquina está invadiendo zonas restringidas o si el cúmulo crece.
+- Investigación en destilación de VLMs: los tres seeds y los resultados publicados (0,38-0,42 de fase, 0,64-0,65 de IoU) sirven como referencia reproducida para estudiar LoRA sobre un VLM de 2B frente a un profesor de 397B.
+- Prototipado de robots de obra en laboratorio: como componente de percepción para un pipeline de alto nivel que clasifica el estado actual de la máquina antes de planificar (con las restricciones de la sección de limitaciones).
+- Base para entrenamientos posteriores: el adaptador cargado sobre un Qwen3-VL-2B-Instruct cuantizado o fine-tuneado puede servir como punto de partida (con `PeftModel.from_pretrained`) si se amplía el dataset a más sitios y máquinas.
+- Benchmarking de motores de inferencia: la evaluación del autor usa vLLM con guided decoding; el adaptador permite repetir el pipeline y medir latencia/throughput del motor con un modelo de 2B.
 
 ## Benchmarks y rendimiento
-Resultados publicados en la model card (test: 108 clips con fase de referencia y 35 clips con 114 cajas de referencia; etiquetas de referencia generadas por un asistente de programacion con IA y no revisadas por personas; medidos con vLLM y decodificacion guiada):
+
+Resultados publicados por el autor en la model card (vLLM con decodificación guiada). Test: 108 clips con fase de referencia y 35 clips con 114 cajas de referencia. Las referencias las generó un VLM general y no fueron revisadas por una persona.
 
 | Modelo | Fase correcta | IoU medio de cajas |
 |---|---|---|
 | Sin entrenamiento | 0,09 | 0,00 |
-| `seed0` | 0,39 | 0,64 |
-| `seed1` | 0,42 | 0,65 |
-| `seed2` | 0,38 | 0,64 |
+| seed0 | 0,39 | 0,64 |
+| seed1 | 0,42 | 0,65 |
+| seed2 | 0,38 | 0,64 |
 | Profesor (397B) | 0,52 | 0,67 |
 
-No se publican otros resultados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card indica ademas que el cazo es la caja mas debil, con un IoU medio de 0,43 en cada semilla.
+El IoU del cazo es la clase más débil: 0,43 de media por seed, según el autor.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el modelo base es de 2B parametros; el uso mostrado en la model card carga el base en bfloat16 y encima un LoRA de 69,8 MB. El ejemplo usa `torch.cuda` sin indicar VRAM medida; no se dispone de cifras de consumo publicadas.
-- GPU recomendadas: no se indican modelos concretos en la informacion. El ejemplo de uso apunta a una GPU CUDA con bfloat16.
-- Ejecucion en GPU de consumo: no confirmada; la model card no publica resultados en tarjetas consumer (RTX 4090 u otras).
-- Opciones de despliegue: `transformers` + `peft` (ejemplo oficial) y vLLM con decodificacion guiada (usado en la evaluacion). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras. La model card afirma que el estudiante 2B "responde lo bastante rapido para un flujo de camara", sin datos numericos.
-- Tamano del conjunto: 9 ficheros, 209,4 MB en total; 3 `adapter_model.safetensors` de 69,8 MB, 3 `adapter_config.json` de 1,2 KB y 3 `train.json` de unos 26 KB.
+
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia dimensional, un modelo de 2B en bfloat16 ocupa en torno a 4-5 GB de pesos más el coste de los dos fotogramas en el espacio de estados del VLM (estimación general, no medida por el autor).
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, el modelo de 2B cabe en GPUs consumer con al menos 8 GB, pero no hay mediciones publicadas.
+- Cabe en consumer GPU: probable por tamaño; sin prueba documentada en la ficha.
+- Opciones de despliegue: vLLM con decodificación guiada (usado en la evaluación del autor); también es posible cargarlo vía `transformers` + `peft`, como muestra el código del README.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la fila de prueba | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (fase / IoU) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-2B-Instruct + este LoRA (seed0-2) | 2B | no disponible | Fase 0,38-0,42; IoU 0,64-0,65 | Apache-2.0 (adaptador) | Hugging Face, Kaggle |
-| Qwen3.5-397B-A17B-FP8 (profesor) | 397B (MoE, A17B activos) | no disponible | Fase 0,52; IoU 0,67 | Apache-2.0 | Hugging Face |
-| Florence-2 construction boxes LoRA | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Nemotron VLA SO101 metaworld | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-
-No se dispone de datos detallados de los modelos comparables en la informacion proporcionada; los dos ultimos se mencionan en la model card como referencias de la misma linea de trabajo.
+| Este adaptador (sobre Qwen3-VL-2B) | 2B + LoRA | no disponible | 0,38-0,42 / 0,64-0,65 (media entre seeds) | apache-2.0 (solo adaptador) | Hugging Face |
+| Base Qwen3-VL-2B-Instruct sin fine-tune | 2B | no disponible | 0,09 / 0,00 | apache-2.0 | Hugging Face |
+| Profesor Qwen3.5-397B-A17B-FP8 | 397B | no disponible | 0,52 / 0,67 | apache-2.0 | Hugging Face |
+| Otros modelos de detección en obra | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Sesgo y dominio muy restringido: los datos de entrenamiento son dos videos cortos con una cargadora y una excavadora; otras obras y otras maquinas no estan probadas con estos ficheros.
-- La fase de trabajo es incorrecta en mas de la mitad de los clips de prueba (mejor semilla: 0,42 correcta).
-- El cazo es la caja mas debil, con IoU medio de 0,43 por semilla.
-- Las etiquetas de referencia del conjunto de test fueron generadas por un asistente de programacion con IA y no fueron revisadas por personas, lo que introduce incertidumbre en todas las metricas publicadas.
-- Los videos de entrada (Physical Intelligence) no tienen licencia declarada; la Apache-2.0 solo cubre los ficheros del adaptador. Los derechos de las imagenes siguen siendo de su propietario.
-- Restriccion de seguridad explicita del autor: no usar las respuestas para controlar una maquina; ningun robot real se ha probado con este modelo.
-- No se declaran idiomas soportados ni capacidades de tool calling o agentes; no asumir su disponibilidad.
-- El contexto maximo, el comportamiento cuantizado y los datos de latencia en produccion no estan publicados.
+
+- Solo hay dos vídeos de entrenamiento (un wheel loader y una excavadora); otros sitios, cámaras y máquinas están sin probar.
+- La fase de trabajo es incorrecta en más de la mitad de los clips de test (0,38-0,42 de acierto frente a 0,52 del profesor).
+- El cazo es la caja más débil: IoU medio de 0,43 por seed.
+- Las etiquetas de referencia del test las generó un VLM general sin revisión humana; los números pueden estar sesgados por errores en la referencia.
+- No usar las respuestas para controlar una máquina real: no se ha probado con robot físico.
+- Licencias de los vídeos de entrada: no tienen licencia declarada; los derechos pertenecen a Physical Intelligence y Apache-2.0 solo cubre los archivos del adaptador presentes en el repositorio.
+- No se ha verificado el comportamiento multilingüe, ni se han documentado sesgos específicos más allá del dominio reducido de entrenamiento.
 
 ## Enlaces
-- Hugging Face: <https://huggingface.co/anatolicvs/qwen3-vl-2b-construction-policy-lora>
-- Kaggle: <https://www.kaggle.com/models/aytacozkan/qwen3-vl-2b-construction-policy-lora>
-- Codigo y leccion: <https://github.com/anatolicvs/intelligentmachinevision/tree/main/integrations/policy_api>
-- Repositorio principal: <https://github.com/anatolicvs/intelligentmachinevision>
-- Modelo base: <https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct>
-- Profesor: <https://huggingface.co/Qwen/Qwen3.5-397B-A17B-FP8>
-- Video cargadora: <https://website.pi-asset.com/api/actor-daytime-cropped.mp4>
-- Video excavadora: <https://website.pi-asset.com/api/actorlabs.mp4>
-- Adaptador comparable (Florence-2): <https://huggingface.co/anatolicvs/florence-2-construction-boxes-lora>
-- VLA comparable: <https://huggingface.co/anatolicvs/nemotron-vla-so101-metaworld>
+
+- Repositorio en Hugging Face: <https://huggingface.co/anatolicvs/qwen3-vl-2b-construction-policy-lora>
+- Modelo base Qwen3-VL-2B-Instruct: <https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct>
+- Profesor Qwen3.5-397B-A17B-FP8: <https://huggingface.co/Qwen/Qwen3.5-397B-A17B-FP8>
+- Repositorio de código: <https://github.com/anatolicvs/intelligentmachinevision>
+- Subproyecto `integrations/policy_api`: <https://github.com/anatolicvs/intelligentmachinevision/tree/main/integrations/policy_api>
+- Vídeo de wheel loader (Physical Intelligence): <https://website.pi-asset.com/api/actor-daytime-cropped.mp4>
+- Vídeo de excavadora (Physical Intelligence): <https://website.pi-asset.com/api/actorlabs.mp4>

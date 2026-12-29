@@ -2,104 +2,111 @@
 
 ## Resumen
 
-Este repositorio distribuye un paquete Loom (`.loom` programs más un `model.json` de tarjeta) para el checkpoint GGUF cuantizado en Q4_K_M de `Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC`, un fine-tune MERGED del Mistral Nemo 12B de Mistral AI con 12.000 millones de parámetros. El paquete lo genera el autor `loom-draft` usando `loom-port` (solo el generador, sin LLM en el bucle) contra ROCm/hrx-system, y está orientado a ejecución en GPUs AMD, específicamente en la APU Strix Halo (gfx1151).
+El modelo `loom-draft/mradermacher-Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC-loom` es un paquete de despliegue en formato Loom que empaqueta, sin modificaciones, el checkpoint GGUF cuantizado en Q4_K_M de `mradermacher/Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC-GGUF`. El modelo subyacente es un fine-tune de Mistral-Nemo-2407-12B, un transformer denso de 12.000 millones de parametros con ventana de contexto larga, orientado a generacion de texto, razonamiento con etiquetas think y conversacion con contenido filtrado. Lo publica el usuario `loom-draft` el 26 de diciembre de 2026 con licencia MIT.
 
-El interés del repositorio no reside en el modelo en sí (que es un derivado de un fine-tune comunitario), sino en el formato de runtime que introduce: programas `.loom` generados a partir del GGUF sin modificar, con un servidor `loom-serve` compatible con la API `/v1/chat/completions` de OpenAI. La model card advierte explícitamente de que se trata de un "draft runtime": las versiones publicadas de `hrx-loom 0.3.0` y Lemonade todavía no pueden servir estos programas, por lo que hay que compilar `loom-serve` desde un commit concreto de `loom-port`.
+La relevancia de este repositorio no reside en el modelo en si, sino en el formato: los ficheros `.loom` y el `model.json` los genera `loom-port` (commit `85a695125d`) contra ROCm/hrx-system (`cffb8e5e85`) para su ejecucion en GPUs AMD Strix Halo mediante `loom-serve` o Lemonade. La model card documenta una comparativa de rendimiento frente a llama.cpp ROCm `llamacpp-rocm/b1418` en runners AMD DevLab Dispatch a 85 W, con 26,1-27,5 tok/s en decodificacion y hasta 549,1 tok/s en prefill de 1k tokens. El paquete es experimental: requiere una compilacion concreta de `loom-serve` porque la release publicada hrx-loom 0.3.0 no puede servirlo todavia.
 
-El repositorio está recién creado (26 de diciembre de 2026) y no tiene descargas ni likes, con un tamaño de 0.0 GB reportado, lo que sugiere que los artefactos pesados aún no están subidos o se publicarán más tarde.
+El repositorio tiene 303 descargas, 0 likes y un tamano de 0,0 GB reportado por la plataforma, lo que sugiere que los binarios no estan completos o no se han medido correctamente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada del Mistral Nemo 12B base, no detallada en la model card) |
-| Parámetros totales | 12B (según el nombre del modelo base Mistral-Nemo-2407-12B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 40.960 tokens por petición (dato del paquete Loom) |
-| Tipos de cuantización | Q4_K_M (GGUF de origen); el paquete Loom incluye `weights.loom` generado |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (Mistral-Nemo-2407-12B, fine-tune) |
+| Parametros totales | 12.000 millones (segun el nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (segun la model card del paquete Loom) |
+| Tipos de cuantizacion | Q4_K_M (empaquetado en Loom) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.loom` (`weights.loom`, `program/*.loom`), derivado de GGUF Q4_K_M; tokenizer en `tokenizer.json` |
+| Formato de pesos | GGUF (Q4_K_M), empaquetado como programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card de este repositorio no describe la arquitectura del modelo de fondo: se limita a indicar que empaqueta un GGUF no modificado de `mradermacher/...-HERETIC-GGUF` y que el paquete Loom consta de programas `.loom` generados por `loom-port` junto con `weights.loom`, `tokenizer.json`, `llm_config.json` e `info.json`. Por el nombre del base model cabe deducir que se trata del Mistral Nemo 12B (transformer denso de Mistral AI con soporte nativo de ventana larga), pero la model card no proporciona detalles sobre número de tokens de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones técnicas del fine-tune "Thinking / Claude / Gemini / GPT5.2 / Uncensored / HERETIC", más allá de lo que el propio nombre del checkpoint sugiere.
-
-En cuanto al lado Loom, la pieza técnica destacable es la generación automática de kernels/programas a partir del GGUF sin modificar, con verificación prevista contra llama.cpp mediante gates de correctitud (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`). En este repositorio **todos los gates aparecen como "not yet re-measured"** en Strix Halo, de modo que no hay evidencia de correctitud publicada todavía.
+El paquete Loom no modifica los pesos: contiene el mismo fichero `Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC.Q4_K_M.gguf` publicado por `mradermacher`, generado con `loom-port` sin LLM en el bucle. El modelo base es Mistral-Nemo-2407-12B, un transformer denso de 12B de Mistral AI y NVIDIA, sobre el que se ha aplicado un fine-tune orientado a razonamiento con etiquetas think y a eliminar restricciones de contenido. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas del fine-tune. El runtime que si introduce cambios tecnicos es `loom-serve`: decodificacion sobre AMD Strix Halo con espera activa (`completion_spin_ns=4294967295`) y pool de memoria fijo (`--pool_backing=fixed`).
 
 ## Capacidades
 
-- Generación de texto conversacional mediante `/v1/chat/completions` con formato compatible con OpenAI.
-- Ventana de contexto de 40.960 tokens por petición (según la sección Features del paquete).
-- Límite de salida de 4.096 tokens (`max_tokens` del preset).
-- Concurrencia: 1 petición simultánea.
-- Tool calling: marcado como "not applicable" en la model card.
-- Modo de razonamiento / thinking: marcado como "not applicable" en la model card (pese a que el nombre del checkpoint incluye "Thinking").
-- Reasoning effort: no aplicable.
-- Decodificación especulativa: no aplicable.
-- Entrada de imagen: no aplicable.
-- Entrada/salida de audio: no aplicable.
-- Muestreo (`sampling`): estado "?" / no determinado en la model card del paquete.
-- Capacidades multilingües: no disponibles en la información del repositorio.
+- Generacion de texto y conversacion multi-turno por API compatible con OpenAI (`/v1/chat/completions`).
+- Razonamiento con etiquetas think: el nombre del modelo indica que se ha entrenado para emitir cadenas de razonamiento, aunque la tabla de features del paquete marca "reasoning / thinking" como "not applicable" (no se ha validado en este runtime).
+- Contexto de 40.960 tokens por peticion.
+- Salida maxima de 4.096 tokens (preset `max_tokens`).
+- Concurrencia de 1 peticion simultanea.
+- Tool calling: no soportado en este paquete.
+- Vision, audio y decoding especulativo: no soportados en este paquete.
+- Multilingue: no disponible (no se listan idiomas en los metadatos).
 
 ## Casos de uso
 
-- Prototipado de pilas de inferencia sobre AMD Strix Halo: el paquete permite lanzar un endpoint compatible con OpenAI en una APU Ryzen AI Max+ 395 sin depender de CUDA, útil para validar la viabilidad de inferencia local de un modelo de 12B en Q4_K_M.
-- Evaluación comparativa Loom frente a llama.cpp: la propia model card define gates de correctitud (greedy, KL, tool-calling loop, sampling) que permiten medir divergencias token a token frente a la referencia de llama.cpp sobre el mismo GGUF.
-- Integración en herramientas existentes con interfaz OpenAI: al exponer `/v1/chat/completions`, el modelo puede conectarse a clientes compatibles con la API de OpenAI sin adaptadores específicos.
-- Chat de contexto largo en local: con 40.960 tokens por petición, resulta adecuado para resumir o analizar documentos extensos (informes, expedientes técnicos, transcripciones) en un entorno de escritorio con GPU integrada AMD, siempre que se respete el límite de 1 petición concurrente.
-- Generación de texto sin censura en entornos de investigación: el nombre del checkpoint indica que el fine-tune elimina filtros de contenido, lo que puede tener interés para estudios de seguridad de modelos o trabajo creativo sin las restricciones habituales; requiere asumir las responsabilidades legales y éticas correspondientes.
-- Servidor personal de bajo consumo en un mini-PC con Strix Halo: el README menciona explícitamente Lemonade y `loom-serve`, configuraciones pensadas para ejecutar todo en local y evitar cuotas de API, aunque con la advertencia de que el runtime es un draft y aún requiere compilación manual.
+- Inferencia local en AMD Strix Halo: unico escenario confirmado por la documentacion, con `loom-serve --device=amdgpu://` o Lemonade, para obtener 26-27 tok/s de decodificacion a 85 W sin CUDA.
+- Procesado de documentos largos de hasta 32k tokens en local: el paquete alcanza 82,9 tok/s de prefill a 32k y 155,0 tok/s a 16k, suficiente para resumir informes extensos en una pasada.
+- Asistente conversacional con contexto de hasta 40.960 tokens en un unico usuario: adecuado para sesiones interactivas donde se mantiene documentacion de referencia larga.
+- Generacion de texto sin filtros de contenido: el modelo esta explicitamente etiquetado como "Uncensored-HERETIC", util en investigacion sobre alineacion y comportamiento de modelos fine-tuneados.
+- Evaluacion comparativa de runtimes AMD: el paquete incluye benchmarks reproducibles frente a llama.cpp ROCm, util para caracterizar el stack hrx-loom en Strix Halo.
+- Prototipado de agentes con cadena de razonamiento: el nombre indica capacidad de razonamiento explicito con etiquetas think, aunque no se ha validado en este runtime y el paquete no expone tool calling.
+- Uso educativo sobre cuantizacion Q4_K_M: permite observar el comportamiento de un modelo 12B en 4 bits en hardware integrado AMD, con traza de rendimiento por longitud de prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Rendimiento medido en AMD DevLab Dispatch Strix Halo (runner X2-LA03-S04-D01) a 85 W, el 26-12-2026, frente a llama.cpp ROCm `llamacpp-rocm/b1418`:
 
-La model card indica explícitamente que los resultados para Strix Halo (gfx1151) "are not yet re-measured" y que todos los gates de correctitud aparecen sin ejecutar. No hay comparativa de rendimiento frente a llama.cpp ni cifras de velocidad de generación.
+| Metrica | Loom (tok/s) | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode, prompt corto | 26,1 | -11 % |
+| Decode, contexto de 2k | 27,5 | -1 % |
+| Decode, contexto de 32k | 17,1 | -1 % |
+| Prefill, documento de 1k | 549,1 | -35 % |
+| Prefill, documento de 2k | 507,6 | -40 % |
+| Prefill, documento de 8k | 264,4 | -66 % |
+| Prefill, documento de 16k | 155,0 | -78 % |
+| Prefill, documento de 32k | 82,9 | -85 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa | no aplica | no aplica |
+
+Valores medianos de 3 sesiones; cada valor de sesion es la mediana de sus muestras (4 muestras para decode_2k, 1 para el resto). Margen calculado como (Loom / max(ROCm, Vulkan) - 1) x 100 %. Roofline: no calculado. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card. Como referencia orientativa por cuantización Q4_K_M de 12B, la cifra típica ronda los 7-8 GB de pesos más overhead de contexto, pero este dato **no lo proporciona el repositorio**.
-- GPU objetivo declarada: AMD Strix Halo (Ryzen AI Max+ 395, gfx1151) con backend ROCm/hrx-system.
-- GPUs NVIDIA/CUDA: no aplicable (el paquete Loom está dirigido a la pila ROCm de AMD).
-- Ajuste en GPU de consumo: no disponible; la model card solo menciona Strix Halo, que es una APU con memoria unificada.
-- Opciones de despliegue:
-  - Lemonade (`lemonade pull loom-draft/...`), aunque la model card advierte que las versiones publicadas todavía no pueden servir estos programas.
-  - `hrx-loom 0.3.0` con `loom-fetch` y `loom-serve --device=amdgpu://?completion_spin_ns=4294967295 --pool_backing=fixed`.
-  - Compilación manual de `loom-serve` desde el commit `85a695125d5336f3c8181ad08d9732ee4263f94f` de `loom-port` con Bazel (`bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`) mientras no exista una release que incluya ese cambio.
-- Latencia y throughput: no disponibles (no se han medido en esta release).
-- Concurrencia máxima: 1 petición simultánea.
+- VRAM: no disponible; el paquete solo documenta su ejecucion en GPUs integradas AMD Strix Halo con memoria unificada, y no se publica el consumo.
+- GPU recomendadas: AMD Strix Halo; no se han verificado otras GPU ROCm. No hay soporte CUDA documentado en esta model card.
+- GPU de consumo: no hay datos para RTX 4090, RTX 3090 u otras GPUs consumer; el 12B en Q4_K_M ocuparia previsiblemente unos 7-8 GB en pesos, pero no es una cifra publicada por el autor.
+- Opciones de despliegue: `loom-serve` (compilado desde `loom-port` commit `85a695125d` con Bazel) o Lemonade (`lemonade pull ...`). No se mencionan vLLM, TGI, Ollama ni llama.cpp en este repositorio.
+- Latencia y throughput: los de la tabla anterior (perfil 1 stream, Strix Halo a 85 W).
+- Power limit usado en las mediciones: 85 W.
+- Requiere espera activa (`completion_spin_ns=4294967295`) y `--pool_backing=fixed` para reproducir las cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Runtime | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Este paquete (`...-HERETIC-loom`) | 12B | 40.960 tokens | `.loom` (Loom / `loom-serve`, AMD) | MIT | Draft runtime, gates sin medir |
-| `mradermacher/Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC-GGUF` | 12B | No disponible | GGUF Q4_K_M (llama.cpp, Ollama, etc.) | No disponible | Base del paquete; sirve sujeto a la licencia del checkpoint mradermacher |
-| Mistral Nemo 12B base (Mistral AI) | 12B | No disponible en este repositorio | safetensors / GGUF | No disponible en este repositorio | Modelo de partida inferido por el nombre; no se detalla en la model card |
+| Loom / Mistral-Nemo-12B (este paquete) | 12.000 M | 40.960 tok | MIT | hrx-loom / Lemonade (AMD Strix Halo) | 26,1-27,5 tok/s decode; hasta 549,1 tok/s prefill |
+| llama.cpp ROCm `b1418` + mismo GGUF | 12.000 M | 65.536 tok (`-c 65536`) | MIT | llama.cpp ROCm | +1 % a +85 % por encima de Loom en las metricas medidas |
+| Mistral-Nemo-2407-12B original (Mistral AI / NVIDIA) | 12.000 M | 128.000 tok | Apache 2.0 | amplio | no disponible en esta busqueda |
 
-No hay datos de rendimiento comparado en el repositorio, por lo que la comparativa se limita a formato, licencia y disponibilidad.
+La comparativa con modelos equivalentes de otros autores no esta documentada; solo se dispone de la referencia frente a llama.cpp para el mismo GGUF.
 
 ## Limitaciones y advertencias
 
-- **Runtime en estado draft**: la model card advierte que las releases publicadas de `hrx-loom 0.3.0` y Lemonade todavía no pueden servir estos programas; hay que compilar `loom-serve` desde un commit concreto. Esto implica un riesgo real de incompatibilidad futura.
-- **Sin evidencia de correctitud**: todos los gates (`golden`, `kl`, `compare`, `sampling`, `agent`, etc.) aparecen como "not yet re-measured" en Strix Halo.
-- **Sin benchmarks de rendimiento**: no hay velocidad de generación, latencia ni comparativa frente a llama.cpp.
-- **Hardware limitado a AMD**: el paquete está generado para ROCm/hrx-system y el ejemplo usa `--device=amdgpu://`; no se contempla CUDA.
-- **Concurrencia única**: 1 petición concurrente, lo que lo descarta para cargas de producción con múltiples usuarios.
-- **Tool calling y barra "thinking"**: la model card marca ambos como "not applicable" pese a que el nombre del checkpoint incluye "Thinking"; los casos de uso con razonamiento explícito o llamadas a herramientas no están soportados por este paquete.
-- **Muestreo no determinado**: el estado de `sampling` es "?", por lo que no es posible ajustar con garantías temperatura, top_k, semilla o penalizaciones.
-- **Modelo "Uncensored"**: el propio nombre del checkpoint indica que se ha eliminado el alineamiento de seguridad; puede generar contenido sensible, inapropiado o inseguro y no es apto para entornos productivos orientados al público sin filtros externos.
-- **Licencia heredada poco clara**: la model card declara MIT para el paquete, pero el checkpoint base (`mradermacher/...-HERETIC-GGUF`) no detalla su licencia en esta información; conviene verificar la licencia original del modelo Mistral Nemo antes de uso comercial.
-- **Sin datos de idiomas**: no se pueden confirmar capacidades multilingües ni calidad en castellano.
-- **Riesgo de alucinación**: no se proporciona información sobre evaluación de fiabilidad; el modelo es un fine-tune comunitario y hay además un fine-tune adicional de "Uncensored" sobre el base, lo que suele reducir la adherencia a instrucciones y la calibración.
+- Paquete en estado "Draft runtime": la release publicada hrx-loom 0.3.0 y Lemonade no sirven estos programas; es necesario compilar `loom-serve` desde el commit `85a695125d` de `loom-port`.
+- Sin validacion de razonamiento: la tabla de features marca reasoning/thinking como "not applicable", pese a que el nombre del modelo indica entrenamiento con etiquetas think.
+- Solo una peticion concurrente; no hay tool calling, vision, audio ni decoding especulativo.
+- El modelo es un fine-tune "Uncensored-HERETIC": es previsible que contenga sesgos y contenido sin filtrar; requiere controles propios si se expone a usuarios.
+- Riesgo de alucinacion no evaluado: no hay benchmarks de fiabilidad ni de calidad conversacional.
+- Idiomas soportados no documentados en este paquete.
+- Licencia MIT declarada para el empaquetado y el fine-tune, pero conviene verificar la licencia del modelo base Mistral-Nemo (Apache 2.0 en el original) antes de uso comercial.
+- Tamano del repo reportado como 0,0 GB: conviene descargar y comprobar la integridad de los artefactos antes de usar en produccion.
+- Prefill reducido frente a llama.cpp, especialmente por encima de 8k tokens (hasta -85 % a 32k); no recomendado para cargas de documentos largos si se compara con una instalacion llama.cpp ya operativa.
+- Mediciones tomadas con 1 muestra en casi todas las filas (4 en decode_2k), en runners distintos por sesion; el propio autor declara una incertidumbre de +-3 %.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/mradermacher-Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC-loom
-- Checkpoint GGUF base: https://huggingface.co/mradermacher/Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC-GGUF
-- Generador `loom-port`: https://github.com/loom-fun/loom-port
-- Commit concreto de `loom-port` citado en la model card: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
-- Runtime ROCm `hrx-system`: https://github.com/ROCm/hrx-system
+- Hugging Face: https://huggingface.co/loom-draft/mradermacher-Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC-loom
+- Modelo base (GGUF): https://huggingface.co/mradermacher/Mistral-Nemo-2407-12B-Thinking-Claude-Gemini-GPT5.2-Uncensored-HERETIC-GGUF
 - Loom ecosystem website: https://loom-fun.github.io/loom-dev/
-- Lemonade (servidor local): https://lemonade-server.ai/docs/guide/install/
+- Repositorio loom-port (commit usado): https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Ejecucion de benchmark en DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/51909795323
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Fichero info.json citado en la model card: info.json (relativo al repositorio)
+
+Nota: la busqueda web realizada no ha devuelto documentacion tecnica relevante; los resultados obtenidos corresponden a herramientas y marcas homonimas no relacionadas con este modelo.

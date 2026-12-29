@@ -2,104 +2,109 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G-Vision-DSpark es un empaquetado de un solo fichero en formato Basalt que combina tres componentes: el modelo de texto abliterado Mix-128G derivado de DeepSeek-V4.1-Flash-1214, el proyector de vision de OrcaRouter y el drafter DSpark original de DeepSeek. Lo publica el usuario disillusioned (no el laboratorio DeepSeek) y esta pensado para servir el modelo con decodificacion especulativa y capacidad multimodal imagen-texto desde un unico archivo de 220,25 GiB.
+DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G-Vision-DSpark es un empaquetado de un solo archivo realizado por el usuario disillusioned sobre el modelo base DeepSeek-V4.1-Flash-1214, publicado por deepseek-ai. Se trata de una variante MoE en precision mixta (128G) a la que se ha aplicado la tecnica de abliteration (eliminacion de rechazos) por parte de OrcaRouter, se le ha anadido el proyector de vision de OrcaRouter y se le ha incorporado el drafter original de DSpark de DeepSeek para decodificacion especulativa.
 
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) en precision mixta, con pesos de expertos enrutados cuantizados en IQ1_S, IQ1_M e IQ2_XXS, y el resto de pesos de texto en BF16, F32 y cuantizaciones K (Q4_K, Q5_K, Q6_K). El pack incrusta tambien una tabla Engram de 103 GiB en IQ4_NL, el tokenizador y la plantilla de chat. La etiqueta "128G" proviene de la mezcla de OrcaRouter, no de un recuento de parametros verificado.
+El modelo resuelve la necesidad de disponer de un unico artefacto autocontenido que combine capacidades de texto e imagen (pipeline image-text-to-text) con un consumo de VRAM reducido mediante cuantizacion agresiva de los expertos enrutados (IQ1_S, IQ1_M, IQ2_XXS) y conservacion de pesos criticos en formatos de mayor precision (BF16, F32, Q4_K, Q5_K, Q6_K).
 
-Su relevancia es de nicho: es una conversion de conveniencia para quien quiera un unico fichero con vision, decodificacion especulativa y un modelo de texto con el comportamiento de rechazo reducido, servido con el runtime Basalt 0.10.0. No es un modelo oficial de DeepSeek y no tiene benchmarks medidos.
+Es relevante porque permite despliegue en dos GPU RTX PRO 6000 Blackwell de 96 GB con un rendimiento medido de 172,6 tokens/s en un cliente y 492,0 tokens/s agregados con 20 clientes concurrentes, gracias a la decodificacion especulativa DSpark integrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE en precision mixta (derivado de DeepSeek-V4.1-Flash-1214) |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (mixture of experts) con proyector de vision y drafter especulativo DSpark |
+| Parametros totales | no disponible (denominacion "128G" en el nombre del repositorio) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1.048.576 tokens configurados en el ejemplo de servicio (`--max-context 1048576`); el contexto efectivo depende de la colocacion en memoria y de la VRAM libre |
-| Tipos de cuantizacion | Expertos enrutados: IQ1_S, IQ1_M, IQ2_XXS. Otros pesos de texto: BF16, F32, Q4_K, Q5_K, Q6_K. Tabla Engram: IQ4_NL. Proyector de vision: BF16 y F32. Drafter DSpark: MXFP8, MXFP4, BF16 y F32 |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Longitud de contexto | 1.048.576 tokens (configurada en los benchmarks) |
+| Tipos de cuantizacion | Mixta: IQ1_S, IQ1_M, IQ2_XXS (expertos enrutados); BF16, F32, Q4_K, Q5_K, Q6_K (resto de pesos de texto); IQ4_NL (tabla Engram); MXFP8, MXFP4, BF16, F32 (drafter) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | Basalt (fichero unico `.basalt` de 236.487.819.237 bytes, 220,25 GiB) |
-| Libreria | basalt |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 236,5 GB |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 y orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF |
-| Fecha de creacion | 2026-12-22 |
+| Formato de pesos | Pack Basalt de archivo unico (basado en GGUF; repo de 236,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El pack integra tres piezas. Primero, un modelo de texto MoE abliterado (Mix-128G) procedente de OrcaRouter, que a su vez deriva de DeepSeek-V4.1-Flash-1214; "abliterated" indica una modificacion de pesos orientada a reducir el comportamiento de rechazo. Segundo, el proyector de vision BF16/F32 de OrcaRouter, incrustado en el pack y verificado por SHA-256 frente al original. Tercero, el drafter DSpark original de DeepSeek, en formatos MXFP8, MXFP4, BF16 y F32, que habilita decodificacion especulativa.
+El modelo parte de DeepSeek-V4.1-Flash-1214, un modelo MoE de deepseek-ai, y hereda los pesos originales en su mayoria, excepto el modelo de texto, que proviene de una version abliterated de OrcaRouter (orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF). La conversion Basalt combina tres componentes: el modelo de texto abliterated en el pack Mix-128G, el proyector de vision de OrcaRouter (en BF16 y F32) y el drafter DSpark original de DeepSeek.
 
-La cuantizacion es heterogenea: los expertos enrutados van en formatos de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS), mientras que los pesos no enrutados se conservan en BF16, F32 o cuantizaciones K de mayor calidad. La tabla Engram, de 103 GiB, se lee de disco por defecto y debe alojarse en NVMe local rapido. El tokenizador y la plantilla de chat van embebidos en el pack.
+El pack conserva 1.027 tensores originales y expande 16 de ellos para compatibilidad, sumando 1.043 tensores que coinciden por SHA-256 con los cinco shards GGUF preparados. Los 14 checksums de seccion pasan y las 11 secciones de pesos de texto, indices y tokenizer coinciden por SHA-256 con el pack Mix-128G solo de texto. El proyector embebido coincide por SHA-256 con el proyector BF16 de OrcaRouter y el drafter pasa la comprobacion de formato DSpark de Basalt. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-El autor reporta verificaciones de integridad: 14 checksums de seccion correctos, 11 secciones con pesos de texto, indices y tokenizador coincidentes por SHA-256 con el pack de texto Mix-128G, 1.027 tensores preservados y 16 expandidos para compatibilidad (1.043 en total, coincidentes con los cinco shards GGUF preparados), y el drafter supero la comprobacion de formato DSpark de Basalt. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO.
+La abliteration reduce el comportamiento de rechazo del modelo de texto, lo que implica que puede generar contenido danino. El drafter utiliza los pesos originales de DeepSeek.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Entrada multimodal imagen-texto mediante el proyector de vision incrustado (pipeline image-text-to-text).
-- Decodificacion especulativa con el drafter DSpark: el parametro `--spec 6` permite hasta cinco tokens de borrador junto al ultimo token aceptado, y `--draft-experts 128` habilita todos los expertos en cada etapa del drafter.
-- Carga dinamica del codificador de vision bajo demanda en la primera GPU (`--vision dynamic`).
-- Contexto configurable hasta 1.048.576 tokens.
-- Comportamiento de rechazo reducido por la abliteracion del modelo de texto base.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento o thinking: no disponible en la informacion proporcionada.
+- Generacion de texto e inferencia con arquitectura MoE de gran escala.
+- Capacidad de vision: el pipeline es image-text-to-text y el proyector de vision esta integrado en el pack.
+- Decodificacion especulativa mediante el drafter DSpark (configurable con `--spec` y `--draft-experts`).
+- Soporte multilingue limitado a ingles y chino.
+- Modo de razonamiento desactivable (los benchmarks se realizaron con reasoning disabled).
+- Generacion de guias de implementacion numeradas de forma consistente (usado como prompt de prueba).
+- Compatibilidad de inferencia via el runtime Basalt.
+- No se documenta tool calling, function calling ni soporte de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Servicio multimodal unificado en un solo fichero: desplegar generacion de texto y comprension de imagenes con un unico artefacto `.basalt`, sin gestionar por separado el modelo, el proyector y el drafter.
-- Inferencia de contexto muy largo: conversaciones o documentos de hasta 1.048.576 tokens configurados, util para analisis de repositorios, expedientes o corpus extensos, siempre que la colocacion en memoria y la VRAM libre lo permitan.
-- Aceleracion de la generacion con decodificacion especulativa: activar `--spec 6` y `--draft-experts 128` para reducir la latencia por token en entornos con dos GPU de 96 GB, a la espera de mediciones en el sistema objetivo.
-- Despliegue en hardware de gama profesional: el ejemplo del autor usa dos RTX PRO 6000 Blackwell de 96 GB en modo split con KV en fp8, adecuado para equipos con 192 GB de VRAM agregada.
-- Evaluacion de modelos abliterados: investigar el efecto de la reduccion de rechazo en tareas de seguridad, con la advertencia de que el modelo puede generar contenido danino.
-- Procesamiento de imagenes con carga bajo demanda: usar `--vision dynamic` para cargar el codificador de vision solo cuando llega una peticion con imagen, ahorrando VRAM en cargas de trabajo mayoritariamente de texto.
-- Integracion en pipelines de investigacion sobre MoE de baja precision: estudiar el impacto de cuantizar expertos enrutados a IQ1/IQ2 manteniendo el resto en BF16 y cuantizaciones K.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno apoyandose en una ventana de contexto configurada de 1.048.576 tokens, util para historiales extensos de cliente.
+- Procesamiento de documentos con imagenes: al tratar entrada image-text-to-text, puede analizar capturas, diagramas o formularios escaneados junto a texto, integrándose en pipelines de extraccion.
+- Generacion de codigo y guias tecnicas: el modelo se comprobo generando guias de implementacion numeradas; adecuado para asistentes de documentacion tecnica.
+- Despliegue de alto rendimiento con decodificacion especulativa: en configuraciones de un solo cliente con `--spec 6 --draft-experts 128` alcanza 172,6 tokens/s, apto para aplicaciones de baja concurrencia que exigen baja latencia (116,3 ms al primer texto).
+- Servicio concurrente para cargas moderadas: con 20 clientes y drafting desactivado alcanza 492,0 tokens/s agregados, util para servidores de inferencia con varios usuarios simultaneos.
+- Investigacion en modelos abliterated: apropiado para estudios de seguridad sobre comportamiento de rechazo y evaluacion de riesgos de contenido, dado que se reduce el rechazo del modelo de texto.
+- Prototipado de modelos multimodales en investigacion: combinacion de texto y vision en un unico pack, conveniente para experimentos que requieren un artefacto autocontenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el rendimiento en doble GPU, la tasa de aceptacion del drafter y la calidad de imagen extremo a extremo aun no se han medido para este pack.
+El autor publica mediciones de rendimiento (throughput y latencia) en dos GPU RTX PRO 6000 Blackwell Max-Q de 96 GB, con Basalt 0.10.0, KV cache FP8, 64 slots de peticion y dos rondas en caliente el 22 de diciembre de 2026. Los prompts fueron cortos y no ejercitaron el limite de contexto de 1.048.576 tokens. No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.).
+
+| Clientes | Spec / Experts | Total tok/s | Cambio | Decode tok/s por stream | Primer texto (ms) | Aceptacion draft |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | Off | 115,9 | — | 118,7 | 113,7 | — |
+| 1 | 3 / 32 | 165,3 | +42,7% | 171,7 | 121,0 | 63,6% |
+| 1 | 6 / 32 | 165,0 | +42,4% | 172,1 | 132,6 | 62,5% |
+| 1 | 6 / 128 | 172,6 | +48,9% | 179,3 | 116,3 | 69,5% |
+| 1 | 8 / 32 | 167,2 | +44,3% | 173,4 | 116,0 | 65,7% |
+| 20 | Off | 492,0 | — | 30,2 | 1925,1 | — |
+| 20 | 3 / 32 | 419,3 | -14,8% | 23,8 | 2102,1 | 54,0% |
+| 20 | 6 / 32 | 388,6 | -21,0% | 25,9 | 2222,9 | 50,3% |
+| 20 | 6 / 128 | 405,4 | -17,6% | 26,7 | 1984,8 | 52,1% |
+| 20 | 8 / 32 | 407,9 | -17,1% | 24,5 | 2105,5 | 52,0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; el pack ocupa 220,25 GiB en disco y la tabla Engram de 103 GiB se lee de disco por defecto. El ejemplo de servicio asume dos GPU de 96 GB (192 GB agregados) en modo split con KV en fp8.
-- GPU recomendadas: dos RTX PRO 6000 Blackwell de 96 GB segun el ejemplo del autor. No hay datos para A100, H100 ni otras GPU.
-- GPU de consumo: no disponible; el tamano del pack y la tabla Engram de 103 GiB hacen inviable un despliegue en GPU de consumo con la configuracion descrita.
-- Almacenamiento: NVMe local rapido obligatorio para la tabla Engram.
-- Opciones de despliegue: runtime Basalt 0.10.0 (release de GitHub), con el comando `basalt serve`, `--gpu 0,1 --gpu-mode split --kv fp8 --spec 6 --draft-experts 128 --vision dynamic --max-context 1048576 --max-running 1`. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponibles; el autor indica que esta configuracion esta pendiente de pruebas en el sistema objetivo.
+- VRAM estimada: no disponible de forma explícita; el autor indica despliegue en dos GPU RTX PRO 6000 Blackwell de 96 GB (total 192 GB) con el pack de 256 GB de repo (236,5 GB) en modo split.
+- GPU recomendadas: dos RTX PRO 6000 Blackwell de 96 GB para el rendimiento publicado. No se proporcionan pruebas con otros acceleradores.
+- Cabe en consumer GPU: no disponible; el tamano del pack (236,5 GB) y el requisito split de dos GPU de 96 GB sugieren que no cabe en GPU consumer estandar.
+- Opciones de despliegue: Basalt 0.10.0 (runtime especifico mencionado en la model card), con opciones de servidor y direct I/O; no se mientan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: ver tabla de benchmarks (172,6 tokens/s en un cliente, 492,0 tokens/s agregados con 20 clientes, primer texto de 116,3 ms en un cliente y p95 de 1925,1 ms con 20 clientes).
+- Las mediciones son preliminares (dos rondas) y aplican solo a la build 0.10.0 probada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base oficial) | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face, deepseek-ai |
-| DeepSeek-V4.1-Flash-1214-abliterated-GGUF (OrcaRouter) | no disponible | no disponible | Proyector de vision BF16 incluido | no disponible en la informacion | Hugging Face, orcarouter |
-| DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G (Mix-128G de texto) | no disponible | no disponible | No | MIT | Hugging Face, disillusioned |
-| Este pack (Vision-DSpark) | no disponible | Hasta 1.048.576 configurados | Si, proyector BF16/F32 | MIT | Hugging Face, disillusioned |
+No se han identificado en la informacion disponible modelos comparables de la misma categoria (MoE multimodal cuantizado con abliteration). Se sugiere comparar con el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 y con la version orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF, pero sus especificaciones completas no estan en la informacion proporcionada.
 
-Los datos de parametros, contexto y rendimiento de los modelos comparables no estan disponibles en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G-Vision-DSpark (este | no disponible | 1.048.576 | MIT | HF |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | HF |
+| orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF | no disponible | no disponible | no disponible | HF |
 
 ## Limitaciones y advertencias
 
-- El modelo de texto esta abliterado: OrcaRouter redujo el comportamiento de rechazo y el autor advierte de que puede generar contenido danino; hay que revisar las notas de uso de origen antes del despliegue.
-- Riesgo de alucinacion: no cuantificado; no hay benchmarks ni evaluaciones publicadas para este pack.
-- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
-- La cuantizacion de expertos enrutados a IQ1_S, IQ1_M e IQ2_XXS puede degradar la calidad frente al modelo base en BF16; no hay mediciones que lo cuantifiquen.
-- El contexto maximo de 1.048.576 tokens es una configuracion del servidor, no una garantia: el contexto efectivo depende de la colocacion en memoria y de la VRAM libre.
-- Requiere NVMe local rapido para la tabla Engram de 103 GiB; un almacenamiento lento degradara la latencia.
-- La configuracion de servicio del ejemplo esta pendiente de pruebas en el sistema objetivo; no hay datos de latencia ni throughput.
-- El drafter usa los pesos originales de DeepSeek, no los abliterados; la interaccion entre ambos no esta evaluada.
-- Licencia MIT en el pack, pero las condiciones de los modelos de origen (DeepSeek-V4.1-Flash-1214 y el GGUF de OrcaRouter) no se detallan en la informacion proporcionada; conviene verificar su compatibilidad para uso comercial.
-- El pack no es un modelo oficial de DeepSeek y no cuenta con soporte del laboratorio.
+- El modelo esta abliterated: reduce el comportamiento de rechazo y puede generar contenido danino; revisar las notas de uso de OrcaRouter antes de desplegar.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Solo soporta ingles y chino; no se documentan otros idiomas.
+- Las pruebas de benchmarks no ejercitaron la ventana de 1.048.576 tokens, por lo que el rendimiento con contexto largo es desconocido.
+- La calidad de imagen (proyector de vision) permanece sin medir; solo se valido una comprobacion basica con imagen roja.
+- Las comprobaciones de decodificacion greedy produjeron tokens diferentes con drafting activado y desactivado, lo que puede causar inconsistencias deterministas.
+- Los resultados de rendimiento aplican solo a la build Basalt 0.10.0 de 0.10.0 en un entorno compartido con NUMA; pueden no ser reproducibles en otros entornos.
+- Licencia MIT: permite uso comercial, pero la procedencia abliterated conlleva responsabilidades adicionales sobre contenido generado.
+- El tamano del pack (236,5 GB) y el requisito de dos GPU de 96 GB limitan el despliegue a infraestructura de gama alta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G-Vision-DSpark
-- Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Modelo base abliterado GGUF (OrcaRouter): https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF
-- Notas de uso de OrcaRouter: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/blob/5eb4c98642af002456366f559d3b27419d2cc53b/README.md
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Modelo abliterated (OrcaRouter): https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF
+- Repositorio del pack de texto Mix-128G: https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G
 - Proyector de vision de OrcaRouter: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/tree/5eb4c98642af002456366f559d3b27419d2cc53b
 - Drafter DSpark original de DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/1589ebaad349c28fa53ee02584ff0b48c1728522
-- Pack de texto Mix-128G: https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G/tree/cdd2a26d357c5c9db12b03235cff735050f75691
-- Release de Basalt 0.10.0: https://github.com/jesdga95/basalt/releases/tag/v0.10.0
-- Guia de DeepSeek en Basalt: https://github.com/jesdga95/basalt/blob/v0.10.0/docs/models/deepseek41.md
+- Notas de uso de OrcaRouter: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/blob/5eb4c98642af002456366f559d3b27419d2cc53b/README.md
+- Release de Basalt 0.10.0: https://github.com/jesdga95/basalt/releases/tag/

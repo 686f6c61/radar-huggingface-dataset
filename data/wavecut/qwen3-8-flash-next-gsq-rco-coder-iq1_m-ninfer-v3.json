@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-v3",
   "created_at": "2026-10-05T14:39:59.000Z",
-  "updated_at": "2026-12-24T16:46:57.000Z",
+  "updated_at": "2026-12-28T17:41:56.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 5219,
+  "downloads_30d": 5170,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

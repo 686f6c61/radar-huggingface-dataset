@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-LiteRT-LM es una conversión a LiteRT-LM del modelo Qwen3.8-Flash-Next de Qwen, un modelo de lenguaje de 180.000 millones de parámetros con arquitectura MoE. La conversión ha sido realizada por el usuario mlboydaisuke y empaqueta el modelo en formato `.litertlm` con cuantización int4, pensado para ejecutarse en la GPU de un Apple M4 Max con 128 GB de memoria unificada y en GPUs NVIDIA de gran formato bajo Linux.
+Qwen3.8-Flash-Next-LiteRT-LM es una conversión al formato LiteRT-LM de Qwen3.8-Flash-Next, el modelo de lenguaje de 180 000 millones de parámetros publicado por Qwen (Alibaba). La conversión la realiza el usuario mlboydaisuke y empaqueta los pesos en ficheros `.litertlm` cuantizados en int4 para ejecutarse en la GPU local de un Apple Mac con chip M4 Max y 128 GB de memoria unificada, o en una GPU NVIDIA de gran tamaño bajo Linux. El modelo resuelve el problema de ejecutar un MoE de escala frontera en hardware de consumo sin servidor, mediante cuantización a 4 bits y un runtime específico de Google.
 
-El modelo resuelve el problema de ejecutar en local un modelo de 180.000 millones de parámetros sin necesidad de compilar nada: una única orden con `uvx` descarga el archivo y abre la inferencia. Es relevante porque demuestra que un modelo de ese tamaño, cuantizado a int4, cabe en memoria unificada de un portátil de Apple y alcanza unos 45 tokens por segundo, con un modo de pensamiento configurable mediante las etiquetas think que el modelo imprime antes de la respuesta.
+El repositorio, de 380,7 GB, contiene dos ficheros principales: `Qwen3.8-Flash-Next_int4_gpu_v0210.litertlm` (98,0 GB, para Mac, con plantilla de chat y contexto por defecto de 4 096 tokens ampliable hasta 32 764) y `Qwen3.8-Flash-Next-int4.litertlm` (92,3 GB, para NVIDIA Linux, sin plantilla y contexto de 2 048 tokens). Es relevante ahora porque demuestra latencias de decodificación de 37 a 51 tokens por segundo en un M4 Max, con lectura de prompt a 638,8 tokens por segundo, con un único comando reproducible.
 
-El repositorio ocupa 282,7 GB e incluye dos variantes: una para Mac (98,0 GB, con plantilla de chat) y otra para GPU NVIDIA bajo Linux (92,3 GB). Solo admite texto y no dispone de información publicada sobre idiomas soportados.
+El modelo es solo de texto, soporta modo de razonamiento (etiquetas think) configurable mediante `reasoning_effort` y `--thinking=false`, y está publicado bajo la licencia `qwen-community-1.0`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según etiquetas del repositorio; detalles internos no disponibles) |
-| Parametros totales | 180.000 millones (según la model card) |
+| Arquitectura | MoE (Mixture of Experts) transformer, segun tags del repo; detalles internos no disponibles |
+| Parametros totales | ~180 000 millones |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2.048 tokens por defecto; ampliable a 16.384 con `--max-num-tokens 16384` (32.764 máximo indicado en la model card) |
-| Tipos de cuantizacion | int4 (variante para NVIDIA) e int4 con fp16 en la ruta de atención/embeddings (variante para Mac) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (categoría "other") |
-| Formato de pesos | litertlm (LiteRT-LM) |
+| Longitud de contexto | 4 096 tokens por defecto (Mac, ampliable con `--max-num-tokens 16384`, maximo probado 32 764); 2 048 tokens en la variante NVIDIA |
+| Tipos de cuantizacion | Solo int4 (pesos); activaciones cuantizadas en CPU segun LiteRT-LM |
+| Idiomas soportados | no disponible (la model card no detalla; hereda los del modelo base Qwen3.8-Flash-Next) |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | `.litertlm` (LiteRT-LM), ficheros de 98,0 GB y 92,3 GB |
+| Modalidad | Solo texto |
+| Tamano del repo | 380,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, de Qwen, con 180.000 millones de parámetros y arquitectura MoE según las etiquetas del repositorio. La conversión mantiene las capacidades de razonamiento del original: el modelo imprime primero su razonamiento (etiquetas think) y a continuación la respuesta, con un modo de "esfuerzo de razonamiento" configurable (`reasoning_effort: low`) o desactivable mediante `--thinking=false`. En la model card no se especifican detalles sobre el número de tokens de entrenamiento, la composición del dataset ni técnicas de alineación (RLHF/DPO).
+El modelo base Qwen3.8-Flash-Next es un MoE de aproximadamente 180 000 millones de parámetros desarrollado por Qwen. La conversión LiteRT-LM mantiene los pesos en int4 y, segun la model card, los dos ficheros contienen las mismas matrices grandes salvo la capa de salida. Un fichero interno de 26 GB se lee de disco por bloques durante la ejecución, por lo que se recomienda almacenarlo en SSD.
 
-La innovación técnica relevante de esta conversión no está en el entrenamiento, sino en el empaquetado: los pesos se almacenan en formato `.litertlm` con cuantización int4, y una tabla de 26 GB se lee desde el SSD pieza a pieza durante la ejecución. El archivo para Mac incorpora plantilla de chat y una ventana de 4.096 tokens compartida entre prompt, razonamiento y respuesta (ampliable hasta 16.384 a petición), mientras que el archivo para NVIDIA parte de 2.048 tokens.
+No se proporciona información sobre el dataset de entrenamiento, número de tokens, composición del corpus ni técnicas de alineación (RLHF, DPO) del modelo base. Lo que sí se detalla es el modo de razonamiento: el modelo imprime primero su "thought" (bloque de razonamiento con etiquetas think) y luego la respuesta; por defecto razona a esfuerzo máximo, ajustable con `reasoning_effort: "low"` o desactivable con `--thinking=false`. La conversión añade una plantilla de chat al fichero de Mac (no así al de NVIDIA).
 
 ## Capacidades
 
-- Generación de texto en modo conversacional de un turno y multi-turno (conversaciones de tres turnos verificadas).
-- Modo de pensamiento (etiquetas think) antes de la respuesta, configurable en esfuerzo bajo o desactivado.
-- Razonamiento aritmético y de cálculo: la model card verifica 36 de 36 respuestas correctas en 12 preguntas cortas repetidas tres veces.
-- Generación de código: se ha probado la escritura de un programa de lista de tareas con razonamiento activado.
-- Soporte de tool calling: se verificó en Python una pregunta que requiere llamada a herramienta.
-- Comprensión de textos largos: verificado con 10 preguntas sobre textos de entre 1.476 y 10.105 tokens (con pensamiento desactivado).
-- Reproducción de datos largos: 12 prompts de entre 1.230 y 3.683 tokens con un número de 48 dígitos que debía reproducirse.
-- Capacidades multilingües: no disponibles (el repositorio no lista idiomas).
-- Visión y audio: no soportados; la model card indica explícitamente que el modelo "takes text only".
+- Generación de texto en modo chat y completado con razonamiento extendido.
+- Modo de razonamiento configurable (etiquetas think, niveles `low` y desactivado).
+- Tool calling: probado en Python con una pregunta que requirió llamada a herramienta, con resultado correcto segun el autor.
+- Preguntas de respuesta corta y de una sola respuesta correcta: 36 de 36 correctas en 12 preguntas repetidas tres veces.
+- Manejo de prompts largos: probado con textos de 1 476 a 10 105 tokens (con razonamiento desactivado) y reproducción de números de 48 dígitos.
+- Conversaciones multiturno: chat de tres turnos verificado con resultado correcto.
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Visión y audio: no soportados (el modelo es explícitamente solo texto).
 
 ## Casos de uso
 
-- Razonamiento local en estación de trabajo Mac: ejecutar un modelo de 180.000 millones de parámetros íntegramente en un M4 Max de 128 GB permite tareas de razonamiento complejo sin salida a la nube, con latencias de unos 45 tokens por segundo.
-- Asistente conversacional en terminal: el comando sin `--prompt` abre un chat interactivo, adecuado para consultas técnicas puntuales con historial de conversación de varios turnos.
-- Generación de código asistida: el soporte de tool calling y su capacidad de escribir programas completos (verificado con una lista de tareas) lo hacen apto como copiloto local para desarrollo en entornos sin conexión.
-- Procesamiento de documentos largos: con `--max-num-tokens 16384` y el razonamiento desactivado, puede responder preguntas sobre textos de hasta 10.000 tokens, útil para análisis de contratos o informes extensos en local.
-- Verificación de cálculos y aritmética: la precisión verificada en preguntas aritméticas (36/36) lo hace viable para comprobación de cálculos en hojas de cálculo o scripts de validación.
-- Investigación y evaluación de cuantizaciones: como caso de estudio de cómo se comporta un MoE de 180.000 millones de parámetros bajo cuantización int4 en memoria unificada, útil para quienes miden trade-offs de precisión y latencia.
-- Despliegue soberano en GPU NVIDIA: la variante para Linux en RTX PRO 6000 (51,3 tokens/s) permite montar un servicio de inferencia local con datos que no abandonan la infraestructura propia.
+- Asistente local de razonamiento y matemáticas: el modelo resuelve operaciones y preguntas con cadena de pensamiento (por ejemplo, 17 + 25 = 42 verificable), útil como copiloto personal sin conexión a servidores.
+- Generación de código en local: probado generando un programa de lista de tareas; con `reasoning_effort: "low"` el razonamiento se acorta y produce el código en menos de 4 096 tokens.
+- Procesamiento de documentos largos (hasta ~10 000 tokens): resumen o preguntas sobre contratos e informes técnicos con el razonamiento desactivado para evitar agotar el contexto.
+- Prototipado de agentes con tool calling: la model card documenta que una pregunta que requiere llamada a herramienta se resolvió correctamente, lo que sirve para validar flujos agenticos en local.
+- Evaluación comparativa de cuantización int4: el fichero permite medir el impacto de la cuantización en calidad y velocidad sin depender de nubes, con latencias reproducibles (37-51 tok/s en M4 Max).
+- Laboratorio de investigación en Mac: desarrolladores con M4 Max pueden experimentar con un MoE de 180 000 millones en hardware de escritorio para estudiar el comportamiento de razonamiento variable (`reasoning_effort`).
+- Transcripción/reformulación de textos largos: reproducción exacta de cadenas de 48 dígitos y de textos de hasta 10 000 tokens, adecuada para tareas de copia estructurada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento medidos que aparecen en la model card son de velocidad de inferencia:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son de latencia y validación funcional:
 
-| Plataforma | Archivo | Velocidad de respuesta | Velocidad de lectura del prompt | Contexto |
-|---|---|---:|---:|---:|
-| Apple M4 Max (40 núcleos GPU, 128 GB, macOS 27.0) | `Qwen3.8-Flash-Next-int4_fp16_v0210.litertlm` (98,0 GB) | 45,04 tokens/s | 639,8 tokens/s | 2.048 |
-| Apple M4 Max (mismo equipo) | `Qwen3.8-Flash-Next-int4.litertlm` (92,3 GB) | 36,78 tokens/s | 334,9 tokens/s | 2.048 |
-| NVIDIA RTX PRO 6000 (97.887 MiB) bajo Linux | `Qwen3.8-Flash-Next-int4.litertlm` (92,3 GB) | 51,3 tokens/s | no disponible | no disponible |
-
-Nota de la model card: con texto nuevo en lugar de texto repetido, las velocidades bajan a entre 42,4 y 44,3 tokens/s de respuesta y entre 298 y 572 tokens/s de lectura del prompt; justo tras el arranque, a 35,7 y 161,6 respectivamente.
+| Metrica | Valor |
+|---|---|
+| Decodificacion (M4 Max, fichero Mac, contexto 2048) | 50,51 tok/s |
+| Decodificacion (M4 Max, fichero NVIDIA) | 36,78 tok/s |
+| Lectura de prompt (M4 Max, fichero Mac) | 638,8 tok/s |
+| Lectura de prompt (M4 Max, fichero NVIDIA) | 334,9 tok/s |
+| Decodificacion (RTX PRO 6000, Linux) | 51,3 tok/s |
+| Verificacion funcional | 36/36 respuestas cortas correctas; 1 respuesta vacia en 30 turnos de diez chats |
+| Tiempo de arranque | 114 s en el primer uso; 9 s con cache en memoria; 21-24 s adicionales sin cache |
 
 ## Requisitos de hardware
 
-- Memoria: 128 GB de memoria unificada en Mac; el modelo ocupa unos 77 GB. En la model card se advierte que otros programas llegaron a ocupar hasta 43 GB adicionales durante las pruebas.
-- Disco: 167 GB libres. El primer arranque escribe 68,4 GB de caché junto al archivo; con `--max-num-tokens 16384` se añaden otros 68,4 GB de caché. La tabla de 26 GB se lee del SSD pieza a pieza, por lo que se recomienda SSD.
-- GPU recomendadas: Apple M4 Max con 40 núcleos GPU y 128 GB (45,04 tokens/s); NVIDIA RTX PRO 6000 con al menos 97.887 MiB bajo Linux (51,3 tokens/s). No se ha probado en otras GPU ni en CPU.
-- GPU de consumo: no cabe. La model card indica además que un archivo de este tamaño no cabe en la memoria de un teléfono.
-- Despliegue: LiteRT-LM 0.21.0 mediante `uvx` o `pip install` (Python 3.11 o superior). El repositorio incluye un script en `NVIDIA_LINUX.md` para GPU NVIDIA. No se han comprobado `litert-lm serve` ni frameworks alternativos (vLLM, llama.cpp, Ollama, TGI).
-- Tiempos de arranque: con el archivo ya en un SSD externo, 120 segundos en la primera ejecución, 13 segundos en una segunda con la caché en memoria y unos 30 segundos adicionales sin ella.
-- Latencia y throughput: los de la tabla de benchmarks; con texto nuevo, 42,4 a 44,3 tokens/s de respuesta en el M4 Max.
+- Memoria unificada: ~77 GB de los 128 GB disponibles en un Apple M4 Max; el sistema debe liberar espacio previo (otros procesos ocupaban hasta 37 GB en las pruebas).
+- Disco: 167 GB libres (98-92 GB del modelo + 68,2 GB de cache generada en el primer arranque; `--max-num-tokens 16384` añade otros 68,2 GB).
+- GPU recomendadas: Apple M4 Max (40 núcleos GPU, 128 GB) y NVIDIA RTX PRO 6000 (97 887 MiB) en Linux.
+- No cabe en GPU de consumo: el tamaño del fichero (92-98 GB) impide ejecutarlo en RTX 4090 (24 GB) u otras tarjetas de 24-48 GB; la model card indica además que no cabe en memoria de un móvil.
+- Despliegue: LiteRT-LM 0.21.0 (repositorio google-ai-edge/LiteRT-LM) con `uvx --from litert-lm==0.21.0 litert-lm run`; también vía Python `pip install litert-lm==0.21.0`. No probado: `litert-lm serve`, agentes, otras versiones.
+- Latencia y throughput: ver tabla de benchmarks; en pruebas Python 196 respuestas oscilaron entre 37 y 49 tok/s (mediana 45 tok/s). No se descompone la actividad de disco en esos valores.
+- El fichero NVIDIA requiere un script Python facilitado en `NVIDIA_LINUX.md` y para Linux; no tiene plantilla de chat.
+- No se ha probado en CPU (donde LiteRT-LM cuantiza activaciones) ni con otros programas usando la GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Rendimiento verificado | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|---|
-| Qwen3.8-Flash-Next-LiteRT-LM (este) | 180.000 M | 2.048 por defecto; 16.384 con opción | int4 / int4 fp16, litertlm | 45,04 tokens/s en M4 Max; 51,3 en RTX PRO 6000 | qwen-community-1.0 | Hugging Face, LiteRT-LM 0.21.0 |
-| Qwen/Qwen3.8-Flash-Next (original) | 180.000 M | no disponible | no disponible en la información proporcionada | no disponible | licencia de Qwen (no detallada) | Hugging Face |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento observado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-LiteRT-LM (este) | ~180B MoE | 4K-32K segun config | 37-51 tok/s en M4 Max; 51,3 tok/s en RTX PRO 6000 | qwen-community-1.0 | LiteRT-LM 0.21.0, Mac M4 Max 128 GB y NVIDIA Linux |
+| Qwen/Qwen3.8-Flash-Next (base) | ~180B MoE | no disponible | no disponible | qwen-community-1.0 | Peso original; requiere infraestructura de servidor |
+| Otros modelos 180B en int4 | ~180B | variable | no disponible en la información | variable | no disponible en la información |
 
-La model card no ofrece comparaciones frente a otros modelos de 180.000 millones de parámetros ni frente a otros empaquetados para ejecución local, por lo que no hay datos contrastables más allá del propio modelo base.
+Nota: no se han identificado en la fuente otros modelos convertidos a LiteRT-LM de este tamaño, ni cifras públicas de benchmarks del modelo base. La comparación disponible es únicamente con el modelo original.
 
 ## Limitaciones y advertencias
 
-- Razonamiento excesivamente largo: el modelo piensa con el máximo esfuerzo por defecto, como el original, y prompt, pensamiento y respuesta comparten 4.096 tokens en el archivo para Mac. En la prueba de un programa de lista de tareas agotó incluso 16.384 tokens sin llegar a la respuesta. Mitigación: `reasoning_effort: low` o `--thinking=false`.
-- Prompts y conversaciones largos: requieren `--max-num-tokens 16384`, lo que añade otros 68,4 GB de caché y un primer arranque largo.
-- Respuestas vacías: en la model card se documenta un caso de 5 respuestas en una conversación por terminal y 1 de 30 en diez conversaciones adicionales en las que la respuesta termina tras el pensamiento sin texto posterior. Repetir la pregunta con otras palabras; un reinicio devuelve la misma respuesta a las mismas palabras.
-- Opciones de muestreo sin `--top-k`: LiteRT-LM 0.21.0 elige el token más probable en cada paso si se usan `--temperature`, `--top-p` o `--seed` sin `--top-k` (según el código, no ejecutado). Añadir `--top-k 20`.
-- Conversaciones clonadas en Python: usar una conversación nueva en lugar de `clone()`, ya que la copia comparte parte del estado con la original (issue #3165 de LiteRT-LM).
-- Dispositivos móviles: no cabe en la memoria de un teléfono.
-- Sin verificar: otros equipos, otras versiones de LiteRT-LM y macOS, otro programa usando la GPU, la CPU (donde LiteRT-LM también cuantiza activaciones), programas de agentes, `litert-lm serve` y la descarga del comando en Mac.
-- Licencia: qwen-community-1.0 con categoría "other"; no se detallan en la información disponible las restricciones para uso comercial, por lo que deben consultarse los términos de la licencia antes de desplegar en producción.
-- Idiomas: no se ha publicado qué idiomas soporta el modelo.
-- Calidad de código: con el pensamiento activado en esfuerzo bajo, el programa de lista de tareas funcionó sin errores de sintaxis pero numera los elementos desde 0; con el pensamiento desactivado, el propio test del programa falló.
-- Riesgo de alucinación y sesgos: no hay datos publicados en la información disponible.
+- Razonamiento excesivo: prompt, pensamiento y respuesta comparten 4 096 tokens; el modelo razona por defecto a esfuerzo máximo y en una prueba generó ~12 000 tokens de razonamiento antes de escribir código (agotando anteriormente incluso 16 384 tokens). Mitigable con `reasoning_effort: "low"` o `--thinking=false`.
+- Respuestas vacías: 1 de 30 respuestas en diez chats terminó tras el bloque de pensamiento sin respuesta; se recomienda reformular. No ocurrió en 120 preguntas individuales.
+- Efecto de muestreo: si se usa `--temperature`, `--top-p` o `--seed` sin `--top-k`, LiteRT-LM 0.21.0 elige siempre el token más probable (comportamiento leído en código, no ejecutado); añadir `--top-k 20`.
+- Copia de conversaciones en Python: `clone()` comparte estado con la conversación original (issue #3165); iniciar conversaciones nuevas.
+- Determinismo: dos arranques del mismo comando produjeron exactamente la misma respuesta.
+- Idiomas: no hay información detallada; la cobertura multilingüe depende del modelo base y no está verificada en esta conversión.
+- No apto para móviles (no cabe en su memoria) y coherente con la política de cuantización int4: la degradación frente al modelo en bf16 no se midió en la información disponible.
+- Licencia `qwen-community-1.0`: revisar `LICENSE` del repo antes de uso comercial; está etiquetada como "other", no como Apache/MIT.
+- Solo texto: no hay soporte de visión, audio ni multimodalidad.
+- No verificado: `litert-lm serve`, uso en agentes, otras versiones de LiteRT-LM y macOS, CPU, otros equipos.
+- Descarga: se reinicia desde cero si se interrumpe; los restos quedan en `~/.litert-lm/downloading/` y el cache en `~/.litert-lm/cache/...`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/Qwen3.8-Flash-Next-LiteRT-LM
+- Hugging Face: https://huggingface.co/mlboydaisuke/Qwen3.8-Flash-Next-LiteRT-LM
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- LiteRT-LM (GitHub): https://github.com/google-ai-edge/LiteRT-LM
+- LiteRT-LM (repositorio): https://github.com/google-ai-edge/LiteRT-LM
 - Issue #3165 de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
-- uv (instalador de paquetes Python): https://github.com/astral-sh/uv
+- Script de despliegue NVIDIA Linux: NVIDIA_LINUX.md (en el repositorio)
+- Licencia: LICENSE (en el repositorio)

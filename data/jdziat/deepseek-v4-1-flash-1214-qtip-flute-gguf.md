@@ -2,114 +2,114 @@
 
 ## Resumen
 
-El repositorio `jdziat/DeepSeek-V4.1-Flash-1214-QTIP-FLUTE-GGUF` contiene conversiones cuantizadas en formato GGUF de baja precisión del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un MoE de aproximadamente 762.720.031.570 parámetros (sin podar, con 384 expertos), memoria Engram y cabezas de predicción multi-token DSpark alineadas. El autor, jdziat, distribuye cinco variantes con cuantizaciones híbridas QTIP 2-bit, FLUTE 4-bit, PolarQuant 4-bit (PQ4_1) y MXFP4, junto con bloques Engram en Q4_K o Q2_K, orientadas a servidores de varios GPU y clústeres de memoria unificada de tres nodos.
+DeepSeek-V4.1-Flash-1214-QTIP-FLUTE-GGUF es una colección de cuantizaciones GGUF de precisión mixta y variantes post-entrenadas del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario jdziat. Se trata de un modelo MoE sin podar de 384 expertos con memoria Engram (una tabla de memoria externa de 103 GiB que se carga vía `--ple`), orientado a estaciones de trabajo multi-GPU Blackwell y clústeres de 3 nodos AMD Strix Halo.
 
-El problema que resuelven estas builds es hacer viable un modelo de más de 380 GiB en hardware de escritorio o servidores modestos: la variante `QTIP2-Engram-Q4_K` ocupa 282,91 GiB y se reparte en 94,3 GiB por nodo sobre tres máquinas Strix Halo de 128 GB, manteniendo el 82,29% de LiveCodeBench v6. La variante insigne `MXFP4-Engram-Q4_K` alcanza 387,97 GiB y el 89,71% en el mismo benchmark.
+La relevancia de esta publicación reside en su enfoque de cuantización multi-precisión: combina MXFP4, PQ4_1/PQ4_2, IQ3_XXS, QTIP2 y FLUTE4 según el tipo de capa (atención, expertos compartidos, expertos enrutados), además de incluir drafters especulativos (DSpark y DFlash4-v5) para acelerar la decodificación. El repositorio ocupa 2281.3 GB e incluye builds para distintos perfiles de hardware, desde 199.18 GiB en 3 nodos Strix Halo hasta 285 GiB en Blackwell.
 
-Es relevante ahora porque demuestra una vía práctica para servir un MoE de frontera con paradigma de memoria Engram y MTP sin podar expertos, aunque con una dependencia fuerte: requiere el runtime Newt, ya que el `llama.cpp` upstream y Ollama no soportan la arquitectura `deepseek4`, Engram, DSpark MTP ni el tensor parallelism distribuido.
+Es una publicación técnica muy especializada, con requisitos de runtime estrictos (Newt o Salamander con PRs específicos), no compatible con llama.cpp upstream. No obstante, ofrece resultados de benchmark detallados (LiveCodeBench v6, IFEval, HumanEval, WikiText-2 PPL) que permiten evaluar el compromiso entre tamaño, velocidad y calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (384 expertos) con memoria Engram y MTP DSpark embebido |
-| Parametros totales | 762.720.031.570 (~762,7 mil millones) |
+| Arquitectura | MoE (384 expertos, sin podar) + memoria Engram externa; transformer con atención (detalles internos no disponibles) |
+| Parametros totales | no disponible (el autor no verifica el recuento de parámetros) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 65.536 tokens (ejemplo de arranque con `-c 65536`); contexto nativo del base no disponible |
-| Tipos de cuantizacion | QTIP 2-bit (Healed), FLUTE 4-bit, PolarQuant 4-bit (PQ4_1), MXFP4 nativo; Engram en Q4_K o Q2_K |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4, PQ4_1, PQ4_2, IQ3_XXS, QTIP2, FLUTE4, Q4_K_M, Q8_0, IQ4_NL (Engram) |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | GGUF dividido en shards (7-10 por variante) |
-
-Variantes publicadas:
-
-| Subdirectorio | Formato | Shards | Tamaño total | Hardware objetivo |
-|---|---|---:|---:|---|
-| `QTIP2-Engram-Q4_K/` | QTIP 2-bit + Engram Q4_K | 7 | 282,91 GiB | 3x 128 GB Strix Halo (94,3 GiB/nodo) o 4x 96 GB |
-| `QTIP2-Engram-Q2_K/` | QTIP 2-bit + Engram Q2_K | 7 | 240,00 GiB | 3x 128 GB Strix Halo (80,0 GiB/nodo, max KV) |
-| `FLUTE4-Engram-Q2_K/` | FLUTE 4-bit + Engram Q2_K | 9 | 345,05 GiB | 4x 96 GB GPU o host de 512 GB |
-| `AllPQ4_1-Engram-Q4_K/` | PolarQuant 4-bit + Engram Q4_K | 9 | 375,44 GiB | 4x 128 GB unificada o host de 512 GB |
-| `MXFP4-Engram-Q4_K/` | MXFP4 nativo + Engram Q4_K | 10 | 387,97 GiB | 4x 96 GB+ o servidor de 512 GB+ (insignia) |
+| Formato de pesos | GGUF |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (finetune) |
+| Tamano del repositorio | 2281.3 GB |
+| Runtime requerido | Newt (release más reciente) / Salamander (main con PRs #315, #330, #349, #350, #358) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 384 expertos sin podar, con un mecanismo de memoria denominado Engram y cabezas de multi-token prediction DSpark que se incluyen alineadas tras el post-entrenamiento en cada archivo GGUF. El nombre de los shards de QTIP2 incluye la etiqueta `RLVR`, lo que sugiere un post-entrenamiento con refuerzo verificable, aunque la model card no detalla el pipeline completo. Los tags indican cuantizacion dedicada para los expertos ("super-experts") y una capa Engram separada (Q4_K o Q2_K).
+El modelo base es un MoE de 384 expertos sin podar con memoria Engram, una arquitectura que combina expertos enrutados con una tabla de memoria externa de 103 GiB que se puede mapear desde SSD (`--ple`) sin ocupar VRAM. Las variantes publicadas aplican cuantización diferenciada por tipo de capa: por ejemplo, la build Option B usa PQ4_2 para capas densas, atención y expertos compartidos, e IQ3_XXS para los expertos enrutados. La build flagship MXFP4 usa 4.43 bits por peso en 285 GiB.
 
-Las cuantizaciones empleadas son QTIP 2-bit (referida como "Healed"), FLUTE 4-bit, PolarQuant 4-bit (PQ4_1 y AllPQ4_1) y MXFP4 nativo de 4 bits. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni el detalle de RLHF/DPO; únicamente indica el resultado del post-entrenamiento y del ajuste RLVR mencionado en los nombres de archivo. El contexto de ejemplo soportado por el runtime es de 65.536 tokens.
+El autor reporta un post-entrenamiento sobre el modelo base, aunque no se detallan el número de tokens de entrenamiento ni la composición del dataset. Se incluyen drafters especulativos entrenados: DSpark (drafter MoE de 3 capas, 8.0 GiB) y DFlash4-v5, un drafter GQA compacto de 4 capas entrenado con 3.50M de tokens on-policy durante 4,000 pasos, con per-tap `fc_norm`, per-layer `ctx_mix`, selector Q8 y SLRH EAGLE-4 con `r=512` preintegrado. DFlash4-v5 es 23 veces más pequeño que DSpark (346-570 MiB según cuantización). No se especifica si el modelo base emplea RLHF, DPO u otra técnica de alineamiento.
 
 ## Capacidades
 
-- Generación de texto y código con rendimiento destacado en benchmarks de programación (LiveCodeBench v6, HumanEval, HumanEval+, MBPP, MBPP+).
-- Modo de razonamiento con control de ramificación de pensamiento: el runtime expone `--think-branch-penalty 0.35` para penalizar las ramas de pensamiento excesivas. La model card menciona etiquetas think en los prompts.
-- Predicción multi-token (MTP) DSpark embebida en cada variante, alineada tras el post-entrenamiento.
-- Memoria Engram como capa separada, cuantizable de forma independiente (Q4_K o Q2_K).
-- Multilingüe limitado a inglés y chino (tags `en`, `zh`).
-- Compatibilidad con endpoints conversacionales (`endpoints_compatible`, `conversational`).
-- Tensor Parallelism distribuido multi-nodo a través de Newt sobre USB4 o Ethernet.
-- No se documenta soporte de tool calling, function calling, agentes o visión en la model card.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento y resolución de problemas de código (LiveCodeBench v6: 88.57% en la build MXFP4).
+- Generación de código y funciones (HumanEval: 96.3% en la build MXFP4).
+- Seguimiento de instrucciones (IFEval 541 prompts: 89.09% estricto / 91.31% laxo).
+- Decodificación especulativa nativa mediante drafters acoplados (DSpark, DFlash4-v5) con `n_max=4` recomendado.
+- Memoria Engram externa mapeada desde SSD para ampliar conocimiento sin consumo de VRAM.
+- No se documentan capacidades de tool calling, visión, audio ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Asistente de programación en estación de trabajo multi-GPU: con la variante `QTIP2-Engram-Q4_K` repartida en tres nodos Strix Halo se obtiene un 82,3% en LiveCodeBench v6 y 93,9% en HumanEval, adecuado para tareas de autocompletado y generación de código en IDE con latencia de servidor local.
-- Servidor interno de generación de código para revisión de parches: usar `MXFP4-Engram-Q4_K` en un servidor con 4x 96 GB o 512 GB de RAM para alcanzar el 89,7% en LiveCodeBench v6, cubriendo casos de algoritmos difíciles que la versión 2-bit resuelve peor (68,75% frente a 82,5% en LCB Hard).
-- Despliegue de larga conversación: el ejemplo de arranque usa `-c 65536` para conversaciones multi-turno con contexto largo, útil en atención al cliente técnico o soporte interno en inglés y chino.
-- Clúster de bajo consumo en escritorio para prototipado: usar `QTIP2-Engram-Q2_K` (240 GiB, 80 GiB por nodo) para dejar 48 GiB por nodo libres para caché KV en cargas de contexto máximo.
-- Servicio de inferencia en producción con réplicas DP: la model card verifica 165,7 tokens por segundo agregados con dos réplicas DP en QTIP2-Healed, útil para servir cargas concurrentes moderadas con un throughput predecible.
-- Evaluación de cuantizaciones para investigación: comparar la retención de LCB frente a MXFP4 permite a investigadores medir el impacto de QTIP 2-bit, FLUTE 4-bit o PolarQuant 4-bit en un modelo MoE grande con expertos intactos.
-- Benchmark reproducible de MTP DSpark: las cabezas MTP embebidas permiten validar ganancias de decodificación especulativa dentro de un servidor llama-server local.
+- Generación de código en producción con decodificación especulativa: el drafter DFlash4-v5 con `n_max=4` alcanza 80.61 t/s en Edit (factor 1.52x) y 74.84 t/s en Math (1.41x) sobre 4x Blackwell, adecuado para completado de código en IDE o pipelines de revisión automatizada.
+- Despliegue de clúster de bajo coste con 3 nodos Strix Halo: la build Option B (199.18 GiB, ~66 GiB por nodo) permite servir el modelo sobre hardware de consumo de gama alta con memoria unificada de 128 GB por nodo, evitando GPUs de datacenter.
+- Razonamiento competitivo en LiveCodeBench: el 88.57% en LCB v6 (100% en dificultad Easy, 96.15% Medium, 77.5% Hard) permite usar el modelo como generador de soluciones en entornos de evaluación de algoritmos.
+- Atención al cliente o asistente conversacional bilingüe en inglés y chino: el modelo base es conversacional y el repositorio declara compatibilidad con endpoints, aunque la ventana de contexto no está documentada.
+- Evaluación de la mecánica de cuantización multi-precisión: investigadores pueden comparar SQ/BPW (2.012 vs 3.10 vs 4.43) frente a métricas de calidad (WikiText-2 PPL, HumanEval, IFEval) con los datos ya publicados en la model card.
+- Investigación en memoria Engram externa: la carga vía `--ple` permite estudiar el efecto de tablas de memoria de 103 GiB mapeadas desde SSD en el rendimiento sin ocupar VRAM, un patrón útil para modelos con embeddings grandes.
+- Serving de alta concurrencia con réplicas NUMA: 646.02 t/s agregados a B=24 sobre 4x RTX PRO 6000 Blackwell (~1,292 t/s en dos réplicas de 4x en 8x Blackwell) es aplicable a tareas batch de generación masiva.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card para las builds destacadas:
+Resultados publicados en la model card (temp=0.0, motor y particiones idénticos). Las variantes `v3_gsq_iq2_xxs_heal` y `ista_iq2_xxs` figuran como comparación pero la tabla de la información disponible está truncada para estas dos filas en las métricas de HumanEval, IFEval y LCB, por lo que solo se muestran los datos completos:
 
-| Benchmark | MXFP4-Engram-Q4_K (387,97 GiB) | QTIP2-Engram-Q4_K (282,91 GiB) | Retención QTIP2 |
-|---|---:|---:|---:|
-| LiveCodeBench v6 | 89,71% (157/175) | 82,29% | 91,7% |
-| LCB v6 Easy | 100,0% | 100,0% | 100% |
-| LCB v6 Medium | 92,31% | 88,46% | 95,8% |
-| LCB v6 Hard | 82,50% | 68,75% | 83,3% (diferencia -13,7 pp) |
-| HumanEval | 95,10% | 93,90% | — |
-| HumanEval+ | 90,90% | 88,41% | — |
-| MBPP | 92,10% | no disponible | — |
-| MBPP+ | 78,60% | no disponible | — |
+| Modelo | Tamaño / BPW | WikiText-2 PPL (60x512) | HE / HE+ (164, chat) | 541-IFEval Strict / Loose (empty/trunc) | LCB v6 (175, eff=50) | LCB E / M / H (trunc) |
+|---|---|---|---|---|---|---|
+| v3_mxfp4 (v3b Master) | 285 GiB / 4.43 | 3.2416 | 96.3% / 91.5% | 89.09% / 91.31% (0 / 7) | 88.57% (155/175) | 100.0 / 96.2 / 77.5% (12) |
+| ista_iq2_xxs | 129.3 GiB / 2.012 | 3.8903 | 96.3% / 90.2% | 88.91% / 90.57% (0 / 5) | 85.14% (149/175) | 100.0 / 88.5 / 75.0% (16) |
+| v3_gsq_iq2_xxs_heal | 130 GiB / 2.012 | 3.6522 | 94.5% / 87.8% | 87.43% / 89.83% (0 / 7) | (dato no disponible, tabla truncada) | (dato no disponible) |
 
-Throughput verificado por la model card: 77,3 tokens/s en 4x RTX PRO 6000 Blackwell con MXFP4 y 165,7 tokens/s agregados con dos réplicas DP en QTIP2-Healed. No se han publicado datos de MMLU, GSM8K ni otros benchmarks generales en la información disponible.
+Rendimiento de los drafters especulativos:
+
+| Drafter | Tamaño | Plataforma | Rendimiento |
+|---|---|---|---|
+| dspark-MXFP4 | 8.0 GiB | 4x Blackwell | 104.33 t/s (-sm layer, 51.1% acc) a 130.09 t/s (-sm tensor); 127.89 t/s (1.48x) con 86.4% acceptance en v3-gsq-iq2_xxs-healed |
+| DFlash4-v5 | 346 MiB (SLRH-512 PQ4_2-Q8Sel), 357 MiB (Q4_K_M-Q8Sel), 570 MiB (Q8_0) | 4x Blackwell | 80.61 t/s Edit (1.52x), 74.84 t/s Math (1.41x) a n_max=4 |
+
+Aceleración en 3x Strix Halo: `GPU_AR=1`, `SALAMANDER_TP_REPLICATE_OUTPUT=1` y DSpark en GPU (`-ngld 99`) alcanzan 18.79 t/s pico en Edit y 15.20 t/s media en caliente (60.5% de aceptación, 0 fallos de GPU).
 
 ## Requisitos de hardware
 
-- VRAM/RAM por variante: 240,00 GiB (QTIP2-Q2_K), 282,91 GiB (QTIP2-Q4_K), 345,05 GiB (FLUTE4), 375,44 GiB (AllPQ4_1) y 387,97 GiB (MXFP4).
-- Configuraciones soportadas: 3 nodos Strix Halo de 128 GB de memoria unificada con 94,3 GiB/nodo (QTIP2-Q4_K) o 80 GiB/nodo (QTIP2-Q2_K), dejando 34-48 GiB libres por nodo para caché KV; o servidores con 4x 96 GB GPU / 512 GB de host para las variantes de 4 bits y MXFP4.
-- No cabe en GPU de consumo individuales: ni siquiera en 4x RTX 4090 (96 GB agregados) hay margen para las variantes mínimas de 240 GiB; el mínimo práctico es un servidor multinodo o un host con al menos 384-512 GB combinados.
-- GPUs verificadas: 4x RTX PRO 6000 Blackwell (MXFP4, 77,3 tok/s).
-- Opciones de despliegue: runtime Newt imprescindible (`newt check`, `llama-server` de Newt). `llama.cpp` upstream y Ollama no soportan la arquitectura `deepseek4`, Engram, DSpark MTP ni QTIP 2-bit o FLUTE 4-bit.
-- Throughput: 77,3 tok/s en 4x RTX PRO 6000 Blackwell; 165,7 tok/s agregados con dos réplicas DP en QTIP2-Healed.
-- Espacio en disco: 240-388 GiB por variante repartidos en 7-10 shards, con dos bloques monóli­ticos de Engram Q4_K de 55,3 GB cada uno.
+- VRAM estimada: de 129.3 GiB (builds IQ2_XXS) a 285 GiB (MXFP4); la build Option B ocupa 199.18 GiB repartidos en ~66 GiB por nodo en 3 nodos Strix Halo de 128 GB.
+- GPU recomendadas: 4x RTX PRO 6000 Blackwell (flagship MXFP4); 3x 128 GB AMD Strix Halo conectados por USB4/Ethernet (Option B); servidor Blackwell de 512 GB.
+- Consumer GPU: no cabe en una única GPU de consumo; el modelo está diseñado para multi-GPU o clústeres de memoria unificada.
+- Opciones de despliegue: Newt (último release) y Salamander (main con PRs #315, #330, #349, #350, #358). llama.cpp upstream no soporta `deepseek41`, Engram SSD-mapped vía `--ple`, PQ4_2, `fc_norm` de DFlash4-v5 ni Tensor Parallelism multi-nodo.
+- Memoria Engram: tabla externa `DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf` de 103 GiB, mapeada vía `--ple` con 0 GiB de VRAM.
+- Throughput: 646.02 t/s agregados a B=24 en 4x RTX PRO 6000 Blackwell (~1,292 t/s con dos réplicas NUMA en 8x Blackwell); 130.09 t/s mono-flujo en media de 5 pilares; 162.97 t/s pico en código.
+- Nota de firmware en 3x Strix Halo: mantener los 3 nodos con BIOS UMA VRAM de 4 GiB, MES 0x80 (`gc_11_5_1_mes_2.bin`) y `-b 512 -ub 512` para evitar page faults de `amdgpu` con GTT ≥66 GiB.
+- Para DFlash4-v5, usar `--spec-draft-n-max 4` (o 5): verificar 16 tokens borrador cuesta ~3.2x de latencia en el MoE de 384 expertos; para prosa abierta el autor recomienda el drafter DSpark pre-entrenado de 8.0 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | LCB v6 | Licencia | Disponibilidad |
+| Modelo | Tamaño / pila | Formato | Licencia | Rendimiento (LCB v6 / WikiText-2) | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base, `deepseek-ai`) | ~762,7 mil M (NoE 384 expertos) | no disponible | no disponible | MIT | Hugging Face |
-| `MXFP4-Engram-Q4_K` (esta build) | ~762,7 mil M | hasta 65.536 (ejemplo) | 89,71% | MIT | GGUF vía Newt |
-| `QTIP2-Engram-Q4_K` (esta build) | ~762,7 mil M | hasta 65.536 (ejemplo) | 82,29% | MIT | GGUF vía Newt |
-| Alternativas comparables de misma talla o tarea | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214 QTIP-FLUTE GGUF (este) | 129-388 GiB según build | GGUF multi-precisión | MIT | 88.57% (MXFP4) / 3.2416 | 567 descargas, 0 likes |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | HF oficial |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF | 129.3 GiB (IQ2_XXS) / 103 GiB Engram | GGUF | no disponible | 85.14% / 3.8903 | HF público |
+| V3 QTIP2 / FLUTE4 / AllPQ4_1 legacy | 240-388 GiB | GGUF con Engram embebida | MIT | no disponible | Repositorio del mismo autor |
 
-No se dispone de benchmark del modelo base en la información proporcionada, por lo que la comparación con otras familias (Llama, Qwen, DeepSeek anteriores) no está soportada con datos.
+No se dispone de datos de benchmarks de modelos comparables externos al repositorio; las únicas alternativas con datos numéricos son las builds del mismo autor y el modelo base del que derivan.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de Newt: las builds no cargan en `llama.cpp` upstream ni en Ollama; la producción debe integrar el runtime Newt y su versionado específico.
-- Idiomas limitados a inglés y chino; no hay soporte declarado para castellano.
-- La variante QTIP 2-bit pierde 13,7 puntos porcentuales en LiveCodeBench Hard (68,75% frente a 82,5%); no es adecuada para tareas algorítmicas exigentes cuando se puede asumir el coste de MXFP4 o FLUTE 4-bit.
-- Descargas muy pesadas (240-388 GiB, 7-10 shards) con bloques monóli­ticos de Engram de 55,3 GB por encima del límite de 45 GB de muchos almacenamientos temporales.
-- No se documentan datos de entrenamiento, sesgos ni alucinación; al tratarse de un MoE de frontera cuantizado, la cuantizacion agresiva puede amplificar errores en dominios raros, aunque la model card afirma que los 384 expertos se conservan intactos.
-- Licencia MIT heredada del modelo base; se recomienda revisar la licencia y los términos del base en `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de uso comercial.
-- La memoria Engram se cuantiza por separado (Q4_K o Q2_K) y es la principal responsable del espacio libre restante para la caché KV; con Q2_K hay más margen de contexto pero menor calidad.
-- No hay evidencia en la model card de soporte de tool calling, function calling ni agentes, aunque el tag `endpoints_compatible` sugiere compatibilidad con endpoints conversacionales.
+- El autor no verifica el recuento de parámetros; no se debe inferir tamaño ni VRAM a partir de las etiquetas del modelo.
+- Longitud de contexto, parámetros totales y activos no están documentados en la información disponible.
+- El modelo solo declara inglés y chino; el soporte multilingüe más allá de estos idiomas no está garantizado.
+- Licencia MIT: permite uso comercial y modificación, pero es un finetune/comminuity build de un modelo base cuyos términos de licencia originales no se confirman aquí; verificar antes de producción.
+- El uso en producción exige runtime específico (Newt o Salamander con PRs concretos); no funciona con llama.cpp upstream, lo que limita la portabilidad.
+- La tabla de benchmarks de la información disponible está truncada en las filas de comparación (`v3_gsq_iq2_xxs_heal`), por lo que faltan métricas completas para algunas builds.
+- El directorio `v3` omite la tabla Engram (103 GiB extra) que debe descargarse por separado del repo ISTA-DASLab; olvidar `--ple` dejaría el modelo incompleto.
+- Risk de alucinación: no documentado por el autor; es inherente a los modelos generativos y no se aportan evaluaciones de fidelidad.
+- En 3x Strix Halo hay riesgo de page faults de `amdgpu` si no se igualan firmware y parámetros de batch entre nodos.
+- El drafter DFlash4-v5 penaliza la verificación con `n_max` alto (~3.2x de latencia con 16 tokens); para prosa abierta puede no compensar frente a DSpark.
+- El repositorio es masivo (2281.3 GB); el despliegue requiere almacenamiento NVMe de gran capacidad y ancho de banda elevado para el mapeo SSD de Engram.
+- La publicación tiene 0 likes y 567 descargas, sin señales de validación comunitaria extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jdziat/DeepSeek-V4.1-Flash-1214-QTIP-FLUTE-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Runtime Newt (repositorio): https://github.com/jdziat/newt
-- Releases de Newt: https://github.com/jdziat/newt/releases
+- Tabla Engram externa (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Runtime Newt: https://github.com/jdziat/newt/releases
+- Runtime Salamander: https://github.com/nocturnium/salamander

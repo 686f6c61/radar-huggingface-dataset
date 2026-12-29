@@ -2,120 +2,112 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw-v2 es una cuantización EXL3 (codebook `mul1`) del modelo multimodal y MoE DeepSeek-V4.1-Flash-1214, realizada por el usuario joaosump. El objetivo es reducir el peso de los expertos enrutados a 2,25 bits por peso efectivos (152,5 GB de expertos) para poder ejecutar el modelo completo con todos los expertos residentes en 56 GB de VRAM más un arena de 110 GB de RAM, sin lecturas de NVMe incluso a 1M de contexto. Es la segunda versión de una cuantización anterior del mismo autor, con expertos recuantizados y una asignación por experto de 1,5, 2 y 3 bits según su tasa de enrutamiento y sensibilidad.
+DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw-v2 es una cuantización EXL3 de `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un modelo MoE (mixture of experts) multimodal de DeepSeek publicado por el usuario joaosump. El artefacto empaqueta los pesos completos de 80.537.055.600 parámetros (según metadatos del Hub) en un formato de bajo ancho de bit destinado a ejecutar el modelo íntegro con los expertos en memoria, sin lecturas de NVMe, incluso a 1M de contexto.
 
-El modelo base es un MoE multimodal (pipeline `image-text-to-text`) de DeepSeek con 80.537.055.600 parámetros totales según los metadatos del Hub. La cuantización mantiene sin cambios (tensores idénticos byte a byte respecto a v1) la atención, los expertos compartidos y la LM head a 6 bpw, así como el embedding, el router, las normas y la torre de visión en BF16. La licencia declarada es MIT, heredada del modelo base.
+La ficha de modelo describe un presupuesto de cuantización por experto: 152,5 GB de expertos enrutados con 2,244 bpw efectivos, repartidos entre expertos de 3 bpw, 2 bpw y 1,5 bpw según su participación de routing y su sensibilidad medida. El resto de componentes (atención, expertos compartidos, LM head, embeddings, router y torre de visión) se mantiene en 6 bpw o BF16 sin cambios respecto a la versión anterior.
 
-La relevancia de esta ficha radica en que documenta una cuantización agresiva de un MoE de gran tamaño orientada a despliegue local en GPUs de consumo combinadas con RAM del sistema, con métricas de calidad (KL top-256, perplejidad) y velocidad medidas en un entorno concreto (RTX 5090 + RTX 3090 + 128 GB DDR5).
+Es relevante porque ofrece una vía para ejecutar un MoE de gran tamaño en hardware de consumo y semiconsumo combinando VRAM y RAM DDR, con calidad medida frente al modelo MXFP4 oficial (KL top-256 de 0,0816) y sin pérdida de throughput apreciable frente a la versión previa del autor. No obstante, la compatibilidad end-to-end solo está validada en el motor propietario del autor (Luma), no en ExLlamaV3 ni TabbyAPI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con torre de visión; arquitectura `deepseek_v41` según tags |
+| Arquitectura | MoE multimodal (transformer con expertos enrutados, expertos compartidos y torre de visión); etiqueta `deepseek_v41` |
 | Parametros totales | 80.537.055.600 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 de tokens (mencionado en la model card: "1M context") |
-| Tipos de cuantizacion | EXL3 `mul1`: expertos enrutados a 1,5 / 2 / 3 bpw por experto (2,244 bpw efectivos); atención, expertos compartidos y LM head a 6 bpw; embedding, router, normas y torre de visión en BF16 |
+| Longitud de contexto | 1M de tokens (mencionado en la model card como escenario de ejecución) |
+| Tipos de cuantizacion | EXL3 (`mul1` codebook): expertos enrutados a 1,5 / 2 / 3 bpw; atención, expertos compartidos y LM head a 6 bpw; embeddings, router y normas sin cuantizar; torre de visión en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (42 shards `model-000NN-of-00042.safetensors` + tablas Engram externas `model-00047-of-00048` y `model-00048-of-00048` del repo base) |
+| Formato de pesos | safetensors (42 shards propios; el repo pesa 161,2 GB) |
 | Libreria | exllamav3 |
-| Tamano del repo | 161,2 GB |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (commit `8108c1f4`) |
+| Pipeline | image-text-to-text |
+| Tamano efectivo de expertos | 152,5 GB de expertos enrutados (2,244 bpw efectivos) |
+| Requisito de ejecucion declarado | 56 GB de VRAM + 110 GB de RAM (arena de 109,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de DeepSeek (identificador de arquitectura `deepseek_v41`) con torre de visión en BF16, expertos compartidos y expertos enrutados por capa. La cuantización no modifica la arquitectura: redistribuye el presupuesto de bits entre los expertos enrutados. Un planificador con presupuesto asigna a cada experto un ancho de 1,5, 2 o 3 bpw en función de su cuota de enrutamiento, la sensibilidad medida por capa y el error por experto de cada candidato, con como máximo dos pares de anchos por capa. El reparto resultante es: 4.003 expertos a 3/3 bpw (capas 6-39, los más enrutados), 9.752 expertos a 2/2 bpw (todas las capas), 809 expertos a 1,5/1,5 bpw (capas 0-5, los menos enrutados) y 796 expertos a 2/2 bpw procedentes del repo de lucataco (capas 18-22). El archivo `expert_map.json` documenta el ancho y la procedencia de cada experto.
+El modelo base es un MoE multimodal de DeepSeek con expertos enrutados, expertos compartidos y una torre de visión. Esta ficha es únicamente un proceso de cuantización: no hay entrenamiento nuevo, sino calibración de los pesos existentes. Los expertos enrutados se cuantizaron con el cuantizador de ExLlamaV3 1.7.4 usando su calibración MoE por defecto (cada experto ve todos los tokens de calibración, con una Hessiana compartida gate/up por capa y una Hessiana down por experto) sobre 229.264 tokens: 65.504 del mix por defecto de ExLlamaV3 más 163.760 tokens de conversaciones de programación agéntica.
 
-Los expertos enrutados se cuantizaron con el cuantizador de ExLlamaV3 1.7.4 y su calibración MoE por defecto (cada experto ve todos los tokens de calibración: una Hessiana compartida de gate/up por capa y una Hessiana de down por experto) sobre 229.264 tokens: la mezcla por defecto de ExLlamaV3 (65.504 tokens) más conversaciones de programación agéntica (163.760 tokens). Respecto a v1, que usaba Hessianas ponderadas por afinidad (`--moe_affinity_eps 0.01`) sobre 262.144 tokens, la calibración por defecto con más tokens reduce el error por experto (3,25 frente a 4,16 en 2 bits). No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
+La asignación de bits por experto se decide con un planificador presupuestado que combina la participación de routing, la sensibilidad medida por capa y el error por experto de cada candidato, con como máximo dos pares de anchos por capa: 4.003 expertos a 3/3 bpw (capas 6-39, los más enrutados), 9.752 a 2/2 bpw (todas las capas) y 809 a 1,5/1,5 bpw (capas 0-5, los menos enrutados). Además se reutilizan 796 expertos de 2/2 bpw de la cuantización de lucataco (capas 18-22), verificados byte a byte. El mapa completo está en `expert_map.json`.
+
+En términos de error medido frente a los expertos MXFP4 oficiales sobre activaciones de decodificación de codificación agéntica, los expertos de 2 bits de este repo arrojan un error de 3,25 y los de 3 bits 0,74, frente a 3,42 y 0,90 de la cuantización de lucataco (2,9 bpw) y 4,16 en 2 bits de la versión v1 del propio autor. Frente al modelo MXFP4 sin pérdida, el KL top-256 (8 × 1024 tokens) baja de 0,0962 a 0,0816.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag `conversational`).
-- Procesamiento multimodal de imagen y texto (`image-text-to-text`), con torre de visión en BF16.
-- Razonamiento y generación de código orientados a flujos agénticos, según la calibración con conversaciones de programación agéntica y las métricas de decodificación en conversaciones reales de código.
-- Contexto largo de hasta 1M de tokens, con todos los expertos residentes en VRAM y RAM sin lecturas de NVMe.
-- Capacidad multilingüe: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Generación de texto y conversación multi-turno (chat template incluido en el repo).
+- Capacidades multimodales de imagen a texto: el pipeline declarado es `image-text-to-text` y la torre de visión se conserva en BF16.
+- Razonamiento y codificación agéntica: la calibración de los expertos se hizo parcialmente con conversaciones de programación agéntica, orientada a ese caso de uso; las conversaciones de decodificación reales a 15K tokens de prompt alcanzan 74,1 tok/s.
+- Contexto largo: el autor dimensiona la ejecución para 1M de tokens sin lecturas de NVMe.
+- No hay datos en la información disponible sobre soporte explícito de tool calling, function calling o modos de pensamiento; no se puede confirmar.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Programación asistida en local con contexto de repositorio completo: el modelo puede mantener conversaciones agénticas de código con prompts de 15K tokens y ventanas de hasta 1M, con una velocidad medida de 74,1 tok/s en decodificación sobre conversaciones reales de código tras prompts de 15K tokens.
-- Agentes de código de varios pasos: la calibración con 163.760 tokens de conversaciones de programación agéntica y la decodificación agéntica en caliente a 80,5 tok/s lo hacen adecuado para bucles de edición-ejecución-prueba en entornos locales.
-- Análisis de documentos e imágenes combinadas: el pipeline `image-text-to-text` y la torre de visión en BF16 permiten tareas de comprensión de capturas, diagramas o documentos escaneados junto con texto.
-- Despliegue en estación de trabajo con dos GPUs de consumo y mucha RAM: el tamaño está calibrado para 56 GB de VRAM más 110 GB de RAM (por ejemplo, RTX 5090 de 32 GB + RTX 3090 de 24 GB + 128 GB DDR5), lo que permite ejecutar un MoE de 80,5B parámetros sin servidor en la nube.
-- Procesamiento de contexto muy largo (hasta 1M tokens) en local: el diseño evita lecturas de NVMe a 1M de contexto, útil para resúmenes de corpus extensos o análisis de código de gran tamaño sin depender de almacenamiento rápido.
-- Evaluación e investigación de cuantizaciones MoE: el repo incluye `expert_map.json` y `quantization_config.json` con el ancho por experto, lo que facilita estudios de sensibilidad por capa y comparaciones entre estrategias de cuantización.
-- Inferencia con prefill corto y baja latencia de arranque: el prefill en frío de 2,8K tokens se mide en 1,79-2,08 s, adecuado para consultas interactivas con prompts moderados.
+- Asistente de programación agéntico: el modelo se calibró y validó con conversaciones de codificación agéntica y decodifica a 74,1 tok/s tras prompts de 15K tokens, por lo que es adecuado para editar código y ejecutar bucles de herramientas en local.
+- Análisis de documentos extensos: con 1M de tokens de contexto y los expertos residentes en VRAM y RAM, se puede procesar un repositorio o un expediente completo en una sola pasada sin paginación en disco.
+- Asistente multimodal de escritorio: el pipeline image-text-to-text permite subir captures o diagramas y pedir explicaciones o código asociado, todo en hardware local.
+- Revisión de código y auditorías en CI: aunque solo está validado en Luma, se puede integrar como servidor local para revisar diffs y señalar regresiones en un pipeline, aislado de la red.
+- Generación de texto de largo alcance en investigación: útil para experimentos sobre el efecto de la cuantización por experto en calidad frente al MXFP4 oficial (KL top-256 de 0,0816).
+- Inferencia en estaciones de trabajo con VRAM limitada: con 56 GB de VRAM y 110 GB de RAM DDR5 se evita el uso de NVMe para los expertos, lo que hace viable el modelo en una RTX 5090 + RTX 3090 o configuraciones equivalentes.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K). Incluye métricas de calidad de la cuantización y de velocidad medidas por el autor en su motor Luma (RTX 5090 32 GB + RTX 3090 24 GB + 128 GB DDR5, contexto de 1M):
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K y similares) en la información disponible. Sí hay métricas internas de cuantización y velocidad frente a modelos comparables:
 
-| Metrica | v1 (mezcla anterior) | v2 (este repo) |
+| Metrica | Este repo (v2) | v1 / referencia |
 |---|---:|---:|
-| KL top-256 (Lucebox, 8 x 1024 tokens, media de dos colocaciones) | 0,0962 | 0,0816 |
+| KL top-256 vs MXFP4 oficial | 0,0816 | 0,0962 (mix previo) |
+| Error de expertos de 2 bits (vs MXFP4) | 3,25 | 4,16 (v1); 3,42 (lucataco 2.9bpw); 3,77 (Avifenesh 2.8bpw) |
+| Error de expertos de 3 bits (vs MXFP4) | 0,74 | 0,90 (lucataco); 0,95 (LibertAIDAI, Avifenesh) |
+| Decodificacion agéntica en caliente | 80,5 tok/s | 84,7 tok/s (v1) |
+| Decodificacion en conversaciones de código reales (tras 15K tokens) | 74,1 tok/s | 72,8 tok/s (v1) |
+| Prefill en frio de 2,8K tokens | 1,79-2,08 s | 1,74-2,05 s (v1) |
 | Expertos en NVMe | 0 | 0 |
-| Decodificacion agentica en caliente | 84,7 tok/s | 80,5 tok/s |
-| Decodificacion en conversaciones reales de codigo (tras prompts de 15K tokens) | 72,8 tok/s | 74,1 tok/s |
-| Prefill en frio de 2,8K tokens | 1,74-2,05 s | 1,79-2,08 s |
-| Perplejidad agentica | 5,18 | 5,20 |
-| Perplejidad en conversaciones | 9,66 | 9,67 |
 
-Error de salida por experto sobre sus tokens enrutados (activaciones de decodificación de programación agéntica), relativo a los expertos MXFP4 oficiales, con la referencia de 3 bits de diffbot (menor es mejor; media sobre 32 expertos muestreados por capa):
-
-| Cuantizacion | 2-bit | 3-bit |
-|---|---:|---:|
-| Este repo | 3,25 | 0,74 |
-| lucataco 2.9bpw (ExLlamaV3 por defecto, 512K tokens) | 3,42 | 0,90 |
-| LibertAIDAI 2.9bpw | 3,65 | 0,95 |
-| Avifenesh 2.8bpw | 3,77 | 0,95 |
-| v1 (misma cuenta, ponderada por afinidad) | 4,16 | - |
-
-Según el autor, emparejados sobre los mismos expertos, sus 2 bits tienen un 12 % menos de error que los de lucataco y un 26 % menos que los de v1.
+Medición con Luma sobre RTX 5090 32 GB + RTX 3090 24 GB + 128 GB DDR5, a 1M de contexto, con 3.637 expertos en VRAM y 11.723 en una arena de RAM de 109,5 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 56 GB de VRAM para todos los expertos residentes más un arena de 110 GB de RAM (configuración medida: 3.637 expertos en VRAM, con +480 prestados entre prompts, y 11.723 en un arena de RAM de 109,5 GB).
-- GPUs recomendadas: el entorno medido usa una RTX 5090 (32 GB) y una RTX 3090 (24 GB) junto con 128 GB de DDR5. No se han publicado mediciones en A100, H100 u otras GPUs de datacenter.
-- Cabe en GPU de consumo: sí, combinando dos GPUs de consumo (32 GB + 24 GB) con abundante RAM del sistema; no cabe en una sola GPU de consumo.
-- Opciones de despliegue: validado en Luma, el motor del autor. No probado de extremo a extremo en ExLlamaV3 ni en TabbyAPI según la model card. El formato EXL3 `mul1` con anchos de 1,5 (solo `mul1`), 2 y 3 bpw corresponde a lo que escribe ExLlamaV3 1.7.4.
-- Latencia y throughput medidos: decodificación agéntica en caliente de 80,5 tok/s; decodificación en conversaciones reales de código de 74,1 tok/s; prefill en frío de 2,8K tokens en 1,79-2,08 s; sin lecturas de NVMe a 1M de contexto.
-- Requisito adicional: descargar las tablas Engram externas `model-00047-of-00048.safetensors` y `model-00048-of-00048.safetensors` del repo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (commit `8108c1f4`) y colocarlas junto a los shards.
+- VRAM y RAM: el autor dimensiona 56 GB de VRAM más 110 GB de RAM (arena de 109,5 GB) para mantener todos los expertos residentes sin lecturas de NVMe a 1M de contexto.
+- Configuración medida: RTX 5090 (32 GB) + RTX 3090 (24 GB) + 128 GB DDR5.
+- No cabe en una sola GPU de consumo: el repo pesa 161,2 GB y los pesos de expertos, 152,5 GB en cuantización efectiva de 2,244 bpw.
+- GPU recomendadas: no hay recomendaciones oficiales para datacenter en la información disponible; el uso declarado es el de la configuración de dos RTX de gama alta con RAM del sistema.
+- Despliegue: validado en Luma (motor del autor). No probado end-to-end en ExLlamaV3 ni en TabbyAPI, pese a usar el formato de ExLlamaV3 1.7.4. No hay indicios de compatibilidad con vLLM, llama.cpp u Ollama.
+- Throughput estimado: 80,5 tok/s en decodificación agéntica en caliente, 74,1 tok/s en conversaciones reales de código y prefill de 2,8K tokens en 1,79-2,08 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Tamano / cuantizacion | Contexto | Calidad (error 2 bits / 3 bits vs MXFP4) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (joaosump, EXL3 2.25bpw v2) | 80,5B (total) | 1M | EXL3 `mul1`, expertos 1,5/2/3 bpw, 2,244 bpw efectivos | MIT | Error 2-bit 3,25; 3-bit 0,74; 152,5 GB de expertos |
-| joaosump EXL3 2.25bpw v1 | 80,5B (total) | 1M | EXL3, expertos ponderados por afinidad | MIT | Error 2-bit 4,16; decodificacion agentica 84,7 tok/s |
-| lucataco EXL3 2.9bpw | 80,5B (total) | 1M | EXL3 por defecto, 512K tokens de calibracion | MIT | Error 2-bit 3,42; 3-bit 0,90; aporta los expertos 2-bit de capas 18-22 a este repo |
-| LibertAIDAI 2.9bpw | 80,5B (total) | 1M | EXL3 | no disponible | Error 2-bit 3,65; 3-bit 0,95 |
-| Avifenesh 2.8bpw | 80,5B (total) | 1M | EXL3 | no disponible | Error 2-bit 3,77; 3-bit 0,95 |
-| diffbot EXL3 3bpw (2x RTX PRO 6000) | 80,5B (total) | 1M | EXL3 3 bpw | no disponible | Usado como referencia de error de 3 bits |
+| Este repo (joaosump, 2.25bpw v2) | 161,2 GB repo; expertos 152,5 GB | 1M tokens | 3,25 / 0,74 | MIT | Hugging Face (148 descargas) |
+| lucataco 2.9bpw | EXL3 2,9 bpw; 796 expertos reutilizados aquí | no disponible | 3,42 / 0,90 | MIT | Hugging Face |
+| LibertAIDAI 2.9bpw | EXL3 2,9 bpw | no disponible | 3,65 / 0,95 | no disponible | Hugging Face |
+| Avifenesh 2.8bpw | EXL3 2,8 bpw | no disponible | 3,77 / 0,95 | no disponible | Hugging Face |
+| diffbot 3bpw 2x RTX PRO 6000 | EXL3 3 bpw | no disponible | referencia 3 bits | no disponible | Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | MXFP4 oficial, 1214 | no disponible | referencia sin pérdida | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Cuantización agresiva: los expertos enrutados están a 2,244 bpw efectivos, con expertos de 1,5 bpw en las capas 0-5; la pérdida de calidad frente al modelo MXFP4 sin pérdida se refleja en un KL top-256 de 0,0816, no en una equivalencia exacta.
-- La velocidad depende fuertemente de la colocación de expertos: la decodificación agéntica en caliente es un 5 % más lenta que en v1 porque los expertos de 3 bits son más grandes y caben menos en VRAM.
-- Las mediciones de rendimiento proceden de un único entorno (RTX 5090 + RTX 3090 + 128 GB DDR5) y del motor Luma del autor; no hay validación independiente publicada.
-- Compatibilidad no verificada de extremo a extremo en ExLlamaV3 ni en TabbyAPI; solo se validó en Luma. Los tensores de expertos tomados de lucataco se comprobaron idénticos byte a byte.
-- Requiere descargar tablas Engram externas del repo base; sin ellas el modelo no funciona.
-- Sesgos conocidos y riesgo de alucinación del modelo base: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingüe.
-- Licencia MIT heredada del modelo base: permisiva para uso comercial, pero conviene verificar las condiciones del repo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de producción.
-- Repo con 0 descargas y 2 likes en el momento de la consulta: cuantización comunitaria sin amplia validación de terceros.
-- El repositorio ocupa 161,2 GB más las tablas Engram externas, lo que exige espacio de almacenamiento considerable.
+- Compatibilidad limitada: solo está validado en Luma; el autor indica explícitamente que no se ha probado end-to-end en ExLlamaV3 ni en TabbyAPI. Usarlo en otros servidores es asumir un riesgo no verificado.
+- Dependencia externa de archivos: hay que descargar las tablas Engram (`model-00047-of-00048.safetensors` y `model-00048-of-00048.safetensors`) del repositorio base `deepseek-ai/DeepSeek-V4.1-Flash-1214` en el commit 8108c1f4 y colocarlas junto a los shards; sin ellas el modelo no se puede montar.
+- Existe una versión más reciente publicada por el mismo autor (`joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw-v3`); la v2 no es la punta de serie.
+- La decodificación agéntica en caliente es un 5% más lenta que v1 porque los expertos de 3 bits ocupan más y caben menos en VRAM.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al ser una cuantización agresiva (2,244 bpw efectivos), existe degradación adicional frente al modelo MXFP4 oficial, cuantificada en el KL top-256 de 0,0816, pero no se reportan evaluaciones de sesgo.
+- Idiomas soportados: no disponible.
+- Licencia MIT declarada en la model card y en las etiquetas del Hub, lo que permite uso comercial, pero la documentación de DeepSeek sobre el modelo base no se ha verificado en esta búsqueda.
+- No se puede confirmar el soporte de tool calling, function calling ni modos de razonamiento extendido, aunque el pipeline es conversacional y multimodal.
+- Los datos de velocidad proceden de una única configuración de hardware y del motor propietario del autor, por lo que no son extrapolables sin medir.
 
 ## Enlaces
 
-- Repo de la cuantización: https://huggingface.co/joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw-v2
+- Repositorio en Hugging Face: https://huggingface.co/joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw-v2
 - Versión anterior (v1): https://huggingface.co/joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw
+- Versión posterior (v3): https://huggingface.co/joaosump/DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw-v3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Commit del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
-- Cuantización de lucataco (expertos 2-bit de capas 18-22): https://huggingface.co/lucataco/DeepSeek-V4.1-Flash-1214-EXL3-2.9bpw
-- Cuantización de diffbot (referencia de 3 bits): https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-1214-EXL3-3bpw-2x-RTX-PRO-6000
+- Commit del modelo base usado: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
+- Contribución de expertos (lucataco): https://huggingface.co/lucataco/DeepSeek-V4.1-Flash-1214-EXL3-2.9bpw
+- Cuantización de diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-1214-EXL3-3bpw-2x-RTX-PRO-6000
+- Motor Luma: https://github.com/joaosump/luma
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- DeepSeek en Hugging Face: https://huggingface.co/deepseek-ai
+- Apoyo al autor: https://ko-fi.com/joaosump

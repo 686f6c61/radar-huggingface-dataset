@@ -1,102 +1,95 @@
 # gustajunq/Uirapuru-U1.1
 
 ## Resumen
+Uirapuru U1.1 (etiquetado en la model card como Uirapuru U1 0817) es una iteración de tipo hotfix del modelo de lenguaje Uirapuru U1, desarrollado por SynastrIA Networks. Se publica bajo el identificador de Hugging Face gustajunq/Uirapuru-U1.1 y toma como base SynastriaNetworks/Uirapuru-U1. El objetivo de esta versión es refinar la identidad del modelo, su estilo de razonamiento, sus capacidades aprendidas, su fluidez en portugués brasileño informal y su desempeño en tareas agénticas, sin constituir una nueva generación.
 
-Uirapuru-U1.1 es un modelo de lenguaje causal de 9.000 millones de parámetros publicado en Hugging Face por el usuario gustajunq. Aunque el repositorio se denomina Uirapuru-U1.1, la model card interna lo identifica como Qwen3.8-9B, un desarrollo del laboratorio Empero. Se trata de una destilación de parámetros completos del modelo profesor Qwen3.8 2.4T A95B (un modelo de escala frontera con arquitectura de mezcla de expertos) sobre la arquitectura densa Qwen3.5-9B de Alibaba. El objetivo declarado es trasladar el comportamiento de razonamiento de un modelo de gran escala a un modelo de 9B que pueda desplegarse en una única GPU.
+El modelo se distribuye en formato transformers con pesos safetensors, tiene 9.653.104.368 parámetros (aproximadamente 9,65 mil millones) y un tamaño de repositorio de 19,3 GB. La arquitectura declarada en los metadatos es qwen3_5, con soporte de image-text-to-text y text-generation, y la licencia es Apache 2.0. Los idiomas declarados en la model card son portugués y inglés.
 
-El entrenamiento consistió en un ajuste fino supervisado (SFT) off-policy sobre aproximadamente 70.000 trazas de profesor curadas, que incluyen cadenas de razonamiento densas en matemáticas, código, razonamiento general, seguimiento de instrucciones y uso de herramientas. El modelo hereda la ventana de contexto nativa de 262.144 tokens de Qwen3.5-9B y soporta function calling de forma nativa según la especificación Qwen3.5. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
+Su relevancia actual radica en que es un ajuste experimental sobre un modelo base abierto, orientado a conversación, portugués brasileño y flujos de trabajo agénticos, publicado con licencia permisiva y compatible con endpoints. No obstante, se trata de un modelo poco adoptado (56 descargas y 1 like en la información disponible) y sin benchmarks publicados en la documentación consultada.
 
-Cabe señalar que el repositorio de Hugging Face muestra un tamaño de 0.0 GB y cero descargas, lo que sugiere que los pesos podrían no estar disponibles públicamente en ese espacio o que la publicación está incompleta. La model card describe el modelo como texto puro (la ruta de texto de una base vision-language), aunque el tag `image-text-to-text` aparece en los metadatos del repositorio.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer causal con capas de atención lineal Gated DeltaNet y convolución causal) |
-| Parametros totales | 9B |
-| Parametros activos | no aplicable (modelo denso) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato Hugging Face Transformers) |
+| Arquitectura | qwen3_5 (declarada en los metadatos de Hugging Face; sin detalle técnico en la model card) |
+| Parámetros totales | 9.653.104.368 (~9,65 mil millones) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (no se documentan cuantizaciones GGUF/AWQ/GPTQ en la información disponible) |
+| Idiomas soportados | portugués (pt) e inglés (en); la model card indica rendimiento reducido en otros idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Pipeline | text-generation (metadatos: también image-text-to-text) |
+| Librería | transformers |
+| Tamaño del repositorio | 19,3 GB |
+| Modelo base | SynastriaNetworks/Uirapuru-U1 |
+| Versión posterior indicada | SynastriaNetworks/Uirapuru-U2 |
+| Fecha de creación | 2026-08-17 |
+| Última actualización | 2026-12-29 |
 
 ## Arquitectura y entrenamiento
+La model card no detalla la arquitectura interna más allá de la etiqueta qwen3_5 y de las categorías de pipeline (text-generation e image-text-to-text). Tampoco se informa del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineamiento como RLHF o DPO. Lo único que se especifica sobre el proceso de entrenamiento es que U1.1 se produjo mediante un nuevo ciclo de entrenamiento basado en Uirapuru U1, usando un LoRA de mayor rango para dotar al adaptador de más capacidad representacional.
 
-El modelo se basa en la arquitectura Qwen3.5-9B, que combina capas de atención tradicional con capas de atención lineal basadas en Gated DeltaNet. Esta arquitectura híbrida reduce el coste cuadrático de la atención en secuencias largas, permitiendo la ventana de contexto de 262.144 tokens. Para la inferencia eficiente se requieren los kernels de `flash-linear-attention` y `causal_conv1d`, de lo contrario las capas lineales caen en operaciones PyTorch lentas y con alto consumo de memoria.
-
-El entrenamiento fue un ajuste fino supervisado de parámetros completos (no un adapter) sobre ~70.000 trazas de profesor generadas por Qwen3.8 2.4T A95B, un modelo de mezcla de expertos de escala frontera. Las trazas fueron filtradas por calidad y ponderadas hacia matemáticas avanzadas y programación competitiva, los dominios donde la destilación aporta mayor ganancia a esta escala. No se utilizó aprendizaje por refuerzo (RLHF/DPO); el modelo aprendió únicamente de las trazas del profesor, por lo que hereda su estilo de razonamiento, incluida la tendencia a deliberar en exceso en preguntas sencillas.
+El entrenamiento se centró en cinco áreas: identidad del modelo, comportamiento de razonamiento y resolución de problemas, nuevas capacidades, portugués brasileño informal y comportamiento en tareas agénticas y de múltiples pasos. Una decisión técnica destacable es que U1.1 se reentrenó sin el mecanismo de "thinking adaptativo" (adaptive thinking) usado en experimentos anteriores: el razonamiento se incorpora directamente en el comportamiento aprendido, con el objetivo de obtener un patrón de razonamiento más consistente entre distintos tipos de prompt, en lugar de depender de un mecanismo separado que controle dinámicamente el pensamiento. La model card no menciona el uso de etiquetas think, ni detalles sobre decodificación especulativa, atención lineal u otras innovaciones.
 
 ## Capacidades
-
-- Generación de texto con razonamiento encadenado (chain-of-thought): cada respuesta comienza con un bloque `thinking` aprendido de las trazas del profesor.
-- Razonamiento matemático y resolución de problemas numéricos, con especial énfasis en problemas tipo GSM8K.
-- Generación de código y razonamiento algorítmico, orientado a programación competitiva.
-- Function calling nativo según la especificación Qwen3.5, sin necesidad de ajustes adicionales ni wrappers.
-- Seguimiento de instrucciones y conversación multi-turno.
-- Ventana de contexto larga de 262.144 tokens, útil para documentos extensos o historiales de conversación largos.
-- Capacidades multilingües: no declaradas; la model card solo lista inglés como idioma soportado.
-- Capacidades de visión: el modelo base Qwen3.5-9B es vision-language, pero el ajuste fino fue solo de texto y el comportamiento visual no fue evaluado por los autores.
+- Generación de texto conversacional y multiturno en portugués brasileño e inglés.
+- Razonamiento y resolución de problemas con un estilo que la model card describe como más consistente al no depender de thinking adaptativo.
+- Capacidades nuevas aprendidas durante el reentrenamiento; no se enumeran de forma específica en la información disponible.
+- Portugués brasileño informal, incluido lenguaje coloquial y cotidiano.
+- Capacidades agénticas: seguimiento de objetivos, manejo de instrucciones de varios pasos y ejecución de flujos orientados a tareas.
+- Seguimiento de instrucciones mejorado respecto a la versión base, según la model card.
+- Identidad de modelo más consistente (perfil de comportamiento alineado con la identidad Uirapuru).
+- Metadatos de pipeline compatibles con image-text-to-text, aunque la model card no describe capacidades de visión en detalle.
+- No se informa de soporte explícito de tool calling/function calling en la documentación disponible.
 
 ## Casos de uso
-
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 262.144 tokens), lo que permite mantener el historial completo de una interacción sin truncamientos. Su function calling nativo facilita la integración con APIs de CRM o bases de conocimiento.
-- Generación de código en producción: gracias a su entrenamiento en programación competitiva y su soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletar código, generar tests o documentar funciones. El razonamiento encadenado ayuda a explicar el código generado.
-- Tutoría y resolución de problemas matemáticos: el modelo produce cadenas de razonamiento detalladas, adecuadas para plataformas educativas que necesitan explicar el proceso de resolución paso a paso.
-- Agentes autónomos con herramientas: su function calling nativo y su capacidad de razonamiento multi-paso permiten construir agentes que consultan APIs, ejecutan comandos o navegan por bases de datos de forma autónoma.
-- Análisis de documentos largos: con 262.144 tokens de contexto, puede procesar informes extensos, contratos o artículos científicos completos en una sola pasada, extrayendo información y resumiendo.
-- Investigación en destilación de modelos: sirve como caso de estudio para evaluar cómo las trazas de un modelo de 262B (activos) pueden transferir capacidades de razonamiento a un modelo denso de 9B, útil para investigadores que trabajan en eficiencia de modelos.
+- Asistentes de IA en portugués brasileño: el modelo está entrenado específicamente para conversación natural e informal en pt-BR, por lo que es adecuado para asistentes conversacionales dirigidos a usuarios brasileños que requieren un tono coloquial.
+- Aplicaciones conversacionales de atención al cliente: U1.1 enfatiza el seguimiento de instrucciones y la consistencia en conversaciones multiturno, útil para gestionar diálogos de soporte con lenguaje cotidiano. La ventana de contexto no está documentada, por lo que conviene validarla antes de definir el tamaño de las sesiones.
+- Sistemas agénticos: la model card declara mejoras en el manejo de instrucciones de varios pasos y flujos orientados a tareas, adecuado para prototipos de agentes que descomponen objetivos y ejecutan secuencias de acciones. No obstante, la misma model card advierte que pueden fallar en completar flujos agénticos complejos.
+- Automatización de tareas: automatización de tareas textuales con seguimiento de objetivos, como generación de resúmenes, reescritura de textos o clasificación guiada por instrucciones, aprovechando el seguimiento de instrucciones mejorado.
+- Prototipado y experimentación con LLM: al publicarse con licencia Apache 2.0, safetensors y transformers, es adecuado para investigación y prototipado rápido de aplicaciones conversacionales o de razonamiento.
+- Herramientas para usuarios brasileños que requieran lenguaje informal: generación de respuestas de chat, borradores de mensajes o reescritura de textos en registro coloquial.
+- Base para ajuste fino adicional: al ser un modelo de ~9,65B parámetros con pesos safetensors y licencia permisiva, puede servir como punto de partida para ajustes específicos de dominio, aunque su escasa adopción pública implica que las guías y ejemplos disponibles sean reducidos.
 
 ## Benchmarks y rendimiento
-
-Los autores evaluaron el modelo con `lm-evaluation-harness` usando protocolos de cadena de pensamiento (`gsm8k_cot` y `mmlu_flan_cot_zeroshot`). Los resultados se comparan con el modelo base Qwen3.5-9B:
-
-| Tarea | Métrica | Qwen3.5-9B (base) | Qwen3.8-9B (Uirapuru-U1.1) | Δ |
-|---|---|---|---:|---:|
-| gsm8k_cot | exact_match (flexible) | 0.885 | 0.870 | −0.015 |
-| gsm8k_cot | exact_match (strict) | 0.875 | 0.850 | −0.025 |
-| mmlu (CoT, 57 subjects) | acc (flexible-extract) | 0.546 | 0.751 | +0.205 |
-| mmlu (CoT, 57 subjects) | acc (strict-match) | 0.251 | 0.511 | +0.260 |
-
-El modelo mejora sustancialmente en MMLU (57 materias, ~1.700 preguntas), con un incremento de +20,5 puntos en la métrica flexible y +26 puntos en la estricta. En GSM8K, sin embargo, el rendimiento es ligeramente inferior al base (−1,5 y −2,5 puntos respectivamente). Los parámetros de muestreo utilizados fueron `temperature=0.6, top_p=0.95, top_k=20`.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas ni cifras de MMLU, HumanEval, GSM8K u otras evaluaciones, ni comparaciones numéricas con la versión base Uirapuru U1.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 9B parámetros en bf16 se necesitan aproximadamente 18 GB de VRAM. Con cuantización int8 (~9 GB) o int4 (~4,5 GB) podría ejecutarse en GPUs de consumo como RTX 3090/4090 (24 GB) o RTX 4060 Ti (16 GB) en bf16.
-- GPU recomendadas: A100 40/80 GB, H100, o RTX 4090 para despliegue sin cuantización. Para cuantización int4, una RTX 3060 de 12 GB podría ser suficiente.
-- Opciones de despliegue: compatible con Hugging Face Transformers (requiere versión reciente con soporte Qwen3.5), vLLM, SGLang y otros runtimes que soporten la arquitectura Qwen3.5. También es posible usar llama.cpp si se convierte a GGUF, aunque no se menciona explícitamente.
-- Latencia y throughput: no disponibles. La arquitectura híbrida con atención lineal debería ofrecer mejor escalado en secuencias largas que un transformer denso puro, pero no hay mediciones publicadas.
-- Requisito crítico: se necesitan los kernels `flash-linear-attention` y `causal_conv1d` compilados para CUDA; sin ellos, las capas de atención lineal usan operaciones PyTorch lentas y con alto consumo de memoria.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 19,3 GB solo para pesos, más memoria para KV cache y activaciones (el tamaño del repositorio es de 19,3 GB, coherente con ~9,65B parámetros a 16 bits). En la práctica, cabría en GPU de 24 GB como la RTX 4090 con margen limitado para contexto corto.
+- GPU recomendadas (estimación basada en el tamaño de pesos, no documentada por el autor): A100 40/80 GB, H100 y múltiples RTX 4090 o L40S para servir en FP16 con mayor contexto o concurrencia.
+- En consumer GPU: sí en RTX 4090 (24 GB) en precisión de 16 bits con contexto moderado; en formatos cuantizados (que no están documentados por el autor) podría caber en GPU de 12-16 GB, pero no hay ficheros cuantizados publicados en la información disponible.
+- Opciones de despliegue: al usar transformers y safetensors, es compatible con transformadores estándar y con servidores que carguen safetensors; vLLM, TGI o llama.cpp no están documentados por el autor, y llama.cpp requeriría conversión previa a GGUF, no disponible en la información consultada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | MMLU (CoT flexible) | GSM8K (CoT flexible) |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B (base) | 9B | 262.144 | Apache-2.0 | 0.546 | 0.885 |
-| **Uirapuru-U1.1 (Qwen3.8-9B)** | 9B | 262.144 | Apache-2.0 | 0.751 | 0.870 |
-| Llama-3.1-8B (referencia) | 8B | 128.000 | Llama 3.1 | no disponible | no disponible |
-| Mistral-7B v0.3 (referencia) | 7B | 32.000 | Apache-2.0 | no disponible | no disponible |
+| Uirapuru U1.1 (gustajunq/Uirapuru-U1.1) | ~9,65B | no disponible | pt, en | Apache 2.0 | Hugging Face (56 descargas, 1 like) |
+| Uirapuru U1 (SynastriaNetworks/Uirapuru-U1) | no disponible | no disponible | no disponible | no disponible | referenciado como modelo base en la model card |
+| Uirapuru U2 (SynastriaNetworks/Uirapuru-U2) | no disponible | no disponible | no disponible | no disponible | referenciado como versión posterior en los metadatos |
 
-No se dispone de resultados de benchmarks para los modelos de referencia en las mismas condiciones de evaluación, por lo que la comparación directa con alternativas de tamaño similar no es posible con los datos proporcionados. La comparación más relevante es con su propio modelo base, que muestra la ganancia en MMLU y la ligera pérdida en GSM8K.
+No se dispone en la información proporcionada de comparaciones con modelos externos de tamaño similar (por ejemplo, otros modelos de ~9B con soporte multilingüe), por lo que la comparativa se limita a las versiones de la propia familia Uirapuru. No hay datos de benchmarks ni de contexto que permitan contrastar rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
-
-- El repositorio de Hugging Face muestra un tamaño de 0.0 GB y cero descargas, lo que sugiere que los pesos podrían no estar subidos o que la publicación está incompleta. Verificar antes de intentar descargar.
-- Solo se declara soporte para inglés; no hay evidencia de capacidades multilingües, aunque el modelo base Qwen3.5-9B podría ser multilingüe.
-- El ajuste fino fue solo de texto; las capacidades de visión del modelo base no fueron evaluadas y podrían degradarse o comportarse de forma impredecible.
-- El modelo hereda el estilo de razonamiento del profesor, incluyendo deliberación excesiva en preguntas sencillas, lo que puede generar respuestas innecesariamente largas y aumentar la latencia.
-- La decodificación greedy en generaciones largas puede caer en bucles de repetición; se recomienda usar muestreo con `temperature=0.6, top_p=0.95, top_k=20`.
-- Al ser una destilación de trazas y no un modelo entrenado con RLHF, puede presentar alucinaciones en dominios no cubiertos por las trazas de entrenamiento.
-- Se requiere una versión reciente de `transformers` con soporte Qwen3.5 y kernels CUDA específicos; sin ellos, la inferencia es significativamente más lenta y consume más memoria.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye "as-is" sin garantías; los autores no proporcionan soporte oficial.
+- El propio autor lo califica como modelo experimental, con riesgo de generar información incorrecta o fabricada y de cometer errores de razonamiento.
+- Puede malinterpretar instrucciones y producir resultados inconsistentes en tareas complejas.
+- Puede fallar al completar correctamente flujos de trabajo agénticos.
+- El rendimiento puede variar según el prompt y el contexto.
+- Rendimiento reducido en idiomas distintos de portugués e inglés: la model card declara específicamente pt y en.
+- Un LoRA de mayor rango no garantiza que todos los comportamientos y capacidades entrenadas generalicen correctamente a situaciones no vistas, según la model card.
+- No debe asumirse que sea seguro o fiable; las aplicaciones que lo utilicen deben implementar salvaguardas, validación y supervisión humana adecuadas al caso de uso.
+- No debe usarse como única fuente de verdad en decisiones de alto impacto.
+- La longitud de contexto no está documentada, lo que dificulta dimensionar aplicaciones conversacionales o de documentos largos.
+- No se documentan cuantizaciones ni configuración recomendada de inferencia.
+- Doble declaración de idiomas: los metadatos de Hugging Face listan solo "en", mientras que la model card declara pt y en; conviene validar el comportamiento real en portugués brasileño.
+- La licencia Apache 2.0 permite uso comercial, siempre que se cumplan las obligaciones de la licencia (aviso de copyright y de licencia, cambios documentados). No se recogen restricciones adicionales en la información disponible.
+- Adopción muy baja (56 descargas, 1 like) y ausencia de benchmarks: para producción convendría evaluar el modelo en los casos de uso concretos antes de adoptarlo.
 
 ## Enlaces
-
-- Repositorio de Hugging Face: https://huggingface.co/gustajunq/Uirapuru-U1.1
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Sitio de Empero (desarrolladores): https://empero.org
-- Repositorio de kernels flash-linear-attention: https://github.com/fla-org/flash-linear-attention
-- Repositorio de causal_conv1d: https://github.com/Dao-AILab/causal-conv1d
-- Herramienta de evaluación lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
-- Framework de entrenamiento TRL: https://github.com/huggingface/trl
-- Transformers: https://github.com/huggingface/transformers
+- Hugging Face: https://huggingface.co/gustajunq/Uirapuru-U1.1
+- Modelo base: https://huggingface.co/SynastriaNetworks/Uirapuru-U1
+- Versión posterior (U2): https://huggingface.co/SynastriaNetworks/Uirapuru-U2
+- Logo del autor (imagen citada en la model card): https://ol0qculvfdcjt1p5.public.blob.vercel-storage.com/112%20Sem%20T%C3%ADtulo_20260718173634.png
+- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales del modelo.

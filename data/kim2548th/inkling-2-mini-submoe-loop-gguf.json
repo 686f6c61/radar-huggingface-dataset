@@ -5,7 +5,7 @@
   "author": "kim2548TH",
   "url": "https://huggingface.co/kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF",
   "created_at": "2026-12-28T14:22:13.000Z",
-  "updated_at": "2026-12-28T14:32:18.000Z",
+  "updated_at": "2026-12-29T05:29:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 26070390272,
@@ -57,8 +57,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kim2548TH/SubMoE-Inkling-GGUF",
+  "renamed_at": "2026-12-29T12:25:44.850Z",
   "benchmarks": [],
   "sources": []
 }

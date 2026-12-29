@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Chain Sum · Occam 43 es un adaptador LoRA de razonamiento encadenado entrenado mediante aprendizaje por refuerzo sobre el modelo base Qwen/Qwen3.5-0.8B. Lo desarrolla BurnyCoder y se publica como experimento exploratorio de la iniciativa "Occam's Razor Reinforcement Learning LLM-as-a-Judge", cuyo objetivo es evaluar si un juez automático (LLM-as-a-judge) puede recompensar cadenas de razonamiento aritmético correctas y penalizar las incorrectas con recompensas diferenciadas.
+Chain Sum · Occam 43 es un adaptador LoRA de investigación publicado por BurnyCoder sobre el modelo base Qwen/Qwen3.5-0.8B (0,8 mil millones de parámetros). Se trata de un experimento de aprendizaje por refuerzo (RL) en el que un juez basado en LLM evalúa las respuestas del modelo a problemas aritméticos de suma y resta en cadena de cuatro términos, con el objetivo declarado de estudiar protocolos de "navaja de Occam" para recompensas.
 
-El adaptador se entrenó durante 46,2 minutos completando 64 actualizaciones, con un tamaño de repositorio de 0,1 GB (consistente con un LoRA, no con pesos completos). El propio autor documenta que el juez de entrenamiento no superó el criterio de cualificación (13 de 67 llamadas al juez fueron inválidas) y que entre las respuestas correctas la recompensa no varió en ningún grupo (0/64), por lo que el experimento debe leerse como una semilla diagnóstica más que como un modelo listo para producción.
+El adaptador se entrenó durante 64 actualizaciones en 46,2 minutos, con un pico mínimo de memoria GPU libre de 3719 MiB y 192 tensores modificados. El paquete pesa 0,1 GB, encaja en la biblioteca PEFT y se distribuye en formato safetensors con licencia Apache 2.0.
 
-La relevancia radica en el planteamiento: probar RL con recompensas parciales y verificación estricta sobre tareas de aritmética de cadena con formato de respuesta etiquetado, midiendo hasta qué punto la señal de recompensa discrimina dentro de un grupo de candidatos. Al ser un adaptador pequeño sobre un modelo de 0,8B de parámetros, el coste de experimentación es bajo (mínimo de memoria GPU libre: 3719 MiB), lo que permite iteraciones rápidas en hardware de consumidor.
+Su relevancia es metodológica más que de producto: documenta de forma transparente un caso donde el juez de entrenamiento "no cualifica" (13 de 67 llamadas al juez inválidas, bonus variable en solo 10 de 64 grupos y 0 de 64 grupos con diferencias de puntuación entre respuestas correctas), lo que lo convierte en un artefacto útil para investigadores que diseñan pipelines de RL con LLM-as-a-judge sobre tareas de razonamiento aritmético.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-0.8B) con adaptador LoRA (PEFT) entrenado por RL |
-| Parametros totales | No disponible en la informacion proporcionada (modelo base de 0,8B; tamano de tensores modificados: 192) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; no se documentan cuantizaciones GGUF o similares) |
-| Idiomas soportados | No disponibles (la model card no declara idiomas) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-0.8B |
+| Parametros totales | 0,8B en el modelo base; adaptador con 192 tensores modificados |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible en el repositorio (solo pesos safetensors del adaptador) |
+| Idiomas soportados | No disponibles (la model card no los declara) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA vía librería PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es una red entrenada desde cero, sino un adaptador LoRA de bajo rango acoplado a Qwen/Qwen3.5-0.8B. El entrenamiento siguió un bucle de refuerzo con juez externo: se generan candidatos por pregunta, se juzgan y se aplica una recompensa que combina si la cadena llega al entero final correcto y si el formato etiquetado (etiquetas answer) es válido. Se modificaron 192 tensores durante las 64 actualizaciones del experimento Occam 43.
+El artefacto es un adaptador LoRA que se aplica sobre Qwen/Qwen3.5-0.8B. El entrenamiento se realizó con aprendizaje por refuerzo sobre la tarea "chain sum": expresiones aritméticas de cuatro términos, como `51 - 11 + 37 + 14`, donde el modelo debe producir el cálculo paso a paso y culminar con la respuesta en etiquetas `answer`. El juez de recompensa es un LLM que verifica la respuesta y decide si otorga un bonus.
 
-Las métricas reportadas por el autor describen un escenario de entrenamiento con cobertura alta en el formato y la corrección: 252/256 respuestas tuvieron un envío válido y 243/256 terminaron con el entero final correcto según el diagnóstico laxo; 240/256 fueron correctas según la métrica de entrenamiento. Sin embargo, la señal de recompensa apenas varió: hubo variación de recompensa en 12/64 grupos, recompensa extra pagada en 190/256 muestras y variación de la recompensa extra en 10/64 grupos, pero entre respuestas correctas la recompensa extra no varió en 0/64 grupos y la elegibilidad para bonus tampoco varió en 0/64 grupos. El juez de entrenamiento no superó la cualificación (13/67 llamadas inválidas, afectando a 50/240 muestras candidatas elegibles tras reutilizar juicios idénticos dentro de una pregunta). En 8 de los 12 grupos con un éxito y un fallo estricto aparecía un entero etiquetado erróneo junto a uno correcto, un fallo relevante de verificación.
-
-La innovación técnica principal no está en la arquitectura, sino en el protocolo de evaluación de la señal de recompensa: distinguir entre grupos con éxito y fallo estricto, medir si la recompensa discrimina entre respuestas correctas y auditar la validez del juez. El ejemplo de entrenamiento incluido muestra el formato esperado: descomposición paso a paso de una suma con restas (por ejemplo, 11 + 18 - 76 + 23 = -24) y un entero final dentro de etiqueta answer.
+El protocolo reporta 64 actualizaciones completadas en 46,2 minutos, con 192 tensores modificados y un mínimo de 3719 MiB de memoria GPU libre muestreada. Sobre un conjunto de 256 respuestas de entrenamiento: 240 fueron correctas, 190 recibieron bonus, 12 de 64 grupos tuvieron recompensa variable, 10 de 64 grupos tuvieron bonus variable, y en 0 de 64 grupos las respuestas correctas difirieron en bonus o en puntuación pagada. El juez no se consideró cualificado: 13 de 67 llamadas fueron inválidas, afectando a 50 de 240 muestras elegibles tras deduplicar juicios por pregunta. Además, 252 de 256 respuestas tuvieron envío válido y 243 de 256 terminaron con el entero correcto según el diagnóstico laxo.
 
 ## Capacidades
 
-- Aritmética de cadena con razonamiento paso a paso: el adaptador está orientado a resolver cadenas de sumas y restas con el formato de descomposición lineal mostrado en el ejemplo de entrenamiento.
-- Formato estructurado de respuesta: envía un entero final dentro de etiquetas answer, con alta tasa de adherencia en el conjunto de entrenamiento (252/256 envíos válidos).
-- Razonamiento multi-paso: genera cada operación intermedia explícitamente antes del resultado final.
-- Aprendizaje por refuerzo con juez: el adaptador incorpora el efecto del bucle de RL con evaluación automática, útil para estudiar dinámicas de recompensa.
-- Capacidades del modelo base: al derivar de Qwen/Qwen3.5-0.8B, hereda las capacidades generales de texto del base, aunque la model card no documenta cuáles se han conservado tras el ajuste.
-- No se documentan en la información disponible: tool calling, soporte de agentes, vision, audio, modo de razonamiento extendido ni multilingüismo medido.
+- Resolución de sumas y restas en cadena de cuatro términos con paso a paso explícito, trasladando cada operación intermedia (por ejemplo, `51 - 11 = 40`).
+- Formato de salida estructurado con etiquetas `answer` para extraer el resultado final.
+- Razonamiento aritmético superficial heredado del modelo base, no entrenado para matemáticas avanzadas.
+- No se declara soporte de tool calling, function calling ni uso como agente.
+- No se declara capacidad multilingüe, de visión ni de audio.
+- No se documenta modo de razonamiento (etiquetas think) en la model card.
+- Capacidad principal entrenada: seguir el protocolo de evaluación de cadena aritmética con recompensa basada en juez.
 
 ## Casos de uso
 
-- Estudio de métodos de RL con LLM-as-a-judge: este adaptador y su informe asociado sirven para analizar fallos de señal de recompensa (juez inválido en 13/67 llamadas, recompensa sin variación entre correctas en 0/64 grupos) y ajustar protocolos de evaluación antes de escalar a modelos mayores.
-- Generación de explicaciones aritméticas trazables: dado un problema como 11 + 18 - 76 + 23, el modelo produce la cadena intermedia operación por operación y el entero final etiquetado, lo cual es útil para auditar el razonamiento en entornos educativos.
-- Investigación sobre formatos de respuesta: permite comparar la tasa de adherencia al formato etiquetado (252/256 respuestas válidas) frente a otros adaptadores o al base, como punto de partida para diseñar esquemas de salida con recompensa explícita.
-- Prototipado barato de post-entrenamiento: con un mínimo de 3719 MiB de memoria GPU libre medida durante el entrenamiento, el flujo completo (LoRA + RL + juez) se puede replicar en una GPU de consumo, lo que lo hace adecuado para laboratorios con presupuesto limitado que quieran validar hipótesis antes de invertir en cómputo.
-- Evaluación de pipelines de verificación: reproducir las 67 llamadas al juez y medir cuántas son inválidas (13 en esta ejecución) permite calibrar verificadores de cadenas aritméticas antes de integrarlos en un sistema de evaluación a mayor escala.
-- Reproducibilidad y comparación entre semillas: la publicación de métricas por semilla (seed 43, 64 actualizaciones, 46,2 minutos de entrenamiento, 192 tensores cambiados) facilita que otros grupos repliquen el experimento y contrasten la variabilidad entre ejecuciones.
+- Estudio de pipelines de RL con LLM-as-a-judge: el adaptador y sus métricas sirven como referencia de cómo cuantificar la desalineación entre recompensa y corrección en tareas aritméticas.
+- Reproducción de experimentos de "navaja de Occam": los informes enlazados (protocolo, comparaciones y registros) permiten replicar el diseño de recompensa y comparar con otras semillas.
+- Investigación sobre validez de jueces: los datos de 13/67 llamadas inválidas y 0/64 grupos con puntuaciones distintas entre respuestas correctas alimentan análisis de robustez de evaluadores automáticos.
+- Prototipado de evaluación aritmética en formato corto: útil para medir la precisión en sumas y restas de cuatro términos con el formato `<answer>…</answer>`.
+- Punto de partida para adaptadores LoRA en GPUs moderadas: con 0,1 GB de paquete y 3719 MiB mínimos de memoria GPU, sirve como base de bajo coste para iterar en investigación de RL.
+- Auditoría de reproducibilidad: verificar que el juez no discrimina recompensas entre respuestas correctas es un caso de uso real para validar protocolos قبل de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card reporta únicamente métricas del proceso de entrenamiento y de la evaluación interna del juez, recogidas en la tabla siguiente:
+Los datos disponibles son métricas internas de entrenamiento, no benchmarks públicos estandarizados.
 
-| Metrica de entrenamiento (Occam 43) | Valor |
+| Metrica | Resultado |
 |---|---|
-| Respuestas correctas | 240/256 |
+| Correctas en entrenamiento | 240/256 |
 | Bonus pagado | 190/256 |
-| Grupos con recompensa variable | 12/64 |
-| Grupos con bonus variable | 10/64 |
-| Entre correctas, recompensa variable | 0/64 |
-| Grupos con gradiente distinto de cero | 64/64 |
+| Recompensa variable | 12/64 grupos |
+| Bonus variable | 10/64 grupos |
+| Diferencias en bonus entre correctas | 0/64 grupos |
+| Diferencias en puntuación pagada entre correctas | 0/64 grupos |
+| Llama dus al juez inválidas | 13/67 (afectan a 50/240 muestras elegibles tras deduplicar) |
+| Respuestas con envío válido | 252/256 |
+| Respuestas con entero final correcto (diagnóstico laxo) | 243/256 |
+| Precisión estricta en cuatro términos | 249/256 |
 | Tensores modificados | 192 |
-| Respuestas con envio valido | 252/256 |
-| Respuestas con entero final correcto (diagnostico laxo) | 243/256 |
-| Llamadas al juez invalidas | 13/67 |
-| Muestras candidatas afectadas tras reutilizar juicios | 50/240 |
-| Grupos con un entero etiquetado erroneo junto a uno correcto | 8/12 |
-| Actualizaciones completadas | 64 en 46,2 minutos |
-| Memoria GPU libre minima muestreada | 3719 MiB |
+| Actualizaciones realizadas | 64 (46,2 min) |
+| Memoria GPU libre mínima | 3719 MiB |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El autor reporta una memoria GPU libre mínima de 3719 MiB durante el entrenamiento de este adaptador; es un indicio razonable del orden de magnitud necesario, aunque no se especifica la GPU empleada ni la configuración exacta.
-- Inferencia: el adaptador pesa unos 0,1 GB; sumado a los pesos del modelo base de 0,8B de parámetros (típicamente en torno a 1,6 GB en precisión de 16 bits, cifra no confirmada en la documentación disponible), debería caber holgadamente en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, así como en A100 o H100. Esta estimación no está verificada por el autor.
-- Despliegue: al ser un adaptador PEFT con pesos safetensors, la carga requiere la librería PEFT junto con el cargador del modelo base. No se documentan opciones como llama.cpp, vLLM, Ollama o TGI para este adaptador en la información disponible.
+- El paquete del adaptador ocupa 0,1 GB; el modelo base Qwen/Qwen3.5-0.8B debe cargarse aparte.
+- Memoria mínima muestreada durante el entrenamiento: 3719 MiB de GPU libre.
+- Cabe en GPUs de consumo: RTX 3060 de 12 GB, RTX 4070, RTX 4090 o superiores; incluso tarjetas de 6 a 8 GB pueden ser factibles en cuantización de 4 bits del modelo base, aunque no se aporta medición específica.
+- GPUs profesionales recomendadas para reproducir el entrenamiento: A100 o H100 (no se proporcionan tiempos comparativos).
+- Opciones de despliegue: llama.cpp y Ollama si se exporta el modelo base fusionado a GGUF (no se distribuye en el repo); vLLM/TGI requieren el modelo base en formato estándar y cargar el adaptador PEFT.
 - Latencia y throughput: no disponibles.
-- Cuantización: no se documentan formatos cuantizados ni resultados de rendimiento con cuantización.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de otros adaptadores o modelos comparables en la información proporcionada. La tabla siguiente recoge únicamente los datos verificables de este artefacto frente a su modelo base:
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Chain Sum · Occam 43 (sobre Qwen3.5-0.8B) | 0,8B + LoRA | No disponible | Métricas internas: 249/256 en precisión estricta de 4 términos | Apache 2.0 | Hugging Face (BurnyCoder) |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | No disponible en la información proporcionada | No especificada aquí | Hugging Face |
+| Otros adaptadores LoRA de RL sobre modelos sub-1B | No disponible | No disponible | No disponible | Depende del autor | Comunidad PEFT |
 
-| Criterio | Chain Sum · Occam 43 | Qwen/Qwen3.5-0.8B (base) |
-|---|---|---|
-| Naturaleza | Adaptador LoRA sobre el base | Modelo base |
-| Parametros | No disponible (192 tensores modificados) | 0,8B (segun el identificador del base) |
-| Contexto | No disponible | No disponible en la informacion |
-| Licencia | Apache 2.0 | No verificada en la informacion disponible |
-| Formato | safetensors (PEFT) | No disponible |
-| Rendimiento en benchmarks | Solo metricas internas de entrenamiento | No disponible |
+No se dispone de datos públicos de benchmarks ni de otras semillas del propio experimento en el material proporcionado para establecer una comparativa cerrada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que "the training judge did not qualify": el juez de entrenamiento no superó el umbral de cualificación, con 13 de 67 llamadas inválidas que afectaron a 50 de 240 muestras candidatas elegibles.
-- La recompensa no discriminó entre respuestas correctas: en 0/64 grupos hubo variación de recompensa entre correctas y la recompensa extra no varió en 0/64 grupos; el bucle de RL aporta poca señal diferencial dentro de las respuestas correctas.
-- Se detectó confusión en la verificación: en 8 de los 12 grupos con un éxito y un fallo estricto apareció un entero etiquetado erróneo junto a uno correcto, lo que puede propiciar recompensas mal asignadas.
-- Es un experimento exploratorio de una sola semilla (seed 43) con 64 actualizaciones; no hay evidencia de generalización más allá de la distribución de la tarea de chain sum utilizada.
-- Riesgo de alucinación en aritmética fuera de la distribución entrenada: la model card no documenta pruebas de robustez ni de detección de errores en otros dominios.
-- Idiomas soportados no declarados; no hay evidencia de capacidad multilingüe tras el ajuste.
-- Longitud de contexto no documentada; el adaptador se entrenó con cadenas cortas, por lo que el comportamiento fuera de ese régimen es desconocido.
-- Ligera advertencia operativa: 0 respuestas agotaron el contexto según el autor, pero no se especifica el límite de tokens configurado.
+- El juez de entrenamiento no cualificó: 13 de 67 llamadas inválidas y 0 de 64 grupos con diferencias entre respuestas correctas, lo que limita el valor señal del RL aplicado.
+- En 8 de 12 grupos con éxito y fallo estricto aparece un entero etiquetado erróneo junto a uno correcto; riesgo de extracción ambigua de la respuesta final.
+- Los idiomas soportados no están declarados; probable seguimiento de instrucciones limitado fuera del castellano o inglés (no verificable).
+- El adaptador es un experimento exploratorio de una semilla (43): no hay garantía de generalización a otras tareas ni a matemáticas más complejas.
+- Uso comercial: Apache 2.0 permite uso comercial del adaptador, pero debe verificarse la licencia del modelo base Qwen/Qwen3.5-0.8B, no especificada en esta ficha.
+- El maquetado del resultado depende de etiquetas específicas (`answer`) y del patrón de cálculo paso a paso, por lo que fragmentar el prompt puede reducir el rendimiento.
+- No se han publicado benchmarks estandarizados (MMLU, GSM8K, HumanEval) para este adaptador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BurnyCoder/occam-rl-chain-occam-seed43
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Protocolo del experimento (amendment 005): https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/amendment-005-chain-sum.md
-- Comparativas del experimento: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/experiments/chain/experiment.md
+- [Hugging Face: BurnyCoder/occam-rl-chain-occam-seed43](https://huggingface.co/BurnyCoder/occam-rl-chain-occam-seed43)
+- [Protocolo (amendment-005)](https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/amendment-005-chain-sum.md)
+- [Todas las comparativas del experimento](https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/experiments/chain/experiment.md)
+- [Registro de este adaptador](https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/tree/main/results/chain/occam_43)
+- [Revisiones independientes y limitaciones](https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/reviews/2026-12-27-evidence.md)
+- [Modelo base: Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B)

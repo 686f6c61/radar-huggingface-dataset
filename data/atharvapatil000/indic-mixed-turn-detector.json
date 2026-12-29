@@ -72,5 +72,11 @@
       "value": 0.974
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "fr.pinterest.com",
+      "url": "https://fr.pinterest.com/login/",
+      "snippet": "Oh no! Pinterest doesn't work unless youturn on JavaScript."
+    }
+  ]
 }

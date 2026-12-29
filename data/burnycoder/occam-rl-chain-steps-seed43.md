@@ -1,101 +1,92 @@
 # BurnyCoder/occam-rl-chain-steps-seed43
 
 ## Resumen
+occam-rl-chain-steps-seed43 es un adaptador LoRA de aprendizaje por refuerzo publicado por el usuario BurnyCoder sobre el modelo base Qwen/Qwen3.5-0.8B. Se trata de una semilla exploratoria (seed 43) de un experimento de RL con recompensas por pasos (step bonus) orientado a la resolución de cadenas aritméticas de suma y resta con formato de respuesta etiquetado. El adaptador completo ocupa 0.1 GB en el repositorio y se distribuye en formato PEFT/safetensors.
 
-`BurnyCoder/occam-rl-chain-steps-seed43` es un adaptador LoRA de refuerzo (PEFT) obtenido por ajuste fino del modelo base Qwen/Qwen3.5-0.8B, un transformer de 0,8 mil millones de parámetros desarrollado por el equipo Qwen de Alibaba. Lo publica la cuenta BurnyCoder como parte de una línea de trabajo exploratoria denominada Occam's Razor, que investiga el entrenamiento por refuerzo (RL) con jueces LLM y recompensas por pasos en tareas de aritmética encadenada.
+El modelo no es un modelo fundacional, sino un artefacto de investigación: un checkpoint intermedio de un pipeline de RL documentado en el repositorio público del autor, con 64 actualizaciones completadas en 4.8 minutos de entrenamiento y un mínimo de 5615 MiB de VRAM libre muestreada. Su relevancia es metodológica: sirve para auditar cómo las recompensas por pasos afectan a la precisión estricta en tareas de cadena aritmética y para reproducir el experimento con la semilla 43.
 
-El adaptador se ha entrenado con 64 actualizaciones en 4,8 minutos de tiempo de cómputo, con una memoria libre mínima de 5615 MiB en la GPU empleada, y ocupa 0,1 GB en el repositorio. Su utilidad principal no es la producción generalista, sino el análisis experimental: permite reproducir y comparar variantes de recompensa ("step bonus") en una tarea concreta de "chain sum" (sumas y restas secuenciales con respuesta final etiquetada) sobre un modelo pequeño y ligero.
-
-Es relevante ahora porque documenta, con métricas detalladas y protocolo abierto, cómo cambia la distribución de recompensas en RL cuando se introduce un bonus por paso frente a recompensas variables, un tema activo en investigación sobre razonamiento y verificación de cadenas de pensamiento. La licencia Apache 2.0 y el formato PEFT/safetensors facilitan su reutilización.
+Al estar construido sobre Qwen3.5-0.8B, hereda la arquitectura transformer y la ventana de contexto del modelo base, aunque la model card no documenta explícitamente longitud de contexto, idiomas ni cuantizaciones específicas.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-0.8B) con adaptador LoRA (PEFT) |
-| Parámetros totales | 0,8 B en el modelo base; adaptador LoRA (parámetros del adaptador no disponibles) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No disponible en la información proporcionada |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer (adaptador LoRA sobre Qwen/Qwen3.5-0.8B) |
+| Parametros totales | 0.8B en el modelo base; adaptador LoRA de 0.1 GB en el repo (número exacto de parámetros del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen3.5-0.8B, no documentada en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); tamaño del repo: 0,1 GB |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre Qwen/Qwen3.5-0.8B mediante PEFT con LoRA. El entrenamiento es de aprendizaje por refuerzo con una recompensa compuesta: un bonus por paso ("step bonus") más una recompensa por corrección. Según la model card, el step bonus 43 completó 64 actualizaciones en 4.8 minutos de entrenamiento, con un mínimo de 5615 MiB de memoria GPU libre muestreada. El entrenamiento modificó 192 tensores del adaptador, y el gradiente fue no nulo en 64/64 actualizaciones.
 
-El modelo base es Qwen/Qwen3.5-0.8B, un transformer denso de 0,8 B de parámetros. Sobre él se aplica un adaptador LoRA (`library_name: peft`, etiquetas `reinforcement-learning` y `lora`), entrenado con técnicas de aprendizaje por refuerzo. La tarjeta indica 64 actualizaciones de entrenamiento en 4,8 minutos, un pico mínimo de memoria libre de 5615 MiB y 192 tensores modificados.
-
-La configuración experimental se denomina "chain sum · step bonus 43". Las métricas reportadas incluyen: 245/256 respuestas correctas, bonus pagado en 245/256, recompensa variable en 8/64 muestras, bonus variable en 8/64, 0/64 "among correct" y gradiente positivo en 64/64 pasos. Además, de 8 grupos con éxito y fallo estricto coexistente, en 6 aparecía un entero etiquetado incorrecto junto a uno correcto. Con el diagnóstico laxo, 252/256 respuestas tuvieron envío válido y 248/256 terminaron con el entero final correcto. El ejemplo de entrenamiento muestra una cadena de sumas/restas con respuesta etiquetada en formato de etiquetas de respuesta.
+El protocolo experimental se publica en el repositorio `occams-razor-reinforcement-learning-llm-as-a-judge` (ramal `reports/amendment-005-chain-sum.md`), que incluye comparaciones entre semillas y comprobaciones independientes. En la evaluación de la propia semilla, 245/256 respuestas fueron correctas, 245/256 recibieron el bonus, la recompensa varió en 8/64 actualizaciones y entre las respuestas correctas el bonus varió en 0/64. La precisión estricta en cadenas de cuatro términos fue de 255/256. El ejemplo retenido de la model card (`51 - 11 + 37 + 14 = 91`) muestra el formato esperado: pasos con notación LaTeX intermedia y una etiqueta `answer` con el entero final, terminada con token de fin de turno de chat.
 
 ## Capacidades
-
-- Generación de texto y razonamiento aritmético básico en cadenas de sumas y restas secuenciales.
-- Producción de soluciones paso a paso con formato etiquetado (etiquetas de respuesta y fin de turno estilo chat).
-- Comportamiento aprendido mediante RL para alinear la respuesta final con el entero de referencia en la tarea de chain sum.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso general: no documentado; el entrenamiento se limita a cadenas aritméticas.
-- Capacidades multilingües: no disponibles; la model card no declara idiomas.
-- Capacidades especiales (visión, audio, modo de pensamiento): no disponibles en la información proporcionada.
+- Resolución de cadenas aritméticas de suma y resta de cuatro términos con razonamiento paso a paso.
+- Emisión de una etiqueta numérica final (`answer`) tras el razonamiento, lo que permite evaluar automáticamente la respuesta.
+- Formato de conversación estilo chat con token de fin de turno.
+- Capacidad multilingüe: no documentada en la model card; se asume la del modelo base Qwen3.5-0.8B.
+- Tool calling y function calling: no documentado para este adaptador.
+- Agentes y razonamiento multi-paso: no documentado; el adaptador está especializado en una tarea concreta y no se ha evaluado en tareas generales.
+- Modo de razonamiento extendido (etiquetas think): no documentado para este adaptador.
 
 ## Casos de uso
-
-- Reproducción de experimentos de RL: el adaptador se carga sobre Qwen3.5-0.8B con PEFT para replicar el experimento de "step bonus 43" y comparar curvas de recompensa con otras semillas.
-- Evaluación de estrategias de recompensa por pasos: sirve como punto de referencia para medir cómo un bonus por paso afecta a la corrección final en tareas aritméticas encadenadas.
-- Investigación sobre verificadores y jueces LLM: al separar éxito estricto, fracaso estricto e entidades incorrectas, el adaptador permite estudiar casos límite en la evaluación automática.
-- Educación y demostración de razonamiento paso a paso: el modelo genera descomposiciones explícitas de operaciones aritméticas con resultado etiquetado, útil para ilustrar formatos de cadena de respuesta.
-- Análisis de seguridad de formato: su tasa de envíos válidos (252/256) y de enteros finales correctos (248/256) permite auditar la fiabilidad del formato antes de integrar modelos similares en pipelines.
-- Banco de pruebas para ajuste fino con LoRA en GPU de gama media: con 0,1 GB de adaptador y un modelo base de 0,8 B, se puede montar un entorno de experimentación en una única GPU con unos 5-6 GiB de memoria libre, como confirma el mínimo observado de 5615 MiB.
+- Investigación reproducible de RL: permite reproducir con la semilla 43 el experimento de "step bonus" sobre cadenas aritméticas y auditar las métricas publicadas (correctas, bonus pagado, recompensa variable) contra las propias.
+- Evaluación de recompensas por pasos: útil para estudiar si el bonus por paso introduce sesgos hacia respuestas con razonamiento intermedio incorrecto pero entero final correcto (la model card reporta 6/8 grupos con un entero etiquetado erróneo junto a uno correcto).
+- Diagnóstico de formato y alucinación de etiquetas: el adaptador sirve para medir cuántas respuestas emiten una etiqueta `answer` válida (252/256 en la evaluación) frente a las que terminan con el entero correcto (248/256 en diagnóstico laxo).
+- Prototipado de modelos pequeños para cálculo de cadena aritmética en entornos con poca VRAM: el entrenamiento cabe con 5615 MiB libres, lo que permite reproducir o afinar el adaptador en GPUs de consumo como una RTX 4090 o una RTX 3090.
+- Docencia técnica sobre LoRA y RLHF/RL con recompensa por pasos: el repositorio y los registros (`results/chain/steps_43`) proporcionan un ejemplo completo de trazabilidad de experimentos.
+- Verificación de formatos de salida para pipelines de evaluación: el estilo de respuesta con pasos LaTeX y etiqueta `answer` puede usarse como ejemplo para diseñar parsers y evaluadores automáticos.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card sí aporta métricas internas de entrenamiento y evaluación de la tarea, que no equivalen a benchmarks estándar:
 
-No se han publicado resultados de benchmarks en la información disponible. La única información cuantitativa procede de las métricas de entrenamiento de la tarea chain sum:
-
-| Métrica | Valor |
-|---|---:|
-| Respuestas correctas | 245/256 |
-| Bonus pagado | 245/256 |
+| Metrica | Valor |
+|---|---|
+| Correctas (bonus pagado) | 245/256 |
 | Recompensa variable | 8/64 |
 | Bonus variable | 8/64 |
-| Among correct | 0/64 |
-| Gradiente > 0 | 64/64 |
+| Bonus variable entre las correctas | 0/64 |
+| Gradiente no nulo | 64/64 |
 | Tensores modificados | 192 |
-| Actualizaciones de entrenamiento | 64 |
-| Tiempo de entrenamiento | 4,8 minutos |
-| Memoria libre mínima en GPU | 5615 MiB |
-| Envíos válidos (diagnóstico laxo) | 252/256 |
-| Entero final correcto (diagnóstico laxo) | 248/256 |
+| Respuestas con envio valido | 252/256 |
+| Entero final correcto (diagnostico laxo) | 248/256 |
+| Precision estricta en cadenas de cuatro terminos | 255/256 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo base tiene 0,8 B de parámetros; el adaptador ocupa 0,1 GB. En cuantización de 16 bits, el modelo base ronda los 1,6 GB de pesos más overhead de contexto; con cuantización de 4-8 bits se reduce sustancialmente (cifra exacta no disponible).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GiB de VRAM para inferencia cómoda; el entrenamiento reportado usó una GPU con al menos 5615 MiB libres.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares (no verificado en la información proporcionada).
-- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI no están documentadas específicamente para este adaptador en la información disponible; al ser PEFT/LoRA sobre Qwen3.5-0.8B, la carga mediante la librería `peft` y el ecosistema Hugging Face Transformers es la vía natural.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el entrenamiento se realizó con un mínimo de 5615 MiB de memoria GPU libre, lo que implica al menos ~5.5 GB de VRAM disponibles. La inferencia con el modelo base de 0.8B en precisión FP16 está en el rango aproximado de 2 GB más la sobrecarga del runtime; no hay cifra oficial publicada en la model card.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM (p. ej. RTX 2060, RTX 3060), y con margen amplio en RTX 4090, A100 o H100.
+- Caber en consumer GPU: sí, en GPUs de consumo de 6 GB o más, dada la contención del experimento documentada.
+- Opciones de despliegue: el repo es PEFT/safetensors, por lo que se carga con la librería PEFT sobre el modelo base; no se aportan scripts para vLLM, llama.cpp, Ollama o TGI, y no hay versión GGUF publicada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| BurnyCoder/occam-rl-chain-steps-seed43 | 0,8 B (base) + LoRA | No disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) | Adaptador RL exploratorio para chain sum |
-| Qwen/Qwen3.5-0.8B | 0,8 B | No disponible | No disponible | Hugging Face | Modelo base sin adaptador RL |
-| Alternativas de adaptadores LoRA RL de 0,8 B | No disponible | No disponible | No disponible | No disponible | No se identifican comparables en la información |
+| Modelo | Parametros | Contexto | Licencia | Rol |
+|---|---|---|---|---|
+| occam-rl-chain-steps-seed43 | 0.8B base + LoRA (0.1 GB) | No disponible | Apache 2.0 | Adaptador RL para cadenas aritmeticas |
+| Qwen/Qwen3.5-0.8B (base) | 0.8B | No disponible | Apache 2.0 (según modelo base) | Modelo fundacional de propósito general |
+| Otros adaptadores de la serie `chain` del mismo autor | No disponible | No disponible | Apache 2.0 | Variantes por semilla del mismo experimento |
 
-No se dispone de comparativas publicadas en la información proporcionada.
+No hay información de modelos de la misma categoría (adaptadores RL para cadena aritmética) fuera de la serie del propio autor; el resto de la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
-
-- Modelo muy nuevo y sin tracción: 0 descargas y 0 likes en el momento de la ficha; no hay validación de terceros.
-- Entrenamiento extremadamente corto (64 actualizaciones, 4,8 minutos): las mejoras pueden ser inestables y dependientes de la semilla (seed 43).
-- Tarea restringida: el ajuste se centra en cadenas de sumas y restas; no hay evidencia de generalización a otras tareas.
-- Riesgo de alucinación y de errores de formato: aunque 248/256 terminaron con el entero final correcto, existen casos de envíos inválidos y de enteros incorrectos coexistiendo con correctos.
-- Idiomas no declarados: no se puede asumir soporte multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero el adaptador se distribuye "tal cual", sin garantías y como experimento exploratorio.
-- No apto para producción sin evaluación adicional: la model card no documenta evaluación externa, ni latencia, ni robustez ante entradas fuera de distribución.
+- Es un adaptador especializado y exploratorio: no se ha evaluado en tareas generales (razonamiento abierto, código, conversación) ni se han publicado resultados de benchmarks estándar.
+- La model card advierte de que "no se juzgaron muestras": la evaluación se apoya en diagnósticos automáticos y no en juicio humano.
+- Se detectaron 6 de 8 grupos con una etiqueta entera errónea junto a una correcta, lo que indica que el adaptador puede mostrar cadenas de razonamiento internamente inconsistentes pese a acertar el entero final.
+- 248/256 respuestas terminaron con el entero correcto en diagnóstico laxo, pero solo 245/256 recibieron el bonus; existe una brecha entre corrección observada y recompensa pagada.
+- Sesgos y alucinaciones: no documentados explícitamente; riesgo de alucinación no evaluado.
+- Idiomas: no disponibles; no consta soporte multilingüe evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B debe verificarse individualmente para confirmar condiciones de atribución.
+- Es un artefacto de investigación con 38 descargas y 0 likes: no hay garantía de mantenimiento ni de compatibilidad futura con versiones de PEFT o del modelo base.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/BurnyCoder/occam-rl-chain-steps-seed43
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Protocolo del experimento: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/amendment-005-chain-sum.md
-- Comparativas del proyecto: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/experiments/chain/experiment.md
+- Comparativa completa: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/experiments/chain/experiment.md
+- Registros del adaptador: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/tree/main/results/chain/steps_43
+- Comprobaciones independientes y limitaciones: https://github.com/BurnyCoder/occams-razor-reinforcement-learning-llm-as-a-judge/blob/main/reports/reviews/2026-12-27-evidence.md

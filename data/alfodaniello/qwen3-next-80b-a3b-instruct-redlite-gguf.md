@@ -1,131 +1,114 @@
 # alfodaniello/Qwen3-Next-80B-A3B-Instruct-RedLite-GGUF
 
 ## Resumen
+Esta ficha describe una coleccion de cuantizaciones GGUF de baja precision (clase 2 bits y 3 bits) del modelo Qwen3-Next-80B-A3B-Instruct, publicadas por el usuario alfodaniello bajo el esquema denominado Red Lite. El modelo base es un transformer MoE de Qwen con 79.674.391.296 parametros totales y 3.000 millones activos (de ahi el sufijo A3B), disenado para generacion de texto conversacional. La aportacion de esta publicacion no es el modelo en si, sino una asignacion no uniforme de bits por tensor: en lugar de aplicar una regla fija, coloca mayor precision en las capas cuyos expertos reciben mas energia en la matriz de importancia (imatrix) y en los tensores densos que se leen en cada token.
 
-Qwen3-Next-80B-A3B-Instruct-RedLite-GGUF es una coleccion de cuantizaciones GGUF de 2 y 3 bits del modelo Qwen3-Next-80B-A3B-Instruct de Alibaba Qwen, publicadas por el usuario alfodaniello. El modelo base es un transformer con arquitectura MoE (mixture of experts) de 79.674.391.296 parametros totales (aproximadamente 80B), del que solo se activa una fraccion por token (la designacion A3B indica unos 3B parametros activos). El repositorio contiene tres ficheros GGUF: dos variantes de 2 bits de aproximadamente 19,3 GB (F2 y E3) y una variante de 3 bits de 33,54 GB (G2) pensada para Macs de 48 GB.
-
-La aportacion principal de este repositorio no es el modelo en si, sino el esquema de cuantizacion denominado Red Lite, que asigna los bits de forma no uniforme segun la importancia de cada tensor medida con una matriz de importancia (imatrix). El autor afirma que su fichero F2, con el mismo tamano que el IQ2_XXS de Bartowski (19,30 GB), obtiene una perplejidad de 15,379 frente a 16,370 del esquema de referencia, es decir, una mejora del 6,1 %. Ademas, los ficheros estan optimizados para DwarfStar Red Lite, un runtime nativo de Metal para Apple Silicon, aunque son GGUFs estandar y cargan en llama.cpp.
-
-El interes actual de esta ficha es practico: demuestra que es posible ejecutar un modelo MoE de 80B en un Mac de 24 GB de memoria unificada con una perdida de calidad medible y acotada, y en un Mac de 48 GB con mayor fidelidad. El modelo base esta publicado bajo licencia Apache 2.0, lo que permite uso comercial. La fecha de creacion del repositorio es el 3 de octubre de 2026 y la ultima actualizacion el 9 de octubre de 2026, con 649 descargas acumuladas.
+El resultado son ficheros de 19,30-19,32 GB (F2 y E3) y 33,54 GB (G2) que, segun las mediciones del autor, igualan el tamano del IQ2_XXS de Bartowski pero con mejor perplejidad (15,379 frente a 16,370 en F2, una reduccion del 6,1 %). Estan pensados para Red Lite, un runtime nativo de Metal para Apple Silicon, aunque son GGUF estandar y cargan tambien en llama.cpp. La relevancia actual reside en que permiten ejecutar un MoE de 80B en Macs de 24 GB y 48 GB de memoria unificada con calidad medible y verificable mediante pruebas emparejadas por fragmento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) del modelo base Qwen3-Next; incluye capas DeltaNet y de atencion segun la model card |
-| Parametros totales | 79.674.391.296 (aproximadamente 80B) |
-| Parametros activos | aproximadamente 3B (designacion A3B del modelo base); no se detalla el reparto exacto en la informacion disponible |
-| Longitud de contexto | no disponible (no se especifica en la model card del repositorio) |
-| Tipos de cuantizacion | GGUF: mezcla de IQ2_XS, IQ1_M, IQ2_XXS, Q2_K, Q4_K, Q5_K, Q6_K, Q8_0, IQ3_XXS e IQ3_S segun la variante (F2, E3, G2) |
+| Arquitectura | Transformer MoE (Qwen3-Next), con capas DeltaNet y de atencion, expertos enrutados y expertos compartidos |
+| Parametros totales | 79.674.391.296 (segun metadatos del Hub) |
+| Parametros activos | 3.000 millones (sufijo A3B del modelo base) |
+| Longitud de contexto | no disponible (el autor menciona pruebas con prompts de 25K tokens) |
+| Tipos de cuantizacion | GGUF mixta: IQ2_XS, IQ1_M, IQ2_XXS, IQ3_S, IQ3_XXS, Q2_K, Q4_K, Q5_K, Q6_K, Q8_0 segun tensor y fichero |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors no incluido en este repo) |
 
-Ficheros incluidos en el repositorio:
+Ficheros publicados:
 
-| Fichero | Tamano | Perplejidad (111 chunks, contexto 512) | SHA-256 |
+| Fichero | Tamano | Perplejidad | SHA-256 |
 |---|---:|---:|---|
 | Qwen3-Next-80B-A3B-Instruct-RedLite-F2.gguf (recomendado) | 19,32 GB | 15,379 | d22dbbc4e96ede01a028789d281992b758b817742d2842b82f2e3ce5a9a948c5 |
 | Qwen3-Next-80B-A3B-Instruct-RedLite-E3.gguf | 19,30 GB | 16,216 | b62067d6f28c52c07f8fca55196e8a63916264e40c6641f6a8d2e710768d291c |
 | Qwen3-Next-80B-A3B-Instruct-RedLite-G2.gguf (Macs de 48 GB) | 33,54 GB | 14,199 | f0b05ae3cd98946fb35d0d5412253920cf3da14664159c026fa9f4deed321c1f |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen3-Next-80B-A3B-Instruct es un transformer de mezcla de expertos con 80B parametros totales y 3B activos por token, que combina capas DeltaNet con capas de atencion clasica, expertos enrutados (512 expertos, de los que cada token lee 10 por capa segun la model card) y expertos compartidos. La model card de esta publicacion no detalla el corpus de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esos datos corresponden a la documentacion del modelo base, no disponible aqui.
 
-El modelo base Qwen3-Next-80B-A3B-Instruct es un transformer con mezcla de expertos: 79.674.391.296 parametros totales y aproximadamente 3B activos por token. La model card del repositorio menciona explicitamente capas DeltaNet y proyecciones de atencion, lo que sugiere una arquitectura hibrida con mecanismos de atencion lineal o de estado recurrente combinados con atencion clasica, aunque no se detalla la proporcion ni la disposicion exacta de estas capas. El modelo base incorpora 512 expertos por capa segun la descripcion del esquema de cuantizacion (un token lee 10 de 512 expertos por capa), ademas de expertos compartidos (shared experts).
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base, ya que la model card del repositorio de cuantizacion no los reproduce. La innovacion tecnica documentada en este repositorio es el esquema de cuantizacion Red Lite, que se apoya en una matriz de importancia (imatrix.gguf de Bartowski) para decidir que capas de expertos reciben mayor precision. El autor observa que la energia de entrada de las proyecciones down crece de 1,3 en la capa 0 a 565 en la capa 47, y en consecuencia concentra los tipos de mayor precision (IQ2_XS, 2,31 bits por peso) en las capas superiores (37-47 en E3, 40-47 en F2) en lugar de aplicar una regla fija. En F2, ademas, los tensores densos que en el esquema de Bartowski eran IQ2_XXS pasan a Q4_K, ya que cada token los lee siempre mientras que solo accede a 10 de 512 expertos por capa. La cuantizacion se realizo desde el Q8_0 de Bartowski con su imatrix y la misma version de llama.cpp. El modelo base soporta decodificacion especulativa MTP (multi-token prediction), que el runtime Red Lite aprovecha para acelerar la generacion.
+La innovacion tecnica de esta publicacion es el metodo de cuantizacion. Partiendo de la version Q8_0 de Bartowski y de su imatrix.gguf, el autor redistribuye la precision: en E3 las 11 capas de expertos en IQ2_XS se desplazan a las capas 37-47, que son las que reciben mayor energia de entrada en la matriz de importancia (la energia de entrada de la proyeccion down crece de 1,3 en la capa 0 a 565 en la capa 47). En F2, ademas, los tensores densos que estaban en IQ2_XXS pasan a Q4_K (solo unos 290 MiB, pero se leen en cada token), compensando el mayor tamano con IQ2_XS en las capas 40-47. G2 aplica IQ3_S (3,44 bits) a ffn_down en todas las capas y a ffn_gate/ffn_up en las capas 24-47, manteniendo IQ3_XXS en el resto. El autor tambien probo variantes descartadas: densos en IQ3_XXS con IQ2_XS en 38-47 (15,419, indistinguible de F2), IQ2_XS en 0-2 y 40-47 (16,326) y IQ2_XS en todas las down projections (3 % mayor, 16,423).
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato instruct, segun la designacion Instruct del modelo base.
-- Razonamiento multi-paso y modo de pensamiento del modelo base Qwen3-Next, aunque la model card del repositorio no detalla el funcionamiento de las etiquetas think.
-- Generacion de codigo: el autor evalua la perplejidad sobre un corpus de codigo de 90 chunks en la variante G2, lo que confirma el soporte del dominio.
+- Generacion de texto conversacional en modo instruct, con plantilla de chat del modelo base.
+- Razonamiento multi-paso y seguimiento de instrucciones, heredado de Qwen3-Next Instruct.
+- Generacion de codigo: el autor publica mediciones especificas de perplejidad sobre codigo (90 fragmentos) para G2.
+- Soporte de decodificacion especulativa mediante MTP (multi-token prediction) en Red Lite, con ganancias de velocidad medidas.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling y function calling: no se documenta explicitamente en la model card del repositorio, aunque es una capacidad esperable del modelo base Qwen3-Next Instruct; se indica como no verificada.
-- Soporte de agentes y razonamiento multi-paso: no documentado en el repositorio.
-- Vision y audio: no disponibles; el repositorio solo etiqueta text-generation.
-- Decodificacion especulativa MTP integrada en el runtime Red Lite, que acelera la generacion en Apple Silicon.
+- Tool calling y function calling: no disponibles en la informacion proporcionada.
+- Vision y audio: no disponibles en la informacion proporcionada.
+- Etiquetas think: la model card de esta publicacion no las menciona.
 
 ## Casos de uso
-
-- Ejecucion local de un modelo de 80B en un Mac de 24 GB: con el fichero F2 (19,32 GB) y el runtime Red Lite, un Mac con 24 GiB de memoria unificada puede mantener residente el modelo completo y conversar con el. Es el caso de uso central del repositorio y el que justifica el esquema de cuantizacion no uniforme.
-- Mac de 48 GB con mayor fidelidad: el fichero G2 (33,54 GB) aprovecha el espacio disponible en un Mac de 48 GB para subir los expertos enrutados a IQ3_S en las capas 24-47 y las proyecciones ffn_down de todas las capas, con una perplejidad de 14,199 frente a 14,292 del IQ3_XXS de Bartowski.
-- Asistente de codigo en local: el autor mide perplejidad sobre un corpus de codigo (1,948 en G2 frente a 1,975 del IQ3_XXS), lo que respalda su uso como asistente de programacion en un entorno sin conexion, con la ventaja de privacidad de no enviar codigo a una API externa.
-- Prototipado de agentes conversacionales: el modelo base es Instruct y esta pensado para dialogos multi-turno; con Red Lite se puede desplegar un agente local en Apple Silicon para pruebas de integracion antes de pasar a produccion en GPU.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio documenta el metodo, las perplejidades y los tests pareados por chunk, por lo que sirve como referencia reproducible para investigadores que estudien asignacion no uniforme de bits en modelos MoE.
-- Despliegue en llama.cpp sobre hardware no Apple: los ficheros son GGUFs estandar y cargan en llama.cpp, lo que permite usarlos en servidores Linux con CPU o GPU siempre que la memoria alcance para el tamano del fichero.
-- Investigacion sobre decodificacion especulativa: el runtime Red Lite y los datos de velocidad con MTP (hasta 108,4 tok/s en un M4 Max con F2) permiten estudiar el impacto del MTP en modelos MoE cuantizados.
+- Ejecucion local de un MoE de 80B en Macs de 24 GB: el fichero F2 (19,32 GB) permite cargar el modelo completo en Apple Silicon de 24 GiB con todos los expertos residentes, algo inviable con cuantizaciones de mayor tamano.
+- Macs de 48 GB con mayor margen de contexto: G2 (33,54 GB) deja espacio para el sistema y para prompts largos, con perplejidad inferior (14,199 en texto, 1,948 en codigo).
+- Asistentes conversacionales en local sin conexion: el modelo base es instruct y conversacional, y el runtime Red Lite ofrece `redlite chat` como interfaz directa.
+- Generacion de codigo asistida en estacion de trabajo: G2 reduce la perplejidad en codigo un 1,4 % frente a IQ3_XXS de Bartowski (t = -5,5), lo que lo hace adecuado para autocompletado y explicacion de codigo en local.
+- Integracion en pipelines existentes con llama.cpp: al ser GGUF estandar, los ficheros cargan en llama.cpp ademas de en Red Lite, lo que permite reutilizar infraestructura de inferencia ya desplegada.
+- Experimentacion con decodificacion especulativa MTP: en un M4 Pro de 24 GiB, F2 con MTP iguala o supera a E3 (54,8 / 58,2 / 48,9 frente a 50,8 / 58,0 / 47,0 tok/s en tres prompts), util para estudiar tecnicas de aceleracion.
+- Evaluacion de metodos de cuantizacion no uniforme: la publicacion incluye perplejidad, pruebas t emparejadas por fragmento y comparaciones con el esquema de Bartowski, lo que sirve como caso de estudio reproducible.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de perplejidad, tests pareados por chunk y comparaciones de velocidad, que se recogen a continuacion.
-
-Calidad de cuantizacion (perplejidad sobre 111 chunks, contexto 512):
+El autor no publica benchmarks estandar (MMLU, HumanEval, GSM8K). Publica perplejidad y comparaciones emparejadas:
 
 | Metrica | Esquema Bartowski reproducido | E3 | F2 |
 |---|---:|---:|---:|
 | Tamano | 19,30 GB | 19,30 GB | 19,32 GB |
-| Perplejidad | 16,370 | 16,216 | 15,379 (−6,1 %) |
-| Test pareado por chunk | — | t = −3,91, mejor en 72/111 | t = −14,9, mejor en 103/111 |
+| Perplejidad (111 fragmentos, contexto 512) | 16,370 | 16,216 | 15,379 (-6,1 %) |
+| Prueba t emparejada por fragmento | - | t = -3,91 vs Bartowski (mejor en 72/111) | t = -14,9 vs E3 (mejor en 103/111) |
 | Respuestas greedy identicas a la API de Qwen | 2 | 4 | 5 |
 | Proporcion media de palabras coincidentes con la API desde el inicio | 12,6 % | 13,6 % | 15,2 % |
 
-Variante G2 frente a IQ3_XXS de Bartowski:
-
-| Metrica | Bartowski IQ3_XXS | G2 |
+| Metrica | IQ3_XXS de Bartowski | G2 |
 |---|---:|---:|
 | Tamano | 31,73 GB | 33,54 GB |
-| Perplejidad texto (111 chunks) | 14,292 | 14,199 (−0,65 %, t = −3,5) |
-| Perplejidad codigo (90 chunks) | 1,975 | 1,948 (−1,4 %, t = −5,5) |
-| Decodificacion con MTP, M4 Max (mediana de seis prompts) | 89,3 tok/s | 90,7 tok/s |
+| Perplejidad en texto (111 fragmentos) | 14,292 | 14,199 (-0,65 %, t = -3,5) |
+| Perplejidad en codigo (90 fragmentos) | 1,975 | 1,948 (-1,4 %, t = -5,5) |
+| Decodificacion con MTP en M4 Max (mediana de seis prompts) | 89,3 tok/s | 90,7 tok/s |
 
-Velocidad de decodificacion (Red Lite 0.9.2-0.9.5, todos los expertos residentes):
-
-| Configuracion | Red Lite 0.9.1 | Red Lite 0.9.3 |
-|---|---:|---:|
-| F2, M4 Max 48 GiB | 94,3 tok/s | 108,4 tok/s |
-| IQ2_XXS de Bartowski, M4 Max | 83,5 tok/s | 90,9 tok/s |
-| IQ2_XXS de Bartowski, M4 Pro 24 GiB, expertos residentes | 46,3 tok/s | 53,3 tok/s |
-| IQ2_XXS de Bartowski, M4 Pro 24 GiB, cache de 4 GiB | 33,9 tok/s | 37,6 tok/s |
-
-Otras mediciones del autor: F2 es un 3 % mas lento que E3 en decodificacion simple (82,8 frente a 85,2 tok/s en M4 Max; 44,5 frente a 45,8 en M4 Pro de 24 GiB), pero con decodificacion especulativa MTP en el M4 Pro resulta igual o mas rapido (54,8 / 58,2 / 48,9 frente a 50,8 / 58,0 / 47,0 tok/s en tres prompts).
+Rendimiento de decodificacion con Red Lite (todos los expertos residentes):
+- F2 en M4 Max de 48 GiB: 94,3 a 108,4 tok/s al pasar de Red Lite 0.9.1 a 0.9.3.
+- IQ2_XXS de Bartowski en M4 Max: 83,5 a 90,9 tok/s en el mismo cambio.
+- IQ2_XXS de Bartowski en M4 Pro de 24 GiB: 46,3 a 53,3 tok/s con todos los expertos residentes y 33,9 a 37,6 tok/s con cache de expertos de 4 GiB (Red Lite 0.9.3).
+- Decodificacion simple: F2 es un 3 % mas lento que E3 (M4 Max 82,8 frente a 85,2 tok/s; M4 Pro de 24 GiB 44,5 frente a 45,8 tok/s).
 
 ## Requisitos de hardware
-
-- VRAM o memoria unificada estimada: F2 y E3 requieren aproximadamente 19,3 GB solo para los pesos, mas overhead de contexto y cache; encajan en Macs de 24 GiB de memoria unificada. G2 requiere aproximadamente 33,5 GB y esta pensado para Macs de 48 GB.
-- GPU recomendadas: el runtime objetivo es DwarfStar Red Lite sobre Apple Silicon (M4 Max 48 GiB y M4 Pro 24 GiB son las maquinas medidas). En el ecosistema NVIDIA no hay datos de rendimiento publicados en la informacion disponible, aunque los GGUFs cargan en llama.cpp.
-- Cabe en GPU de consumo: en el caso de Apple Silicon, si, en Macs de 24 GiB (F2/E3) y 48 GiB (G2). Para GPUs NVIDIA de consumo no se aportan datos; un fichero de 19,3 GB podria caber en GPUs con 24 GB de VRAM, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: DwarfStar Red Lite (runtime nativo de Metal, comandos `redlite download 24gb` para F2 y `redlite download 48gb-g2` para G2, seguido de `redlite chat`), y llama.cpp como cargador alternativo de los GGUFs estandar. No se documenta soporte en vLLM, TGI u Ollama.
-- Latencia y throughput: en M4 Max 48 GiB, F2 alcanza 108,4 tok/s con Red Lite 0.9.3 y todos los expertos residentes; en M4 Pro 24 GiB, 44,5 tok/s en decodificacion simple y hasta 58,2 tok/s con MTP. G2 alcanza 90,7 tok/s con MTP en M4 Max. La ingestion de prompts largos en G2 sobre un Mac de 48 GB vario de 401 a 676 tok/s con prompts de 25K tokens, frente a 596-638 tok/s del IQ3_XXS, que es mas estable en ese escenario.
+- VRAM o memoria unificada: F2 y E3 ocupan 19,30-19,32 GB, por lo que requieren un Mac de 24 GiB o superior; G2 ocupa 33,54 GB y esta pensado para Macs de 48 GB.
+- GPU recomendadas: Apple Silicon M4 Max (48 GiB) y M4 Pro (24 GiB) son los equipos medidos por el autor.
+- GPU consumer NVIDIA: no hay datos en la informacion proporcionada; al ser GGUF, podria cargarse en llama.cpp con VRAM suficiente, pero no se documenta.
+- Despliegue: Red Lite (`redlite download 24gb` para F2, `redlite download 48gb-g2` para G2) y llama.cpp. En Macs de 24 GiB, el autor indica ejecutar `redlite gpu-limit --boot` una vez con Red Lite 0.9.5.
+- Throughput estimado: 108,4 tok/s en M4 Max con F2 (Red Lite 0.9.3, todos los expertos residentes); 90,7 tok/s con G2 y MTP en M4 Max; 54,8 / 58,2 / 48,9 tok/s con F2 y MTP en M4 Pro de 24 GiB.
+- Limitacion de contexto largo: con prompts de 25K tokens, un Mac de 48 GB con otras aplicaciones abiertas hizo swap y la ingestion de prompt de G2 vario entre 401 y 676 tok/s, frente a 596-638 tok/s de IQ3_XXS; para prompts muy largos, IQ3_XXS es mas estable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad (texto) | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| Qwen3-Next-80B-A3B-Instruct-RedLite F2 (este repositorio) | 80B totales, ~3B activos | no disponible | 15,379 | Apache 2.0 | GGUF, 19,32 GB |
-| Qwen3-Next-80B-A3B-Instruct IQ2_XXS de Bartowski | 80B totales, ~3B activos | no disponible | 16,370 | Apache 2.0 (modelo base) | GGUF, 19,30 GB |
-| Qwen3-Next-80B-A3B-Instruct-RedLite G2 (este repositorio) | 80B totales, ~3B activos | no disponible | 14,199 | Apache 2.0 | GGUF, 33,54 GB |
-| Qwen3-Next-80B-A3B-Instruct IQ3_XXS de Bartowski | 80B totales, ~3B activos | no disponible | 14,292 | Apache 2.0 (modelo base) | GGUF, 31,73 GB |
+| Modelo | Parametros | Tamano de fichero | Perplejidad | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| RedLite F2 (esta publicacion) | 80B MoE, 3B activos | 19,32 GB | 15,379 (texto) | apache-2.0 | GGUF en Hugging Face |
+| RedLite E3 (esta publicacion) | 80B MoE, 3B activos | 19,30 GB | 16,216 (texto) | apache-2.0 | GGUF en Hugging Face |
+| RedLite G2 (esta publicacion) | 80B MoE, 3B activos | 33,54 GB | 14,199 (texto) / 1,948 (codigo) | apache-2.0 | GGUF en Hugging Face |
+| IQ2_XXS de Bartowski (modelo base Qwen3-Next-80B-A3B-Instruct) | 80B MoE, 3B activos | 19,30 GB | 16,370 (texto) | apache-2.0 | GGUF de terceros |
+| IQ3_XXS de Bartowski (modelo base Qwen3-Next-80B-A3B-Instruct) | 80B MoE, 3B activos | 31,73 GB | 14,292 (texto) / 1,975 (codigo) | apache-2.0 | GGUF de terceros |
 
-La comparativa se limita a las variantes de cuantizacion del mismo modelo base documentadas por el autor. No se dispone de datos de benchmarks estandar ni de comparaciones con modelos de otros desarrolladores en la informacion proporcionada.
+No se dispone de datos de comparativas frente a modelos de otros tamanos o familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion de 2 bits implica una perdida de calidad medible: solo 5 de 235 respuestas greedy de F2 coinciden exactamente con la API de Qwen, y la coincidencia media de palabras con la API desde el inicio es del 15,2 %. Para tareas que exijan alta fidelidad al modelo original, conviene usar G2 o una cuantizacion mayor.
-- Riesgo de alucinacion: inherente al modelo base y acentuado por la cuantizacion agresiva; no se han publicado evaluaciones de factualidad en la informacion disponible.
-- Sesgos: no documentados en la model card del repositorio; el modelo base Qwen3-Next puede heredar sesgos de sus datos de entrenamiento, que no se detallan.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se especifican en la informacion disponible. El autor advierte que con prompts de 25K tokens en un Mac de 48 GB con otras aplicaciones abiertas el sistema puede hacer swap y la ingestion de G2 se vuelve inestable (401-676 tok/s), por lo que para prompts muy largos el IQ3_XXS es mas regular.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor del repositorio no ofrece garantias sobre el comportamiento del modelo cuantizado; conviene verificar la licencia del modelo base Qwen3-Next-80B-A3B-Instruct por si impone condiciones adicionales.
-- Dependencia del runtime: las cifras de velocidad optimizadas se obtienen con DwarfStar Red Lite en Apple Silicon; en llama.cpp u otras plataformas el rendimiento puede diferir y no se documenta.
-- El repositorio tiene 1 like y 649 descargas, por lo que la validacion por parte de la comunidad es limitada; los resultados de calidad proceden del propio autor.
-- La model card menciona que en un Mac de 24 GiB el texto se interrumpe; no se dispone del contenido completo de esa seccion.
+- Sesgos: no disponibles en la informacion proporcionada; el modelo base Qwen3-Next puede heredar sesgos de su corpus de entrenamiento.
+- Alucinacion: no hay evaluaciones de factualidad en la model card; las cuantizaciones de 2 bits pueden degradar la fidelidad de las respuestas (solo 5 de 235 respuestas greedy de F2 coinciden exactamente con la API de Qwen).
+- Contexto e idioma: la longitud de contexto no se documenta y los idiomas soportados no estan disponibles. Con prompts de 25K tokens, G2 puede provocar swap en un Mac de 48 GB y su velocidad de ingestion es menos estable que IQ3_XXS.
+- Licencia: apache-2.0, permisiva para uso comercial, aunque conviene verificar la licencia del modelo base Qwen3-Next-80B-A3B-Instruct.
+- Dependencia de runtime: las mediciones de velocidad y las comprobaciones de paridad se hicieron con Red Lite (0.9.2-0.9.5) en Apple Silicon; en llama.cpp o en GPU NVIDIA el rendimiento no esta documentado.
+- Robustez: F2 y E3 son cuantizaciones de clase 2 bits; el autor recomienda F2 sobre E3 y advierte de que las diferencias de argmax en contexto largo de G2 frente a llama.cpp son empates cercanos.
+- Ficheros de 19 GB y 33 GB: el repo completo ocupa 72,2 GB, por lo que la descarga requiere espacio en disco y tiempo considerables.
+- Reputacion del autor: la publicacion tiene 854 descargas y 1 like, y las metricas de calidad provienen del propio autor, no de una evaluacion independiente.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/alfodaniello/Qwen3-Next-80B-A3B-Instruct-RedLite-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct
-- Runtime DwarfStar Red Lite: https://github.com/alfofire2/dwarfstar-red-lite
-- Documentacion del esquema de cuantizacion (dev54): https://github.com/alfofire2/dwarfstar-red-lite/blob/main/docs/REDLITE_DEV54_QUANT_MIX.md
-- Documentacion de precision densa (dev58): https://github.com/alfofire2/dwarfstar-red-lite/blob/main/docs/REDLITE_DEV58_DENSE_PRECISION.md
-- Documentacion de la variante para 48 GB (dev64): https://github.com/alfofire2/dwarfstar-red-lite/blob/main/docs/REDLITE_DEV64_48GB.md
-- Documentacion de kernels de decodificacion (dev74): https://github.com/alfofire2/dwarfstar-red-lite/blob/main/docs/REDLITE_DEV74_DECODE_KERNELS.md
+- Runtime Red Lite: https://github.com/alfofire2/red-lite
+- Documento de metodo de mezcla de cuantizacion (dev54): https://github.com/alfofire2/red-lite/blob/main/docs/REDLITE_DEV54_QUANT_MIX.md
+- Documento de precision de tensores densos (dev58): https://github.com/alfofire2/red-lite/blob/main/docs/REDLITE_DEV58_DENSE_PRECISION.md
+- Documento de la variante G2 para 48 GB (dev64): https://github.com/alfofire2/red-lite/blob/main/docs/REDLITE_DEV64_48GB.md
+- Documento de kernels de decodificacion (dev74): https://github.com/alfofire2/red-lite/blob/main/docs/REDLITE_DEV74_DECODE_KERNELS.md

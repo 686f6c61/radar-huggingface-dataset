@@ -2,109 +2,102 @@
 
 ## Resumen
 
-LingBot-VA base P300x2 es un paquete de ejecución optimizado (megakernel en Tensor Parallel) para el modelo de robótica LingBot-VA, publicado por changh95 sobre el checkpoint base de robbyant. Su propósito es permitir la inferencia de un modelo de 5B parámetros (DiT Wan2.2 con VAE causal 3D) sobre hardware Tenstorrent Blackhole, mediante una implementación de bajo nivel en tt-metal y ttnn.
+lingbot-va-base-p300x2 es un paquete de despliegue en formato megakernel tensor-parallel multi-chip para el modelo robótico LingBot-VA, publicado por el usuario changh95 sobre el modelo base robbyant/lingbot-va-base. No es un modelo nuevo, sino un port optimizado para el hardware Blackhole de Tenstorrent: empaqueta un megakernel persistente para topologías QuietBox 2 de 1x2 (p300c) y 1x4 (p300x2), con AllReduce sobre fabric L1-to-L1 sin tránsito por DRAM.
 
-El paquete incluye el megakernel persistente para los chips QuietBox 2 en configuraciones multi-chip 1x2 (p300c) y 1x4 (p300x2), con un mecanismo propio de AllReduce sobre fabric L1-a-L1 sin DRAM. En las pruebas de libero_10, el modelo alcanza una tasa de éxito del 95% (19/20) con un tiempo real de extremo a extremo de 15.59 ms por acción en la configuración de 4 chips.
+El modelo subyacente es un Video-Action DiT de aproximadamente 5 mil millones de parámetros basado en Wan2.2, acompañado de un VAE causal 3D paralelo por cámara ejecutado en dispositivo. El paquete reduce los tiempos de inferencia en el benchmark de long-horizon libero_10 y elimina la necesidad de hardware de entrenamiento tradicional, apuntando a despliegue robótico embebido con baja latencia.
 
-Es relevante ahora porque demuestra que modelos robóticos generativos de 5B pueden ejecutarse en aceleradores Tenstorrent con latencia inferior a 20 ms por paso, lo que abre la puerta al despliegue en entornos embebidos y a la integración en bucles de control en tiempo real sin depender de GPUs de gran tamaño.
+Su relevancia actual es práctica: demuestra que es posible servir un transformer de vídeo-acción de 5B en chips Blackhole con paralelismo tensorial sobre fabric, alcanzando 15,59 ms por acción en una configuración de 4 chips, con licencia Apache 2.0 y pesos en el repositorio base.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT (Wan2.2) + VAE causal 3D en dispositivo |
-| Parámetros totales | ~5B (modelo base LingBot-VA) |
+| Arquitectura | Video-Action DiT (Wan2.2) + VAE causal 3D paralelo por cámara, megakernel persistente tensor-parallel sobre Blackhole |
+| Parámetros totales | ~5B (según la model card del paquete: "5B Wan2.2 Video-Action DiT") |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | bfp8 en la fabricación de paquetes del AllReduce |
+| Longitud de contexto | no disponible (ventanas de atención mencionadas en benchmarks: kv=14 y kv=79) |
+| Tipos de cuantización | paquetes bfp8 de 2 x 4.352 B para vídeo; VAE en f16; no se detallan otras cuantizaciones |
 | Idiomas soportados | no disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | punteros a robbyant/lingbot-va-base; no se especifica formato de archivo |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (el repo es un paquete de kernel; los pesos viven en robbyant/lingbot-va-base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LingBot-VA, un modelo robótico generativo que combina un Vanilla Transformer DIffusion (DiT) de la familia Wan2.2 con un VAE causal 3D que opera en el propio dispositivo. El paquete de changh95 no reentrena el modelo sino que reemplaza el runtime de inferencia: implementa un megakernel persistente con 5 anillos RISC ELF (< 128 KiB) para el DiT (109.48 KiB) y el VAE (84.86 KiB), ejecutando la inferencia íntegramente en los núcleos Tensix de Tenstorrent Blackhole.
+El componente principal es un Diffusion Transformer (DiT) de vídeo-acción derivado de Wan2.2 con unos 5B de parámetros, acoplado a un VAE causal 3D que se ejecuta en el dispositivo y de forma paralela por cámara. Sobre el modelo base LingBot-VA se ha escrito un megakernel persistente que ejecuta el transformer en varios chips Blackhole mediante tensor parallelism, con anillos ELF de 5 RISC que ocupan 109,5 / 84,9 KiB por debajo del límite de 128 KiB.
 
-La innovación clave es un AllReduce de fabric L1-a-L1 sin paso por DRAM, con paquetes bfp8 exactos de 2 × 4.352 B por propietario y un digest de kernel 8026d694d193541e. Sobre la topología FABRIC_2D_TORUS_X en 1x4 p300x2, este AllReduce alcanza 330.46 GB/s agregados por Ethernet del fabric, con un digest b0098676ad66fd1a. El VAE causal 3D paralelizado reduce su tiempo a 19.61 ms (frente a 35.40 ms en un solo chip) manteniendo un coeficiente de correlación de Pearson de 1.0000 respecto al baseline. No se han revelado detalles del preentrenamiento del modelo base (tokens, composición del dataset, ni si hubo RLHF/DPO).
+La innovación clave del paquete es un AllReduce Zero-DRAM L1-to-L1 sobre el fabric de Blackhole, con 330,46 GB/s agregados en topología FABRIC_2D_TORUS_X sobre 1x4, y paquetes de vídeo bfp8 de 2 x 4.352 B. El VAE causal 3D paralelo por cámara logra 19,61 ms frente a los 35,40 ms de un solo chip, con PCC = 1,0000. Los detalles de entrenamiento del modelo base (tokens, dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de acciones robóticas en bucle cerrado para tareas manipulativas (evaluado en libero_10).
-- Planificación con DiT Wan2.2 de 5B parámetros para chunks de acción de diferentes longitudes (kv=14 y kv=79).
-- Codificación y decodificación de observaciones visuales mediante VAE causal 3D en el propio dispositivo.
-- Ejecución multi-chip en Tensor Parallel con reproducción numérica estable: PCC de acciones 0.999986 / 0.999937 / 0.999880 en los tres canales del controlador y determinismo exacto (det = 0.0).
-- Soporte de rangos de evaluación mediante la utilidad eval_libero del repositorio tt-lerobot.
-- Compatibilidad con checkpoints de LingBot-VA y con el demo lerobot/lingbot_va_libero_long.
-- No se indica soporte de tool calling, agentes ni capacidades multilingües.
+- Modelo robótico de vídeo-acción (pipeline_tag: robotics): genera acciones a partir de observaciones visuales en tareas de manipulación.
+- Rollouts en bucle cerrado en MuJoCo sobre los entornos libero_10 (long-horizon), con 19/20 (95,0 %) de tasa de éxito tanto en 1x2 como en 1x4.
+- Ejecución multi-chip con tensor parallelism (hasta 4 chips Blackhole) mediante megakernel persistente.
+- Codificación y decodificación de vídeo con VAE causal 3D paralelo por cámara, ejecutado en dispositivo.
+- No se documentan capacidades de lenguaje, tool calling, agentes o multilingüismo: el artefacto no es un modelo de texto general, sino un paquete de inferencia robótica.
 
 ## Casos de uso
 
-- Despliegue de manipulación robótica en bucle cerrado en laboratorio: el modelo consume observaciones y genera acciones a 15.59 ms por paso en 4 chips, lo que permite un lazo de control con latencia inferior a 20 ms y una tasa de éxito de 95% en libero_10.
-- Evaluación de políticas en entornos simulados libero_10: la utilidad eval_libero permite reproducir los 20 episodios con --episodes-per-task 2, lo que sirve para comparar checkpoints de LingBot-VA sin infraestructura GPU.
-- Prototipado en hardware Tenstorrent: el megakernel persistente y los cinco anillos RISC permiten experimentar con cambios en el DiT o el VAE sin recompilar el runtime desde cero, reduciendo el ciclo de iteración en robótica.
-- Investigación en AllReduce de bajo nivel: el paquete incluido en tt_lerobot/megakernel/fabric_tp/ sirve como referencia para construir comunicaciones L1-a-L1 sin DRAM en Blackhole con topologías 2D torus.
-- Validación numérica de modelos paralelizados: las métricas de PCC y determinismo (det = 0.0) son útiles como banco de pruebas para verificar que la paralelización multi-chip no altera las acciones generadas.
-- Integración en estaciones de trabajo con QuietBox 2: el despliegue se realiza con cuatro chips y una línea de comandos sencilla, adecuado para equipos que quieren inferencia robótica local sin GPUs de datacenter.
-- Benchmarking de escalado de inferencia: el paquete proporciona datos comparativos 1x1, 1x2 y 1x4 (aceleración de hasta 1.74x en v20_a50_full_chunk y reducción de DRAM por chip de 6.7 GB a 2.39 GB), aplicable a estudios de rendimiento en sistemas embebidos.
+- Evaluación de políticas robóticas en libero_10: ejecutar rollouts cerrados en MuJoCo con evaluaciones por tarea (episodes-per-task 2 en el quickstart) para medir tasa de éxito de la política.
+- Despliegue robótico de baja latencia en hardware Blackhole: servir un DiT de vídeo-acción de 5B con 15,59 ms por acción y 238 ms por chunk de 16 acciones en un QuietBox 2 de 4 chips.
+- Investigación en paralelismo tensorial sobre fabric: reutilizar el AllReduce L1-to-L1 Zero-DRAM (330,46 GB/s en 1x4) como referencia para portar otros transformers a Tenstorrent.
+- Prototipado de políticas de manipulación de horizonte largo: usar el modelo base LingBot-VA con el paquete optimizado para tareas que requieren cientos de pasos consecutivos con memoria de contexto.
+- Benchmarking comparativo 1-chip, 2-chip y 4-chip: medir ganancias de escalado (1,67x a 1,81x) y reducción de DRAM por chip (hasta 2,80x) sin reescribir el modelo.
+- Integración en pipelines de datos robóticos: construir conjuntos de demostraciones sintéticas en bucle cerrado generando rollouts en el dispositivo para posterior entrenamiento o validación de políticas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para el rendimiento de inferencia y la evaluación libero_10:
-
-| Benchmark | 1 chip (1x1) | 2 chips (1x2 p300c) | 4 chips (1x4 p300x2) | Mejora vs 1 chip |
+| Benchmark (11x10 tensix) | 1-chip | 2-chip (1x2 p300c) | 4-chip (1x4 p300x2) | Mejora vs 1-chip |
 |---|---|---|---|---|
-| v5_a10_denoise (kv=14) | 299.65 ms | 205.57 ms | 177.61 ms | 1.69x |
-| v5_a10_full_chunk (kv=14) | 339.93 ms | 234.61 ms | 203.96 ms | 1.67x |
-| v5_a10_full_chunk (kv=79) | 388.45 ms | 263.09 ms | 228.50 ms | 1.70x |
-| v20_a50_full_chunk (kv=14) | 1.322.55 ms | 889.62 ms | 758.08 ms | 1.74x |
-| VAE causal 3D en dispositivo (f16) | 35.40 ms | 19.61 ms | 19.61 ms (PCC=1.0) | 1.81x |
-| DRAM por chip | ~6.7 GB | 3.81 GB | 2.39 GB | 2.80x menos |
-| libero_10, 20 episodios | 19/20 (95%) | 19/20 (95%) | 19/20 (95%), 238.27 ms mediana en dispositivo | 1.70x |
+| v5_a10_denoise (kv=14) | 299,65 ms | 205,57 ms | 177,61 ms | 1,69x |
+| v5_a10_full_chunk (kv=14) | 339,93 ms | 234,61 ms | 203,96 ms | 1,67x |
+| v5_a10_full_chunk (kv=79) | 388,45 ms | 263,09 ms | 228,50 ms | 1,70x |
+| v20_a50_full_chunk (kv=14) | 1.322,55 ms | 889,62 ms | 758,08 ms | 1,74x |
+| VAE causal 3D en dispositivo (f16) | 35,40 ms | 19,61 ms | 19,61 ms (PCC=1,0) | 1,81x |
+| DRAM por chip | ~6,7 GB | 3,55 GiB | 2,23 GiB | 2,80x menos |
 
-Métricas de fidelidad en 4 chips: PCC de acciones 0.999986 / 0.999937 / 0.999880 en los tres canales, PCC del VAE 1.0000, determinismo det = 0.0. Latencia real extremo a extremo: 249.45 ms (15.59 ms por acción), 7.1x más rápido que el baseline original de CPU-VAE (1.775 ms).
+| Demostración cerrada libero_10 | Tasa de éxito | Latencia dispositivo / extremo a extremo (chunk de 16 act.) | ms/act amortizado | DRAM por chip |
+|---|---|---|---|---|
+| 4-chip (1x4 p300x2) | 19/20 (95,0 %) | 238,27 ms / 249,45 ms | 15,59 ms/act | 2,23 GiB (2,39 GB) |
+| 2-chip (1x2 p300c) | 19/20 (95,0 %) | 273,55 ms / 281,81 ms | 17,61 ms/act | 3,55 GiB (3,81 GB) |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el perfil de rendimiento es de inferencia sobre Tenstorrent, no de capacidades lingüísticas.
 
 ## Requisitos de hardware
 
-- Requiere aceleradores Tenstorrent Blackhole; no está pensado para GPU NVIDIA/AMD.
-- Configuración mínima validada: 1x2 QuietBox 2 (p300c), con 3.81 GB de DRAM por chip y 281.81 ms de latencia real extremo a extremo.
-- Configuración recomendada: 1x4 QuietBox 2 (p300x2), con 2.39 GB de DRAM por chip, 249.45 ms extremo a extremo y 15.59 ms por acción.
-- También existe una variante de un solo chip (changh95/lingbot-va-base-p150) con ~6.7 GB de DRAM.
-- Variable de entorno TT_VISIBLE_DEVICES=0,1,2,3 y descriptor de malla bh_1_4_line_ring.textproto para el arranque.
-- No cabe en GPU de consumo (no hay soporte CUDA/ROCm documentado).
-- Opciones de despliegue: tt-metal, ttnn y el paquete tt_lerobot en Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Ancho de banda del AllReduce: 330.46 GB/s agregados por Ethernet del fabric en 1x4 FABRIC_2D_TORUS_X.
+- Hardware objetivo: chips Tenstorrent Blackhole en configuraciones QuietBox 2 (1x2 p300c con 11x10 tensix o 1x4 p300x2).
+- VRAM/DRAM: aproximadamente 2,23 GiB por chip en 1x4, 3,55 GiB en 1x2 y ~6,7 GB en 1-chip.
+- No cabe en GPU consumer: el paquete depende de tt-metal, tt-ttnn y del fabric de Blackhole; no es un formato GGUF o safetensors ejecutable con llama.cpp u Ollama.
+- Despliegue: tt-metal y tt-lerobot (tt_lerobot.megakernel.lingbot_va_tp.eval_libero), con variables TT_VISIBLE_DEVICES y TT_MESH_GRAPH_DESC_PATH seleccionando el grafo de malla bh_1_4_line_ring.textproto.
+- Latencia conocida: 177,61 ms en v5_a10_denoise con kv=14 en 4 chips; 238,27 ms por chunk de 16 acciones (15,59 ms action) en libero_10.
+- Throughput: 330,46 GB/s agregados en el fabric en 1x4; no se publica throughput numérico en tokens o frames.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| changh95/lingbot-va-base-p300x2 | ~5B (base) | no disponible | Apache-2.0 | Tenstorrent Blackhole 1x2 / 1x4 | Hugging Face |
-| changh95/lingbot-va-base-p150 | ~5B (base, variante 1 chip) | no disponible | Apache-2.0 | Tenstorrent Blackhole 1x1 | Hugging Face |
-| robbyant/lingbot-va-base | ~5B | no disponible | no disponible | no disponible | Hugging Face |
-| lerobot/lingbot_va_libero_long | ~5B (checkpoint demo) | no disponible | no disponible | no disponible | Hugging Face |
+| lingbot-va-base-p300x2 | ~5B (DiT vídeo-acción) | no disponible (kv hasta 79 en pruebas) | 19/20 en libero_10; 15,59 ms action en 1x4 | Apache 2.0 | Hugging Face (paquete de kernel) |
+| robbyant/lingbot-va-base | ~5B | no disponible | no disponible en esta ficha | no disponible | Hugging Face (base) |
+| changh95/lingbot-va-base-p150 | ~5B | no disponible | no disponible en esta ficha (variante de 1 chip) | Apache 2.0 (según tag) | Hugging Face |
+| lerobot/lingbot_va_libero_long | no disponible | no disponible | demo libero_10 (utilizada por el paquete) | no disponible | Hugging Face (demo) |
 
-No hay modelos comparables adicionales identificados en la información proporcionada.
+No se dispone de comparativas con otras políticas robóticas nemas en la información proporcionada; los únicos pares cercanos son las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos del modelo ni del dataset de entrenamiento.
-- Riesgo de alucinación en generación de acciones: no se evalúa explícitamente; las métricas se centran en tasa de éxito y fidelidad numérica frente al baseline.
-- El idioma soportado no está indicado, aunque el pipeline es robótico y no de texto.
-- Licencia Apache-2.0 en el paquete, pero los pesos provienen de robbyant/lingbot-va-base, cuyas condiciones deben verificarse antes de uso comercial.
-- El paquete está fuertemente acoplado al hardware Tenstorrent Blackhole; no es portable a GPU sin reescritura del megakernel.
-- El repo tiene 0.0 GB, por lo que el peso real reside en el checkpoint base referenciado; la descarga efímera y la ausencia de pesos empaquetados pueden complicar la reproducibilidad.
-- El modelo no ha sido probado más allá de libero_10 en la información disponible; el rendimiento en otras tareas robóticas o en chunks con kv distinto de 14 y 79 no está verificado.
-- La paralelización reproduce numéricamente el baseline (PCC ~1.0, det = 0.0), pero no hay comparación con otras configuraciones de Tensor Parallel.
-- Los mensajes de la model card sobre la topología FABRIC_2D_TORUS_X reflejan únicamente la configuración validada; otras topologías no están cubiertas.
+- El artefacto es un paquete de kernel y configuración, no un checkpoint de pesos: requiere descargar por separado robbyant/lingbot-va-base para funcionar.
+- Dependencia estricta de hardware Tenstorrent Blackhole y de la pila tt-metal: no es portable a GPU NVIDIA/AMD sin reescritura.
+- Las capacidades lingüísticas y multilingües no existen o no se documentan; no debe usarse como modelo de texto.
+- Los benchmarks se limitan al entorno libero_10; la generalización a otras tareas de manipulación o a robots físicos no está demostrada en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes a la fecha de creación (26 de diciembre de 2026): el soporte comunitario y la evolución del proyecto son inciertos.
+- Riesgo de alucinación en políticas robóticas: la tasa de éxito es del 95 %, con un 5 % de fallos en entornos de evaluación simulados; no se garantiza comportamiento seguro en entornos reales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las licencias del modelo base y del megakernel deben verificarse por separado al estar referenciadas desde repositorios distintos.
+- Requiere variables de entorno específicas (TT_VISIBLE_DEVICES, TT_MESH_GRAPH_DESC_PATH) y una topología física concreta; errores de configuración de malla impiden la ejecución.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/changh95/lingbot-va-base-p300x2
+- Hugging Face del paquete: https://huggingface.co/changh95/lingbot-va-base-p300x2
 - Modelo base: https://huggingface.co/robbyant/lingbot-va-base
-- Checkpoint demo: https://huggingface.co/lerobot/lingbot_va_libero_long
-- Variante de un solo chip: https://huggingface.co/changh95/lingbot-va-base-p150
-- Repositorio de port: https://github.com/changh95/tt-lerobot
-- Demo (vídeo): https://huggingface.co/changh95/lingbot-va-base-p300x2/resolve/main/demo/lingbot_va_tp4_libero_10.mp4
-- Demo (póster): https://huggingface.co/changh95/lingbot-va-base-p300x2/resolve/main/demo/lingbot_va_tp4_libero_10_poster.png
+- Demo libero_10: https://huggingface.co/lerobot/lingbot_va_libero_long
+- Variante de un chip: https://huggingface.co/changh95/lingbot-va-base-p150
+- Repositorio del port: https://github.com/changh95/tt-lerobot
+- Documentación de rendimiento: PERF_MULTICHIP.md y SERVING.md en el repositorio del paquete

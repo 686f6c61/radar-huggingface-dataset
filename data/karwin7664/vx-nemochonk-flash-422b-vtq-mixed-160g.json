@@ -5,7 +5,7 @@
   "author": "karwin7664",
   "url": "https://huggingface.co/karwin7664/VX-NemoChonk-Flash-422B-VTQ-mixed-160g",
   "created_at": "2026-12-25T00:06:41.000Z",
-  "updated_at": "2026-12-26T04:37:09.000Z",
+  "updated_at": "2026-12-28T12:47:14.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1352,
+  "downloads_30d": 1388,
   "trending_score": 0,
   "parameters": 355925965355,
   "parameters_human": "355.93B",

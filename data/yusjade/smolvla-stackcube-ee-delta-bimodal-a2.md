@@ -2,116 +2,133 @@
 
 ## Resumen
 
-SmolVLA StackCube-v1 Experiment A2 Bimodal Arc+Yaw es un modelo de politica visuomotora (VLA, vision-language-action) de codigo abierto publicado por YusJade dentro del ecosistema LeRobot. Se trata de un fine-tuning de SmolVLA sobre el entorno de manipulacion robotica StackCube-v1 de ManiSkill, entrenado para predecir acciones de efector final en el espacio `pd_ee_delta_pose` (desplazamiento y rotacion del end-effector) a partir de observaciones multimodales (vision e informacion del estado).
+SmolVLA StackCube-v1 Experiment A2 Bimodal Arc+Yaw (`pd_ee_delta_pose`) es un modelo de política robótica basado en SmolVLA y la librería LeRobot, publicado por el usuario YusJade en Hugging Face. Con 450.046.176 parámetros en `safetensors` y un repositorio de 1,0 GB, está entrenado sobre el conjunto de datos `YusJade/StackCube-v1_clean_s3001-4000_t2_n2000_ee_delta_bimodal_arc_yaw_11d` y orientado a la tarea StackCube de ManiSkill.
 
-El modelo no es un LLM generativo en sentido estricto, sino un checkpoint experimental de robótica con 450.046.176 parametros (~450 M) y pesos en safetensors, disenado como benchmark controlado de 20.000 pasos para comprobar si el Flow Matching en `pd_ee_delta_pose` sufre promediado de modos (mode averaging) o si realmente separa distribuciones de accion multimodales. Para ello, el dataset de entrenamiento impone una bimodalidad estricta y perfectamente balanceada 50/50 entre dos modos de agarre: un modo L (desvio perpendicular de +6 cm con yaw canonico) y un modo R (desvio de -6 cm con yaw ortogonal de +/-90 grados), cuya media cae justo sobre una linea recta de 0 cm y sobre la esquina del cubo.
+El modelo resuelve un problema concreto de investigación: comprobar si una política entrenada con Flow Matching en el espacio de acciones `pd_ee_delta_pose` sufre promediado de modos (mode averaging) cuando la distribución de acciones es estrictamente bimodal 50/50, o si consigue separar ambos modos. Para ello se definen dos modos simétricos: uno con un arco de rodeo perpendicular de +6 cm y orientación canónica (`yaw_0`), y otro con un arco de -6 cm y una cara del cubo ortogonal (`yaw_0 ± 90°`). La media de ambos modos cae en una línea recta de 0 cm y una orientación de `yaw_0 ± 45°`, apuntando a la esquina del cubo, de modo que cualquier política que promedie falla de forma detectable.
 
-Su relevancia es acotada pero tecnica: sirve como sonda de investigacion para arquitecturas VLA basadas en flow matching y como artefacto reproducible para desarrolladores que quieran evaluar politicas de manipulacion en simulacion antes de abordar experimentos con hardware real. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia Apache 2.0 permite uso comercial sin restricciones relevantes.
+Es relevante ahora porque proporciona evidencia empírica controlada, con 20.000 pasos de entrenamiento y evaluaciones con 50 semillas, sobre cómo se comporta Flow Matching ante distribuciones multimodales en control robótico. El mejor checkpoint (`step_016000`) alcanza una tasa de éxito del 42,0% (21/50, IC de Wilson al 95% entre 29,4% y 55,8%), 10,5 veces superior a la línea base en espacio articular (2/50 = 4,0%), con una media de 158,0 pasos por episodio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en flow matching (SmolVLA / LeRobot) con backbone multimodal y cabeza de acciones sobre `pd_ee_delta_pose` |
+| Arquitectura | SmolVLA (vision-language-action) con Flow Matching; detalles internos no disponibles |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en BF16 durante entrenamiento; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (modelo de accion robotica; no gestiona lenguaje natural como tarea) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 0.9 GB) |
-| Libreria | LeRobot |
-| Pipeline | robotics |
-| Datasets de entrenamiento | YusJade/StackCube-v1_clean_s3001-4000_t2_n2000_ee_delta_bimodal_arc_yaw_11d (1.948 episodios emparejados, 241.067 frames) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de robótica, no orientado a lenguaje) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia SmolVLA dentro de LeRobot: una politica visuomotora que combina un backbone multimodal (vision + estado) con un receptor de acciones basado en flow matching, que genera trayectorias de accion de horizonte corto (`chunk_size=16`, `H=4`) mediante integracion de un campo de velocidades. La salida representa deltas de pose del efector final (`pd_ee_delta_pose`) en un espacio de 11 dimensiones, segun el nombre del dataset bimodal (arc, yaw y 11 dimensiones).
+El modelo sigue la arquitectura SmolVLA, una política vision-language-action multimodal de tipo transformer que predice acciones mediante Flow Matching. En este experimento, la representación de acción corresponde a `pd_ee_delta_pose`, es decir, deltas de pose del efector final, con un vector de 11 dimensiones según se desprende del nombre del dataset (`ee_delta_bimodal_arc_yaw_11d`). No se detalla en la información disponible la composición exacta de encoder visual, encoder de lenguaje ni del módulo de difusión o flow, ni el número de capas o dimensiones ocultas.
 
-El entrenamiento se ejecuto durante 20.000 pasos sobre el dataset StackCube-v1 de ManiSkill, con configuracion BF16, batch efectivo de 32x2, `lr=1e-4` para el modelo y `vlm_lr=1e-5` para el backbone VLM, y EMA de 0.99. El dataset impone una bimodalidad exacta 50/50 entre dos estrategias de agarre (desvio de +6 cm con yaw canonico frente a -6 cm con yaw ortogonal +/-90 grados) cuyo promedio cae sobre una trayectoria que no resuelve la tarea. El mejor checkpoint declarado es `step_016000`. La innovacion tecnica principal es el diseno del benchmark como sonda de mode averaging: si el flujo aprende la media de ambos modos, el modelo fallara sistematicamente; si aprende a separarlos, la evaluacion por episodio debe mostrar exito en el agarre real.
+El entrenamiento se realizó durante 20.000 pasos sobre el dataset `StackCube-v1_clean_s3001-4000_t2_n2000_ee_delta_bimodal_arc_yaw_11d`, que contiene 2.000 episodios con bimodalidad estricta 50/50: el modo L (arco de +6 cm y `yaw_0`) y el modo R (arco de -6 cm y `yaw_0 ± 90°`). Se realizaron evaluaciones periódicas cada 2.000 pasos en pistas ID y OOD. No se menciona el uso de RLHF, DPO ni ningún otro ajuste por preferencias, algo esperable en un modelo de robótica. La innovación técnica principal es el diseño experimental que separa de forma limpia el promediado de modos del reparto real de modos: en bucle abierto, el 59,9% de las muestras se inclinan por L frente al 37,8% por R y solo un 2,3% cae en la zona muerta central (`±1,5 cm`), lo que indica que la política no promedia sistemáticamente.
 
 ## Capacidades
 
-- Generacion de secuencias de accion robotica de corto horizonte (chunks de 16 subpasos) en el espacio de efector final (`pd_ee_delta_pose`), condicionadas por observaciones visuales y de estado.
-- Manipulacion robótica en simulacion, especificamente en el entorno StackCube-v1 de ManiSkill (apilado de cubos).
-- Modelado de distribuciones multimodales de accion mediante flow matching, con dos modos de agarre definidos explicitamente en el dataset.
-- Inferencia en bucle cerrado en simulacion: el modelo produce acciones que se ejecutan en el entorno y las nuevas observaciones realimentan la siguiente prediccion.
-- Integracion con el stack LeRobot para carga, evaluacion y despliegue de politicas.
-- No dispone de soporte documentado de tool calling, function calling, agentes multi-paso, razonamiento textual ni generacion de lenguaje natural, al tratarse de una politica de accion.
+- Control robótico de manipulación en el entorno StackCube-v1 de ManiSkill mediante deltas de pose del efector final (`pd_ee_delta_pose`).
+- Predicción de acciones multimodales mediante Flow Matching, con capacidad de separar dos modos de trayectoria (arco izquierdo y arco derecho) y dos orientaciones de agarre (`yaw_0` y ortogonal `yaw_0 ± 90°`).
+- Ejecución en bucle cerrado con re-planificación por horizonte (probado con H=4, H=8 y H=12).
+- Generalización a escenarios fuera de distribución (OOD) evaluada con semillas no vistas (`2001:2050`).
+- Integración con la librería LeRobot para carga, evaluación y despliegue.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión genérica ni multilingüismo; el modelo está especializado en la tarea robótica descrita.
 
 ## Casos de uso
 
-- Investigacion en flow matching para politicas VLA: evaluar si el campo de velocidades separa modos de accion o los promedia, replicando el benchmark A2 con el dataset bimodal publicado. Es el proposito original del checkpoint.
-- Validacion de arquitecturas VLA antes de hardware real: ejecutar el modelo en ManiSkill para comprobar la viabilidad de una politica de 450 M parametros en una tarea de manipulacion acotada (apilado de cubos) antes de portarla a un brazo fisico.
-- Generacion de baselines reproducibles: usar el checkpoint `step_016000` junto con la curva de evaluacion periodica (ID y OOD) como referencia en experimentos comparativos de politicas visuomotoras.
-- Estudio de bimodalidad y mode averaging en robótica: el diseno 50/50 con yaw ortogonal permite analizar empiricamente como se comporta la cabeza de flow matching cuando la media de los modos es inviable.
-- Prototipado docente: sirve como caso practico de entrenamiento de politicas con LeRobot y de evaluacion en bucle cerrado en un simulador open source (ManiSkill).
-- Diagnostico de sensibilidad a condiciones OOD: el modelo incluye evaluacion ID y OOD en cada checkpoint intermedio, lo que permite analizar su degradacion bajo perturbaciones del entorno receptor.
+- Investigación sobre Flow Matching en robótica: el modelo permite medir directamente si una política flow-based promedia modos en acciones multimodales, usando la métrica de reparto de ramas (L/M/R) en bucle cerrado.
+- Benchmark reproducible de políticas VLA: sirve como referencia en benchmarks controlados de 20.000 pasos sobre ManiSkill StackCube-v1, con semillas y horizontes documentados.
+- Evaluación de estrategias de agarre bimodales: el diseño de dos modos con orientaciones ortogonales permite estudiar cómo una política decide entre agarres alternativos del mismo cubo.
+- Análisis de robustez OOD: las evaluaciones con 50 semillas y CI de Wilson permiten estudiar la estabilidad de la tasa de éxito fuera de distribución.
+- Estudio de horizonte de re-planificación: las comparativas H=4, H=8 y H=12 (55,0%, 45,0% y 30,0% de éxito respectivamente con 20 semillas) sirven para calibrar el compromiso entre frecuencia de re-planificación y estabilidad de la rama elegida.
+- Docencia y reproducción de experimentos: el checkpoint `step_016000` y los scripts de evaluación permiten reproducir el experimento y comparar con la línea base en espacio articular (4,0% de éxito).
 
 ## Benchmarks y rendimiento
 
-El autor publica evaluacion en bucle cerrado (exito en episodios) periodica sobre dos pistas, ID (10 episodios) y OOD (20 episodios):
+Evaluación formal con 50 semillas OOD (`seeds 2001:2050`, H=4, checkpoint `step_016000`):
 
-| Step | Track | Hits | Success Rate |
+| Metrica | Valor |
+|---|---|
+| Tasa de éxito | 21/50 = 42,0% (IC 95% Wilson: 29,4%–55,8%) |
+| Mejora frente a línea base articular | 10,5x (frente a 2/50 = 4,0%) |
+| Pasos medios | 158,0 |
+| Reparto de ramas (L / M / R) | 21 (42%) / 3 (6%) / 26 (52%) |
+| `\|peak_lat\|` medio | 4,19 cm |
+
+Sondeo en bucle abierto con 64 muestras por frame (`t=4`, `seeds 2001:2006`, N=384):
+
+| Metrica | Valor |
+|---|---|
+| Modo L (> +1,5 cm) | 59,9% |
+| Zona muerta (±1,5 cm) | 2,3% (9/384) |
+| Modo R (< -1,5 cm) | 37,8% |
+
+Barrido de horizonte en bucle cerrado (`seeds 2001:2020`, 20 semillas):
+
+| Horizonte | Aciertos | Tasa de éxito | IC 95% Wilson | Pasos medios | `\|peak_lat\|` medio | Ramas (L/M/R) | Cambios de signo medios |
+|---|---|---|---|---|---|---|---|
+| H4 | 11/20 | 55,0% | 34,2%–74,2% | 146,2 | 4,65 cm | 10 / 0 / 10 | 1,65 |
+| H8 | 9/20 | 45,0% | 25,8%–65,8% | 152,0 | 3,82 cm | 9 / 1 / 10 | 1,85 |
+| H12 | 6/20 | 30,0% | 14,5%–51,9% | 117,5 | 4,13 cm | 10 / 4 / 6 | 2,15 |
+
+Evaluación periódica durante el entrenamiento (ID 10 semillas, OOD 20 semillas):
+
+| Paso | Pista | Aciertos | Tasa de éxito |
 |---|---|---|---|
-| step_002000 | ID | 0/10 | 0.0% |
-| step_002000 | OOD | 2/20 | 10.0% |
-| step_004000 | ID | 3/10 | 30.0% |
-| step_004000 | OOD | 3/20 | 15.0% |
-| step_006000 | ID | 4/10 | 40.0% |
-| step_006000 | OOD | 4/20 | 20.0% |
-| step_008000 | ID | 5/10 | 50.0% |
-| step_008000 | OOD | 9/20 | 45.0% |
-| step_010000 | ID | 5/10 | 50.0% |
-| step_010000 | OOD | 9/20 | 45.0% |
-| step_012000 | ID | 7/10 | 70.0% |
-| step_012000 | OOD | 12/20 | 60.0% |
-| step_014000 | ID | 3/10 | 30.0% |
-| step_014000 | OOD | 12/20 | 60.0% |
-| step_016000 | ID | 4/10 | 40.0% |
-| step_016000 | OOD | 12/20 | 60.0% |
-| step_018000 | ID | 6/10 | 60.0% |
-| step_018000 | OOD | 8/20 | 40.0% |
-| step_020000 | ID | 6/10 | 60.0% |
-| step_020000 | OOD | 11/20 | 55.0% |
-
-El mejor resultado en ID es 70.0% en `step_012000`; en OOD se alcanza 60.0% de forma sostenida entre `step_012000` y `step_016000`. El autor no publica resultados de la sonda `multimodal_probe_best/` ("pending or unavailable"), por lo que no se dispone de analisis cuantitativo del mode averaging.
+| step_002000 | ID | 0/10 | 0,0% |
+| step_002000 | OOD | 2/20 | 10,0% |
+| step_004000 | ID | 3/10 | 30,0% |
+| step_004000 | OOD | 3/20 | 15,0% |
+| step_006000 | ID | 4/10 | 40,0% |
+| step_006000 | OOD | 4/20 | 20,0% |
+| step_008000 | ID | 5/10 | 50,0% |
+| step_008000 | OOD | 9/20 | 45,0% |
+| step_010000 | ID | 5/10 | 50,0% |
+| step_010000 | OOD | 9/20 | 45,0% |
+| step_012000 | ID | 7/10 | 70,0% |
+| step_012000 | OOD | 12/20 | 60,0% |
+| step_014000 | ID | 3/10 | 30,0% |
+| step_014000 | OOD | 12/20 | 60,0% |
+| step_016000 | ID | 4/10 | 40,0% |
+| step_016000 | OOD | 12/20 | 60,0% |
+| step_018000 | ID | 6/10 | 60,0% |
+| step_018000 | OOD | 8/20 | 40,0% |
+| step_020000 | ID | 6/10 | 60,0% |
+| step_020000 | OOD | 11/20 | 55,0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 450 M parametros en BF16, el peso ocupa algo menos de 1 GB; en la practica, sumando activaciones y batching en inferencia de robotics, se recomienda reservar al menos 4-8 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna con >=8 GB, incluida una RTX 4090, A100 o H100; para inferencia de un solo entorno no es necesario hardware de centro de datos.
-- Encaja en GPU de consumo: si, en tarjetas de gama media-alta (RTX 3060/4060 Ti de 8-12 GB o superiores); el cuello de botella real suele ser la GPU necesaria para renderizar ManiSkill en simulacion.
-- Opciones de despliegue: pila LeRobot con PyTorch sobre CUDA; no se documentan despliegues en vLLM, llama.cpp, Ollama ni TGI (el modelo no es un LLM de texto). Para ejecucion en robot real se usaria LeRobot con el checkpoint y el entorno `pd_ee_delta_pose`.
-- Latencia y throughput estimados: no disponibles; dependen del entorno de simulacion y de la cadencia de control.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 450.046.176 parámetros en precisión completa (FP32) se sitúa en torno a 1,8 GB solo de pesos; en BF16/FP16 alrededor de 0,9 GB, y en cuantizaciones de 8 bits o 4 bits por debajo, pero estos valores son estimaciones basadas en el tamaño de los pesos y no cifras publicadas por el autor.
+- GPU recomendadas: no disponible. Por el tamaño del modelo, cabría esperar ejecución en GPU de consumo (RTX 3090/4090, 24 GB), si bien no hay datos de referencia publicados.
+- Cabe en GPU de consumo: sí, en principio, dado el tamaño de 450 millones de parámetros; no obstante, no se detallan requisitos mínimos probados.
+- Opciones de despliegue: librería `lerobot` (evaluación con `eval_smolvla.py` citado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Como referencia indirecta, los episodios medios de la evaluación H=4 consumieron 146,2 pasos, sin datos de tiempo por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YusJade/smolvla-stackcube-ee-delta-bimodal-a2 | 450 M | no disponible | 70.0% ID / 60.0% OOD (mejor) | Apache 2.0 | Hugging Face |
-| SmolVLA base (LeRobot/Hugging Face) | no disponible en esta informacion | no disponible | no disponible | no disponible | Hugging Face |
-| Otras politicas VLA de manipulacion (SmolVLA/DP/ACT) | no disponible | no disponible | no disponible | no disponible | Hugging Face / LeRobot |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad | Rendimiento documentado |
+|---|---|---|---|---|---|---|
+| SmolVLA StackCube-v1 A2 (este modelo) | 450,05 M | no disponible | Manipulación StackCube (`pd_ee_delta_pose`, bimodal arc+yaw) | Apache 2.0 | Hugging Face (lerobot) | 42,0% éxito OOD (50 semillas, H=4) |
+| SmolVLA base (configuración general) | no disponible en esta ficha | no disponible | Política VLA genérica | no disponible | Hugging Face (lerobot) | no disponible |
+| Línea base en espacio articular del mismo experimento | no disponible | no disponible | StackCube en espacio articular | no disponible | no disponible | 4,0% éxito (2/50) |
 
-La comparativa queda limitada al dataset publicado dentro de la familia SmolVLA; no se dispone de resultados comparables con otras politicas en la informacion proporcionada. El modelo se distingue de otros SmolVLA por su proposito de sonda experimental de bimodalidad, no por un rendimiento superior en tarea.
+No se han localizado en la información proporcionada otros modelos comparables con datos públicos dentro de la misma categoría y tarea; la comparativa queda, por tanto, limitada al propio experimento.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado solo en StackCube-v1 de ManiSkill en `pd_ee_delta_pose`; no generaliza a otras tareas, robots o encuadres sin reentrenamiento.
-- Rendimiento moderado: el mejor resultado en ID es 70.0% y en OOD 60.0%, con caidas importantes en checkpoints intermedios (e.g., 30.0% en ID en `step_014000`); no es una politica de calidad de produccion.
-- Sesgo hacia la tarea y dataset especificos: el 50/50 bimodal inducido artificialmente condiciona fuertemente las acciones; el modelo no aprende estrategias mas alla de los dos modos presentes.
-- Riesgo de mode averaging: el propio checkpoint busca detectarlo; si el campo de velocidades colapsa a la media, la politica fallara de forma sistematica y no se detecta mediante metricas de validacion de perdida.
-- Imperfecciones de evaluacion: solo 10 episodios ID y 20 OOD por checkpoint; el intervalo de confianza de los porcentajes es amplio (e.g., 7/10 versus 4/10 implican solapamiento estadistico significativo).
-- Sin documentacion de idiomas, contexto textual, tool calling ni capacidades de agentes: no es adecuado como LLM y careceria de sentido usarlo en aplicaciones de texto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el codigo de LeRobot y ManiSkill puede tener sus propias licencias y terminos (no verificados en esta informacion).
-- Sin resultados de la sonda `multimodal_probe_best/`: la pregunta cientifica central del experimento no esta respondida en el repositorio.
-- Estado del repositorio: 0 descargas y 0 likes en la fecha de consulta; no hay evidencia de uso externo ni de soporte del autor.
+- El modelo está entrenado y evaluado exclusivamente en StackCube-v1 (ManiSkill); no hay evidencia de transferencia a otros entornos, tareas o robots.
+- La tasa de éxito máxima documentada es del 42,0% en la evaluación formal de 50 semillas (y 55,0% con 20 semillas en H=4); menos de la mitad de los episodios logran el objetivo, por lo que no es adecuado para uso en producción sin ajuste o reentrenamiento.
+- La varianza entre checkpoints es alta: el éxito en ID oscila entre 0% y 70% a lo largo del entrenamiento, con caídas notables (por ejemplo, `step_014000` cae a 30% en ID). La selección de checkpoint requiere validación específica.
+- El horizonte de re-planificación afecta de forma significativa al rendimiento: H=12 reduce la tasa de éxito al 30,0% y aumenta los cambios de signo (2,15 de media), lo que sugiere inestabilidad en la rama elegida.
+- En bucle abierto el reparto L/R es asimétrico (59,9% frente a 37,8%), lo que indica un sesgo hacia el modo L, aunque en bucle cerrado la tendencia se invierte (21 frente a 26).
+- No hay documentación sobre sesgos de otro tipo, idiomas soportados ni comportamiento fuera del dominio robótico.
+- La licencia Apache 2.0 permite uso comercial con las condiciones habituales, pero el modelo se publica con fines experimentales y su fiabilidad en producción no está validada.
+- No se proporcionan garantías de seguridad física; cualquier despliegue en un robot real debe ir precedido de validación con límites de movimiento y parada de emergencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YusJade/smolvla-stackcube-ee-delta-bimodal-a2
-- Dataset de entrenamiento: https://huggingface.co/datasets/YusJade/StackCube-v1_clean_s3001-4000_t2_n2000_ee_delta_bimodal_arc_yaw_11d
-- LeRobot (libreria de carga y evaluacion): https://github.com/huggingface/lerobot
-- SmolVLA (familia base): https://huggingface.co/lerobot/smolvla_base
-- ManiSkill (simulador y entorno StackCube-v1): https://maniskill.readthedocs.io/
-- Informe del experimento: no disponible (la sonda `multimodal_probe_best/` figura como pendiente en la model card)
+- Dataset asociado: https://huggingface.co/datasets/YusJade/StackCube-v1_clean_s3001-4000_t2_n2000_ee_delta_bimodal_arc_yaw_11d
+- Otros enlaces (papers, blogs, repositorios, demos): no disponibles en la información proporcionada.

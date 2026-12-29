@@ -2,75 +2,123 @@
 
 ## Resumen
 
-LingDT-Decision-Fast-1.0-FP8 es un checkpoint publicado por antdigital-ai en Hugging Face bajo licencia Apache 2.0. El identificador sugiere un modelo orientado a toma de decisiones ("Decision") en una variante optimizada para velocidad ("Fast") y cuantizada en formato FP8, pero la model card asociada no contiene más que la declaración de licencia, por lo que no es posible confirmar arquitectura, tamaño, contexto ni capacidades reales.
+LingDT-Decision-Fast-1.0-FP8 es la version cuantizada en FP8 del modelo LingDT-Decision-Fast-1.0, desarrollado por antdigital-ai (Ant Digital Technologies) y publicado en Hugging Face. Se trata de un modelo de decision especializado en prediccion estructurada no autorregresiva, disenado para tareas de eleccion multiple (single-choice), extraccion de informacion, puntuacion (scoring) y enrutamiento de agentes (agent routing), en lugar de generacion libre de texto.
 
-La ficha se elabora, por tanto, con la información estrictamente disponible: identificador, autor, licencia, formato de pesos inferido del sufijo FP8 y fecha de publicación. Cualquier dato técnico no presente en la información proporcionada se marca como "no disponible" y no debe asumirse.
+El modelo esta construido sobre el backbone Ling-3.0-Tiny de inclusionAI y emplea una arquitectura de mezcla de expertos (MoE) con el identificador de arquitectura `bailing_moe_v3`. Su proposito es ofrecer una alternativa rapida y de baja latencia frente a modelos de razonamiento generativos, produciendo decisiones estructuradas directamente. La variante FP8 reduce el peso del modelo base para facilitar el despliegue en produccion, con un repositorio de 17,7 GB en safetensors.
 
-A fecha de creación del repositorio (25 de diciembre de 2026) el modelo registra 0 descargas y 0 likes, y no tiene pipeline declarado, lo que indica un artefacto recién publicado o sin documentación completa. Es relevante únicamente como referencia de un posible modelo de decisión cuantizado en FP8 de Ant Digital, pero no es evaluable sin documentación adicional.
+Es relevante en el contexto actual porque cubre la brecha entre los LLM generativos y las tareas de clasificacion y extraccion estructurada, sustituyendo la generacion autorregresiva por prediccion estructurada nativa, lo que reporta ventajas en consistencia de formato y latencia para pipelines de agentes y sistemas de atencion al cliente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (identificador `bailing_moe_v3`), no autorregresiva, con modulo de prediccion estructurada |
+| Parametros totales | 7.893.392.800 (~7,9B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (inferido del sufijo del identificador) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo FP8 sugiere pesos cuantizados en punto flotante de 8 bits) |
+| Tipos de cuantizacion | FP8 (esta variante); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card ni en los metadatos del repositorio. El identificador "LingDT" y el sufijo "Decision-Fast" sugieren un modelo de la familia Ling de Ant Digital orientado a tareas de decisión y optimizado para latencia, pero no hay confirmación de si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida.
+El modelo se construye sobre el backbone Ling-3.0-Tiny de inclusionAI y utiliza la arquitectura `bailing_moe_v3`, una mezcla de expertos. A diferencia de los modelos generativos tradicionales, LingDT-Decision-Fast-1.0 opera mediante una decodificacion no autorregresiva con prediccion estructurada: en lugar de generar secuencias token a token, produce directamente una decision estructurada (opcion de multipregunta, puntuacion o campos extraidos). Esta variante FP8 es una cuantizacion del modelo base `antdigital-ai/LingDT-Decision-Fast-1.0` (relacion quantized en el Hub).
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El sufijo FP8 indica que los pesos publicados están cuantizados a 8 bits en punto flotante, lo que reduciría el uso de memoria respecto a una versión en BF16, pero se desconoce el proceso de cuantización empleado (calibración, granularidad por tensor o por canal, etc.).
+El modelo esta especializado en cuatro modos de operacion: Noul, Choice (single-choice), Score (puntuacion) y Extract (extraccion de informacion). No se dispone de informacion detallada en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas especificas de RLHF o DPO. La variante FP8 mantiene las capacidades del modelo original, cuyos benchmarks y notas de despliegue publicados corresponden al modelo base.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica en la información disponible.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingüe declarado (el campo de idiomas está vacío).
-- No consta modo de razonamiento extendido, visión, audio ni otras modalidades.
-- El nombre "Decision" sugiere una posible especialización en tareas de decisión, pero no hay evidencia documental que lo respalde.
+- Prediccion de opcion unica (single-choice) sobre 15 benchmarks de evaluacion, con precision macro del 85,56%.
+- Extraccion de informacion estructurada sobre 10 benchmarks, con puntuacion macro de extraccion del 66,65%.
+- Puntuacion (scoring) de candidatos o alternativas.
+- Enrutamiento de agentes (agent routing), pensado para seleccionar la herramienta o ruta adecuada.
+- Prediccion estructurada no autorregresiva, que elimina la generacion libre de tokens y produce directamente salidas estructuradas.
+- Modelo de decision (decision-model) entrenado para clasificacion, extraccion y seleccion.
+- Capacidades multilingues limitadas a ingles y chino.
+- Soporte de codigo personalizado (`custom_code`) via `trust_remote_code` con Transformers.
+- Soporte de despliegue mediante plugins de vLLM y SGLang.
+- No se documentan capacidades de vision, audio, tool calling generativo ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación exploratoria de modelos de decisión: el checkpoint podría probarse en tareas de clasificación o selección de acciones, pero sin documentación de arquitectura ni de datos de entrenamiento no es posible confirmar su idoneidad para producción.
-- Inferencia con restricciones de memoria: al estar cuantizado en FP8, podría desplegarse en entornos donde el presupuesto de VRAM sea limitado, siempre que se valide previamente su calidad frente a la versión sin cuantizar.
-- Integración en pipelines de decisión automatizada: el nombre sugiere su uso como componente de selección en sistemas de enrutamiento o scoring, pero requiere validación empírica antes de adoptarlo.
-- Comparación de técnicas de cuantización: el checkpoint puede servir como referencia para medir el impacto de FP8 frente a BF16 en modelos de la familia Ling, si existe una versión no cuantizada publicada por el mismo autor.
-- Prototipado interno con licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificación, lo que facilita su incorporación en pruebas internas sin restricciones legales.
-- Reproducción de experimentos: dado que no hay benchmarks publicados, el modelo solo es útil como punto de partida para que el equipo evalúe su comportamiento en sus propios conjuntos de datos.
+- Clasificacion de intenciones en atencion al cliente: el modelo puede asignar una consulta de usuario a una categoria predefinida dentro de un conjunto cerrado, por ejemplo con el benchmark BANKING77 donde obtiene el 93,90%. Su prediccion estructurada garantiza que la etiqueta devuelta pertenezca siempre al conjunto valido, sin necesidad de parsear texto generado.
+- Extraccion de informacion de documentos: puede extraer entidades y campos estructurados de facturas, formularios o contratos, con una puntuacion macro de extraccion del 66,65% en los 10 benchmarks evaluados.
+- Enrutamiento de agentes: dado un prompt y un catalogo de herramientas o subagentes, el modelo selecciona la ruta mas adecuada, usando la modalidad Noul/Choice. Su naturaleza no autorregresiva reduce la latencia en la toma de decision dentro de bucles de agentes.
+- Sistemas de recomendacion y puntuacion: la modalidad Score permite puntuar candidatos o alternativas, util para ranking y filtrado en pipelines de recomendacion.
+- Moderacion y control de calidad: clasificacion de contenido o validacion de respuestas en conjuntos cerrados de categorias (tareas tipo TypeSafe), donde se indica el 84,31% en TypeSafe-102.
+- Clasificacion de transferencias entre dominios: con los benchmarks Transfer-v9-dev (83,56%) y Transfer-v4-test (87,35%), el modelo es adecuado para tareas de clasificacion que requieren generalizacion entre dominios.
+- Pipelines de ingestion de datos: la salida estructurada del modo Extract evita el coste de postprocesado con expresiones regulares o parsers de JSON, integrandose directamente en un pipeline de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los benchmarks publicados corresponden al modelo base `LingDT-Decision-Fast-1.0` (la model card de la variante FP8 indica explicitamente que los resultados describen el modelo original).
+
+Resumen:
+
+| Capacidad | Suite de evaluacion | Metrica | Puntuacion |
+|---|---|---|---|
+| Single-choice | 15 benchmarks | Precision macro | 85,56% |
+| Extract | 10 benchmarks | Puntuacion macro de extraccion | 66,65% |
+
+Resultados detallados de single-choice (seleccion de benchmarks; se comparan con SII-Decision-27B, Jev 1.13.0 y start-lux-4b):
+
+| Benchmark | LingDT-Decision-Fast-1.0 | SII-Decision-27B | Jev 1.13.0 | start-lux-4b |
+|---|---|---|---|---|
+| SemIf-144 | 93,75 | 97,92 | 96,53 | 93,75 |
+| Scienthoon-pooled | 79,61 | 76,75 | 75,03 | 74,91 |
+| WANLI-256 | 71,48 | 76,17 | 75,39 | 74,22 |
+| TypeSafe-102 | 84,31 | 88,24 | 88,24 | 87,25 |
+| JevBench-231 | 94,81 | 87,45 | 86,15 | 87,88 |
+| BANKING77-3080 | 93,90 | 80,45 | 80,65 | 89,03 |
+| Transfer-v9-dev | 83,56 | 80,59 | 85,47 | 79,92 |
+| Decision-v7-dev | 85,52 | 84,97 | 84,73 | 86,47 |
+| Decision-v7-test | 85,50 | 84,00 | 83,17 | 87,00 |
+| Transfer-v4-dev | 83,84 | 83,38 | 85,82 | 84,60 |
+| Transfer-v4-test | 87,35 | 87,96 | 87,50 | 87,96 |
+| MASSIVE-en | 87,14 | 87,43 | 86,86 | 88,29 |
+| Nimble-282 | 89,36 | 93,97 | 92,20 | 79,79 |
+| JEVal | 98,67 | 79,58 | 79,56 | 76,46 |
+| OpenDecision | 64,53 | 79,87 | 79,66 | 78,81 |
+
+El modelo supera en 1,80 puntos porcentuales a start-lux-4b, el mejor baseline de clase 4B en la comparativa. No se han publicado resultados de benchmarks de la variante FP8 concreta en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el número de parámetros. Como referencia general, un modelo cuantizado en FP8 requiere aproximadamente 1 byte por parámetro, más overhead de activaciones y KV cache.
-- GPU recomendadas: no disponible. Las GPU con soporte nativo de FP8 (H100, H200, B200 y, con limitaciones, Ada Lovelace como RTX 4090) serían las candidatas naturales para ejecutar pesos en este formato.
-- Compatibilidad con GPU de consumo: no confirmada. Dependerá del tamaño real del modelo, que no se ha publicado.
-- Opciones de despliegue: no disponibles. Habitualmente los pesos FP8 se sirven con vLLM, TensorRT-LLM o TGI, pero no hay confirmación de compatibilidad con este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con ~7,9B de parametros en FP8 (1 byte por parametro), el peso ocuparia aproximadamente 8 GB, mas overhead de activaciones y KV cache. Con contexto largo, se recomienda al menos 16 GB de VRAM; las cuantizaciones adicionales no estan disponibles en la informacion.
+- GPU recomendadas: GPU de datacenter como A100 (40/80 GB), H100 (80 GB) o L40S para produccion con throughput alto; para inferencia individual, GPU con 16 GB o mas como RTX 4080 o RTX 4090.
+- Si cabe en consumer GPU: si, en GPUs consumer de gama alta con 16 GB o mas (RTX 4090, RTX 4080, curisticamente con margen reducido). En GPUs de 8-12 GB no cabe con comodidad en FP8.
+- Opciones de despliegue: Transformers con `trust_remote_code`, plugins de vLLM y SGLang (ver USAGE.md del repositorio). No se documentan otros runtimes en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. Al ser un modelo no autorregresivo, se espera latencia inferior a la de modelos generativos equivalentes, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamaño, la arquitectura ni el dominio de aplicación, no es posible identificar modelos comparables de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento (single-choice) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LingDT-Decision-Fast-1.0-FP8 | ~7,9B (MoE) | no disponible | 85,56% (modelo base) | Apache-2.0 | Hugging Face, ModelScope, OpenRouter |
+| SII-Decision-27B | 27B | no disponible | 84,58% | no disponible | referenciado en la model card |
+| Jev 1.13.0 | no disponible | no disponible | por debajo de 85,56% | no disponible | referenciado en la model card |
+| start-lux-4b | 4B | no disponible | por debajo de 85,56% (1,80 pp menos) | no disponible | referenciado en la model card |
+
+La model card menciona una comparativa de 17 modelos; los 11 mostrados son los que puntuan igual o por debajo de LingDT (85,56%), encabezados por SII-Decision-27B con 84,58%. La ventaja clave respecto a baselines de 27B es el tamano (~3,4 veces menor) con una precision superior en esta suite.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene documentación técnica: no hay descripción de arquitectura, datos de entrenamiento, evaluación ni uso previsto.
-- No se han publicado benchmarks, por lo que no existe evidencia de calidad en ninguna tarea.
-- El campo de idiomas está vacío, por lo que se desconoce el soporte multilingüe real.
-- El checkpoint está cuantizado en FP8; sin datos de evaluación no se puede descartar degradación de calidad respecto a una versión en BF16.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe asumir la responsabilidad de validar el modelo antes de desplegarlo en producción.
-- Riesgo de alucinación y sesgos: no evaluables sin documentación ni benchmarks.
+- Riesgo de alucinacion: al predecir directamente decisiones estructuradas, el modelo no genera texto libre; el riesgo principal es la seleccion incorrecta de una opcion o la extraccion erronea de campos, no la fabricacion de texto.
+- Idiomas: solo soporta ingles (en) y chino (zh); no hay soporte documentado de castellano ni de otros idiomas.
+- Dominio: el modelo esta especializado en tareas de decision y extraccion estructurada, no en generacion libre de texto, chat general ni razonamiento largo. Usarlo como modelo conversacional no es adecuado.
+- Contexto: la longitud de contexto no esta documentada, lo que limita la planificacion de cargas con documentos extensos.
+- Variante FP8: la cuantizacion a FP8 puede introducir una degradacion de precision frente al modelo base; no hay benchmarks publicados especificos del modelo cuantizado.
+- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion con atribucion; no obstante, revisar las condiciones de los modelos de origen (backbone Ling-3.0-Tiny de inclusionAI) si se redistribuye.
+- Requiere codigo personalizado (`custom_code`), por lo que hay que habilitar `trust_remote_code=True` en Transformers y confiar en el codigo del repositorio.
+- Uso en produccion: los resultados OpenDecision (64,53%) y WANLI-256 (71,48%) muestran precision inferior a la media del modelo en algunos dominios, por lo que se recomienda evaluar en el dominio concreto antes de desplegar.
+- El modelo tiene pocas descargas (31) y 0 likes en el momento de la consulta, sin señales de adopcion de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0-FP8
+- Modelo base: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0
+- Backbone Ling-3.0-Tiny (inclusionAI): https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- ModelScope: https://www.modelscope.cn/models/antdigital/LingDT-Decision-Fast-1.0
+- OpenRouter: https://openrouter.ai/antdigital/lingdt-decision-fast-1.0:free
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.26357

@@ -2,98 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-4bit-dotori-16GB-Mac es una redistribución cuantizada a 4 bits del modelo Qwen4-35B-A3B, una arquitectura Mixture-of-Experts (MoE) de Qwen, preparada por el desarrollador independiente sciencemj para su uso en Apple Silicon. A diferencia de las cuantizaciones estándar, este repositorio separa los pesos de los expertos MoE en un fichero binario propio (`experts.bin`) fuera de los safetensors, de modo que un motor personalizado llamado dotori pueda cargarlos desde SSD bajo demanda en lugar de mantenerlos en memoria. El objetivo es ejecutar un modelo de 35B parámetros totales en un Mac de 16 GB de RAM, con un consumo en memoria de aproximadamente 7,2 GB y velocidades de 20 a 28 tokens por segundo medidas en un M5.
+`sciencemj/Qwen4-35B-A3B-4bit-dotori-16GB-Mac` es una cuantizacion a 4 bits en formato MLX del modelo MoE Qwen4-35B-A3B de Qwen, preparada por el desarrollador independiente sciencemj para su motor de inferencia `dotori`. Su particularidad es que los expertos no se almacenan dentro de los ficheros safetensors: el motor los deja en el SSD y los carga bajo demanda en un pool en memoria, de modo que un modelo de 35.000 millones de parametros (3.000 millones activos) pueda ejecutarse en un Mac con Apple Silicon y 16 GB de RAM junto al resto de aplicaciones del sistema.
 
-El modelo base tiene 40 capas con 256 expertos por capa y activa 8 expertos por token, lo que da nombre al modelo (A3B, parámetros activos en el orden de 3 mil millones). Incluye además un módulo de visión y una capa MTP (multi-token prediction) que acelera la generación. El repositorio tiene 34,3 GB y fue publicado el 25 de diciembre de 2026.
+El repositorio ocupa 34,3 GB y la model card cifra el modelo completo en 31 GB en disco, de los cuales 18 GB corresponden a sus 10.240 expertos (40 capas x 256 expertos). El motor mantiene un pool de 2.543 expertos en memoria (4,5 GB) y, segun el autor, necesita unos 7,2 GB de RAM para preguntas cortas y hasta 8,5 GB con contextos de 64.000 tokens, con un rendimiento de 40 a 50 tokens por segundo en modo turbo medido sobre un MacBook Pro con chip M5 y 16 GB.
 
-Su relevancia radica en proponer una arquitectura de ejecución alternativa (almacenamiento de expertos en SSD con prefetch predictivo) para hacer viable un MoE grande en hardware de consumo. No es, sin embargo, una distribución estándar: solo funciona con el motor dotori, y librerías como mlx-lm, LM Studio, Ollama, transformers o mlx-vlm no pueden abrir los ficheros de expertos.
+Es relevante porque demuestra una via practica para servir modelos MoE de gran tamano en hardware de consumo con memoria unificada limitada, a costa de acoplarse a un motor propietario (`dotori`) y de no ser compatible con `mlx-lm`, `mlx-vlm`, LM Studio, Ollama ni `transformers`. La licencia declarada es Apache 2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) sobre transformer; 40 capas, 256 expertos por capa, 8 expertos activados por token, más experto compartido; módulo de visión y capa MTP |
-| Parametros totales | 35B (según nombre del modelo base); el repositorio ocupa 34,3 GB en disco |
-| Parametros activos | A3B (aproximadamente 3 mil millones por token, según la nomenclatura del modelo base) |
-| Longitud de contexto | Hasta 64.000 tokens en el servidor de dotori (sitio de prueba documentado); el contexto oficial del modelo base no disponible |
-| Tipos de cuantizacion | 4 bits, grupos de 64 (pesos de lenguaje); expertos en piezas de 1,77 MB; visión en bf16 sin cuantizar; MTP en 4 bits con gate y normas en bf16 |
+| Arquitectura | Transformer MoE (mezcla de expertos), 40 capas con 256 expertos por capa |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones); 8 expertos activos por token y por capa |
+| Longitud de contexto | Hasta 128.000 tokens en el agente `pi` (hasta 9,4 GB de memoria); servidor con limite de 64.000 tokens |
+| Tipos de cuantizacion | 4 bits (MLX) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `experts.bin` (18,1 GB, formato propietario de dotori), `model-*.safetensors` (13,1 GB), `vision.safetensors` (0,9 GB), `mtp.safetensors` (0,5 GB) |
+| Formato de pesos | MLX con expertos externos al safetensors (lectura bajo demanda desde SSD via dotori) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts de 40 capas, cada una con 256 expertos, de los cuales 8 se activan por token, sumados a un experto compartido que usa siempre cada token. Esta configuración hace que, pese al tamaño total de 35B parámetros, el coste computacional por token esté en el orden de los 3B activos. La versión dotori añade un módulo de visión en bf16 sin modificar y una capa MTP (multi-token prediction) que predice la siguiente palabra y acelera la generación aproximadamente un tercio, según el autor.
+El modelo es una mezcla de expertos con 40 capas y 256 expertos por capa. Cada token activa 8 expertos en cada capa, ademas de un experto compartido que se ejecuta siempre. Sobre los 10.240 expertos totales, el motor mantiene en memoria un pool de 2.543 (4,5 GB), aprovechando la localidad temporal de la seleccion de expertos entre tokens consecutivos. Esta cuantizacion concreta no documenta el proceso de entrenamiento del modelo base: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Tampoco se describe el metodo de cuantizacion a 4 bits mas alla de la etiqueta `4-bit`.
 
-No hubo entrenamiento ni nueva cuantización en la creación de este repositorio. Los pesos de lenguaje son los de mlx-community/Qwen4-35B-A3B-4bit-text (revisión `a273992`) byte a byte; solo se reorganizaron en `experts.bin` con una estructura determinista: capa tras capa, experto tras experto, cada uno con los pesos de `gate_proj`, `up_proj` y `down_proj` (pesos, escalas y sesgos). Los pesos de visión provienen de Qwen/Qwen4-35B-A3B en bf16 original (revisión `c93e56b`), y el MTP de la misma revisión. No se dispone de información sobre datos de entrenamiento, número de tokens o afinado (RLHF/DPO) del modelo base.
-
-La innovación técnica clave es la gestión de expertos fuera de memoria en el motor dotori: los 10.240 expertos (18 GB) residen en SSD; en memoria solo se mantiene un pool de ~2.543 expertos recientemente usados (4,5 GB), junto con el resto de parámetros; el motor hace prefetch predictivo de los expertos de la siguiente capa mientras el GPU trabaja en las operaciones que no los requieren.
+La innovacion tecnica de esta distribucion reside en el motor `dotori`: el SSD empieza a leer los expertos ausentes del pool mientras la GPU ejecuta el experto compartido y especula con los expertos que elegira la capa siguiente, solapando E/S y computo. El "modo turbo", activado por defecto desde dotori 0.5.2, ofrece tres niveles: `off` (8 expertos por palabra, pensado para bateria), `on` (8 expertos, 1,7 a 1,8 veces mas rapido que `off`) y `extreme` (5 expertos por palabra, 1,9 a 2,5 veces mas rapido, recomendado para respuestas cortas sin modo razonamiento). Segun la model card, `extreme` hace que el modelo tarde mas en cerrar su razonamiento, por lo que con modo pensamiento una respuesta puede alargarse.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation).
-- Razonamiento y generación de código inherente al modelo base Qwen4 (no detallado en la model card).
-- Capacidad de visión: el repositorio incluye `vision.safetensors` y dotori lo descarga la primera vez que se procesa una imagen. El modelo base acepta entrada multimodal.
-- Soporte multilingüe: no detallado en la información proporcionada.
-- Aceleración de generación mediante MTP (multi-token prediction).
-- Inferencia local en Apple Silicon optimizada para consumo de memoria moderado (7,2 GB para preguntas cortas, 8,9 GB en modo servidor con 64.000 tokens de contexto).
-- No hay mención explícita a tool calling, function calling o agentes multi-paso en la model card; tales capacidades, de existir, serían las del modelo base.
+- Generacion de texto conversacional en terminal mediante `dotori`.
+- Razonamiento en modo pensamiento (la model card menciona "thinking" y las etiquetas think del modelo base, sin detallar su formato).
+- Integracion con el agente de programacion `pi`, que lee, escribe y ejecuta codigo en el directorio de trabajo.
+- Conversaciones largas: hasta 128.000 tokens con el agente `pi` y 64.000 tokens en modo servidor.
+- Seleccion dinamica de expertos con expertos compartidos, propia de la arquitectura MoE.
+- No se documentan capacidades de vision, audio ni tool calling/function calling en la informacion disponible.
+- Multilingue: no documentado.
 
 ## Casos de uso
 
-- Asistente conversacional local en un Mac de 16 GB: el modelo puede ejecutarse con ~7,2 GB de RAM y dejar el resto disponible para el sistema y otras aplicaciones, gracias al diseño de pool de expertos de dotori.
-- Análisis de imágenes con contexto textual largo: mediante `vision.safetensors` y una ventana de prueba de hasta 64.000 tokens en modo servidor, admite flujos de descripción y razonamiento sobre imágenes combinadas con textos extensos.
-- Entorno de desarrollo sin conexión: `uvx dotori` descarga el modelo y abre una chat de terminal en Mac Apple Silicon, sin requerir infraestructura en la nube.
-- Prototipado de agentes locales en Argos: el modelo se preparó específicamente para el "escritorio local-first" del autor (agendas, tareas, notas y agentes de IA); aunque Argos todavía no puede abrirlo, la distribución está alineada con ese escenario.
-- Experimentación con arquitecturas de inferencia MoE fuera de memoria: investigadores que estudien el uso de SSD como nivel de memoria para expertos pueden usar dotori como banco de pruebas reproducible.
-- Generación de texto en producción con restricciones de privacidad: al ejecutarse 100% en local y con licencia Apache 2.0, es válido para aplicaciones que no pueden enviar datos a terceros.
-- Chat con respuestas largas más rápidas: la capa MTP reduce el tiempo de generación aproximadamente un 33% respecto a la decodificación autoregresiva estándar.
+- Asistente de escritorio local en un Mac de 16 GB: `dotori` se integra con Argos (0.4.6 o posterior), un espacio de trabajo con calendario, tareas, notas y agentes, donde el modelo responde junto a otras aplicaciones sin agotar la memoria unificada.
+- Programacion asistida en local con `pi`: el agente lee, escribe y ejecuta codigo en la carpeta del proyecto; con 128.000 tokens de contexto puede manejar repositorios medianos, a cambio de hasta 9,4 GB de memoria.
+- Chat conversacional en terminal sin dependencias de nube: `uvx dotori` descarga el modelo y abre un chat, util para entornos con requisitos de privacidad o sin conexion.
+- Experimentacion con mezcla de expertos en Apple Silicon: el motor expone el comportamiento de seleccion de expertos y especulacion de capas, util para investigar estrategias de offloading de MoE.
+- Servidores locales de texto con limite de 64.000 tokens: segun la model card, el modo servidor consume 8,9 GB con un limite de 64.000 tokens (reducido a 8,5 GB desde dotori 0.5.2).
+- Generacion de respuestas cortas de baja latencia con `turbo extreme`: 1,9 a 2,5 veces mas rapido que sin turbo, adecuado para autocompletado o respuestas breves sin razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-Los únicos datos de rendimiento aportados por el autor son de infraestructura: 20 a 28 tokens por segundo en un Apple M5 con 16 GB, con 7,2 GB de memoria en preguntas cortas, 7,7 GB tras un prompt de 2.600 tokens, 7,9 GB tras un prompt de 16.000 tokens y 8,9 GB en modo servidor al límite de 64.000 tokens.
+No se han publicado resultados de benchmarks en la informacion disponible. Como dato de rendimiento no estandarizado, el autor reporta 40 a 50 tokens por segundo con modo turbo activado en un MacBook Pro con M5 y 16 GB (dotori 0.5.2), y factores de aceleracion de 1,7-1,8x (`turbo on`) y 1,9-2,5x (`turbo extreme`) frente a `off`.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~7,2 GB para preguntas cortas; 7,7 GB con prompts de 2.600 tokens; 7,9 GB con prompts de 16.000 tokens; 8,9 GB en modo servidor a 64.000 tokens. En todos los casos ~4,5 GB corresponden al pool de expertos.
-- Disco: 33 GB libres requeridos (modelo de ~32 GB descargado; repositorio de 34,3 GB).
-- GPU recomendadas: Apple Silicon (medido en M5 con 16 GB). No hay soporte documentado para NVIDIA, AMD ni otras plataformas.
-- Cabe en consumer: sí, en Mac Apple Silicon con 16 GB de memoria unificada.
-- Opciones de despliegue: únicamente dotori (`uvx dotori`, requiere `uv`). No compatibles: mlx-lm, mlx-vlm, LM Studio, Ollama y transformers. Para esas herramientas el autor remite a mlx-community/Qwen4-35B-A3B-4bit.
-- Latencia y throughput: 20 a 28 tokens por segundo en M5 con 16 GB; la capa MTP mejora la velocidad en torno a un tercio.
+- Mac con Apple Silicon y al menos 16 GB de memoria unificada.
+- 35 GB de espacio libre en disco (el repositorio ocupa 34,3 GB; 31 GB de modelo, 18 GB de ellos expertos).
+- Memoria en uso: unos 7,2 GB para preguntas cortas, 7,7 GB tras un prompt de 2.600 tokens, 7,9 GB tras uno de 16.000 tokens y hasta 8,5 GB con 64.000 tokens (dotori 0.5.2); 9,4 GB con 128.000 tokens en `pi`.
+- No requiere GPU dedicada de NVIDIA: no hay datos de despliegue en CUDA, A100, H100 ni RTX 4090.
+- Opciones de despliegue: exclusivamente `dotori` (CLI y servidor) y Argos; no funciona en llama.cpp, Ollama, vLLM, TGI, LM Studio, `mlx-lm`, `mlx-vlm` ni `transformers`. Para esas herramientas el autor remite a `mlx-community/Qwen4-35B-A3B-4bit`.
+- Rendimiento depende de la velocidad del SSD y de la memoria: el autor advierte que un Mac con SSD o memoria mas lentos obtendra cifras inferiores a las reportadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Contexto | Formato / motor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| sciencemj/Qwen4-35B-A3B-4bit-dotori-16GB-Mac | 35B totales / ~3B activos | 4 bits, grupos de 64 | Hasta 64.000 tokens en servidor dotori (probado) | `experts.bin` + safetensors, solo dotori | Apache 2.0 | Hugging Face, 27 descargas, 1 like; publicado el 25-12-2026 |
-| mlx-community/Qwen4-35B-A3B-4bit | 35B totales / ~3B activos | 4 bits | No disponible | safetensors, mlx-lm | Apache 2.0 | Hugging Face (referenciado por el autor) |
-| mlx-community/Qwen4-35B-A3B-4bit-text | 35B totales / ~3B activos | 4 bits, grupos de 64 | No disponible | safetensors, mlx-lm | Apache 2.0 | Hugging Face (fuente de los pesos de lenguaje de esta versión) |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / ~3B activos | bf16 | No disponible | safetensors, transformers | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `sciencemj/Qwen4-35B-A3B-4bit-dotori-16GB-Mac` | 35B totales / 3B activos, 4 bits | Hasta 128K en `pi`; 64K en servidor | MLX con expertos externos, solo `dotori` | Apache 2.0 | 235 descargas, 1 like |
+| `mlx-community/Qwen4-35B-A3B-4bit` | 35B totales / 3B activos, 4 bits | No disponible | MLX estandar, compatible con `mlx-lm` y demas | No disponible (modelo base Apache 2.0) | Distribucion oficial de la comunidad MLX |
+| `Qwen/Qwen4-35B-A3B` (modelo base) | 35B totales / 3B activos | No disponible | Pesos originales | Apache 2.0 | Repositorio de Qwen |
 
-La versión dotori se diferencia de las cuantizaciones mlx-community en el empaquetado (expertos fuera de safetensors) y en el motor compatible (solo dotori), lo que le permite reducir el consumo de memoria a cambio de perder compatibilidad con el ecosistema estándar.
+No hay datos de benchmarks que permitan comparar el rendimiento de estas variantes entre si en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con el motor dotori; mlx-lm, mlx-vlm, LM Studio, Ollama y transformers no pueden abrir los ficheros de expertos.
-- No es una versión oficial de Qwen: fue redistribuida por sciencemj y el comportamiento, límites y ajustes recomendados son los del modelo original.
-- Requiere Apple Silicon, 16 GB de memoria, 33 GB de disco libre y `uv`; no hay soporte documentado para otras plataformas.
-- Argos, el entorno para el que se preparó el modelo, todavía no puede abrirlo.
-- El uso de SSD para cargar expertos implica latencia ligada al almacenamiento; el autor advierte que conversaciones más largas consumen más memoria (hasta 8,9 GB a 64.000 tokens).
-- El mimo modelo base puede presentar sesgos y alucinaciones habituales en modelos de lenguaje, no analizados en la model card.
-- No se documentan idiomas soportados, por lo que no se pueden garantizar capacidades multilingües específicas.
-- Licencia Apache 2.0 heredada del modelo base, adecuada para uso comercial; conviene revisar el archivo `LICENSE` del repositorio.
+- Acoplamiento total al motor `dotori`: los pesos no son legibles por `mlx-lm`, `mlx-vlm`, LM Studio, Ollama ni `transformers`, porque los expertos no estan en los safetensors.
+- El modelo completo ocupa 31 GB en SSD; la inferencia depende de la lectura continua de expertos desde disco, por lo que un SSD lento degrada el rendimiento.
+- Con `turbo extreme` el modelo reduce a 5 los expertos activos por palabra, lo que puede afectar a la calidad, y retrasa el cierre del razonamiento en modo pensamiento.
+- La memoria crece con la longitud del contexto: hasta 9,4 GB con 128.000 tokens, lo que reduce el margen disponible para otras aplicaciones.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se recomienda validar salidas antes de uso en produccion.
+- Idiomas soportados: no disponibles; la model card no detalla cobertura multilingue.
+- Licencia Apache 2.0, sin restricciones comerciales conocidas mas alla de las obligaciones del propio licenciamiento; el enlace a la licencia apunta al repositorio de Qwen.
+- Proyecto de autor independiente con baja adopcion (235 descargas, 1 like) y sin benchmarks publicados; la madurez y el soporte a largo plazo no estan garantizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sciencemj/Qwen4-35B-A3B-4bit-dotori-16GB-Mac
+- Repositorio en Hugging Face: https://huggingface.co/sciencemj/Qwen4-35B-A3B-4bit-dotori-16GB-Mac
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
 - Motor dotori: https://github.com/sciencemj/dotori
-- README de dotori (funcionamiento interno): https://github.com/sciencemj/dotori#how-it-works
-- Argos: https://github.com/sciencemj/argos
-- Alternativa compatible con mlx-lm, Ollama y LM Studio: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
-- Fuente de los pesos de lenguaje cuantizados: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
-- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Utilidad requerida `uv`: https://docs.astral.sh/uv/
+- README de dotori (agente `pi`): https://github.com/sciencemj/dotori#the-coding-agent-pi
+- Aplicacion Argos: https://github.com/sciencemj/argos
+- Variante MLX estandar: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
+- Agente de programacion pi: https://pi.dev
+- uv: https://docs.astral.sh/uv/

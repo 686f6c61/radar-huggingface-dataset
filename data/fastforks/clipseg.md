@@ -2,11 +2,11 @@
 
 ## Resumen
 
-CLIPSeg es un modelo de segmentación de imágenes guiada por texto desarrollado por Timo Lüddecke y Alexander Ecker (Universidad de Gotinga), presentado en el artículo arXiv:2112.10003 (2022). Combina un codificador CLIP ViT-B/16 congelado con un pequeño decodificador transformer que genera máscaras de segmentación a partir de una indicación textual libre, una caja o un punto. La condición textual se inyecta en el decodificador mediante capas FiLM.
+CLIPSeg es un modelo de segmentación de imágenes guiada por texto desarrollado originalmente por Lüddecke y Ecker (2022) y empaquetado en este repositorio por `fastforks`. Combina un codificador CLIP ViT-B/16 congelado con un pequeño decodificador transformer que condiciona sus representaciones mediante FiLM a partir del embedding de un prompt textual libre, generando una máscara semántica por prompt a 352 x 352 píxeles que después se reescala a la imagen original.
 
-Este repositorio concreto, `fastforks/clipseg`, no aloja pesos: es una model card de un paquete de inferencia experimental llamado fastforks, que descarga los pesos originales de `CIDAS/clipseg-rd64-refined` y los verifica mediante SHA-256. Ofrece tres backends (portable, kernels y TensorRT) con aceleraciones de hasta 5,6x frente al código original en FP32.
+El modelo base es `CIDAS/clipseg-rd64-refined` (checkpoint refinado con `reduce_dim` de 64) y se distribuye como repositorio de sólo model card dentro del marco `fastforks`: no aloja pesos propios, sino que descarga los archivos del autor desde Hugging Face y los valida por SHA-256. Es relevante para desarrolladores que necesitan segmentación semántica orientada por lenguaje natural sin entrenar modelos específicos por clase, con un coste de inferencia mínimo (milisegundos en GPU consumer).
 
-La relevancia actual radica en que la segmentación promptable con texto libre permite pipelines de visión por computador sin entrenamiento específico por clase, con un coste computacional muy bajo (menos de 5 ms por imagen de 1024x1024 en GPU consumer).
+La ficha describe el paquete `fastforks/clipseg` en su variante `clipseg@1`, con backend `portable` (PyTorch) y `kernels`, licencia Apache-2.0 y estado experimental.
 
 ## Especificaciones tecnicas
 
@@ -15,94 +15,98 @@ La relevancia actual radica en que la segmentación promptable con texto libre p
 | Arquitectura | CLIP ViT-B/16 congelado + decodificador transformer con condicionamiento FiLM |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen redimensionada a 352x352) |
-| Tipos de cuantizacion | fp16, fp32 (TensorRT en fp16) |
-| Idiomas soportados | no disponible (prompts de texto en inglés según el entrenamiento con PhraseCut) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (pesos originales en CIDAS/clipseg-rd64-refined) |
+| Longitud de contexto | no aplica (entrada fija 352 x 352 tras redimensionado interno; imagen de entrada arbitraria H x W >= 1) |
+| Tipos de cuantizacion | fp16 (portable y kernels), fp32 (portable32 y original), TensorRT fp16 |
+| Idiomas soportados | no disponible (los prompts textuales usan el tokenizador BPE de CLIP) |
+| Licencia | Apache-2.0 (código); pesos Apache-2.0 según evidencia enlazada |
+| Formato de pesos | safetensors (descargados desde `CIDAS/clipseg-rd64-refined`), más `config.json`, `vocab.json` y `merges.txt` |
 
 ## Arquitectura y entrenamiento
 
-CLIPSeg utiliza un codificador CLIP ViT-B/16 congelado (entrenado por OpenAI con pares imagen-texto web no publicados) y un decodificador transformer ligero que recibe la imagen normalizada a 352x352 junto con el embedding de texto proyectado. La condición textual se aplica mediante capas FiLM (Feature-wise Linear Modulation), lo que permite segmentar cualquier concepto descrito en texto libre sin reentrenamiento.
+CLIPSeg mantiene congelados los dos torres de CLIP ViT-B/16 (visión y texto) y entrena únicamente un decodificador transformer ligero que recibe las características visuales del CLIP y las modula con el embedding de texto mediante FiLM (Feature-wise Linear Modulation). El resultado es una máscara binaria por prompt a resolución 352 x 352, que se reescala a la imagen de entrada. Este checkpoint concreto (`clipseg-rd64-refined`) usa `reduce_dim` de 64, lo que reduce el coste del decodificador.
 
-El decodificador se entrenó sobre PhraseCut, un dataset de máscaras referidas por frases sobre imágenes de Visual Genome. La variante `rd64-refined` usa `reduce_dim=64` y fue refinada respecto al checkpoint base. El artículo original también explora indicaciones visuales (puntos y cajas), aunque este paquete se centra en la modalidad de texto. No se dispone de datos sobre número de tokens de entrenamiento ni sobre uso de RLHF/DPO.
+El decodificador se entrenó sobre PhraseCut (máscaras de frases referenciales sobre imágenes de Visual Genome); en el paper original se extendió el entrenamiento con prompts visuales (puntos y cajas), aunque la tarea servida aquí es la de segmentación por prompt textual. Las torres CLIP provienen de OpenAI y se entrenaron con pares imagen-texto de la web cuyo dataset no se publicó (arXiv:2112.10003). No se ha publicado información sobre RLHF, DPO ni fases de ajuste por preferencias en la información disponible.
 
 ## Capacidades
 
-- Segmentación semántica promptable por texto libre: genera una máscara por prompt que cubre todos los píxeles del concepto nombrado.
-- Segmentación promptable por punto y por caja (según la descripción del paquete: "one image plus a point, box or text prompt").
-- Salida con máscaras, cajas delimitadoras y puntuaciones de calidad (`boxes`, `scores`, `masks`).
-- Resolución de entrada arbitraria (H x W >= 1), redimensionada internamente a 352x352 y reescalada a la imagen original.
-- Backends de inferencia: `portable` (PyTorch), `kernels` (kernels personalizados) y TensorRT.
-- No es un modelo de generación de texto ni de razonamiento; no soporta tool calling ni agentes.
+- Segmentación semántica guiada por prompt textual libre: dada una imagen y un texto (por ejemplo, "el perro"), devuelve la máscara de todos los píxeles del concepto.
+- Segmentación guiada por prompt visual (punto o caja) heredada del paper, según la descripción del repositorio.
+- Salidas estructuradas: `boxes`, `scores` y `masks` (máscaras con puntuación de calidad).
+- Promptable segmentation como tarea principal: soporta un prompt por llamada, con la máscara devuelta en la resolución original de la imagen.
+- Ejecución con dos backends: `portable` (PyTorch) y `kernels` (kernel optimizado para el backend `kernels` de fastforks), además de `torch.compile` y TensorRT.
+- Tokens de contexto del prompt textual limitados por el tokenizador BPE de CLIP ViT-B/16 (77 tokens).
+- No dispone de tool calling, capacidades de agente, generación libre de texto ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Segmentación zero-shot en producción: dado un prompt textual ("persona con casco", "coche rojo"), el modelo devuelve la máscara correspondiente sin necesidad de entrenar un detector específico, gracias a la condición FiLM sobre CLIP.
-- Anotación automática de datasets: generar máscaras preliminares sobre imágenes nuevas para acelerar el etiquetado humano, con coste de 4,46 ms por imagen de 1024x1024 en el backend portable.
-- Edición de imágenes y retoque: aislar objetos por descripción textual para aplicar filtros, reemplazos de fondo o inpainting en pipelines de edición.
-- Análisis de imágenes médicas o industriales con prompts descriptivos: localizar regiones de interés descritas en lenguaje natural cuando no existe un modelo específico entrenado.
-- Segmentación interactiva en herramientas de anotación: combinar prompts de punto o caja con texto para refinar máscaras en interfaces de etiquetado.
-- Automatización de control de calidad visual: detectar y medir áreas de defectos descritos por texto en líneas de inspección, con latencia inferior a 5 ms por imagen en GPU consumer.
-- Preprocesado para modelos posteriores: generar máscaras de recorte que alimenten clasificadores, modelos de captioning o pipelines de visión multimodal.
+- Segmentación automática en pipelines de visión por computador: el modelo segmenta cualquier concepto descrito en texto sin reentrenar, lo que simplifica prototipos de anotación sobre imágenes nuevas.
+- Generación de máscaras para edición de imagen y retoque: dado un prompt ("pelo", "cielo"), se obtiene la máscara que un pipeline de inpainting o composición puede usar directamente.
+- Anotación asistida en datasets: con 352 x 352 de coste interno y menos de 5 ms por inferencia en GPU, se pueden preetiquetar miles de imágenes antes de revisión humana.
+- Búsqueda visual basada en conceptos: aplicar una batería de prompts sobre un catálogo de imágenes permite filtrar por conceptos presentes en el lenguaje natural sin clasificador específico.
+- Robótica y automatización de laboratorio: localizar objetos descritos por texto en la escena (por ejemplo, "la caja roja") para alimentar políticas de manipulación o sistemas de control.
+- Control de calidad industrial: segmentar defectos descritos por un operador ("oxidación", "grieta") para contabilizar área afectada por imagen.
+- Segmentación interactiva en interfaces de usuario: combinando prompt textual con prompt visual (punto o caja) se puede construir una herramienta de selección guiada en aplicaciones de diseño.
 
 ## Benchmarks y rendimiento
 
-| Variante | Dataset | Original fp32 | Portable | Portable fp32 | Kernels | TensorRT |
-|---|---|---|---|---|---|---|
-| clipseg | COCO val2017 (cada 10ª imagen), mIoU clase / prompt (%) | 54,96 / 38,38 | 55,00 / 38,37 | 55,02 / 38,38 | 55,02 / 38,37 | 55,00 / 38,38 |
+Resultados publicados en la model card sobre COCO val2017 (cada 10ª imagen, una frase por clase presente, unión de máscaras no-crowd; mIoU por clase / por prompt, %):
 
-Rendimiento medido en RTX 5060 Ti 16 GB (sm_120), torch 2.14.1+cu130, imagen sintética de 1024x1024:
+| Variante | Conjunto | Original fp32 | Portable | Portable fp32 | Kernels | TensorRT | Nota |
+|---|---|---|---|---|---|---|---|
+| `clipseg` | COCO val2017 (clase / prompt) | 54.96 / 38.38 | 55.00 / 38.37 | 55.02 / 38.38 | 55.02 / 38.37 | 55.00 / 38.38 | — |
 
-| Backend | Tiempo (ms) | Memoria pico asignada / reservada (MiB) |
-|---|---|---|
-| Original fp32 | no disponible | 346 / 404 |
-| Original (fp16) | 15,3 | no disponible |
-| Portable | 4,46 | 328 / 356 |
-| Kernels | 2,76 | 335 / 362 |
-| torch.compile | 3,19 | 348 / 374 |
-| TensorRT fp16 (solo red de segmentación) | 1,75 | 464 / 480 |
+Rendimiento en segmentación promptable sintética 1024 x 1024 (RTX 5060 Ti 16 GB, fp16):
 
-Tiempos de carga y primera llamada: carga 3,05 s (original), 4,93 s (portable), 4,54 s (kernels); primera llamada 0,02 s (original), 0,29 s (portable), 0,24 s (kernels).
+| Métrica | Original | Portable | Kernels | TensorRT |
+|---|---|---|---|---|
+| Tiempo (ms) | 15.3 | 4.66 | 2.24 | 1.76 |
+| Memoria pico asignada (MiB) | 346 | 328 | 336 | no disponible |
+| Memoria pico reservada (MiB) | 404 | 356 | 382 | no disponible |
+
+- Aceleración de `kernels` frente a original: 6,8x; frente a `portable`: 2,1x.
+- Tiempo de carga: 3,05 s (original) / 3,06 s (`portable`) / 2,78 s (`kernels`).
+- Primera llamada: 0,02 s (original) / 0,24 s (`portable`) / 0,19 s (`kernels`).
+- No se han publicado resultados de benchmarks adicionales (más allá de COCO) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 328-480 MiB de memoria pico según backend, suficiente para cualquier GPU con más de 1 GB.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA; los benchmarks se realizaron en RTX 5060 Ti 16 GB. Funciona en GPU consumer de gama baja.
-- Cabe en GPU consumer: sí, en cualquier GPU NVIDIA moderna (incluso RTX 3050 o inferiores).
-- Opciones de despliegue: paquete `fastforks` con backends portable, kernels y TensorRT; el modelo original puede ejecutarse con la librería `transformers` de Hugging Face (commit `c4c4605f9618`).
-- Latencia y throughput: 2,76 ms por imagen de 1024x1024 en backend kernels (5,6x más rápido que el original fp32); 1,75 ms en TensorRT fp16 para la red de segmentación.
-- Preparación: compilación con torch.compile en 9,92 s; build ONNX + engine TensorRT en 39,9 s.
-- Tamaño de entrada probado: hasta 3000x4000 píxeles en fp16 con 0,7 GiB pico asignado.
+- VRAM estimada: alrededor de 330-400 MiB en pico en fp16 (según las mediciones del repositorio), lo que cabe con holgura en cualquier GPU consumer con más de 1 GB de VRAM.
+- GPU recomendadas: el repositorio reporta mediciones en RTX 5060 Ti 16 GB (sm_120); el tamaño del modelo permite ejecutarlo también en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin cambios de configuración.
+- Cabe en GPU consumer: sí, incluso en tarjetas de gama media y baja con 4 GB o menos, en fp16.
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels`, `torch.compile`, TensorRT (fp16). La model card no menciona integración con vLLM, llama.cpp, Ollama ni TGI (no son adecuadas para este tipo de modelo de segmentación).
+- Latencia y throughput (RTX 5060 Ti 16 GB): 15,3 ms con original fp16, 4,66 ms con portable, 2,24 ms con kernels y 1,76 ms con TensorRT a 1024 x 1024. El modelo está pensado para ser de una sola pasada y no es batching-friendly en el diseño publicado, pero cabe en pipelines de tiempo real.
+- Resolución: soporta imágenes de entrada arbitrarias H x W >= 1; probado hasta 3000 x 4000 en fp16 (0,7 GiB pico asignado, 0,9 GiB reservado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Estado |
 |---|---|---|---|---|---|
-| CLIPSeg (rd64-refined) | no disponible | imagen redimensionada a 352x352 | mIoU COCO 55,00 / 38,37 | Apache-2.0 | Hugging Face (CIDAS) |
-| SAM (Segment Anything) | no disponible | 1024x1024, prompts de punto/caja | no disponible en la información | Apache-2.0 | Meta AI |
-| Grounding DINO | no disponible | texto + imagen, detección | no disponible en la información | Apache-2.0 | Hugging Face |
-| OWL-ViT | no disponible | texto + imagen, detección | no disponible en la información | Apache-2.0 | Hugging Face |
+| `fastforks/clipseg` (este) | Segmentación semántica guiada por texto, CLIP ViT-B/16 + decoder | no disponible | 352 x 352 interno; imagen arbitraria | Apache-2.0 | Experimental |
+| `CIDAS/clipseg-rd64-refined` | Mismo modelo base, checkpoint original | no disponible | Idem | Apache-2.0 | Estable (referencia) |
+| `CIDAS/clipseg-rd64` | Peso original sin refinar del paper | no disponible | Idem | Apache-2.0 | Estable |
+| SAM (Segment Anything, Meta) | Segmentación guiada por prompts visuales (puntos, cajas) | 91M (ViT-B) / 308M (ViT-L) / 636M (ViT-H) | 1024 x 1024 | Apache-2.0 | Estable |
 
-CLIPSeg se distingue por su bajo coste computacional (menos de 5 ms por imagen) y su capacidad de segmentación semántica por texto libre, frente a enfoques como SAM que requieren prompts visuales o Grounding DINO que produce cajas en lugar de máscaras densas. No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
+Nota: SAM no acepta prompts textuales y CLIPSeg no acepta prompts visuales en esta build; son complementarios. No se han identificado otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resolución interna fija de 352x352: objetos pequeños o detalles finos pueden perderse tras el redimensionado.
-- Entrenado sobre PhraseCut (Visual Genome), por lo que el vocabulario de prompts está sesgado hacia conceptos presentes en ese dataset; conceptos raros o muy específicos pueden segmentarse mal.
-- No se han publicado datos sobre sesgos demográficos o culturales del modelo.
-- Riesgo de alucinación de máscaras: el modelo siempre devuelve una máscara para cualquier prompt, incluso si el concepto no está presente en la imagen.
-- Licencia Apache-2.0 en el código y en los pesos según la model card, pero el paquete fastforks se marca como "experimental" y de uso en investigación; conviene revisar los términos antes de uso comercial.
-- Los pesos no están alojados en este repositorio: se descargan de CIDAS/clipseg-rd64-refined y se verifican por SHA-256, lo que introduce una dependencia externa.
-- El modelo no genera texto ni razona: es exclusivamente un segmentador; no debe usarse para tareas de comprensión o generación.
-- Idiomas soportados no disponibles: los prompts de texto probablemente funcionan mejor en inglés, dado el entrenamiento con CLIP de OpenAI.
+- Estado experimental: el propio repositorio declara tier `experimental` y modelo de sólo model card (los pesos se descargan desde `CIDAS/clipseg-rd64-refined`).
+- Resolución interna fija de 352 x 352: aunque la salida se reescala a la imagen, los detalles finos de imágenes grandes pueden perderse.
+- Un prompt por llamada: no genera máscaras de varias clases simultáneamente; para múltiples conceptos hay que iterar.
+- El modelo fue entrenado sobre PhraseCut/Visual Genome; conceptos poco representados en ese corpus (objetos muy técnicos, escenas médicas, dominios especializados) pueden segmentarse con baja precisión.
+- Sesgos heredados de CLIP y PhraseCut: vocabulario en inglés (BPE de CLIP ViT-B/16) y sesgos propios de los datos de origen; los prompts en otros idiomas no están garantizados.
+- Riesgo de alucinación de máscaras: ante prompts no presentes en la imagen, el modelo puede devolver máscaras parciales plausibles con puntuaciones de calidad no triviales; conviene aplicar umbral sobre `scores`.
+- Licencia Apache-2.0 declarada tanto para el código como para los pesos según la evidencia enlazada, pero la model card advierte explícitamente de que se trata de un paquete orientado a investigación y que hay que revisar los términos originales antes de otros usos.
+- El paquete no aloja los pesos: la integridad depende de los enlaces externos y de los hashes SHA-256 (acortados a 12 caracteres en la model card; los completos están en `card.toml`).
+- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamientos adversarios específicos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/clipseg
-- Pesos originales: https://huggingface.co/CIDAS/clipseg-rd64-refined
-- Código del paquete fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original (transformers): https://github.com/huggingface/transformers (commit `c4c4605f9618`)
+- Hugging Face (este repo): https://huggingface.co/fastforks/clipseg
+- Modelo base (autores): https://huggingface.co/CIDAS/clipseg-rd64-refined
+- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/clipseg/card.toml
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Artículo CLIPSeg: https://arxiv.org/abs/2112.10003
+- Tarball de kernels: https://huggingface.co/fastforks/kernel-libs
+- Paper CLIPSeg (arXiv:2112.10003): https://arxiv.org/abs/2112.10003
+- Código original (transformers) en el commit pinneado: https://github.com/huggingface/transformers/tree/c4c4605f9618

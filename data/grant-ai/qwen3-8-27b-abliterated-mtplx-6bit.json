@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 153,
+  "downloads_30d": 154,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "grantoverton/Qwen3.8-27B-Abliterated-MTPLX-6bit",
+  "renamed_at": "2026-12-29T11:12:50.137Z",
   "benchmarks": [],
   "sources": []
 }

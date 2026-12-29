@@ -1,84 +1,70 @@
 # ExclusiveMoviesOfficial/sdxl-unet-correct-20261226
 
 ## Resumen
+Repositorio que contiene una copia del objeto `unet/diffusion_pytorch_model.safetensors` de Stable Diffusion XL base 1.0, publicado por ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD) el 26 de diciembre de 2026. No se trata de un modelo nuevo ni de un fine-tuning: es un redistribución de pesos con un propósito correctivo, destinada a servir los bytes exactos que declara el hash `sha256 357650fb...` del repositorio original `stabilityai/stable-diffusion-xl-base-1.0`.
 
-Repositorio que contiene el objeto `unet/diffusion_pytorch_model.safetensors` del modelo Stable Diffusion XL base 1.0 de Stability AI, publicado por el usuario ExclusiveMoviesOfficial (que se identifica en la model card como EXCLUSIVE MOVIES LTD). No es un modelo entrenado desde cero ni un fine-tuning: es una copia del UNet original de SDXL con 2.567.463.684 parámetros, empaquetada en formato safetensors (10.270.077.736 bytes) para la librería diffusers.
+El modelo subyacente es SDXL base 1.0, un modelo de difusion latente para generacion de imagenes a partir de texto, con un UNet de aproximadamente 2.567 millones de parametros (2,567,463,684 segun los metadatos del Hub). El autor documenta que el repositorio `ExclusiveMoviesOfficial/stable-diffusion-xl-base-1.0` sirve, en esa misma ruta, un blob corrupto con hash servido `5001cb35...` y que tres intentos de reemplazo no destructivo (subida en la misma ruta, reemplazo en un unico commit y una ruta nueva en el mismo repo) no lograron corregir el problema porque la corrupcion esta ligada al objeto.
 
-Su relevancia es operativa más que técnica. La model card documenta que el repositorio `ExclusiveMoviesOfficial/stable-diffusion-xl-base-1.0` sirve, en la ruta del UNet, un fichero cuyo contenido no coincide con el sha256 que declara el propio puntero del repositorio (`357650fb...` declarado frente a `5001cb35...` servido), pese a que el tamaño coincide exactamente. Este repositorio se publica como copia correcta verificada por hash tras descarga y relectura desde el Hub.
-
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, se creó y actualizó el 26 de diciembre de 2026 y ocupa 10,3 GB. No incluye pipeline, scheduler, encoder de texto ni VAE: solo el UNet.
+Es relevante para desarrolladores porque documenta un fallo de integridad de blobs en el Hub con verificacion criptografica reproducible: la unica via de recuperacion observada pasa por publicar el objeto correcto desde un repositorio que no contenga ya el blob corrupto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion (stable-diffusion / SDXL), componente unet de diffusers |
-| Parametros totales | 2.567.463.684 |
+| Arquitectura | UNet de difusion latente (componente UNet de Stable Diffusion XL base 1.0) |
+| Parametros totales | 2.567.463.684 (solo el UNet) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion de imagenes, no de texto) |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors en precision de origen; no se declaran variantes cuantizadas) |
-| Idiomas soportados | no disponible (generacion de imagenes, sin condicionamiento textual incluido en el repositorio) |
+| Longitud de contexto | no disponible (modelo de difusion texto-imagen, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible en la model card; el repositorio solo distribuye safetensors en precision completa |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; el prompt de texto de SDXL trabaja principalmente en ingles) |
 | Licencia | CreativeML Open RAIL++-M (openrail++) |
-| Formato de pesos | safetensors (`unet/diffusion_pytorch_model.safetensors`, 10.270.077.736 bytes) |
+| Formato de pesos | safetensors (diffusers), fichero `unet/diffusion_pytorch_model.safetensors` de 10.270.077.736 bytes |
 
 ## Arquitectura y entrenamiento
+El objeto distribuido es el UNet del modelo Stable Diffusion XL base 1.0: una red de difusion con bloques de atencion cruzada sobre embeddings de texto, responsable de la prediccion del ruido latente en el proceso de muestreo. El repositorio no aporta detalles de entrenamiento propios, ni numero de tokens de imagen, ni composicion del dataset, ni procesos de RLHF/DPO (no aplicables a este tipo de modelo). La model card se limita a documentar la integridad criptografica del fichero y los intentos de reparacion.
 
-El objeto corresponde al UNet de Stable Diffusion XL base 1.0, una red de difusion latente con bloques residuales y atención, que opera sobre latentes del VAE de SDXL y se condiciona con embeddings de texto y de tamaño. El repositorio declara la librería `diffusers` y las etiquetas `stable-diffusion`, `sdxl`, `unet`, y el sha256 del fichero (`357650fbfb3c7b4d94c1f5fd7664da819ad1ff5a839430484b4ec422d03f710a`) coincide con el declarado por `stabilityai/stable-diffusion-xl-base-1.0` para la misma ruta.
-
-No se aporta información sobre datos de entrenamiento, número de tokens, composición del dataset, etapas de ajuste (RLHF, DPO u otras) ni innovaciones técnicas propias: el contenido es el peso original de SDXL base 1.0 y el autor no declara ningún entrenamiento adicional. La model card se centra en la verificación de integridad del fichero y en documentar tres intentos no destructivos de reparar el repositorio defectuoso (subida en la misma ruta, reemplazo en un único commit y ruta nueva `unet/diffusion_pytorch_model.repaired.safetensors`), concluyendo que la corrupción está ligada al blob almacenado para ese oid y no a la ruta.
+El aspecto tecnicamente destacable no es la arquitectura sino la verificacion: el autor declara `sha256 357650fbfb3c7b4d94c1f5fd7664da819ad1ff5a839430484b4ec422d03f710a` y tamano 10.270.077.736 bytes, coincidentes con los declarados por `stabilityai/stable-diffusion-xl-base-1.0` para la misma ruta. Frente al repositorio afectado, el tamano servido coincide pero el contenido difiere, con el primer byte discrepante en el offset 48.000.002. Los tres intentos de reemplazo documentados (mismo path, mismo commit con borrado y alta simultanea, y nueva ruta `.repaired.safetensors`) devolvieron el blob corrupto, lo que indica que la corrupcion reside en el oid almacenado y no en la ruta.
 
 ## Capacidades
-
-- Generación de imágenes latentes como componente UNet de un pipeline SDXL, siempre que se combine con el VAE, los encoders de texto y el scheduler de SDXL base 1.0.
-- Denoising iterativo condicionado por texto y por resolución, heredado de la arquitectura SDXL.
-- No incluye en el repositorio capacidades de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes.
-- No se declara soporte multilingüe ni modo de razonamiento (thinking mode).
-- Integración con `diffusers` mediante carga directa del componente `unet`.
+- Generacion de imagenes a partir de texto (texto-imagen) mediante el pipeline de Stable Diffusion XL base, una vez montado el UNet completo junto con VAE y encoders de texto de SDXL.
+- Componente individual: este repositorio solo sirve el UNet, no el pipeline completo; no es un modelo autocontenido.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues documentadas ni de modo de pensamiento.
+- Verificacion de integridad reproducible: los consumidores pueden comprobar el sha256 del safetensors descargado contra el valor declarado.
 
 ## Casos de uso
-
-- Reconstrucción de un pipeline SDXL funcional: cargar este UNet junto con el VAE, los encoders de texto y el scheduler de `stabilityai/stable-diffusion-xl-base-1.0` para obtener un pipeline completo cuando el repositorio original sirve un UNet corrupto.
-- Verificación de integridad en cadena de suministro de modelos: usar el par declarado (tamaño 10.270.077.736 bytes y sha256 `357650fb...`) como referencia para auditar copias locales o espejos internos antes de desplegarlas.
-- Espejos internos en entornos con control de artefactos: publicar el UNet verificado en un registro propio (S3, Artifactory, registry OCI) y servir desde ahí en lugar del repositorio defectuoso.
-- Reproducibilidad de experimentos: fijar el hash del UNet para garantizar que dos ejecuciones de generación de imágenes parten de los mismos pesos.
-- Evaluación comparativa de pipelines de difusión: sustituir el UNet de un pipeline SDXL por esta copia verificada para descartar diferencias debidas a pesos corruptos.
-- Docencia y depuración de fallos de descarga: ilustrar cómo un puntero con oid correcto puede servir un blob corrupto y cómo detectarlo comparando hashes en lugar de tamaños.
+- Reparacion de pipelines de inferencia SDXL: sustituir el UNet corrupto de un despliegue que usaba el repositorio defectuoso, apuntando el `from_pretrained` al UNet de este repositorio y usando el resto de componentes (VAE, text encoders, scheduler) de un SDXL base 1.0 integro.
+- Auditoria de integridad en CI: incluir la comprobacion del sha256 `357650fb...` y del tamano 10.270.077.736 en un test de pipeline que valide los artefactos descargados antes de servir generacion de imagenes en produccion.
+- Entornos con requisitos de reproducibilidad: investigacion en generacion de imagenes donde los resultados deben ser bit-a-bit reproducibles y se necesita un objeto UNet verificable frente al hash upstream.
+- Incident response y cadena de suministro de modelos: caso de estudio replicable sobre deduplicacion de blobs corruptos en el Hub, util para equipos que diseñan estrategias de espejado de pesos.
+- Base para conversiones a GGUF: al estar el UNet en safetensors y diffusers, puede convertirse a formatos cuantizados para despliegue local (por ejemplo, con herramientas de cuantizacion de difusion) una vez verificada la integridad.
+- Espejo interno de artefactos: servir el fichero desde un mirror propio con el hash declarado para evitar dependencias del repositorio afectado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad de imagen (FID, CLIP score), latencia ni comparativas; el único dato verificable que aporta es el hash sha256 del fichero y su tamaño en bytes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de FID, CLIP Score ni comparativas cuantitativas; su contenido es integridad de ficheros y trazabilidad del fallo.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia del componente, el fichero del UNet pesa 10,27 GB en precisión de origen, por lo que la carga del UNet completo exige al menos esa cantidad de memoria, a la que hay que sumar VAE, encoders de texto y activaciones del pipeline.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada; no se documentan variantes cuantizadas ni formatos GGUF en este repositorio.
-- Opciones de despliegue: carga como componente con la librería `diffusers` (etiqueta declarada). No se declaran otros formatos de despliegue (vLLM, llama.cpp, Ollama, TGI) por tratarse de un modelo de difusión.
-- Latencia y throughput: no disponibles.
+- Inferencia del UNet a precision completa (FP16): aproximadamente 5,1 GB de VRAM solo para los pesos del UNet; el pipeline SDXL completo requiere del orden de 8 a 12 GB en FP16 con VAE y text encoders.
+- GPU recomendadas: NVIDIA A100 o H100 para lotes y resolucion 1024x1024 con margen; RTX 4090 (24 GB) para uso de produccion con pipeline SDXL completo; RTX 3090/4080 (16-24 GB) tambien viables en FP16.
+- Consumer GPU: cabe en GPUs de 12 GB o superiores con el pipeline completo en FP16; con cuantizacion a FP8 o INT8 pueden caber en GPUs de 8-10 GB, aunque no hay datos de cuantizacion publicados en este repositorio.
+- Opciones de despliegue: diffusers (libreria declarada en la model card), pipeline estandar de SDXL; conversion a GGUF y despliegue via el ecosistema de herramientas de difusion locales (por ejemplo, ComfyUI/llama.cpp-style runners de difusion) es posible pero no documentada en este repositorio.
+- Latencia y throughput: no disponibles; dependen del scheduler, numero de pasos, resolucion y GPU, y no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros (UNet) | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ExclusiveMoviesOfficial/sdxl-unet-correct-20261226 | 2.567.463.684 (UNet) | no aplica | no disponible | CreativeML Open RAIL++-M | Hugging Face, 0 descargas, 0 likes |
-| stabilityai/stable-diffusion-xl-base-1.0 (UNet) | 2.567.463.684 (UNet) | no aplica | no disponible | CreativeML Open RAIL++-M | Hugging Face (repositorio de referencia; según la model card, sirve un blob con hash distinto al declarado) |
-| ExclusiveMoviesOfficial/stable-diffusion-xl-base-1.0 | no disponible | no aplica | no disponible | no disponible | Hugging Face (repositorio citado como defectuoso en la model card) |
+| ExclusiveMoviesOfficial/sdxl-unet-correct-20261226 | 2.567.463.684 | 1024x1024 (SDXL base) | no disponible | CreativeML Open RAIL++-M | Repo publico con 0 descargas |
+| stabilityai/stable-diffusion-xl-base-1.0 | 2.567.463.684 | 1024x1024 | benchmarks propios de SDXL base publicados upstream | CreativeML Open RAIL++-M | Repo publico de referencia |
+| ExclusiveMoviesOfficial/stable-diffusion-xl-base-1.0 | 2.567.463.684 | 1024x1024 | afectado por blob corrupto (`5001cb35...` en ruta UNet) | CreativeML Open RAIL++-M | Repo publico, defectuoso segun la model card |
+| SDXL-Turbo (stabilityai) | Arquitectura SDXL con destilacion | 512-1024 | inferencia en pocos pasos | CreativeML Open RAIL++-M | Repo publico |
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene un pipeline completo: sin VAE, encoders de texto, scheduler ni configuración de pipeline, el UNet por sí solo no genera imágenes.
-- La model card afirma que el repositorio de origen sirve un fichero con sha256 `5001cb35...` distinto del declarado `357650fb...`; este dato procede únicamente del autor y no se ha verificado de forma independiente en la información disponible.
-- El autor indica que tres intentos de reparación no destructivos fallaron por deduplicación contra el blob corrupto; no hay confirmación independiente de ese diagnóstico.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado el mismo día de la consulta: no existe historial de uso ni validación comunitaria.
-- La publicación en modo público se justifica en la model card por un rechazo de cuota de almacenamiento privado; conviene tratar la procedencia con cautela y verificar el hash tras la descarga.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de artefactos y sesgos en las imágenes generadas, heredados de SDXL base 1.0.
-- Sesgos conocidos de SDXL base 1.0 en representación de personas y estereotipos: no se documentan en la información disponible.
-- La licencia CreativeML Open RAIL++-M incluye restricciones de uso (cláusulas de uso aceptable) que deben revisarse antes de un despliegue comercial; el repositorio no añade términos propios.
-- No se declaran idiomas soportados ni datos de cuantización, por lo que no hay garantías documentadas de despliegue en hardware de consumo.
-
-## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/sdxl-unet-correct-20261226
-- Repositorio base citado: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- Repositorio citado como defectuoso: https://huggingface.co/ExclusiveMoviesOfficial/stable-diffusion-xl-base-1.0
-- Licencia base referenciada en la model card: `LICENSE_BASE.txt` (CreativeML Open RAIL++-M) dentro del repositorio
+- El repositorio solo contiene el UNet: no es ejecutable por si mismo sin el resto de componentes de SDXL (VAE, text encoders, scheduler y configuracion de pipeline).
+- El contenido de la model card incluye afirmaciones del autor sobre practicas del repositorio original; no se dispone de verificacion independiente de las mismas en la informacion proporcionada.
+- Sesgos conocidos del modelo base SDXL (sesgos de generacion de imagenes en personas y cultura) no estan documentados en esta model card, pero aplican al modelo subyacente.
+- Riesgo de alucinacion visual: SDXL puede generar contenido inconsistente o no fiel al prompt; no hay evaluaciones publicadas en este repositorio.
+- Restricciones de licencia: CreativeML Open RAIL++-M incluye condiciones de uso restringidas para determinados fines (uso comercial permitido con restricciones de la licencia RAIL); revisar el fichero LICENSE del repositorio y el texto de la licencia upstream antes de uso en produccion.
+- La fecha de creacion (2026-12-26) y la fecha de actualizacion (2026-12-26) indican un repositorio reciente con 0 descargas y 0 likes; no hay validacion comunitaria publica en la informacion disponible.
+- Se recomienda verificar el sha256 del fichero descargado contra `357650fbfb3c7b4d94c1f5fd7664da819ad1ff5a839430484b4ec422d03f710a` antes de cualquier uso en produccion.

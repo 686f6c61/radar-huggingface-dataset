@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Qwen3-Coder-30B-A3B-MXFP4 es una cuantización OCP MXFP4 del modelo Qwen/Qwen3-Coder-30B-A3B-Instruct, publicada por ThakiCloud. El modelo original es un Mixture of Experts (MoE) de 30.5B parámetros totales con 3B activos, especializado en generación de código, razonamiento y tareas de programación. Esta versión cuantizada reduce el peso de 61.1 GB a 17.17 GB (factor 3.56x), manteniendo un rendimiento prácticamente idéntico al del modelo en bf16 en la evaluación HumanEval (0.9268 pass@1).
+Qwen3-Coder-30B-A3B-MXFP4 es una version cuantizada en formato OCP MXFP4 del modelo Qwen/Qwen3-Coder-30B-A3B-Instruct, publicada por ThakiCloud. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) orientado a generacion de codigo, con 30.000 millones de parametros totales y 3.000 millones activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso del mismo tamano. La cuantizacion reduce el peso del checkpoint de 61,1 GB a 17,17 GB (factor 3,56x) manteniendo un rendimiento en HumanEval pass@1 de 0,9268 (n=164), indistinguible estadisticamente del modelo en bf16 (0,9207).
 
-La relevancia de esta publicación radica en que es una de las primeras implementaciones públicas de MXFP4 para un MoE grande, ejecutándose de forma nativa en los tensor cores FP4 de la arquitectura Blackwell (SM100+). El autor documenta con transparencia que, en vLLM 0.27.1 sobre una B200, esta versión es más lenta que su propia variante NVFP4 (0.66x-0.74x del throughput), debido a la inmadurez de los kernels MXFP4 en el motor de inferencia, no a una limitación del formato. Aun así, supera a la cuantización W4A16 en todos los niveles de concurrencia medidos.
+La relevancia de esta ficha radica en que MXFP4 es un formato de bloque escalado estandarizado por el consorcio OCP, con bloques de 32 elementos y escala E8M0, y que este checkpoint esta construido con llm-compressor y el formato compressed-tensors. El autor documenta de forma inusualmente transparente que su propia build NVFP4 del mismo modelo es entre un 26% y un 34% mas rapida en el mismo hardware (B200), atribuyendolo a la madurez de los kernels de vLLM 0.27.1 y no al formato numerico. La build esta pensada para despliegues que hayan estandarizado en OCP MXFP4 y requiere GPU Blackwell (SM100 o superior) para aprovechar las tensor cores FP4 nativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), 48 capas, 128 expertos, top-k no especificado |
-| Parametros totales | 30.532.122.624 (30.5B) |
-| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | 256K tokens (modelo base); ejemplo de despliegue usa 8192 |
-| Tipos de cuantizacion | MXFP4 (OCP, escala E8M0, bloque de 32 elementos) |
-| Idiomas soportados | No disponible en la model card (el modelo base es multilingue, principalmente ingles y chino) |
+| Arquitectura | Transformer MoE (qwen3_moe), 48 capas, 128 expertos |
+| Parametros totales | 30B (no verificado) |
+| Parametros activos | 3B (no verificado) |
+| Longitud de contexto | no disponible en la ficha; el ejemplo de servicio usa `--max-model-len 8192` |
+| Tipos de cuantizacion | MXFP4 (bloques de 32 elementos, escala E8M0), 8-bit compressed-tensors |
+| Idiomas soportados | Ingles (segun el campo `language` de la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (cuantizado MXFP4) |
+| Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un entrenamiento nuevo, sino de una cuantizacion post-entrenamiento del modelo Qwen3-Coder-30B-A3B-Instruct, realizada con la libreria `llm-compressor`. El modelo base es un transformer MoE de Qwen, con 30.5B parametros totales y 3B activos por token, disenado especificamente para tareas de programacion, con soporte de contexto largo (256K tokens). La cuantizacion MXFP4 sigue el estandar OCP, usando escala de bloque de 32 elementos con formato E8M0, frente a la escala de 16 elementos con FP8 E4M3 que emplea la variante NVFP4 del mismo autor.
+El modelo base es Qwen3-Coder-30B-A3B-Instruct, un transformer de tipo Mixture-of-Experts con 48 capas y 128 expertos por capa, del que se activan 3.000 millones de parametros por token sobre un total de 30.000 millones. Esta ficha corresponde a una cuantizacion post-entrenamiento realizada con llm-compressor en formato OCP MXFP4: pesos en FP4 con escalas de bloque compartidas cada 32 elementos en formato E8M0. El checkpoint se distribuye como compressed-tensors dentro de safetensors y es compatible con transformers y con vLLM sin necesidad de pasar el flag `--quantization`, ya que el motor detecta el formato a partir de la configuracion.
 
-El proceso de cuantizacion y calibracion esta documentado en el archivo `recipe.yaml` del repositorio. El resultado es un checkpoint que reduce el peso de 61.1 GB a 17.17 GB (3.56x), manteniendo la precision funcional: en HumanEval, el pass@1 es de 0.9268, identico al de la version W4A16 y superior al del propio modelo en bf16 (0.9207), aunque el autor advierte que las diferencias entre formatos (cuatro problemas sobre 164) no son estadisticamente significativas.
+No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens utilizados ni si hubo fases de RLHF o DPO. La model card de esta build se centra exclusivamente en la metodologia de cuantizacion y en las mediciones de rendimiento, y menciona que la receta de cuantizacion y la calibracion estan disponibles en el repositorio. El detalle tecnico mas destacable es la ruta de ejecucion: en Blackwell, MXFP4 usa `CutlassExpertsMxfp4` para el MoE y `FlashInferMxFp4LinearKernel` para las capas lineales, con la ruta nativa `mm_fp4_sm100a` confirmada en el log del motor y sin fallback a emulacion.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes (Python, Java, C++, JavaScript, etc.), con soporte de razonamiento paso a paso y depuracion.
-- Razonamiento matematico y logico, util para problemas de algoritmia y competiciones de programacion.
-- Comprension y generacion de documentacion tecnica, comentarios de codigo y explicaciones de arquitecturas software.
-- Soporte de tool calling y function calling (capacidad del modelo base; no verificada especificamente en esta cuantizacion).
-- Capacidades multilingues limitadas, principalmente ingles y chino (segun el modelo base; no confirmado en esta version).
-- Contexto largo de hasta 256K tokens, adecuado para analisis de repositorios completos o documentacion extensa.
-- Ejecucion nativa en tensor cores FP4 de Blackwell (SM100+), sin emulacion ni fallback a formatos de menor precision.
+- Generacion de codigo en ingles: el modelo esta especializado en tareas de programacion y el unico benchmark publicado es HumanEval.
+- Razonamiento y generacion de texto conversacional, segun el pipeline `text-generation` y el tag `conversational`.
+- Soporte de tool calling y function calling: heredado del modelo base Qwen3-Coder-30B-A3B-Instruct, aunque no se documenta explicitamente en esta ficha.
+- Capacidades de agente y razonamiento multi-paso: no evaluadas en esta build; la model card indica explicitamente que no se han realizado evaluaciones agenticas.
+- Capacidades multilingues: no disponibles; el campo `language` solo declara ingles y el autor advierte que no hay evaluacion multilingue.
+- Modo de razonamiento con etiquetas think: no documentado en esta ficha.
+- Vision y audio: no soportados.
 
 ## Casos de uso
 
-- Asistente de programacion integrado en IDE: el modelo puede completar codigo, sugerir refactorizaciones y explicar fragmentos complejos. Su contexto de 256K permite cargar multiples archivos de un proyecto sin perder coherencia.
-- Generacion de codigo en pipelines CI/CD: con soporte de tool calling, puede integrarse en flujos automatizados para generar tests, parches o documentacion a partir de diffs de pull requests.
-- Analisis de seguridad de codigo: dado un repositorio, puede identificar patrones vulnerables (inyeccion SQL, desbordamiento de buffer) y proponer correcciones, aprovechando la ventana de contexto larga.
-- Chatbot de soporte tecnico especializado en desarrollo: responde preguntas sobre APIs, frameworks o errores de compilacion, con capacidad de mantener conversaciones multi-turno extensas.
-- Educacion y formacion en programacion: genera ejercicios, corrige soluciones de estudiantes y proporciona explicaciones pedagogicas detalladas.
-- Documentacion automatica de codigo legacy: analiza modulos grandes y genera documentacion tecnica estructurada, gracias al contexto largo y la capacidad de razonamiento.
+- Autocompletado y generacion de codigo en IDE: el modelo puede integrarse como backend de un asistente de programacion en ingles, con 3.000 millones de parametros activos por token que reducen la latencia frente a un modelo denso de 30B. Requiere GPU Blackwell para aprovechar la ruta FP4 nativa.
+- Revision de codigo en pipelines de CI/CD: el checkpoint cabe en 17,17 GB de pesos, lo que permite desplegarlo en un unico acelerador y ejecutar analisis de pull requests con `vllm serve` y una ventana de 8.192 tokens configurada en el ejemplo del autor.
+- Servicio de inferencia de alto throughput en Blackwell: con concurrencia 128 el autor mide 7.339,8 tokens por segundo en un B200, por encima de la build W4A16 (5.427,7) y por debajo de FP8 (8.130,3) y NVFP4 (9.941,8). Es adecuado cuando la organizacion ha estandarizado en OCP MXFP4.
+- Despliegue con restricciones de eficiencia energetica: a concurrencia 128 el checkpoint entrega 10,13 tokens por julio frente a 9,48 de FP8, por lo que resulta preferible a FP8 en escenarios donde la energia por token sea el criterio principal.
+- Evaluacion y comparacion de formatos de cuantizacion: el repositorio incluye mediciones reproducibles de bf16, FP8, W4A16, MXFP4 y NVFP4 sobre el mismo modelo y hardware, lo que lo convierte en una referencia util para equipos que evaluen formatos de 4 bits.
+- Generacion de codigo en entornos con memoria limitada: el checkpoint de 17,17 GB ocupa menos de un tercio del modelo en bf16 (61,1 GB), lo que facilita el despliegue en nodos con un solo acelerador siempre que sea Blackwell.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de HumanEval (evaluacion `humaneval_instruct`, n=164, servido via vLLM) comparando esta cuantizacion con otras del mismo modelo base:
+Calidad de codigo: `lm-eval` 0.4.12, tarea `humaneval_instruct`, n=164, servido con vLLM.
 
 | Modelo | pass@1 | stderr |
 |---|---|---|
-| bf16 (control) | 0.9207 | 0.0212 |
-| FP8 | 0.9146 | 0.0219 |
-| W4A16 | 0.9268 | 0.0204 |
-| **MXFP4 (esta version)** | **0.9268** | 0.0204 |
-| NVFP4 | 0.9024 | 0.0232 |
+| bf16 (control) | 0,9207 | 0,0212 |
+| FP8 | 0,9146 | 0,0219 |
+| W4A16 | 0,9268 | 0,0204 |
+| MXFP4 (esta build) | 0,9268 | 0,0204 |
+| NVFP4 | 0,9024 | 0,0232 |
 
-El autor advierte que la diferencia entre formatos (cuatro problemas sobre 164) no es significativa: "lea la tabla como 'ningun formato es distinguible de otro aqui', no como un ranking".
+El autor advierte que la diferencia entre formatos es de cuatro problemas sobre 164 y que la variacion entre ejecuciones identicas es de un problema, por lo que la tabla no debe leerse como una clasificacion.
 
-Tambien se midio el throughput en una B200 con vLLM 0.27.1, entrada de 1746 tokens, salida de 256, temperatura 0:
+Throughput en un B200 con vLLM 0.27.1, entrada de 1.746 tokens y salida de 256, temperatura 0, `--ignore-eos`:
 
 | Concurrencia | bf16 | FP8 | W4A16 | MXFP4 (esta) | NVFP4 |
 |---|---|---|---|---|---|
-| 32 | 4454.2 | 3978.8 | 3013.3 | **3357.7** | 5099.2 |
-| 64 | 6448.2 | 6054.7 | 4292.4 | **5395.0** | 7608.3 |
-| 128 | 8586.2 | 8130.3 | 5427.7 | **7339.8** | 9941.8 |
+| 32 | 4.454,2 | 3.978,8 | 3.013,3 | 3.357,7 | 5.099,2 |
+| 64 | 6.448,2 | 6.054,7 | 4.292,4 | 5.395,0 | 7.608,3 |
+| 128 | 8.586,2 | 8.130,3 | 5.427,7 | 7.339,8 | 9.941,8 |
 
-Eficiencia energetica a concurrencia 128: 10.13 tokens por julio (FP8: 9.48, NVFP4: 12.82).
+Rendimiento relativo: entre 0,84x y 0,90x de FP8, entre 0,66x y 0,74x de NVFP4, y por encima de W4A16 en todos los niveles de concurrencia. Eficiencia energetica a concurrencia 128: 10,13 tokens por julio frente a 9,48 de FP8 y 12,82 de NVFP4. El autor indica que el articulo arXiv:2509.23202 reporta una ventaja del 15% de MXFP4 sobre NVFP4 que no reproduce en este entorno.
 
 ## Requisitos de hardware
 
-- Requiere GPU con tensor cores FP4 nativos: arquitectura Blackwell (SM100 y superiores). En Hopper (H100, H200) no hay soporte nativo y los numeros anteriores no aplican.
-- VRAM estimada: los pesos ocupan 17.17 GB; con overhead de inferencia y KV cache, se recomienda al menos 24 GB de VRAM, aunque la GPU debe ser Blackwell (p.ej., B200 con 192 GB).
-- GPU recomendadas: B200, B100, GB200 (y futuras GPUs SM100+).
-- No cabe en GPUs de consumo (RTX 4090, etc.) porque carecen de FP4 nativo; ademas, el modelo es demasiado grande para 24 GB sin cuantizaciones adicionales.
-- Despliegue: vLLM 0.27.1 o superior (el checkpoint se detecta automaticamente, sin flag `--quantization`). Tambien puede usarse con TGI u otros motores que soporten MXFP4, aunque el autor solo ha validado vLLM.
-- Latencia y throughput: en B200, a concurrencia 128, alcanza 7339.8 tokens/s (entrada 1746, salida 256). El primer arranque en un pod nuevo tarda unos 4 minutos en autotuning de kernels FlashInfer (21 perfiles), coste de cold-start no recurrente.
+- GPU Blackwell (SM100 o superior) obligatoria para la ruta FP4 nativa. En Hopper (H100, H200) no existe ruta FP4 nativa y las cifras anteriores no aplican.
+- Tamano del checkpoint: 17,17 GB en disco. El autor no publica una estimacion de VRAM para inferencia; con `--gpu-memory-utilization 0.90` y `--max-model-len 8192` el despliegue cabe en un unico B200.
+- No cabe en GPU de consumo: las tensor cores FP4 solo existen en la generacion Blackwell, por lo que no hay soporte en RTX 4090 ni en tarjetas anteriores.
+- Despliegue: vLLM 0.27.1, sin flag `--quantization`. Conviene verificar `CutlassExpertsMxfp4` en el log de arranque para confirmar la ruta nativa.
+- Arranque en frio: unos cuatro minutos de autotuning de kernels FlashInfer CuTe-DSL (21 perfiles) en un pod nuevo, con cache en `/root/.cache/flashinfer`.
+- Throughput medido: 7.339,8 tokens por segundo a concurrencia 128 en un B200. La concurrencia 256 se midio pero se excluye de los ratios por su variabilidad del 12% al 26%.
+- Latencia: no disponible.
 
 ## Comparativa con modelos similares
 
-Comparacion con las otras cuantizaciones del mismo modelo base publicadas por ThakiCloud:
+| Modelo | Parametros | Contexto | HumanEval pass@1 | Throughput B200 (conc. 128) | Licencia |
+|---|---|---|---|---|---|
+| Qwen3-Coder-30B-A3B-MXFP4 (esta) | 30B totales / 3B activos | no disponible | 0,9268 | 7.339,8 | Apache-2.0 |
+| Qwen3-Coder-30B-A3B-NVFP4 | 30B totales / 3B activos | no disponible | 0,9024 | 9.941,8 | Apache-2.0 |
+| Qwen3-Coder-30B-A3B-W4A16 | 30B totales / 3B activos | no disponible | 0,9268 | 5.427,7 | Apache-2.0 |
+| Qwen3-Coder-30B-A3B en FP8 | 30B totales / 3B activos | no disponible | 0,9146 | 8.130,3 | Apache-2.0 |
+| Qwen3-Coder-30B-A3B-Instruct en bf16 | 30B totales / 3B activos | no disponible | 0,9207 | 8.586,2 | Apache-2.0 |
 
-| Caracteristica | MXFP4 (esta) | NVFP4 | FP8 | W4A16 |
-|---|---|---|---|---|
-| Formato | OCP MXFP4 (E8M0, bloque 32) | NVFP4 (E4M3, bloque 16) | FP8 | W4A16 (pesos 4-bit, activaciones 16-bit) |
-| Peso | 17.17 GB | ~17 GB (estimado) | ~30 GB (estimado) | ~17 GB (estimado) |
-| Throughput en B200 (conc. 128) | 7339.8 tok/s | 9941.8 tok/s | 8130.3 tok/s | 5427.7 tok/s |
-| HumanEval pass@1 | 0.9268 | 0.9024 | 0.9146 | 0.9268 |
-| Hardware requerido | Blackwell (FP4 nativo) | Blackwell (FP4 nativo) | Hopper y Blackwell | Hopper y Blackwell |
-| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 |
-
-El autor recomienda: para velocidad en Blackwell, usar NVFP4 (1.22x-1.28x sobre FP8); para estandarizacion OCP MXFP4, esta version; para Hopper o footprint minimo, W4A16; si no se necesita 4-bit, FP8.
+Todas las alternativas son builds del mismo modelo base y comparten arquitectura y licencia; la diferencia esta en el formato de cuantizacion y en el kernel que usa el motor de inferencia. El autor recomienda NVFP4 en Blackwell cuando el objetivo sea velocidad, W4A16 en Hopper o cuando se busque la menor huella, y FP8 si no se requiere 4 bits.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware Blackwell (SM100+): en GPUs Hopper (H100, H200) no hay soporte nativo FP4 y los datos de rendimiento no aplican.
-- Rendimiento inferior a NVFP4 en vLLM 0.27.1 (0.66x-0.74x del throughput), debido a la inmadurez de los kernels MXFP4 en el motor; no es una propiedad del formato.
-- Evaluacion limitada: solo HumanEval. No hay evaluacion multilingue, de contexto largo, ni de capacidades agente/tool calling en esta cuantizacion.
-- La diferencia en HumanEval entre formatos (cuatro problemas sobre 164) no es estadisticamente significativa; no debe interpretarse como una ventaja real de calidad.
-- Cold-start costoso: el primer arranque en un pod nuevo tarda unos 4 minutos en autotuning de kernels FlashInfer; el resultado se cachea en `/root/.cache/flashinfer`.
-- Concurrencia 256 medida pero excluida de los ratios por alta variabilidad (12-26%).
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base puede tener restricciones adicionales (no las hay en este caso, es Apache-2.0 sin gating).
-- Riesgo de alucinacion en codigo: como cualquier LLM, puede generar codigo incorrecto o inseguro; requiere revision humana en entornos de produccion.
+- La build NVFP4 del mismo modelo es entre un 26% y un 34% mas rapida en el mismo hardware; MXFP4 solo tiene sentido si la organizacion ha estandarizado en ese formato.
+- Requiere GPU Blackwell: en Hopper no hay ruta FP4 nativa y las mediciones publicadas no son extrapolables.
+- Evaluacion limitada a HumanEval en ingles. No hay datos de rendimiento multilingue, contexto largo ni tareas agenticas.
+- Una sola ejecucion por celda, un solo modelo, una sola version de motor y una sola GPU. Las cifras de concurrencia 256 se excluyen por variabilidad.
+- La diferencia de calidad entre formatos de cuantizacion es de cuatro problemas sobre 164 y no es estadisticamente significativa; no debe usarse para elegir formato.
+- Riesgo de alucinacion y sesgos: no documentados en esta ficha; el modelo base es de codigo y no se han publicado analisis de sesgo.
+- El campo `language` solo declara ingles, por lo que el uso en castellano no esta respaldado por evaluacion alguna.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar los terminos del modelo base Qwen3-Coder-30B-A3B-Instruct.
+- El arranque en frio de cuatro minutos por autotuning de kernels puede afectar a despliegues efimeros o autoescalado.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/ThakiCloud/Qwen3-Coder-30B-A3B-MXFP4)
-- [Version NVFP4 del mismo modelo](https://huggingface.co/ThakiCloud/Qwen3-Coder-30B-A3B-NVFP4)
-- [Version W4A16 del mismo modelo](https://huggingface.co/ThakiCloud/Qwen3-Coder-30B-A3B-W4A16)
-- [Modelo base Qwen3-Coder-30B-A3B-Instruct](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct)
-- [Articulo arXiv:2509.23202 (referencia sobre MXFP4 vs NVFP4)](https://arxiv.org/abs/2509.23202)
+- Hugging Face: https://huggingface.co/ThakiCloud/Qwen3-Coder-30B-A3B-MXFP4
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Build NVFP4 del mismo autor: https://huggingface.co/ThakiCloud/Qwen3-Coder-30B-A3B-NVFP4
+- Build W4A16 del mismo autor: https://huggingface.co/ThakiCloud/Qwen3-Coder-30B-A3B-W4A16
+- Articulo citado sobre MXFP4 frente a NVFP4: https://arxiv.org/abs/2509.23202

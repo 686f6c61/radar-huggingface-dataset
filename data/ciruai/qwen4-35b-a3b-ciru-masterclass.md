@@ -2,112 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ciru-MASTERCLASS es una distribucion cuantizada en formato GGUF del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario ciruai. El modelo base es un transformer MoE de Qwen con 35.000 millones de parametros totales y 3.000 millones activos (de ahi el sufijo A3B), con soporte de entrada de imagen y texto (pipeline `image-text-to-text`). Los metadatos del Hub reportan 395.158.784 parametros de pesos completos.
+Qwen4-35B-A3B-Ciru-MASTERCLASS es una distribucion cuantizada en GGUF del modelo base Qwen/Qwen4-35B-A3B, con arquitectura MoE (35.000 millones de parametros totales y 3.000 millones activos), publicada por el usuario ciruai y orientada de forma explicita al hardware AMD Strix Halo (GPU integrada gfx1151). El modelo conserva la modalidad image-text-to-text del original y se distribuye como un paquete de inferencia completo (pesos, kernel y motor Loom) en lugar de un simple fichero de pesos.
 
-La aportacion de ciruai no es un modelo nuevo, sino una pila de cuantizacion y kernels de inferencia optimizada para AMD Strix Halo (arquitectura gfx1151, Ryzen AI Max+ 395) y para el runtime HRX / Loom. La model card describe un nucleo Wave32 G4 con calibracion Col-GPTQ exacta y descomposicion Hessian CD, calibracion MoE por experto, un `lm_head` especializado en codigo, un shard PLE en Q8_0 exacto y un proyector de vision en BF16.
+Su relevancia radica en despues de la cuantizacion: el autor afirma una cuantizacion "0-ULP lossless" con calibracion Col-GPTQ y descomposicion de Hessian por experto, acompanada de decodificacion especulativa DFlash2 (borrador hibrido Q4_K de 285,5 MiB, con seleccion adaptativa de anchura de verificacion en 16 slots) y soporte de MTP-3, ademas de un modo de vision con proyector BF16. Esto permite servir un MoE de 35B con ventana de contexto de hasta 1M en maquinas de 64 GB de memoria unificada, un escenario historicamente inviable en GPU de consumo.
 
-La version v6.1 anade un borrador especulativo DFlash2 hibrido Q4_K de 285,5 MiB con verificacion `B=8 -> B=16`, seleccion de ancho de verificacion mediante Logistic Dinkelbach con 16 slots, una cache de prefijos de agente de 16 slots en todos los presets, un preset de prefill de 8K con menor consumo de memoria y un preset opcional para maquinas de 64 GB. El repositorio ocupa 62,8 GB y acumula mas de 40.000 descargas.
+El repositorio ocupa 62,8 GB, suma 43.845 descargas y se actualiza con frecuencia (ultima modificacion el 28 de diciembre de 2026). Se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) con proyector de vision; cuantizacion GGUF optimizada para AMD gfx1151 |
-| Parametros totales | 35B (modelo base); 395.158.784 parametros reportados en los metadatos de pesos del Hub |
-| Parametros activos | 3B (sufijo A3B del modelo base) |
-| Longitud de contexto | Hasta 1M tokens en el preset por defecto `vision-mtp-1m-c8`; 256K por peticion en el preset de 64 GB `vision-dflash-64gb` |
-| Tipos de cuantizacion | Mixta: G4 (Col-GPTQ + Hessian CD), Q8_0 exacto para el shard PLE, Q4_K para el borrador DFlash2, BF16 para el proyector de vision |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); soporta atencion GDN, QSA y decodificacion especulativa MTP-3 y DFlash2 |
+| Parametros totales | 35B (395.158.784 parametros reportados por metadatos del Hub) |
+| Parametros activos | 3B (segun el sufijo A3B de la nomenclatura) |
+| Longitud de contexto | Hasta 1M en los presets `vision-mtp-1m-c8` y `vision-dflash-1m-c8`; prefill por chunks de 16.384 tokens (opcion 8.192) |
+| Tipos de cuantizacion | GGUF con cuantizacion hibride: nucleo G4 (Q4_K), Q8_0 PLE, Q16_32 para estado recurrente GDN en `.loom`; cuantizacion exacta tipo Col-GPTQ |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (presets de inferencia Loom/HRX) |
+| Formato de pesos | GGUF + artefactos propios de Loom (`program/`, `model.json`, `engine/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos de Qwen con 35B parametros totales y 3B activos por token. Ciruai conserva esa arquitectura y reconstruye la pila de inferencia con cuantizacion calibrada: cuantizacion G4 exacta en 0-ULP mediante Col-GPTQ con descomposicion Hessian CD, calibracion especifica por experto en el caso de los expertos enrutados del MoE, un `lm_head` calibrado hacia distribuciones de codigo y un shard de tablas PLE (parameter look-up) en Q8_0 sin perdida. El proyector de vision se mantiene en BF16 para preservar la calidad multimodal.
+El modelo parte de Qwen/Qwen4-35B-A3B, un MoE con 35.000 millones de parametros totales y 3.000 millones activos por token. Sobre ese original, el autor aplica una cuantizacion calibrada por experto ("per-expert routed-cone MoE calibration") combinando Col-GPTQ exacto con descomposicion de Hessian, un `lm_head` optimizado para generacion de codigo y un projector de vision en BF16. El paquete incluye estado recurrente GDN comprimido a Q16_32 en ficheros `.loom` (reduccion de 1,882x, de 2,0 a 1,0625 MiB por capa y fila, equivalente a -28,1 MiB por slot y -900 MiB de GTT con 32 slots).
 
-Sobre esa base, la v6.0 anade decodificacion especulativa con un borrador DFlash2 hibrido cuantizado en Q4_K (285,5 MiB, `draft_depth = 15`) y compuertas por rafagas (`Burst-Gated`) con verificacion `B=8 -> B=16`, seleccion del ancho de verificacion mediante un controlador Logistic Dinkelbach de 16 slots calibrados y una lista corta de 98K entradas para el `lm_head` de borrado en Wave32 G4. La model card afirma paridad bit a bit (0-ULP) frente a decodificacion autorregresiva simple y al borrador MTP-3 de la v5.7 para `M=1..16`.
-
-La v6.1 no cambia pesos ni kernels, solo la forma de servir: cache de prefijos de agente de 16 slots en todos los presets, preset de prefill de 8K que libera unos 11 GiB de memoria de trabajo a cambio de un 1-3% de velocidad de prefill, preset opcional de 64 GB y una guarda adaptativa para bucles de herramientas bajo la plantilla de razonamiento adaptativo de Qwen4 (exclusion del token 0 `</think>` tras tres o mas turnos consecutivos de herramienta con razonamiento vacio). Los datos de entrenamiento del modelo base, el numero de tokens, la composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
+No se dispone de informacion sobre los datos de entrenamiento del modelo original (numero de tokens, composicion del corpus, uso de RLHF o DPO). La innovacion tecnica destacada del paquete es el stack de decodificacion especulativa (DFlash2 con borrador Q4_K de 285,5 MiB y anchura de verificacion seleccionada por logistic Dinkelbach en 16 slots; MTP-3 disponible para alta concurrencia), el prefill QSA exacto con union de hasta 2.048 bloques en lugar del limite de truncado de 640 del upstream, una penalizacion de presencia exacta de 248K tokens implementada como bitset, y un guard de bucle de tool calling que excluye la etiqueta think en el token 0 tras tres turnos consecutivos de tool call con razonamiento vacio. Segun la model card, el prefill de un prompt de 6.849 tokens se completa en 2,08 s.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de tipo thinking adaptativo, con etiquetas think integradas en la plantilla de chat de Qwen4.
-- Entrada multimodal de imagen y texto (`image-text-to-text`) mediante proyector de vision en BF16.
-- Generacion de codigo, con `lm_head` calibrado especificamente en distribuciones de codigo y resultados medidos en tareas algoritmicas (Dijkstra con `heapq`).
-- Razonamiento matematico y derivaciones simbolicas (por ejemplo, derivacion Ridge).
-- Generacion de JSON estructurado para especificaciones de configuracion.
-- Tool calling y bucles de agente: la v6.1 incorpora guarda contra derivas de razonamiento en cadenas largas de llamadas a herramientas y cache de prefijos de 16 slots optimizada para agentes que reenvian todo su historial.
-- Contexto muy largo: hasta 1M tokens en el preset por defecto y 256K por peticion en el modo de 64 GB, con cache de prefijos para reanudar conversaciones largas.
-- Decodificacion especulativa y modos de servicio de alta concurrencia (`c=32`) mediante presets MTP-3 persistentes.
-- Idiomas soportados: no disponible; la model card no los enumera.
+- Generacion de texto y razonamiento con modo de pensamiento adaptativo (plantilla Qwen4 con etiquetas think activables via `reasoning_effort` y `enable_thinking`).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con limite configurado de 768 imagenes por conversacion segun la actualizacion de diciembre de 2026.
+- Tool calling y function calling estricto, con `tools[].function.strict`, `tool_choice` y `response_format: json_schema` aplicados por GPU mediante `@flash_next_apply_logit_mask`.
+- Soporte de agentes y razonamiento multi-paso con cache de prefijo por agente (capacidad de 16 prefijos), cache de prefijo persistente en NVMe y endpoints `/v1/contexts` componibles.
+- Generacion de codigo, validada en pruebas con paridad exacta a caracteres (437/437) y sesiones de needle en contexto largo.
+- Contexto largo de hasta 1M tokens con recuperacion exacta de informacion enterrada (needle).
+- Capacidades multilingues: no disponible.
+- Decodificacion especulativa configurable (DFlash2 y MTP-3) y presets alternativos de prefill (16K y 8K chunks) y de memoria (opt-in de 64 GB).
+- Vision con proyector BF16 integrado y preset `vision-dflash-64gb` para maquinas de 64 GB.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre AMD Strix Halo: el preset DFlash2 alcanza 172,19 tok/s en generacion de codigo y permite ciclos de autocompletado e iteracion con latencia baja sin depender de la nube.
-- Agentes de multiples pasos con llamadas a herramientas: la cache de prefijos de 16 slots y la guarda de token 0 evitan releer el historial completo y contrarrestan los bucles de herramienta repetidos, con un 79,8% de tokens de prompt servidos desde cache en una reproduccion de 12 turnos.
-- Analisis de documentos e imagenes extensos: con 1M de contexto y soporte `image-text-to-text` el modelo puede procesar capturas, diagramas o PDFs renderizados junto a texto largo en una sola peticion.
-- Servicio de inferencia multiusuario autoalojado: los presets `he-fast-c32` y `he-fast-c64` mantienen concurrencia de 32 peticiones sobre el mismo servidor que atiende el preset de vision en 1M.
-- Razonamiento matematico y normativo: derivaciones simbolicas y generacion de especificaciones JSON verificables, con decodificacion determinista (`temperature = 0`) y paridad 0-ULP verificable para auditoria.
-- Despliegue en maquinas de 64 GB: el preset `vision-dflash-64gb` mantiene pesos completos y vision, limita cada peticion a 256K y deja el servidor por debajo de 58,3 GiB, lo que permite atender hasta cuatro peticiones concurrentes de 95K-123K tokens.
-- Evaluacion comparativa de cuantizaciones: los recibos de la model card documentan paridad bit a bit frente a autorregresivo simple y MTP-3, util como referencia de control de calidad en pipelines internos de cuantizacion.
-- Chat de voz o asistente personal extremo a extremo: con prefill de 3.700-3.900 tok/s en prompts de 16K-79K puede gestionar contextos conversacionales largos con tiempo a primer token bajo, aunque la capa de audio no esta en el modelo.
+- Servicio local de un modelo MoE de 35B en un miniordenador AMD Strix Halo: el paquete esta calibrado especificamente para gfx1151 y Loom, ofreciendo decodificacion de 115-121 tok/s a `c=1` y mas de 418 tok/s agregados a `c=8` sin GPU discreta.
+- Agente conversacional multi-turno con historial largo: la cache de prefijo de 16 slots y la persistent en NVMe logran el 99,1% de aciertos tras reinicio frio (6.785 de 6.849 tokens) y el 79,8% de tokens servidos desde cache en una replica de 12 turnos, lo que reduce la latencia por turno.
+- Procesamiento de documentos extensos: la ventana de 1M tokens y el prefill QSA exacto permiten indexar y consultar prompts de decenas de miles de tokens (~3.850 tok/s en prefill a 66-79K tokens) con recuperacion exacta de datos.
+- Analisis de imagenes en producto: el pipeline image-text-to-text con tope de 768 imagenes permite enviar lotes grandes de capturas o paginas escaneadas en una misma conversacion.
+- Automatizacion de tool calls con salida JSON garantizada: el enmascarado de logits en GPU para `json_schema` y funciones estrictas elimina errores de formato en pipelines de integracion.
+- Vigilancia y control de regresiones en decodificacion: la paridad bit a bit (0-ULP, `M=1..16` y paridad exacta a caracteres en codigo) es util para entornos donde se requiere reproducibilidad del mismo token ante la misma entrada.
+- Inferencia de codigo dentro de un IDE local con el preset `vision-dflash-1m-c8` y el nucleo G4 con `lm_head` optimizado para programacion.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card en AMD Strix Halo 128 GB (Ryzen AI Max+ 395, Loom 0.3.0), conjunto sellado de 6 prompts, `max_tokens = 256`, `temperature = 0`, `enable_thinking = False`, 1.530 tokens posteriores al primero. Todos los resultados de v6.0 son exactos a 0-ULP frente a autorregresivo simple (`M=1`) y a MTP-3 de v5.7.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos medidos que aparecen en la model card son de rendimiento de inferencia:
 
-| Carga | AR simple (`vision-ar`) | v5.7 MTP-3 (`vision-mtp-1m-c8`) | v6.0 DFlash2 (`vision-dflash-1m-c8`) | vs. v5.7 | vs. AR | Paridad greedy |
-|---|---:|---:|---:|---:|---:|---|
-| Codigo (Dijkstra con `heapq`) | 78,45 tok/s | 141,55 tok/s | 172,19 tok/s | +21,6% | 2,19x | Exacta 0-ULP |
-| Matematicas (derivacion Ridge) | 80,54 tok/s | 157,23 tok/s | 215,51 tok/s | +37,1% | 2,68x | Exacta 0-ULP |
-| JSON (especificacion de cluster de 4 nodos) | 80,55 tok/s | datos parciales en la fuente | datos parciales en la fuente | no disponible | no disponible | no disponible |
+| Metrica | Valor reportado | Contexto |
+|---|---|---|
+| Decode a `c=1` | 121,25 tok/s (+5,17%) | Preset `vision-mtp-1m-c8` en Sozo, tras compresion GDN Q16_32 |
+| Decode agregado a `c=8` | 418,41 tok/s (+13,07%) | Mismo preset, tras compresion GDN Q16_32 |
+| Prefill 16-20K tokens | 3.941 tok/s | `vision-dflash-1m-c8` (chunks 16K) |
+| Prefill 33-45K tokens | 3.920 tok/s | Idem |
+| Prefill 66-79K tokens | 3.868 tok/s | Idem |
+| Prefill 16-20K tokens (8K) | 3.893 tok/s | `vision-dflash-1m-c8-prefill8k` |
+| Prefill QSA exacto | 6.849 tokens en 2,08 s | Union de hasta 2.048 bloques |
+| Paridad de codigo greedy | 437/437 exactas a caracteres | Prueba de compresion GDN |
+| Aciertos de cache NVMe | 6.785 / 6.849 tokens (99,1%) | Cold-restart con `--prefix_cache_dir` |
 
-Rendimiento de prefill de v6.1 medido en Sozo:
-
-| Tokens de prompt (sin cache) | `vision-dflash-1m-c8` (16K, por defecto) | `vision-dflash-1m-c8-prefill8k` |
-|---|---:|---:|
-| ~16-20K | 3.941 tok/s | 3.893 tok/s |
-| ~33-45K | 3.920 tok/s | 3.830 tok/s |
-| ~66-79K | 3.868 tok/s | 3.756 tok/s |
-
-Otros datos de la model card: prefill de 3.773 tok/s en un prompt de 76K tokens en modo de 64 GB; en el bucle de herramientas reproducible, la guarda de token 0 cambia el razonamiento activo de 0/5 a 10/10 y elimina las repeticiones a ciegas (0/10) y la deriva fuera de tema (0/10). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
+No se indican comparaciones con modelos similares en las fuentes disponibles.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: el preset de 64 GB limita el pool a 38 GiB (`--memory_bytes=40802189312`) y lee la tabla PLE de 20,3 GiB mediante cache de ficheros fuera de ese limite, con un total del servidor por debajo de 58,3 GiB. En la prueba con cuatro peticiones concurrentes de 95K-123K tokens el pico fue de 34,7 GiB de pool mas 15,9 GiB de PLE en cache (50,6 GiB total).
-- GPU objetivo: AMD Ryzen AI Max+ 395 con arquitectura gfx1151 y 128 GB de memoria unificada; la configuracion de 64 GB requiere mapear al menos 40 GiB en el GPU, por ejemplo con el parametro de kernel `ttm.pages_limit=10485760`.
-- No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) ni para GPU de consumo convencionales: la pila de kernels Wave32 G4 esta orientada a AMD.
-- Opciones de despliegue: servidor `loom-serve` con HRX / Loom 0.3.0 y parches `0.3.0+ciru.1..5`. Ejemplo de arranque del modo de 64 GB: `loom-serve --model=./ciru-masterclass/model.json --preset=vision-dflash-64gb '--device=amdgpu://?completion_spin_ns=4294967295' --pool_backing=elastic --memory_bytes=40802189312 --listen=127.0.0.1:8080 --heartbeat_ms=1000`.
-- Presets disponibles: `vision-dflash-1m-c8` (por defecto), `vision-dflash-1m-c8-prefill8k` (libera unos 11 GiB de memoria de trabajo), `vision-dflash-64gb` (opcional, 64 GB), `vision-ar`, `vision-mtp-1m-c8`, `he-fast-c32`, `he-fast-c64`.
-- Throughput estimado: 172-215 tok/s de generacion en decodificacion especulativa con una sola peticion y 3.756-3.941 tok/s de prefill segun chunk de 8K o 16K.
-- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
+- VRAM o memoria unificada estimada: el repo ocupa 62,8 GB; el preset por defecto `vision-dflash-1m-c8` asume maquina de 64 GB o superior, mientras que `vision-dflash-1m-c8-prefill8k` libera unos 11 GiB de memoria de trabajo. Existe un preset opt-in `vision-dflash-64gb` disenado para 64 GB.
+- GPU objetivo principal: AMD Strix Halo (iGPU gfx1151). Es un caso de despliegue atipico por estar afinado para una GPU integrada con memoria compartida y no para GPU discreta.
+- GPU discreta: no se documentan requisitos para NVIDIA o AMD dGPU en la informacion disponible.
+- Cabe en consumer GPU: no disponible para RTX 4090 o similares; el tamaño del paquete de 62,8 GB excede la VRAM de una RTX 4090 (24 GB) sin cuantizacion adicional.
+- Opciones de despliegue: motor Loom (version `0.3.0+ciru.5`, fork con parches 0001-0007), con presets `vision-mtp-1m-c8`, `vision-dflash-1m-c8`, `vision-dflash-1m-c8-prefill8k`, `vision-dflash-64gb`, `he-fast-c32` y `he-fast-c64`. El formato GGUF permitiria otros runners, pero la model card solo documenta Loom.
+- Latencia y throughput estimados: 121,25 tok/s decodificacion en `c=1` y 418,41 tok/s agregados a `c=8` en un Strix Halo; prefill de 3,75-3,94k tok/s. A 8K prefill se reporta una penalizacion de 1-3% en velocidad de prefill bruto.
+- Consumo de estado: el estado GDN comprimido reduce el GTT en 900 MiB con 32 slots frente a la version sin compresion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ciru-MASTERCLASS (esta ficha) | 35B totales, 3B activos | 1M (256K por peticion en 64 GB) | 172,19-215,51 tok/s en codigo y matematicas sobre Strix Halo | Apache 2.0 | GGUF para Loom/HRX |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | No disponible en la informacion | No disponible; la model card usa BF16/W8 como referencia de paridad 0-ULP | Apache 2.0 (heredada) | HF original |
-| v5.7 `1207` MTP-3 (`vision-mtp-1m-c8`) | Mismo base | 1M | 141,55-157,23 tok/s en codigo y matematicas; se mantiene para concurrencia `c=32` | Apache 2.0 | Incluido en el mismo repo |
-| Referencia BF16/W8 | Mismo base | No disponible en la informacion | Sirve de referencia de calidad, sin cifras en la informacion | Apache 2.0 | No disponible |
+| ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS | 35B totales / 3B activos | Hasta 1M | No disponible (solo ttok/s locales: 121 tok/s c=1) | Apache 2.0 | GGUF + Loom, orientado a AMD Strix Halo |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face |
+| Otras cuantizaciones GGUF del mismo modelo base | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | No disponible |
+
+No se dispone de datos comparativos publicados con modelos alternativos de la misma categoria en la informacion proporcionada. El unico punto de comparacion documentado en la model card es la paridad frente al modelo BF16/W8 de referencia (por ejemplo, reproducibilidad del fallo de bucle de tool call en la plantilla de pensamiento adaptativo).
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: la model card documenta un fallo concreto de la plantilla de razonamiento adaptativo de Qwen4: tras tres o mas turnos de herramienta con razonamiento vacio en el mismo ciclo, el modelo puede predecir `</think>` en el token 0 y repetir llamadas previas sin razonar. La guarda de la v6.1 mitiga este comportamiento pero solo bajo la logica descrita.
-- Sesgos conocidos: no disponible; la model card no los evalua.
-- Idiomas: no disponible. La model card no enumera las lenguas soportadas por el modelo base.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero el usuario debe cumplir ademas la licencia del modelo base Qwen4-35B-A3B, que no se detalla en la informacion proporcionada.
-- Hardware: los kernels Wave32 G4 estan calibrados para AMD Strix Halo (gfx1151). En otras GPU no hay garantia de funcionalidad ni de paridad 0-ULP; no se documenta soporte CUDA.
-- Memoria: el preset por defecto de 1M puede superar los 64 GB; en maquinas pequenas hay que usar `vision-dflash-1m-c8-prefill8k` o `vision-dflash-64gb`, aceptando perdidas de contexto (256K por peticion) o de prefill (1-3%).
-- Preset de 64 GB: no carga el borrador MTP-3, limita el prefill a chunks de 4K y restringe el contexto por peticion a 256K; el resto de capacidades se mantiene.
-- Paridad exacta solo verificada con decodificacion greedy (`temperature = 0`) en el conjunto de 6 prompts de la model card; no hay garantia de equivalencia con muestreo estocastico.
-- Error de tres horas de artefacto: la fila de JSON de la tabla v6.0 esta truncada en la model card, por lo que los valores de esa carga no estan disponibles.
-- Dependencia de parches: el ahorro de la cache de prefijos al final de prompts largos requiere el Loom parcheado por ciruai; con Loom 0.3.0 de serie se pierde esa parte (la cache de 16 slots si funciona en stock).
+- No se documentan sesgos conocidos ni composicion del dataset de entrenamiento del modelo base; los idiomas soportados no estan disponibles.
+- El modelo es una cuantizacion GGUF del original, con perdida declarada nula por el autor ("0-ULP lossless"), pero esa afirmacion proviene de mediciones del propio autor y no de verificacion externa.
+- La model card documenta un fallo de induccion en contexto: tras tres o mas turnos consecutivos de tool call con razonamiento vacio puede predecirse la etiqueta think en el token 0 y repetirse tool calls previos. Se mitiga con un guard en los kernels, pero el fallo existe en el modelo de referencia BF16/W8.
+- La cadena de herramientas (Loom `0.3.0+ciru.5`, parches propietarios y calibracion por experto) es desarrollada por un solo autor; el soporte y la continuidad del proyecto dependen de su mantenimiento.
+- El paquete esta orientado a AMD Strix Halo y gfx1151. Otros backends pueden necesitar conversion o no estar soportados, y no hay documentacion sobre su funcionamiento en NVIDIA, Apple Silicon o CPU.
+- Los ficheros propietarios `.loom` y `.loomkv` no son un formato estandar; portarlos a otros motores requeriria trabajo adicional.
+- El tamano del repositorio (62,8 GB) y la necesidad de memoria unificada de 64 GB o mas limitan el despliegue en equipos de gama media.
+- Los presets de contexto 1M, si bien estan configurados, consumen memoria de cache por slot; en entornos con concurrencia alta conviene verificar el consumo real por stream.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la atribucion del modelo base y de los componentes del motor Loom antes de distribuir productos derivados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS
+- Repositorio en Hugging Face: https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Informe de investigacion v5.2 -> v5.7 -> v6.0 con graficas: https://rcs.ciru.ai/research/ciru-masterclass
-- Recibo de benchmark v6.1 en Sozo (relativo al repo): `benchmarks/v61-cache-64gb-sozo.json`
-- Imagen de portada de la version (relativa al repo): `assets/masterclass-v6.png`
+- Informe de investigacion v5.2 -> v5.7 -> v6.0: https://rcs.ciru.ai/research/ciru-masterclass
+- Motor Loom (referenciado en la model card, sin URL directa proporcionada): no disponible

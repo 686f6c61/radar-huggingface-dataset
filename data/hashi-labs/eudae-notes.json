@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "hashi-labs/eudae-notes",
+  "slug": "hashi-labs-eudae-notes",
+  "author": "hashi-labs",
+  "url": "https://huggingface.co/hashi-labs/eudae-notes",
+  "created_at": "2026-12-29T10:57:51.000Z",
+  "updated_at": "2026-12-29T10:59:46.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "on-device",
+    "text-generation",
+    "en",
+    "base_model:LiquidAI/LFM2-700M",
+    "base_model:quantized:LiquidAI/LFM2-700M",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 742489344,
+  "parameters_human": "742.5M",
+  "storage_bytes": 446324480,
+  "storage_human": "446 MB",
+  "context_length": 128000,
+  "base_model": "LiquidAI/LFM2-700M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

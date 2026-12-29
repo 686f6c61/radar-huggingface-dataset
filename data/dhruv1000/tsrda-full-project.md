@@ -1,132 +1,103 @@
 # Dhruv1000/TSRDA-Full-Project
 
 ## Resumen
+TSRDA (Temporal Self-supervised Remote sensing Data Analysis) es un sistema de mapeo de cultivos a partir de series temporales de imagenes satelitales, desarrollado por el usuario Dhruv1000 y publicado en Hugging Face. El proyecto combina una red propia (T-SRDA) con el modelo fundacional congelado TESSERA para asignar una clase de cultivo a cada pixel de una parcelacion agricola, aprendiendo a partir de un numero muy reducido de etiquetas.
 
-TSRDA (Temporal Self-supervised Representation for Detection and Analysis, segun la nomenclatura del proyecto) es un sistema de mapeo de cultivos a partir de series temporales de imagenes de satelite, publicado por el usuario Dhruv1000 en Hugging Face y distribuido como un proyecto completo de 76,8 GB. El sistema combina una red propia de segmentacion semantica (T-SRDA) con un modelo fundacional congelado denominado TESSERA, cuyas predicciones se mezclan para producir el mapa de cultivos final. El problema que aborda es el etiquetado escaso: las etiquetas de cultivo por pixel son caras de obtener, de modo que el metodo se apoya en preentrenamiento auto-supervisado con muy pocos datos etiquetados.
+La propuesta es relevante porque las etiquetas de uso del suelo son caras de obtener: el sistema emplea preentrenamiento autosupervisado sobre las series completas de imagenes y luego un clasificador entrenado con pocas anotaciones. El repositorio no contiene pesos de un modelo de lenguaje generativo, sino artefactos serializados con `joblib` y codigo PyTorch orientado a segmentacion semantica multitemporal.
 
-El proyecto se evalua en cuatro conjuntos de datos publicos de teledeteccion (PASTIS, PASTIS-R, MTLCC y PLANTEUR) con la metrica mIoU de test. Segun la propia model card, el sistema completo alcanza 60,8 en PASTIS, 61,9 en PASTIS-R, 73,3 en MTLCC y 38,7 en PLANTEUR, cifras que sus autores comparan con metodos publicados como STCLN, UTAE o SITS-MoCo. La contribucion tecnica destacada es una funcion objetivo de preentrenamiento que resta la media de la imagen de cada fecha y excluye las nubes de la perdida, en lugar de reconstruir fechas ocultas de forma ingenua.
-
-Es relevante ahora porque el proyecto esta en estado activo y parcial (la comparativa no esta completa: en PASTIS-R solo han terminado 2 de 9 metodos publicados) y porque propone un enfoque con una red pequena de aproximadamente 0,8 millones de pesos que compite con modelos fundacionales mucho mayores. El repositorio se publico el 26 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+El sistema reporta en su model card un mIoU de test del 60,8 % en PASTIS, 61,9 % en PASTIS-R, 73,3 % en MTLCC y 38,7 % en PLANTEUR, con una ventaja declarada de hasta +13,9 puntos frente al mejor metodo publicado en PASTIS. El repositorio ocupa 101,9 GB y tiene licencia "other".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional temporal (T-SRDA) combinada con el modelo fundacional congelado TESSERA; el documento tambien menciona variantes tipo STCLN, UTAE, 3D U-Net, BCLSTM, BUnetConvLSTM, BAtrousConvLSTM, U-BARN, SITS-Former y SITS-MoCo como metodos comparados |
-| Parametros totales | No disponible. La red pequena de nueva propuesta tiene aproximadamente 0,8 millones de pesos; el tamano de T-SRDA y de TESSERA no se detalla |
-| Parametros activos | No aplica (no se describe arquitectura MoE) |
-| Longitud de contexto | No disponible. Se trabaja sobre series temporales de imagenes de satelite de un ano (decenas de fechas por campo) |
-| Tipos de cuantizacion | No disponible; el repositorio incluye artefactos en formato joblib y pesos en PyTorch |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | other (licencia personalizada sin detallar en la informacion disponible) |
-| Formato de pesos | PyTorch y joblib (el tag del repositorio incluye joblib y pytorch) |
+| Arquitectura | Red neuronal convolucional recurrente/encoder de segmentacion temporal (T-SRDA) combinada con el modelo fundacional congelado TESSERA; detalles exactos de capas no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplicable; trabaja con series temporales de imagenes satelitales de un ano (decenas de fechas por parcela) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de vision por satelite); no disponible |
+| Licencia | other |
+| Formato de pesos | no disponible explicitamente; el repositorio declara tags `joblib` y `pytorch` |
 
 ## Arquitectura y entrenamiento
+El sistema se compone de dos ramas que leen las mismas imagenes: una red propia denominada T-SRDA y el modelo fundacional congelado TESSERA. Sus predicciones se mezclan (blend) para producir el mapa final de cultivos. El preentrenamiento es autosupervisado sobre series de imagenes satelitales (SITS) y el clasificador posterior se entrena con muy pocas etiquetas.
 
-TSRDA es un sistema de segmentacion semantica sobre series temporales de imagenes de satelite (satellite image time series, SITS). La arquitectura combina dos ramas que leen las mismas imagenes: una red propia denominada T-SRDA y el modelo fundacional TESSERA, que se mantiene congelado. Las predicciones de ambas ramas se mezclan para generar el mapa de cultivos final. El proyecto tambien explora una segunda linea de trabajo consistente en una red unica mas pequena (aproximadamente 0,8 millones de pesos) entrenada sin etiquetas y seguida de un clasificador ajustado con pocas etiquetas.
-
-La innovacion principal reside en el objetivo de preentrenamiento auto-supervisado. La mayoria de los metodos ocultan algunas fechas y piden a la red que las reconstruya; en series de satelite esto es problematico porque buena parte de lo reconstruido es comun a toda la imagen (nubes, neblina) y no aporta informacion sobre el cultivo. TSRDA propone en cambio predecir la diferencia respecto a la media de la imagen de esa fecha y excluir las nubes de la perdida. La model card reporta que esta combinacion eleva la mIoU de validacion en PASTIS de 36,7 (reconstruccion enmascarada) a 60,1, y de 56,3 a 74,4 en MTLCC al eliminar las nubes de la perdida. No se especifica el numero de tokens, la composicion exacta del dataset de entrenamiento ni si se empleo RLHF o DPO (no aplica a un modelo de vision).
+La contribucion tecnica destacada es el diseno del objetivo de preentrenamiento: en lugar de reconstruir fechas ocultas, que en series satelitales captura mayoritariamente nubes y neblina compartidas por toda la imagen, el objetivo resta primero la media de la imagen para esa fecha (dejando solo la variacion local) y excluye las nubes de la funcion de perdida. La model card reporta en validacion que este objetivo combinado eleva el mIoU frente a la reconstruccion enmascarada clasica (por ejemplo, de 36,7 a 59,1 en PASTIS con red pequena congelada, y de 34,8 a 74,8 en MTLCC). No se especifican en la informacion disponible el numero de tokens, el volumen del dataset ni si hubo RLHF o DPO (procedimientos, por otra parte, propios de modelos de lenguaje).
 
 ## Capacidades
-
-- Segmentacion semantica por pixel de mapas de cultivos a partir de series temporales de imagenes de satelite.
-- Aprendizaje auto-supervisado con muy pocas etiquetas (el proyecto evalua escenarios con el 2 % de las etiquetas en PLANTEUR).
-- Fusión de predicciones entre una red propia (T-SRDA) y un modelo fundacional congelado (TESSERA).
-- Red pequena alternativa de aproximadamente 0,8 millones de pesos entrenada sin etiquetas, con ajuste fino ligero opcional.
-- Evaluacion multiclase en cuatro conjuntos de datos: PASTIS, PASTIS-R (con radar), MTLCC y PLANTEUR (media sobre ocho clases).
-- Capacidad de descartar nubes y neblina del objetivo de aprendizaje.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, soporte de agentes ni capacidades multilingues: no es un modelo de lenguaje.
+- Segmentacion semantica de cultivos por pixel a partir de series temporales de imagenes satelitales (Sentinel-2 y, en PASTIS-R, datos radar).
+- Aprendizaje con pocas etiquetas (few-shot / few labels): la model card muestra resultados con el 2 % de las etiquetas en PLANTEUR.
+- Preentrenamiento autosupervisado con objetivo de reconstruccion corregido por la media de la imagen y filtrado de nubes.
+- Fusion de dos predictores (T-SRDA y TESSERA congelado) mediante blending.
+- Evaluacion multi-dataset: PASTIS, PASTIS-R, MTLCC y PLANTEUR.
+- Soporte multi-semilla y seleccion de hiperparametros y checkpoint en validacion.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matemáticas, tool calling ni agentes: es un modelo de vision pura.
 
 ## Casos de uso
-
-- Monitorizacion agricola regional: el sistema clasifica el tipo de cultivo en cada pixel a partir de un ano de imagenes de satelite, lo que permite construir mapas de cultivos actualizados sin depender de encuestas de campo.
-- Seguimiento de superficies sembradas con etiquetas minimas: gracias al preentrenamiento auto-supervisado y a la evaluacion con el 2 % de las etiquetas en PLANTEUR, es adecuado para organismos con presupuesto limitado de trabajo de campo que solo pueden anotar unas pocas parcelas.
-- Combinacion de opticо y radar en zonas con nubosidad persistente: la variante PASTIS-R incorpora radar, lo que resulta util en regiones donde la cobertura nubosa impide obtener series opticas limpias.
-- Analisis multitemporal de dinamica de cultivos: al modelar la serie temporal completa (crecimiento y maduracion), permite distinguir cultivos con firmas espectrales parecidas pero calendarios distintos.
-- Investigacion en teledeteccion: el repositorio incluye un informe completo, matriz de ejecuciones y documentacion de traspaso, por lo que sirve como base reproducible para comparar metodos de preentrenamiento en series temporales.
-- Prototipado con modelos fundacionales congelados: la arquitectura de mezcla con TESSERA permite evaluar el beneficio de un modelo fundacional sin reentrenarlo, util para equipos con pocos recursos de computo.
-- Validacion de pipelines de segmentacion semantica: los cuatro conjuntos de datos y las metricas mIoU por clase facilitan la comparacion de nuevas propuestas frente a STCLN, UTAE o SITS-Former.
+- Cartografia agricola anual: generar mapas de tipo de cultivo por parcela combinando las predicciones de T-SRDA y TESSERA; es el caso central del sistema y esta validado con mIoU de test de 60,8 % en PASTIS.
+- Monitorizacion de superficies con etiquetas escasas: entornos en los que solo se dispone de un 2 % de parcelas anotadas, gracias al preentrenamiento autosupervisado y a los resultados reportados en PLANTEUR con ese porcentaje.
+- Deteccion de cambios de uso del suelo: comparar mapas producidos en anos consecutivos sobre las mismas parcelas para localizar rotaciones o abandonos, aprovechando que el modelo consume series anuales completas.
+- Integracion con datos radar: en PASTIS-R el sistema (TESSERA solo, segun la model card) alcanza 61,9 % de mIoU combinando series opticas y radar, util en zonas con alta nubosidad.
+- Investigacion reproducible en segmentacion temporal: el repositorio incluye una matriz con todos los metodos ejecutados (3D U-Net, BCLSTM, UTAE, U-BARN, SITS-Former, SITS-MoCo, STCLN_wp y variantes), util como banco de pruebas para nuevas arquitecturas.
+- Planificacion de campanas y seguros agrarios: a partir de un mapa de cultivos con precision por pixel, estimar superficies sembradas por tipo y apoyar decisiones de cobertura o asignacion de recursos.
+- Desarrollo de objetivos de preentrenamiento propios: el hallazgo sobre restar la media de la imagen y excluir nubes puede trasladarse a otros pipelines de SITS con datos propios.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card (mIoU de test en %) son los siguientes:
+Resultados de mIoU de test (%) publicados en la model card (estado de 29 de diciembre de 2026):
 
 | Metodo | PASTIS | PASTIS-R | MTLCC | PLANTEUR |
 |---|---:|---:|---:|---:|
-| 3D U-Net | 33,8 | pendiente | 47,3 | 32,8 |
-| BCLSTM | 34,8 | pendiente | 42,4 | 31,5 |
+| 3D U-Net | 33,8 | 37,8 | 47,3 | 32,8 |
+| BCLSTM | 34,8 | 39,4 | 42,4 | 31,5 |
 | UTAE | 37,5 | 37,2 | 56,5 | 31,4 |
 | BUnetConvLSTM | 20,8 | 18,6 | 28,9 | 30,5 |
-| BAtrousConvLSTM | 35,4 | pendiente | 52,1 | 34,2 |
-| U-BARN | 38,9 | pendiente | pendiente | pendiente |
-| SITS-Former | 43,0 | pendiente | pendiente | pendiente |
-| SITS-MoCo | 45,4 | pendiente | pendiente | pendiente |
-| STCLN_wp | 46,9 | pendiente | 68,1 | pendiente |
-| STCLN sin preentrenamiento | 45,0 | no ejecutado | 62,5 | 36,0 |
-| T-SRDA sola | 47,5 | 47,5 (sin radar) | 68,7 | 37,4 |
-| TESSERA sola (modelo fundacional) | 60,4 | 61,9 | 69,4 | 34,8 |
-| TSRDA completo | 60,8 | 61,9 | 73,3 | 38,7 |
+| BAtrousConvLSTM | 33,9 | 34,1 | 52,1 | 34,2 |
+| U-BARN | 38,9 | 45,8 | sin ejecutar | 33,2 |
+| SITS-Former | 43,0 | 48,2 | 63,2 | 32,1 |
+| SITS-MoCo | 44,5 | 46,8 | 65,4 | 25,9 |
+| STCLN_wp | 46,9 | 50,8 | 69,1 | 36,7 |
+| STCLN sin preentrenamiento | 45,0 | – | 62,5 | 36,0 |
+| T-SRDA solo | 47,5 | 47,5 | 68,7 | 37,4 |
+| TESSERA solo (fundacional) | 60,4 | 61,9 | 69,4 | 34,8 |
+| **TSRDA completo** | **60,8** | **61,9** | **73,3** | **38,7** |
 
-Resultados de validacion del preentrenamiento (mIoU en %, red pequena congelada; entre parentesis, numero de semillas):
-
-| Objetivo de preentrenamiento | PASTIS | MTLCC | PLANTEUR (2 % etiquetas) |
-|---|---:|---:|---:|
-| Reconstruir fechas ocultas | 36,7 (3) | 32,7 (1) | 22,9 (1) |
-| Reconstruir la otra mitad de fechas, incluidas nubes | 44,5 (3) | 44,0 (1) | 23,5 (2) |
-| Igual, sin nubes en la perdida | 56,3 (3) | 74,4 (1) | 26,3 (2) |
-| Diferencia respecto a la media del dia, sin regla de nubes | 54,9 (1) | 74,9 (1) | no ejecutado |
-| Diferencia respecto a la media y sin nubes en la perdida | 60,1 (1) | no ejecutado | no ejecutado |
-| Concordancia entre mitades de fechas (red actual de la linea 2) | 56,8 (3) | 74,2 (2) | 27,4 (2) |
-
-Resultados de la red unica sin TESSERA (validacion, mIoU en %):
-
-| Red unica | PASTIS | MTLCC | PLANTEUR (todas las etiquetas) |
-|---|---:|---:|---:|
-| STCLN con preentrenamiento | 51,8 ± 1,2 (3) | 74,2 (1) | 33,7 (1), sin preentrenamiento |
-| T-SRDA sola, version aprobada | 49,4 (1) | 73,2 ± 0,1 (3) | 33,2 (1) |
-| Red pequena nueva (0,8 M pesos), congelada | 56,8 ± 1,1 (3) | 74,2 ± 0,5 (2) | 30,3 (1) |
-| Red pequena nueva tras ajuste fino ligero | 58,3 ± 1,4 (3) | 75,0 (1), no adoptada | pendiente |
-| Red pequena nueva congelada con decoder pequeno | pendiente | pendiente | 35,3 (1) |
-| Sin red, curvas anuales sin nubes | 51,2 | 65,0 | no disponible |
-
-Nota de los autores: la mayor parte de la ventaja sobre los metodos publicados procede de TESSERA, el modelo fundacional congelado. STCLN con la misma fusión de TESSERA casi iguala al sistema completo en PASTIS y MTLCC, segun la pagina de estado del proyecto.
+La model card advierte de que la comparacion no esta completa (U-BARN pendiente en MTLCC) y de que gran parte de la ventaja procede de TESSERA congelado: STCLN_wp con la misma fusion TESSERA queda casi a la par en PASTIS, MTLCC y PLANTEUR (en PLANTEUR la diferencia es de +0,5 puntos con intervalo de confianza al 95 % de -0,4 a +1,3, con una semilla cada uno).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 76,8 GB, pero no se indica la huella de memoria en inferencia ni el tamano de los pesos del modelo.
-- GPU recomendadas: no disponibles. El proyecto usa PyTorch, por lo que cabe esperar compatibilidad con GPU NVIDIA de cualquier gama, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: el autor publica artefactos en formato joblib y pesos PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de vision de este tipo).
-- Latencia y throughput: no disponibles.
+- No se publican requisitos de VRAM concretos en la informacion disponible.
+- El repositorio ocupa 101,9 GB, por lo que el almacenamiento necesario es de al menos ese tamano.
+- Recomendaciones especificas de GPU (A100, H100, RTX 4090, etc.): no disponibles.
+- Cabeza de compatibilidad con GPU de consumo: no disponible, aunque se trata de una red convolucional pequena combinada con un modelo fundacional congelado, sin pesos de lenguaje.
+- Opciones de despliegue: el proyecto es un repositorio PyTorch con artefactos `joblib`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / metodo | Tipo | Parametros | Contexto / serie temporal | PASTIS (mIoU) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TSRDA completo | Segmentacion sobre SITS | No disponible (red pequena de 0,8 M en la linea alternativa) | Series de un ano, decenas de fechas | 60,8 | other | Hugging Face, proyecto de 76,8 GB |
-| TESSERA | Modelo fundacional congelado | No disponible | Series temporales de satelite | 60,4 | No disponible | Incluido en el proyecto |
-| STCLN_wp | Segmentacion sobre SITS | No disponible | Series temporales de satelite | 46,9 | No disponible | Metodo publicado comparado |
-| UTAE | Segmentacion sobre SITS | No disponible | Series temporales de satelite | 37,5 | No disponible | Metodo publicado comparado |
-| SITS-MoCo | Preentrenamiento auto-supervisado | No disponible | Series temporales de satelite | 45,4 | No disponible | Metodo publicado comparado |
+| Modelo | Tipo | PASTIS | MTLCC | PLANTEUR | Licencia | Estado |
+|---|---|---:|---:|---:|---|---|
+| TSRDA completo | Fusion T-SRDA + TESSERA congelado | 60,8 | 73,3 | 38,7 | other | publicado |
+| TESSERA solo | Modelo fundacional congelado | 60,4 | 69,4 | 34,8 | no disponible | componente del sistema |
+| T-SRDA solo | Red propia, sin fuerza combinada | 47,5 | 68,7 | 37,4 | other | componente del sistema |
+| STCLN_wp | SOTA publicado previo | 46,9 | 69,1 | 36,7 | no disponible | referencia externa |
+| SITS-MoCo | Autosupervisado (MoCo) | 44,5 | 65,4 | 25,9 | no disponible | referencia externa |
+| SITS-Former | Transformer temporal | 43,0 | 63,2 | 32,1 | no disponible | referencia externa |
 
-La comparativa no esta completa: en PASTIS-R solo 2 de 9 metodos publicados se han ejecutado, y en MTLCC y PLANTEUR, 6 y 5 de 9 respectivamente. Los autores advierten de que la ventaja en PASTIS-R probablemente se reduzca cuando se complete la comparacion.
+La tabla se apoya exclusivamente en los numeros de la model card; no hay datos de parametros ni de longitud de contexto para estos metodos.
 
 ## Limitaciones y advertencias
-
-- La comparacion con el estado del arte esta incompleta: faltan por ejecutar la mayoria de metodos en PASTIS-R, MTLCC y PLANTEUR, por lo que las cifras de superioridad son provisionales.
-- La mayor parte de la mejora frente a la literatura procede de TESSERA, un modelo fundacional congelado; el propio autor senala que STCLN con la misma fusión casi alcanza al sistema completo.
-- El modelo esta orientado exclusivamente a teledeteccion y segmentacion de cultivos: no sirve para tareas de procesamiento de lenguaje natural.
-- Licencia "other" sin texto detallado en la informacion disponible: hay que revisar el archivo de licencia del repositorio antes de cualquier uso comercial.
-- Algunos resultados son de una sola semilla (la mayoria de celdas de la tabla comparativa), lo que reduce la significancia estadistica; solo las celdas de T-SRDA y del sistema completo en MTLCC son media de tres semillas.
-- Varios experimentos de la red unica aparecen como pendientes, incluido el ajuste fino en PLANTEUR y el decoder pequeno en PASTIS y MTLCC.
-- El proyecto no registra descargas ni likes y se publico el mismo dia de la consulta: no hay evidencia externa de validacion independiente.
-- Riesgo de generalizacion limitado a los cuatro conjuntos de datos evaluados: no consta evaluacion en regiones o sensores distintos.
-- La model card no detalla sesgos, distribucion de datos ni riesgos de uso fuera de la agricultura; el uso en decisiones de politicas agrarias exigiria validacion local.
+- La comparacion no esta completa: U-BARN no se ha ejecutado en MTLCC y su valor en PLANTEUR es provisional; la model card senala que la ventaja puede reducirse.
+- Gran parte del rendimiento del sistema completo proviene de TESSERA congelado, no de la red propia: en PASTIS-R el sistema completo es igual a TESSERA solo (61,9) y en PLANTEUR front/back la diferencia frente a STCLN_wp con la misma fusion no es significativa (+0,5 puntos, intervalo que incluye el cero).
+- No esta confirmado si la licencia "other" permite uso comercial; hay que revisar los terminos del repositorio antes de desplegarlo en produccion.
+- El modelo esta especializado en imagenes satelitales de cultivos: no cubre texto, codigo, vision natural ni generacion.
+- No se publican sesgos, tasas de alucinacion ni evaluaciones fuera de los cuatro datasets citados; el rendimiento puede degradarse con sensores, regiones o fechas distintas de los datos de entrenamiento.
+- El repositorio ocupa 101,9 GB, lo que puede complicar la distribucion y el despliegue en entornos restringidos.
 
 ## Enlaces
-
-- Repositorio y model card en Hugging Face: https://huggingface.co/Dhruv1000/TSRDA-Full-Project
-- Informe completo del proyecto (REPORT.md): https://huggingface.co/Dhruv1000/TSRDA-Full-Project/blob/main/REPORT.md
-- Estado del proyecto (STATUS.md): https://huggingface.co/Dhruv1000/TSRDA-Full-Project/blob/main/STATUS.md
-- Matriz de todas las ejecuciones (TSRDA_HF/BASELINES/MATRIX.md): https://huggingface.co/Dhruv1000/TSRDA-Full-Project/blob/main/TSRDA_HF/BASELINES/MATRIX.md
-- Documentacion de traspaso (HANDOFF.md): https://huggingface.co/Dhruv1000/TSRDA-Full-Project/blob/main/HANDOFF.md
+- Hugging Face: https://huggingface.co/Dhruv1000/TSRDA-Full-Project
+- Informe completo: REPORT.md (referenciado en la model card dentro del repositorio)
+- Estado de la comparacion: STATUS.md (referenciado en la model card dentro del repositorio)
+- Matriz de ejecuciones: TSRDA_HF/BASELINES/MATRIX.md (referenciado en la model card dentro del repositorio)
+- Notas de continuacion: HANDOFF.md (referenciado en la model card dentro del repositorio)
+- No se han encontrado en la informacion disponible papers externos, blogs ni demos adicionales.

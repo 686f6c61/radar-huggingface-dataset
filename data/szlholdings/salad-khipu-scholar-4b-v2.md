@@ -1,81 +1,88 @@
 # SZLHOLDINGS/salad-khipu-scholar-4b-v2
 
 ## Resumen
-`SZLHOLDINGS/salad-khipu-scholar-4b-v2`, presentado en la model card como "Amawta scholar-4b-v2", es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base `Qwen/Qwen3-4B`. Lo publica la organizacion SZLHOLDINGS dentro de su familia interna "Amawta, linea C", y el repositorio ocupa unos 0,3 GB, coherente con un adaptador y no con pesos completos.
 
-El artefacto se describe explicitamente como un checkpoint de entrenamiento sin evaluacion ("TRAINED-UNEVALUATED"): la propia model card indica que no existen recibos de evaluacion medidos y que las afirmaciones de rendimiento quedan en estado desconocido. Por tanto, su relevancia practica es limitada fuera del entorno del autor: sirve como adaptador experimental sobre Qwen3-4B, pero no hay evidencia publicada de calidad, datos de entrenamiento ni resultados de benchmarks.
+Amawta scholar-4b-v2 (id de repositorio `SZLHOLDINGS/salad-khipu-scholar-4b-v2`) es un adaptador LoRA de tipo PEFT entrenado mediante SFT sobre el modelo base Qwen3-4B. Lo publica la organizacion SZLHOLDINGS dentro de su familia interna "Amawta, linea C", orientada a tareas de generacion de texto de perfil academico. El repositorio contiene unicamente los pesos del adaptador (0,3 GB), no el modelo completo.
 
-La licencia declarada en el YAML es Apache 2.0, heredada del modelo base Qwen3-4B, y el pipeline es `text-generation` con libreria `peft`. No se declaran idiomas soportados ni detalles del dataset de entrenamiento mas alla de la referencia a `SZLHOLDINGS/khipu-scholar-eval-v1`.
+El adaptador se publica como artefacto de entrenamiento en estado "TRAINED-UNEVALUATED": la propia model card declara de forma explicita que no existen recibos de evaluacion ni curvas de perdida verificadas en el repositorio, y aplica un criterio fail-closed por el que no se emite ninguna afirmacion de rendimiento. La model card indica ademas que la propuesta de nombre "Amawta" es solo nominal y que el proyecto Khipu permanece restringido y no promocionado mientras no se resuelva una condicion de abstencion.
+
+Su relevancia practica es limitada por el momento: resulta util como ejemplo de adaptador LoRA de bajo coste para experimentar con ajuste fino sobre Qwen3-4B, pero no dispone de evidencia publicada de calidad, idiomas cubiertos ni rendimiento en benchmarks, por lo que no deberia emplearse en produccion sin una evaluacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen3-4B |
-| Parametros totales | No disponible (adaptador de 0,3 GB; el modelo base Qwen3-4B tiene ~4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base Qwen3-4B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-4B |
+| Parametros totales | No disponible (adaptador; el modelo base tiene 4B segun el nombre) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); tamano del repo 0,3 GB |
 
 ## Arquitectura y entrenamiento
-El artefacto es un adaptador LoRA entrenado con SFT (supervised fine-tuning) usando `transformers` y `trl`, segun las etiquetas del repositorio. No se publica informacion sobre el rango LoRA, los modulos objetivo, el numero de pasos, la tasa de aprendizaje ni la composicion del dataset de entrenamiento. La unica referencia a datos es el dataset `SZLHOLDINGS/khipu-scholar-eval-v1`, asociado al repositorio, pero no se detalla si se uso para entrenamiento o para evaluacion.
 
-La model card declara el estado "TRAINED-UNEVALUATED" y una comprobacion de afirmaciones que marca como UNKNOWN la existencia de recibos de entrenamiento con perdida registrada. No hay evidencia de RLHF, DPO ni tecnicas de alineacion adicionales. Tampoco se documentan innovaciones tecnicas propias mas alla del propio ajuste LoRA sobre Qwen3-4B.
+El artefacto es un adaptador LoRA (libreria `peft`, pipeline `text-generation`) asociado al modelo base Qwen3-4B mediante la etiqueta `base_model:adapter:Qwen/Qwen3-4B`. El entrenamiento se realizo con `trl` y `transformers` mediante ajuste supervisado (SFT) sobre el dataset `SZLHOLDINGS/khipu-scholar-eval-v1`, segun los metadatos de la model card.
+
+No se publican hiperparametros del adaptador (rango, modulo objetivo, tasa de aprendizaje), numero de tokens de entrenamiento, composicion del dataset, ni si hubo etapas de RLHF o DPO. La propia card senala que no existe ningun recibo de entrenamiento con perdida registrada en el repositorio y que la afirmacion "TRAINED" queda marcada como UNKNOWN en su auditoria interna de 2026-11-26. Tampoco se documentan innovaciones tecnicas adicionales sobre el modelo base.
 
 ## Capacidades
-- Generacion de texto conversacional, segun el pipeline `text-generation` y la etiqueta `conversational`.
-- Ajuste especifico de dominio orientado a "scholar" (uso academico o de investigacion) segun el nombre del repositorio, aunque no se detalla que capacidades concretas mejora.
-- Capacidades heredadas del modelo base Qwen3-4B (razonamiento, codigo, matematicas, multilingue, tool calling), no verificadas en este adaptador.
-- No se documenta soporte explicito de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion proporcionada.
-- No se declaran idiomas soportados.
+
+- Generacion de texto conversacional (etiquetas `text-generation` y `conversational` en los metadatos).
+- Ajuste fino de tipo SFT orientado a un dominio academico ("scholar"), segun la denominacion del autor.
+- Hereda las capacidades del modelo base Qwen3-4B, pero no se documenta cuales se conservan tras el ajuste.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas esta vacio).
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
-- Evaluacion experimental de adaptadores LoRA: el repositorio sirve para probar el flujo de carga de un adaptador PEFT sobre Qwen3-4B en pipelines de investigacion, dado que no hay recibos de evaluacion publicados.
-- Fine-tuning academico reproducible: como punto de partida para experimentos de SFT sobre Qwen3-4B con `trl`, reutilizando la configuracion del adaptador.
-- Comparacion de tecnicas de ajuste: util para medir el efecto de LoRA frente a otros metodos sobre el mismo modelo base en tareas de dominio "scholar".
-- Prototipado interno: despliegue en entornos controlados del autor (SZLHOLDINGS) para validar el checkpoint antes de promoverlo.
-- Estudio de trazabilidad y auditoria de artefactos: el repositorio incluye manifiestos y recibos (`holo/holo-manifest-v1-1.json`, cadena de recibos) utiles para investigar practicas de auditoria de modelos.
-- Base para evaluacion posterior: al no existir benchmarks, un equipo podria construir su propia evaluacion sobre el dataset `khipu-scholar-eval-v1` para decidir si el adaptador aporta mejoras frente a Qwen3-4B sin ajustar.
+
+- Experimentacion con LoRA en local: cargar el adaptador sobre Qwen3-4B mediante `peft` y `transformers` para reproducir el ajuste y evaluar su efecto frente al modelo base en tareas academicas.
+- Base para ajuste iterativo propio: usar el adaptador como punto de partida (v2) para continuar el SFT con datos propios, dado su reducido tamano de 0,3 GB.
+- Evaluacion comparativa de adaptadores: servir como referencia en estudios internos sobre coste y calidad de SFT de bajo rango sobre modelos de 4B.
+- Prototipado de asistentes academicos: pruebas de concepto de respuesta a preguntas de dominio educativo, siempre con evaluacion manual previa por la ausencia de benchmarks.
+- Investigacion sobre trazabilidad de artefactos: el repositorio incluye manifiestos y firmas (holo-manifest, receipt-chain) utiles como ejemplo de auditoria de publicaciones en el Hub.
+- Formacion y docencia: caso practico de publicacion de un adaptador PEFT con licencia Apache-2.0 y model card estructurada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica explicitamente "Measured Results: None found" y marca el estado como "TRAINED-UNEVALUATED".
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "None found" en su seccion de resultados medidos y aplica un criterio fail-closed sin emitir cifras.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible para el adaptador en si; depende del modelo base Qwen3-4B. Como referencia general, Qwen3-4B en FP16 requiere aproximadamente 8-9 GB de VRAM, y en cuantizacion 4 bits alrededor de 3-4 GB.
-- GPU recomendadas: no especificadas por el autor. Para el modelo base Qwen3-4B son adecuadas GPUs consumer como RTX 3090, RTX 4090 o RTX 4080 en FP16; GPUs de datacenter como A100 o H100 para mayor throughput.
-- Cabe en GPU consumer: si, siempre que se despliegue el modelo base Qwen3-4B junto con el adaptador; el adaptador solo (0,3 GB) es trivial en memoria.
-- Opciones de despliegue: `transformers` con PEFT (carga del adaptador sobre Qwen3-4B); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador concreto.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible; depende del modelo base Qwen3-4B (aproximadamente 8-9 GB en fp16 y 2,5-3,5 GB en cuantizacion de 4 bits, estimacion orientativa no publicada por el autor).
+- GPU recomendadas: no disponibles en la informacion del repositorio.
+- Encaje en GPU de consumo: no documentado; el adaptador (0,3 GB) se suma a los pesos del modelo base.
+- Opciones de despliegue: carga mediante `peft` y `transformers`; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZLHOLDINGS/salad-khipu-scholar-4b-v2 | Adaptador LoRA sobre Qwen3-4B | No disponible | Sin benchmarks publicados (TRAINED-UNEVALUATED) | apache-2.0 | Hugging Face, 70 descargas |
-| Qwen/Qwen3-4B (base) | ~4B | No disponible en la informacion proporcionada | Benchmarks publicados por el autor del modelo base | Apache 2.0 | Hugging Face, ampliamente usado |
-| Adaptadores LoRA comunitarios sobre Qwen3-4B | Variable | Depende del base | Variable, generalmente sin evaluacion formal | Variable | Hugging Face |
+| Amawta scholar-4b-v2 (este) | Adaptador sobre Qwen3-4B | No disponible | Sin benchmarks publicados | Apache-2.0 | Hub (96 descargas) |
+| Qwen/Qwen3-4B (base) | 4B | No disponible en esta ficha | Modelo de referencia del adaptador | No disponible en esta ficha | Hub |
+| Otros adaptadores LoRA sobre Qwen3 | No disponible | No disponible | No disponible | Variable | Hub |
 
-La comparativa directa con alternativas concretas no esta disponible en la informacion proporcionada; el unico punto de referencia solido es el propio Qwen3-4B, del que este repositorio es un ajuste.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
-- Estado "TRAINED-UNEVALUATED": no hay recibos de evaluacion ni benchmarks publicados; no se puede asumir que el adaptador mejore al modelo base.
-- La model card declara que la existencia de entrenamiento con perdida registrada es UNKNOWN en la auditoria del propio autor.
-- No se documentan datos de entrenamiento, composicion del dataset ni hiperparametros, lo que impide evaluar sesgos o riesgo de contaminacion.
-- Riesgo de alucinacion no cuantificado; heredado del modelo base Qwen3-4B y potencialmente alterado por el SFT.
-- No se declaran idiomas soportados; el comportamiento multilingue no esta verificado.
-- La model card menciona que "Khipu stays gated and unpromoted while its restricted abstention condition is unresolved", lo que sugiere que el artefacto no esta promovido a produccion dentro de la organizacion autora.
-- Licencia Apache 2.0 declarada en el YAML, pero conviene verificar la licencia efectiva del modelo base Qwen3-4B antes de uso comercial.
-- El repositorio es un adaptador, no un modelo autonomo: requiere cargar Qwen3-4B y aplicar el LoRA, con la complejidad operativa que ello implica.
+
+- Ausencia total de evaluacion: no hay benchmarks, recibos de perdida ni validacion publicada; el estado declarado es "TRAINED-UNEVALUATED".
+- La auditoria interna de la propia card marca que no existe recibo de entrenamiento verificable, por lo que incluso la finalizacion del entrenamiento queda como UNKNOWN.
+- Riesgo de alucinacion: no cuantificado; al ser un ajuste SFT sin datos de RLHF documentados, no hay garantias adicionales de fidelidad.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingue ni el comportamiento en castellano.
+- Licencia Apache-2.0 en el adaptador, pero el uso comercial depende tambien de los terminos del modelo base Qwen3-4B, no incluidos en esta informacion.
+- El proyecto Khipu permanece restringido y no promocionado segun la model card; el nombre "Amawta" es solo una propuesta nominal.
+- No apto para produccion sin evaluacion independiente previa.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-khipu-scholar-4b-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-khipu-scholar-4b-v2
 - Organizacion SZLHOLDINGS: https://huggingface.co/SZLHOLDINGS
 - GitHub de la organizacion: https://github.com/szl-holdings
-- Dataset referenciado: https://huggingface.co/datasets/SZLHOLDINGS/khipu-scholar-eval-v1
-- Manifiesto de recibos: https://huggingface.co/SZLHOLDINGS/salad-khipu-scholar-4b-v2/blob/48068ccd619688c90c569f40ef7e00d8e8676e05/holo/holo-manifest-v1-1.json
-- Firma del manifiesto: https://huggingface.co/SZLHOLDINGS/salad-khipu-scholar-4b-v2/blob/48068ccd619688c90c569f40ef7e00d8e8676e05/holo/holo-manifest-v1-1.json.sig
-- Cadena de recibos (SVG): https://huggingface.co/SZLHOLDINGS/salad-khipu-scholar-4b-v2/blob/48068ccd619688c90c569f40ef7e00d8e8676e05/holo/receipt-chain-3d-v1-1.svg
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Manifiesto holo (receipt): https://huggingface.co/SZLHOLDINGS/salad-khipu-scholar-4b-v2/blob/48068ccd619688c90c569f40ef7e00d8e8676e05/holo/holo-manifest-v1-1.json
+- Dataset citado: SZLHOLDINGS/khipu-scholar-eval-v1 (ruta en el Hub no verificada en la informacion disponible)

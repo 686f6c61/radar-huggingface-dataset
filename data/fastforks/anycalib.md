@@ -2,133 +2,107 @@
 
 ## Resumen
 
-AnyCalib es un modelo de calibración de cámara a partir de una única imagen RGB, desarrollado por Tirado-Garín y Civera (ICCV 2025) y empaquetado por el proyecto fastforks. Resuelve el problema de estimar los parámetros intrínsecos de una cámara (fx, fy, cx, cy y campo de visión vertical) sin necesidad de patrones de calibración, secuencias de vídeo ni información de profundidad, lo que lo hace útil para reconstrucción 3D, fotogrametría y pipelines de visión por computador donde solo se dispone de una instantánea.
+AnyCalib es un modelo de calibración de cámara a partir de una única imagen RGB, desarrollado por Tirado-Garín y Civera y presentado en ICCV 2025. Resuelve un problema clásico de visión por computador —estimar los parámetros intrínsecos de una cámara sin necesidad de patrones de calibración ni de múltiples vistas— prediciendo un rayo por píxel en coordenadas tangentes sobre la esfera unitaria y ajustando después un modelo de cámara mediante mínimos cuadrados lineales y refinamiento de Gauss-Newton.
 
-La arquitectura se basa en un backbone DINOv2 ViT-L/14 con un decodificador DPT ligero que predice un rayo por píxel en coordenadas tangentes sobre la esfera unitaria, seguido de un ajuste lineal y un refinamiento de Gauss-Newton para obtener las intrínsecas del modelo de cámara seleccionado. El repositorio de Hugging Face es únicamente una model card: no aloja pesos, sino que fastforks descarga los checkpoints originales de los autores y los verifica mediante SHA-256.
+La arquitectura parte de un backbone DINOv2 ViT-L/14 con un decodificador DPT ligero y muestreo convexo hacia arriba. El modelo devuelve los intrínsecos de una cámara pinhole (fx, fy, cx, cy) y el campo de visión vertical (vfov); según la model card, la variante publicada no estima gravedad. Es relevante porque permite calibrar imágenes sueltas procedentes de fuentes heterogéneas (vídeo web, datasets, fotografías) a coste de inferencia bajo: 6,79 ms por imagen de 1080x1920 con los kernels optimizados.
 
-El modelo está marcado como experimental, con licencia Apache-2.0 en código y pesos, y ofrece dos backends de ejecución (`portable` y `kernels`) con soporte para torch.compile y TensorRT.
+Esta ficha corresponde al repositorio `fastforks/anycalib`, que no aloja los pesos: actúa como model card y distribución que descarga los pesos de los autores y los verifica mediante SHA-256. El repositorio tiene 32 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2 ViT-L/14 con decodificador DPT ligero (predicción de rayos por píxel + ajuste lineal + Gauss-Newton) |
+| Arquitectura | DINOv2 ViT-L/14 como backbone + decodificador DPT ligero con muestreo convexo; ajuste lineal y refinamiento de Gauss-Newton |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 32, múltiplo de 32) |
-| Tipos de cuantizacion | fp16, fp32 (TensorRT en fp16 por defecto) |
-| Idiomas soportados | no aplica (entrada de imagen) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | PyTorch (.pt); exportable a ONNX y TensorRT |
-| Pipeline | image-feature-extraction |
-| Libreria | fastforks |
-| Variantes | `anycalib-pinhole@1` |
-| Entrada | Una imagen RGB |
-| Salida | Intrínsecas `[3, 3]`, vfov; gravedad, roll y pitch donde el modelo los estima |
-| Backends | `portable`, `kernels` |
+| Longitud de contexto | no disponible (entrada de imagen de cualquier H x W >= 32, rellenada a múltiplo de 32) |
+| Tipos de cuantizacion | no disponible (se mencionan ejecuciones en fp16 y fp32; no se documentan formatos cuantizados como GGUF o INT8) |
+| Idiomas soportados | no disponible (tarea de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (código y pesos de la variante `anycalib-pinhole@1`; uso comercial permitido según la model card) |
+| Formato de pesos | PyTorch (`.pt`), descargados desde los releases de GitHub de los autores |
 
 ## Arquitectura y entrenamiento
 
-AnyCalib emplea un backbone DINOv2 ViT-L/14 preentrenado sobre LVD-142M (el conjunto curado de imágenes web de DINOv2, no publicado) y lo afina sobre el split de perspectiva OpenPano (OP_p), compuesto por recortes en perspectiva de panoramas de 360 grados públicos de PolyHaven, HDRMaps, AmbientCG y BlenderKit. El decodificador DPT ligero produce un rayo por píxel expresado en coordenadas tangentes sobre la esfera unitaria mediante convex upsampling. A partir de esos rayos, un ajuste lineal seguido de refinamiento de Gauss-Newton estima las intrínsecas del modelo de cámara elegido.
+AnyCalib emplea un ViT-L/14 de DINOv2 preentrenado como extractor de características. Sobre él, un decodificador DPT ligero produce una predicción densa: un rayo por píxel expresado en coordenadas tangentes sobre la esfera unitaria, con muestreo convexo hacia arriba para mantener resoluciones altas con poco coste. A partir de esos rayos, un ajuste lineal inicial y un refinamiento posterior con Gauss-Newton estiman los intrínsecos del modelo de cámara seleccionado. El modelo devuelve la matriz de intrínsecos `[3, 3]` y el campo de visión vertical; no estima la gravedad ni el roll/pitch (aunque la model card menciona que, cuando el modelo los estima, se devuelven la dirección "arriba", roll y pitch, la variante `anycalib-pinhole` no los proporciona).
 
-La variante `anycalib-pinhole` devuelve las intrínsecas de pinhole (fx, fy, cx, cy) y el campo de visión vertical; no estima gravedad en esta variante. El modelo acepta entradas de cualquier tamaño H x W >= 32, rellenadas a múltiplos de 32, y se ha probado hasta 3000x4000 en fp16 sobre una RTX 5060 Ti de 16 GB con 1,0 GiB de memoria pico asignada.
+El entrenamiento parte de DINOv2 ViT-L/14, preentrenado sobre LVD-142M (el conjunto curado de imágenes web de DINOv2, no liberado públicamente), y se afina sobre el split de perspectiva de OpenPano (OP_p), formado por recortes en perspectiva de panoramas de 360 grados públicos de PolyHaven, HDRMaps, AmbientCG y BlenderKit. No se documenta en la información disponible el número de tokens ni si hubo etapas de RLHF o DPO; al ser un modelo de visión, no aplican en el sentido habitual de modelos de lenguaje.
 
 ## Capacidades
 
-- Calibración de cámara a partir de una única imagen RGB.
-- Estimación de intrínsecas pinhole: fx, fy, cx, cy.
-- Estimación del campo de visión vertical (vfov).
-- Predicción de un rayo por píxel en coordenadas tangentes sobre la esfera unitaria.
-- Estimación de gravedad, roll y pitch en las variantes que lo soportan (no en `anycalib-pinhole`).
-- Soporte de entradas de resolución arbitraria (H x W >= 32, múltiplo de 32).
-- Exportación a ONNX y TensorRT; compatibilidad con torch.compile.
-- Dos backends de ejecución: `portable` y `kernels`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de visión).
+- Calibración de cámara pinhole a partir de una única imagen RGB: devuelve intrínsecos (fx, fy, cx, cy) y campo de visión vertical.
+- Predicción densa de rayos por píxel en coordenadas tangentes sobre la esfera unitaria.
+- Acepta imágenes de cualquier resolución H x W >= 32, rellenadas a múltiplos de 32.
+- Ejecución en dos backends: `portable` (PyTorch portable) y `kernels` (kernels optimizados de `fastforks/kernel-libs`).
+- Compatibilidad con `torch.compile` y exportación a TensorRT (fp16).
+- Procesamiento por lotes de imágenes de tamaño fijo con latencias estables entre resoluciones.
+- No realiza generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües: es una tarea puramente de visión.
 
 ## Casos de uso
 
-- Reconstrucción 3D a partir de una sola imagen: el modelo proporciona las intrínsecas necesarias para inicializar pipelines de Structure-from-Motion o NeRF/3DGS cuando no se dispone de metadatos EXIF ni de patrones de calibración.
-- Fotogrametría con imágenes de móvil o dron: estimación de fx, fy, cx, cy y vfov para cámaras desconocidas, útil en levantamientos donde no se registraron los parámetros de la lente.
-- Preprocesado en pipelines de visión por computador: normalización de imágenes de fuentes heterogéneas antes de tareas de detección, segmentación o profundidad monocular que asumen una cámara pinhole conocida.
-- Realidad aumentada y visión artificial: calibración rápida de la cámara de un dispositivo a partir de un frame para superponer contenido 3D con la perspectiva correcta.
-- Edición fotográfica y corrección de perspectiva: el vfov estimado permite corregir distorsiones de perspectiva o simular cambios de lente en postproducción.
-- Análisis de imágenes de vigilancia o cámaras IP: estimación de intrínsecas cuando solo se dispone de capturas sueltas y no de la ficha técnica del dispositivo.
-- Datasets y benchmarking: generación automática de etiquetas de calibración para conjuntos de imágenes no anotados, o evaluación de métodos de calibración single-image contra las intrínsecas predichas.
+- Calibración automática de imágenes en datasets de investigación: al aceptar resoluciones arbitrarias y devolver intrínsecos pinhole, permite normalizar imágenes de fuentes heterogéneas antes de tareas posteriores de reconstrucción o estimación de pose.
+- Filtrado y control de calidad de corpus de imágenes web: detectar imágenes con campos de visión atípicos o intrínsecos incoherentes antes de entrenar otros modelos de visión.
+- Preprocesado en pipelines de fotogrametría o NeRF: inicializar los intrínsecos de cámara sin disponer de datos EXIF fiables, reduciendo el coste de la calibración tipo bundle adjustment.
+- Selección de miniaturas o recortes en aplicaciones de edición: usar el campo de visión vertical estimado para decidir recortes y encuadres coherentes entre imágenes de distinto origen.
+- Procesamiento por lotes en servidores de visión: con 6,79 ms por imagen de 1080x1920 en el backend `kernels` (RTX 5060 Ti, fp16), es viable calibrar miles de imágenes en minutos.
+- Integración en servicios de captura móvil o web: el modelo se puede embeber en un flujo que reciba una foto del usuario y sugiera ajustes de campo de visión o de cámara virtual.
+- Validación de cámaras sintéticas en motores de render: comparar los intrínsecos predichos con los configurados para detectar discrepancias en simulaciones.
 
 ## Benchmarks y rendimiento
 
-### Precisión en datasets públicos (protocolo GeoCalib, AUC@5 grados %)
+La model card incluye datos de precisión y de velocidad. La precisión se mide sobre LaMAR2k (2.000 imágenes, 1440x1920) con el protocolo de GeoCalib: AUC del error hasta 5 grados, con errores por debajo de 1 grado contados como 1. El modelo solo evalúa el campo de visión vertical (las columnas de roll y pitch aparecen como "–").
 
-| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels | TensorRT |
-|---|---|---|---|---|---|---|---|
-| `anycalib-pinhole` | LaMAR2k, 2000 imágenes, roll / pitch / vfov | – / – / 51.6 | no disponible | – / – / 51.6 | – / – / 51.6 | – / – / 51.5 | no disponible |
-| `anycalib-pinhole` | LaMAR2k, cada 10ª imagen (200), roll / pitch / vfov | – / – / 48.5 | – / – / 48.5 | – / – / 48.4 | – / – / 48.5 | – / – / 48.4 | no disponible |
-| `anycalib-pinhole` | LaMAR2k, 2000 imágenes a 480x640, vfov | no disponible | no disponible | – / – / 13.0 | no disponible | no disponible | – / – / 13.1 |
-| `anycalib-pinhole` | LaMAR2k, cada 40ª imagen a 1080x1920, vfov | no disponible | no disponible | – / – / 7.4 | no disponible | no disponible | – / – / 7.4 |
-
-### Velocidad y memoria (calibración sintética, 1080x1920, RTX 5060 Ti 16 GB, sm_120)
-
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Aceleración kernels vs portable | Memoria pico original (MiB, alloc/reserved) | Portable | Kernels |
-|---|---|---|---|---|---|---|---|---|
-| `anycalib-pinhole` | 38.4 | 29.4 | 21.5 | 1.8x | 1.4x | 1343 / 1352 | 705 / 742 | 739 / 812 |
-
-### Arranque y primera llamada
-
-| Modelo | Carga original (s) | Portable (s) | Kernels (s) | Primera llamada original (s) | Portable (s) | Kernels (s) |
+| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|---|
-| `anycalib-pinhole` | 4.09 | 1.73 | 1.53 | 0.58 | 0.69 | 0.37 |
+| `anycalib-pinhole` | LaMAR2k (2.000 imágenes) vFoV AUC@5° (%) | – / – / 51,6 | – / – / 51,6 | – / – / 51,6 | – / – / 51,6 | – / – / 51,5 |
+| `anycalib-pinhole` | LaMAR2k cada 10.ª imagen (200) vFoV AUC@5° (%) | – / – / 48,5 | – / – / 48,5 | – / – / 48,4 | – / – / 48,5 | – / – / 48,4 |
+| `anycalib-pinhole` | LaMAR2k redimensionado a 480x640 vFoV AUC@5° (%) | – | – | – / – / 13,0 | – | – / – / 13,0 |
 
-### torch.compile y TensorRT (1080x1920)
-
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Preparación compile (s) | Preparación ONNX+engine (s) | Memoria pico portable (MiB) | Compile | Kernels | TensorRT |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `anycalib-pinhole` | 29.4 | 25.5 | 12.0 | 21.5 | 16.5 | 116 | 705 / 742 | 719 / 756 | 739 / 812 | 778 / 780 |
-
-A 480x640: portable 29.9 ms, TensorRT 12.4 ms, preparación ONNX+engine 118 s, memoria pico portable 693 / 704 MiB, TensorRT 750 / 768 MiB.
+Los resultados confirman que las implementaciones `portable` y `kernels` reproducen fielmente la precisión de la implementación original. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K y similares no aplican a esta tarea).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 705 MiB de memoria pico asignada en backend `portable` a 1080x1920 (742 MiB reservada); 739 / 812 MiB en backend `kernels`; 778 / 780 MiB con TensorRT.
-- Entrada grande probada: 3000x4000 en fp16 sobre RTX 5060 Ti 16 GB con 1,0 GiB pico asignada y 1,1 GiB reservada.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU CUDA con al menos ~1,5 GiB de VRAM libre debería ser suficiente.
-- Cabe en GPU consumer: sí, con margen amplio; los benchmarks se ejecutaron en una RTX 5060 Ti de 16 GB.
-- Opciones de despliegue: PyTorch (backends `portable` y `kernels`), torch.compile, exportación a ONNX y TensorRT. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia: 21,5 ms por imagen 1080x1920 con backend `kernels`, 29,4 ms con `portable`, 12,0 ms con TensorRT fp16. Primera llamada: 0,37 s con `kernels`, 0,69 s con `portable`. Carga del modelo: 1,53 s con `kernels`, 1,73 s con `portable`.
-- Preparación de optimizaciones: torch.compile tarda 16,5 s en frío; la construcción de ONNX + engine de TensorRT tarda 116 s.
+- Inferencia en fp16 con backend `portable` a 1080x1920: 41,1 ms por imagen, 705 MiB asignados / 742 MiB reservados en una RTX 5060 Ti 16 GB (sm_120).
+- Con backend `kernels`: 6,79 ms por imagen (5,7x frente al original, 6,1x frente a portable), 674 MiB asignados / 730 MiB reservados.
+- Con `torch.compile`: 25,5 ms por imagen, 719 MiB asignados / 756 MiB reservados, 16,5 s de preparación en frío.
+- Con TensorRT (fp16): 12,0 ms por imagen, 778 MiB asignados / 780 MiB reservados, 116 s de construcción del engine.
+- Imágenes de 480x640: 28,9 ms (portable) / 27,6 ms (kernels), con 692–693 MiB asignados; comportamiento de tamaño fijo análogo en 1080x1920 (28,8 / 27,7 ms).
+- Imagen probada hasta 3000x4000 (12 MP): pico de 1,0 GiB asignados / 1,1 GiB reservados en fp16 con portable.
+- Cabe holgadamente en GPU de consumo: los picos rondan 0,7–1,1 GiB, por lo que cualquier GPU con 4 GB o más (RTX 3050, RTX 4060, RTX 5060 Ti, etc.) puede ejecutarlo.
+- Tiempo de carga: 4,09 s el original, 0,62–0,73 s portable/kernels; primera llamada 0,58 s original, 0,51 s portable, 0,08 s kernels.
+- Opciones de despliegue: PyTorch (portable), kernels optimizados, `torch.compile` y TensorRT. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencias y throughput medidos en RTX 5060 Ti 16 GB; los datos de rendimiento dependen de la GPU no documentada del original.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos comparativos con otros modelos de calibración single-image (como GeoCalib, que se cita únicamente como origen del protocolo de evaluación). La model card solo compara la implementación de fastforks con el código original de los autores y con sus propios backends.
+No se proporcionan en la información disponible datos de modelos comparables de calibración de imagen única como GeoCalib u otros, más allá de mencionar que se usa el protocolo de evaluación de GeoCalib. No es posible construir una comparativa cuantitativa fiable con los datos aportados.
 
-| Aspecto | AnyCalib (fastforks) | Código original (javrtg/AnyCalib) |
-|---|---|---|
-| Backbone | DINOv2 ViT-L/14 + DPT | DINOv2 ViT-L/14 + DPT |
-| Licencia | Apache-2.0 | Apache-2.0 (código) / Apache-2.0 (pesos) |
-| Pesos incluidos en el repo | No (descarga verificada por SHA-256) | Sí (releases de GitHub) |
-| Backends | portable, kernels | PyTorch original |
-| Velocidad 1080x1920 | 29,4 ms (portable) / 21,5 ms (kernels) | 38,4 ms |
-| Memoria pico | 705 MiB (portable) | 1343 MiB |
+| Modelo | Enfoque | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AnyCalib (`anycalib-pinhole`) | DINOv2 ViT-L/14 + DPT, calibración de imagen única | no disponible | no aplica | Apache-2.0 | Pesos en releases de GitHub; card en HF |
+| GeoCalib | Método de referencia citado en la evaluación | no disponible | no aplica | no disponible | no disponible en esta ficha |
+| Otros calibradores de imagen única | no disponible | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental por el propio proyecto; no se recomienda su uso en producción sin validación previa.
-- La variante `anycalib-pinhole` no estima gravedad; solo intrínsecas pinhole y campo de visión vertical.
-- La precisión en campo de visión vertical sobre LaMAR2k degrada notablemente al reducir la resolución: AUC@5 grados de 51,6 % a resolución nativa frente a 13,0 % a 480x640 y 7,4 % a 1080x1920 en el subconjunto evaluado.
-- Los resultados de roll y pitch aparecen como no disponibles en la tabla de precisión para esta variante.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de predicciones de intrínsecas incorrectas en imágenes con geometría atípica, distorsiones fuertes no modeladas o escenas sin líneas rectas.
-- Licencia Apache-2.0 en código y pesos, con uso comercial permitido según la model card; el proyecto advierte que el paquete de código original es de uso de investigación y recomienda revisar las cadenas de licencia antes de otros usos.
-- Los datos de entrenamiento incluyen LVD-142M, que no está publicado, lo que limita la reproducibilidad completa del entrenamiento.
-- Los pesos no se alojan en Hugging Face: se descargan de los releases de GitHub de los autores y se verifican por SHA-256, lo que introduce una dependencia externa en el despliegue.
-- El rendimiento medido corresponde a una RTX 5060 Ti 16 GB (sm_120) con torch 2.14.1+cu130; en otras GPU los tiempos pueden variar.
+- La variante `anycalib-pinhole` no estima gravedad, roll ni pitch; solo devuelve intrínsecos pinhole y campo de visión vertical. Cualquier uso que requiera orientación requerirá otro modelo.
+- Calidad limitada en imágenes pequeñas: al redimensionar LaMAR2k a 480x640, la AUC@5° del vFoV cae a 13,0 %, frente a 51,6 % en resolución nativa (1440x1920).
+- El repositorio `fastforks/anycalib` no contiene pesos: depende de descargas externas de los releases de GitHub de los autores y de la verificación SHA-256. Si esos enlaces cambian o desaparecen, el paquete no podrá operar.
+- Los datos de entrenamiento incluyen LVD-142M (no liberado) y OpenPano (panoramas públicos); los sesgos de composición y dominio de esas fuentes pueden afectar la calibración en tipos de escena poco representados.
+- Riesgo de error en imágenes con distorsiones no pinhole, ojo de pez o campos de visión extremos, que no se contemplan en la tarea documentada.
+- La model card marca el modelo como de nivel experimental dentro del ecosistema `fastforks`; no hay un historial de producción.
+- Aunque la licencia Apache-2.0 permite uso comercial, la model card original aparece descrita como paquete de uso en investigación, por lo que conviene revisar las condiciones del repositorio original antes de un despliegue comercial.
+- No hay datos publicados sobre cuantizaciones de bajo bit ni sobre ejecución en CPU.
+- Los benchmarks de velocidad se han medido en una RTX 5060 Ti 16 GB; los tiempos en otras GPUs pueden diferir sustancialmente.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/anycalib
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de AnyCalib: https://github.com/javrtg/AnyCalib (commit `027a8497d893`)
-- Pesos `anycalib_pinhole.pt`: https://github.com/javrtg/AnyCalib/releases/download/v1.0.0/anycalib_pinhole.pt
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/anycalib
+- Código de `fastforks`: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original de AnyCalib (commit `027a8497d893`): https://github.com/javrtg/AnyCalib
+- Pesos de `anycalib-pinhole@1`: https://github.com/javrtg/AnyCalib/releases/download/v1.0.0/anycalib_pinhole.pt
 - `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/calibration/models/anycalib/card.toml
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Licencia original: https://github.com/javrtg/AnyCalib/blob/027a8497d893f4b2596f23d6324c05e4b81064ed/LICENSE
-- README original: https://github.com/javrtg/AnyCalib/blob/027a8497d893f4b2596f23d6324c05e4b81064ed/README.md
+- Licencia del proyecto original: https://github.com/javrtg/AnyCalib/blob/027a8497d893f4b2596f23d6324c05e4b81064ed/LICENSE
+- README del proyecto original: https://github.com/javrtg/AnyCalib/blob/027a8497d893f4b2596f23d6324c05e4b81064ed/README.md
+- Paper (Tirado-Garín y Civera, ICCV 2025): no disponible enlace directo en la información proporcionada

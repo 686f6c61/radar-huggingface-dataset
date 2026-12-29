@@ -2,112 +2,102 @@
 
 ## Resumen
 
-Inkling-2-Mini Typed Answer LoRA es un adaptador LoRA de investigación (no un modelo completo) desarrollado por el usuario chris-lee-mc sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su propósito es inducir un comportamiento de "System 1": responder de forma inmediata sin texto de razonamiento previo, extrayendo la respuesta directamente de las probabilidades del siguiente token y devolviendo una probabilidad calibrada por opción. Soporta tres tipos de pregunta: sí/no (`noul` en el formato de petición), elección entre 2 y 10 opciones, y puntuación sobre una escala ordenada de 2 a 10 niveles.
+Inkling-2-Mini Typed Answer LoRA es un adaptador LoRA de investigación publicado por el usuario chris-lee-mc sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su propósito es inducir un comportamiento de "Sistema 1": el modelo responde de forma inmediata, sin texto de razonamiento previo, extrayendo la respuesta directamente de las probabilidades del siguiente token. Soporta tres tipos de pregunta: sí/no (denominada `noul` en el formato de petición), elección entre 2 y 10 opciones (`choice`) y puntuación sobre una escala ordenada de 2 a 10 niveles (`score`).
 
-El adaptador continúa el entrenamiento desde un adaptador anterior denominado One-Pass Answer LoRA y está orientado a investigación sobre respuestas rápidas frente a razonamiento escrito, lectura de probabilidades y calibración, derivación de respuestas dudosas a una pasada más lenta y sensibilidad al orden de las opciones y a los prompts. No está pensado para decisiones críticas de seguridad, moderación, evaluación de personas sin revisión humana, agentes ni despliegue general. Es un proyecto de investigación independiente, no afiliado ni respaldado por Thinking Machines Lab.
+El adaptador continúa el entrenamiento de un adaptador anterior, One-Pass Answer LoRA, y está orientado a investigación sobre calibración de probabilidades, comparación entre respuestas rápidas y razonamiento escrito, y enrutamiento en cascada de respuestas dudosas hacia una pasada de razonamiento más lenta. El autor advierte explícitamente que no está pensado para decisiones críticas de seguridad, moderación o evaluación de personas sin revisión humana, ni para agentes o despliegue general.
+
+El repositorio es de tipo PEFT (formato safetensors) con licencia Apache 2.0, sin afiliación con Thinking Machines Lab. No se dispone de información sobre el número de parámetros del adaptador ni sobre el tamaño del modelo base en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base `thinkingmachines/Inkling-2-Mini` |
-| Parametros totales | No disponible (el repositorio ocupa 0.0 GB; el adaptador es ligero, pero no se indica el número de parámetros) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos del adaptador se distribuyen en safetensors; el modelo base se carga en bfloat16 en el ejemplo PEFT) |
-| Idiomas soportados | No disponibles (la model card no declara idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Parametros totales | no disponible (el repositorio ocupa 0.0 GB según la información disponible) |
+| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor menciona un tamaño de descarga de 19.5 GB en MLX para el modelo cargado) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA entrenado con la librería PEFT sobre `thinkingmachines/Inkling-2-Mini`, un modelo multimodal según la clase `AutoModelForMultimodalLM` empleada en el ejemplo de carga. El adaptador no modifica la arquitectura del modelo base; añade pesos de bajo rango que reorientan la distribución de probabilidad del siguiente token hacia respuestas tipadas (sí/no, elección, puntuación) sin generar cadena de razonamiento. La lectura de la respuesta se realiza directamente sobre las probabilidades del siguiente token tras un prefijo de respuesta fijo, con la plantilla de chat configurada a esfuerzo de razonamiento 0.0.
+El adaptador se aplica mediante LoRA sobre `thinkingmachines/Inkling-2-Mini`, manteniendo los pesos base congelados y añadiendo adaptadores entrenados. Las herramientas del autor (`merge_mlx.py`) gestionan 96 pesos de atención que se intercambian entre la versión base y la adaptada, lo que permite mantener un único modelo en memoria y activar o desactivar el adaptador según la necesidad. La inferencia se realiza en MLX (Apple Silicon) según el script `typed_answers.py` proporcionado.
 
-El entrenamiento continúa desde el adaptador One-Pass Answer LoRA y utiliza los datasets `google/civil_comments`, `nvidia/HelpSteer2`, `ybisk/piqa`, `allenai/social_i_qa`, `allenai/cosmos_qa` y `allenai/qasc`. La model card referencia el artículo arXiv 2406.08673. Cada pregunta se evalúa dos veces con las opciones en ambos órdenes; los log-probabilidades de las opciones se promedian y después se calibran para convertirse en probabilidades. El paquete incluye ficheros de calibración (`calibration.json` por defecto y `calibration_preregistered.json`) que permiten activar o desactivar la calibración por tipo de pregunta.
+Los datos de entrenamiento/calibración citados en la model card incluyen `google/civil_comments`, `nvidia/HelpSteer2`, `ybisk/piqa`, `allenai/social_i_qa`, `allenai/cosmos_qa` y `allenai/qasc`. El adaptador incorpora archivos de calibración (`calibration.json` por defecto y `calibration_preregistered.json`), lo que indica una etapa de calibración post-entrenamiento sobre las probabilidades emitidas. El autor referencia también el artículo arXiv 2406.073 en los tags. No se dispone de datos sobre número de tokens de entrenamiento, composición exacta del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Respuestas tipadas de sí/no con probabilidad asociada (`noul`).
-- Elección entre 2 y 10 opciones con probabilidad por opción.
-- Puntuación sobre escalas ordenadas de 2 a 10 niveles, devolviendo el nivel esperado y la probabilidad por nivel.
-- Respuesta inmediata sin texto de razonamiento previo ("System 1"), leyendo la probabilidad del siguiente token.
-- Evaluación en doble orden de opciones (dos lecturas) para reducir el sesgo de posición.
-- Calibración configurable por tipo de pregunta mediante ficheros JSON.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso; la model card excluye explícitamente el uso en agentes.
+- Respuesta inmediata de tipo "Sistema 1" sin texto de razonamiento previo, leyendo la respuesta directamente de las probabilidades del siguiente token.
+- Preguntas de sí/no (`noul`): devuelve la probabilidad de "sí".
+- Preguntas de elección (`choice`): selecciona entre 2 y 10 opciones, devolviendo probabilidad por opción.
+- Preguntas de puntuación (`score`): sitúa un elemento en una escala ordenada de 2 a 10 niveles, devolviendo el nivel esperado (contado desde 0) y probabilidad por nivel.
+- Lectura de dos pasadas con las opciones en orden invertido para promediar log-probabilidades y mitigar la sensibilidad al orden.
+- Calibración opcional de probabilidades mediante archivos JSON (por defecto calibra `choice` y `score`; la calibración pre-registrada calibra los tres tipos).
+- Modo de comparación con el comportamiento base sin adaptador en un mismo modelo cargado (activación/desactivación del adaptador en caliente en MLX).
+- Adecuado para investigación sobre calibración, sensibilidad al orden de opciones y enrutamiento en cascada hacia un pase de razonamiento lento.
 
 ## Casos de uso
 
-- Investigación sobre calibración de probabilidades: el adaptador permite comparar la probabilidad declarada por el modelo con la frecuencia empírica de acierto en preguntas de sí/no, elección y puntuación, usando los ficheros de calibración incluidos.
-- Cascadas de inferencia (confident answers / slower pass): las respuestas con alta probabilidad se aceptan directamente y las dudosas se derivan a una pasada de razonamiento más lenta. La model card recomienda el adaptador anterior para este caso, ya que fue probado específicamente para ello.
-- Análisis de sensibilidad al orden de opciones y a los prompts: la doble lectura con opciones invertidas permite medir el sesgo posicional de un modelo en tareas de elección múltiple.
-- Clasificación rápida de texto en investigación: preguntas de sí/no sobre fragmentos de texto (por ejemplo, toxicidad en `google/civil_comments`) para estudiar la relación entre probabilidad y etiqueta.
-- Evaluación de respuestas de otros modelos: el tipo de pregunta "score" o "noul" puede usarse para juzgar si una respuesta es correcta, aunque la model card advierte de que el rendimiento en este tipo de preguntas es inferior (72.0% frente a más del 97.0% en los tipos más simples).
-- Estudio de sesgos de respuesta: la model card documenta un sesgo hacia "no" (42.5% de respuestas afirmativas en 1.200 preguntas equilibradas), lo que lo convierte en un objeto de estudio para medir y corregir sesgos en modelos de lenguaje.
-- Prototipado de lectura de probabilidades en Apple Silicon: el script `typed_answers.py` con MLX permite ejecutar peticiones por lotes con múltiples preguntas en un solo fichero JSON.
+- Investigación en calibración de probabilidades: el adaptador expone probabilidades por opción y por nivel que, tras aplicar `calibration.json`, permiten estudiar el error de calibración frente a datos etiquetados. El autor mide errores de calibración de 0.010 en elección general frente a 0.029 sin calibrar.
+- Enrutamiento en cascada ("confident-first"): usar las probabilidades del adaptador para mantener respuestas con alta confianza y enviar las de baja confianza a una pasada de razonamiento más lenta del modelo base, reduciendo coste computacional en consultas fáciles.
+- Clasificación rápida de textos: sobre `google/civil_comments` o preguntas de sí/no y elección, el adaptador permite etiquetar en una sola pasada sin cadena de razonamiento, útil para pipelines de triaje a gran escala donde la latencia importa.
+- Evaluación de calidad de respuestas (scoring): usar el tipo `score` para asignar niveles en escalas 2-10 sobre `nvidia/HelpSteer2`, obteniendo una puntuación esperada y distribución por nivel para rankear respuestas candidatas.
+- Investigación de sensibilidad al orden y al enunciado: ejecutar la misma pregunta con opciones en ambos órdenes (lecturas `reads=2`) y comparar diferencias, útil para estudiar sesgos posicionales y robustez de prompts.
+- Preguntas de comprensión lectora con opciones: sobre PIQA, CosmosQA, QASC o Social IQa, el adaptador permite obtener probabilidades por opción como señal diagnóstica frente a la generación con razonamiento escrito del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas específicas del estudio:
+La model card no reporta tablas de benchmarks estándar (MMLU, HumanEval, GSM8K). Los datos de evaluación empírica que menciona el autor son:
 
-| Metrica | Resultado |
+| Dato reportado | Valor |
 |---|---|
-| Error medio en 100 preguntas sí/no con probabilidades conocidas | 11 puntos porcentuales; 18% de respuestas con error > 20 puntos |
-| Probabilidad declarada del 30% en preguntas con plantilla | Media de respuesta sí/no: 8% |
-| Probabilidad declarada del 40% en preguntas con plantilla | Media de respuesta sí/no: 14% |
-| Probabilidades declaradas del 60% al 90% | Medias dentro de ~7 puntos |
-| Sesgo hacia "no" (1.200 preguntas de negocio, mitad sí/mitad no) | 42.5% de respuestas afirmativas |
-| Exactitud en probabilidades de alerta | 75.5% |
-| Exactitud en reglas de fechas | 75.0% |
-| Exactitud juzgando si una respuesta es correcta | 72.0% |
-| Exactitud en los tres tipos más simples | ≥ 97.0% |
-| Error frente a valoraciones humanas de utilidad (escala HelpSteer2) | 0.193 (base: 0.195) |
-| Error de calibración en elección múltiple general (con calibración de choice) | 0.010 (antes 0.029) |
-| Error de calibración en HellaSwag (con calibración de choice) | 0.065 (antes 0.025) |
-| Exactitud en 1.200 preguntas de negocio con calibración sí/no desactivada | 86.2% |
-| Exactitud en 1.200 preguntas de negocio con calibración sí/no activada | 78.3% (intervalo 95%: +5.9 a +10.0 puntos a favor de desactivada) |
+| Error medio en 100 preguntas sí/no con probabilidades conocidas | 11 puntos porcentuales; 18% de respuestas con error >20 puntos |
+| Respuestas "sí" en 1,200 preguntas de negocio con plantillas (50% sí / 50% no) | 42.5% |
+| Acierto en preguntas de negocio por tipo (alert odds / date rules / juicio de corrección) | 75.5% / 75.0% / 72.0% frente a ≥97.0% en los tres tipos más simples |
+| Error de scoring frente a ratings humanos medios de HelpSteer2 | 0.193 (base: 0.195) |
+| Error de calibración en elección general (con calibración de `choice`) | 0.010 (frente a 0.029 sin calibrar) |
+| Error de calibración en HellaSwag (con calibración de `choice`) | 0.065 (frente a 0.025 sin calibrar) |
+| Precisión sí/no en 1,200 preguntas de negocio con calibración personalizada desactivada / activada | 86.2% / 78.3% (diferencia +7.9 puntos; IC95% +5.9 a +10.0, con advertencia de que las preguntas comparten plantillas) |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0.0 GB en el repositorio; el requisito real lo marca el modelo base.
-- La model card indica una descarga de 19.5 GB la primera vez que se ejecuta el script MLX, correspondiente al modelo base en el formato empleado por MLX.
-- En el ejemplo PEFT el modelo base se carga en `bfloat16` con `device_map="cpu"`, por lo que puede ejecutarse en CPU (a costa de latencia).
-- No se especifican GPU recomendadas, VRAM mínima ni throughput en la información disponible.
-- Opciones de despliegue documentadas: MLX en Apple Silicon mediante `typed_answers.py` y PEFT/PyTorch con `transformers` + `peft` (requiere NumPy, no requiere MLX).
-- La model card advierte de que el modelo se carga en cada ejecución, por lo que recomienda agrupar muchas preguntas en una sola petición para amortizar el coste de carga.
+- Tamaño de descarga del modelo base en MLX: 19.5 GB en la primera carga según la model card.
+- El adaptador LoRA por sí solo es de tamaño reducido (el repositorio aparece como 0.0 GB), pero la inferencia requiere cargar el modelo base completo.
+- VRAM/RAM estimada para inferencia: no disponible detalladamente. El script permite limitar caché de MLX (`mx.set_cache_limit(2 * 1024**3)` = 2 GiB) para evitar crecimiento de memoria en ejecuciones largas.
+- GPU recomendadas: no disponible. El script de referencia está implementado para Apple Silicon (MLX).
+- Cabe en GPU de consumidor: no disponible.
+- Opciones de despliegue conocidas: MLX en Apple Silicon mediante `typed_answers.py` y `merge_mlx.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El autor indica que el modelo se recarga en cada ejecución y recomienda agrupar muchas preguntas en una sola petición o mantener un modelo cargado con activación/desactivación del adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini Typed Answer LoRA | Adaptador LoRA sobre Inkling-2-Mini | No disponible | No disponible | Métricas específicas del estudio (ver tabla anterior) | Apache-2.0 | Hugging Face |
-| Inkling-2-Mini One-Pass Answer LoRA | Adaptador LoRA sobre Inkling-2-Mini | No disponible | No disponible | Probabilidades menos precisas en cuatro tipos de problemas de probabilidad; recomendado para cascadas | No disponible en la información | Hugging Face |
-| Inkling-2-Mini (base) | Modelo base multimodal | No disponible | No disponible | Error 0.195 frente a valoraciones humanas de utilidad | No disponible en la información | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad / notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini Typed Answer LoRA | Adaptador LoRA sobre Inkling-2-Mini | No disponible (adaptador de ~0 GB; base 19.5 GB MLX) | No disponible | apache-2.0 | HF: chris-lee-mc/Inkling-2-Mini-Typed-Answer-LoRA; 26 descargas, 1 like |
+| Inkling-2-Mini One-Pass Answer LoRA | Adaptador LoRA anterior sobre el mismo base | No disponible | No disponible | no disponible en la información | Recomendado por el autor para cascada (mejor probado en ese rol) |
+| Inkling-2-Mini (base, sin adaptador) | Modelo base | No disponible | No disponible | no disponible en la información | Genera razonamiento escrito; referencia contra la que se compara el adaptador (score 0.195 frente a 0.193) |
 
-No se dispone de datos suficientes para comparar con modelos de otras familias.
+Otros modelos comparables de la misma categoría: no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las probabilidades bajas salen demasiado bajas: con un 30% declarado en el texto la media de respuesta es 8%, y con un 40% es 14%. Si la probabilidad aparece en el texto, conviene leerla en código.
-- Los porcentajes pueden desviarse mucho: error medio de 11 puntos en 100 preguntas sí/no con probabilidades conocidas y un 18% de respuestas con error superior a 20 puntos.
-- Sesgo hacia "no": 42.5% de respuestas afirmativas en 1.200 preguntas equilibradas.
-- Menor rendimiento en preguntas que requieren cálculo o razonamiento (72.0% a 75.5%) frente a los tipos simples (≥ 97.0%).
-- Las puntuaciones apenas mejoran respecto al modelo base: error de 0.193 frente a 0.195.
-- La calibración no se transfiere de forma uniforme: mejora la elección múltiple general (0.029 a 0.010) pero empeora HellaSwag (0.025 a 0.065). Hay que verificarla en datos propios.
-- La calibración de sí/no está desactivada por defecto porque reduce la exactitud en algunos tipos de pregunta (86.2% frente a 78.3%).
-- La model card excluye explícitamente su uso en decisiones críticas de seguridad, moderación o evaluación de personas sin revisión humana, agentes y despliegue general.
-- No se han publicado datos sobre sesgos demográficos, idiomas soportados ni riesgos de alucinación más allá de las advertencias anteriores.
-- Licencia Apache-2.0, que permite uso comercial, pero el autor restringe el uso previsto a investigación.
-- Proyecto de investigación independiente, no afiliado ni respaldado por Thinking Machines Lab.
+- Probabilidades poco calibradas en el extremo bajo: en preguntas con plantilla cuyo texto indicaba 30% de probabilidad, la respuesta media de sí/no fue 8%; para 40% fue 14%. Si el texto declara explícitamente la probabilidad, debe leerse en código en lugar de confiar en el modelo.
+- Sesgo hacia "no": en 1,200 preguntas con plantillas (50% sí / 50% no) dijo "sí" solo el 42.5% de las veces.
+- Debilidad en preguntas que requieren cálculo: 75.5% en alert odds, 75.0% en date rules y 72.0% en juicio de corrección, frente a ≥97.0% en tipos simples.
+- El scoring apenas mejora respecto a la base (0.193 frente a 0.195 de error sobre ratings humanos).
+- La calibración no se transfiere de forma uniforme: mejora elección general (0.029 → 0.010) pero empeora HellaSwag (0.025 → 0.065). Debe verificarse sobre los datos propios.
+- La calibración de sí/no está desactivada por defecto: activarla reduce la precisión de 86.2% a 78.3% con una diferencia significativa, aunque el autor advierte que las plantillas compartidas pueden estrechar el intervalo de confianza.
+- Uso prohibido por el autor: decisiones críticas de seguridad, moderación o evaluación de personas sin revisión humana, agentes y despliegue general.
+- No afiliado ni respaldado por Thinking Machines Lab (proyecto de investigación independiente).
+- Licencia Apache 2.0: permite uso comercial según los términos estándar, pero las restricciones de uso declaradas por el autor deben respetarse como guía de buenas prácticas.
+- Idiomas soportados: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/chris-lee-mc/Inkling-2-Mini-Typed-Answer-LoRA
+- Hugging Face del adaptador: https://huggingface.co/chris-lee-mc/Inkling-2-Mini-Typed-Answer-LoRA
+- Adaptador anterior (One-Pass Answer LoRA): https://huggingface.co/chris-lee-mc/Inkling-2-Mini-One-Pass-Answer-LoRA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Adaptador anterior: https://huggingface.co/chris-lee-mc/Inkling-2-Mini-One-Pass-Answer-LoRA
-- Artículo arXiv referenciado: https://arxiv.org/abs/2406.08673
-- Dataset google/civil_comments: https://huggingface.co/datasets/google/civil_comments
-- Dataset nvidia/HelpSteer2: https://huggingface.co/datasets/nvidia/HelpSteer2
-- Dataset ybisk/piqa: https://huggingface.co/datasets/ybisk/piqa
-- Dataset allenai/social_i_qa: https://huggingface.co/datasets/allenai/social_i_qa
-- Dataset allenai/cosmos_qa: https://huggingface.co/datasets/allenai/cosmos_qa
-- Dataset allenai/qasc: https://huggingface.co/datasets/allenai/qasc
+- Artículo arXiv referenciado en los tags: https://arxiv.org/abs/2406.073
+- Datasets de entrenamiento/calibración citados: https://huggingface.co/datasets/google/civil_comments, https://huggingface.co/datasets/nvidia/HelpSteer2, https://huggingface.co/datasets/ybisk/piqa, https://huggingface.co/datasets/allenai/social_i_qa, https://huggingface.co/datasets/allenai/cosmos_qa, https://huggingface.co/datasets/allenai/qasc

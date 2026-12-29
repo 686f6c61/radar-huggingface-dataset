@@ -2,99 +2,88 @@
 
 ## Resumen
 
-Contour C1-95B-A7B es una recuantización GGUF de precisión mixta, no oficial, del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI, desarrollada por Nived Rajendran (@nivhypyr) como proyecto de investigación independiente. El modelo base es un transformer MoE (mixture of experts) de 98.492.739.295 parámetros almacenados con 6.760 millones de parámetros activos por token, resultado de un preentrenamiento conjunto de Mistral AI y NVIDIA en el marco de la Nemotron Coalition.
+Contour C1-95B-A7B es una recuantización GGUF de precisión mixta, no oficial, del modelo MoE `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI, desarrollada por Nived Rajendran (@nivhypyr). El objetivo del proyecto es reducir el tamaño de descarga y el consumo de memoria del modelo base hasta 37,5 GB para que pueda ejecutarse completamente residente en un Mac Apple Silicon de 64 GB, sin streaming desde SSD ni crecimiento de swap.
 
-El objetivo de esta variante es reducir el peso en disco de 75 GB a 37,5 GB mediante una cuantización guiada por sensibilidad, medida sobre las propias activaciones del modelo: los expertos enrutados se comprimen de forma agresiva (2,7 bits por peso en media, con bloques Q2_K y MXFP4), mientras que atención, expertos compartidos, embeddings, router y capas densas se mantienen en Q8_0 o F32. El resultado cabe íntegramente en un Mac Apple Silicon de 64 GB sin streaming desde SSD ni crecimiento de swap, y el modelo reporta 66,3 tokens/s de generación en un Apple M5 Max.
+La ficha corresponde a un research preview (v0.1) publicado el 18 de diciembre de 2026, con más de 10.500 descargas en el Hub. El modelo almacena 98.492.739.295 parámetros (98,49B) y activa 6,76B por token, con una arquitectura MoE de 28 capas de expertos enrutados más una capa MTP (multi-token prediction) incluida en el mismo archivo GGUF.
 
-Es relevante porque demuestra que un MoE de casi 100.000 millones de parámetros puede ejecutarse localmente en hardware de consumo de gama alta con una pérdida de fidelidad medida y pequeña, y porque incluye la capa de predicción multi-token (MTP) dentro del mismo archivo GGUF, evitando descargas adicionales. Se trata de una versión Research Preview v0.1, no afiliada ni respaldada por Mistral AI ni por NVIDIA.
+Su relevancia radica en la técnica de cuantización guiada por sensibilidad: los expertos enrutados se comprimen a unos 2,7 bits por peso (formatos Q2_K y MXFP4), mientras que atención, expertos compartidos, embeddings y cabecera de salida se conservan en Q8_0/F32, logrando un promedio de 3,05 bits por peso con una degradación medida mínima frente a la fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capa MTP y atención lineal; 28 capas de expertos enrutados más 4 capas densas |
-| Parametros totales | 98.492.739.295 (98,49B) |
-| Parametros activos | 6,76B (6.760 millones) |
-| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de arranque usa `-c 32768`) |
-| Tipos de cuantizacion | Q2_K (28,54 GB, 92,9 % de los expertos), MXFP4 (3,42 GB, 7,1 % de los expertos), Q8_0 (5,34 GB), F32 (0,19 GB); media global de 3,05 bits/peso, 2,74 bits/peso en expertos enrutados |
+| Arquitectura | Transformer MoE (mezcla de expertos) con capa MTP, cuantizado en precisión mixta |
+| Parametros totales | 98.492.739.295 (98,49B) almacenados |
+| Parametros activos | 6,76B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, MXFP4, Q8_0, F32 (media de 3,05 bits por peso; 2,74 en expertos enrutados) |
 | Idiomas soportados | No disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiqueta `license: other` en el Hub) |
-| Formato de pesos | GGUF, en dos variantes de layout: `Contour-C1-95B-A7B-llamacpp.gguf` y `Contour-C1-95B-A7B-ds4.gguf` |
-| Tamano del archivo | 37,5 GB por archivo (37.516.114.496 bytes en llama.cpp; 37.502.508.224 bytes en ds4) |
-| Modelo base | `mistralai/NemoChonk-Nano-95B-A7B-Preview` (revisión `9cd610c3`) |
-| Pipeline | text-generation |
+| Licencia | mistral-5-ecosystem-open-weight-license (tipo `other`) |
+| Formato de pesos | GGUF (variantes para llama.cpp y ds4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture of experts con 28 capas de expertos enrutados y 4 capas densas, con 98,49B de parámetros almacenados y 6,76B activos por token. Incorpora atención lineal junto a la atención estándar, expertos compartidos y una capa de predicción multi-token (MTP) que permite decodificación especulativa. El modelo procede de un preentrenamiento conjunto de Mistral AI y NVIDIA dentro de la Nemotron Coalition; no se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El modelo base es un MoE de Mistral AI, preentrenado conjuntamente con NVIDIA en el marco de la Nemotron Coalition, con 28 capas de expertos enrutados, capas de atención convencional y lineal, expertos compartidos, 4 capas densas y una capa de multi-token prediction (MTP). El proyecto Contour no reentrena el modelo: aplica una recuantización GGUF de precisión mixta guiada por sensibilidad y basada en activaciones medidas sobre el propio modelo.
 
-La contribución técnica de esta ficha es la cuantización: Contour C1 aplica una requantización de precisión mixta guiada por sensibilidad e informada por activaciones. La precisión se reparte de forma desigual: los pesos grandes de los expertos enrutados se comprimen agresivamente usando información de importancia medida sobre las activaciones del propio modelo, y los componentes más sensibles conservan más precisión. Todo lo que queda fuera de los expertos enrutados mantiene el formato de la cuantización de origen. En concreto, las proyecciones up y down de los expertos usan Q2_K en las 28 capas MoE y en la capa MTP, salvo las proyecciones down de las capas 10, 12, 13 y 14 (numeración ds4: 12, 14, 15 y 16), que conservan MXFP4, el formato nativo del modelo. Atención, atención lineal, expertos compartidos, FFN densas, routers, embeddings y cabeza de salida permanecen en Q8_0 o F32. Los dos archivos GGUF comparten bloques de pesos cuantizados byte a byte idénticos; solo difieren nombres, numeración de capas y algunos parámetros float32 pequeños, con una divergencia KL de 0,0075 (wiki) y 0,0026 (código) y coincidencia top-1 del 98,7 % y 99,7 % en 1.024 posiciones reservadas.
+La distribución de precisión es asimétrica: el 92,9% de los expertos enrutados (lado *up* en las 28 capas y lado *down* en 24, más los expertos de la capa MTP) se comprime a Q2_K (28,54 GB); el 7,1% restante (lado *down* en 4 capas: 10, 12, 13 y 14 en numeración llama.cpp) conserva el formato nativo MXFP4 (3,42 GB); y todo lo que queda fuera de los expertos enrutados —embeddings, cabecera de salida, atención, expertos compartidos, capas densas, routers y proyecciones— permanece en Q8_0/F32 (5,53 GB combinados). El resultado son dos ficheros (para llama.cpp y para ds4) con bloques de pesos idénticos byte a byte; la divergencia KL de siguiente token entre ambos es de 0,0075 (wiki) y 0,0026 (código), con coincidencia top-1 del 98,7% y 99,7%. El código de construcción y el texto de calibración no están publicados, por lo que no es posible reconstruir los ficheros bit a bit.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con el modelo base NemoChonk-Nano-95B-A7B-Preview.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base; no hay evaluación específica publicada en la información disponible.
-- Generación de código: la divergencia KL entre los dos layouts GGUF se midió sobre un conjunto de código, lo que indica que la cuantización preserva el comportamiento en ese dominio.
-- Decodificación especulativa mediante la capa MTP incluida en el mismo archivo GGUF.
-- Atención lineal combinada con atención estándar, según la arquitectura del modelo base.
-- No hay información disponible sobre soporte de tool calling, function calling, uso como agente, capacidades multilingües ni modos de pensamiento con etiquetas think.
+- Generación de texto autoregresiva con el pipeline `text-generation` indicado en el Hub.
+- Razonamiento y decodificación multi-token gracias a la capa MTP incluida en el mismo fichero GGUF.
+- Enrutamiento eficiente de expertos: solo 6,76B de parámetros activos por token sobre 98,49B almacenados, lo que reduce el coste de cómputo por token.
+- Inferencia local en Apple Silicon con llama.cpp (soporte NemoChonk introducido en el PR #35028, fusionado el 17 de diciembre de 2026) y con ds4 (DwarfStar).
+- Compatibilidad con `endpoints_compatible`, según los metadatos del Hub.
+- Capacidades de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac Apple Silicon de 64 GB: el archivo de 37,5 GB se carga completo en memoria con `llama-server -m ... -ngl 999`, sin streaming desde SSD ni swap, lo que permite ejecutar un MoE de 98,49B en un portátil o sobremesa de gama alta.
-- Servidor de generación de texto autoalojado: `llama-server` expone una API compatible con endpoints, y el modelo reporta 66,3 tokens/s en un Apple M5 Max, adecuado para aplicaciones interactivas de un solo usuario o pocos usuarios concurrentes.
-- Aceleración de generación con MTP: al estar la capa de predicción multi-token dentro del mismo GGUF, se puede activar la decodificación especulativa sin descargar ni gestionar un archivo adicional.
-- Evaluación de técnicas de compresión: el paquete incluye un paper técnico y los archivos con SHA-256 verificable, por lo que sirve como caso de estudio reproducible de cuantización guiada por sensibilidad en MoE.
-- Despliegue en entornos con memoria limitada: la reducción de 75 GB a 37,5 GB permite alojar el modelo en máquinas que no podrían cargar la versión de origen, manteniendo atención y expertos compartidos en Q8_0.
-- Investigación comparativa de layouts: los dos GGUF (llama.cpp y ds4) permiten medir el efecto del layout de tensores en la fidelidad de salida con métricas ya publicadas (KL y coincidencia top-1).
+- Inferencia local en Mac Apple Silicon de 64 GB: con 37,5 GB el modelo queda completamente residente en memoria unificada, sin streaming desde SSD ni swap, lo que permite ejecutarlo de forma interactiva en equipos como el M5 Max (donde el autor reporta 66,3 tokens/s).
+- Experimentación en investigación sobre cuantización de MoE: el papel técnico documenta la metodología de cuantización guiada por sensibilidad y activaciones, útil como referencia para proyectos de compresión de modelos dispersos.
+- Evaluación de calidad frente al modelo base: los ficheros están pensados para comparar la degradación de precisión mixta (2,74 bits en expertos) frente a `NemoChonk-Nano-95B-A7B-Preview` en tareas de generación de texto y código.
+- Despliegue en entornos con presupuesto de memoria ajustado: al reducir la huella de 98,5B parámetros a 37,5 GB, el modelo puede servirse en nodos donde una versión en fp16/bf16 no cabría.
+- Prototipado de aplicaciones de texto con llama.cpp: cualquier pipeline compatible con GGUF y soporte NemoChonk (inferencia local, scripts de evaluación, generación de documentación técnica) puede cargar el modelo directamente.
+- Investigación sobre formatos híbridos de cuantización: la combinación Q2_K + MXFP4 + Q8_0 + F32 en un solo fichero sirve de banco de pruebas para estudiar el impacto de la precisión selectiva en expertos.
+- Ejecución con ds4 (DwarfStar): la variante específica del motor ds4 permite comparar el rendimiento entre ambos runtimes con pesos idénticos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Velocidad de generación | 66,3 tokens/s en Apple M5 Max |
-| Divergencia KL entre layouts GGUF (wiki) | 0,0075 |
-| Divergencia KL entre layouts GGUF (código) | 0,0026 |
-| Coincidencia top-1 entre layouts (wiki) | 98,7 % |
-| Coincidencia top-1 entre layouts (código) | 99,7 % |
-| Posiciones evaluadas | 1.024 posiciones reservadas |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor advierte que los resultados son preliminares, proceden de una sola máquina y de conjuntos de evaluación pequeños o ejecuciones únicas de benchmarks completos.
+No se han publicado resultados de benchmarks en la información disponible. El autor advierte que es un research preview v0.1 y que los resultados proceden de una única máquina, con conjuntos de evaluación pequeños o ejecuciones únicas de benchmarks completos. El único dato de rendimiento citado es la velocidad de generación de 66,3 tokens/s en Apple M5 Max, junto con las métricas de similitud entre los dos ficheros (divergencia KL de 0,0075 en wiki y 0,0026 en código; top-1 del 98,7% y 99,7% en 1.024 posiciones reservadas).
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 37,5 GB de pesos más overhead de contexto; el autor indica ejecución completamente residente en un Mac Apple Silicon de 64 GB sin swap.
-- GPU recomendadas: Apple M5 Max (velocidad medida de 66,3 tokens/s); no hay datos publicados para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí en equipos Apple Silicon de 64 GB de memoria unificada; no hay información sobre GPUs NVIDIA de consumo.
-- Opciones de despliegue: llama.cpp (recomendado, requiere un build con soporte NemoChonk, PR #35028 merged el 2026-12-17 o posterior; probado en el commit `3ea58b1`) y ds4 (DwarfStar). No hay información sobre vLLM, Ollama o TGI.
-- Latencia y throughput: 66,3 tokens/s de generación en Apple M5 Max; no se dispone de latencia de primer token.
+- VRAM/RAM: 37,5 GB para el fichero GGUF completo; el autor indica que cabe completamente en un Mac Apple Silicon de 64 GB sin streaming ni swap.
+- GPU recomendadas: no disponible de forma explícita; el caso de referencia es Apple M5 Max con 66,3 tokens/s.
+- Compatibilidad con GPU de consumidor: no se documenta para NVIDIA/AMD, pero el tamaño de 37,5 GB encaja en tarjetas de 48 GB o superiores, y no en tarjetas de 24 GB sin offload. El README se centra en Apple Silicon.
+- Opciones de despliegue: llama.cpp (build con soporte NemoChonk, PR #35028 o posterior; probado en el commit `3ea58b1`) y ds4 (DwarfStar).
+- Latencia y throughput: 66,3 tokens/s en M5 Max; el resto de medidas no disponibles.
+- Almacenamiento: 75 GB de tamaño total del repositorio, con dos ficheros GGUF de 37,5 GB cada uno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Contour C1-95B-A7B (esta ficha) | 98,49B | 6,76B | No disponible | GGUF, 37,5 GB | mistral-5-ecosystem-open-weight-license | Hugging Face, 8.921 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 98,49B | 6,76B | No disponible | Pesos de origen, repo de 75 GB | No disponible | Hugging Face |
-| Contour-C1-95B-A7B-ds4.gguf | 98,49B | 6,76B | No disponible | GGUF, 37,5 GB (layout ds4) | mistral-5-ecosystem-open-weight-license | Incluido en el mismo repo |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~100B con ~7B activos) en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Contour C1-95B-A7B (este) | 98,49B totales, 6,76B activos | No disponible | mistral-5-ecosystem-open-weight-license | GGUF en HF (75 GB de repo) | Cuantización GGUF de precisión mixta, 37,5 GB |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 98,49B totales, 6,76B activos | No disponible | Licencia del modelo base (no especificada en la información) | HF, revisión `9cd610c3` | Modelo base oficial, sin cuantizar |
+| Otros MoE GGUF de la familia Mistral | No disponible | No disponible | No disponible | No disponible | No se han encontrado comparables concretos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Versión Research Preview v0.1: los resultados son preliminares, de una sola máquina y con conjuntos de evaluación pequeños o ejecuciones únicas.
-- Proyecto no oficial: no está afiliado ni respaldado por Mistral AI ni por NVIDIA.
-- Los expertos enrutados se comprimen a unos 2,7 bits por peso, lo que implica pérdida de precisión frente al modelo base; la fidelidad medida se limita a divergencia KL y coincidencia top-1 entre layouts, no frente al modelo original.
-- El código de construcción y el texto de calibración exacto no están publicados, por lo que los archivos no se pueden reconstruir bit a bit.
-- La licencia `mistral-5-ecosystem-open-weight-license` impone condiciones de uso comercial que deben revisarse en el archivo LICENSE.md antes de desplegar en producción.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto máxima.
-- Requiere un build de llama.cpp con soporte NemoChonk (PR #35028 o posterior); versiones anteriores no cargarán el modelo.
-- No hay datos de rendimiento en GPUs NVIDIA ni de despliegue en servidores con múltiples usuarios concurrentes.
+- Research preview v0.1: los resultados son preliminares, obtenidos en una sola máquina y con conjuntos de evaluación pequeños o ejecuciones únicas; no deben tratarse como definitivos.
+- Cuantización agresiva: el 92,9% de los expertos enrutados está en Q2_K (unos 2,7 bits por peso), lo que puede degradar tareas sensibles a la precisión más allá de lo medido en las pruebas de divergencia KL.
+- No reproducible bit a bit: el código de construcción y el texto de calibración no están publicados, por lo que los ficheros no se pueden regenerar de forma determinista.
+- Licencia restrictiva: la licencia `mistral-5-ecosystem-open-weight-license` condiciona el uso comercial; conviene revisar sus términos completos antes de producción.
+- Proyecto no afiliado: no está afiliado ni respaldado por Mistral AI ni NVIDIA, y es una requantización no oficial del modelo base.
+- Idiomas y contexto: no se especifican idiomas soportados ni longitud de contexto en la información proporcionada.
+- Integración con llama.cpp: requiere un build con soporte NemoChonk (PR #35028, fusionado el 17 de diciembre de 2026, o posterior); versiones antiguas no cargarán el modelo.
+- Riesgo de alucinación: no evaluado en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Paper técnico: https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF/blob/main/papers/Contour-C1.pdf
+- Paper técnico (PDF): https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF/blob/main/papers/Contour-C1.pdf
 - Fuente LaTeX del paper: https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF/blob/main/papers/Contour-C1.tex
-- Motor ds4 (DwarfStar): https://github.com/devteapot/ds4
+- DOI: https://doi.org/10.5281/zenodo.25513484
+- Repositorio ds4: https://github.com/devteapot/ds4
 - Perfil del autor: https://huggingface.co/nivhypyr

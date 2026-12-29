@@ -48,7 +48,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-24T09:36:07.904Z",
-  "removal_pattern": "author_purge",
+  "removal_pattern": "account_gone",
   "renamed_to": "nerology/Nero-XS-1.1",
   "renamed_at": "2026-12-09T08:16:38.364Z",
   "benchmarks": [

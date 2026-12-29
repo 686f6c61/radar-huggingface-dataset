@@ -5,7 +5,7 @@
   "author": "flowcraft-wm",
   "url": "https://huggingface.co/flowcraft-wm/wan-vae-minecraft-128-224",
   "created_at": "2026-04-22T21:54:33.000Z",
-  "updated_at": "2026-12-20T14:07:16.000Z",
+  "updated_at": "2026-12-28T21:46:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
   "tags": [
     "diffusers",
     "safetensors",
+    "minecraft",
     "vae",
     "video",
     "wan",
@@ -45,5 +46,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Flowcraft - Minecraft Mods - CurseForge",
+      "url": "https://www.curseforge.com/minecraft/mc-mods/flowcraft",
+      "snippet": "Dec 20, 2026 · Makes the world behave more like real life, starting with water that actually flows, splashes and floods. Download …"
+    },
+    {
+      "title": "Flowcraft - Files - Minecraft Mods - CurseForge",
+      "url": "https://www.curseforge.com/minecraft/mc-mods/flowcraft/files/all",
+      "snippet": "Dec 20, 2026 · Makes the world behave more like real life, starting with water that actually flows, splashes and floods. Download …"
+    },
+    {
+      "title": "Minecraft's Most REALISTIC Water Mod? (Flowcraft 1.21.1)",
+      "url": "https://www.youtube.com/watch?v=7KvoAakygYU",
+      "snippet": "Nov 28, 2026 · This NEW Minecraft mod \"Flowcraft\" adds realistic fluid physics to water and lava! and in this video, I push this mod …"
+    }
+  ]
 }

@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Qwen 3.8 Flash Next 177B Uncensored es un build comunitario derivado del modelo base Qwen/Qwen3.8-Flash-Next, distribuido por el usuario benANONYMOUS en Hugging Face en formatos GGUF y MLX. Se trata de una variante "abliterated" o "uncensored", es decir, con las capas de rechazo parcialmente neutralizadas mediante tecnicas de abliteration, orientada a usos donde los filtros estandar del modelo base resultan restrictivos. El checkpoint completo contiene 176.943.899.520 parametros segun los metadatos del Hub.
+Qwen 3.8 Flash Next 177B Uncensored es una distribucion comunitaria del modelo base Qwen/Qwen3.8-Flash-Next, publicada por el usuario benANONYMOUS en Hugging Face en formatos GGUF y MLX. Se trata de una variante "abliterated" y "uncensored", es decir, con las capas de rechazo del modelo original modificadas para reducir las negativas a peticiones sensibles. El checkpoint declara 176.943.899.520 parametros (unos 177B) y una arquitectura de mezcla de expertos (MoE) segun las etiquetas del repositorio, con pipeline image-text-to-text, lo que indica soporte multimodal de imagen y texto.
 
-El modelo emplea una arquitectura MoE (mixture of experts) heredada de la familia Qwen 3.8, con capacidades multimodales de tipo image-text-to-text, soporte de razonamiento con "etiquetas think" y post-entrenamiento orientado a un modo de pensamiento eficiente en tokens. La distribucion incluye cuantizaciones agresivas (IQ1_M, IQ3_M, IQ3_XXS, Q3_K_XL, Q5_K_XL y BF16) pensadas para ejecutar un modelo de 177B en hardware de consumo o en configuraciones con VRAM limitada mediante streaming de expertos.
-
-Su relevancia actual radica en que permite ejecutar un MoE de gran tamano en equipos modestos gracias a cuantizaciones de 3,23 a 3,84 bits por peso, con soporte de llama.cpp y MLX, y con un formato adicional propio llamado Strata que separa el trunk del modelo de una tabla de embeddings n-gram (PLE) y de las cabezas de vision.
+La relevancia de esta ficha radica en que el modelo combina un tamano de 177B con cuantizaciones agresivas (IQ1_M, IQ3_M, Q3_K_XL, Q5_K_XL) que permiten desplegarlo en GPUs de 80-128 GB de VRAM, o en Macs con 96-128 GB de RAM unificada mediante MLX. El repositorio ocupa 1103,2 GB e incluye dos disposiciones distintas: una copia "stock" en la raiz con GGUFs autocontenidos para llama.cpp y una copia "Strata" con packs troceados para colocacion jerarquica en VRAM, RAM y NVMe. La licencia declarada es qwen-community-1.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de Qwen 3.8 Flash Next); multimodal image-text-to-text |
-| Parametros totales | 176.943.899.520 |
+| Arquitectura | MoE (mezcla de expertos) segun etiquetas del repositorio; detalles exactos no disponibles |
+| Parametros totales | 176.943.899.520 (~177B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card (la configuracion debe consultarse en los ficheros del checkpoint; el autor indica un max-context de 16.384 tokens en el ejemplo de Strata) |
-| Tipos de cuantizacion | GGUF: IQ1_M, IQ3_M, IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16; MLX: IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16 |
+| Longitud de contexto | no disponible en la model card (el ejemplo de Strata usa `--max-context 16384`) |
+| Tipos de cuantizacion | IQ1_M, IQ3_M, IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16 (GGUF); IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16 (MLX) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en el Hub) |
+| Licencia | qwen-community-1.0 (etiqueta `license: other`) |
 | Formato de pesos | safetensors, GGUF, MLX |
+| Modelo base | Qwen/Qwen3.8-Flash-Next |
+| Tamano del repositorio | 1103,2 GB |
+| Pipeline | image-text-to-text (multimodal) |
+| Descargas / likes | 35.561 descargas, 7 likes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de tipo mixture of experts heredado del modelo base Qwen/Qwen3.8-Flash-Next, con capacidad multimodal (pipeline image-text-to-text) y un bloque de proyeccion de vision en BF16 (mmproj). El build incorpora una tabla PLE (n-gram) tratada como tensor diferenciado en el formato Strata, con `ple_conv1d` en F16 y una capa con `ple_key` en IQ3_S. La model card indica que este GGUF no incluye bloque NextN/MTP, por lo que no se pueden construir packs de drafting MTP en modo servidor; la decodificacion especulativa disponible es la de tipo suffix drafting (`--spec 2`).
+La model card identifica el modelo como una build MoE de la familia Qwen3.8 Flash Next, con 177B de parametros totales y etiquetas que apuntan a "reasoning", "efficient-thinking", "token-efficient", "post-training" y "Strata". No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El proceso de "abliteration" (eliminacion de direcciones de rechazo en los pesos) es el que da lugar a la variante "uncensored", pero el autor no detalla la metodologia empleada.
 
-Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. Los tags del modelo indican post-training, reasoning, efficient-thinking y token-efficient, y la variante se describe como "abliterated" y "uncensored", lo que implica una modificacion post-entrenamiento de las capas de rechazo respecto al modelo base. El autor indica que las cuantizaciones IQ1_M e IQ3_M se generaron con llama.cpp a partir del fichero BF16 usando su propia imatrix, con excepciones forzadas por la forma de los tensores: los expertos down y el down del experto compartido en IQ4_NL, la tabla PLE en Q4_0, los routers y normas 1-D en F32.
+Un detalle tecnico destacable es la construccion de las cuantizaciones hibridas 1/3/5: los GGUFs IQ1_M e IQ3_M se generaron con llama.cpp a partir del BF16 del repositorio usando su imatrix, con expertos gate/up en IQ1_M o IQ3_XXS, expertos down y tensores pequenos protegidos en Q3/Q5, embeddings de tokens en IQ3_S y salida en Q5_K. Se documentan excepciones forzadas por forma: los expertos down y el experto compartido down van en IQ4_NL (su forma de 640 columnas no admite tipo de bloque 256), la tabla PLE (n-gram) va en Q4_0 (160 columnas, solo tipos de bloque 32) y `ple_conv1d` en F16. La disposicion Strata separa un fichero Engram compartido de 54,4 GB (q8_0) y un proyector visual BF16 de 0,9 GB (`mmproj-qwen3.8-flash-next-177b-uncensored-bf16.gguf`).
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento con etiquetas think.
-- Modo de pensamiento eficiente en tokens (efficient-thinking, token-efficient).
-- Comprension de imagen y texto (pipeline image-text-to-text).
-- Capacidades de codigo y matematicas segun los tags de la familia Qwen 3.8 (no verificadas con benchmarks en esta ficha).
-- Comportamiento "uncensored": rechazo reducido frente a solicitudes del modelo base.
-- Compatibilidad con endpoints en el Hub (tag endpoints_compatible).
-- Formatos de ejecucion: llama.cpp (GGUF), MLX, y el formato propio Strata con cache de expertos, KV int8 y spec drafting.
-- Soporte de cuantizaciones muy bajas (IQ1_M de 3,23 bpw) que permiten ejecucion en equipos con VRAM limitada.
+- Generacion de texto conversacional en formato multi-turno.
+- Razonamiento con modo de pensamiento eficiente en tokens (etiquetas think, segun las etiquetas "reasoning", "efficient-thinking" y "token-efficient").
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con proyector visual separado en GGUF.
+- Capacidades de codigo y matematicas inferidas de la familia Qwen3, aunque no se detallan en la model card.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Capacidades multilingues: no disponibles (el campo de idiomas del Hub esta vacio).
+- Variante sin censura (abliterated) que reduce los rechazos del modelo base.
 
 ## Casos de uso
 
-- Investigacion sobre desalineacion de filtros: el modelo permite estudiar los efectos de la abliteration sobre el comportamiento de un MoE grande de 177B en comparacion con el modelo base Qwen3.8-Flash-Next.
-- Ejecucion local en hardware de consumo: con la cuantizacion IQ1_M (71,4 GB) es posible cargar el modelo en equipos con 121 GiB de RAM y GPU de 16 GB mediante streaming de expertos desde disco, como demuestra el benchmark del autor en un AMD Ryzen 9 5950X con Radeon RX 6800 XT.
-- Agentes de vision-lenguaje en produccion: al soportar image-text-to-text y un block de proyeccion de vision en BF16, permite analisis de imagenes con instrucciones de texto en entornos donde los filtros estandar son demasiado restrictivos.
-- Analisis de contenido sensible (seguridad, contenidos para adultos, redaccion creativa sin recortes): el modo uncensored evita rechazos automaticos en dominios donde el modelo base puede negarse a responder.
-- Experimentacion con el formato Strata: investigacion sobre compresion de MoE con tabla PLE separada, cache de expertos automatica, KV int8 y spec drafting (suffix drafting) en llama.cpp.
-- Fine-tuning y destilacion sobre un MoE grande: el checkpoint BF16 en safetensors permite partir de una base de 176.943.899.520 parametros para adaptaciones especificas.
-- Benchmarking de inferencia en streaming de expertos desde almacenamiento: el ejemplo del autor mide prefill y decode sobre un mirror ZFS con HDD, lo que resulta util para validar configuraciones de despliegue de bajo coste.
+- Despliegue local de un modelo de 177B en estaciones de trabajo con GPU de 80-96 GB: la cuantizacion IQ1_M (82,8 GB, 3,74 bpw) permite cargar el modelo completo en una A100 80GB o H100 80GB con offload parcial, y la IQ3_M (85,0 GB) en GPUs de 96 GB.
+- Inferencia en Apple Silicon de gama alta: las variantes MLX3 (81,6 GB) y MLX5 (125,8 GB) estan pensadas para Macs con 96 GB y 128 GB de RAM unificada respectivamente, lo que habilita ejecutar un MoE de 177B en un Mac Studio.
+- Analisis multimodal de documentos e imagenes: al cargar el proyector `mmproj` de 0,9 GB, el modelo puede describir imagenes, extraer texto de capturas o responder preguntas sobre diagramas dentro de un flujo conversacional.
+- Generacion de texto sin filtros editoriales: la naturaleza "uncensored" lo hace adecuado para investigacion sobre seguridad de modelos, red-teaming y analisis de sesgos, donde se necesita observar las respuestas del modelo sin capas de rechazo.
+- Experimentacion con decodificacion especulativa y colocacion jerarquica de memoria: los packs Strata permiten servir el modelo con `--spec 2` (suffix drafting) y cache de expertos automatico, util para investigar tecnicas de inferencia eficiente en MoE de gran tamano.
+- Fine-tuning y evaluacion comparativa de cuantizaciones: al incluir BF16 junto a IQ1_M, IQ3_M y Q5_K_XL en el mismo repositorio, sirve como banco de pruebas para medir la perdida de calidad por cuantizacion en un MoE de 177B.
+- Integracion en pipelines de investigacion con llama.cpp: los GGUFs de la raiz son autocontenidos (con la tabla PLE embebida), lo que simplifica su carga en entornos de laboratorio sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica medidas de rendimiento de inferencia medidas el 2026-12-22 en un AMD Ryzen 9 5950X (16c/32t), 121 GiB de RAM, AMD Radeon RX 6800 XT 16 GB (gfx1030, ROCm/HIP), Ubuntu 26.04.1 LTS (kernel 7.0.0-43), con el modelo en un mirror ZFS sobre 2 HDD Seagate de 16 TB y sistema en NVMe Samsung 970 EVO Plus 1 TB. El workload fue de 836 tokens de prompt, 128 tokens generados, greedy, KV int8 y modo generate con `--spec 2`. La model card indica que el working set de expertos (40-50 GB) excede los 16 GB de VRAM, por lo que la decodificacion esta limitada por el streaming de expertos desde el mirror de HDD. Los valores numericos concretos de prefill y decode se truncan en el material proporcionado.
-
-| Benchmark | Resultado | Configuracion |
-|---|---|---|
-| Prefill y decode (en tokens/s) | no disponible (datos truncados en la informacion proporcionada) | Ryzen 9 5950X, 121 GiB RAM, RX 6800 XT 16 GB, KV int8, `--spec 2`, prompt 836 tokens, 128 tokens generados |
-
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el working set de expertos se situa en 40-50 GB segun la model card; los tamaños de fichero son 71,4 GB (IQ1_M, 3,23 bpw) y 85,0 GB (IQ3_M, 3,84 bpw), mas una tabla PLE/Engram de 54,4 GB en formato Q8_0 para Strata.
-- GPU recomendadas: el autor ha probado AMD Radeon RX 6800 XT 16 GB (gfx1030, ROCm/HIP) en modo streaming de expertos; para encajar los expertos en VRAM se necesitaria aproximadamente 48 GB o mas (o multi-GPU o RAM del sistema), por lo que GPU tipo A100 80 GB, H100 o configuraciones de 2 x 24 GB serian las opciones para inferencia sin streaming.
-- Consumer GPU: no cabe en una GPU de consumo de 16 GB sin streaming de expertos desde RAM o disco; con la cuantizacion IQ1_M y CPU con mas de 100 GB de RAM es viable, como demuestra el benchmark del autor.
-- Opciones de despliegue: llama.cpp (GGUF), MLX (en Apple Silicon), y el runtime Strata con `--expert-cache auto`, KV int8, `--ple-io mmap` y suffix drafting. vLLM, TGI y Ollama no estan confirmados para este checkpoint en la informacion proporcionada.
-- Latencia y throughput: depende fuertemente del estado de la page cache y del almacenamiento; el autor reporta rangos observados en lugar de un valor unico y advierte que "numbers move substantially with page-cache state".
+- VRAM para inferencia segun la tabla del autor (offload completo, contexto moderado):
+  - IQ1_M GGUF: 82,8 GB de peso, 80 GB de VRAM.
+  - IQ3_M GGUF: 85,0 GB de peso, 96 GB de VRAM.
+  - Q3_K_XL GGUF: 93,1 GB de peso, 96 GB de VRAM.
+  - Q5_K_XL GGUF: 127,0 GB de peso, 128 GB de VRAM.
+- MLX en Mac: MLX3 requiere 96 GB de RAM del sistema; MLX5 requiere 128 GB de RAM del sistema (incluye 6 GiB de sobrecarga de sistema y cache KV int8 a contexto maximo).
+- Vision: anade el proyector `mmproj-qwen3.8-flash-next-177b-uncensored-bf16.gguf` de 0,9 GB.
+- GPUs recomendadas: A100 80GB, H100 80GB para IQ1_M; GPUs de 96 GB o superiores para IQ3_M y Q3_K_XL; configuraciones de 128 GB para Q5_K_XL.
+- No cabe en GPUs de consumo (RTX 4090 de 24 GB) con offload completo; solo es viable con offload parcial a RAM del sistema, con la penalizacion de latencia correspondiente.
+- Opciones de despliegue: llama.cpp (formatos GGUF), runtime MLX para Apple Silicon, y el motor Strata para los packs jerarquicos VRAM/RAM/NVMe.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| Qwen 3.8 Flash Next 177B Uncensored (este build) | 176.943.899.520 | no disponible | benchmark de inferencia en streaming desde HDD (sin datos de calidad) | qwen-community-1.0 | Hugging Face, GGUF y MLX |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Otras variantes abliterated/uncensored de la familia Qwen 3.8 | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas; las filas anteriores recogen unicamente los datos citados.
+| Qwen 3.8 Flash Next 177B Uncensored (este) | ~177B (MoE) | no disponible | qwen-community-1.0 | GGUF, MLX, safetensors | Variante abliterated, multimodal |
+| Qwen/Qwen3.8-Flash-Next (base) | ~177B (MoE) | no disponible | qwen-community-1.0 | safetensors | Modelo original sin modificacion de rechazo |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" reduce los filtros de rechazo, lo que aumenta el riesgo de generar contenido sensible, inseguro o legalmente problematico; no es apta para despliegues publicos sin moderacion adicional.
-- El riesgo de alucinacion es el propio de un MoE de 177B cuantizado a 3,23 bpw en IQ1_M; la cuantizacion ultra baja introduce degradacion adicional en calidad.
-- El modelo base Qwen 3.8 puede tener sesgos heredados no evaluados en esta ficha.
-- Los idiomas soportados no estan indicados; no hay garantia de calidad multilingue para idiomas distintos de los evaluados por el modelo base.
-- La licencia qwen-community-1.0 impone restricciones de uso comercial que deben revisarse antes de produccion; la model card no detalla los terminos.
-- Sin bloque NextN/MTP en este GGUF: no se puede usar draft MTP en servidor, solo suffix drafting (`--spec 2`).
-- El rendimiento de inferencia depende del almacenamiento y de la page cache; con HDD el decode es muy lento por el streaming de expertos.
-- El autor advierte que el nombre y la designacion de 177B reflejan la identidad declarada del build y que la arquitectura exacta, el numero de parametros activos y la longitud de contexto deben consultarse en los ficheros de configuracion del checkpoint.
-- No se han verificado los comandos de lanzamiento ni las versiones de runtime recomendadas; la model card indica explicitamente que no incluye un comando fijo.
+- El proceso de abliteration elimina las capas de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado; no es apto para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad del modelo tras la cuantizacion y la abliteration.
+- La cuantizacion IQ1_M (3,74 bpw efectivos) implica una perdida de calidad significativa frente al BF16; el autor no publica evaluaciones comparativas entre cuantizaciones.
+- Los datos de arquitectura (parametros activos, longitud de contexto, tokenizador) no estan documentados en la model card; el autor remite a los ficheros de configuracion del checkpoint.
+- El modelo no incluye bloque NextN/MTP, por lo que no se pueden construir packs de drafting MTP en modo servidor con Strata; solo suffix drafting (`--spec`).
+- La licencia qwen-community-1.0 impone restricciones de uso comercial que deben revisarse antes de desplegar en produccion; la etiqueta `license: other` del Hub indica que no es una licencia estandar.
+- El repositorio ocupa 1103,2 GB, lo que exige almacenamiento considerable y descargas largas.
+- El campo de idiomas esta vacio en el Hub, por lo que el soporte multilingue no esta verificado.
+- El autor advierte que la ilustracion de arquitectura de la model card es conceptual y no un diagrama verificado capa por capa.
 
 ## Enlaces
 

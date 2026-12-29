@@ -2,103 +2,96 @@
 
 ## Resumen
 
-Trelis/speaker-separation-1 es un modelo de separación de voces multi-hablante desarrollado por Trelis, publicado bajo licencia Apache-2.0 y empaquetado únicamente en formato safetensors. Separa mezclas de audio mono en pistas individuales por hablante a 48 kHz nativos, cubriendo de 1 a N hablantes y 9 idiomas (inglés, español, portugués, francés, alemán, mandarín, japonés, árabe e hindi), sin necesidad de pistas de referencia externas ni marcas temporales manuales.
+Trelis/speaker-separation-1 es un modelo de separación de hablantes (speaker separation) y extracción de hablante objetivo (target speaker extraction) desarrollado por Trelis. Su pipeline es audio-to-audio y opera de forma nativa a 48 kHz, frente a los 24 kHz habituales en la categoría. Separa mezclas mono con entre 1 y N hablantes (la API alojada admite hasta 14) sin necesidad de pistas de inscripción externas ni marcas temporales manuales: el propio modelo infiere la actividad de los hablantes a partir de la mezcla.
 
-El modelo combina un codificador partido de 24 capas basado en facebook/w2v-bert-2.0 con un puente de flow matching de 4 pasos y un decodificador de audio de 48 kHz (AudioVAE V2 de openbmb/VoxCPM2). El total de parámetros registrados en los metadatos del Hub es de 638.772.865 y el repositorio ocupa 8,4 GB.
+Cuenta con 638.772.865 parámetros (unos 639 millones) y se distribuye exclusivamente como pesos `.safetensors` (tamaño de repo de 8,4 GB, incluyendo los pesos del decodificador a 48 kHz). Soporta 9 idiomas (inglés, español, portugués, francés, alemán, chino mandarín, japonés, árabe e hindi) y se publica bajo licencia Apache-2.0, lo que permite uso comercial amplio.
 
-Su relevancia actual radica en que resuelve la separación de hablantes sin indicaciones externas (diarización automática integrada con nvidia/Nemotron-3-Diarization) y con supresión explícita del hablante solapado, un escenario crítico en llamadas reales, reuniones a distancia y transcripción de audio en producción. La ficha se basa únicamente en la información disponible en el Hub y la model card.
+Su relevancia actual radica en combinar separación nativa a 48 kHz sin pérdidas con funcionamiento sin sugerencias del usuario (zero caller hints) y una licencia permisiva, algo poco habitual en esta categoría, donde predominan alternativas con licencias no comerciales (CC-BY-NC) o resolución de 24 kHz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador w2v-bert-2.0 de 24 capas (partido en dos mitades de 12), con CS-MHA en la capa 18, puente DiT RoPE-Conformer + AdaLN de 48,8 M con flow matching de 4 pasos y decodificador AudioVAE V2 a 48 kHz |
-| Parametros totales | 638.772.865 (metadatos del Hub) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible (el modelo procesa audio; no se declara ventana de contexto en tokens) |
+| Arquitectura | Encoder dividido tipo w2v-BERT 2.0 de 24 capas, con atención cruzada entre hablantes (CS-MHA) en la capa 18, bridge DiT RoPE-Conformer con AdaLN para flow matching de 4 pasos y decodificador AudioVAE V2 |
+| Parametros totales | 638.772.865 (aproximadamente 639 millones) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de audio; procesa la mezcla completa en pasos de 4 y referencias de hasta 3 s) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en, es, pt, fr, de, zh, ja, ar, hi (9 idiomas) |
-| Licencia | apache-2.0 |
+| Idiomas soportados | Inglés (en), español (es), portugués (pt), francés (fr), alemán (de), mandarín (zh), japonés (ja), árabe (ar) e hindi (hi) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (model.safetensors y audiovae.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un codificador facebook/w2v-bert-2.0 de 24 capas que se divide en dos mitades. Las capas 0 a 11 codifican la mezcla mono una sola vez; las capas 12 a 23 se bifurcan en ramas por hablante condicionadas por probabilidades soft de actividad del hablante a 12,5 Hz (Silencio, Objetivo, No objetivo, Solapamiento) y por una referencia de timbre autoextraída. En la capa 18 se introduce Cross-Speaker Self-Attention (CS-MHA) para coordinar conjuntamente los fotogramas solapados entre hablantes.
+El modelo se construye sobre una variante dividida (split) del encoder de `facebook/w2v-bert-2.0` (24 capas, licencia MIT). Las capas 0 a 11 codifican la mezcla mono una sola vez; a partir de la capa 12, la red se bifurca en ramas por hablante condicionadas por probabilidades continuas de actividad del hablante a 12,5 Hz con cuatro estados (silencio, objetivo, no objetivo y solapamiento, en inglés «Soft-STNO») y por una referencia vocal extraída automáticamente de la propia mezcla. En la capa 18, una atención multi-cabeza cruzada entre hablantes (Cross-Speaker Self-Attention, CS-MHA) coordina de forma conjunta los tramos solapados entre las distintas ramas.
 
-La referencia de voz se obtiene en inferencia con diarización de grabación completa mediante nvidia/Nemotron-3-Diarization, que detecta fotogramas limpios en solitario (p_target > 0,55 y max_other < 0,15), extrae hasta 3 s de habla solitaria por hablante y genera una latente de timbre. Si un hablante tiene menos de 0,96 s de habla en solitario, el modelo recurre a condicionamiento soft-STNO puro; el llamador puede aportar opcionalmente turnos o indicaciones de voz personalizadas.
-
-El puente generativo es un DiT RoPE-Conformer con AdaLN (48,8 M) que aplica Optimal-Transport Flow Matching destilado de un profesor de 8 pasos a 4 pasos sin classifier-free guidance (cfg_scale = 1,0). Se entrena con pérdida perceptual log-STFT multirresolución sobre audio decodificado y regularización explícita de energía de silencio. Decodifica latentes de 25 Hz x 64-d directamente a 48 kHz mediante el AudioVAE V2 congelado de openbmb/VoxCPM2, sin post-gate de supresión de inactividad. No se indica en la información disponible el volumen de tokens de entrenamiento ni si hubo RLHF o DPO.
+La referencia vocal se obtiene sin inscripción externa mediante diarización de toda la grabación con `nvidia/Nemotron-3-Diarization`, que detecta tramos solistas limpios (`p_target > 0.55`, `max_other < 0.15`) y extrae hasta 3 s de habla por hablante para construir un latente de timbre. Si un hablante tiene menos de 0,96 s de habla solista, el modelo recurre a la condicionación exclusiva por Soft-STNO. Sobre el encoder, un bridge DiT de 48,8 millones de parámetros (RoPE-Conformer con AdaLN) realiza un flujo de correspondencia óptima (Optimal-Transport Flow Matching) destilado de un profesor de 8 pasos a 4 pasos sin CFG (`cfg_scale=1.0`), con una pérdida perceptual log-STFT multirresolución y regularización explícita de energía en silencios. El decodificador es un `AudioVAE V2` congelado de `openbmb/VoxCPM2` que convierte latentes de 25 Hz × 64 dimensiones a audio de 48 kHz, sin puerta de supresión de inactividad posterior.
 
 ## Capacidades
 
-- Separación de voz multi-hablante de 1 a N hablantes en una mezcla mono.
-- Operación sin indicaciones del llamador: no requiere clips de inscripción externos ni marcas temporales manuales; diarización integrada en inferencia.
-- Flujo STNO (Silence, Target, Non-target, Overlap) de tipo soft a 12,5 Hz para condicionamiento por hablante.
-- Soporte multilingüe en 9 idiomas: inglés, español, portugués, francés, alemán, mandarín, japonés, árabe e hindi.
-- Salida de audio a 48 kHz nativos mediante decodificación lossless.
-- Supresión del hablante solapado sin post-gate heurístico de ruido (FSF-2, métrica de tasa de supresión de hablante equivocado).
-- Extracción de hablante objetivo (target speaker extraction) con referencia de voz autoextraída o aportada por el llamador.
-- Inferencia por lotes mediante latentes; soporte de seed determinista en el sampler de 4 pasos.
-- No se declara soporte de tool calling, agentes, visión, ni modo de razonamiento tipo cadena de pensamiento.
+- Separación de hablantes (speaker separation) en mezclas mono con un número variable de hablantes, desde 1 hasta N.
+- Extracción de hablante objetivo (target speaker extraction), con opción de proporcionar turnos o pistas de voz personalizadas.
+- Funcionamiento sin sugerencias externas (zero caller hints): no requiere clips de inscripción ni marcas temporales manuales.
+- Diarización integrada mediante `nvidia/Nemotron-3-Diarization` para identificar tramos solistas y construir referencias vocales.
+- Síntesis nativa a 48 kHz mediante el decodificador AudioVAE V2, sin pérdida de muestreo.
+- Multilingüe: 9 idiomas en una sola arquitectura.
+- Inferencia offline con PyTorch y `transformers>=5.27.0`; también disponible como API alojada.
+- Salida en ficheros WAV a 48 kHz, un fichero por hablante detectado.
+- No dispone de capacidades de texto, razón, código ni visión; es un modelo estrictamente de audio.
 
 ## Casos de uso
 
-- **Atención al cliente con llamadas grabadas:** separar grabaciones mono de centros de contacto en una pista por agente y cliente, con supresión del hablante solapado, para alimentar transcripciones por rol; la diarización integrada evita preparar clips de inscripción previos.
-- **Transcripción de reuniones a distancia:** procesar audio de sala mono y separar cada participante en una pista de 48 kHz; el soporte de 1 a N hablantes encaja con reuniones de tamaño variable sin fijar el número a priori.
-- **Pipeline de ASR con hablante objetivo:** usar como etapa previa a un sistema de reconocimiento de voz para reducir la tasa de error (WER) por hablante; la model card reporta 9,8 % de macro WER en llamadas reales duplex en 9 idiomas.
-- **Generación de subtítulos y resúmenes por hablante:** alimentar modelos de ASR y de resumen con pistas separadas por hablante para producir subtítulos atribuidos correctamente en vídeo y podcast.
-- **Limpieza de archivos de grabación antiguos:** restaurar archivos mono con ruido de fondo donde varias personas hablan; la salida lossless a 48 kHz y la ausencia de post-gate heurístico preservan los silencios y el timbre original.
-- **Investigación en separación de voz y diarización:** usar el modelo como referencia Apache-2.0 en comparativas frente a MT-Sidon (CC-BY-NC-4.0) o FastDialogueSidon-v2; la combinación de codificador partido, CS-MHA y flow matching ofrecen puntos de comparación medibles.
-- **Despliegue en servicio propio:** integrar el modelo en un servidor de audio con la API de referencia (separator.py/audiovae.py) y pesos safetensors, sin dependencia de servicio gestionado, apto para entornos con datos sensibles.
-- **Extracción de hablante objetivo con referencia:** cuando el llamador aporta turnos o indicaciones de voz de un hablante, aislar solo esa persona en entornos con múltiples hablantes no identificados.
+- Transcripción de reuniones y llamadas multihablante: el modelo separa primero las pistas de cada participante y permite después aplicar ASR por hablante, lo que reduce la confusión de atribución en conversaciones con solapamientos.
+- Análisis forense y periodístico de grabaciones: la separación libre de sugerencias permite aislar voces individuales en mezclas de origen desconocido sin necesidad de disponer de muestras de referencia.
+- Limpieza de audio para producción de contenidos (pódcast, entrevistas, programas de radio): la salida nativa a 48 kHz evita remuestreos posteriores y preserva la calidad del máster.
+- Generación de subtítulos con etiquetado de hablante: combinado con un sistema de reconocimiento de voz, permite emitir subtítulos con identificador de interlocutor por turno.
+- Aplicaciones de accesibilidad y audición asistida: el aislamiento de un hablante concreto en tiempo cuasi-real facilita la escucha selectiva en entornos con ruido de otras voces.
+- Preprocesado de datasets para entrenamiento de modelos de voz o ASR: el modelo permite generar pistas limpias por hablante a partir de grabaciones crudas multihablante, useful para construir corpus etiquetados.
+- Atención al cliente y trazabilidad de llamadas: las grabaciones de centro de contacto pueden descomponerse por agente y cliente antes de pasar el pipeline de transcripción y análisis.
+- Sistemas de resumen de reuniones en conferencia: la separación por hablante mejora la asignación de intervenciones en el posterior resumen con un LLM.
 
 ## Benchmarks y rendimiento
 
-Todos los modelos se evalúan sobre audio retenido idéntico y sin indicaciones del llamador. Menor es mejor.
+Los resultados publicados por el autor se obtienen sin sugerencias del usuario (zero caller hints) y se miden con el Word Error Rate macro (menor es mejor):
 
 | Benchmark | Metrica | Trelis/speaker-separation-1 (Apache-2.0, 48 kHz) | MT-Sidon (CC-BY-NC-4.0 ref, 24 kHz) | FastDialogueSidon-v2 (Apache-2.0, 24 kHz) |
 |---|---|---:|---:|---:|
-| Llamadas reales duplex en 9 idiomas | Macro Word Error Rate | 9,8 % | 22,3 % | 26,8 % |
+| Llamadas dúplex reales en 9 idiomas | Macro Word Error Rate | 9,8 % | 22,3 % | 26,8 % |
 | Estudio no visto en 9 idiomas | Macro Word Error Rate | 6,4 % | 8,7 % | 13,8 % |
-| Estudio no visto en 9 idiomas | Supresion del hablante solapado | -21,6 dB | -20,2 dB | -13,1 dB |
-| Reuniones dificiles a distancia | Tasa de pista incorrecta | dato truncado en la informacion disponible | dato truncado en la informacion disponible | dato truncado en la informacion disponible |
+
+No se han publicado en la información disponible resultados de benchmarks estándar de la categoría (como MMLU, HumanEval o GSM8K), que además no aplican a un modelo de audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada; el modelo tiene 638.772.865 parámetros (en float32, unos 2,5 GB de pesos) además de los componentes auxiliares (diarizador, codificador w2v-bert-2.0 y AudioVAE V2), por lo que el consumo total será superior al de los pesos del repositorio.
-- GPU recomendadas: no se listan GPU concretas en la información disponible. El ejemplo de inferencia usa cuda si está disponible y cpu en caso contrario.
-- ¿Cabe en GPU de consumo? No disponible; la referencia de código admite ejecución en CPU y en GPU CUDA sin precisar modelos.
-- Opciones de despliegue: PyTorch con transformers>=5.27.0, huggingface_hub, safetensors, librosa, soundfile y pydantic, cargando separator.py y audiovae.py desde el Space ZeroGPU; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. El sampler de flow matching usa 4 pasos sin classifier-free guidance (cfg_scale = 1,0) por diseño, lo que reduce el coste frente a los 8 pasos del profesor.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 639 millones de parámetros en punto flotante de 32 bits los pesos ocupan aproximadamente 2,5 GB, y en 16 bits alrededor de 1,3 GB, más el decodificador y los pesos de diarización auxiliares.
+- GPU recomendadas: no disponible; el modelo se ha ejecutado en el hardware ZeroGPU de Hugging Face Spaces y en CUDA con PyTorch.
+- Cabe en GPU de consumo: previsiblemente sí, en tarjetas con al menos 8 GB para el conjunto completo a 16 bits, aunque no se especifica requisito oficial.
+- Opciones de despliegue: PyTorch con `transformers>=5.27.0`, `safetensors`, `librosa` y `soundfile`; existe un Space de demostración ZeroGPU y una API alojada en Trelis.com. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Frecuencia de salida | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Trelis/speaker-separation-1 | 638.772.865 | No disponible | 48 kHz | Apache-2.0 | Hugging Face + API Trelis |
-| MT-Sidon (CC-BY-NC-4.0 ref) | No disponible | No disponible | 24 kHz | CC-BY-NC-4.0 | Referencia de benchmark en la model card |
-| FastDialogueSidon-v2 | No disponible | No disponible | 24 kHz | Apache-2.0 | Referencia de benchmark en la model card |
-
-En la comparativa de benchmarks de la model card, Trelis/speaker-separation-1 obtiene 9,8 % de macro WER frente a 22,3 % de MT-Sidon y 26,8 % de FastDialogueSidon-v2 en llamadas reales duplex en 9 idiomas, y 6,4 % frente a 8,7 % y 13,8 % en estudio no visto. Para el resto de datos comparativos (parámetros, contexto) no hay información disponible.
+| Modelo | Licencia | Resolucion | Idiomas | Sugerencias requeridas | Rendimiento (Macro WER llamadas 9 idiomas) |
+|---|---|---|---|---|---|
+| Trelis/speaker-separation-1 | Apache-2.0 | 48 kHz | 9 | No | 9,8 % |
+| MT-Sidon | CC-BY-NC-4.0 | 24 kHz | No disponible | No disponible | 22,3 % |
+| FastDialogueSidon-v2 | Apache-2.0 | 24 kHz | No disponible | No disponible | 26,8 % |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: el modelo es generativo (flow matching + VAE) y la model card no detalla evaluación de artefactos o contenido inventado; conviene validar la calidad perceptual de las pistas generadas en producción.
-- Limitación de referencia de voz: si un hablante tiene menos de 0,96 s de habla en solitario, el modelo recurre a condicionamiento soft-STNO puro, lo que puede degradar la separación de ese hablante.
-- La diarización encadena un modelo externo (nvidia/Nemotron-3-Diarization) que se descarga por separado; su latencia y licencia deben revisarse aparte.
-- El benchmark de reuniones difíciles a distancia está truncado en la información disponible y no permite evaluar la tasa de pista incorrecta.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y conservación del aviso de licencia; el codificador base w2v-bert-2.0 y los componentes de VoxCPM2 tienen sus propias licencias (la model card cita MIT para el codificador) que deben comprobarse antes de redistribuir el paquete completo.
-- Requisitos de contexto o idioma: 9 idiomas declarados; no se documenta el comportamiento fuera de esos idiomas.
-- Caveat de producción: el flujo de referencia combina varios modelos y descargas; la model card no documenta el rendimiento de la ruta en CPU ni con cuantización.
-- La API de inferencia de ejemplo carga módulos Python desde el Space y depende de transformers>=5.27.0; la compatibilidad con otras versiones no está documentada.
+- Sesgos conocidos: no disponibles; el modelo no se ha evaluado por sesgos de género, edad, acento o variedades dialectales dentro de los 9 idiomas.
+- Riesgo de alucinación en el sentido de artefactos de audio: el decodificador generativo (flow matching y AudioVAE) puede introducir restos sintéticos o ultrajes espectrales en los tramos de silencio si la regularización energética falla; no se documenta su comportamiento en condiciones extremas de ruido.
+- Limitaciones de idioma: la evaluación publicada es agregada en 9 idiomas; no se detalla el rendimiento desglosado por idioma, por lo que el rendimiento en árabe o hindi puede ser inferior al de inglés.
+- Longitud de las entradas: no se especifica límite máximo de duración de la mezcla; el ejemplo usa procesamiento íntegro de la grabación.
+- Dependencia de modelos externos: requiere `nvidia/Nemotron-3-Diarization`, `facebook/w2v-bert-2.0`, `openbmb/VoxCPM2` y `SeamlessM4TFeatureExtractor`, con sus propias licencias y requisitos.
+- Restricciones de licencia: el modelo es Apache-2.0, pero los modelos auxiliares empleados tienen licencias propias que deben verificarse por separado antes de su uso comercial en producción.
+- Caveats de producción: el soporte de cuantización no está documentado; el despliegue recomendado es PyTorch y la API alojada; el repo ocupa 8,4 GB, lo que requiere almacenamiento y ancho de banda significativos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Trelis/speaker-separation-1
-- Identificador y metadatos de la model card: pipeline audio-to-audio, licencia apache-2.0, 4.088 descargas y 13 likes en el momento de la consulta.
-- Demo interactiva en ZeroGPU Space: https://huggingface.co/spaces/Trelis/speaker-separation-1
-- API gestionada: https://trelis.com/api/speaker-separation/
-- Modelo base del codificador: https://huggingface.co/facebook/w2v-bert-2.0
-- Diarizador utilizado en inferencia: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Decodificador de audio base: https://huggingface.co/openbmb/VoxCPM2
+- Space de demostración (ZeroGPU): https://huggingface.co/spaces/Trelis/speaker-separation-1
+- API alojada de Trelis: https://trelis.com/api/speaker-separation/
+- Diarizador auxiliar: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Encoder base: https://huggingface.co/facebook/w2v-bert-2.0
+- Decodificador AudioVAE V2: https://huggingface.co/openbmb/VoxCPM2

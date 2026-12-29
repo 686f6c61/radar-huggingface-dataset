@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.0-flash-Sante-NVFP4",
   "created_at": "2026-12-26T15:48:25.000Z",
-  "updated_at": "2026-12-28T01:09:26.000Z",
+  "updated_at": "2026-12-28T08:03:49.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 65578478560,
   "parameters_human": "65.58B",

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-tqLLM es un repositorio de cuantizacion y empaquetado para el modelo Qwen3.8-Flash-Next, un mixture of experts (MoE) de 125.000 millones de parametros desarrollado por el equipo Qwen. El autor, YTan2000, lo prepara especificamente para el motor de inferencia tqLLM (turbo-tan/tqllm), con el objetivo de ejecutar un modelo de 125B en una unica GPU NVIDIA de 24 GB o en un DGX Spark / GB10.
+Qwen3.8 Flash-Next-tqLLM es un paquete de cuantización en formato GGUF y tqLLM del modelo Qwen3.8 Flash-Next, un modelo de mezcla de expertos (MoE) de 125.000 millones de parámetros desarrollado por el equipo Qwen. La publicación la firma el usuario YTan2000 (David Y. Tan) y su objetivo es permitir la ejecución del modelo completo en una única GPU NVIDIA de 24 GB (RTX 30 o superior) o en una DGX Spark / GB10, siempre que el sistema disponga de al menos 64 GB de memoria RAM para alojar los expertos.
 
-El problema que resuelve es el de la memoria: en lugar de cargar todos los pesos en VRAM, tqLLM reorganiza los expertos en memoria del sistema en el arranque y los va intercambiando durante la inferencia, de modo que solo una fraccion de la red (los expertos activos) ocupa la GPU en cada paso. El repositorio incluye ficheros GGUF cuantizados (IQ3_S para expertos, IQ4_XS para capas densas y 8 bits para los mixers de hyper-connection), un manifiesto `.tqfn` para cada variante y una capa de multi-token prediction (MTP) en IQ4 para decodificacion especulativa exacta.
+El repositorio no contiene únicamente pesos: incluye manifiestos de 1 KB (`flashnext.tqfn` y `flashnext-tqllm.tqfn`) que permiten a tqLLM reordenar los expertos en memoria al arrancar, una capa de predicción multi-token (MTP) cuantizada a IQ4 para decodificación especulativa exacta, el tokenizador con plantilla de chat y un vocabulario de borrador para el MTP. Existen dos rutas de despliegue: usar el fichero público IQ3_S de ISTA-DASLab junto con los ficheros pequeños de este repo, o descargar el fichero propio de tqLLM (82,4 GB en dos partes) con expertos IQ3_S, capas densas IQ4_XS y mezcladores de hiperconexión de 8 bits.
 
-Es relevante ahora porque demuestra que un MoE de 125B puede servirse con latencias interactivas en hardware consumer y de escritorio (RTX 3090, DGX Spark), con un servidor compatible con la API de OpenAI y sin necesidad de infraestructura de centro de datos. El repositorio ocupa 134,8 GB y acumula 4.294 descargas.
+Su relevancia actual radica en que reduce el requisito de hardware de un MoE de 125B a una GPU de consumo, con cifras medidas de 122 tok/s en decodificación sobre DGX Spark y 76,1 tok/s en una RTX 3090 con un prompt de 145.000 tokens, y un resultado del 96,0 % en GSM8K-200 con el fichero propio de tqLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) tipo transformer, con hyper-connection mixers y capa MTP |
+| Arquitectura | MoE (mezcla de expertos) con capas densas e hiperconexión (hyper-connections); arquitectura base no detallada en la información disponible |
 | Parametros totales | 125.000 millones (125B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo; el benchmark del autor menciona prompts de hasta 145K tokens |
-| Tipos de cuantizacion | IQ3_S (expertos), IQ4_XS (capas densas), 8 bits (hyper-connection mixers), IQ4 (capa MTP) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue (el contexto máximo del modelo base no está indicado); se reporta una prueba con prompt de 145K tokens en RTX 3090 |
+| Tipos de cuantizacion | IQ3_S (expertos), IQ4_XS (capas densas), IQ4 (capa MTP), mezcladores de hiperconexión de 8 bits |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (license_name: qwen-community-1.0; expertos enrutados Apache-2.0) |
-| Formato de pesos | GGUF (dos ficheros de 44,7 GB + 37,8 GB en `mixed/`), manifiestos `.tqfn`, tokenizer en GGUF |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0); los expertos enrutados de ISTA-DASLab (GSQ + RCO) son Apache-2.0 |
+| Formato de pesos | GGUF (ficheros de 44,7 GB + 37,8 GB en `mixed/`), manifiestos `.tqfn`, tokenizador GGUF de 11 MB, tokenizer y chat template incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un mixture of experts de 125B parametros de la familia Qwen3.8-Flash-Next. La cuantizacion se distribuye por tipo de capa: los expertos enrutados se cuantizan a IQ3_S (procedente del trabajo GSQ + RCO de IST Austria DAS Lab, licencia Apache-2.0), las capas densas a IQ4_XS con matriz de importancia de unsloth, y los mixers de hyper-connection a 8 bits. El repositorio no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base es Qwen3.8 Flash-Next, una mezcla de expertos de 125B parámetros del equipo Qwen. En esta publicación los expertos enrutados provienen del trabajo de IST Austria DAS Lab (GSQ + RCO, licencia Apache-2.0) y las capas densas se cuantizan a IQ4_XS con una matriz de importancia de unsloth. tqLLM añade un fichero propio en el que los expertos están en IQ3_S, las capas densas en IQ4_XS y los mezcladores de hiperconexión en 8 bits.
 
-La innovacion tecnica principal es el motor tqLLM, que mantiene los expertos en memoria del sistema (64 GB minimo, 128 GB en las mediciones publicadas) y los intercambia en la GPU bajo demanda, permitiendo inferencia de un MoE de 125B en 24 GB de VRAM. Ademas, se incluye una capa de multi-token prediction (`mtp-blk48-iq4.gguf`, 1,46 GB) junto con un vocabulario de borrador (`atx_65536.txt`) para decodificacion especulativa exacta, lo que acelera la generacion sin perdida de calidad.
+La innovación destacable del paquete es el uso de la capa MTP (multi-token prediction) propia del modelo, cuantizada a IQ4 (`mtp-blk48-iq4.gguf`, 1,46 GB) junto con un vocabulario de borrador (`atx_65536.txt`), para realizar decodificación especulativa exacta. No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `conversational` en los tags del repo).
-- Razonamiento y matematicas: el autor reporta un 96,0 % en GSM8K-200 con el fichero propio de tqLLM.
-- Soporte de contexto largo: el benchmark del autor incluye prompts de 8K, 16K, 32K, 64K y hasta 145K tokens.
-- Decodificacion especulativa exacta mediante la capa MTP incluida.
-- Servidor compatible con la API de OpenAI (`/v1`) a traves de `tqserve`, con endpoint `/health`.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tool calling, agentes y vision: no disponible en la informacion proporcionada.
+- Generación de texto conversacional: el repo está etiquetado como `conversational` e incluye plantilla de chat en el tokenizador.
+- Razonamiento matemático: se reporta un 96,0 % en GSM8K-200 con el fichero propio de tqLLM.
+- Decodificación especulativa exacta mediante la capa MTP incluida.
+- Servidor compatible con la API de OpenAI (`/v1`) a través de `tqserve`, con endpoint `/health`.
+- Contexto de trabajo de 32.768 tokens en la configuración de ejemplo; hay evidencia de funcionamiento con prompts de 145.000 tokens en una RTX 3090.
+- Soporte de tool calling, agentes, visión, audio o multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en estacion de trabajo: el modelo puede atender conversaciones multi-turno con ventana de 32K tokens ejecutandose en una RTX 3090 o DGX Spark, con un servidor compatible con OpenAI al que apuntan clientes existentes sin cambios de codigo.
-- Analisis de documentos largos: con prompts de hasta 145K tokens medidos por el autor, es adecuado para resumir o consultar contratos, informes o bases de codigo extensas en una sola pasada.
-- Razonamiento matematico y resolucion de problemas: el 96,0 % en GSM8K-200 lo hace util para tutoria automatizada o verificacion de calculos en pipelines internos.
-- Prototipado de agentes en hardware consumer: al exponer una API compatible con OpenAI, se puede conectar a frameworks de agentes sin infraestructura de centro de datos, con la decodificacion especulativa MTP reduciendo la latencia por token.
-- Generacion de codigo asistida en entornos con requisitos de privacidad: al ejecutarse en local (Docker con `--gpus all`), los datos no salen de la maquina, lo que encaja en entornos con restricciones de confidencialidad.
-- Evaluacion e investigacion de cuantizacion MoE: el repositorio sirve como banco de pruebas para comparar IQ3_S frente a IQ4_XS y medir el impacto de la decodificacion especulativa en throughput.
-- Servicio de inferencia de bajo coste: con 122 tok/s en decodificacion en un DGX Spark y 76,1 tok/s en una RTX 3090 con prompt de 145K, es viable para cargas interactivas de un solo usuario o pocos usuarios concurrentes.
+- Inferencia de un MoE de 125B en estación de trabajo: desplegar Qwen3.8 Flash-Next en una RTX 3090 o RTX 4090 de 24 GB con 64–128 GB de RAM, usando el fichero IQ3_S o el fichero propio de tqLLM, para tareas de generación y razonamiento sin acceso a un clúster.
+- Servidor local compatible con OpenAI: `tqserve` expone `http://localhost:8086/v1`, de modo que cualquier cliente que hable el protocolo de OpenAI puede apuntar al modelo sin cambios de código.
+- Procesamiento de documentos largos: con prompts verificados de 145.000 tokens y un tiempo hasta el primer token de 58,6 s en RTX 3090, es adecuado para resúmenes o análisis de documentos extensos en local.
+- Evaluación de cuantizaciones: el repo permite comparar dos configuraciones (IQ3_S público frente al fichero propio con capas densas IQ4_XS) con las mismas peticiones, útil para estudios de calidad frente a tamaño.
+- Despliegue en DGX Spark / GB10: con 122 tok/s en decodificación de una sola petición y 4,32 s de procesamiento de prompt de 8K, encaja en entornos de desarrollo con acelerador ARM y memoria unificada.
+- Generación de código y matemáticas en pipelines internos: el 96,0 % en GSM8K-200 sugiere solidez en aritmética; puede integrarse detrás de una API interna para asistentes de cálculo o scripting.
+- Decodificación especulativa: usar la capa MTP incluida para acelerar la generación cuando la latencia por token es crítica, sin necesidad de un modelo borrador externo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card:
-
-| Medicion | tqLLM (fichero propio) | Comparacion |
+| Metrica | tqLLM propio | Comparacion |
 |---|---|---|
-| DGX Spark, procesamiento de prompt 8K | 4,32 s | TensorFold 1.2.2: 4,90 s |
-| DGX Spark, procesamiento de prompt 16K | 8,14 s | TensorFold 1.2.2: 9,21 s |
-| DGX Spark, procesamiento de prompt 32K | 16,83 s | TensorFold 1.2.2: 18,58 s |
-| DGX Spark, procesamiento de prompt 64K | 35,64 s | TensorFold 1.2.2: 38,11 s |
-| DGX Spark, decodificacion (una peticion) | 122 tok/s | TensorFold 1.2.2: 73 tok/s |
-| RTX 3090, prompt de 145K: primer token / decodificacion | 58,6 s / 76,1 tok/s | Fichero IQ3_S: 61,7 s / 71,6 tok/s |
-| GSM8K-200 (exactitud) | 96,0 % | no disponible |
+| DGX Spark, prompt 8K | 4,32 s | TensorFold 1.2.2: 4,90 s |
+| DGX Spark, prompt 16K | 8,14 s | TensorFold 1.2.2: 9,21 s |
+| DGX Spark, prompt 32K | 16,83 s | TensorFold 1.2.2: 18,58 s |
+| DGX Spark, prompt 64K | 35,64 s | TensorFold 1.2.2: 38,11 s |
+| DGX Spark, decode (1 peticion) | 122 tok/s | TensorFold 1.2.2: 73 tok/s |
+| RTX 3090, prompt 145K: primer token | 58,6 s | IQ3_S: 61,7 s |
+| RTX 3090, prompt 145K: decode | 76,1 tok/s | IQ3_S: 71,6 tok/s |
+| GSM8K-200 | 96,0 % | no disponible |
+
+No se han publicado resultados de MMLU, HumanEval u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 24 GB en GPU NVIDIA (RTX 30 o superior) o GB10 / DGX Spark. Los expertos residen en memoria del sistema.
-- Memoria del sistema: 64 GB minimo; las mediciones publicadas usaron 128 GB.
-- GPU recomendadas: RTX 3090 (medida por el autor), cualquier RTX 30 o superior con 24 GB, DGX Spark / GB10.
-- Cabe en GPU consumer: si, en RTX 3090 y superiores con 24 GB, gracias al intercambio de expertos de tqLLM.
-- Despliegue: tqLLM 1.4.2 o superior mediante la imagen Docker `ytan2000/tqllm:latest` y el binario `tqserve`; servidor compatible con OpenAI en el puerto 8086. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 122 tok/s de decodificacion en DGX Spark; 58,6 s hasta el primer token y 76,1 tok/s de decodificacion en RTX 3090 con un prompt de 145K tokens. El servidor tarda unos dos minutos en estar listo.
-- Almacenamiento: 134,8 GB para el repositorio completo; el fichero IQ3_S publico de ISTA-DASLab es la unica descarga grande en la variante ligera.
+- GPU: NVIDIA de 24 GB, RTX 30 o superior, o GB10 / DGX Spark.
+- Memoria del sistema: 64 GB o más (los expertos residen en RAM); las mediciones reportadas se hicieron con 128 GB.
+- Los expertos se reordenan en memoria al arranque; el servidor tarda unos dos minutos en estar listo.
+- Tamaño de los ficheros: `mixed/` ocupa 44,7 + 37,8 GB; la ruta IQ3_S pública requiere descargar el GGUF IQ3_S de ISTA-DASLab más los ficheros pequeños de este repo.
+- Opciones de despliegue: `tqserve` en la imagen Docker `ytan2000/tqllm:latest` (tqLLM 1.4.2 o superior), con API compatible con OpenAI en el puerto 8086. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido: ver la tabla de benchmarks.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-tqLLM (este) | 125B MoE | 32K configurado; hasta 145K medido | GSM8K-200 96,0 %; 122 tok/s en DGX Spark | qwen-community-1.0 | Hugging Face (GGUF + tqLLM) |
-| Qwen/Qwen3.8-Flash-Next (base) | 125B MoE | no disponible | no disponible | qwen-community-1.0 | Hugging Face |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | 125B MoE (IQ3_S) | no disponible | 61,7 s / 71,6 tok/s en RTX 3090 con prompt de 145K | Apache-2.0 (expertos) | Hugging Face |
-| TensorFold 1.2.2 (motor de inferencia) | no aplica (runtime) | no disponible | 73 tok/s en DGX Spark; 4,90 s en prompt de 8K | no disponible | no disponible |
+| Qwen3.8 Flash-Next (base) | 125B | no disponible | referencia sin cuantizar | Qwen Community License 1.0 | Hugging Face (Qwen/Qwen3.8-Flash-Next) |
+| ISTA-DASLab Qwen3.8-Flash-Next-GSQ-RCO-GGUF | 125B | no disponible | RTX 3090 145K: 61,7 s / 71,6 tok/s | Apache-2.0 (expertos GSQ+RCO) | Hugging Face |
+| Qwen3.8 Flash-Next-tqLLM (este) | 125B | 32.768 en la configuracion de ejemplo | RTX 3090 145K: 58,6 s / 76,1 tok/s; GSM8K-200 96,0 % | qwen-community-1.0 | Hugging Face |
+
+No se conocen en la información disponible otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se publican evaluaciones de fidelidad ni de tasas de alucinacion; el unico dato de calidad es GSM8K-200.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan documentados; el contexto de ejemplo es de 32K, aunque el motor ha medido prompts de 145K.
-- Restricciones de licencia: Qwen Community License 1.0 (no es una licencia permisiva tipo Apache o MIT); el fichero `LICENSE-Qwen` debe acompanar cualquier copia. Los expertos enrutados de ISTA-DASLab son Apache-2.0. Revisar las condiciones de uso comercial de la licencia Qwen antes de desplegar en produccion.
-- Dependencia de un runtime concreto: el repositorio esta pensado para tqLLM 1.4.2 o superior; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Requisitos de memoria del sistema: 64 GB minimo y 128 GB en las mediciones; no es un despliegue de un solo dispositivo sin RAM suficiente.
-- Cuantizacion agresiva: los expertos en IQ3_S implican perdida de precision frente a pesos completos; no se publican comparativas de calidad frente al modelo base sin cuantizar.
-- Arranque lento: el servidor tarda unos dos minutos en estar listo por la reorganizacion de expertos en memoria.
-- Repositorio con pocos likes (3) y autor individual; el soporte y la trazabilidad son limitados frente a un repositorio oficial.
+- La licencia Qwen Community License 1.0 no equivale a una licencia permisiva; hay que conservar `LICENSE-Qwen` con cualquier copia y revisar sus condiciones antes de uso comercial.
+- La cuantización IQ3_S en expertos e IQ4_XS en capas densas implica pérdida de precisión frente al modelo base; no se publican comparativas métricas exhaustivas frente al modelo sin cuantizar.
+- El modelo depende de la librería tqLLM y de la imagen Docker `ytan2000/tqllm:latest`; no se documenta soporte en vLLM, llama.cpp, Ollama u otros motores.
+- Requiere 64 GB de RAM como mínimo; el arranque consume unos dos minutos por la reordenación de expertos en memoria.
+- Riesgo de alucinación: no se han publicado tasas de error en la información disponible.
+- No se especifican idiomas soportados ni sesgos conocidos.
+- El contexto máximo real del modelo no se indica; 32.768 tokens es solo el valor usado en el ejemplo de arranque.
+- La capa MTP y el vocabulario de borrador son específicos de este paquete y deben usarse con la versión compatible de tqLLM (1.4.2 o superior).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YTan2000/Qwen3.8-Flash-Next-tqLLM
+- Repositorio en Hugging Face: https://huggingface.co/YTan2000/Qwen3.8-Flash-Next-tqLLM
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantizacion GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Repositorio tqLLM: https://github.com/turbo-tan/tqllm
-- Notas de version tqLLM v1.4.4: https://github.com/turbo-tan/tqllm/releases/tag/v1.4.4
-- Rendimiento tqLLM: https://tqllm.com/performance
-- Licencia Qwen: https://huggingface.co/YTan2000/Qwen3.8-Flash-Next-tqLLM/blob/main/LICENSE-Qwen
+- GGUF cuantizado IQ3_S: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Licencia: https://huggingface.co/YTan2000/Qwen3.8-Flash-Next-tqLLM/blob/main/LICENSE-Qwen
+- Repositorio de tqLLM: https://github.com/turbo-tan/tqllm
+- Notas de la versión 1.4.4: https://github.com/turbo-tan/tqllm/releases/tag/v1.4.4
+- Página de rendimiento: https://tqllm.com/performance

@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MrNaveen/HybriBrain-PPO-70M",
+  "renamed_at": "2026-12-29T05:05:25.227Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,88 +2,96 @@
 
 ## Resumen
 
-Clairic Flash Captcha es un ajuste fino (fine-tune) multimodal de Cloudflare/clairic-flash, un modelo de 9B de parámetros basado en Qwen3.5-9B, especializado en la lectura de CAPTCHAs de texto: letras, dígitos y expresiones matemáticas simples. Lo desarrolla el usuario PNPM244 y se publica en Hugging Face bajo licencia Apache-2.0. El modelo resuelve un problema concreto: reconocer CAPTCHAs de texto de sitios arbitrarios sin necesidad de un modelo específico por sitio ni de pistas sobre el sitio de origen.
+Clairic Flash Captcha es un fine-tune de Cloudflare/clairic-flash (9B, multimodal) especializado en la lectura de CAPTCHA de texto: letras, digitos y expresiones matematicas simples, sin necesidad de modelos por sitio ni pistas especificas. Lo publica PNPM244 en Hugging Face bajo licencia Apache-2.0 y mantiene el runtime y el formato de peticion del modelo base, por lo que puede sustituir a `clairic-flash` en cualquier pipeline existente.
 
-La relevancia práctica está en que mantiene el runtime y el formato de petición de Clairic Flash, por lo que se puede integrar directamente en cualquier pipeline existente de `clairic-flash`. El modelo base tiene 9.653.104.368 parámetros y el repositorio ocupa 19,6 GB en formato safetensors. El autor reporta una precisión exact-match del 92,9 % en un conjunto mixto de 211 CAPTCHAs reales de 44 sitios y del 82,9 % en un conjunto difícil de 1.202 CAPTCHAs reales de 9 sitios, frente al 88,6 % y 67,2 % del modelo base.
+El modelo tiene 9.653.104.368 parametros (segun metadatos del Hub), se distribuye en safetensors con un tamano de repositorio de 19,6 GB y usa la arquitectura `qwen3_5` (heredada de Qwen/Qwen3.5-9B a traves del modelo base). La tarea es image-text-to-text, con soporte de salida estructurada mediante el campo `fields` del runtime de referencia.
+
+Es relevante porque los CAPTCHA tradicionales siguen siendo un cuello de botella en tareas de automatizacion legitima (pruebas de accesibilidad, monitorizacion, QA) y, sobre todo, porque demuestra una mejora medible sobre el modelo base sin reentrenar el backbone completo: 92,9% frente a 88,6% en un conjunto mixto de 211 CAPTCHA reales de 44 sitios, y 82,9% frente a 67,2% en un conjunto dificil de 1.202 imagenes de 9 sitios. Con 38 descargas y 0 likes a fecha de actualizacion, es un modelo muy reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5, `Qwen3_5ForConditionalGeneration`) |
+| Arquitectura | Qwen3.5 multimodal (`qwen3_5`), heredada de Cloudflare/clairic-flash |
 | Parametros totales | 9.653.104.368 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor menciona carga en SGLang) |
-| Idiomas soportados | no disponible (el modelo lee caracteres alfanuméricos y expresiones matemáticas; no se detallan idiomas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan GGUF ni otras) |
+| Idiomas soportados | no disponible (la tarea es reconocimiento de caracteres, no generacion multilingue libre) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repositorio de 19,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo multimodal de tipo image-text-to-text construido sobre Qwen3.5-9B a través de Cloudflare/clairic-flash. La arquitectura subyacente es un transformer multimodal con entrada de imagen y texto, expuesto en Hugging Face como `Qwen3_5ForConditionalGeneration`, lo que permite cargarlo en frameworks estándar como SGLang para servicio por lotes. El ajuste fino está orientado a una tarea muy concreta: extraer texto de imágenes de CAPTCHA y devolver una salida estructurada con un campo `captcha` y un valor de confianza.
+El modelo parte de Cloudflare/clairic-flash, que a su vez deriva de Qwen/Qwen3.5-9B, y se entrena mediante LoRA seguido de fusion de pesos (merge), segun indica la model card. El pipeline completo —generacion de datos sinteticos, fine-tuning con LoRA, evaluacion y scripts de merge— esta publicado en el repositorio companion `Hert4/clairic-captcha-train`. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; esa informacion no esta disponible.
 
-El autor indica que el modelo se ha ajustado con una instrucción concreta (el texto del campo `fields` que aparece en el ejemplo de uso) y que conserva el runtime y el formato de petición de Clairic Flash. No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas como RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá del formato de salida estructurada con confianza y del soporte de expresiones matemáticas simples (el modelo calcula el resultado de la expresión en lugar de limitarse a transcribirla).
+La innovacion practica del modelo no es arquitectonica sino de especializacion: mantiene intacto el runtime y el formato de peticion de `clairic-flash` y anade la instruccion de campo exacta con la que fue ajustado ("The exact characters shown in the CAPTCHA image, keeping letter case. If it is a math expression, the computed answer."). La salida es estructurada, con `value` y `confidence` por campo, lo que permite politicas de reintento o fallback por umbral. Existe una advertencia operativa relevante: los PNG con fondo transparente deben aplanarse sobre blanco antes de la inferencia, ya que de lo contrario el modelo ve una imagen negra.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes de CAPTCHA: letras, dígitos y combinaciones alfanuméricas, manteniendo el uso de mayúsculas y minúsculas.
-- Resolución de expresiones matemáticas simples presentes en el CAPTCHA (devuelve el resultado calculado, no la transcripción).
-- Salida estructurada con campo de texto y puntuación de confianza por respuesta.
-- Procesamiento multimodal imagen-texto con el formato de petición de Clairic Flash (`state`, `images`, `fields`).
-- Integración directa en pipelines existentes de `clairic-flash` sin cambios en el runtime.
-- Carga como checkpoint estándar `Qwen3_5ForConditionalGeneration` en SGLang para servicio por lotes.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento en la información disponible.
+- Reconocimiento de texto en imagenes CAPTCHA: letras mayusculas y minusculas, digitos y cadenas alfanumericas.
+- Resolucion de expresiones matematicas simples presentes en el CAPTCHA (por ejemplo, una suma que devuelve la respuesta numerica).
+- Preservacion del case de las letras en la salida (ejemplo documentado: `JeFTR` con confianza 0,91).
+- Salida estructurada con campo `fields` y valor de confianza por respuesta.
+- Uso mediante el runtime de referencia (`load_release_model` y `systemone`) o como checkpoint estandar `Qwen3_5ForConditionalGeneration` en SGLang para servicio batcheado.
+- Modo conversacional y soporte de `image-text-to-text` con multiples imagenes por peticion.
+- No se documentan capacidades de tool calling, agentes, audio ni vision fuera del reconocimiento de texto en CAPTCHA.
 
 ## Casos de uso
 
-- Automatización de pruebas de accesibilidad y QA sobre formularios propios: el modelo permite verificar que los CAPTCHAs generados por un sistema propio son legibles y que el flujo de validación funciona, con una latencia mediana de unos 170 ms por imagen en una H200.
-- Monitorización de la propia infraestructura: lectura de CAPTCHAs de texto en paneles internos o entornos de staging donde se requiere automatizar el acceso con credenciales de prueba, aprovechando la precisión del 92,9 % en el conjunto mixto de 44 sitios.
-- Clasificación y auditoría de CAPTCHAs en datasets: extracción masiva del texto de imágenes de CAPTCHA para construir o depurar conjuntos de datos de OCR, usando el campo de confianza para filtrar las muestras dudosas.
-- Integración en pipelines de scraping autorizado: cuando se tiene permiso explícito para acceder a un sistema, el modelo resuelve CAPTCHAs de texto sin necesidad de modelos por sitio, manteniendo el formato de petición de Clairic Flash.
-- Servicio por lotes con SGLang: carga del checkpoint como `Qwen3_5ForConditionalGeneration` para atender múltiples peticiones concurrentes en un entorno de producción con GPU de datacenter.
-- Evaluación comparativa de modelos OCR: el modelo sirve como referencia especializada para medir la calidad de otros sistemas de reconocimiento de texto en imágenes distorsionadas, dado que el autor publica métricas exact-match sobre conjuntos reales.
-- Filtrado con umbral de confianza: en flujos donde la precisión es crítica, el campo `confidence` permite reintentar o derivar a revisión humana las lecturas por debajo de un umbral configurable.
+- Automatizacion de pruebas de QA y monitorizacion sobre aplicaciones propias: el modelo lee el CAPTCHA de texto de los flujos de registro o acceso interno y devuelve el valor con confianza, evitando mantener un modelo distinto por entorno.
+- Accesibilidad: transcripcion asistida de CAPTCHA de texto para usuarios con baja vision en aplicaciones autorizadas, usando la confianza como indicador para pedir repeticion o un canal alternativo.
+- Pipelines de scraping en dominios con autorizacion expresa: al soportar 44 sitios distintos en el conjunto de evaluacion sin modelos por sitio, reduce el mantenimiento de clasificadores especializados.
+- Clasificacion y depuracion de capturas en un pipeline de datos: extraer el texto de un CAPTCHA para etiquetar imagenes recogidas legalmente en datasets internos.
+- Servicio batcheado con SGLang: cargar los pesos como `Qwen3_5ForConditionalGeneration` y procesar lotes de imagenes en una unica peticion, con una latencia mediana reportada de unos 170 ms por imagen en una H200 con el runtime de referencia.
+- Deteccion de regresiones de accesibilidad tras un rediseno: comparar la salida del modelo base y del fine-tune sobre el mismo conjunto de CAPTCHA de staging para decidir si el cambio de fuente o de filtro degrada la legibilidad.
+- Filtrado de contenido en foros: identificar CAPTCHA de texto en imagenes subidas por usuarios para clasificarlas o redirigirlas a revision humana.
 
 ## Benchmarks y rendimiento
 
-Exact-match accuracy (espacios ignorados, sin distinción de mayúsculas):
+La model card publica exact-match accuracy (espacios ignorados, insensible a mayusculas):
 
-| Modelo | Conjunto mixto: 211 CAPTCHAs reales, 44 sitios | Conjunto difícil: 1.202 CAPTCHAs reales, 9 sitios |
+| Modelo | Conjunto mixto: 211 CAPTCHA reales, 44 sitios | Conjunto dificil: 1.202 CAPTCHA reales, 9 sitios |
 |---|---|---|
-| Clairic Flash Captcha | 92,9 % | 82,9 % |
-| Cloudflare/clairic-flash | 88,6 % | 67,2 % |
+| Clairic Flash Captcha | 92,9% | 82,9% |
+| Cloudflare/clairic-flash | 88,6% | 67,2% |
 
-Latencia mediana reportada por el autor: aproximadamente 170 ms por imagen con el runtime de referencia en una H200.
+Latencia mediana reportada: aproximadamente 170 ms por imagen con el runtime de referencia en una H200. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales; no disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 9.653.104.368 parámetros en safetensors, la carga en precisión completa requiere del orden de 19 GB de pesos, más el overhead del runtime y del procesador de imágenes; las cifras exactas por cuantización no se documentan.
-- GPU recomendadas: el autor reporta latencia con una H200. No se especifican otras GPU recomendadas.
-- Cabe en GPU de consumo: no disponible; no se documenta soporte ni rendimiento en GPU de consumo.
-- Opciones de despliegue: runtime de referencia de Clairic Flash (`clairic_model.load_release_model` con `device="cuda"` y `attn_implementation="sdpa"`) y SGLang como checkpoint estándar `Qwen3_5ForConditionalGeneration` para servicio por lotes.
-- Latencia y throughput: latencia mediana de unos 170 ms por imagen en una H200 con el runtime de referencia, que sirve una petición cada vez. El throughput con SGLang no se documenta.
+- Inferencia en precision nativa (safetensors, ~9,65B parametros): el repositorio ocupa 19,6 GB y una carga en bf16 en GPU requiere aproximadamente 20-24 GB de VRAM incluyendo overhead de activaciones y del procesador de vision; una cuantizacion en 8 bits o 4 bits (no publicada como GGUF) reduciria el requisito a unos 10-12 GB y 5-6 GB respectivamente.
+- GPU recomendadas: H100 o H200 para servicio de referencia (la latencia de 170 ms por imagen se midio en una H200); A100 40 GB o 80 GB para despliegues con margen; RTX 4090 (24 GB) para inferencia en bf16 single-GPU.
+- Consumidoras: cabe en RTX 4090 y tarjetas de 24 GB en precision nativa; en GPUs de 16 GB seria necesario cuantizar, algo no soportado de forma documentada por el autor.
+- Despliegue: runtime de referencia del propio repositorio (`clairic_model.py`, un request a la vez), SGLang cargando el checkpoint como `Qwen3_5ForConditionalGeneration` para servicio batcheado, y transformers estandar. No se documenta soporte de llama.cpp, Ollama, vLLM ni TGI.
+- Concurrencia: el runtime de referencia sirve una peticion cada vez; para throughput real conviene SGLang. El throughput en tokens/s o imagenes/s no esta publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (exact-match) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Accuracy CAPTCHA (mixto / dificil) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Clairic Flash Captcha | 9,65B | no disponible | 92,9 % mixto / 82,9 % difícil | Apache-2.0 | Hugging Face (PNPM244/clairic-flash-captcha) |
-| Cloudflare/clairic-flash | 9B (multimodal) | no disponible | 88,6 % mixto / 67,2 % difícil | Apache-2.0 (según el modelo derivado) | Hugging Face (Cloudflare/clairic-flash) |
-| Qwen/Qwen3.5-9B | 9B | no disponible | no disponible para esta tarea | no disponible en la información | Hugging Face (Qwen/Qwen3.5-9B) |
+| PNPM244/clairic-flash-captcha | 9,65B | no disponible | 92,9% / 82,9% | Apache-2.0 | Hugging Face, 38 descargas |
+| Cloudflare/clairic-flash | ~9B (familia Qwen3.5-9B) | no disponible | 88,6% / 67,2% | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B | 9B | no disponible | no disponible | no disponible | Hugging Face |
+
+En la informacion proporcionada no constan otros modelos especializados en CAPTCHA de texto comparables con cifras publicadas.
 
 ## Limitaciones y advertencias
 
-- Solo cubre CAPTCHAs de texto: no resuelve CAPTCHAs de deslizador, de selección de imágenes ni de audio.
-- Los caracteres visualmente similares en una fuente dada (`0/O`, `1/l/I`, `S/5`, `W/N`) son la principal fuente de errores; se recomienda usar el campo `confidence` para reintentar o aplicar un umbral de derivación.
-- En estilos nunca vistos, el modelo puede ocasionalmente añadir o repetir un carácter.
-- Las imágenes PNG con fondo transparente cuyo color oculto es negro deben aplanarse sobre blanco antes de la inferencia; de lo contrario el modelo recibe una imagen negra.
-- Restricción de uso: el autor indica explícitamente que se use solo en sistemas para los que se tenga autorización de acceso.
-- Licencia Apache-2.0, igual que el modelo base; no se documentan restricciones adicionales para uso comercial más allá de las condiciones de la licencia.
-- No se dispone de datos sobre sesgos, cobertura de idiomas ni comportamiento fuera del dominio de CAPTCHAs de texto.
+- Solo CAPTCHA de texto: no reconoce slider, seleccion de imagenes ni CAPTCHA de audio.
+- Principal fuente de error: caracteres visualmente similares en una fuente concreta (`0/O`, `1/l/I`, `S/5`, `W/N`). Debe usarse el campo `confidence` para reintentar o aplicar un umbral de fallback.
+- En estilos nunca vistos puede ocasionalmente anadir o repetir un caracter.
+- Advertencia operativa: si la imagen PNG tiene fondo transparente con color oculto negro y no se aplana sobre blanco, el modelo recibe una imagen negra y fallara.
+- La instruccion del campo `fields` debe ser exactamente la usada en el ajuste; una redaccion distinta puede degradar el resultado.
+- No se ha documentado la longitud de contexto ni el comportamiento en peticiones con muchas imagenes.
+- Licencia Apache-2.0 (igual que el modelo base), permisiva para uso comercial; aun asi, el autor exige un uso etico: solo en sistemas para los que se tenga autorizacion de acceso.
+- Riesgo de alucinacion: por su naturaleza OCR, el modelo puede devolver una cadena plausible pero incorrecta; no debe usarse como unica verificacion en flujos criticos sin umbral de confianza.
+- Modelo muy reciente (creado el 16 de diciembre de 2026, actualizado el 29 de diciembre de 2026) y con poca adopcion publica (38 descargas, 0 likes); requiere validacion propia antes de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PNPM244/clairic-flash-captcha
+- Hugging Face: https://huggingface.co/PNPM244/clairic-flash-captcha
+- Repositorio de entrenamiento: https://github.com/Hert4/clairic-captcha-train
 - Modelo base: https://huggingface.co/Cloudflare/clairic-flash
-- Modelo subyacente: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo original subyacente: https://huggingface.co/Qwen/Qwen3.5-9B
+- Otro repositorio citado en el ejemplo de uso (autor distinto al del Hub): https://huggingface.co/beyoru/clairic-flash-captcha

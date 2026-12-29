@@ -2,115 +2,126 @@
 
 ## Resumen
 
-NeuroPlato es un modelo fundacional multimodal desarrollado por el grupo de investigación de Dongyang Li, Fan Ye, Liyuan Wang y Xiaoxuan Jia en la Universidad de Tsinghua. Su propósito es unificar en un único espacio latente imágenes y registros de actividad cerebral procedentes de siete modalidades distintas (EEG, MEG y fMRI humanos; actividad multiunitaria y LFP de macaco; spikes de Neuropixels y calcium imaging de ratón) y de tres especies diferentes.
+NeuroPlato es un modelo fundacional de actividad cerebral visual desarrollado por investigadores de la Universidad de Tsinghua (Dongyang Li, Fan Ye, Liyuan Wang y Xiaoxuan Jia). Su objetivo es poner imagenes y registros cerebrales en un unico espacio latente compartido, de modo que un mismo conjunto de pesos pueda procesar senales de distintos tipos, modalidades y especies: EEG, MEG y fMRI humanos, actividad multiunitaria y LFP de macaco, y spikes y calcium imaging de raton.
 
-El modelo resuelve un problema clásico de las neurociencias computacionales: hasta ahora cada modalidad y cada dataset requerían su propio modelo especializado. NeuroPlato emplea tokenizadores conscientes del sensor para procesar cualquier señal cerebral y comparte un único conjunto de pesos entre las tres tareas de decodificación (cerebro a imagen), codificación (imagen a cerebro) y conversión (cerebro a cerebro, incluso entre especies).
+El modelo resuelve tres tareas con los mismos pesos: decoding (cerebro a imagen), encoding (imagen a cerebro) y conversion entre senales cerebrales (incluso entre especies, como MEG humano a macaco). Se entrena desde cero sobre 6,5 millones de ensayos procedentes de 16 datasets de neurociencia, con tokenizadores sensibles a los sensores para que nuevos sujetos y especies puedan integrarse sin reentrenamiento completo.
 
-Es relevante en este momento porque se distribuye en tres tamaños (S, M y L) con hasta 278,8 millones de parámetros, se ha preentrenado desde cero sobre 6,5 millones de ensayos procedentes de 16 datasets, y su tamaño de repositorio (3,4 GB) lo hace desplegable en hardware de consumo. La versión actual (v2) dobla la cobertura de especies y señales respecto a la v1 inicial.
+Es relevante porque unifica en una sola arquitectura multimodal un problema historicamente fragmentado en un modelo por dataset, y lo publica con cuatro tamanos (S, M, L y XL, de 49,4 M a 587,1 M de parametros) bajo licencia MITNC-1.0, con libreria propia y una demo en vivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con tokenizadores conscientes del sensor (no se detalla configuración de capas ni dimensiones ocultas) |
-| Parametros totales | 278.776.836 (tamaño L, excluyendo el codificador de imagen congelado); M: 113,9 M; S: 49,4 M |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal con tokenizadores sensibles a sensores (width x blocks segun tamano: 128x6 S, 256x8 M, 384x12 L, 512x16 XL); encoder de imagen congelado |
+| Parametros totales | 49,4 M (S), 113,9 M (M), 278,8 M (L, por defecto), 587,1 M (XL); excluyen el encoder de imagen congelado |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de extracción de características sobre señales neuronales e imágenes) |
-| Licencia | MITNC-1.0 (MIT + NO CLAUDE) |
+| Idiomas soportados | no disponible (tarea de vision, no de lenguaje) |
+| Licencia | MITNC-1.0 (MIT + NO CLAUDE License) |
 | Formato de pesos | safetensors |
+
+El repositorio ocupa 5,7 GB e incluye los pesos de los cuatro tamanos en subcarpetas (raiz para L, `M/`, `S/`, `XL/`). La carga se realiza mediante `from_pretrained()` o `from_pretrained(size="XL")`.
 
 ## Arquitectura y entrenamiento
 
-NeuroPlato es un transformer multimodal que proyecta imágenes y registros neuronales a un espacio compartido. La pieza técnica diferencial son sus tokenizadores conscientes del sensor (*sensor-aware tokenizers*), que permiten procesar registros con topologías y muestreos heterogéneos (canales EEG, voxels fMRI, electrodos Neuropixels, etc.) sin modelos específicos por dataset. El codificador de imagen se mantiene congelado durante el entrenamiento y no se cuenta en el número de parámetros publicados.
+NeuroPlato utiliza un transformer multimodal que procesa registros cerebrales mediante tokenizadores especificos por tipo de sensor, lo que le permite aceptar senales heterogeneas (EEG, MEG, fMRI, multi-unit activity, LFP, spikes y calcium imaging) con una sola arquitectura. El encoder de imagen esta congelado y la salida se proyecta a un espacio compartido donde imagenes y registros cerebrales son comparables, habilitando decoding, encoding y conversion entre senales.
 
-El preentrenamiento se realizó desde cero sobre 6,5 millones de ensayos provenientes de 16 datasets, cubriendo las siete modalidades y las tres especies mencionadas. El modelo aprende simultáneamente tres tareas con el mismo conjunto de pesos: brain-to-image (decodificación), image-to-brain (codificación) y brain-to-brain (conversión entre sujetos, modalidades e incluso especies, como MEG humano a macaco). No se especifica en la información disponible la composición exacta del dataset, la estrategia de RLHF/DPO ni detalles de la función de pérdida.
+El entrenamiento se realizo desde cero sobre 6,5 millones de ensayos extraidos de 16 datasets, incluyendo THINGS-EEG1/2, THINGS-MEG, THINGS-fMRI, NSD, LAION-fMRI, BOLD5000, Alljoined-1.6M, NOD, AVS, TVSD, MTSD, CNeuroMod-THINGS y datos de raton (Du et al. 2025), entre otros. No consta informacion sobre RLHF o DPO, ni sobre el numero total de tokens de entrenamiento.
 
 ## Capacidades
 
-- **Decodificación cerebro a imagen**: identifica qué imagen ha visto un sujeto a partir de su registro neuronal, con recuperación top-1 del 97,4 % en THINGS-EEG2 (200 candidatas, azar 0,5 %) y 94,0 % en THINGS-fMRI (100 candidatas).
-- **Codificación imagen a cerebro**: predice la respuesta neuronal a una imagen nueva.
-- **Conversión cerebro a cerebro**: transfiere un registro de un cerebro, modalidad o especie a otro; el modelo reporta conversión incluso de MEG humano a macaco.
-- **Cobertura multimodal y multi-especie**: EEG, MEG y fMRI humanos; actividad multiunitaria y LFP de macaco; spikes de Neuropixels y calcium imaging de ratón.
-- **Generalización a sujetos no vistos**: 26,2 % top-1 en participantes de EEG excluidos del entrenamiento (modelos de validación cruzada, no incluidos en este repositorio).
-- **Extracción de características** (pipeline_tag `feature-extraction`) sobre imágenes y señales neuronales.
-- No se reportan capacidades de generación de texto, tool calling, agentes ni modo de razonamiento.
+- Decoding cerebro a imagen: identifica que imagen se ha visto entre 200 candidatos con un 97,4% de top-1 usando EEG humano; 100% en macaco (multi-unit activity y LFP).
+- Encoding imagen a cerebro: predice la respuesta cerebral ante una imagen nueva.
+- Conversion cerebro a cerebro: transforma registros entre modalidades y especies (por ejemplo, MEG humano a respuesta de macaco).
+- Manejo de siete senales cerebrales distintas: EEG, MEG, fMRI, multi-unit activity, LFP, spikes y calcium imaging.
+- Generalizacion a nuevos sujetos: 26,2% de top-1 en participantes de EEG no vistos en entrenamiento (azar 0,5%).
+- Generalizacion a multiples especies: humanos, macacos y ratones.
+- Tarea de feature-extraction (pipeline declarado); el modelo produce representaciones latentes de imagenes y registros cerebrales.
+- Sin capacidad de generacion de texto, tool calling, agentes ni vision general; no es un VLM ni un LLM.
 
 ## Casos de uso
 
-- **Interfaces cerebro-computadora (BCI) basadas en EEG**: el modelo permite identificar la imagen percibida por un usuario a partir de una única prueba de EEG (35,8 % top-1 con una sola trial, 97,4 % promediando repeticiones), lo que es aplicable a sistemas de comunicación asistida para personas con movilidad reducida.
-- **Estudios de neurociencia visual con fMRI**: para investigadores que adquieren datos del NSD o THINGS-fMRI, el modelo ofrece un decodificador listo para usar (97,4 % top-1 sobre 300 candidatas en NSD) sin entrenar modelos ad hoc por sujeto.
-- **Predicción de respuestas neuronales para diseño de estímulos**: el modo de codificación (imagen a cerebro) permite estimar respuestas corticales a estímulos candidatos antes de experimentar con sujetos vivos, útil en diseño de experimentos y evaluación de modelos de visión.
-- **Investigación cross-species**: la conversión cerebro a cerebro (por ejemplo, de MEG humano a macaco) facilita comparar hallazgos entre especies sin requerir registros simultáneos ni diseños experimentales equivalentes.
-- **Modelos de visión de ratón con Neuropixels y calcium imaging**: los laboratorios que registran corteza visual de ratón obtienen un decodificador preentrenado con 43,3 % top-1 sobre 100 imágenes (spikes) o 38,5 % sobre 500 (calcium imaging de Du et al. 2025), evitando reentrenar por laboratorio.
-- **Benchmark y evaluación de modelos fundacionales neuronales**: al compartir pesos entre siete modalidades, el modelo sirve como referencia unificada para comparar tratamientos de señal, arquitecturas de codificación o datasets en condiciones homogéneas.
-- **Demostración interactiva e integración en pipelines**: el modelo se carga con `from_pretrained()` tras `pip install`, incluye nueve grabaciones de ejemplo y ofrece una demo en Hugging Face Spaces; es adecuado para prototipos rápidos y validación de pipelines de extracción de características.
+- Investigacion en neurociencia visual: usar el modelo para cuantificar que imagenes prefiere un sujeto ante estimulos nuevos, midiendo top-1 retrieval en registros de EEG o fMRI ya recogidos.
+- Brain-computer interfaces (BCI) no invasivas: integrar NeuroPlato en un sistema EEG para inferir la imagen observada en tiempo real, con base en el 97,4% de top-1 de THINGS-EEG2.
+- Estudios comparados entre especies: convertir registros de macaco a formato humano o viceversa para comparar respuestas visuales sin grabar nuevas sesiones.
+- Validacion de datasets de neuroimagen: usar encoding (imagen a cerebro) para predecir respuestas y detectar ensayos anómalos o mal etiquetados en un dataset antes de publicar.
+- Investigacion en raton: decodificar la actividad de la corteza visual (Neuropixels y calcium imaging) para estudiar representacion de imagenes en modelos animales.
+- Desarrollo de nuevos modelos predictivos: emplear las representaciones latentes como feature extractor para clasificar estados cognitivos o entrenar clasificadores ligeros encima.
+- Docencia y demostraciones: la demo en vivo de Hugging Face y los nueve registros de ejemplo permiten mostrar decoding en multiples modalidades sin montar un pipeline propio.
 
 ## Benchmarks y rendimiento
 
-Image retrieval on held-out images, for individuals included in training (size L, mean of two training runs, repeated presentations averaged):
+Resultados de image retrieval en imagenes no vistas, para individuos incluidos en entrenamiento (tamano L, media de dos ejecuciones, repeticiones promediadas; NOD muestra cada imagen una vez):
 
-| Benchmark | Signal | Individuals | Candidates | Chance | Top-1 |
+| Benchmark | Senal | Individuos | Candidatos | Azar | Top-1 |
 |---|---|---|---|---|---|
-| THINGS-EEG2 | Human EEG | 10 | 200 | 0.5% | 97.4% |
-| THINGS-MEG | Human MEG | 4 | 200 | 0.5% | 81.8% |
-| THINGS-fMRI | Human fMRI | 3 | 100 | 1.0% | 94.0% |
-| NSD | Human fMRI | 4 | 300 | 0.33% | 97.4% |
-| TVSD | Macaque multi-unit activity | 2 | 100 | 1.0% | 100% |
-| TVSD | Macaque LFP | 2 | 100 | 1.0% | 100% |
-| MTSD | Mouse Neuropixels spikes | 9 | 100 | 1.0% | 43.3% |
-| Sensorium 2022 | Mouse calcium imaging | 4 | 100 | 1.0% | 86.9% |
-| Du et al. 2025 | Mouse calcium imaging | 5 | 500 | 0.2% | 38.5% |
+| THINGS-EEG2 | EEG humano | 10 | 200 | 0,5% | 97,4% |
+| THINGS-EEG1 | EEG humano | 40 | 200 | 0,5% | 28,1% |
+| Alljoined-1.6M | EEG humano | 16 | 200 | 0,5% | 25,5% |
+| NOD | EEG humano | 19 | 206-412 | <=0,49% | 5,1% |
+| THINGS-MEG | MEG humano | 4 | 200 | 0,5% | 81,8% |
+| NOD | MEG humano | 30 | 103-412 | <=0,97% | 5,4% |
+| AVS | MEG humano | 4 | 964-990 | <=0,10% | 2,7% |
+| THINGS-fMRI | fMRI humano | 3 | 100 | 1,0% | 94,0% |
+| NSD | fMRI humano | 4 | 300 | 0,33% | 97,4% |
+| LAION-fMRI | fMRI humano | 4 | 881 | 0,11% | 93,1% |
+| BOLD5000 | fMRI humano | 3 | 103 | 0,97% | 43,4% |
+| TVSD | MUA / LFP de macaco | no disponible | 100 | 1,0% | 100% |
+| MTSD | Spikes de raton | no disponible | 100 | 1,0% | 43,3% |
+| Du et al. 2025 | Calcium imaging de raton | no disponible | 500 | 0,2% | 38,5% |
 
-Resultados de los pesos liberados por tamaño (una ejecución de entrenamiento, semilla 0):
+Top-1 por tamano (THINGS-EEG2, 200 candidatos, repeticiones promediadas, pesos publicados, una ejecucion de entrenamiento):
 
-| Benchmark | Candidates | L | M | S |
-|---|---|---|---|---|
-| THINGS-EEG2 | 200 | 97,0% | 96,6% | 93,2% |
-| THINGS-EEG2, single trials | 200 | 35,5% | 34,1% | 29,6% |
-| THINGS-MEG | 200 | 81,9% | 78,1% | 72,0% |
-| THINGS-fMRI | 100 | 93,3% | 93,7% | 89,7% |
-| NSD | 300 | 97,4% | — | — |
+| Tamano | Parametros | Width x blocks | Peso | EEG top-1 |
+|---|---:|---:|---:|---:|
+| XL | 587,1 M | 512 x 16 | 2,35 GB | 98,2% |
+| L | 278,8 M | 384 x 12 | 1,12 GB | 97,0% |
+| M | 113,9 M | 256 x 8 | 0,46 GB | 96,6% |
+| S | 49,4 M | 128 x 6 | 0,20 GB | 93,2% |
 
-No se han publicado resultados de benchmarks de NLP (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje; los datos anteriores son sus métricas nativas de recuperación de imágenes desde señales neuronales.
+En participantes de EEG no vistos en entrenamiento (held-out), el modelo alcanza un 26,2% de top-1 (azar 0,5%).
 
 ## Requisitos de hardware
 
-- **Tamaño en disco**: repositorio de 3,4 GB; pesos L: 1,12 GB, M: 0,46 GB, S: 0,20 GB.
-- **VRAM estimada para inferencia**: no disponible en la información proporcionada. Con pesos de 0,20 a 1,12 GB, cabe holgadamente en GPU de consumo, aunque el pico de VRAM depende del tamaño de lote y de la longitud de las series neuronales, que no se documentan.
-- **GPU recomendadas**: no se especifican; por tamaño de pesos, cualquier GPU de consumo reciente (p. ej. RTX 4090 o RTX 3090) debería ser suficiente incluso en tamaño L, salvo que las secuencias de registro sean muy largas.
-- **Despliegue**: la librería nativa es `neuroplato` (`pip install` + `from_pretrained()`), con carga por tamaño (`size="M"`, `size="S"`) y por revisión (`revision="v1"`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ni existen pesos GGUF.
-- **Latencia y throughput**: no disponibles.
+- Los pesos ocupan entre 0,20 GB (S) y 2,35 GB (XL); sin dato de VRAM concreta, el modelo mas pequeno deberia ejecutarse en cualquier GPU consumer moderna o incluso en CPU para prototyping.
+- El tamano L (1,12 GB de pesos) cabe holgadamente en GPUs consumer como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti, RTX 4080 o RTX 4090, asumiendo overhead ligero de activaciones.
+- El tamano XL (2,35 GB de pesos) es viable en RTX 4080, RTX 4090 y GPUs profesionales (A100, H100, L40S).
+- No se dispone de cifras oficiales de latencia ni throughput.
+- Libreria propia `neuroplato`; no consta soporte en vLLM, llama.cpp, Ollama o TGI, ni versiones GGUF.
+- Requiere tambien cargar el encoder de imagen congelado, cuyos requisitos no estan documentados en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Modalidades | Especies | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / tarea | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeuroPlato (este) | 49,4 M / 113,9 M / 278,8 M | EEG, MEG, fMRI, MUA, LFP, spikes, calcium imaging | Humano, macaco, ratón | MITNC-1.0 | Hugging Face, GitHub, Spaces |
-| NeuroPlato v1 (revisión `v1`) | 91,7 M | Cinco señales humanas y de macaco | Humano, macaco | MITNC-1.0 | Rama `v1` del mismo repo |
-| Otros modelos fundacionales neuronales (referencias citadas en la model card: arXiv 2305.05665, 2310.19812, 2506.09985, 2508.10104) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NeuroPlato (L) | 278,8 M | Retrieval y encoding multimodal de senales cerebrales | 97,4% EEG (THINGS-EEG2), 94,0% fMRI | MITNC-1.0 | Hugging Face |
+| Brain-diffuser / MindEye (referencias clasicas de decoding fMRI) | no disponible | Decoding de fMRI | no disponible | no disponible | literatura |
+| Modelos especificos por dataset (EEG/fMRI) | no disponible | Una sola modalidad | no disponible | no disponible | literatura |
+| Modelos de decoding de raton (Du et al., MTSD) | no disponible | Spikes / calcium imaging | no disponible | no disponible | literatura |
 
-No se dispone de datos comparativos de parámetros y rendimiento de alternativas en la información proporcionada, más allá de las citas bibliográficas de la model card.
+No se dispone de tablas comparativas oficiales con otros modelos publicados; la comparacion anterior es indicativa de categorias existentes en la literatura citada en la model card, no de resultados cotejados en condiciones equivalentes.
 
 ## Limitaciones y advertencias
 
-- **Alcance experimental**: el modelo está orientado a neurociencia visual; no genera texto, no hace tool calling y no sirve para tareas de NLP.
-- **Resultados dependientes del sujeto**: las cifras más altas (97,4 % en EEG, 94,0 % en fMRI, 100 % en macaco) se refieren a individuos incluidos en entrenamiento; para participantes de EEG no vistos el top-1 baja al 26,2 % (validación cruzada, modelos no incluidos en este repositorio).
-- **Pruebas individuales**: en THINGS-EEG2 con una sola trial el top-1 baja al 35,8 %, por lo que aplicaciones en tiempo real deben asumir este orden de magnitud.
-- **Rendimiento inferior en ratón**: las mejores cifras en ratón son 43,3 % (spikes) y 38,5 % (calcium imaging con 500 candidatas), lejos de los resultados en humano y macaco.
-- **Número de individuos reducido**: los resultados se obtienen con 2 a 10 sujetos por benchmark, lo que limita la generalización a nuevas poblaciones.
-- **Licencia**: MITNC-1.0 es una licencia MIT modificada con una cláusula "NO CLAUDE"; conviene revisar su compatibilidad con el uso comercial previsto antes de producción.
-- **Datos no documentados**: no se especifican cuantizaciones oficiales, longitud de contexto, composición detallada del dataset de entrenamiento ni metodología de alineación (RLHF/DPO).
-- **Riesgo de fuga de identidad**: los modelos de decodificación cerebral han mostrado capacidad de identificar imágenes, y en contextos con grabaciones reales de personas podrían plantear implicaciones de privacidad que conviene evaluar.
+- Sesgos conocidos: no documentados en la model card; los resultados dependen fuertemente de la calidad y tamano de cada dataset (notese el contraste entre 97,4% en THINGS-EEG2 y 5,1-28,1% en datasets mas dificiles como NOD o THINGS-EEG1).
+- Rendimiento muy variable segun benchmark: en NOD y AVS el top-1 es bajo en terminos absolutos, aunque superior al azar; hay que validar antes de usarlo en produccion.
+- Generalizacion a nuevos sujetos limitada: 26,2% de top-1 en participantes de EEG held-out, muy lejos de los resultados con sujetos en entrenamiento.
+- El tamano XL decodifica spikes de raton pero no los predice; L, M y S realizan ambas tareas.
+- Los parametros publicados excluyen el encoder de imagen congelado, asi que el coste real de ejecucion es mayor que la cifra indicada.
+- Licencia MITNC-1.0: prohibicion explicita de uso con Claude (NO CLAUDE License); revisar el archivo LICENSE antes de cualquier uso comercial.
+- No se indica longitud de contexto ni tamanos maximos de registro o numero de canales soportados.
+- Es un modelo de investigacion; no consta certificacion ni soporte para aplicaciones clinicas.
+- Los benchmarks se reportan en configuracion controlada (repeticiones promediadas o NOD con presentacion unica); en escenarios reales con ruido y sin promediar los resultados seran inferiores.
+- No hay informacion sobre cuantizacion, por lo que el despliegue se limita al formato safetensors y la libreria `neuroplato`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NeuroPlato/neuroplato-base
-- Paper (arXiv 2612.24909): https://arxiv.org/abs/2612.24909
-- Project page: https://neuroplato.github.io
-- Repositorio de código: https://github.com/NeuroPlato/NeuroPlato
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/NeuroPlato/NeuroPlato
+- Paper en arXiv: https://arxiv.org/abs/2612.24909
+- Pagina del proyecto: https://neuroplato.github.io
+- Codigo en GitHub: https://github.com/NeuroPlato/NeuroPlato
+- Demo en vivo (Hugging Face Spaces): https://huggingface.co/spaces/NeuroPlato/NeuroPlato
 - Licencia: https://huggingface.co/NeuroPlato/neuroplato-base/blob/main/LICENSE
-- Revisión v1: https://huggingface.co/NeuroPlato/neuroplato-base/tree/v1
-- Referencias citadas en la model card: arXiv 2206.08666, 2405.18765, 2412.07236, 2310.16046, 2403.11207, 2310.19812, 2305.05665, 2405.07987, 2103.00020, 2304.07193, 2508.10104, 2506.09985, 2511.21631, 2307.01952, 2308.06721
+- Revision inicial `v1`: https://huggingface.co/NeuroPlato/neuroplato-base/tree/v1
+- Referencias citadas en la model card (arXiv): 2206.08666, 2405.18765, 2412.07236, 2310.16046, 2403.11207, 2310.19812, 2305.05665, 2405.07987, 2103.00020, 2304.07193, 2508.10104, 2506.09985, 2511.21631, 2307.01952, 2308.06721

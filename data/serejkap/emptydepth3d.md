@@ -2,106 +2,100 @@
 
 ## Resumen
 
-EmptyDepth3D es un modelo de estimacion de profundidad orientado a panoramas equirectangulares de 360 grados de interiores. Lo desarrolla Sergei Pisarenko (HSE University) y se publica en Hugging Face bajo el identificador SerejkaP/EmptyDepth3D. Su particularidad es que predice la profundidad de una habitacion **vacia** a partir de una unica panoramica amueblada, de modo que cuando la camara se desplaza y quedan a la vista paredes y suelos antes ocultos por muebles, la reconstruccion 3D puede rellenar esa geometria con una estimacion plausible en lugar de depender de un inpainting previo.
+EmptyDepth3D es un modelo de estimación de profundidad orientado a panoramas equirectangulares de 360° de interiores, desarrollado por Sergei Pisarenko (HSE University) y publicado en diciembre de 2026. Su tarea consiste en estimar la profundidad de una habitación vacía a partir de una panorámica de la misma habitación amueblada, de modo que un pipeline de reconstrucción 3D pueda colocar correctamente paredes y suelos conforme la cámara avanza más allá de los muebles.
 
-El modelo es un fine-tuning de DAP (Depth Any Panoramas, de Insta360 Research) al que se anaden tres cabezas de prediccion (oclusion, fronteras y visibilidad) y un adaptador de habitacion vacia. El repo ocupa 2,5 GB y el checkpoint compacto de cabezas y adaptador pesa 495 MB; el checkpoint completo con los tensores de DAP pesa 1,96 GB. La salida no es solo un mapa de profundidad: el pipeline exporta una nube de puntos 3D en formato PLY mediante Gaussian splatting.
+El modelo parte de los pesos congelados de DAP (Depth Any Panoramas, Insta360 Research) y añade un adaptador compacto junto a tres cabezas de predicción (oclusión, bordes y visibilidad) entrenadas específicamente para inferir la geometría de fondo oculta por el mobiliario. El resultado se utiliza en reconstrucción de escenas con Gaussian Splatting: la profundidad estimada alimenta la generación de superficies que quedan al descubierto al mover la cámara.
 
-Es relevante ahora porque ataca un cuello de botella concreto en reconstruccion de interiores a partir de panoramicas: la geometria de fondo que un unico punto de vista no puede observar. El autor reporta mejoras medibles sobre la linea base de inpainting mas profundidad en el benchmark OB3D (reduccion del 5,8 % en RMSE de profundidad alineada a escala y +1,16 puntos de cobertura).
+Es relevante porque aborda un problema práctico no resuelto mediante técnicas de inpainting: en lugar de pintar la panorámica eliminando muebles y estimar profundidad sobre ella, predice directamente la geometría subyacente. En la evaluación sobre el conjunto OB3D (100 panoramas, 15.000 vistas RGB) reduce el RMSE alineado un 5,8% y aumenta la cobertura 1,16 puntos porcentuales frente al enfoque de inpainting + profundidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de estimacion de profundidad (base DAP, con backbone DINOv3) con tres cabezas adicionales (oclusion, fronteras, visibilidad) y adaptador de habitacion vacia |
-| Parametros totales | no disponible (el checkpoint combina 256 tensores de cabezas y adaptador con 858 tensores congelados de DAP; no se indica el recuento de parametros) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplicable; entrada de una unica panoramica equirectangular RGB 2:1 |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (la senal de entrada es imagen, no texto) |
-| Licencia | other, con nombre emptydepth3d; contribuciones del autor bajo CC BY-NC 4.0 y terminos de componentes upstream (incluida DINOv3 License Agreement) |
-| Formato de pesos | PyTorch state dictionary (.pth); salida de reconstruccion en .ply |
+| Arquitectura | No disponible en detalle; adaptador y cabezas añadidas sobre la red de profundidad DAP (backbone base con módulos de atención tipo Swin); pesos combinan 1.114 tensores de SceneDAP |
+| Parámetros totales | No disponible (tamaño del checkpoint completo: 1,96 GB; archivo compacto con cabezas y adaptador: 495 MB) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (entrada: imagen panorámica equirectangular 2:1) |
+| Tipos de cuantización | No disponible (la model card solo menciona pesos PyTorch de precisión original) |
+| Idiomas soportados | Inglés (según metadatos); la tarea es de visión, no de texto |
+| Licencia | Licencia propia `emptydepth3d`; contribución de los pesos entrenados bajo CC BY-NC 4.0; términos adicionales de componentes DINOv3 |
+| Formato de pesos | PyTorch state dict (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DAP (Depth Any Panoramas) y mantiene congelados sus 858 tensores originales. Sobre esa base se anaden tres cabezas de prediccion —oclusion, fronteras y visibilidad— y un adaptador especifico para inferir la profundidad de la habitacion vacia. El entrenamiento se hizo en dos fases sobre panoramicas emparejadas (amuebladas y vacias) del dataset Structured3D: primero, con DAP congelado, se entrenaron las tres cabezas durante 10 epocas; despues se inicializo el cuello del adaptador a partir de los pesos equivalentes de la cabeza de profundidad de DAP y se entreno unicamente el adaptador durante 30 epocas.
+EmptyDepth3D se construye sobre los pesos congelados de DAP (Insta360 Research), una red de estimación de profundidad para panoramas. Sobre el backbone congelado se añade un adaptador y tres cabezas de predicción que modelan oclusión, bordes y visibilidad de la geometría de habitación vacía. El checkpoint compacto contiene 256 tensores de cabeza y adaptador, mientras que el checkpoint completo combina 1.114 tensores de SceneDAP (cabeza y adaptador más 858 tensores congelados). Cuatro tensores en `empty_adapter.neck.scratch.refinenet4.resConfUnit1` son idénticos byte a byte a sus equivalentes de DAP; esa rama solo se activa cuando el bloque recibe dos mapas de características, y en este caso recibe uno.
 
-El checkpoint compacto conserva el estado completo de cabezas y adaptador (256 tensores). Cuatro tensores de `empty_adapter.neck.scratch.refinenet4.resConfUnit1` son identicos byte a byte a los de DAP, porque esa rama solo se ejecuta cuando el bloque recibe dos mapas de caracteristicas y aqui recibe uno. La reconstruccion completa del pipeline combina EmptyDepth3D con OneFormer (segmentacion ADE20K, Swin-Large) y Big LaMa (inpainting), y exporta Gaussian splats a PLY. La version probada uso Python 3.11, PyTorch 2.9.1 y huggingface_hub 0.36.2.
+El entrenamiento se realizó con panoramas amueblados y vacíos del dataset Structured3D y consta de dos fases: primero se congeló DAP y se entrenaron las tres cabezas durante 10 épocas; después se inicializó el cuello del adaptador con los pesos correspondientes de las cabezas de profundidad de DAP y se entrenó únicamente el adaptador durante 30 épocas adicionales. No se documentan técnicas de RLHF, DPO ni decodificación especulativa, ni el número total de tokens de entrenamiento, al tratarse de un modelo de visión sin datos textuales.
 
 ## Capacidades
 
-- Estimacion de profundidad densa a partir de una unica panoramica equirectangularentrada en RGB 2:1.
-- Prediccion especifica de la profundidad de la habitacion vacia, es decir, de superficies ocultas tras muebles en la escena observada.
-- Tres cabezas auxiliares que modelan oclusion, fronteras (boundaries) y visibilidad.
-- Exportacion de la reconstruccion a nube de puntos / Gaussian splatting en formato PLY, con opcion `--finite-scales` para reparar anchos gaussianos invalidos en los polos.
-- Integracion con segmentacion semantica (OneFormer) e inpainting (Big LaMa) en el pipeline de reconstruccion de referencia.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues de texto.
+- Estimación de profundidad densa sobre panorámicas equirectangulares 360° 2:1 de interiores.
+- Inferencia de la profundidad de una habitación vacía a partir de una panorámica amueblada, mediante las cabezas de oclusión, bordes y visibilidad.
+- Exportación a nubes de puntos en formato `.ply`, con opción `--finite-scales` para reparar anchos gaussianos inválidos en los polos.
+- Integración en pipelines de reconstrucción 3D con Gaussian Splatting para colocar paredes y suelos revelados por el movimiento de la cámara.
+- Uso combinado con modelos auxiliares del pipeline (OneFormer para segmentación ADE20K y Big LaMa para inpainting) en el flujo de reconstrucción de referencia.
+- Capacidad multilingüe no aplicable: el modelo procesa imágenes y no texto.
 
 ## Casos de uso
 
-- Reconstruccion 3D de interiores desde una panoramica amueblada: el modelo infiere la geometria de paredes y suelos ocultos por muebles para que, al desplazar la camara, la escena completa no muestre huecos.
-- Arquitectura y visualizacion inmobiliaria: generar un recorrido virtual de una vivienda amueblada con la geometria de la habitacion vacia reconstruida, util para simulaciones de reforma.
-- Investigacion en vision por computador: banco de pruebas para estimacion de profundidad en dominio equirectangular con oclusiones severas, usando OB3D como referencia.
-- Generacion de datos sinteticos: producir pares panoramica amueblada / geometria vacia para entrenar otros modelos de reconstruccion o de inpainting 3D.
-- Planificacion de robotica domestica en simulacion: obtener un mapa de profundidad aproximado de la sala sin obstaculos para planificar trayectorias antes de colocar los muebles.
-- Prototipado de pipelines Gaussian splatting: exportar directamente splats a PLY para renderizado en visores 3D, con reparacion de artefactos polares mediante `--finite-scales`.
-- Evaluacion comparativa de metodos de inpainting: usar la salida de EmptyDepth3D como alternativa a la linea base inpainting + profundidad en experimentos con LPIPS, RMSE alineada y cobertura.
+- Reconstrucción de interiores con Gaussian Splatting: el modelo suministra la profundidad del fondo oculto para que el pipeline coloque paredes y suelos cuando la cámara se desplaza más allá de los muebles, evitando geometrías inconsistentes detectables al orbitar la escena.
+- Arquitectura virtual e interiorismo: a partir de una panorámica de una vivienda amueblada se obtiene la geometría vacía para evaluar reformas, redistribución de mobiliario o visualizaciones de espacios limpios sin tener que retirar físicamente los objetos.
+- Creación de recorridos libres de obstáculos: al disponer de la profundidad de la habitación vacía, un recorrido de cámara puede atravesar zonas antes ocupadas por muebles sin generar huecos en la reconstrucción.
+- Digitalización de viviendas para inventarios inmobiliarios: en lugar de realizar dos capturas (una con y otra sin muebles), se infiere la geometría del espacio completo desde una sola panorámica, reduciendo el coste de captura.
+- Generación de datos sintéticos de entrenamiento: la profundidad de habitación vacía permite renderizar vistas novedosas que sirvan como aumentación para modelos de navegación interior o segmentación de espacios.
+- Investigación en estimación de profundidad y oclusión: las tres cabezas y el adaptador permiten estudiar cómo varía la calidad de la geometría latente en función de la densidad de mobiliario, con la métrica de cobertura y RMSE como referencia.
 
 ## Benchmarks y rendimiento
 
-Resultados del pipeline de reconstruccion completo sobre OB3D (100 panoramicas de entrada, 15.000 vistas RGB; 14.955 vistas retenidas para metricas de profundidad tras excluir errores alineados indefinidos). Ambas variantes usan OneFormer y LaMa.
+Evaluación sobre el conjunto OB3D (100 panoramas de entrada, 15.000 vistas RGB; se retuvieron 14.955 vistas para métricas de profundidad tras excluir errores alineados indefinidos). Ambos variantes usan OneFormer y LaMa; el control estima la profundidad del fondo a partir de una panorámica con inpainting, mientras que EmptyDepth3D la predice directamente de la escena amueblada.
 
-| Geometria de fondo | LPIPS ↓ | RMSE alineada ↓ | Cobertura ↑ |
+| Geometría de fondo | LPIPS ↓ | RMSE alineado ↓ | Cobertura ↑ |
 |---|---:|---:|---:|
-| Inpainting + profundidad | 0.4620 | 0.6570 | 95.82 % |
-| EmptyDepth3D | 0.4584 | 0.6187 | 96.98 % |
+| Inpainting + profundidad (control) | 0,4620 | 0,6570 | 95,82% |
+| EmptyDepth3D | 0,4584 | 0,6187 | 96,98% |
 
-EmptyDepth3D reduce el RMSE medio de profundidad alineada a escala un 5,8 % e incrementa la cobertura 1,16 puntos porcentuales. Las metricas se calculan sobre vistas completas, no solo sobre las superficies reveladas por el movimiento de camara, y la escala de profundidad se alinea a la referencia, por lo que estos resultados no establecen precision de escala absoluta.
+Reducción media del RMSE alineado en profundidad: 5,8%. Aumento de cobertura: 1,16 puntos porcentuales. Las métricas se calculan sobre vistas completas, no únicamente sobre las superficies reveladas, y la escala de profundidad se alinea con la referencia, por lo que estos resultados no acreditan precisión de escala absoluta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el pipeline ejecuta DAP, OneFormer (Swin-Large) y Big LaMa, por lo que se requiere una GPU con memoria suficiente para cargar los tres modelos de forma secuencial o concurrente. El checkpoint completo pesa 1,96 GB en disco.
-- GPU recomendadas: el ejemplo de reconstruccion usa CUDA de forma explicita (`examples/reconstruct.py`), pero no se listan modelos de GPU concretos.
-- Compatibilidad con GPU de consumo: no disponible. No se documentan pruebas en RTX 4090 ni similares.
-- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI (no es un modelo de lenguaje). El despliegue previsto es la ejecucion del script `scripts/download_weights.py` y del ejemplo de reconstruccion con PyTorch, o el uso del checkpoint completo `full/emptydepth3d-full.pth`.
-- Latencia y throughput: no disponible.
+- El ejemplo oficial (`examples/reconstruct.py`) se ejecuta con CUDA y descarga OneFormer y Big LaMa en el primer uso.
+- Tamaño de pesos: 495 MB para el archivo compacto de cabezas y adaptador; 1,96 GB para el checkpoint completo con todos los tensores de SceneDAP; 2,5 GB de tamaño total del repositorio.
+- VRAM estimada: no disponible de forma explícita. El modelo se carga en CPU para verificación de SHA-256 y requiere GPU CUDA para inferencia según el ejemplo; por tamaño del checkpoint (1,96 GB en `float32`/`float16`) es previsible que quepa en GPUs de consumo de 16-24 GB, aunque no hay datos oficiales que lo confirmen.
+- GPUs recomendadas: no disponible. Cualquier GPU NVIDIA con CUDA es compatible por diseño; no hay recomendaciones oficiales de modelo concreto.
+- Opciones de despliegue: ejecución con PyTorch 2.9.1 y `huggingface_hub` 0.36.2 (versiones probadas) desde el repositorio de GitHub (`scripts/download_weights.py`, `examples/reconstruct.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Base / paradigma | Contexto / entrada | Rendimiento OB3D (LPIPS / RMSE / Cobertura) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EmptyDepth3D | no disponible | Panoramica equirectangular 2:1 | RMSE 0.6187 / cobertura 96.98 % (OB3D, pipeline completo) | other (emptydepth3d), CC BY-NC 4.0 para contribuciones | Hugging Face, repo GitHub |
-| DAP (Insta360 Research) | no disponible | Panoramica 360 | no disponible en los datos de este modelo | no disponible | Hugging Face (Insta360-Research/DAP-weights) |
-| Linea base inpainting + profundidad (OneFormer + LaMa) | no disponible | Panoramica 360 | RMSE 0.6570 / cobertura 95.82 % (OB3D) | segun componentes | OneFormer en Hugging Face, LaMa en GitHub |
+| EmptyDepth3D | DAP + adaptador y 3 cabezas | Panorámica equirectangular 2:1 | 0,4584 / 0,6187 / 96,98% | `emptydepth3d` (CC BY-NC 4.0 para los pesos entrenados) | Hugging Face + GitHub |
+| Inpainting + profundidad (control) | OneFormer + LaMa + estimación de profundidad sobre panorámica con inpainting | Panorámica equirectangular 2:1 | 0,4620 / 0,6570 / 95,82% | Depende de los componentes (LaMa, OneFormer) | Código público |
+| DAP (Depth Any Panoramas) | Red de profundidad para panoramas | Panorámica equirectangular | No disponible en la información proporcionada | No disponible | Hugging Face (`Insta360-Research/DAP-weights`) |
 
-La comparativa se limita a los componentes del propio pipeline, pues la informacion proporcionada no incluye otros estimadores de profundidad para panoramas con los que medirse directamente.
+No se dispone de datos comparativos publicados con otros estimadores de profundidad panorámica (p. ej. modelos genéricos de profundidad monoculares) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una unica observacion no puede determinar toda la geometria oculta: la habitacion estimada es una reconstruccion plausible, no una medida exacta.
-- Estructuras finas, desorden, desplazamientos grandes de camara y zonas muy alejadas tras los muebles pueden generar huecos o superficies estiradas.
-- En la visualizacion de ejemplo persisten estrias cerca de la particion.
-- Las metricas se evaluan sobre vistas completas, no sobre las superficies reveladas, y con escala alineada a la referencia, por lo que la precision de escala absoluta no esta validada.
-- El checkpoint compacto contiene cuatro tensores identicos a DAP en una rama que aqui no se ejecuta; no afecta a la inferencia pero conviene tenerlo en cuenta al inspeccionar pesos.
-- Restriccion de licencia: las contribuciones del autor estan bajo CC BY-NC 4.0, lo que prohibe el uso comercial directo, y adicionalmente aplica la DINOv3 License Agreement y los terminos de los componentes upstream (DAP, OneFormer, LaMa, Structured3D).
-- Entrenado sobre Structured3D (interiores domesticos), por lo que la generalizacion a exteriores, escenarios industriales o panoramicas no domesticas es no disponible.
-- No es un modelo de lenguaje: no soporta generacion de texto, agente ni tool calling.
-- Uso previsto: investigacion en reconstruccion de panoramas de interiores.
+- Una sola observación no puede determinar toda la geometría oculta; las estructuras finas, el desorden, las traslaciones grandes de cámara y las regiones muy alejadas detrás de muebles pueden producir huecos o superficies estiradas.
+- El resultado debe tratarse como una reconstrucción plausible, no como una medición métrica fiable: la escala de profundidad se alinea con la referencia en la evaluación y no se acredita precisión de escala absoluta.
+- Persisten artefactos (estrías) cerca de particiones y bordes, como se observa en la propia demo con el borde de una puerta y el suelo.
+- Los resultados de la tesis se obtuvieron con la exportación histórica sin `--finite-scales`; usar ese flag puede alterar ligeramente la salida respecto a las cifras reportadas.
+- Restricciones de licencia: los pesos entrenados se publican bajo CC BY-NC 4.0, lo que impide el uso comercial sin permiso adicional; los componentes upstream (DINOv3) tienen sus propios términos recogidos en `licenses/DINOv3-LICENSE.md`.
+- El checkpoint no incluye el estado del optimizador ni la configuración de entrenamiento, lo que dificulta la reproducción exacta del entrenamiento.
+- Los ejemplos oficiales dependen de descargas externas (OneFormer de `shi-labs/oneformer_ade20k_swin_large` y Big LaMa) con sus propias condiciones de uso.
+- No se documentan datos sobre sesgos, idiomas de texto ni límites de contexto, porque el modelo es exclusivamente de visión.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SerejkaP/EmptyDepth3D
-- Codigo y benchmark: https://github.com/SerejkaP/EmptyDepth3D
-- Licencia del modelo: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/LICENSE
-- Licencia DINOv3: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/licenses/DINOv3-LICENSE.md
+- Hugging Face: https://huggingface.co/SerejkaP/EmptyDepth3D
+- Licencia: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/LICENSE
 - Checksums: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/SHA256SUMS
-- Pesos de cabezas y adaptador: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/emptydepth3d-heads.pth
-- Script de descarga: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/download_weights.py
-- Checkpoint completo: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/full/emptydepth3d-full.pth
-- DAP (modelo base): https://huggingface.co/Insta360-Research/DAP-weights
+- Licencia DINOv3: https://huggingface.co/SerejkaP/EmptyDepth3D/blob/main/licenses/DINOv3-LICENSE.md
+- Repositorio GitHub y benchmark: https://github.com/SerejkaP/EmptyDepth3D
+- Informe técnico (PDF): https://github.com/SerejkaP/EmptyDepth3D/blob/main/docs/EmptyDepth3D-Technical-Report.pdf
+- Modelo base DAP: https://huggingface.co/Insta360-Research/DAP-weights
 - Repositorio DAP: https://github.com/Insta360-Research-Team/DAP
-- OneFormer ADE20K Swin-Large: https://huggingface.co/shi-labs/oneformer_ade20k_swin_large
+- Dataset Structured3D: https://structured3d-dataset.org/
+- OneFormer: https://huggingface.co/shi-labs/oneformer_ade20k_swin_large
 - Big LaMa: https://github.com/Sanster/models/releases/tag/add_big_lama
-- Structured3D: https://structured3d-dataset.org/
-- OB3D: https://github.com/gsisaoki/Omnidirectional_Blender_3D_Dataset
-- DINOv3: https://github.com/facebookresearch/dinov3
-- CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

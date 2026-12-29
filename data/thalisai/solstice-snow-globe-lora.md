@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Solstice Snow Globe LoRA es un adaptador de bajo rango (LoRA) desarrollado por ThalisAI (thalismind) para el modelo de generacion de imagenes Solstice 62M, especializado en pixel art. Su funcion es convertir cualquier capitulo de texto en una imagen de un globo de nieve: una cupula de cristal redonda con nieve cayendo sobre una base de madera torneada, con una version en miniatura del sujeto indicado en el interior. Actua como un interruptor estilistico: basta anteponer la expresion "snow globe" al prompt para activar el efecto.
+Solstice Snow Globe LoRA es un adaptador de bajo rango (LoRA) de estilo para el modelo de generación de imágenes pixel art Solstice 62M, desarrollado por ThalisAI (thalismind). Su función es convertir la temática de las imágenes generadas: al anteponer el activador `snow globe` a cualquier caption, el sujeto descrito queda encerrado dentro de una bola de nieve, con una cúpula de cristal redonda, nieve cayendo y una base de madera torneada.
 
-El adaptador tiene rango 16 y 2,5 millones de parametros en fp32 (o la mitad en bf16), con licencia Apache 2.0. Se publico el 15 de diciembre de 2026 y esta orientado a la generacion de conjuntos coherentes de adornos navidenos en pixel art de 32x32 pixeles, con una cupula, nieve y base identicas entre imagenes para que distintos sujetos formen un conjunto visual homogeneo.
+El adaptador tiene rango 4 y 0,63 millones de parámetros, se distribuye en formato safetensors y está orientado a la generación de sprites de 32×32 píxeles coherentes entre sí, de modo que una serie de sujetos distintos produce un conjunto emparejado de adornos navideños. Es relevante porque demuestra cómo un LoRA de muy pocos parámetros puede aplicar un efecto composicional prácticamente binario sobre un modelo base pequeño, sin necesidad de reentrenar el modelo completo.
 
-Su relevancia radica en que demuestra un flujo de entrenamiento de LoRA sobre un modelo de difusion pequeno (62M) utilizando datos sinteticos generados a partir de los propios sprites del modelo base, con un coste computacional muy reducido y un formato compatible con ComfyUI mediante nodos especificos.
+La versión actual es d62-1224 (27 de diciembre de 2026), compatible con Solstice 62M 1.0. Existe una versión beta anterior en el subdirectorio `d62-1211/`, compatible solo con los pesos beta del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | 2,5 millones (rango 16 en capas de atencion, MLP y capas de pixeles) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 y bf16 (formatos publicados del adaptador) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo text-to-image; rango 4 |
+| Parámetros totales | 0,63 millones (solo el adaptador) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image) |
+| Tipos de cuantización | No disponible; se publican pesos en fp32 y bf16 |
+| Idiomas soportados | No disponible (los prompts están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`snow-globe.safetensors`, `snow-globe.bf16.safetensors`) |
+| Formato de pesos | safetensors (`snow-globe.safetensors` en fp32 y `snow-globe.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atencion y MLP, asi como sobre las capas de pixeles del modelo base Solstice 62M (release d62-1211, variante Regular). Se entreno con AdamW a tasa 2e-4, tamano de lote 16, durante 1.500 pasos, con aumento por espejo activado. La mitad de cada lote consistia en el conjunto previo (prior set): 239 sprites planos del modelo base sin el disparador, para preservar el comportamiento original cuando no se usa la palabra clave.
+Se trata de un LoRA de rango 4 sobre el modelo base Solstice 62M, un generador de imágenes pixel art de 62 millones de parámetros. El adaptador pesa 0,63 millones de parámetros en fp32 y se aplica mediante el script `generate.py` del modelo base o a través del nodo LoRA de Pixel Art Nodes en ComfyUI.
 
-Los datos de entrenamiento se generaron de forma sintetica: 239 sprites planos dibujados por el modelo base a partir de capitulos sin disparador fueron ampliados y redibujados por Krea 2 con un LoRA de pixel art propio, en modo imagen-a-imagen con fuerza 0,9, solicitando un globo de nieve con una version diminuta del sujeto, y releidos a 32x32. El LoRA se entreno sobre el sprite redibujado de cada par usando el capitulo plano (incluidas las palabras de color) con el disparador delante. Se reservaron 24 pares para validacion. La perdida de validacion paso de 0,1386 en el modelo base a 0,0880 a los 250 pasos, 0,0846 a los 750 y 0,0804 a los 1.500. Se publico el checkpoint de 750 pasos por mantener la nieve dentro del cristal a fuerzas altas. Sobre 256 sprites ordinarios reservados sin disparador, su perdida es un 2,0 % superior a la del modelo base.
+Los datos de entrenamiento se obtuvieron a partir del propio conjunto de sprites del modelo base 1.0 (ThalisAI/solstice-prior-d62-1224-dataset). Cada sprite se amplió y se redibujó con el modelo de imágenes Krea 2 usando el LoRA de pixel art del mismo autor, en modo imagen a imagen con fuerza 0,9, con un prompt que describía una bola de nieve conteniendo una versión diminuta del sujeto. Después se releyó el resultado a 32×32 píxeles. Los redibujados que perdían o alteraban el sujeto se descartaron manualmente. El LoRA se entrenó sobre el sprite redibujado de cada par, con el caption original sin modificar, incluidos los términos de color. El archivo publicado corresponde al paso 3.000 sobre el conjunto previo. No se indica en la documentación disponible si se empleó RLHF, DPO u otra técnica de alineación.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image en estilo pixel art de 32x32 pixeles.
-- Transformacion estilistica: anteponer "snow globe" al capitulo encierra el sujeto en una cupula de cristal con nieve sobre base de madera.
-- Control de intensidad: el efecto esta completo a fuerza 0,5 y se mantiene estable entre 0,5 y 1,0; por encima de 1,0 el cristal vira a lila y aparecen copos fuera de la cupula.
-- Preservacion de colores del sujeto indicados en el capitulo (manzana roja, rana verde, pez azul), mientras la cupula es siempre de cristal azul palido y base marron.
-- Consistencia de conjunto: cupula, nieve y base son identicos entre imagenes, lo que permite generar colecciones de adornos emparejados.
-- Modo de compatibilidad: los capitulos sin el disparador se mantienen cercanos al modelo base.
-- Soporte en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No soporta tool calling, agentes, vision ni audio (es un adaptador de generacion de imagenes).
+- Generación de imágenes pixel art de 32×32 píxeles con un efecto composicional de bola de nieve.
+- Activación mediante el prefijo `snow globe, ` en el caption; el efecto ya está completo con fuerza 0.5.
+- Conservación de los colores del sujeto descritos en el caption (manzana roja, pez azul, rana verde).
+- Coherencia entre sujetos: la cúpula, la nieve y la base son idénticos en cada generación, lo que permite crear conjuntos emparejados de adornos.
+- Control de intensidad del efecto entre 0.5 y 1.0, con efecto más marcado (cristal liláceo, más nieve, sujeto algo más pequeño) a fuerzas altas.
+- Compatible con el nodo LoRA de Pixel Art Nodes en ComfyUI.
+- Sin capacidades de texto, razonamiento, código, visión inversa ni tool calling: es exclusivamente un adaptador de estilo para texto-a-imagen.
 
 ## Casos de uso
 
-- Generacion de colecciones de adornos navidenos: anteponer "snow globe" a una lista de capitulos (rana, mago, manzana) produce un conjunto homogeneo de globos con cupula y base identicas, adecuado para merchandising o assets de videojuego.
-- Assets para juegos pixel art: sprites de 32x32 listos para incluir en juegos con tematica invernal, con un formato y estilo consistentes.
-- Ilustracion de tarjetas y felicitaciones: generar imagenes de regalo personalizadas con un sujeto concreto (un animal, un objeto) dentro del globo para tarjetas digitales.
-- Prototipado rapido de conceptos visuales: explorar variantes de un mismo sujeto dentro del globo cambiando solo el capitulo, utiles como referencia para ilustradores.
-- Integracion en flujos de ComfyUI: uso del nodo LoRA dentro de pipelines de generacion por lotes para producir series tematicas automatizadas.
-- Demostracion educativa de LoRA: ejemplo de bajo coste (2,5M parametros, 1.500 pasos) para ensenar entrenamiento de adaptadores y datos sinteticos en modelos de difusion pequenos.
-- Pruebas de evaluacion de estilos: comparar el comportamiento del modelo base con y sin disparador para estudiar como un LoRA afecta a la fidelidad al prompt.
+- Creación de colecciones de adornos navideños coherentes: generar una serie de sprites de animales, objetos y plantas con el prefijo `snow globe` produce un conjunto visualmente emparejado, adecuado para videojuegos de temporada o catálogos de productos digitales.
+- Ilustraciones de calendario de adviento o felicitaciones navideñas: cada día o mensaje puede llevar un sujeto distinto dentro de la misma bola de nieve, manteniendo uniformidad estética sin trabajo manual de composición.
+- Assets para juegos pixel art temáticos: los sprites resultantes de 32×32 pueden exportarse como iconos de inventario, decoraciones de escenarios invernales o coleccionables.
+- Prototipado rápido de merchandising: tarjetas, pegatinas o llaveros con un sujeto personalizado (mascota, personaje, objeto) dentro de una bola de nieve, generando variaciones con distintas semillas.
+- Integración en pipelines de generación con ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede encadenar el adaptador a flujos existentes sobre Solstice 62M para producir lotes de sprites invernales automatizados.
+- Exploración de estilos en investigación: el adaptador sirve como ejemplo de LoRA pequeño (rango 4, 0,63M parámetros) que impone una transformación composicional fuerte sobre un modelo de 62M, útil para estudiar control de estilo y efecto de la fuerza del adaptador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de perdida de validacion durante el entrenamiento:
-
-| Metrica | Modelo base | LoRA 250 pasos | LoRA 750 pasos | LoRA 1.500 pasos |
-|---|---|---|---|---|
-| Perdida de validacion (pares reservados) | 0,1386 | 0,0880 | 0,0846 | 0,0804 |
-| Perdida en 256 sprites sin disparador | referencia | no disponible | +2,0 % | no disponible |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de GPU usando el codificador de texto no restringido Solstice Prism 60M (`--text-encoder prism-60m`); el codificador por defecto esta restringido por acceso.
-- El adaptador en si ocupa muy poco (fp32 de 2,5M parametros; bf16 a la mitad), pero el modelo base Solstice 62M y el codificador de texto determinan el consumo.
-- Cabe en GPUs consumer de gama media y baja con al menos 2 GB de VRAM libre; no se especifican modelos concretos de GPU recomendados.
-- Opciones de despliegue: script `generate.py` del modelo base, y ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- Parametros de muestreo recomendados: 30 pasos Heun, guidance 4,0, semillas 42 y 43.
-- Latencia y throughput no disponibles.
+- VRAM estimada: el adaptador pesa 0,63M parámetros en fp32 (y la mitad en bf16), por lo que su huella adicional es mínima; el requisito dominante es el del modelo base Solstice 62M.
+- Según la model card, con el codificador de texto Solstice Prism 60M (`--text-encoder prism-60m`) la generación completa funciona en 1,0 a 1,4 GB de memoria GPU.
+- Cabe en cualquier GPU de consumo con al menos 1,5 GB de VRAM libre, incluidas RTX 4090, RTX 3060 y GPUs integradas con suficiente memoria compartida; no se especifican GPUs de datacenter recomendadas.
+- Despliegue: script `generate.py` del modelo base, o ComfyUI con el nodo LoRA de Pixel Art Nodes. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Snow Globe LoRA | LoRA sobre difusion 62M | 2,5M (adaptador) | no disponible | Apache 2.0 | Hugging Face, ComfyUI via Pixel Art Nodes |
-| Solstice 62M (base) | Difusion text-to-image | 62M | no disponible | no disponible en esta ficha | Hugging Face |
-| Krea 2 + LoRA Pixel Art | Difusion text-to-image | no disponible | no disponible | no disponible | Hugging Face |
-| Otros LoRA de Solstice 62M | Adaptadores LoRA | no disponible | no disponible | Apache 2.0 (segun el listado) | Hugging Face |
+| Solstice Snow Globe LoRA (este) | LoRA sobre Solstice 62M | 0,63M (adaptador) | No aplica | Apache 2.0 | Hugging Face |
+| Solstice 62M (modelo base) | Text-to-image pixel art | 62M | No aplica | No disponible en la información | Hugging Face |
+| Krea 2 Pixel Art LoRAs | LoRA de pixel art sobre Krea 2 | No disponible | No aplica | No disponible en la información | Hugging Face |
+| Otros LoRAs para Solstice 62M | Adaptadores de estilo | Variable | No aplica | No disponible en la información | Hugging Face (colección de adaptadores del mismo base model) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de modelos comparables directos (LoRA de bolas de nieve para pixel art) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los sujetos pequenos pierden detalle: un escudo de caballero o un arco de arquero ocupan solo unos pocos pixeles dentro del cristal.
-- El LoRA solo encaja con los pesos d62-1211 del modelo base; con las variantes Turbo el efecto puede ser mas fuerte y conviene bajar la fuerza.
-- Por encima de fuerza 1,0 el cristal vira a lila y aparecen copos de nieve fuera de la cupula, degradando el resultado.
-- El modelo base ya dibuja un globo para algunos sujetos (bota, silla, pez, arbol) cuando se usa el disparador sin LoRA, por lo que el efecto no es completamente nuevo en esos casos.
-- El codificador de texto por defecto es de acceso restringido; es necesario usar Solstice Prism 60M para evitar la descarga restringida.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion en la informacion disponible; al ser un modelo de imagenes, el riesgo principal es la fidelidad al prompt.
-- El uso comercial esta permitido por la licencia Apache 2.0 del adaptador, aunque las condiciones del modelo base y del codificador de texto deben verificarse por separado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema muy reciente y poca validacion comunitaria.
+- Los sujetos pequeños pierden detalle: un escudo de caballero o un arco de arquero quedan reducidos a unos pocos píxeles dentro de la cúpula.
+- A fuerza 1.0 el sujeto se encoge ligeramente y algunos globos (por ejemplo, la tetera o el gato) adquieren un tinte liláceo en el cristal y más nieve; se recomienda 0.5 a 0.75 para el globo azul más limpio.
+- El efecto es casi binario: ya está completo a fuerza 0.5, por lo que fuerzas bajas intermedias tienen poco efecto adicional.
+- En los modelos Turbo el efecto puede ser más intenso y sobrepasar la intención; hay que reducir la fuerza.
+- Sin el activador `snow globe` el resultado se mantiene cercano al modelo base, aunque el modelo base con el activador y sin LoRA ya dibuja una cúpula laxa en aproximadamente la mitad de los sujetos.
+- Los archivos publicados solo son compatibles con los pesos d62-1224 (1.0); la versión beta requiere los archivos de `d62-1211/`.
+- El codificador de texto por defecto está restringido (gated); para evitarlo hay que usar `--text-encoder prism-60m`.
+- Solo se documentan prompts en inglés; no hay información sobre soporte multilingüe.
+- Riesgo de alucinación propio de modelos generativos: el sujeto puede deformarse o cambiar respecto a la descripción en sujetos de geometría compleja.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar además la licencia del modelo base Solstice 62M, que no consta en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-snow-globe-lora
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-snow-globe-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Conjunto de datos previo: https://huggingface.co/datasets/ThalisAI/solstice-prior-d62-1224-dataset
 - LoRAs de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=snow-globe
-- Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor: https://github.com/thalismind
-- Listado de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
-- Configuracion de entrenamiento: `train-config.json` (en el repositorio)
+- Colección de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Nodos de ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Repositorio del autor: https://github.com/thalismind
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=snow-globe
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/

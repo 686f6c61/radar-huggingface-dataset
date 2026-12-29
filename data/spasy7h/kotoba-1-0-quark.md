@@ -1,96 +1,87 @@
 # Spasy7h/Kotoba-1.0-Quark
 
 ## Resumen
+Kotoba 1.0 Quark es un modelo de lenguaje de 31,8 millones de parámetros entrenado desde cero —tokenizador y pesos propios— por el autor independiente Spasy7h, especializado exclusivamente en ruso y orientado a generar cuentos infantiles breves. No es un ajuste fino de un modelo existente: la arquitectura Llama (8 capas, d_model 512, 8 cabezas, FFN 1408 SwiGLU, RoPE) y el tokenizador SentencePiece BPE de 12 000 tokens se diseñaron específicamente para esta tarea con un presupuesto de cómputo muy reducido.
 
-Kotoba 1.0 Quark es un modelo de lenguaje de 31,8 millones de parametros entrenado desde cero para ruso por el autor independiente Spasy7h. No es un ajuste fino de un modelo existente: el tokenizador (SentencePiece BPE de 12.000 tokens con byte fallback) y los pesos son propios. Su proposito es muy acotado: generar cuentos infantiles cortos en ruso a partir de peticiones (personaje, lugar, moraleja, dialogo), presentarse, saludar y despedirse, y rechazar educadamente cualquier otra tarea (codigo, preguntas factuales, texto ininteligible o insultos).
+Su relevancia es metodológica más que de rendimiento: demuestra que un modelo de ~30M parámetros entrenado con 820 millones de tokens puede producir texto legible en un dominio estrecho si se combina preentrenamiento en prosa con una fase de decaimiento sobre literatura infantil y cuentos sintéticos. La model card documenta de forma transparente las fuentes de datos, las licencias de cada componente y los resultados de una evaluación propia, lo que lo convierte en un caso de estudio útil para quien trabaja con modelos pequeños hechos desde cero.
 
-La arquitectura sigue el esquema Llama: 8 capas, dimension de modelo 512, 8 cabezas de atencion, FFN de 1408 con SwiGLU, RoPE, pesos de entrada y salida compartidos y una ventana de contexto de 1024 tokens. El modelo se distribuye en fp32 (safetensors, 127 MB) y en dos cuantizaciones GGUF (F16 de 64 MB y Q8_0 de 34 MB), lo que permite ejecutarlo en CPU sin GPU.
-
-Es relevante como ejemplo de entrenamiento from-scratch de un modelo tiny con un dominio deliberadamente restringido: 820 millones de tokens de preentrenamiento y 23.082 dialogos de ajuste conversacional bastan para producir cuentos legibles, aunque el propio autor reconoce que la logica narrativa falla con frecuencia. La licencia Apache 2.0 facilita su reutilizacion y estudio.
+El modelo está publicado bajo licencia Apache 2.0, con pesos en safetensors (fp32) y GGUF (F16 y Q8_0), y puede ejecutarse en CPU sin GPU. Las descargas registradas en el Hub son 931 y los likes, 1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (8 capas, d_model 512, 8 cabezas, FFN 1408 SwiGLU, RoPE, embedding compartido entrada/salida) |
-| Parametros totales | 31.842.816 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Llama (transformer causal, 8 capas, d_model 512, 8 cabezas de atencion, FFN 1408 SwiGLU, RoPE, pesos de entrada y salida compartidos) |
+| Parametros totales | 31.842.816 (32M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | fp32 (safetensors), GGUF F16, GGUF Q8_0 |
-| Idiomas soportados | ruso (ru) |
+| Tipos de cuantizacion | GGUF F16 (64 MB) y GGUF Q8_0 (34 MB); safetensors en fp32 (127 MB) |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
+| Tokenizador | SentencePiece BPE, 12.000 tokens, con byte fallback (media de 1,84 tokens por palabra) |
+| Formato de chat | ChatML (plantilla incluida en los GGUF y en `tokenizer_config.json`) |
+| Parametros de muestreo recomendados | temperature 0.7, top_k 40, top_p 0.95 |
 
 ## Arquitectura y entrenamiento
+Arquitectura transformer causal de tipo Llama con 8 capas, dimensión de modelo 512, 8 cabezas de atención, FFN de 1408 con SwiGLU, embeddings posicionales rotatorios (RoPE) y pesos compartidos entre la proyección de entrada y la capa de salida. El tokenizador es un SentencePiece BPE de 12 000 tokens con byte fallback, lo que significa que los caracteres latinos y los emojis se descomponen en bytes en lugar de mapearse a tokens propios.
 
-El modelo es un transformer decoder-only con la estructura clasica de Llama adaptada a escala tiny: 8 capas, d_model de 512, 8 cabezas de atencion, FFN de 1408 con activacion SwiGLU, RoPE para posiciones y pesos de embedding de entrada y salida compartidos. El tokenizador es un SentencePiece BPE de 12.000 tokens con byte fallback, que rinde una media de 1,84 tokens por palabra en ruso; la latinica y los emojis se descomponen en bytes.
-
-El preentrenamiento consumio 820 millones de tokens en 12.513 pasos de batch 64 × 1024, con learning rate 1,5e-3 y un schedule WSD: 2% de calentamiento, tramo constante sobre prosa y decaimiento hasta el 1% en el ultimo 15% de pasos sobre una mezcla de prosa, literatura infantil y cuentos sinteticos en proporcion 40/40/20. Las fuentes fueron prosa de proza.ru del corpus Taiga (CC BY-SA 3.0), literatura infantil y cuentos de Wikiteka en dominio publico, y cuentos sinteticos generados con Gemma 4 E4B-it (Apache 2.0). El ajuste conversacional uso 23.082 dialogos durante 3 epocas con LR 3e-4 y schedule coseno, calculando la perdida solo sobre las respuestas del modelo: 15.000 cuentos con peticiones formuladas de un centenar de maneras, respuestas sobre si mismo, tres tipos de rechazo y 2.700 dialogos multi-turno. Los datos de entrenamiento no se publican.
+El preentrenamiento consumió 820 millones de tokens en 12 513 pasos de 64 × 1024 tokens, con una tasa de aprendizaje inicial de 1,5e-3 y un calendario WSD: 2 % de calentamiento, tramo estable sobre prosa y un decaimiento en el último 15 % de pasos hasta el 1 % de la tasa inicial sobre una mezcla 40/40/20 de prosa, literatura infantil y cuentos sintéticos. El ajuste fino de chat se realizó con 23 082 diálogos durante 3 épocas, tasa 3e-4 con calendario coseno y función de pérdida calculada únicamente sobre las respuestas del modelo; el conjunto de datos de partida son 15 000 cuentos generados a petición con cien formulaciones distintas, complementados con respuestas sobre sí mismo, tres tipos de rechazo y 2 700 diálogos multi-turno. El texto sintético se generó con Gemma 4 E4B-it y Gemma 4 E2B-it.
 
 ## Capacidades
-
-- Generacion de cuentos infantiles cortos en ruso a partir de peticiones con personaje, lugar, moraleja o dialogo.
-- Presentacion e identidad: responde a preguntas sobre su nombre y su creador.
-- Saludos y despedidas en conversacion.
-- Rechazo educado de peticiones fuera de dominio: codigo, preguntas factuales, insultos y texto ininteligible.
-- Conversacion multi-turno basica dentro del dominio de cuentos (por ejemplo, pedir otro cuento tras el primero).
-- Sin soporte de tool calling ni function calling.
-- Sin capacidades de agente ni razonamiento multi-paso.
-- Sin vision, audio ni modo de razonamiento explicito.
-- Multilingue limitado: solo ruso; la latinica se procesa a nivel de bytes y no se genera texto coherente en otros idiomas.
+- Generación de cuentos infantiles breves en ruso, con personaje, lugar, moraleja o diálogo especificados en la petición.
+- Respuestas sobre su propia identidad («Меня зовут Котоба», atribuye su creación a «Спейси»).
+- Saludos y despedidas en ruso.
+- Rechazo educado ante peticiones fuera de dominio: código, preguntas factuales (por ejemplo, «какая столица Италии?» responde que no lo sabe y ofrece un cuento), texto ininteligible, insultos o entradas en inglés.
+- Conversación multi-turno corta («напиши ещё одну» tras un cuento, o cambio a preguntas sobre el nombre).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni matemáticas.
+- Multilingüismo limitado: entrenado solo en ruso; el inglés y la escritura latina caen en byte fallback y se tratan como entrada no reconocida.
 
 ## Casos de uso
-
-- Generacion de cuentos infantiles personalizados: el modelo acepta peticiones con personaje, escenario y moraleja y produce relatos de varias frases en ruso; adecuado para prototipos de aplicaciones de cuentacuentos o contenido educativo infantil.
-- Demostracion educativa de entrenamiento from-scratch: su tamano (31,8 M de parametros, 127 MB en fp32) permite estudiar el pipeline completo de tokenizacion, preentrenamiento y ajuste conversacional en un solo equipo.
-- Chatbot de dominio restringido para pruebas: el comportamiento de rechazo ante peticiones fuera de dominio sirve para evaluar estrategias de limitacion de alcance en asistentes conversacionales.
-- Inferencia en CPU y dispositivos sin GPU: la cuantizacion Q8_0 (34 MB) y F16 (64 MB) permiten ejecutarlo en llama.cpp, LM Studio u Ollama en hardware modesto, util para demos offline.
-- Generacion de texto creativo breve en ruso: util como base para experimentos de estilo narrativo simple o como punto de partida para ajustes finos en dominios afines.
-- Pruebas de integracion con el ecosistema Transformers y TGI: al ser compatible con text-generation-inference y endpoints, sirve para validar pipelines de despliegue con modelos minimos antes de escalar a modelos mayores.
+- Generación de cuentos infantiles personalizados: el modelo recibe una petición con personaje, escenario y moraleja y produce una narración de varios párrafos; su ajuste fino sobre 15 000 cuentos con 100 formulaciones distintas lo hace adecuado para prototipos de aplicaciones de lectura infantil en ruso.
+- Chatbot de demostración para investigación de modelos from-scratch: sirve como ejemplo reproducible de un pipeline completo (tokenizador propio, preentrenamiento, SFT y conversión a GGUF) en un entorno de cómputo muy reducido.
+- Pruebas de inferencia en CPU y dispositivos sin GPU: con GGUF Q8_0 de 34 MB y sin requisitos de VRAM, es viable en Raspberry Pi o en portátiles antiguos para experimentos educativos.
+- Evaluación de metodología de datos: la model card documenta el efecto del decaimiento de tasa de aprendizaje sobre mezclas con literatura infantil, lo que lo convierte en referencia para estudiar estrategias de currículo en modelos pequeños.
+- Base para experimentos de ajuste posterior en un dominio acotado: sus 32M de parámetros y la licencia Apache 2.0 permiten reentrenarlo o hacer fine-tuning sobre un corpus ruso más amplio sin restricciones de uso comercial.
+- Filtro de dominio y rechazo: los tres tipos de rechazo aprendidos y el manejo de entrada ininteligible («ыфвыфв») pueden servir como caso de estudio de comportamiento de negativa en modelos pequeños.
+- Evaluación de competencia lingüística mediante perplejidad y RuBLiMP: el autor publica mediciones en datos fuera de entrenamiento, lo que permite comparar frente a otros modelos rusos del mismo tamaño.
 
 ## Benchmarks y rendimiento
+La model card indica que se realizaron mediciones de modelado de lenguaje sobre textos retenidos, mediante perplejidad por palabra y bits por byte, y sobre el conjunto RuBLiMP (45 subconjuntos), pero los valores numéricos concretos no están disponibles en la información proporcionada. Tampoco hay resultados de MMLU, HumanEval, GSM8K ni comparativas tabuladas con otros modelos.
 
-El autor reporta evaluaciones de modelado de lenguaje sobre datos no vistos: perplejidad por palabra y bits por byte en prosa, y RuBLiMP (45 fenomenos gramaticales, 200 pares de frases correctas/incorrectas, azar = 50%). La informacion proporcionada se corta antes de incluir las cifras, por lo que no se pueden reproducir los valores numericos.
-
-| Evaluacion | Resultado |
-|---|---|
-| Perplejidad por palabra en prosa | no disponible (cifra no incluida en la informacion) |
-| Bits por byte en prosa | no disponible (cifra no incluida en la informacion) |
-| RuBLiMP | no disponible (cifra no incluida en la informacion) |
-| Calidad de cuentos (juicio humano) | mejor cuento 6/10; tipico 3/10 |
+En la evaluación cualitativa de generación de cuentos, el autor informa de que el mejor cuento fue valorado con 6 sobre 10 por un juez, y que la mediana ronda el 3; se señala además que la lógica narrativa falla a menudo (por ejemplo, un robot que «sueña» con las montañas en las que ya vive).
 
 ## Requisitos de hardware
-
-- VRAM estimada: inferior a 1 GB en todas las configuraciones; en fp32 el modelo ocupa unos 127 MB, en F16 unos 64 MB y en Q8_0 unos 34 MB.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer con al menos 1 GB de memoria libre es suficiente (por ejemplo, GTX 1050, RTX 3050 o superiores).
-- Cabe en cualquier GPU consumer y en CPU: la model card indica explicitamente que no hace falta tarjeta grafica.
-- Opciones de despliegue: llama.cpp (`llama-server -hf Spasy7h/Kotoba-1.0-Quark:Q8_0 --jinja`), LM Studio (busqueda por `Spasy7h/Kotoba-1.0-Quark`), Transformers con `AutoModelForCausalLM`, y text-generation-inference por compatibilidad de pipeline.
-- Latencia y throughput: no disponibles; a este tamano la generacion en CPU es viable en tiempo interactivo, pero no se publican cifras.
+- VRAM: 0 GB obligatoria; el modelo corre en CPU. En fp32 el archivo de pesos ocupa 127 MB; en GGUF Q8_0, 34 MB, y en F16, 64 MB.
+- GPU: no es necesaria. Cualquier GPU con más de ~1 GB libre permite mover pesos Q8_0 o F16; no hay configuraciones de referencia de NVIDIA A100, H100 ni RTX 4090 porque el modelo no las necesita.
+- CPU: funciona en hardware doméstico convencional y en placas de bajo consumo; el autor indica explícitamente que no requiere tarjeta gráfica.
+- Despliegue: llama.cpp (`llama-server -hf Spasy7h/Kotoba-1.0-Quark:Q8_0 --jinja`), LM Studio (búsqueda por `Spasy7h/Kotoba-1.0-Quark`), Transformers con `AutoModelForCausalLM` y `AutoTokenizer`, y TGI (etiquetado como `text-generation-inference` y `endpoints_compatible` en el Hub).
+- Latencia y throughput: no disponibles; el tamaño (32M parámetros) implica tiempos de respuesta de milisegundos a décimas de segundo por token en CPU, pero no hay mediciones publicadas.
+- Contexto máximo: 1024 tokens, lo que limita el tamaño de la entrada más la salida generada (la configuración recomendada en la model card usa `max_new_tokens=600`).
 
 ## Comparativa con modelos similares
+No se han proporcionado datos comparativos frente a alternativas del mismo tamaño (por ejemplo, modelos rusos pequeños de la familia ruGPT o modelos from-scratch de ~30M parámetros). Por tanto, la comparativa cuantitativa es no disponible.
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Rendimiento publicado |
 |---|---|---|---|---|---|
-| Kotoba 1.0 Quark | 31,8 M | 1024 | Ruso | Apache 2.0 | Entrenado desde cero; dominio restringido a cuentos |
-| Modelos tiny de ruso comparables | no disponible | no disponible | no disponible | no disponible | No se identifican alternativas equivalentes en la informacion proporcionada |
-
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada para establecer una comparativa cuantitativa.
+| Kotoba 1.0 Quark | 31,8M | 1024 | Ruso | Apache 2.0 | Perplejidad y RuBLiMP medidos, cifras no disponibles |
+| Alternativas de ~30M de parámetros en ruso | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Logica narrativa deficiente: el propio autor senala que los cuentos son legibles pero la coherencia interna falla a menudo (por ejemplo, un robot que "suena con las montanas" mientras vive en ellas).
-- Alcance muy restringido: rechaza codigo, preguntas factuales, insultos y texto ininteligible; no es util como asistente general.
-- Solo ruso: no genera texto coherente en castellano ni en otros idiomas; la latinica se descompone en bytes.
-- Riesgo de alucinacion: al ser un modelo tiny entrenado con 820 M de tokens, carece de conocimiento factual fiable.
-- Contexto corto: 1024 tokens limitan la longitud de las conversaciones y de los cuentos generados.
-- Sesgos: los datos de prosa provienen de proza.ru y la literatura infantil de Wikiteka; no se documenta una evaluacion de sesgos.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero las fuentes de datos incluyen prosa con licencia CC BY-SA 3.0, lo que conviene revisar si se redistribuye el modelo o sus derivados.
-- Datos de entrenamiento no publicados: dificulta la auditoria y la reproducibilidad.
-- Advertencia de produccion: no recomendado para aplicaciones de cara al usuario sin validacion humana del contenido generado.
+- Idioma único: solo ruso. Las entradas en inglés o con alfabeto latino se descomponen en bytes y el modelo responde con una oferta de cuento o una petición de aclaración.
+- Contexto muy corto (1024 tokens) que impide conversaciones largas, resúmenes de documentos o encadenamiento de instrucciones extensas.
+- Coherencia lógica débil en las narraciones: el propio autor señala contradicciones habituales (el robot que sueña con montañas donde ya vive) y una valoración mediana de 3/10 en la evaluación con juez.
+- Riesgo de alucinación factual alto: ante preguntas del tipo «какая столица Италии?» el modelo no responde datos incorrectos porque no dispone de ellos, pero tampoco puede responder cuestiones de conocimiento general. No es apto para tareas factuales.
+- Uso comercial: el código y los pesos están bajo Apache 2.0, pero parte de los datos de preentrenamiento proceden de proza.ru vía `cointegrated/taiga_stripped_proza` bajo CC BY-SA 3.0. Si se redistribuyen o derivan los pesos, conviene revisar las obligaciones de atribución y compartición de la fuente original.
+- Datasets de entrenamiento no publicados, lo que impide auditar la composición exacta ni verificar sesgos de los textos de proza.ru y de los cuentos sintéticos generados por Gemma 4.
+- Etiquetas y muestreo: se recomienda respetar temperature 0.7, top_k 40 y top_p 0.95; desviarse puede degradar aún más la legibilidad.
+- No dispone de tool calling, capacidad de agente, visión ni soporte de audio. No es un sustituto de un modelo generalista.
+- Dependencias de terceros: el autor declara que Claude (Anthropic) ayudó con código, selección de datos y evaluación, y que Gemma (Google) generó los datos sintéticos, aunque el modelo no está afiliado ni respaldado por esas empresas.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Spasy7h/Kotoba-1.0-Quark
-- Dataset de prosa Taiga: https://huggingface.co/datasets/cointegrated/taiga_stripped_proza
-- Dataset RuBLiMP: https://huggingface.co/datasets/RussianNLP/rublimp
-- Modelo generador de cuentos sinteticos: https://huggingface.co/google/gemma-4-E4B-it
+- Dataset de preentrenamiento: https://huggingface.co/datasets/cointegrated/taiga_stripped_proza
+- Dataset de evaluación RuBLiMP: https://huggingface.co/datasets/RussianNLP/rublimp
+- Modelo generador de datos sintéticos: https://huggingface.co/google/gemma-4-E4B-it
+- Repositorio de llama.cpp (inferencia GGUF): no se proporciona enlace en la información disponible
+- Página de LM Studio: no se proporciona enlace en la información disponible

@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B Uncensored es una reedición cuantizada, publicada por el usuario benANONYMOUS, de un modelo de 30.000 millones de parámetros denominado Muse-Glimmer-1.5-30B (autoría atribuida en los metadatos a meta-models). El repositorio combina artefactos en formato GGUF y MLX orientados a inferencia local en Linux y en Apple Silicon, y se distribuye como una build "uncensored", es decir, sin las capas de rechazo típicas de un ajuste alineado.
+Muse-Glimmer-1.5-30B-Uncensored-GGUF.MLX es una publicación de cuantizaciones híbridas de Muse Glimmer 1.5 30B, una variante "uncensored" del modelo base `meta-models/Muse-Glimmer-1.5-30B`. El repositorio lo mantiene el usuario `benANONYMOUS` y deriva de la cuantización previa `AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF`. El objetivo es ofrecer artefactos GGUF y MLX para inferencia local en Linux y Apple Silicon, con cuatro familias de cuantización: IQ1, IQ3, Q3 y Q5.
 
-Su relevancia práctica es doble: por un lado, ofrece cuatro familias de cuantización (IQ1, IQ3, Q3 y Q5) con una estrategia híbrida de precisión mixta que busca conservar precisión en tensores sensibles y comprimir con más agresividad el resto; por otro, la licencia `unlicense` elimina restricciones de uso comercial. Los idiomas declarados en la model card son inglés, chino y japonés. La arquitectura concreta, el número de tokens de entrenamiento y la longitud de contexto no se detallan en la información disponible.
+El modelo pertenece a una clase de 30.000 millones de parámetros (los metadatos del Hub registran 27.854.794.240 pesos) y se publica bajo licencia `unlicense`, es decir, sin restricciones legales formales de uso. El repositorio pesa 126,2 GB en total y acumula 11.177 descargas y 13 likes, lo que indica un interés moderado en despliegues locales de baja huella de memoria.
 
-## Especificaciones tecnicas
+La relevancia actual radica en la estrategia de cuantización híbrida de precisión mixta: en lugar de aplicar un único nivel de bits a todos los tensores, se preserva más precisión en capas o rutas sensibles y se comprime con más agresividad el resto. Esto permite ejecutar un modelo de 30B en equipos con memoria limitada, a costa de una degradación de calidad que el autor no cuantifica en la model card.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no describe la arquitectura interna) |
-| Parametros totales | 30B (clase de parámetros declarada) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1, IQ3, Q3, Q5 (cuantización híbrida de precisión mixta) |
-| Idiomas soportados | inglés (en), chino (zh), japonés (ja) |
-| Licencia | unlicense |
-| Formato de pesos | GGUF y MLX |
+| Arquitectura | No disponible (la model card no detalla la arquitectura interna; pipeline declarado: image-text-to-text) |
+| Parámetros totales | 27.854.794.240 (metadatos del Hub); clase 30B según la model card |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | IQ1, IQ3, Q3, Q5 (cuantización híbrida de precisión mixta, con imatrix según tags) |
+| Idiomas soportados | Inglés (en), chino (zh), japonés (ja) |
+| Licencia | unlicense (sin restricciones) |
+| Formato de pesos | GGUF, MLX y safetensors (tags del Hub); cuantizaciones GGUF y MLX en el repo |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base (no se indica si es un transformer denso, MoE o híbrido), ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron técnicas de RLHF, DPO o similares. Lo único documentado es la línea de linaje: `meta-models/Muse-Glimmer-1.5-30B` como modelo base y `AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF` como modelo base cuantizado.
+La model card no documenta la arquitectura interna del modelo base Muse Glimmer 1.5 30B: no se especifica si es un transformer denso, un MoE o una arquitectura híbrida, ni se detallan el número de capas, cabezas de atención, función de activación o mecanismo posicional. Tampoco se indica la longitud de contexto máxima soportada. El pipeline de Hugging Face declarado es `image-text-to-text`, lo que sugiere capacidades multimodales, aunque la model card solo describe el uso como modelo conversacional de texto.
 
-El trabajo técnico específico de este repositorio es la cuantización. Se emplea un enfoque híbrido de precisión mixta estructurado en cuatro pasos declarados por el autor: asignación de precisión según sensibilidad de los tensores, preservación selectiva de mayor precisión en las rutas críticas, compresión agresiva del resto de pesos y validación de cada build publicado. El autor advierte explícitamente de que no se publican asignaciones tensor a tensor ni valores efectivos de bits por peso (BPW), y que la etiqueta nominal de cuantización no predice por sí sola calidad ni velocidad. Los tags del repositorio mencionan imatrix y Unsloth como herramientas asociadas al proceso.
+Sí se detalla el método de cuantización aplicado en esta publicación, que constituye su principal aportación técnica. La cuantización híbrida se basa en cuatro principios: asignación de sensibilidad por tensor o ruta, preservación selectiva de mayor precisión en componentes críticos, compresión agresiva del resto de los pesos y validación por artefacto publicado. El autor advierte explícitamente de que las etiquetas IQ1/IQ3/Q3/Q5 describen la intención general de cada familia y no garantizan un bits por peso idéntico entre builds. No se proporcionan datos de entrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF o DPO, ni tampoco información sobre el procedimiento de "uncensoring" aplicado al modelo base.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés, chino y japonés.
-- Pipeline declarado como `image-text-to-text` en la ficha de Hugging Face, lo que suele indicar soporte de entrada de imagen; la model card no detalla alcance multimodal ni resolución admitida.
-- Build "uncensored": el modelo no aplica filtros de rechazo de contenido, lo que permite usos creativos, de investigación o de rol sin negativas automáticas.
-- Cuantización híbrida que permite degradar calidad de forma gradual según la memoria disponible (de IQ1 a Q5).
-- Compatibilidad con runtimes GGUF (llama.cpp, llama-server) y con el stack MLX de Apple Silicon.
-- Tool calling, function calling, modo thinking y razonamiento multi-paso: no disponible en la documentación.
+- Generación de texto conversacional multi-turno, según el pipeline declarado (`image-text-to-text`) y los tags `conversational`.
+- Capacidades multimodales de imagen a texto, derivadas del pipeline declarado y del tag de imagen; no se detallan tareas concretas (VQA, captioning, OCR).
+- Soporte multilingüe limitado a inglés, chino y japonés, según el campo `language` de la model card.
+- Compatibilidad con endpoints de inferencia, según el tag `endpoints_compatible`.
+- Uso con flujos de la familia Hermes y OpenCode, mencionados en los tags (`hermes`, `opencode`), lo que sugiere soporte de plantillas de conversación orientadas a agentes y uso con herramientas, aunque no se especifica tool calling formal.
+- Ausencia de filtros de contenido al tratarse de una build "uncensored".
+- No se documentan capacidades de razonamiento extendido, modo thinking ni generación de audio.
 
 ## Casos de uso
 
-- Inferencia local en estaciones Linux con llama.cpp: el modelo puede servirse con `llama-server` y consumirse mediante una API compatible con OpenAI para prototipos que no pueden salir a la nube.
-- Despliegue en MacBook o Mac Studio con Apple Silicon: las builds MLX aprovechan la memoria unificada y permiten ejecutar un modelo de clase 30B sin GPU dedicada.
-- Investigación sobre cuantización de baja precisión: las cuatro familias (IQ1 a Q5) permiten comparar de forma controlada el impacto de la compresión en calidad y latencia dentro del mismo modelo base.
-- Generación creativa sin filtros: la build uncensored resulta adecuada para escritura de ficción, guiones o role-playing donde los rechazos del modelo alineado serían un obstáculo.
-- Evaluación de metodologías híbridas de cuantización: el repositorio documenta su enfoque de sensibilidad-aware allocation y sirve como referencia para otros proyectos de cuantización con imatrix.
-- Atención multilingüe inglés-chino-japonés: útil para herramientas internas que necesitan cubrir esos tres mercados sin desplegar modelos separados.
-- Pruebas de despliegue en contenedores: los artefactos GGUF son portables entre plataformas y encajan en pipelines de CI o entornos de evaluación aislados.
+- Asistente conversacional local en Linux: desplegando la variante IQ3 con `llama-server` se puede servir una API compatible con formatos de chat para aplicaciones propias sin depender de servicios en la nube.
+- Inferencia en equipos Apple Silicon: los artefactos MLX permiten ejecutar el modelo en Mac con GPU integrada usando el runtime MLX, aprovechando la memoria unificada.
+- Experimentación con modelos sin filtros: investigadores que estudian comportamiento de modelos sin alineación de seguridad pueden usar esta build para comparar respuestas frente a la versión base.
+- Prototipado con herramientas de agentes: los tags `hermes` y `opencode` apuntan a uso con arneses de agentes y editores tipo OpenCode, donde el modelo actuaría como backend local de asistencia de código y edición.
+- Evaluación de cuantizaciones híbridas: el repositorio publica varias familias (IQ1, IQ3, Q3, Q5) del mismo modelo, lo que permite medir empíricamente la degradación de calidad frente al tamaño de archivo.
+- Análisis de documentos con imagen en entornos con restricciones de privacidad: el pipeline image-text-to-text permitiría procesar capturas o escaneos localmente sin enviar datos a terceros, siempre que el runtime concrete soporte las entradas de imagen.
+- Despliegue en hardware con VRAM reducida: la variante IQ1 está pensada para escenarios donde el almacenamiento o la memoria son la restricción principal, a cambio de mayor pérdida de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye medidas de MMLU, HumanEval, GSM8K ni comparativas numéricas; únicamente menciona que la evaluación de cada build debe realizarse de forma empírica y que el bit por peso efectivo y la calidad medida "deberían añadirse desde los logs finales de cada artefacto", sin que esos datos figuren en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El autor no publica tamaños por archivo ni memoria requerida; el tamaño total del repositorio (259,4 GB) agrega todas las cuantizaciones y formatos, por lo que no sirve para estimar una build individual.
-- GPU recomendadas: no disponible. La model card solo indica plataformas (Linux y Apple Silicon) y runtimes compatibles.
-- Cabe en GPU de consumo: no se puede confirmar sin tamaños por archivo. El autor recomienda consultar la pestaña Files del repositorio y elegir la cuantización más grande que quepa en la memoria disponible.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf ...`, `llama-server -hf ...`) para GGUF; stack MLX para Apple Silicon. Unsloth se cita como flujo de trabajo preferido cuando el formato está soportado. Compatibilidad con vLLM, Ollama y TGI: no documentada.
-- Latencia y throughput: no disponibles. El autor advierte de que los kernels del runtime, el ancho de banda de memoria, el offload y la longitud de contexto influyen más que la etiqueta de cuantización.
+- VRAM estimada: no disponible de forma exacta. Como referencia, un modelo de ~27,85B parámetros en fp16 ocuparía en torno a 55 GB; las cuantizaciones de 1 a 5 bits por peso se situarían aproximadamente entre 4 y 18 GB de pesos, más overhead de contexto y KV cache. El autor no publica el tamaño de archivo ni el bit por peso efectivo de cada build.
+- GPU recomendadas: no especificadas. Para las variantes Q5 se necesita una GPU con memoria suficiente para pesos más contexto; las variantes IQ1/IQ3 son las candidatas para GPUs de consumo.
+- Encaje en GPU de consumo: previsiblemente viable en tarjetas de 24 GB (RTX 3090, RTX 4090) con las variantes de menor bit; en Apple Silicon, los artefactos MLX requieren memoria unificada suficiente, sin cifras publicadas.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) para GGUF en Linux y multiplataforma; runtime MLX para Apple Silicon. El autor recomienda Unsloth como flujo preferente cuando el formato esté soportado, y menciona herramientas compatibles de GGUF/MLX como alternativas.
+- Latencia y throughput: no disponibles; la model card advierte de que una cuantización más baja no implica automáticamente mayor velocidad, porque influyen los kernels del runtime, el ancho de banda de memoria, el offload y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse Glimmer 1.5 30B Uncensored (este repo) | 30B | no disponible | unlicense | GGUF y MLX |
-| AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF (modelo base cuantizado) | 30B | no disponible | no disponible | GGUF |
-| meta-models/Muse-Glimmer-1.5-30B (modelo base) | 30B | no disponible | no disponible | formato original |
-| Otras builds de 30B cuantizadas en baja precisión | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Formatos | Licencia | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Uncensored-GGUF.MLX (esta publicación) | 27,85B (~30B) | No disponible | GGUF, MLX, safetensors | unlicense | Cuantizaciones híbridas IQ1/IQ3/Q3/Q5; 11.177 descargas |
+| meta-models/Muse-Glimmer-1.5-30B (modelo base) | Clase 30B | No disponible | No disponible | No disponible | Modelo original del que deriva esta build |
+| AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF | Clase 30B | No disponible | GGUF | No disponible | Cuantización previa sobre la que se basa este repo |
+| Alternativas de 30B de otros fabricantes | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se han proporcionado datos de rendimiento comparado, por lo que la comparativa se limita a linaje y formato.
+No se dispone de información suficiente para comparar rendimiento frente a modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, contexto, datos de entrenamiento ni benchmarks; cualquier evaluación de calidad debe hacerse empíricamente sobre la propia build.
-- Ausencia de filtros de seguridad ("uncensored"): el modelo puede generar contenido sensible, dañino o legalmente problemático; la responsabilidad recae íntegramente en quien lo despliega. No es adecuado para aplicaciones de cara al público sin capas de moderación propias.
-- Riesgo de alucinación: no cuantificado, pero aplicable a cualquier modelo de la clase 30B sin datos verificados de evaluación.
-- Las cuantizaciones IQ1 e IQ3, por su agresividad, degradan calidad de forma apreciable; no se publican mediciones de esa degradación.
-- Los artefactos GGUF y MLX no son intercambiables entre sí; usar el formato incorrecto en el runtime produce errores de carga.
-- El tamaño del repositorio (259,4 GB) exige planificar disco y ancho de banda; no conviene descargar el conjunto completo si solo se va a utilizar una cuantización.
-- Licencia `unlicense`: no impone restricciones comerciales, pero tampoco ofrece garantías sobre el modelo base ni sobre posibles reclamaciones de terceros derivadas de sus datos de entrenamiento o del ajuste "uncensored".
-- Idiomas: solo inglés, chino y japonés; el castellano no está declarado como idioma soportado.
+- La model card no documenta la arquitectura, la longitud de contexto ni los datos de entrenamiento del modelo base, lo que dificulta evaluar su idoneidad para tareas que requieran ventanas largas o razonamientos complejos.
+- La cuantización híbrida introduce degradación de calidad no medida: el autor no publica perplejidad, benchmarks ni comparación contra el modelo sin cuantizar.
+- La etiqueta "uncensored" implica ausencia deliberada de filtros de seguridad; el modelo puede generar contenido sensible, ofensivo o inseguro y no debería exponerse a usuarios finales sin moderación externa.
+- Licencia `unlicense`: sin restricciones formales, pero también sin garantías de ningún tipo por parte del autor ni del modelo base.
+- Idiomas limitados a inglés, chino y japonés; el castellano no está declarado como idioma soportado.
+- El pipeline declarado es image-text-to-text, pero la model card solo describe uso conversacional de texto; la capacidad multimodal real depende del soporte del runtime y no está verificada en la documentación.
+- Los propios avisos del autor indican que las etiquetas de cuantización no garantizan un bits por peso uniforme ni una calidad predecible, y recomiendan validar cada build antes de usarlo en producción.
+- El repositorio es de terceros (`benANONYMOUS`) y no del desarrollador del modelo base, por lo que no hay trazabilidad de auditoría sobre el proceso de cuantización.
+- El tamaño total del repositorio (126,2 GB) hace que la descarga completa sea poco práctica; conviene descargar solo el archivo de la cuantización deseada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/benANONYMOUS/Muse-Glimmer-1.5-30B-Uncensored-GGUF.MLX
-- Modelo base (cuantizado que este repo deriva): https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- Modelo base original (referencia en metadatos): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Unsloth (runtime recomendado por el autor): no disponible
-- llama.cpp (runtime GGUF mencionado): no disponible
+- Repositorio Hugging Face: https://huggingface.co/benANONYMOUS/Muse-Glimmer-1.5-30B-Uncensored-GGUF.MLX
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Cuantización previa: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios de código ni demos.

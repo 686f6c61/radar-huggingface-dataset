@@ -5,7 +5,7 @@
   "author": "espnet",
   "url": "https://huggingface.co/espnet/tedlium2_streaming_transformer",
   "created_at": "2026-09-20T13:09:22.000Z",
-  "updated_at": "2026-09-20T13:09:24.000Z",
+  "updated_at": "2026-12-28T21:12:01.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

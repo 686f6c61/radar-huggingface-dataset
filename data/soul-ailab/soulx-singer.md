@@ -1,83 +1,79 @@
 # Soul-AILab/SoulX-Singer
 
 ## Resumen
+SoulX-Singer es un modelo de síntesis de voz cantada (SVS, singing voice synthesis) con capacidad zero-shot desarrollado por Soul-AILab, el laboratorio de investigación de Soul. Permite generar voces cantadas realistas para cantantes no vistos durante el entrenamiento, controlando la melodía mediante contorno de F0 o mediante partitura (notas MIDI), lo que da control preciso sobre tono, ritmo y expresión.
 
-SoulX-Singer es un modelo de síntesis de voz cantada (singing voice synthesis, SVS) desarrollado por Soul-AILab (equipo de investigación de Soul APP) que permite generar voces cantadas realistas para cantantes no vistos durante el entrenamiento, es decir, en régimen zero-shot. El modelo resuelve el problema de la personalización vocal en producción musical y aplicaciones creativas, donde tradicionalmente se requería entrenar un modelo específico por cantante. Con SoulX-Singer basta una muestra de referencia para clonar el timbre y aplicar control melodico y de partitura.
+El modelo se publica bajo licencia Apache 2.0, con pesos de 14,0 GB en el repositorio y soporte para inglés y chino. Se libera junto a un artículo en arXiv (2602.07803) y una aplicación de escritorio (Loxi Singer Studio) para macOS, Windows y Linux que ejecuta todo el procesado en local, además de checkpoints opcionales MeanFlow para inferencia en pocos pasos.
 
-El modelo admite dos modalidades de control: condicionamiento por melodía (contorno de F0) y condicionamiento por partitura (notas MIDI), lo que permite un control preciso de altura, ritmo y expresión. Está publicado bajo licencia Apache 2.0, con pesos en el repositorio de Hugging Face (5,6 GB), y soporta inglés y chino. La model card indica que está pensado para investigación académica, fines educativos y aplicaciones legítimas como síntesis vocal personalizada y tecnologías de asistencia.
+Su relevancia actual radica en que cubre una tarea históricamente difícil —la clonación de voz cantada sin fine-tuning por cantante— con control condicionado por melodía y una licencia permisiva que facilita su integración en herramientas de producción musical, investigación en audio y desarrollos de accesibilidad.
 
-La relevancia actual del modelo radica en que combina zero-shot voice cloning con SVS controlada por partitura, una capacidad poco común en modelos abiertos de esta categoría, y lo hace con una licencia permisiva que facilita su adopción tanto en investigación como en productos comerciales.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de síntesis de voz cantada; la model card no detalla la arquitectura interna) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Arquitectura | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (se distribuyen checkpoints en punto flotante `model.pt` y `model-svc.pt`; no se detallan variantes GGUF/INT8) |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (pesos descargables vía `huggingface_hub`; el repo ocupa 5,6 GB) |
+| Formato de pesos | PyTorch (`model.pt`, `model-svc.pt`, `model-mf.pt`, `model-svc-mf.pt`) y `config.yaml` |
 
 ## Arquitectura y entrenamiento
+La model card no detalla la arquitectura interna del modelo (tipo de tronco, mecanismo de condicionamiento ni diseño del decodificador). La información pública indica que es un modelo de síntesis de voz cantada zero-shot que acepta condicionamiento por melodía (contorno de F0) y por partitura (notas MIDI) para controlar tono, ritmo y expresión.
 
-La model card no proporciona detalles sobre la arquitectura interna (tipo de backbone, número de parámetros, mecanismo de atención o diseño del decodificador de audio). Se describe como un modelo de síntesis de voz cantada de alta fidelidad que opera en régimen zero-shot, con control condicionado por melodía (contorno de F0) y por partitura (notas MIDI). El pipeline declarado es `text-to-speech` y la librería asociada es `huggingface_hub`.
-
-No se especifica en la información disponible el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF/DPO. Tampoco se detallan innovaciones técnicas concretas como decodificación especulativa o atención lineal. Existe un informe técnico y un paper (arXiv:2602.07803) que probablemente contienen estos detalles, pero su contenido no está incluido en la información proporcionada.
+No se han publicado en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO u otras técnicas de alineación. Sí se menciona la existencia de checkpoints MeanFlow opcionales orientados a inferencia en pocos pasos, lo que sugiere que el modelo base emplea un esquema de generación por difusión o flow matching, aunque el detalle técnico exacto debe consultarse en el informe técnico enlazado por los autores.
 
 ## Capacidades
-
-- Síntesis de voz cantada de alta fidelidad con capacidad de clonación de voz zero-shot para cantantes no vistos.
-- Control por melodía mediante contorno de F0, permitiendo definir altura y expresión de forma precisa.
-- Control por partitura mediante notas MIDI, lo que permite alinear la síntesis con una partitura concreta.
-- Generación de audio a partir de texto (pipeline `text-to-speech`).
+- Síntesis de voz cantada zero-shot para cantantes no vistos.
+- Control condicionado por contorno de F0 (melodía).
+- Control condicionado por partitura mediante notas MIDI (pitch y ritmo).
+- Conversión de voz cantada (SVC), evidenciada por el checkpoint `model-svc.pt`.
+- Modificación de la voz del cantante preservando melodía y fraseo (según Loxi Singer Studio).
+- Separación de voces y transcripción a notas y letra a partir de una grabación (funciones descritas en Loxi Singer Studio).
+- Inferencia acelerada en pocos pasos mediante checkpoints MeanFlow.
 - Soporte multilingüe limitado a inglés y chino.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de audio).
-- No se documentan capacidades de visión, audio de entrada o modo thinking.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponibles.
 
 ## Casos de uso
-
-- Producción musical asistida: el modelo permite generar pistas vocales a partir de una partitura MIDI y una muestra de referencia del cantante, facilitando maquetas y demos antes de la grabación real.
-- Clonación de voz para doblaje cantado: con una muestra de referencia se puede generar la voz de un cantante en inglés o chino, útil para localización de canciones.
-- Herramientas creativas para compositores: control por contorno de F0 permite experimentar con melodías e interpretaciones sin necesidad de un vocalista disponible.
-- Tecnologías de asistencia: personas con dificultades del habla o del canto pueden utilizar su propia voz clonada para cantar, gracias al régimen zero-shot y a la licencia permisiva.
-- Investigación en SVS: al ser Apache 2.0 y con pesos abiertos, sirve como base para experimentación académica en síntesis vocal y clonación zero-shot.
-- Educación musical: generación de voces guía a partir de partituras MIDI para práctica de coro o entrenamiento auditivo.
-- Prototipado rápido en aplicaciones de karaoke o generación musical: el pipeline text-to-speech y la descarga directa vía `huggingface_hub` simplifican la integración.
+- Producción musical asistida por MIDI: el modelo genera voces cantadas a partir de notas MIDI y letra, permitiendo a compositores probar melodías y letras antes de contratar a un cantante.
+- Clonación de voz cantada zero-shot: a partir de una muestra de referencia de un cantante no visto, es posible generar nuevas interpretaciones manteniendo el timbre sin reentrenamiento.
+- Conversión de voz cantada en remezclas o versiones alternativas: usando el checkpoint SVC se puede sustituir la voz original por la de otro cantante preservando melodía y fraseo.
+- Prototipado rápido de demos para sellos o artistas: la inferencia en pocos pasos con MeanFlow permite iterar sobre variaciones vocales con menor coste computacional.
+- Accesibilidad y terapias de voz: aplicaciones de síntesis vocal personalizada o asistiva para usuarios con dificultades para cantar, generando voces inteligibles ajustadas a su tono.
+- Edición vocal en estudio con Loxi Singer Studio: la aplicación de escritorio permite importar grabaciones, separar voz, transcribir a notas y letra y volver a sintetizar en local, útil para productores que no quieren subir audio a servicios en la nube.
+- Investigación en síntesis de audio: el modelo y su informe técnico sirven como línea base reproducible para experimentos de SVS zero-shot en inglés y chino bajo licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (el repo de pesos ocupa 5,6 GB, pero no se especifica el consumo en memoria durante la inferencia).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: descarga e inferencia mediante el repositorio oficial de GitHub (`Soul-AILab/SoulX-Singer`) con `example/infer.sh`; requiere además el modelo de preprocesado `Soul-AILab/SoulX-Singer-Preprocess`.
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 14,0 GB, lo que implica almacenamiento local considerable para pesos y modelos de preprocesado.
+- VRAM estimada para inferencia: no disponible en la documentación pública; por el tamaño del repositorio se espera que los checkpoints principales superen ampliamente lo que cabe en GPUs de consumo de gama media, pero no hay cifras oficiales.
+- GPU recomendadas: no disponibles. Los autores no especifican modelos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: inferencia en Python con scripts propios (`example/infer.sh`) sobre PyTorch; aplicación de escritorio Loxi Singer Studio (macOS, Windows, Linux) con procesado local. No se menciona soporte para vLLM, TGI, llama.cpp u Ollama (no aplicables a un modelo de audio).
+- Latencia y throughput: no disponibles; el uso de checkpoints MeanFlow está pensado para reducir los pasos de inferencia, pero no se publican tiempos.
 
 ## Comparativa con modelos similares
-
-No disponible: la información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de síntesis de voz cantada zero-shot.
+No se han incluido en la información disponible modelos comparables concretos ni datos de rendimiento de alternativas. No disponible.
 
 ## Limitaciones y advertencias
-
-- Idiomas limitados a inglés y chino; no se documenta soporte para otras lenguas.
-- Riesgo de uso indebido por clonación de voz: la propia model card advierte que el modelo permite zero-shot voice cloning y debe usarse solo para investigación, educación y aplicaciones legítimas.
-- Riesgo de alucinación no aplica en el sentido de texto, pero pueden aparecer artefactos o imprecisiones en la síntesis vocal que no están cuantificados en la información disponible.
-- No se documentan sesgos específicos del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero el aviso de uso responsable del autor recomienda evitar aplicaciones éticamente cuestionables.
-- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
-- Dependencia de un modelo de preprocesado adicional (`SoulX-Singer-Preprocess`) para el pipeline completo.
+- Ámbito lingüístico limitado a inglés y chino; no se declara soporte para otros idiomas.
+- Riesgo de alucinación y artefactos vocales: como todo modelo generativo de audio, puede producir pronunciaciones incorrectas, desafinaciones o ruido, aunque no se cuantifica en la model card.
+- Sesgos: no se documentan sesgos conocidos, pero la clonación de voz implica riesgos claros de suplantación y uso indebido.
+- La model card incluye un aviso de uso responsable y restringe el uso previsto a investigación, educación y aplicaciones legítimas como síntesis vocal personalizada y tecnologías asistivas.
+- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de mantener avisos de licencia; no impone cláusulas adicionales de uso ético, por lo que la responsabilidad recae en el integrador.
+- Detalles técnicos críticos (arquitectura, parámetros, contexto, benchmarks, requisitos de VRAM) no están publicados en la información proporcionada, lo que dificulta la evaluación previa a producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Soul-AILab/SoulX-Singer
-- Repositorio GitHub: https://github.com/Soul-AILab/SoulX-Singer
+- Modelo en Hugging Face: https://huggingface.co/Soul-AILab/SoulX-Singer
+- Repositorio en GitHub: https://github.com/Soul-AILab/SoulX-Singer
 - Página de demo: https://soul-ailab.github.io/soulx-singer/
-- Paper arXiv: https://arxiv.org/abs/2602.07803
-- Informe técnico: https://github.com/Soul-AILab/SoulX-Singer/blob/main/assets/technical-report.pdf
+- Artículo arXiv: https://arxiv.org/abs/2602.07803
+- Informe técnico (PDF en GitHub): https://github.com/Soul-AILab/SoulX-Singer/blob/main/assets/technical-report.pdf
+- Licencia Apache 2.0 (repositorio): https://github.com/Soul-AILab/SoulX-Singer/blob/main/LICENSE
+- Descargas de Loxi Singer Studio: https://github.com/Soul-AILab/SoulX-Singer/releases/latest
 - Modelo de preprocesado: https://huggingface.co/Soul-AILab/SoulX-Singer-Preprocess

@@ -1,100 +1,105 @@
 # IteraCompute/IteraCoder-4B-v4-FP8
 
 ## Resumen
-IteraCoder-4B-v4-FP8 es la version cuantizada en FP8 con bloques de 128x128 del modelo IteraCoder-4B-v4 de IteraCompute, un modelo multimodal (image-text-to-text) de tipo coder orientado a generacion de codigo, razonamiento y uso de herramientas. La arquitectura deriva de Qwen/Qwen3.5-4B (familia qwen3_5 en transformers) y el checkpoint contiene 4.659.865.088 parametros en pesos completos, con un repositorio de 5,8 GB. El autor declara una reduccion del 38,2% en huella frente a BF16 (5,36 GiB), una SQNR de 31,55 dB y un Pass@1 del 63,89% en su evaluacion de 36 tareas.
 
-La relevancia de esta publicacion radica en que permite desplegar un modelo coder multimodal de ~4,6 mil millones de parametros en GPUs de gama media mediante formatos de cuantizacion aceptados por vLLM y SGLang, con licencia apache-2.0 y soporte de tool calling. El modelo se distribuye en safetensors y su model card documenta un pipeline de entrenamiento en tres fases (rsLoRA+ SFT, ORPO y Online GRPO-RLVR), lo que lo convierte en un candidato practico para agentes de codigo y automatizacion local.
+IteraCoder-4B-v4-FP8 es la version cuantizada en FP8 con bloques de 128x128 del modelo IteraCoder-4B-v4, desarrollada por IteraCompute sobre la base de Qwen/Qwen3.5-4B. Se trata de un modelo de 4,66 mil millones de parametros orientado a generacion de codigo, uso de herramientas (tool use) y conversacion multimodal imagen-texto, distribuido en formato safetensors con licencia Apache 2.0.
 
-La informacion publicada esta centrada en los datos de cuantizacion y en el ecosistema del autor; no se detallan idiomas, datos de entrenamiento concretos ni benchmarks comparativos externos. Todo dato no presente en la informacion disponible se marca como no disponible.
+El modelo resuelve el problema de desplegar un asistente de codigo y agentes en infraestructura con VRAM limitada: la cuantizacion FP8 reduce el peso a 5,36 GiB, un 38,2 % menos que BF16, manteniendo una calidad medida de 31,55 dB de SQNR y un 63,89 % de Pass@1 segun la model card. Es relevante ahora porque permite ejecutar un modelo con capacidad de razonamiento, vision y tool calling en GPUs de gama media y en pilas de inferencia como vLLM o SGLang.
+
+La publicacion tiene un alcance reducido (53 descargas y 0 likes en el momento de la consulta) y pertenece a una familia mas amplia de releases de IteraCompute que cubre desde 0,8B hasta un MoE de 35B-A3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia qwen3_5; no se detalla si es MoE o densa (parametros activos no disponibles) |
-| Parametros totales | 4.659.865.088 (pesos completos segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 blockwise 128x128 (version publicada); repositorio de 5,8 GB y 5,36 GiB declarados |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal (imagen-texto), tipo Qwen3.5; detalles internos no disponibles |
+| Parametros totales | 4.659.865.088 (~4,66 mil millones) |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | FP8 blockwise 128x128 (release FP8); el modelo base esta disponible en BF16 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 5,8 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de IteraCompute/IteraCoder-4B-v4, a su vez derivado de Qwen/Qwen3.5-4B. La arquitectura base es de tipo transformer multimodal qwen3_5 con pipeline image-text-to-text, es decir, acepta texto e imagenes como entrada y genera texto. Los pesos publicados en esta version se han cuantizado a FP8 con bloques de 128x128, lo que reduce el peso a 5,36 GiB (-38,2% frente a BF16) con una SQNR medida de 31,55 dB. La model card recomienda el despliegue con `vllm serve IteraCompute/IteraCoder-4B-v4-FP8 --dtype bfloat16 --gpu-memory-utilization 0.90`, y el repositorio etiqueta compatibilidad con vLLM y SGLang.
 
-El autor documenta que la familia IteraCoder ha sido entrenada mediante un pipeline de tres etapas: rsLoRA+ SFT, seguido de ORPO (optimizacion por preferencias) y una fase final de Online GRPO-RLVR (refuerzo con verificacion ejecutable). No se publican en esta ficha el numero total de tokens de entrenamiento, la composicion del dataset ni si el modelo emplea tecnicas de decodificacion especulativa o atencion lineal. La cuantizacion se realizo con el cuantizador propio de IteraCompute, que tambien soporta NVFP4 y OCP MXFP4 en otros releases.
+La arquitectura corresponde a un transformer multimodal de la familia Qwen3.5, con un total de 4,66 mil millones de parametros y pipeline declarado como image-text-to-text, lo que implica soporte de entrada de imagenes junto a texto. El modelo base es IteraCompute/IteraCoder-4B-v4, a su vez derivado de Qwen/Qwen3.5-4B, y esta version FP8 aplica una cuantizacion por bloques de 128x128 sobre ese modelo base.
+
+Segun la documentacion del ecosistema de IteraCompute, la familia IteraCoder se entrena con un pipeline de tres fases: SFT, seguido de ORPO y de KL-RLVR (refuerzo con verificacion y regularizacion KL). El modelo base incluye capacidades de vision y de prediccion multi-token (MTP) citadas para otras variantes de la familia. No se dispone de datos concretos sobre el numero de tokens de entrenamiento, la composicion del dataset ni la distribucion de datos para esta variante FP8.
 
 ## Capacidades
-- Generacion de codigo en multiples lenguajes (orientado a modelos coder; no se especifica la lista).
-- Razonamiento de varios pasos con modo de pensamiento extenso (el autor reporta metricas de reduccion de longitud de las etiquetas think en modelos hermanos de la familia).
-- Resolucion de problemas matematicos y tareas algoritmicas (el autor reporta datos de Math en releases hermanos).
-- Capacidad multimodal image-text-to-text: entrada de imagenes junto con texto.
-- Soporte de tool calling / function calling (etiqueta tool-use en el Hub).
-- Soporte de agentes y flujos multi-paso, orientado a integracion con MCP y Skills del ecosistema IteraCompute.
-- Conversacion multilingue: no se detallan idiomas soportados.
-- Compatible con endpoints y con los motores vLLM y SGLang.
+
+- Generacion de codigo y tareas de programacion en general, con un Pass@1 declarado del 63,89 % en la evaluacion de la model card.
+- Razonamiento y modo "thinking": la evaluacion oficial se ejecuta con thinking activado por defecto, mediante las etiquetas think.
+- Tool calling y function calling, con soporte declarado para uso de herramientas en tareas de agente.
+- Capacidades multimodales imagen-texto: el pipeline declarado es image-text-to-text, por lo que puede procesar imagenes junto a texto.
+- Conversacion multi-turno.
+- Capacidades de agente y razonamiento en varios pasos, orientadas a flujos de codigo y herramientas.
+- Idiomas soportados: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Autocompletado y generacion de codigo en IDE local: el modelo, de ~4,6 mil millones de parametros y cuantizado a FP8 en 5,36 GiB, puede ejecutarse en GPUs de 8-12 GB y ofrecer sugerencias con baja latencia en estaciones de trabajo de desarrollo, sin depender de APIs externas.
-- Agentes de codigo con tool calling: la etiqueta tool-use y el pipeline SFT+ORPO+RLVR permiten integrar el modelo en bucles agenticos que invocan bash, editores y herramientas MCP para resolver tareas de reparacion de bugs en repositorios.
-- Revision de codigo asistida con capturas o diagramas: al ser image-text-to-text, admite junto a la peticion una imagen (captura de un error de compilacion, diagrama de arquitectura, tabla de especificaciones) y generar parches o explicaciones coherentes con el contenido visual.
-- Asistente de documentacion tecnica: generar READMEs, docstrings y guias a partir de fragmentos de codigo y diagramas, con soporte de conversacion multi-turno para refinar el resultado.
-- Integracion en pipelines CI/CD: mediante vLLM o SGLang puede exponerse como servicio OpenAI-compatible que genere tests unitarios o parches ante fallos de build, aprovechando la licencia apache-2.0 para uso comercial sin restricciones.
-- Procesamiento de documentacion mixta en backoffice: extraer informacion de capturas de pantalla o PDFs renderizados a imagen combinados con texto, generando estructuras JSON mediante tool calling.
-- Prototipado rapido en entornos academicos: el modelo puede ejecutarse en una GPU de consumo con cuantizacion FP8 o GGUF (via releases hermanos de la familia), lo que permite experimentar con tecnicas de RLVR y agentes sin acceso a clusters.
+
+- Autocompletado y generacion de codigo en IDE: el modelo, con 4,66B de parametros y cuantizacion FP8 de 5,36 GiB, puede servirse en una GPU de gama media o en local, lo que lo hace adecuado para asistentes de copiloto con baja latencia y datos que no salen del entorno.
+- Agentes de codigo con tool calling: la combinacion de soporte de function calling y reasoning en varios pasos permite construir agentes que consultan APIs, ejecutan comandos y verifican resultados en pipelines de desarrollo.
+- Revision de codigo y analisis de imagenes tecnicas: al aceptar entrada imagen-texto, puede revisar capturas de pantalla de errores, diagramas o interfaces junto con el codigo asociado.
+- Integracion en pipelines de CI/CD: su licencia Apache 2.0 y su formato safetensors compatible con transformers y vLLM permiten desplegarlo en entornos de integracion para tareas de revision automatica, generacion de pruebas o analisis de logs.
+- Atencion al cliente tecnica y soporte a desarrolladores: la naturaleza conversacional y el soporte de tool calling permiten chatbots que consulten documentacion o tickets mediante herramientas externas.
+- Despliegue en el borde o en equipos sin GPU de alta gama: la reduccion de tamano del 38,2 % frente a BF16 facilita ejecutar el modelo en estaciones de trabajo y en servidores con GPU de 8-16 GB de VRAM, aunque el contexto maximo no esta documentado.
+- Prototipado de aplicaciones multimodales: por su pipeline image-text-to-text y su tamano moderado, sirve para pruebas rapidas de flujos que combinan imagenes y texto antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
-La informacion proporcionada incluye un unico resultado agregado declarado por el autor:
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Pass@1 (evaluacion 36 tareas) | 63,89% | Dato del autor en la model card |
-| SQNR tras cuantizacion FP8 | 31,55 dB | Reduccion de peso -38,2% frente a BF16 |
-| Tamano del checkpoint | 5,36 GiB | Declarado por el autor; repo Hub: 5,8 GB |
+La model card declara los siguientes datos propios de la cuantizacion:
 
-No se han publicado resultados detallados por benchmark (MMLU, HumanEval, GSM8K, SWE-bench, etc.) en la informacion disponible para este modelo. El autor menciona cifras de releases hermanos (por ejemplo, IteraCoder-9B-v2 con 91,7% Pass@1, o IteraCoder-27B-v3 con 86,1% Pass@1) pero no corresponden a este checkpoint.
+| Metrica | Valor |
+|---|---|
+| Tamano del modelo | 5,36 GiB |
+| Reduccion frente a BF16 | -38,2 % |
+| SQNR | 31,55 dB |
+| Pass@1 | 63,89 % |
+
+La model card menciona ademas una evaluacion oficial con decodificacion greedy determinista (do_sample=False, max_new_tokens=4096, vllm_half sobre Tesla T4, thinking activado por defecto) sobre benchmarks de terceros, con los JSON de resultados archivados en official_benchmark_comparison.json. Los valores detallados de esos benchmarks no aparecen en la informacion proporcionada, por lo que no se incluyen comparativas numericas (MMLU, HumanEval, GSM8K) en esta ficha.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 5,4 GiB para los pesos FP8; con overhead de KV cache y activaciones se recomienda reservar 8-10 GB para inferencia en vLLM. El autor sugiere `--gpu-memory-utilization 0.90` sobre la GPU objetivo.
-- GPU recomendadas: NVIDIA L4 (24 GB), RTX 4090 (24 GB), H100, A100; el modelo cabe en GPUs consumer de 8 GB con restricciones de longitud de contexto, y con comodidad en GPUs de 12-24 GB.
-- Admite consumer GPU: si (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 12 GB, RTX 4090 24 GB). La cuantizacion FP8 nativa requiere GPUs Ada Lovelace o superior para aprovecharla; en GPUs Ampere o anteriores puede ejecutarse con kernels emulados de menor rendimiento.
-- Opciones de despliegue: vLLM (recomendado y documentado por el autor), SGLang (etiquetado en el Hub), transformers; para formatos adicionales existen releases GGUF en la familia IteraCoder-4B (por ejemplo, IteraCoder-4B-v2-GGUF con 2,62 GiB Q4_K_M) utilizables con llama.cpp, Ollama y LM Studio.
-- Latencia y throughput: no disponibles. El autor reporta factores de aceleracion (1,54x-2,58x) para releases hermanos, pero no para este checkpoint.
+
+- VRAM para inferencia: aproximadamente 5,36 GiB de pesos en FP8, por lo que se recomienda un margen de 7-9 GB de VRAM segun la longitud de contexto y el tamaño de lote.
+- GPUs recomendadas: Tesla T4 (usada en la evaluacion oficial), GPUs Ampere y Ada con soporte de FP8 o bfloat16, como A100, H100 o RTX 4090.
+- GPU de consumo: cabe en GPUs de 8 GB o superiores (RTX 3070/4060 Ti de 16 GB, RTX 4080, RTX 4090) con vLLM y gpu-memory-utilization en 0.90; el repositorio ocupa 5,8 GB en disco.
+- Opciones de despliegue: vLLM (comando documentado: vllm serve IteraCompute/IteraCoder-4B-v4-FP8 --dtype bfloat16 --gpu-memory-utilization 0.90), SGLang segun las etiquetas del autor, y transformers con safetensors. No consta una version GGUF especifica de esta variante FP8.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IteraCoder-4B-v4-FP8 (este) | 4,66 B | no disponible | 63,89% Pass@1 (autor, 36 tareas); 31,55 dB SQNR | apache-2.0 | Hugging Face |
-| IteraCoder-4B-v2 | no disponible | no disponible | 69,4% Pass@1 (autor); 2,62 GiB GGUF | apache-2.0 | Hugging Face |
-| IteraCoder-2B-v2 | no disponible | no disponible | 47,2% Pass@1 (autor); 1,23 GiB GGUF | apache-2.0 | Hugging Face |
-| IteraCoder-9B-v2 | no disponible | no disponible | 91,7% Pass@1 (autor); 5,43 GiB GGUF | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| IteraCoder-4B-v4-FP8 | 4,66B | No disponible | Pass@1 63,89 %, SQNR 31,55 dB | Apache 2.0 | Hugging Face (53 descargas) |
+| IteraCoder-4B-v4 (BF16) | 4,66B | No disponible | Base de la version FP8 | Apache 2.0 | Hugging Face |
+| IteraCoder-2B-v3 | ~2B | No disponible | 86,1 % de cierre, 1,33x mas rapido | No disponible en la informacion | GGUF, 1,23 GiB |
+| IteraCoder-9B-v3 | ~9B | No disponible | 100 % de tool-use en presupuesto ajustado, 1,26x mas rapido | No disponible en la informacion | GGUF, 5,43 GiB |
 
-Nota: los modelos IteraCoder hermanos estan siendo presentados con cifras declaradas por el autor y no se dispone de evaluacion independiente. Los datos de contexto y parametros de los modelos comparables no estan disponibles en la informacion proporcionada.
+El modelo base Qwen/Qwen3.5-4B aparece citado como origen, pero no se han proporcionado sus especificaciones de contexto ni sus resultados de benchmarks en esta informacion.
 
 ## Limitaciones y advertencias
-- Sesgos: no se documentan sesgos especificos; al derivar de Qwen/Qwen3.5-4B, el modelo puede heredar sesgos presentes en los datos del modelo base.
-- Alucinacion: como modelo coder de 4,6 B, puede generar APIs inexistentes, imports incorrectos o fragmentos que compilan pero no resuelven el problema; conviene validar todo codigo generado con tests.
-- Contexto: la longitud de contexto no esta documentada en la informacion disponible, por lo que no se puede garantizar el comportamiento en ventanas largas.
-- Idiomas: no se listan idiomas soportados; el autor no confirma cobertura multilingue mas alla del ingles implicito en el contexto de codigo.
-- Licencia: apache-2.0 permite uso comercial y modificacion; conviene conservar el aviso de licencia y las atribuciones asociadas a la cuantizacion.
-- Cuantizacion: aunque la SQNR reportada (31,55 dB) es razonable para FP8, la cuantizacion blockwise 128x128 puede degradar ligeramente el rendimiento en tareas de razonamiento matematico o tool calling comparado con BF16; el autor no publica evaluacion por tarea de la version FP8 frente a BF16.
-- Soporte de FP8 nativo: requiere GPUs con aceleracion FP8 (Ada/Hopper); en GPUs antiguas puede degradar el throughput o no funcionar.
-- Produccion: el modelo tiene 0 descargas y 0 likes en el momento de la ficha; no hay evidencia publica independiente de su calidad ni casos de uso reportados por terceros.
-- La model card incluye contenido promocional del ecosistema del autor (IteraBot, API platform, etc.) que no constituye documentacion tecnica del modelo en si.
+
+- El modelo tiene un tamaño de 4,66B y una tasa de Pass@1 del 63,89 %, insuficiente para tareas complejas de codigo en produccion sin validacion humana o ejecucion de pruebas.
+- No se han publicado datos sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- No se han proporcionado datos sobre idiomas soportados, por lo que el soporte multilingue fuera del ingles no esta garantizado.
+- La cuantizacion FP8 introduce una perdida medida de 31,55 dB de SQNR; puede afectar a tareas sensibles a la precision numerica.
+- El modo "thinking" activado por defecto incrementa el numero de tokens generados y la latencia si no se controla el presupuesto de razonamiento.
+- No consta soporte de GGUF para esta variante FP8, lo que limita su uso en Ollama o llama.cpp sin convertir o buscar variantes alternativas de la familia.
+- El volumen de adopcion es muy bajo (53 descargas, 0 likes) y la fecha de creacion es reciente (26 de diciembre de 2026), por lo que la validacion comunitaria de la cuantizacion es escasa.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones heredadas del modelo base Qwen/Qwen3.5-4B.
 
 ## Enlaces
-- Hugging Face (modelo): https://huggingface.co/IteraCompute/IteraCoder-4B-v4-FP8
-- Modelo base (IteraCoder-4B-v4): https://huggingface.co/IteraCompute/IteraCoder-4B-v4
-- Modelo base original (Qwen3.5-4B): https://huggingface.co/Qwen/Qwen3.5-4B
-- Organizacion IteraCompute: https://huggingface.co/IteraCompute
-- Coleccion familia IteraCoder Adaptive: https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb
-- Coleccion cuantizaciones NVFP4/MXFP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Plataforma y API: https://iteracompute.com/ · https://iteracompute.com/models/ · https://iteracompute.com/docs.html
-- Repositorio quantizer: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Repositorio pipeline de entrenamiento: https://github.com/IteraCompute/iteracoder-4b-adaptive
-- Repositorio Agent Skills: https://github.com/IteraCompute/agent-skills-mcp
-- IteraBot: https://iteracompute.com/harness/ · https://github.com/IteraCompute/IteraBot-Releases
-- *No se dispone de papers academicos, blogs o demos especificas del modelo en la informacion proporcionada.*
+
+- [Hugging Face: IteraCompute/IteraCoder-4B-v4-FP8](https://huggingface.co/IteraCompute/IteraCoder-4B-v4-FP8)
+- [Modelo base: IteraCompute/IteraCoder-4B-v4](https://huggingface.co/IteraCompute/IteraCoder-4B-v4)
+- [Modelo origen: Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
+- [IteraCompute Platform](https://iteracompute.com/)
+- [Catalogo de modelos de IteraCompute](https://iteracompute.com/models/)
+- [Documentacion de la API](https://iteracompute.com/docs.html)
+- [IteraBot](https://iteracompute.com/harness/)
+- [Repo: qwen4-35b-a3b-quant](https://github.com/IteraCompute/qwen4-35b-a3b-quant)
+- [Repo: iteracoder-4b-adaptive](https://github.com/IteraCompute/iteracoder-4b-adaptive)
+- [Repo: agent-skills-mcp](https://github.com/IteraCompute/agent-skills-mcp)
+- [Coleccion IteraCoder Adaptive Family](https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb)

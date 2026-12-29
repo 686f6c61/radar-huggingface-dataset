@@ -2,84 +2,84 @@
 
 ## Resumen
 
-Open-Sora-v2-nbx es un reempaquetado del modelo de generacion de video texto-a-video Open-Sora-v2 de HPC-AI Tech, publicado por Neurobrix (calificado como `finetune`) en formato y libreria propios (`neurobrix`), orientado a inferencia local mediante kernels Triton. El modelo original es una arquitectura de difusion de espacio latente tipo transformer (DiT) con text encoder T5-XXL y VAE 3D, capaz de generar videos a partir de descripciones textuales; el repositorio ocupa 182,3 GB y acumula 751 descargas desde su creacion el 13 de noviembre de 2026.
+Open-Sora-v2-nbx es un fine-tuning del modelo de generacion de video a partir de texto Open-Sora-v2 de HPC-AI Tech, publicado por Neurobrix. Se distribuye como un pipeline de text-to-video orientado a inferencia local, con kernel Triton y la libreria propietaria del autor (libreria `neurobrix`), e incluye un flag `nbx` que indica integracion con el runtime de Neurobrix. El repositorio ocupa 46,6 GB y esta bajo licencia Apache 2.0, aunque el acceso esta restringido (gated) en Hugging Face y requiere aceptar condiciones de uso.
 
-La relevancia de esta version radica en el enfoque de ejecucion: en lugar de distribuir pesos en safetensors o GGUF convencionales, Neurobrix empaqueta el modelo con su runtime basado en Triton para despliegue local sin depender de servicios en la nube, algo poco habitual en modelos de video de gran tamano. La licencia Apache 2.0 permite uso comercial sin restricciones de atribucion mas alla de la notificacion habitual, aunque el acceso al repositorio esta restringido y exige aceptar condiciones en Hugging Face.
+El modelo hereda la base hpcai-tech/Open-Sora-v2, un modelo de difusion de video con arquitectura de flujo/multimodal que genera clips a partir de prompts textuales. La etiqueta indica que es un finetune de la base y no un modelo desde cero, por lo que su comportamiento esta determinado por la base original mas el ajuste que haya aplicado Neurobrix. Es relevante ahora porque aparece como una de las primeras variantes de Open-Sora-v2 empaquetadas para inferencia local con aceleracion Triton, lo que reduce la friccion de despliegue en GPU propias.
 
-No se dispone de informacion detallada sobre parametros, contexto, idiomas ni resultados de benchmarks en la ficha del modelo; los datos tecnicos disponibles provienen unicamente de los metadatos del repositorio y de las etiquetas de la model card.
+La informacion publicada es escasa: no hay datos de benchmarks, numero de parametros, context length ni composicion del entrenamiento. Esta ficha recoge explicitamente los campos que no estan disponibles en lugar de asumirlos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Open-Sora-v2, difusion latente tipo DiT) |
+| Arquitectura | Modelo de difusion para generacion de video (base hpcai-tech/Open-Sora-v2); detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de video; el prompt textual no se mide en tokens de contexto en la card) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (libreria `neurobrix`, runtime Triton) |
+| Formato de pesos | no disponible; repo de 46,6 GB, runtime `neurobrix` con kernels Triton |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune o reempaquetado de `hpcai-tech/Open-Sora-v2`, segun las etiquetas `base_model:hpcai-tech/Open-Sora-v2` y `base_model:finetune:hpcai-tech/Open-Sora-v2`. El objetivo del repositorio es ofrecer inferencia local sobre Triton, lo que sugiere que los componentes de computo (atencion, normalizaciones y operaciones lineales) estan implementados o adaptados con kernels Triton para ejecucion en GPU locales.
+No se han publicado detalles sobre la arquitectura interna de este finetune en la informacion disponible. La base hpcai-tech/Open-Sora-v2 es un modelo de generacion de video a partir de texto; el tag `base_model:finetune` indica que Neurobrix ha ajustado los pesos de la base, pero no se documenta el dataset, el numero de tokens/segundos de video, ni si hubo reinforcement learning o preferencias.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo procesos de RLHF o DPO; los modelos de difusion de video tipicamente no emplean RLHF, pero esta informacion no aparece en la model card disponible.
+La contribucion tecnica destacable del repo es el empaquetado: los tags `triton` y `local-inference`, junto con la libreria `neurobrix`, apuntan a un runtime optimizado para ejecutar inferencia de video en GPU local sin depender de infraestructura cloud. No se especifican que kernels Triton concretos, si hay cuantizacion, ni si el ajuste cambio la arquitectura o solo los pesos.
 
 ## Capacidades
 
 - Generacion de video a partir de texto (pipeline `text-to-video`).
-- Inferencia local mediante el runtime `neurobrix` y kernels Triton.
-- Compatible con el modelo base Open-Sora-v2 de HPC-AI Tech.
-- Tareas adicionales (edicion de video, imagen-a-video, audio) no disponibles en la informacion proporcionada.
-- Soporte de tool calling, agentes y multi-step reasoning: no aplica a modelos de difusion.
+- Inferencia local con runtime Neurobrix y kernels Triton.
+- Generacion de clips de video a partir de prompts, destino del finetune sobre Open-Sora-v2.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y multi-step reasoning: no disponible.
 - Capacidades multilingues: no disponibles.
+- Modo thinking o vision/audio: no disponible.
 
 ## Casos de uso
 
-- Prototipos de generacion de contenido audiovisual: el modelo permite producir clips cortos a partir de prompts textuales directamente en infraestructura local, evitando dependencia de APIs externas.
-- Investigacion en difusion de video: replicar experimentos sobre Open-Sora-v2 con un runtime optimizado en Triton, util para medir el rendimiento de kernels personalizados frente a implementaciones estandar.
-- Integracion en pipelines editoriales off-line: generacion de clips de relleno (b-roll) en estudios que requieren confidencialidad de los prompts y no pueden enviar peticiones a servicios en la nube.
-- Benchmarks de hardware local: evaluar el comportamiento de la arquitectura Open-Sora-v2 en GPUs de consumo o profesionales usando los kernels Triton de Neurobrix.
-- Fine-tuning adicional: al estar catalogado como `finetune` y bajo licencia Apache 2.0, sirve como punto de partida para adaptar el modelo a dominios especificos (estilo, dominio, resolucion).
-- Despliegue en entornos aislados: por su enfoque `local-inference` y acceso gated, encaja en organizaciones que exigen control de acceso y ejecucion air-gapped.
+- Prototipado de contenido de video en local: un estudio o desarrollador puede generar clips desde prompts sin subir material a servicios cloud, gracias al empaquetado de inferencia local con Triton.
+- Generacion de B-roll y material de relleno para edicion: para producciones pequenas o independientes donde no hay presupuesto de stock de video, el modelo permite generar variantes rapidas a partir de descripciones textuales.
+- Creacion de demos interactivas para presentaciones: generar clips cortos bajo demanda desde prompts en una aplicacion web interna con GPU local.
+- Desarrollo de herramientas creativas de video para escritorio: integrar el pipeline en aplicaciones de edicion o diseños de storyboard con generacion bajo demanda.
+- Evaluacion de capacidades de video generativo por investigadores: como punto de partida reproducible para experimentos sobre finetuning de Open-Sora-v2 con licencia Apache 2.0.
+- Generacion de material educativo: clips explicativos de conceptos sencillos a partir de prompts, reduciendo el coste de produccion audiovisual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se han publicado metricas de FVD, CLIPScore ni comparativas frente a Open-Sora-v2 original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamano del repositorio es de 182,3 GB, lo que implica pesos de gran tamano; la VRAM necesaria para inferencia no esta especificada.
-- Se asume dependencia de GPU con soporte Triton (NVIDIA CUDA). No se confirma compatibilidad con ROCm ni Apple Silicon.
-- No hay datos sobre si el modelo cabe en GPU de consumo (RTX 4090, 3090, etc.).
-- Despliegue: mediante la libreria `neurobrix`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (dichos runtimes no estan orientados a difusion de video).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El repo ocupa 46,6 GB, lo que da una cota superior de pesos en precision completa; no se especifican los requisitos de ejecucion ni cuantizaciones.
+- GPU recomendadas: no disponible en la card. Por tamano del repo, se requiere una GPU con VRAM suficiente para cargar decenas de GB de pesos; candidatas tipicas serian A100/H100 o GPUs profesionales con 40-80 GB, pero no hay confirmacion oficial.
+- Cabe en GPU de consumo: no confirmado. Una RTX 4090 (24 GB) probablemente necesite cuantizacion o descarga por etapas, pero no se documenta.
+- Opciones de despliegue: runtime `neurobrix` con kernels Triton (mencionado en tags). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI — para video generativo son opciones no aplicables de todos modos; no disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Open-Sora-v2-nbx (este) | no disponible | no disponible | Apache 2.0 | Gated en HF | Finetune con runtime Triton de Neurobrix |
-| hpcai-tech/Open-Sora-v2 | no disponible | no disponible | no disponible | Publico en HF | Modelo base oficial |
-| Otros modelos texto-a-video | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion disponible |
+| Neurobrix/Open-Sora-v2-nbx | no disponible | no disponible | no disponible | Apache 2.0 | Gated en HF |
+| hpcai-tech/Open-Sora-v2 (base) | no disponible en la info | no disponible | no disponible | no disponible | no disponible |
+| Otros modelos de text-to-video abiertos | no evaluado en esta busqueda | — | — | — | — |
+
+No se dispone de datos de rendimiento ni de especificaciones de modelo comparables en la informacion proporcionada. La referencia natural es la base hpcai-tech/Open-Sora-v2, de la que este repo es un finetune; no se documentan las mejoras del finetune frente a la base.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar.
-- Tamano elevado (182,3 GB): la descarga y el almacenamiento requieren infraestructura considerable; no es apto para entornos con disco o ancho de banda limitados.
-- No se documentan sesgos conocidos, pero los modelos de generacion de video de difusion suelen heredar sesgos de sus datasets de entrenamiento; no hay evaluacion al respecto en la informacion disponible.
-- Riesgo de alucinacion visual y artefactos: no hay datos de evaluacion sobre coherencia temporal o fidelidad al prompt en esta version reempaquetada.
-- Sin informacion sobre idiomas soportados: no se confirma el rendimiento con prompts en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Open-Sora-v2 por si existieran restricciones adicionales no reflejadas en este reempaquetado.
-- El runtime `neurobrix` es especifico del autor: no hay garantia de compatibilidad con herramientas estandar del ecosistema (Hugging Face diffusers, ComfyUI, etc.) segun la informacion disponible.
-- No se han publicado benchmarks ni reportes de latencia; realizar pruebas propias antes de poner el modelo en produccion.
+- Acceso gated: hay que aceptar condiciones en Hugging Face antes de descargar.
+- Repo de 46,6 GB: requisitos de almacenamiento y VRAM significativos; la inferencia local no es viable en muchos equipos sin cuantizacion.
+- Sin benchmarks publicados: no se puede confirmar calidad de generacion frente a la base ni frente a alternativas.
+- Detalles de arquitectura y entrenamiento no disponibles: no se puede evaluar si el finetune degrada de forma general las capacidades de Open-Sora-v2.
+- Licencia Apache 2.0 sin restricciones adicionales documentadas, pero el acceso gated implica condiciones de uso que hay que revisar antes de produccion.
+- Riesgo de alucinacion visual y sesgos: no evaluados; no hay documentacion de filtros ni de datos de entrenamiento.
+- Idiomas no disponibles: no se puede confirmar el comportamiento con prompts en castellano.
+- Dependencia del runtime `neurobrix`: la integracion con Triton sugiere ataduras a la libreria del autor, lo que puede dificultar lanzar inferencia con otros stacks.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/Open-Sora-v2-nbx
+- Hugging Face (repo gated): https://huggingface.co/Neurobrix/Open-Sora-v2-nbx
 - Modelo base: https://huggingface.co/hpcai-tech/Open-Sora-v2
-- Repositorio oficial de Open-Sora (HPC-AI Tech): no disponible en la informacion proporcionada
-- Paper de Open-Sora-v2: no disponible en la informacion proporcionada
-- Documentacion de la libreria `neurobrix`: no disponible en la informacion proporcionada

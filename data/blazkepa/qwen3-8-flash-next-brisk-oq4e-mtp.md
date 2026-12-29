@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Brisk-oQ4e-MTP es un ajuste fino (LoRA fusionado) del modelo Qwen3.8-Flash-Next-norev-oQ4e-MTP, publicado por el usuario blazkepa. El modelo base es una variante cuantizada a 4 bits (esquema oQ4e) del Qwen3.8-Flash-Next de Alibaba, una arquitectura MoE de aproximadamente 180 000 millones de parametros totales. El objetivo de este ajuste es concreto: ensenar al modelo a dejar de razonar una vez que ya ha verificado su respuesta, reduciendo el numero de generaciones que agotan el limite de tokens sin aportar nada nuevo.
+Qwen3.8-Flash-Next-Brisk-oQ4e-MTP es un ajuste fino (finetune) del modelo Qwen3.8-Flash-Next-norev-oQ4e-MTP, publicado por el usuario blazkepa en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) cuantizado en 4 bits (formato oQ4e) y optimizado para ejecución local en Apple Silicon mediante la librería MLX y el runtime oMLX. El modelo está en inglés y orientado a generación de texto con capacidades de codificación y razonamiento.
 
-El autor detecto que, con el modo de razonamiento activado, el modelo base seguia divagando mucho despues de haber alcanzado una solucion valida: en su benchmark de codigo, 28 de cada 100 respuestas con razonamiento terminaban chocando contra el limite de 32 000 tokens. Para corregirlo, muestreo las propias trazas de razonamiento del modelo sobre 210 problemas de entrenamiento, identifico el punto en el que la respuesta ya superaba los tests y ajusto un LoRA (rango 16, 8 bits) sobre sus propias trazas truncadas en ese punto. No se introdujo conocimiento nuevo ni se usaron salidas de otros modelos.
+La innovación principal de "Brisk" es un LoRA de rango 16 que enseña al modelo a detener su razonamiento una vez que ha verificado su respuesta. Según la model card, el modelo base norev, con el modo de pensamiento activado, seguía generando tokens mucho después de haber encontrado una solución válida (28 de 100 respuestas de un benchmark de código alcanzaban el límite de 32 000 tokens). El LoRA se entrenó con 210 trazas de pensamiento generadas por el propio modelo, cortadas en el punto donde la respuesta ya superaba los tests, sin introducir conocimiento nuevo ni salidas de otros modelos.
 
-El resultado es un modelo pensado para ejecutarse en Apple Silicon mediante oMLX, con decodificacion especulativa MTP (multi-token prediction) integrada, que ocupa 108 GB en disco tras la actualizacion de diciembre de 2026 (que devuelve los expertos enrutados a 4 bits). La licencia es la qwen-community-1.0, lo que condiciona el uso comercial.
+El modelo también incorpora Multi-Token Prediction (MTP) para decodificación especulativa, con una tasa de aceptación de borradores del 89 % según el autor. En el benchmark LiveCodeBench de 100 tareas, el autor reporta un pass@1 de 87 frente a modelos como Claude Opus 4.8 (85), Claude Opus 5.5 (95) o Gemini 4 Neon (96), en una comparativa que el propio autor califica de no estrictamente equivalente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion, Gated DeltaNet y expertos compartidos; cabecera MTP para decodificacion especulativa |
-| Parametros totales | 179 999 981 459 (aproximadamente 180 000 millones) |
+| Arquitectura | Transformer MoE con Gated DeltaNet y Multi-Token Prediction (MTP) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el autor menciona mediciones a 19 000 tokens de contexto, pero no se especifica la ventana maxima) |
-| Tipos de cuantizacion | oQ4e (4 bits) en pesos base; LoRA en 8 bits; `down_proj` de expertos enrutados a 4 bits desde diciembre de 2026 (antes 6 bits) |
-| Idiomas soportados | en (ingles); el autor menciona datos de calibracion en polaco y algo de chino, japones y coreano, pero la model card solo declara ingles |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (formato MLX) |
+| Longitud de contexto | no disponible (el autor menciona ejecuciones con contextos de hasta 19 000 tokens y límites de salida de 32 000 a 64 000 tokens) |
+| Tipos de cuantizacion | oQ4e (4 bits en expertos enrutados `down_proj`; 8 bits en el LoRA mergeado) |
+| Idiomas soportados | inglés (en) |
+| Licencia | qwen-community-1.0 (Other) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.8-Flash-Next: un transformer con mezcla de expertos que combina capas de atencion con Gated DeltaNet y proyecciones de expertos compartidos. Sobre esta base, el autor aplica un LoRA de rango 16 sobre las proyecciones de atencion, Gated DeltaNet y expertos compartidos (300 tensores, todos en 8 bits), que se fusiona en los pesos cuantizados existentes. Ademas, la version de diciembre re-cuantiza el `down_proj` de los expertos enrutados de 6 a 4 bits en las 48 capas y en la cabecera MTP, utilizando GPTQ sobre la propia rejilla de cuantizacion del modelo base (GBP-DE) para preservar la edicion "norev" que elimina el exceso de auto-discusion.
+El modelo es un MoE basado en Qwen3.8-Flash-Next, con un bloque denominado "qwen4_exp" en los tags, que incorpora capas de Gated DeltaNet junto a atención estándar. Sobre el modelo base norev se ha aplicado un LoRA de rango 16 sobre las proyecciones de atención, Gated DeltaNet y el shared-expert, afectando a 300 tensores, todos ellos en 8 bits. En la revisión de diciembre de 2026, los expertos enrutados `down_proj` se re-cuantizaron de 6 a 4 bits en las 48 capas y en la cabeza MTP, sin perder la edición norev, mediante GPTQ sobre la rejilla original del modelo base. La tabla de n-gramas y la torre de visión no fueron modificadas.
 
-El entrenamiento del LoRA es un ajuste supervisado sobre las propias trazas de razonamiento del modelo base (norev), muestreadas en 210 problemas de codigo. Para cada problema se identifico el punto en el que la respuesta generada ya pasaba los tests y se entreno al modelo para que terminara el razonamiento en ese punto. No se emplearon datos de otros modelos ni se anadio conocimiento nuevo. La calibracion de GPTQ para la re-cuantizacion uso aproximadamente 110 000 tokens de codigo, razonamiento, llamadas a herramientas, texto en ingles y polaco y algo de chino, japones y coreano, con 12 000 tokens reservados para validacion. La innovacion principal es la combinacion de decodificacion especulativa MTP (con una tasa de aceptacion del 89 % en el benchmark del autor) y este ajuste de "parada temprana" del razonamiento.
+El entrenamiento del LoRA consistió en muestrear las propias trazas de razonamiento de norev sobre 210 problemas de entrenamiento, localizar el punto en que la respuesta ya pasaba los tests y ajustar el modelo sobre esas trazas truncadas en ese punto. No se usaron salidas de otros modelos ni datos nuevos. Según el autor, con el pensamiento activado a esfuerzo `xhigh`, la puntuación pasa de 69 a 75 y 78 en dos ejecuciones, y menos respuestas alcanzan el límite de tokens (28 → 20 y 17). El coste es que las respuestas sin pensamiento se vuelven más largas. El modelo cuenta con decodificación especulativa MTP, con un 89 % de aceptación de borradores en el benchmark corto de código.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso con modo de pensamiento (thinking) activado por defecto.
-- Generacion de codigo: el autor lo evalua con un benchmark de codigo propio y reporta mejoras en la tasa de exito al limitar el razonamiento excesivo.
-- Razonamiento con presupuesto de tokens: el modelo puede configurarse con un limite de tokens de pensamiento (por ejemplo, 28 000 tokens) y se adapta para responder antes de agotarlo.
-- Soporte de llamadas a herramientas (tool calling / function calling), segun los datos de calibracion del autor que incluyen trazas de llamadas a herramientas.
-- Capacidades multilingues limitadas: declarado en ingles; el autor menciona calibracion con texto en polaco y algo de chino, japones y coreano, pero no se garantiza un rendimiento multilingue amplio.
-- Decodificacion especulativa MTP integrada, que acelera la generacion en hardware Apple Silicon.
-- Capacidad de vision: la model card menciona que la torre de vision no se ha tocado, lo que sugiere que el modelo base podria incluir capacidades de vision, aunque no se detalla su funcionamiento en esta variante.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think).
+- Codificación: resolución de problemas de programación, verificación de soluciones y generación de código.
+- Decodificación especulativa mediante MTP (Multi-Token Prediction), que acelera la generación.
+- Capacidades multilingües limitadas al inglés.
+- Integración con tool calling / function calling: no disponible explícitamente en la model card.
+- Soporte de visión: la model card menciona una torre de visión que no fue modificada, aunque los idiomas y el pipeline declared son text-generation.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion con razonamiento controlado: el modelo puede integrarse en pipelines de CI/CD o asistentes de programacion donde se necesita que el modelo razone lo suficiente para resolver el problema pero sin agotar el presupuesto de tokens; el ajuste "Brisk" reduce las respuestas que chocan contra el limite de 32 000 tokens.
-- Asistentes de codigo en local sobre Apple Silicon: al ejecutarse con oMLX en un Mac con 128 GB de RAM, permite desplegar un modelo de 180 000 millones de parametros en hardware de consumo, con una velocidad de aproximadamente 111 tokens por segundo en un benchmark corto.
-- Razonamiento con presupuesto de tokens definido: en aplicaciones donde el coste por token es critico, se puede fijar un limite de pensamiento (por ejemplo, 28 000 tokens) y el modelo tiende a responder antes de agotarlo, con una tasa de exito razonable segun el autor.
-- Automatizacion de tareas de analisis y resolucion de problemas: el modo de razonamiento permite abordar problemas de logica, matematicas o analisis de datos, con la ventaja de que el modelo deja de divagar una vez verificada la respuesta.
-- Experimentacion e investigacion en tecnicas de parada temprana del razonamiento: el repositorio de GitHub del autor incluye el codigo de muestreo, seleccion de puntos de parada, entrenamiento y fusion del LoRA, lo que lo hace util para investigadores que quieran replicar o extender la tecnica.
-- Despliegue de agentes conversacionales multi-turno en ingles: el modelo soporta llamadas a herramientas y razonamiento multi-paso, adecuado para agentes que necesitan decidir cuando han terminado una tarea.
+- Generación de código en local sobre Apple Silicon: el modelo está optimizado para MLX y oMLX, con 108 GB en disco y unos 86 GB en memoria en un Mac de 128 GB, por lo que puede usarse en entornos sin GPU NVIDIA para tareas de programación con razonamiento activado.
+- Programación asistida con verificación de soluciones: el LoRA Brisk reduce respuestas que superan el límite de 32 000 tokens, lo que lo hace adecuado para pipelines que necesitan que el modelo termine de razonar y produzca una respuesta final dentro de un presupuesto de tokens.
+- Agentic coding en entornos con contexto largo: aunque la longitud de contexto no está especificada, el autor reporta ejecuciones a 19 000 tokens de contexto, lo que permite conversaciones multi-turno con código extenso.
+- Investigación sobre efficiency de razonamiento: el modelo y el código asociado en github.com/blazkepa/flash-next-norev sirven como base para estudiar cuándo un modelo ha terminado de razonar, con las trazas y puntos de corte documentados.
+- Evaluación de decodificación especulativa con MTP: al incorporar la cabeza MTP con un 89 % de aceptación de borradores, puede usarse para medir el rendimiento de MTP en distintos prompts y longitudes de contexto.
+- Despliegue experimental en macOS para prototipado de modelos MoE cuantizados a 4 bits, mediante oMLX y la librería MLX.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen del benchmark propio del autor sobre codigo (100 problemas), no de benchmarks estandar como MMLU o HumanEval.
+| Modelo | pass@1 (LiveCodeBench, 100 tareas, 32 k, respuestas cortadas repetidas a 65 536 tokens) |
+|---|---|
+| Gemini 4 Neon | 96 |
+| Claude Opus 5.5 | 95 |
+| Claude Opus 5.6 | 94 |
+| Gemini 4 Carbon | 92 (4 aún cortadas) |
+| Gemini 3.8 Flash | 92 (1 aún cortada) |
+| Brisk (este modelo) | 87 (7 aún cortadas) |
+| Claude Opus 4.8 | 85 (6 aún cortadas) |
 
-| Metrica | norev (base) | Brisk noviembre | Brisk diciembre |
-|---|---|---|---|
-| Exito con razonamiento (xhigh) | 69 | 75 y 78 (dos ejecuciones) | mismo que noviembre |
-| Respuestas que agotan 32 k tokens | 28 de 100 | 20 y 17 | no disponible |
-| Exito sin razonamiento | no disponible | ligeramente inferior (respuestas mas largas) | no disponible |
-| Tasa de aceptacion MTP | no disponible | 84-89 % | 89 % |
-| Velocidad (tok/s, benchmark corto) | no disponible | 106-110 (oMLX antiguo) | 111 (oMLX 0.8.5.dev1) |
-| Velocidad a 19 k de contexto | no disponible | 88 tok/s | no re-medido |
-
-El autor indica que el conocimiento general y el polaco no se ven afectados por el ajuste. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor advierte que no es una comparación estrictamente equivalente: Brisk se ejecutó en local a esfuerzo `xhigh` en una versión antigua de oMLX y en un sandbox sin numpy, mientras que los modelos API tenían numpy (sin él, Opus 5.5 obtiene 83). Además, las tareas son de febrero a abril de 2025, anteriores a todos los modelos, por lo que podrían haber sido vistas en entrenamiento. El autor opina que, en código, Brisk está al nivel de Opus 4.8 y claramente por detrás de los modelos Opus 5 y Gemini. Además, con el pensamiento activado, la puntuación del propio benchmark interno pasa de 69 a 75 y 78 en dos ejecuciones respecto a norev.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 86 GB en memoria en un Mac de 128 GB para la version de noviembre; la version de diciembre deberia ocupar unos 10 GB menos en memoria (el autor no obtuvo una cifra limpia en memoria para esta version). En disco ocupa 108 GB.
-- GPU recomendadas: Apple Silicon con 128 GB de memoria unificada (probado en MacBook Pro M5 Max de 128 GB con macOS 26). No se mencionan GPU NVIDIA ni CUDA.
-- Cabe en GPU de consumo: si, en Apple Silicon de gama alta con 128 GB de memoria unificada; no se ha probado en GPU NVIDIA de consumo.
-- Opciones de despliegue: oMLX (version 0.8.5.dev1 para esta version), con soporte de decodificacion especulativa MTP. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 111 tokens por segundo en un benchmark corto de codigo; 88 tokens por segundo a 19 000 tokens de contexto (medido en la version de noviembre). La tasa de aceptacion del borrador MTP es del 89 %.
+- VRAM / memoria: unos 86 GB en memoria en un Mac de 128 GB para la versión de noviembre (118 GB en disco); la versión de diciembre ocupa 108 GB en disco y el autor estima que en memoria debería estar unos 10 GB por debajo, aunque no obtuvo una medición limpia.
+- GPU recomendadas: Apple Silicon con 128 GB de memoria unificada (probado en MacBook Pro M5 Max 128 GB, macOS 26). No se indican GPU NVIDIA.
+- Cabe en GPU consumer: no en GPUs de consumo convencionales por el tamaño en memoria; sí en Mac con 128 GB de memoria unificada.
+- Opciones de despliegue: oMLX (runtime principal, versión 0.8.5.dev1 para la revisión de diciembre), librería MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 111 tok/s en un benchmark corto de código con oMLX 0.8.5.dev1; la versión de noviembre hacía 106–110 tok/s en una versión anterior de oMLX. El benchmark varía un 10 % o más entre ejecuciones. En contexto largo no se volvió a medir; la versión de noviembre daba 88 tok/s a 19 000 tokens de contexto. Aceptación de borradores MTP: 89 %.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | LiveCodeBench pass@1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Brisk-oQ4e-MTP | ~180 000 M (MoE) | no disponible | qwen-community-1.0 | Hugging Face, MLX | Ajuste LoRA para parada temprana del razonamiento; 108 GB en disco |
-| Qwen3.8-Flash-Next-norev-oQ4e-MTP | ~180 000 M (MoE) | no disponible | qwen-community-1.0 | Hugging Face, MLX | Modelo base sin el ajuste Brisk; 118 GB en disco (expertos a 6 bits) |
-| Qwen3.8-Flash-Next (original) | ~180 000 M (MoE) | no disponible | qwen-community-1.0 | Hugging Face | Modelo base de Alibaba; sin cuantizacion oQ4e ni edicion norev |
+| Brisk (este modelo) | no disponible (MoE) | no disponible (ejecutado a 19 k) | 87 | qwen-community-1.0 | Hugging Face, MLX/oMLX |
+| Claude Opus 4.8 | no disponible | no disponible | 85 | propietaria | API |
+| Claude Opus 5.5 | no disponible | no disponible | 95 | propietaria | API |
+| Gemini 4 Neon | no disponible | no disponible | 96 | propietaria | API |
 
-No se dispone de datos de benchmarks estandar para comparar con modelos de otros fabricantes. La comparativa se limita a las variantes del mismo modelo publicadas por el autor.
+La comparativa es la publicada por el autor en la model card, con las limitaciones ya señaladas (no equivalente, sin numpy, una sola ejecución, tareas posiblemente vistas). No se dispone de datos de parámetros ni de contexto de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un ajuste sobre un modelo base, hereda los sesgos de este.
-- Riesgo de alucinacion: no se cuantifica; el ajuste no anade conocimiento nuevo, solo modifica el comportamiento de parada del razonamiento, por lo que el riesgo de alucinacion es el del modelo base.
-- Limitaciones de contexto o idioma: la model card solo declara ingles; el autor menciona calibracion con polaco y algo de chino, japones y coreano, pero no se garantiza un rendimiento multilingue. La longitud maxima de contexto no se especifica.
-- Restricciones de licencia: la licencia qwen-community-1.0 puede imponer condiciones al uso comercial; es necesario revisar el texto completo de la licencia antes de usarlo en produccion.
-- Caveat importante: el modelo esta pensado para usarse con el modo de pensamiento activado; sin el, las respuestas se alargan y el rendimiento puede degradarse. El autor recomienda configurar 64 000 tokens de salida en lugar de los 32 000 por defecto de oMLX, ya que aproximadamente la mitad o mas de las respuestas que agotan el limite pasan cuando tienen espacio para terminar.
-- El modelo solo se ha probado en Apple Silicon con oMLX; no hay garantias de funcionamiento en otras plataformas o frameworks.
-- La cuantizacion a 4 bits puede introducir perdida de calidad en comparacion con el modelo en precision completa; el autor reporta que el conocimiento general y el polaco no se ven afectados, pero no se han publicado evaluaciones exhaustivas.
-- El benchmark utilizado es propio del autor (100 problemas de codigo), no un benchmark estandar, lo que limita la comparabilidad con otros modelos.
+- Riesgo de alucinación: no se documenta explícitamente, pero el modelo es un finetune de un MoE cuantizado a 4 bits y comparte los riesgos habituales de los modelos de lenguaje.
+- Idiomas: solo inglés; no hay soporte declarado para castellano ni otros idiomas.
+- Licencia: qwen-community-1.0 (Other), con restricciones comunitarias; hay que revisar los términos en el enlace de licencia antes de uso comercial.
+- Cuantización agresiva: los expertos enrutados `down_proj` están a 4 bits, lo que puede afectar a la precisión en tareas sensibles.
+- El modelo está pensado para usarse con el modo de pensamiento activado (temperatura 0.6, top_p 0.95, top_k 20 según el autor); `generation_config.json` mantiene la temperatura 1.0 de Qwen, que el autor no probó.
+- Se recomienda un límite de 64 000 tokens de salida en lugar de los 32 000 por defecto de oMLX; aproximadamente la mitad o más de las respuestas que alcanzan 32 k pasan cuando tienen margen para terminar (9 de 19 en esta versión).
+- Las comparativas con modelos API no son equivalentes (sandbox sin numpy, esfuerzo `xhigh`, una sola ejecución, tareas potencialmente vistas en entrenamiento).
+- Requiere hardware Apple Silicon de 128 GB; no hay soporte declarado para otras plataformas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP
+- Hugging Face: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP
 - Modelo base norev: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-norev-oQ4e-MTP
-- Repositorio de codigo y resultados: https://github.com/blazkepa/flash-next-norev
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- oMLX (herramienta de despliegue): https://github.com/jundot/omlx
-- Paper de GPTQ (Frantar et al., 2022): https://arxiv.org/abs/2210.17323
-- Paper de MoEQuant (Hu et al., 2025): https://arxiv.org/abs/2505.03804
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Código y resultados: https://github.com/blazkepa/flash-next-norev
+- Runtime oMLX: https://github.com/jundot/omlx
+- Artículos citados en los tags: arxiv:2210.17323, arxiv:2505.03804

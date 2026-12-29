@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "naturalis/OMNIDNA-CO1",
+  "slug": "naturalis-omnidna-co1",
+  "author": "naturalis",
+  "url": "https://huggingface.co/naturalis/OMNIDNA-CO1",
+  "created_at": "2026-12-29T12:34:38.000Z",
+  "updated_at": "2026-12-29T12:34:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Natura'lis, cultivons notre cadre de vie",
+      "url": "https://www.naturalis.fr/",
+      "snippet": "NOUS CONTACTER ... contact@naturalis.fr Tél : 03 80 69 22 23 n° Agrément pour la distribution des PPP : B0 10488 NOS …"
+    },
+    {
+      "title": "NOS CATALOGUES - Natura'Lis",
+      "url": "https://naturalis.website/nos-catalogues/",
+      "snippet": "4 Boulevard de Beauregard, 21600 Longvic contact@naturalis.fr 03.80.69.22.23 REJOIGNEZ-VOUS"
+    },
+    {
+      "title": "Nos techniciens - Natura'lis",
+      "url": "https://www.naturalis.fr/contact/",
+      "snippet": "MION Anthony Technico-commercial 06 60 35 89 83 anthony.mion@naturalis.fr Contacter Natura'lis pour trouver le technicien sur ce …"
+    },
+    {
+      "title": "Naturalis® – Biogard",
+      "url": "https://cbcbiogard.fr/produit/naturalis/",
+      "snippet": "NATURALIS® est un insecticide/acaricide microbien à base du champignon entomopathogène Beauveria bassiana souche ATCC …"
+    }
+  ]
+}

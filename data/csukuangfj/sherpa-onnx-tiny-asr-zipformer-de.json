@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-de",
+  "slug": "csukuangfj-sherpa-onnx-tiny-asr-zipformer-de",
+  "author": "csukuangfj",
+  "url": "https://huggingface.co/csukuangfj/sherpa-onnx-tiny-asr-zipformer-de",
+  "created_at": "2026-12-29T06:43:52.000Z",
+  "updated_at": "2026-12-29T06:43:56.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "onnx",
+    "automatic-speech-recognition",
+    "de",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:quantized:TelegramMessenger/TinyASR",
+    "license:gpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 250457566,
+  "storage_human": "250 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

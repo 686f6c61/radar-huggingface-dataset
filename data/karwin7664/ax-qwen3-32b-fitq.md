@@ -1,103 +1,108 @@
 # karwin7664/AX-Qwen3-32B-FITQ
 
 ## Resumen
+AX-Qwen3-32B-FITQ es una conversión cuantizada en formato GGUF del modelo denso Qwen3-32B de Alibaba, publicada por el usuario karwin7664 dentro del ecosistema AmpereXceed-Dense / CUDAXceed. El modelo empaqueta pesos cuantizados con el esquema propietario FITQ (FITQ_T3, FITQ_T3P5 y FITQ_T4 según capas) y se acompaña de dos borradores de decodificación especulativa ya incluidos en el repositorio: DFlash (5 capas, bloque 16) y Qwen3-0.6B.
 
-AX-Qwen3-32B-FITQ es una conversión cuantizada del modelo denso Qwen3-32B de Qwen (Alibaba), publicada por el usuario karwin7664 bajo la librería propietaria `amperexceed-dense` (comando `axd`). El paquete incluye pesos GGUF cuantizados con el esquema FITQ (niveles T3, T3P5 y T4) y dos modelos auxiliares para decodificación especulativa: un drafter DFlash de 5 capas con bloque de 16 y un compañero Qwen3-0.6B. El objetivo es ejecutar un modelo de 32 mil millones de parámetros en GPUs de gama consumer y profesional con Tensor Cores nativos, reduciendo el peso de 12,46 GiB a 14,28 GiB según variante.
+El objetivo es permitir la ejecución de un modelo de 32B parámetros en GPUs Ampere y otras arquitecturas NVIDIA con menor huella de memoria que una cuantización estándar y con aceleración mediante decodificación especulativa lossless. Los pesos están verificados con sumas SHA256 y validados en hardware real (V100 32GB).
 
-El modelo resuelve el problema de servir un LLM denso de 32B en hardware con VRAM limitada (RTX 3060 12 GB, RTX 3090 24 GB, A100, V100 32 GB) manteniendo verificación sin pérdida de la decodificación especulativa. Su relevancia radica en que combina cuantización nativa optimizada para arquitecturas NVIDIA concretas (Ampere, Ada, Turing, Volta, Blackwell) con una pipeline de decodificación especulativa que acelera la generación.
-
-Al estar construido sobre Qwen3-32B, hereda la arquitectura transformer densa y la ventana de contexto de 32.768 tokens del original. La información disponible no detalla la composición del dataset de entrenamiento ni los idiomas oficialmente soportados.
+Es relevante ahora porque combina dos tendencias: la cuantización agresiva de modelos densos grandes para inferencia local y la decodificación especulativa empaquetada como artefacto reproducible, con resultados medidos en hardware consumidor y profesional antiguo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base: Qwen/Qwen3-32B) cuantizado en GGUF; drafter especulativo DFlash de 5 capas con bloque B=16 |
-| Parámetros totales | 32 mil millones (heredados de Qwen3-32B; sin verificar en el recuento) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (según ejemplo de ejecución con `--ctx 32768`) |
-| Tipos de cuantización | FITQ_T3, FITQ_T3P5, FITQ_T4 (esquema propietario FITQ 1.0 / FITQ-128 trellis del autor) |
-| Idiomas soportados | No disponible (la model card menciona generación verificada en inglés y coreano, sin listado oficial) |
+| Arquitectura | Transformer denso (base Qwen3-32B) + borradores especulativos DFlash y Qwen3-0.6B |
+| Parámetros totales | 32B (modelo base); recuento sin verificar por la plataforma |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | FITQ_T3, FITQ_T3P5, FITQ_T4 (esquema trellis propietario del toolchain fitq-Volta) |
+| Idiomas soportados | no disponibles en la model card; el autor cita verificación en inglés y coreano |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Formato de pesos | GGUF (engine `amperexceed-dense` / `axd`) |
+
+Tamaño del repositorio: 30,3 GB, repartidos en cuatro artefactos:
+
+| Archivo | Formato / precisión | Tamaño | GPU recomendada |
+|---|---|---:|---|
+| `qwen3_32b_fitq_t3.gguf` | FITQ_T3 FFN + FITQ_T3P5 Attn + FITQ_T4 Head | 12,46 GiB | RTX 3060 12GB (híbrido) / 16GB en VRAM completa |
+| `qwen3_32b_fitq_t3p5_t4.gguf` | FITQ_T3P5 FFN + FITQ_T4 Attn/Head | 14,28 GiB | RTX 3090 24GB / A100 (VRAM completa) + DFlash |
+| `qwen3_32b_dflash_fitq_t4.gguf` | DFlash 5L B=16 · FITQ_T4 | 1,23 GiB | Borrador especulativo incluido |
+| `qwen3_0.6b_fitq_t4.gguf` | Qwen3-0.6B Companion AR · FITQ_T4 | 299 MiB | Borrador companion ultracompacto |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Qwen3-32B en configuración densa, tal como declara el campo `base_model` (Qwen/Qwen3-32B). Sobre ese modelo, el autor aplica una cuantización FITQ con precisión diferenciada por bloques funcionales: las capas FFN, las capas de atención y la capa de cabeza de salida usan niveles distintos (T3, T3P5, T4), lo que permite ajustar el equilibrio entre tamaño y calidad según el presupuesto de memoria disponible. El formato GGUF se genera para el motor `amperexceed-dense`, un fork de CUDAXceed orientado a GPUs Ampere (`sm_80/86`), con ejecución compatible documentada en Volta, Turing, Ada, Hopper y Blackwell.
 
-El modelo es una conversión cuantizada, no un entrenamiento nuevo, de `Qwen/Qwen3-32B`, un transformer denso de aproximadamente 32 mil millones de parámetros. La cuantización emplea el esquema FITQ del proyecto AmpereXceed-Dense (herramienta `fitq-Volta`, que implementa FITQ 1.0 y FITQ-128 trellis), con asignación diferenciada por bloques: niveles T3/T3P5 para las capas FFN y de atención, y T4 para la cabeza de salida. Los archivos incluidos ocupan entre 12,46 GiB (T3) y 14,28 GiB (T3P5/T4).
-
-Además del modelo principal, el paquete incorpora un drafter especulativo `qwen3_32b_dflash_fitq_t4.gguf` (5 capas, bloque de 16, FITQ_T4, 1,23 GiB) basado en `AICP-Labs/qwen3-32b-dflash-en-zh`, y un compañero autoregresivo `qwen3_0.6b_fitq_t4.gguf` (Qwen3-0.6B cuantizado T4, 299 MiB). La decodificación especulativa se verifica sin pérdida (lossless), y todos los artefactos cuentan con checksums en `SHA256SUMS.txt` validados en GPU física. No hay información sobre los datos de entrenamiento originales de Qwen3-32B, el número de tokens, la composición del dataset ni el uso de RLHF o DPO.
+La decodificación especulativa se resuelve mediante dos borradores empaquetados: DFlash 5L B=16 (cinco capas, bloque 16, 1,23 GiB) y Qwen3-0.6B Companion AR (299 MiB). El autor reporta verificación lossless de la decodificación especulativa en GPU física, con generación coherente en inglés y coreano y suma SHA256 de todos los artefactos en `SHA256SUMS.txt`. No se dispone de información sobre datos de entrenamiento adicionales, composición del dataset, RLHF/DPO ni ajuste fino; el modelo es una re-cuantización del modelo base original, sin indicación de entrenamiento adicional.
 
 ## Capacidades
-
-- Generación de texto en inglés y coreano verificada end-to-end en GPU física (la model card cita pruebas EN + KO).
-- Decodificación especulativa sin pérdida con el drafter DFlash incluido, con factor de aceptación E[τ] de 7,97 en código en inglés y 2,43 en prosa en coreano.
-- Compatibilidad con los motores `axd` (AmpereXceed-Dense) y los forks CUDAXceed para arquitecturas Volta, Turing, Ampere, Ada y Blackwell.
-- Aprovechamiento nativo de Tensor Cores CUDA en GPUs NVIDIA `sm_70` a `sm_121a`.
-- Capacidades heredadas de Qwen3-32B (razonamiento, código, matemáticas, uso de herramientas) no documentadas explícitamente en la información disponible.
-- Etiquetas think: la model card disponible no las menciona; se desconoce si el formato Qwen3 se conserva tras la cuantización.
+- Generación de texto, razonamiento y código heredados del modelo base Qwen3-32B.
+- Decodificación especulativa acelerada con los dos borradores incluidos (DFlash 5L B=16 y Qwen3-0.6B Companion), verificado como lossless.
+- Opciones de ejecución en modo híbrido (parte en VRAM, parte en memoria del sistema) para GPUs de 12 GB y modo VRAM completa para 24 GB o más.
+- Compatibilidad con el ecosistema CUDAXceed y sus forks por arquitectura de GPU (Volta, Turing, Ampere, Ada, Hopper, Blackwell).
+- Compatible con endpoints (`endpoints_compatible` en las etiquetas de la plataforma).
+- Capacidades de tool calling, agentes y modo de pensamiento (etiquetas think) presumibles por el modelo base, aunque no documentadas en la model card del repositorio.
 
 ## Casos de uso
-
-- Servicio de inferencia en RTX 3090 o A100: con la variante `qwen3_32b_fitq_t3p5_t4.gguf` (14,28 GiB) y el drafter DFlash, el modelo cabe completo en VRAM de 24 GB o 40 GB y ofrece generación acelerada con decodificación especulativa verificada sin pérdida.
-- Despliegue en RTX 3060 12 GB en modo híbrido: la variante T3 (12,46 GiB) está recomendada para GPUs de 12 GB en configuración híbrida (reparto entre VRAM y memoria del sistema), permitiendo probar un 32B denso en un equipo consumer.
-- Generación de código en pipelines de CI/CD: la benchmark de la model card reporta 139,85 tok/s en código (temperatura 0.0) sobre V100 32 GB con DFlash, un rendimiento adecuado para tareas de autocompletado y generación de código en servidores con GPU Volta.
-- Servicio de chat o asistencia en coreano: con 42,22 tok/s en prosa coreana sobre V100 32 GB, resulta viable para atención al cliente o asistencia documental en ese idioma con latencia interactiva.
-- Investigación en cuantización: el paquete sirve como caso de estudio reproducible para comparar los esquemas FITQ T3, T3P5 y T4 (tamaño, calidad y throughput) sobre un modelo denso de 32B, con checksums verificables.
-- Evaluación de decodificación especulativa: los dos drafter incluidos (DFlash de 5 capas y Qwen3-0.6B) permiten medir el impacto de la longitud de bloque y del modelo borrador en la tasa de aceptación y la latencia efectiva en distintas cargas (código frente a prosa).
-- Despliegue en infraestructura legacy Volta: el fork VoltaXceed-Dense da soporte nativo a V100 y Titan V (`sm_70`), lo que permite reutilizar servidores Volta existentes para servir un modelo de 32B cuantizado.
+- Inferencia local de un 32B en RTX 3090 o A100: con el archivo `qwen3_32b_fitq_t3p5_t4.gguf` (14,28 GiB) y DFlash se puede servir el modelo en VRAM completa con decodificación especulativa, útil para asistente de código o chat local sin depender de la nube.
+- Despliegue en GPUs de gama media con 12 GB (RTX 3060): el archivo FITQ_T3 (12,46 GiB) permite modo híbrido o VRAM completa justa, adecuado para prototipos de evaluación y desarrollo en equipos económicos.
+- Servidores con aceleradores legacy (V100 32GB): el modelo está validado en hardware Volta y ofrece throughput medido de 139,85 tok/s en código y 42,22 tok/s en prosa coreana, útil para extender la vida de parques de GPUs profesionales antiguas.
+- Pesquisa y evaluación de métodos de cuantización: los tres niveles FITQ y los dos borradores permiten comparar calidad-tamaño-latencia en un mismo modelo base, recomendado para estudios de cuantización y decodificación especulativa.
+- Reproducibilidad de pipelines de inferencia: las sumas SHA256 y la verificación E2E en GPU física ofrecen un punto de referencia auditable para pruebas de aceptación de motores CUDA o integración continua.
+- Generación de código en flujos offline: aprovechando el rendimiento verificado en suites de código (`sparkDash EN Code`) con decodificación especulativa lossless, puede integrarse en entornos aislados donde no se permite salida de datos a servicios externos.
 
 ## Benchmarks y rendimiento
+El autor publica benchmarks propios en hardware V100 32GB, en suites `sparkDash EN` y `sparkDash-KO`, con best-of-3, temperatura 0,0 y decodificación especulativa verificada:
 
-La model card proporciona únicamente benchmarks de throughput (no de calidad tipo MMLU o HumanEval), medidos en hardware real con `sparkDash` (inglés) y `sparkDash-KO` (coreano), mejor de 3 ejecuciones, temperatura 0.0:
+| Configuración | Suite | Temp | Throughput (tok/s) | E[τ] / Notas |
+|---|---:|---:|---:|---|
+| V100 32GB · FITQ_T3P5_T4 + DFlash (E2E) | sparkDash EN Code | 0.0 | 139,85 | E[τ]=7,97, lossless |
+| V100 32GB · FITQ_T3P5_T4 + DFlash (E2E) | sparkDash-KO Prose | 0.0 | 42,22 | E[τ]=2,43, lossless |
 
-| Configuración | Suite | Throughput (tok/s) | E[τ] / Notas |
-|---|---|---:|---|
-| V100 32 GB · FITQ_T3P5_T4 + DFlash | sparkDash EN Code | 139,85 | E[τ]=7,97, sin pérdida |
-| V100 32 GB · FITQ_T3P5_T4 + DFlash | sparkDash-KO Prose | 42,22 | E[τ]=2,43, sin pérdida |
-
-No se han publicado en la información disponible resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) para esta cuantización concreta.
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para el modelo principal: 12,46 GiB para la variante FITQ_T3 y 14,28 GiB para FITQ_T3P5_T4; añadir 1,23 GiB si se usa el drafter DFlash y 299 MiB si se usa el compañero Qwen3-0.6B. El espacio adicional para KV cache y activaciones depende del contexto (hasta 32.768 tokens).
-- GPUs recomendadas según la model card: RTX 3060 12 GB en modo híbrido o GPU de 16 GB en VRAM completa para T3; RTX 3090 24 GB o A100 en VRAM completa con DFlash para T3P5_T4.
-- GPUs verificadas: V100 32 GB (`sm_70`) con resultados end-to-end de throughput; la familia de forks CUDAXceed cubre Volta (`sm_70`), Turing (`sm_75`), Ampere (`sm_80/86`), Ada (`sm_89`) y Blackwell (`sm_120a/121a`).
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB (híbrido para T3), RTX 3090 24 GB (VRAM completa en todas las variantes), RTX 4090 y tarjetas de 16 GB o más en VRAM completa para la variante compacta.
-- Opciones de despliegue: el motor oficial es `axd` de AmpereXceed-Dense (comando de ejemplo `axd serve --model qwen3_32b_fitq_t3p5_t4.gguf --drafter qwen3_32b_dflash_fitq_t4.gguf --ctx 32768 --port 8080`). No hay información sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI; el formato GGUF propietario FITQ sugiere que las herramientas estándar no pueden ejecutarlo sin conversión.
-- Latencia y throughput medidos: 139,85 tok/s en código y 42,22 tok/s en prosa coreana sobre V100 32 GB con DFlash y T3P5_T4. No hay datos de latencia ni throughput en A100, RTX 3090 o Blackwell.
+- VRAM de inferencia según artefacto: 12,46 GiB (FITQ_T3, modo híbrido en 12 GB o completo en 16 GB), 14,28 GiB (FITQ_T3P5_T4, completo en 24 GB), más borrador DFlash de 1,23 GiB o Qwen3-0.6B de 299 MiB; existe además un modo híbrido para GPUs de 12 GB según la tabla del autor.
+- GPUs objetivo declaradas: RTX 3060 12GB (híbrido/completo), RTX 3090 24GB, A100; validación empírica en V100 32GB.
+- Compatibilidad de arquitecturas: Ampere es el objetivo nativo (`sm_80/86`); Volta, Turing y Ada soportan ejecución nativa o portable vía forks del ecosistema CUDAXceed; Hopper y Blackwell también están listados como compatibles.
+- Opciones de despliegue: motor CUDAXceed / AmpereXceed-Dense (`axd`), con forks por arquitectura (VoltaXceed-Dense, TuringXceed-Dense, AdaXceed-Dense, HopperXceed-Dense, BlackwellXceed-Dense). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 139,85 tok/s en código (EN) y 42,22 tok/s en prosa coreana sobre V100 32GB, con E[τ] de 7,97 y 2,43 respectivamente.
+- El toolchain `fitq-Volta` actúa como cuantizador y verificador (FITQ 1.0 / FITQ-128 trellis).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AX-Qwen3-32B-FITQ (este) | 32B denso (sin verificar) | 32.768 tokens | Hasta 139,85 tok/s en V100 con DFlash | Apache 2.0 | HF, motor `axd` / CUDAXceed |
-| Qwen/Qwen3-32B (original) | 32B denso | 32.768 tokens (según info heredada) | No disponible en este análisis | Apache 2.0 | HF, transformers, vLLM, llama.cpp |
-| Qwen/Qwen3-0.6B (compañero incluido) | 0,6B denso | No disponible | No disponible | Apache 2.0 | HF |
-| AICP-Labs/qwen3-32b-dflash-en-zh | Drafter especulativo | No disponible | No disponible | No disponible | HF |
+| Modelo | Parámetros | Contexto | Cuantización | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AX-Qwen3-32B-FITQ | 32B (denso) | no disponible | FITQ_T3 / T3P5 / T4 (GGUF) | 139,85 tok/s código, 42,22 tok/s coreano en V100 | Apache 2.0 | HF + CUDAXceed |
+| Qwen/Qwen3-32B (oficial) | 32B | no disponible en esta ficha | BF16 y formatos estándar | no disponible | Apache 2.0 | HF |
+| AICP-Labs/qwen3-32b-dflash-en-zh | no disponible | no disponible | DFlash (borrador especulativo) | no disponible | no disponible | HF |
+| Qwen/Qwen3-0.6B | 0,6B | no disponible | estándar y FITQ_T4 en este repo | no disponible | Apache 2.0 | HF |
 
-Los benchmarks de calidad del cuantizado no están publicados, por lo que no es posible asegurar que el rendimiento de tareas sea equivalente al de Qwen3-32B original; la model card solo acredita que las conversiones pasan verificación de coherencia y que la decodificación especulativa es sin pérdida respecto al cuantizado.
+La comparativa con otros repositorios cuantizados de Qwen3-32B no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantización FITQ (T3, T3P5, T4) es propietaria y su formato GGUF no está documentado como compatible con llama.cpp, vLLM u otros motores estándar; requiere el motor `axd` o los forks CUDAXceed.
-- No existen benchmarks de calidad (MMLU, HumanEval, GSM8K) publicados en la información disponible, por lo que se desconoce la degradación exacta frente al Qwen3-32B original.
-- El soporte de idiomas no está listado oficialmente; las verificaciones end-to-end documentadas solo cubren inglés y coreano. El uso en otros idiomas, incluido el español, no ha sido validado.
-- El autor (karwin7664) no tiene un historial documentado en la información disponible (0 likes en el repositorio); conviene revisar los checksums `SHA256SUMS.txt` y reproducir la verificación antes de usar en producción.
-- La model card no declara compatibilidad con herramientas estándar de inferencia ni con APIs OpenAI-like pese a la etiqueta `endpoints_compatible`; el despliegue productivo requiere validar el ecosistema `axd`.
-- El licenciamiento Apache 2.0 heredado de Qwen3-32B permite uso comercial, pero los artefactos de cuantización y el motor asociado tienen su propia documentación en los repositorios de GitHub del autor, que deberían revisarse por separado.
-- Riesgo de alucinación y sesgos: no hay información específica sobre mitigaciones aplicadas al modelo original ni sobre evaluación de sesgos tras la cuantización.
+- La model card está truncada en la información disponible; no se han verificado detalles de contexto, idiomas o capacidades extrínsecas al modelo base.
+- No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados en el repositorio; los únicos datos de rendimiento son los throughputs del autor en suites propias con prompts concretos (EN Code y KO Prose), no comparables directamente con evaluaciones generales.
+- La cuantización FITQ es un esquema propietario con niveles agregados por bloques; puede introducir pérdida de calidad frente a BF16, no cuantificada en la información disponible.
+- El motor de ejecución (`amperexceed-dense`) no es estándar; la portabilidad fuera del ecosistema CUDAXceed no está documentada y la integración con stacks populares (vLLM, llama.cpp, Ollama) no está garantizada.
+- Repositorio con 0 likes y autor no verificado institucionalmente; la fiabilidad de los datos de verificación (SHA256, E2E) depende de la auditoría del usuario.
+- Licencia Apache 2.0 del modelo base, pero las herramientas del ecosistema CUDAXceed y fitq-Volta pueden tener condiciones propias no detalladas en la información proporcionada.
+- Riesgo de alucinación inherente a modelos de 32B en contexto largo si la ventana real no está verificada; no se dispone del valor de contexto.
+- El uso comercial está permitido por la licencia Apache 2.0, pero conviene revisar la licencia del toolchain y de los borradores incluidos antes de producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/karwin7664/AX-Qwen3-32B-FITQ
-- Repositorio del motor AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
-- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Forks CUDAXceed: https://github.com/wjsghk7664/VoltaXceed-Dense · https://github.com/wjsghk7664/TuringXceed-Dense · https://github.com/wjsghk7664/AdaXceed-Dense · https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Cuantizador FITQ: https://github.com/wjsghk7664/fitq-Volta
-- Setup y simulador interactivo: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (@CudaXceed): https://x.com/CudaXceed
-- Sponsor: https://github.com/sponsors/wjsghk7664
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/AX-Qwen3-32B-FITQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Drafter DFlash: https://huggingface.co/AICP-Labs/qwen3-32b-dflash-en-zh
-- Compañero Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Borrador especulativo DFlash: https://huggingface.co/AICP-Labs/qwen3-32b-dflash-en-zh
+- Borrador companion Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Fork AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
+- Fork VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- Fork TuringXceed-Dense: https://github.com/wjsghk7664/TuringXceed-Dense
+- Fork AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- Fork HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
+- Fork BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Herramienta de cuantización fitq-Volta: https://github.com/wjsghk7664/fitq-Volta
+- Simulador y configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664

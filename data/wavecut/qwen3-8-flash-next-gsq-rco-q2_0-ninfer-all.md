@@ -2,52 +2,49 @@
 
 ## Resumen
 
-WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all es un artefacto cuantizado del modelo Qwen3.8-Flash-Next de ISTA-DASLab, empaquetado específicamente para el motor de inferencia NInfer-all (un fork de NInfer mantenido por WaveCut). El modelo subyacente es un mixture of experts (MoE) de 125.000 millones de parámetros totales con aproximadamente 6.000 millones de parámetros activos por token, compuesto por 48 capas con 512 expertos enrutados cada una, de los cuales se activan 10 por token.
+WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all es un artefacto cuantizado en formato NInfer v3 del modelo Qwen3.8-Flash-Next, publicado originalmente por ISTA-DASLab en formato GGUF. El modelo base es un mixture of experts (MoE) de 125B parámetros con 48 capas, 512 expertos enrutados por capa y 10 expertos activos por token, lo que resulta en aproximadamente 6B parámetros activos. Esta variante está cuantizada a 2,40 bits por peso sobre los pesos del transformer, con un tamaño de repositorio de 41,0 GB.
 
-El artefacto usa cuantización mixta GGUF con una media de 2,40 bits por peso sobre los pesos del transformer, combinando tipos Q2_0, Q3_K, Q4_0, Q4_K, Q5_0, Q5_K, Q6_K, Q8_0, IQ4_XS e IQ4_NL según el tensor. La variante Q2_0 está optimizada para velocidad al evitar formatos de tabla de búsqueda (lookup tables). Incluye bloque MTP y el drafter DFlash2 de incoai para decodificación especulativa, además de un vision tower en BF16 que habilita el pipeline image-text-to-text.
+La relevancia de este artefacto reside en su objetivo de despliegue eficiente en GPU de consumo: los tags del repositorio mencionan explícitamente RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000 como hardware objetivo. El formato NInfer v3, junto con el uso de decodificación especulativa mediante DFlash2 e MTP (multi-token prediction), permite servir el modelo con hasta 64 peticiones concurrentes, reutilización de prefijos de prompt y salida estructurada. El modelo es multimodal (pipeline image-text-to-text) e incluye una torre de visión en BF16 de 0,9 GB.
 
-Su relevancia radica en que permite ejecutar un MoE de 125B activando solo ~6B parámetros con un peso de 2,40 bits, orientado a GPU de consumo y workstation (RTX 3090, RTX 4090, RTX 5090, RTX Pro 6000). No obstante, depende estrictamente de NInfer-all: las builds estándar de NInfer rechazan estos ficheros.
+Es importante señalar que este artefacto solo funciona con NInfer-all, el fork de NInfer mantenido por el autor (iamwavecut), y no con las builds estándar de NInfer upstream, que rechazan estos ficheros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) con capas híbridas: 36 capas Gated DeltaNet y 12 capas de atención dispersa (QSA) |
-| Parametros totales | 125.000 millones (125B) |
-| Parametros activos | ~6.000 millones (~6B), 10 de 512 expertos enrutados activos por token |
+| Arquitectura | MoE híbrida: 36 capas Gated DeltaNet (atención lineal) y 12 capas de atención dispersa (QSA), más torre de visión con 27 bloques de ancho 1152 |
+| Parámetros totales | 125B |
+| Parámetros activos | ~6B (10 de 512 expertos enrutados activos por token, en 48 capas) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_0, Q3_K, Q4_0, Q4_K, Q5_0, Q5_K, Q6_K, Q8_0, IQ4_XS, IQ4_NL (media de 2,40 bits por peso); BF16/FP32 en router y controles; Q8_0 en proyecciones hyper-connection |
+| Tipos de cuantización | Q2_0 (expertos enrutados), Q2_0 a Q6_K por tensor en expertos compartidos, capas GDN y QSA; Q5_K y Q3_K en cabeza de salida y tabla de tokens; router en BF16; proyecciones de hiperconexión en Q8_0; torre de visión en BF16; 2,40 bits por peso en pesos del transformer |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (etiqueta `other`) |
-| Formato de pesos | GGUF (motor NInfer v3; copia los bloques ggml byte a byte) |
+| Licencia | qwen-community-license-1.0 (etiquetada como "other" en el repo) |
+| Formato de pesos | NInfer v3 (derivado de GGUF de ISTA-DASLab); torre de visión en mmproj GGUF BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE de 48 capas con 512 expertos enrutados por capa, 10 activos por token, y un total de 125B parámetros de los que ~6B se activan en cada paso. La composición de capas es híbrida: 36 capas de Gated DeltaNet (atención lineal recurrente) y 12 capas de atención dispersa denominadas QSA. Incorpora además un bloque MTP (multi-token prediction) y un drafter DFlash2 de incoai para decodificación especulativa.
+El modelo sigue una arquitectura MoE híbrida que combina 36 capas de Gated DeltaNet (atención lineal) con 12 capas de atención dispersa (QSA, Qwen Sparse Attention). Las capas MoE contienen 512 expertos enrutados por capa, con 10 activos por token, dando lugar a unos 6B parámetros activos sobre un total de 125B. La torre de visión corresponde a la arquitectura Qwen3.5/3.6, con 27 bloques de ancho 1152 que fusionan parches 2×2 sobre el modelo de texto de dimensión 2560, e incluye las configuraciones de preprocesamiento de imagen y vídeo del checkpoint original.
 
-La cuantización GSQ-RCO de ISTA-DASLab mantiene cada tensor con su tipo ggml asignado (los bancos de gate, up y down de los expertos enrutados van en Q2_0, con layout expert-major para que cada experto sea un rango contiguo de bytes). Las proyecciones hyper-connection se recuantizan de BF16 a Q8_0, mientras que router, normas, convoluciones y controles GDN (`A_log`, `dt_bias`) se conservan en BF16/FP32. El vision tower es el de Qwen3.5/3.6, con 27 bloques de anchura 1152 y fusión de parches 2x2 sobre la dimensión del modelo de texto (2560), en BF16 (0,9 GB). No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO.
+Esta variante cuantizada conserva los bloques ggml de cada tensor byte a byte respecto al GGUF de origen, salvo las proyecciones de hiperconexión, que se recuantizan de BF16 a Q8_0. El motor multiplica los bloques en el sitio. Q2_0 es la versión construida para velocidad, evitando formatos con tablas de búsqueda. El artefacto incluye el bloque MTP (multi-token prediction) y el drafter DFlash2 de incoai; NInfer usa DFlash2 por defecto para decodificación especulativa, con expertos en host y, en releases posteriores al 24 de diciembre de 2026, con todos los expertos en memoria de dispositivo para una petición. No se dispone de información sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto multimodal: entrada de imagen y texto (pipeline image-text-to-text), con soporte de preprocesado de imagen y vídeo según la configuración del checkpoint.
-- Razonamiento y generación de código: no hay detalles específicos publicados en la información disponible.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el campo de idiomas no está informado.
-- Decodificación especulativa con DFlash2 (drafter incluido) y bloque MTP.
-- Salida estructurada y reutilización de prefijo de prompt (prefijo caching) soportadas por el servidor NInfer.
-- Hasta 64 peticiones concurrentes en el servidor NInfer.
-- Componente `ngram` referenciado: la tabla n-gram se publica por separado (WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all).
+- Generación de texto multimodal (pipeline image-text-to-text), con procesamiento de imagen y vídeo mediante la torre de visión incluida.
+- Razonamiento y generación de texto mediante arquitectura MoE de 125B parámetros totales.
+- Decodificación especulativa con DFlash2 y multi-token prediction (MTP) para acelerar la inferencia.
+- Salida estructurada (structured output) soportada por el motor NInfer.
+- Servicio de hasta 64 peticiones concurrentes con reutilización de prefijos de prompt.
+- Componente n-gram table externo (publicado por separado) que el modelo referencia para su componente ngram.
+- No se dispone de información sobre soporte de tool calling o function calling, agentes, capacidades multilingües específicas ni modo de razonamiento explícito en la documentación proporcionada.
 
 ## Casos de uso
 
-- Servicio multimodal de imagen y texto en local: el modelo recibe imágenes y texto y devuelve descripciones o respuestas; con cuantización de 2,40 bits por peso cabe en GPU de 24 GB (RTX 3090/4090), lo que permite un portátil/workstation de inferencia sin depender de la nube.
-- Generación de descripciones y etiquetado de catálogos de imágenes: integrado como servidor NInfer con reutilización de prefijo y hasta 64 peticiones concurrentes, adecuado para procesar lotes de imágenes de forma sostenida en una estación de trabajo.
-- Asistente de código y razonamiento en IDE: un MoE de ~6B activos se comporta como un modelo de 6B en coste por token, permitiendo ejecución interactiva en consumer GPU con la latencia de decodificación especulativa de DFlash2.
-- Prototipado de agentes con salida estructurada: NInfer ofrece salida estructurada, útil para integrar el modelo en pipelines de automatización que requieren respuestas en JSON o formatos definidos.
-- Análisis de documentos con imágenes (capturas, escaneos, diagramas): combinando el vision tower BF16 con el modelo de texto de 125B (6B activos) para extraer información y responder preguntas sobre contenido visual.
-- Investigación en cuantización extrema: el artefacto sirve como referencia reproducible para evaluar el impacto de 2,40 bits por peso en un MoE de 125B con capas híbridas Gated DeltaNet/QSA, manteniendo los bloques ggml originales byte a byte.
-- Evaluación de decodificación especulativa: el drafter DFlash2 y el bloque MTP permiten medir el speedup real del muestreo especulativo en un MoE con expertos en host o en dispositivo (releases posteriores al 2026-12-24.5 soportan expertos 100% en memoria de dispositivo para una petición).
+- Inferencia local multimodal en GPU de consumo: el artefacto está diseñado para RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000, permitiendo ejecutar un MoE de 125B parámetros con ~6B activos en hardware de gama alta de consumo gracias a la cuantización a 2,40 bits.
+- Servidor de alto rendimiento con concurrencia: NInfer permite servir hasta 64 peticiones simultáneas con reutilización de prefijos de prompt, adecuado para despliegues de atención al público con múltiples usuarios.
+- Aplicaciones de imagen a texto: clasificación, descripción o preguntas sobre imágenes mediante la torre de visión Qwen3.5/3.6 integrada, con procesamiento de vídeo incluido.
+- Generación acelerada con decodificación especulativa: el drafter DFlash2 y el bloque MTP reducen la latencia en generación autoregresiva frente a decodificación estándar.
+- Despliegue de salida estructurada: para pipelines que requieren JSON u otros formatos restringidos, el motor ofrece structured output nativo.
+- Experimentación con cuantización extrema: como referencia para investigar el impacto de 2,40 bits por peso en modelos MoE grandes, sirve para evaluar trade-offs de precisión y velocidad frente a cuantizaciones Q4 o Q8.
 
 ## Benchmarks y rendimiento
 
@@ -55,47 +52,44 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repo: 41,0 GB (incluye el vision tower BF16 de 0,9 GB y el bloque MTP/DFlash2). El peso del transformer es de 2,40 bits por peso, lo que reduce sensiblemente el espacio frente a un 4-bit o BF16.
-- GPU objetivo declaradas en las etiquetas y la model card: RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000.
-- VRAM estimada: no disponible como cifra publicada; por el tamaño del repo (41,0 GB) el conjunto completo excede 24 GB si se carga íntegro, aunque el motor despacha expertos en host por defecto. Para implicación completa en 24 GB sería necesario descargar parte de los expertos a memoria del sistema.
-- Compatibilidad con consumer GPU: sí, en GPU de 24 GB o más con expertos parcialmente en host; las releases posteriores al 2026-12-24.5 de NInfer permiten cargar todos los expertos en memoria de dispositivo para una sola petición (en GPU de mayor capacidad).
-- Despliegue: exclusivamente en NInfer-all (rama `master`, build posterior al commit 5395ec30b). Imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal y Volta). Las builds estándar de NInfer no cargan estos ficheros.
-- Características de servidor: hasta 64 peticiones concurrentes, reutilización de prefijo, salida estructurada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Tamaño del repositorio: 41,0 GB; la cuantización a 2,40 bits por peso sobre los pesos del transformer (Q2_0 en expertos enrutados) está orientada a caber en GPU de consumo.
+- Hardware objetivo declarado en los tags: RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000.
+- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer, rama master, build desde el commit 5395ec30b en adelante); imagen Docker ghcr.io/iamwavecut/ninfer-all:cuda13.4 (cuda12.9 para Pascal y Volta). Las builds estándar de NInfer upstream rechazan estos ficheros.
+- Decodificación especulativa DFlash2 activa por defecto (salvable con `--spec`), con expertos en host; en releases posteriores al 24 de diciembre de 2026, todos los expertos en memoria de dispositivo para una petición.
+- Concurrencia soportada: hasta 64 peticiones concurrentes.
+- No se dispone de datos sobre latencia ni throughput medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all | 125B totales, ~6B activos | no disponible | Qwen Community License 1.0 | Hugging Face, motor NInfer-all | Cuantización mixta 2,40 bpp; dependiente de NInfer-all |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (modelo base) | 125B totales, ~6B activos | no disponible | Qwen Community License 1.0 | Hugging Face | Artefacto GGUF original de ISTA-DASLab; mismos pesos |
-| WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all | no disponible | no disponible | Qwen Community License 1.0 | Hugging Face | Tabla n-gram auxiliar referenciada por el componente `ngram` |
+| WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all | 125B (6B activos) | no disponible | 2,40 bits/peso (Q2_0) | qwen-community-license-1.0 | Solo NInfer-all |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (base) | 125B (6B activos) | no disponible | GGUF mixto (Q2_0 a Q8_0) | qwen-community-license-1.0 (según repo base) | GGUF estándar (llama.cpp, NInfer) |
+| WaveCut ngram table (componente auxiliar) | no aplica | no aplica | IQ4_NL | no disponible | NInfer-all |
 
-Otras alternativas de la misma categoría (MoE de ~100B con ~6B activos) no están documentadas en la información proporcionada.
+La comparativa con otros modelos de la misma categoría no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Restricción de motor: el artefacto solo funciona en NInfer-all (rama `master`). Las builds oficiales de NInfer rechazan estos ficheros. Requiere compilar `master` desde el commit 5395ec30b o usar la imagen Docker indicada.
-- Formato propietario: no es GGUF estándar consumible por llama.cpp/Ollama; los bloques ggml se conservan byte a byte pero el contenedor y el formato `gguf_*` son específicos de la línea NInfer-all.
-- Cuantización extrema: 2,40 bits por peso con Q2_0 en los expertos enrutados puede degradar de forma notable la calidad frente al checkpoint original BF16. No hay benchmarks publicados que cuantifiquen la pérdida.
-- Licencia Qwen Community License 1.0: verificar las condiciones de uso comercial (hay cláusulas de umbral y requisitos de atribución); no es una licencia permisiva tipo Apache 2.0.
-- Idiomas: el campo de idiomas no está informado; se debe validar el rendimiento en castellano antes de uso en producción.
-- Contexto: longitud de contexto no disponible; validar la ventana real antes de decidir usos con prompts largos.
-- Salida estructurada y 64 peticiones concurrentes son capacidades del servidor NInfer; requieren configuración adecuada.
-- Riesgo de alucinación: no se han publicado evaluaciones de robustez ni tasas de alucinación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Madurez: el autor pide financiación y el proyecto (NInfer-all) depende de un fork personal; valorar el riesgo de mantenimiento a largo plazo.
-- Componente `ngram`: la tabla se publica por separado; sin descargarla, el componente `ngram` no estará disponible.
+- **Compatibilidad restringida**: este artefacto solo funciona con NInfer-all, el fork de iamwavecut/ninfer; las builds estándar de NInfer upstream rechazan estos ficheros. Requiere el commit 5395ec30b (o posterior) de la rama master.
+- **Cuantización agresiva**: 2,40 bits por peso sobre los pesos del transformer puede degradar la precisión del modelo; no se han publicado benchmarks que cuantifiquen la pérdida.
+- **Componente externo obligatorio**: la tabla n-gram no está incluida en este fichero; el modelo referencia su tabla (hash SHA-256 dd55c289…6cc3) publicada como WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all.
+- **Licencia restrictiva**: licencia qwen-community-license-1.0 (etiquetada como "other" en el repo); revisar los términos de uso comercial antes de producción.
+- **Idiomas no declarados**: no se especifica lista de idiomas soportados.
+- **Longitud de contexto no especificada**: no disponible en la documentación.
+- **Riesgo de alucinación**: no cuantificado; aplica el riesgo habitual de modelos de generación de texto.
+- **Sesgos**: no documentados en la información disponible.
+- **Dependencia de mantenimiento**: el proyecto NInfer-all es mantenido por un desarrollador individual que busca patrocinadores; esto supone un riesgo para pipelines de producción que dependan de su continuidad.
 
 ## Enlaces
 
-- [WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all](https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all)
-- [ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (modelo base)](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF)
-- [WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all](https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all)
-- [NInfer-all en GitHub](https://github.com/iamwavecut/ninfer-all)
-- [NInfer-all releases](https://github.com/iamwavecut/ninfer-all/releases/latest)
-- [Commit 5395ec30b](https://github.com/iamwavecut/ninfer-all/commit/5395ec30ba5653914ac59d265102414712a8721d)
-- [Commit 57395b20b (tabla n-gram)](https://github.com/iamwavecut/ninfer-all/commit/57395b20b4ee9c4ac792146d82ff)
-- [NInfer (upstream)](https://github.com/Neroued/ninfer)
-- [arXiv:2604.18556](https://arxiv.org/abs/2604.18556)
-- [arXiv:2605.00649](https://arxiv.org/abs/2605.00649)
+- Hugging Face del modelo: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all
+- Modelo base GGUF (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Tabla n-gram auxiliar: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit mínimo requerido: https://github.com/iamwavecut/ninfer-all/commit/5395ec30ba5653914ac59d265102414712a8721d
+- NInfer upstream: https://github.com/Neroued/ninfer
+- Contacto del autor: https://selit.ski/#contact
+- Imagen Docker: ghcr.io/iamwavecut/ninfer-all:cuda13.4 (cuda12.9 para Pascal y Volta)
+- Papers referenciados en tags: arXiv 2604.18556, arXiv 2605.00649

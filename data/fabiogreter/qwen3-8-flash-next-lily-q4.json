@@ -5,7 +5,7 @@
   "author": "fabiogreter",
   "url": "https://huggingface.co/fabiogreter/Qwen3.8-Flash-Next-lily-q4",
   "created_at": "2026-09-17T16:22:23.000Z",
-  "updated_at": "2026-10-07T09:51:49.000Z",
+  "updated_at": "2026-12-28T10:09:02.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -14,7 +14,7 @@
   "tags": [
     "safetensors",
     "qwen4_exp",
-    "lily-qwen3.8-flash-next",
+    "selvadi",
     "metal",
     "apple-silicon",
     "quantized",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "fabiogreter/Qwen3.8-Flash-Next-selvadi-q4",
+  "renamed_at": "2026-12-29T10:33:48.847Z",
   "benchmarks": [],
   "sources": []
 }

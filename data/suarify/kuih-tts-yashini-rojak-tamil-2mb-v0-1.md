@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Kuih TTS 2MB · Yashini v0.1 es un modelo de text-to-speech (TTS) extremadamente compacto publicado por Suarify, orientado a la sintesis de voz en Singlish, Manglish, malayo, mandarin y situaciones de code-switching. El modelo se distribuye unicamente como un archivo ONNX de 1.998.267 bytes (aproximadamente 2 MB), lo que representa un 78,4% menos de tamano que la version Yashini v1 de 9 MB del mismo autor.
+Kuih TTS 2MB · Yashini v0.1 es un modelo de síntesis de voz (text-to-speech) desarrollado por Suarify que genera audio mono a 24 kHz para Singlish, Manglish, malayo, mandarín y situaciones de code-switching entre esos idiomas. El modelo se distribuye en formato ONNX con un tamaño de pesos de 1.998.267 bytes (aproximadamente 2 MB), lo que supone una reducción del 78,4% respecto a la versión original Yashini v1 de 9 MB.
 
-Genera audio mono a 24 kHz e incorpora un frontend en Python que procesa el texto antes de la inferencia (romanizacion del tamil y enrutado por reglas de pronunciacion malayas, normalizacion, etc.) y aplica ecualizacion posterior a la sintesis. La propuesta principal es ofrecer una voz TTS de calidad razonable con un peso minimo, adecuada para despliegues en dispositivos con recursos muy limitados o entornos donde el tamano del artefacto es critico.
+El modelo está orientado a entornos con restricciones de memoria y a la síntesis de habla en contextos multilingües del sudeste asiático, donde las frases mezclan inglés, malayo, mandarín y tamil con frecuencia. El tamil se romaniza y se procesa mediante reglas de pronunciación del malayo, y su soporte se considera experimental: el predictor compacto recibió 60 prompts adicionales de tamil y ese idioma queda fuera de la comprobación de tiempos de 60 prompts.
 
-La relevancia actual radica en su publicacion bajo licencia Apache-2.0 sin necesidad de token ni acceso privado, y en el soporte explicito de code-switching entre ingles, malayo, mandarin y tamil. El tamil debe considerarse experimental: se romaniza y se procesa con reglas de pronunciacion malayas, y queda fuera de la comprobacion de tiempos de 60 prompts.
+La relevancia del modelo radica en su tamaño reducido (pesos de ~2 MB, sin contar diccionarios de pronunciación, dependencias Python y memoria en tiempo de ejecución) combinado con una licencia Apache-2.0 que permite uso comercial y no comercial. Es un modelo muy reciente (creado el 2026-12-22) y sin descargas ni likes registrados en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Predictor compacto con bloques decoder de pesos de baja precision calibrados (detalles de arquitectura no disponibles) |
-| Parametros totales | No disponible (tamano del archivo ONNX: 1.998.267 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo TTS) |
-| Tipos de cuantizacion | Pesos de baja precision en bloques decoder (esquema exacto no disponible) |
-| Idiomas soportados | Ingles (Singlish), malayo (Manglish/malayo), mandarin, tamil (experimental); tags adicionales: en, ms, zh, ta |
-| Licencia | Apache-2.0 |
+| Arquitectura | Predictor compacto con bloques de decoder y pesos de baja precisión calibrados (detalles de arquitectura no disponibles) |
+| Parametros totales | No disponible (pesos ONNX de 1.998.267 bytes) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos de baja precisión calibrados en los bloques de decoder; no se detallan los esquemas concretos |
+| Idiomas soportados | Inglés (en), malayo (ms), mandarín (zh), tamil (ta, experimental y romanizado); etiquetas adicionales: singlish, manglish, code-switching |
+| Licencia | Apache-2.0 (con posibles excepciones por licencias upstream, como CC BY-SA 4.0 o CC BY 4.0, detalladas en LICENSE y NOTICE del repositorio GitHub) |
 | Formato de pesos | ONNX (`kuih-tts-2m-yashini-0.1.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de un predictor compacto que aprendio timing, pitch y energia a partir de 800 prompts, junto con bloques decoder cuyos pesos se han calibrado a baja precision. El frontend en Python se encarga del preprocesamiento de texto (romanizacion del tamil, reglas de pronunciacion, normalizacion) y de la ecualizacion posterior a la sintesis. La salida es audio mono a 24 kHz.
+El modelo es un sistema text-to-speech que combina un frontend en Python para el procesamiento del texto con un predictor compacto en ONNX. El predictor aprendió timing, pitch y energía a partir de 800 prompts, y conserva los bloques de decoder con pesos de baja precisión calibrados. No se especifica en la información disponible si la arquitectura subyacente es un transformer, un modelo acústico híbrido u otra variante.
 
-En cuanto al entrenamiento, la model card indica que el predictor compacto vio 60 prompts adicionales de tamil, aunque el tamil se considera experimental. No se detallan el numero total de tokens, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La validacion reportada es de tipo temporal: los 60 inputs de validacion generaron audio finito y no silencioso, con una diferencia media absoluta de duracion del 3,50% respecto al modelo original; esta comprobacion no mide pronunciacion ni naturalidad.
+En la validación, las 60 entradas de prueba produjeron audio finito y no silencioso, con una diferencia media absoluta de duración del 3,50% respecto al modelo original. El autor advierte explícitamente que esta comprobación de tiempos no mide pronunciación ni naturalidad. El frontend aplica ecualización (opciones match, bright y off) después de la síntesis, y permite ajustar pitch (en semitonos), rango de variación de pitch y velocidad. No se dispone de datos sobre composición del dataset de entrenamiento, uso de RLHF/DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Sintesis de voz (TTS) mono a 24 kHz a partir de texto.
-- Soporte de Singlish, Manglish, malayo y mandarin.
-- Soporte de code-switching entre los idiomas anteriores (por ejemplo, frases que mezclan ingles, malayo y mandarin).
-- Tamil experimental: el texto en escritura tamil se romaniza y se procesa con reglas de pronunciacion malayas.
-- Control de prosodia mediante parametros: `--pitch` (semitones), `--range` (variacion de pitch) y `--speed` (velocidad).
-- Opciones de ecualizacion post-sintesis: `match`, `bright` y `off`.
-- Frontend en Python para preprocesamiento de texto y ecualizacion.
-- No dispone de tool calling, agentes, vision ni modo de razonamiento.
+- Síntesis de voz mono a 24 kHz en inglés, malayo, mandarín y tamil (este último experimental).
+- Soporte de Singlish y Manglish, incluyendo frases con code-switching entre inglés, malayo y mandarín.
+- Romanización del tamil y enrutado de su pronunciación mediante reglas del malayo.
+- Control de prosodia mediante parámetros de pitch (semitonos), rango de pitch y velocidad.
+- Ecualización configurable (match, bright, off) aplicada tras la síntesis.
+- Ejecución local mediante ONNX y un frontend en Python con dependencias de spaCy (`en_core_web_sm`).
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada u otras modalidades.
 
 ## Casos de uso
 
-- Asistentes de voz locales en dispositivos con recursos limitados: con un ONNX de ~2 MB, el modelo puede integrarse en moviles, Raspberry Pi o navegadores para leer respuestas sin depender de la nube.
-- Aplicaciones de atencion al cliente en Singapur y Malasia: el soporte de code-switching Singlish/Manglish/malayo/mandarin permite leer respuestas que mezclan idiomas de forma natural, habitual en esos mercados.
-- Sistemas de navegacion o avisos por voz en vehiculos: las opciones de pitch, range y speed permiten ajustar la prosodia para mensajes cortos y repetitivos; el bajo tamano facilita el despliegue embebido.
-- Accesibilidad y lectura de pantalla: sintetizar contenido de aplicaciones o paginas en varios idiomas y con code-switching, donde el modelo ligero reduce el consumo de memoria.
-- Generacion de locuciones para prototipos, demos y pruebas de interfaz en desarrollo: la licencia Apache-2.0 y la ausencia de token permiten uso inmediato en pipelines de CI o entornos de prueba.
-- Educacion de idiomas: generar ejemplos auditivos de pronunciacion malaya, mandarina o Singlish para ejercicios de escucha, con la advertencia de que el tamil es experimental.
-- Experimentacion con TTS extremadamente compacto: util como referencia para investigacion en cuantizacion de pesos y destilacion de predictores de prosodia, dado el reportado 78,4% de reduccion de tamano frente a la v1.
+- Asistentes de voz para el sudeste asiático: el modelo puede sintetizar respuestas en frases mixtas de inglés, malayo y mandarín, que es el patrón habitual de Singlish y Manglish en atención al cliente y aplicaciones de consumo.
+- Sistemas de megafonía y avisos en transporte público: frases como "Kalau hujan nanti, saya ambil awak dekat stesen" o anuncios en mandarín con mezcla de inglés pueden generarse localmente con un peso de ~2 MB, adecuado para dispositivos embebidos.
+- Integración en dispositivos IoT y edge con memoria limitada: al ocupar 1.998.267 bytes de pesos ONNX, cabe en microcontroladores o SoCs con poca RAM, siempre que se añada el coste de los diccionarios de pronunciación y el runtime Python.
+- Prototipado rápido de interfaces conversacionales multilingües: el ajuste de pitch, rango y velocidad permite adaptar una misma voz a distintos contextos (notificaciones, lectura de textos, prompts de voz) sin reentrenar.
+- Generación de contenido de audio para aplicaciones educativas de idiomas: el modelo puede producir muestras en malayo, mandarín y tamil romanizado para ejercicios de escucha y pronunciación.
+- Evaluación comparativa de voces compactas: el repositorio incluye muestras emparejadas (Yashini_AB.wav) con ecualización y normalización de nivel, útiles para comparar la voz compacta con la original de 9 MB en pipelines de investigación.
+- Pruebas de code-switching en investigación de TTS: la model card proporciona frases de ejemplo con mezcla de tres idiomas que sirven como banco de pruebas cualitativo para estudiar naturalidad y pronunciación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Solo se reporta una validacion temporal: 60 inputs de validacion generaron audio finito y no silencioso, con una diferencia media absoluta de duracion del 3,50% respecto al modelo original. Esta metrica no evalua pronunciacion ni naturalidad.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica de validación reportada es la diferencia media absoluta de duración del 3,50% frente al modelo original en 60 prompts, que el autor indica que no mide pronunciación ni naturalidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; los pesos ONNX ocupan ~2 MB, por lo que la inferencia cabe en CPU y en cualquier GPU consumer. La memoria efectiva depende de las dependencias de Python y del runtime, no del modelo en si (el tamano indicado excluye diccionarios de pronunciacion, dependencias y memoria de ejecucion).
-- GPU recomendadas: no requiere GPU; es funcional en CPU. Cualquier GPU consumer (integrada o dedicada) sirve sin restricciones.
-- Cabe en GPU consumer: si, en todas las gamas actuales, al ser un modelo de ~2 MB.
-- Opciones de despliegue: el repositorio proporciona un frontend en Python con `synth.py` y `requirements.txt`; el archivo es ONNX, de modo que puede ejecutarse con ONNX Runtime. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI (no aplicables a un TTS).
-- Dependencias: `python -m pip install -r requirements.txt` y `python -m spacy download en_core_web_sm`, lo que anade peso de runtime mas alla del modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. Los pesos ONNX ocupan 1.998.267 bytes, pero el consumo total depende de los diccionarios de pronunciación, las dependencias Python y la memoria del runtime, que no se cuantifican.
+- GPU recomendadas: no disponible. Por el tamaño del modelo, la inferencia en CPU es viable en principio, pero no se publican requisitos ni tiempos.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; el tamaño de pesos sugiere que cabría en cualquier GPU de consumo, sin datos de latencia que lo confirmen.
+- Opciones de despliegue: runtime ONNX con frontend Python (`requirements.txt` y `spacy download en_core_web_sm`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor solo reporta la diferencia de duración del 3,50% en la comprobación de tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Idiomas / enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuih TTS 2MB · Yashini v0.1 | ONNX de ~2 MB (1.998.267 bytes) | No aplica (TTS) | Singlish, Manglish, malayo, mandarin, tamil experimental; code-switching | Apache-2.0 | Hugging Face, acceso publico |
-| Yashini v1 (Kuih TTS 9MB) | ONNX de ~9 MB | No aplica (TTS) | Similar, sin tamil explicito en el nombre | Apache-2.0 (segun el autor) | Hugging Face |
-| Otros TTS open source multilingues (p. ej. Piper, Coqui XTTS) | No disponibles en la informacion proporcionada | No aplica (TTS) | No disponibles en la informacion proporcionada | No disponibles en la informacion proporcionada | No disponibles en la informacion proporcionada |
+| Kuih TTS 2MB · Yashini v0.1 | Pesos ONNX de 1.998.267 bytes | No disponible | Diferencia de duración del 3,50% en 60 prompts | Apache-2.0 (con excepciones upstream) | Hugging Face, público |
+| Yashini v1 (original, 9 MB) | Pesos de ~9 MB | No disponible | Referencia de comparación del modelo compacto | Apache-2.0 según el autor | Hugging Face (Suarify/kuih-tts-yashini-rojak-tamil-9mb-v0.1) |
+| Otros modelos TTS multilingües del sudeste asiático | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-La comparativa cuantitativa con otros sistemas TTS no esta disponible en la informacion proporcionada; la unica referencia directa es la version v1 del propio modelo, con un 78,4% mas de tamano.
+La única comparación documentada es frente a Yashini v1 de 9 MB, con una reducción de tamaño del 78,4% y una diferencia media absoluta de duración del 3,50%. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El tamil es experimental: el texto en escritura tamil se romaniza y se procesa con reglas de pronunciacion malayas, lo que puede degradar la pronunciacion real. Ademas, queda excluido de la comprobacion temporal de 60 prompts.
-- La validacion reportada solo cubre duracion y generacion de audio no silencioso; no hay metricas publicas de naturalidad (MOS), inteligibilidad ni pronunciacion.
-- Riesgo de errores de pronunciacion en code-switching complejo y en palabras fuera de los diccionarios de pronunciacion del frontend.
-- El tamano de 1.998.267 bytes excluye diccionarios de pronunciacion, dependencias de Python y memoria de runtime: el artefacto desplegable completo es mayor que 2 MB.
-- La licencia global es Apache-2.0 y permite uso comercial, pero la model card advierte de licencias upstream declaradas para ciertos recursos (por ejemplo CC BY-SA 4.0 para Wiktionary o lexicones de hokkien, y CC BY 4.0 para fuentes de cantonés), cuyos terminos aparecen en `LICENSE` y `NOTICE` del repositorio `suarify/kuih-tts`; conviene revisar esos creditos antes de un uso comercial.
-- No hay datos publicados sobre sesgos, rendimiento por idioma, latencia ni throughput.
-- No se documentan capacidades de streaming ni de control fino de fonemas/SSML.
+- El tamil es experimental: se romaniza y se pronuncia con reglas del malayo, y queda fuera de la comprobación de tiempos de 60 prompts.
+- La validación de tiempos no mide pronunciación ni naturalidad; no hay evaluación publicada de calidad perceptual.
+- El tamaño de 1.998.267 bytes excluye diccionarios de pronunciación, dependencias Python y memoria en tiempo de ejecución, por lo que el despliegue real requiere más recursos que los 2 MB de pesos.
+- Licencia Apache-2.0 con posibles excepciones por licencias upstream (CC BY-SA 4.0 de Wiktionary o léxicos de hokkien, CC BY 4.0 de fuentes de cantonés), cuyos términos completos están en LICENSE y NOTICE del repositorio GitHub.
+- El modelo se entrega AS IS, sin garantía de ningún tipo ni responsabilidad por parte de Suarify.
+- No hay datos sobre sesgos, riesgo de alucinación (no aplica de forma directa a TTS, pero no se evalúa la fidelidad de pronunciación) ni comportamiento fuera de los idiomas declarados.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad ni soporte documentado.
+- No se especifican requisitos de hardware ni métricas de latencia, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-2mb-v0.1
-- Version original Yashini v1 (9 MB): https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-9mb-v0.1
+- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-2mb-v0.1
+- Modelo original Yashini v1 (9 MB): https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-9mb-v0.1
 - Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Muestra de audio compacta: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-2mb-v0.1/resolve/main/samples/Yashini_2M.wav
-- Comparativa emparejada A/B: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-2mb-v0.1/resolve/main/samples/Yashini_AB.wav
-- Resultados de validacion y checksums: `validation.json` en el repositorio del modelo (https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-2mb-v0.1/blob/main/validation.json)
+- Muestra compacta: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-2mb-v0.1/resolve/main/samples/Yashini_2M.wav
+- Comparación emparejada: https://huggingface.co/Suarify/kuih-tts-yashini-rojak-tamil-2mb-v0.1/resolve/main/samples/Yashini_AB.wav
+- Resultados de validación: validation.json en el repositorio del modelo

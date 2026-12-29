@@ -2,123 +2,119 @@
 
 ## Resumen
 
-UniMerge-Qwen3.5-2B-General-10in1 es un modelo multimodal de 2.274.069.824 parametros desarrollado por inclusionAI, resultado de fusionar mediante la tecnica CADS-Flow diez especialistas open source (cinco LLM y cinco MLLM) todos ellos afinados a partir del mismo checkpoint base, Qwen/Qwen3.5-2B. El modelo resultante se distribuye en bfloat16 y funciona por tanto con arquitectura, tokenizador y contexto del Qwen3.5-2B original, aceptando entrada de tipo image-text-to-text a traves de la libreria transformers.
+UniMerge-Qwen3.5-2B-General-10in1 es un modelo multimodal de 2.000 millones de parametros desarrollado por inclusionAI que fusiona diez especialistas de codigo abierto (cinco LLM y cinco MLLM) derivados del mismo checkpoint base, Qwen/Qwen3.5-2B. La fusion se realiza mediante la tecnica CADS-Flow, descrita en el articulo arXiv:2612.38977, sin reentrenamiento adicional y sin sobrecoste de inferencia respecto al modelo base.
 
-El objetivo practico es consolidar en un unico modelo pequeno capacidades que normalmente estarian repartidas entre checkpoints separados: razonamiento matematico (GSM8K, MATH-500), generacion de codigo (HumanEval+, LiveCodeBench), SQL, OCR multilingue, parsing de documentos y grounding de interfaces graficas. Frente al checkpoint base, el autor reporta mejoras declaradas de hasta +59,06 puntos en GSM8K (20,70 -> 79,76), +53,80 en MATH-500 (12,00 -> 65,80) y +36,35 en MMLU (33,47 -> 69,82).
+El objetivo es resolver un problema habitual en el despliegue de modelos pequenos: especializar un modelo de 2B en OCR, parsing de documentos, SQL, matematicas o grounding de GUI suele degradar el rendimiento general. UniMerge agrega esos diez dominios en un unico checkpoint de 2B, con ganancias notables frente a la base en GSM8K (de 20,70 a 79,76), MATH-500 (de 12,00 a 65,80), MMLU (de 33,47 a 69,82) y GPQA-Diamond (de 4,55 a 38,89).
 
-Su relevancia actual reside en que demuestra que una fusion por CADS-Flow sin reentrenamiento ni sobrecoste de inferencia puede elevar de forma sustancial un modelo de 2B, con licencia Apache 2.0 y pesos safetensors compatibles con transformers, lo que lo hace desplegable en GPU de consumo. El repositorio ocupa 4,6 GB y los idiomas declarados en la model card son ingles y chino.
+Es relevante ahora porque demuestra que la fusion de modelos puede convertir una base de 2B con rendimiento debil en tareas de razonamiento en un candidato viable para despliegue local y en el borde, manteniendo una huella de memoria propia de un modelo de 2B y publicando pesos en BF16 y GGUF cuantizados (Q8_0 y Q4_K_M) con imatrix.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo fusionado sobre el checkpoint Qwen/Qwen3.5-2B; la model card no detalla si es transformer denso, MoE o hibrido) |
-| Parametros totales | 2.274.069.824 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona evaluaciones en regimen 16K thinking en MATH-500, GPQA-Diamond y LiveCodeBench) |
-| Tipos de cuantizacion | No se distribuyen cuantizaciones oficiales en el repositorio; los pesos se publican en bfloat16 y pueden cuantizarse con herramientas estandar de transformers/vLLM (tipos concretos no disponibles) |
-| Idiomas soportados | Ingles (en) y chino (zh) declarados en la model card; se reportan ademas resultados en benchmarks de OCR en tailandes y turco |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-2B |
+| Parametros totales | 2B (segun nomenclatura del modelo; no disponible el desglose por componente) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (los benchmarks de razonamiento se evaluan con 16K) |
+| Tipos de cuantizacion | BF16 (pesos raiz), GGUF Q8_0 y Q4_K_M con imatrix, mmproj-F16.gguf para la torre visual |
+| Idiomas soportados | Ingles y chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, pipeline image-text-to-text) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena desde cero: se obtiene por fusion de pesos de diez especialistas independientes, cinco de texto y cinco multimodales, todos derivados de Qwen/Qwen3.5-2B. Los especialistas LLM son empero-ai/Qwen3.8-2B-Distill (matematicas y razonamiento), allenai/tmax-2b (codigo), AlioLeuchtmann/qwen-3.5-sql-27B-Distill-2B (SQL y codigo), occ-ai/Qwen3.5-2B-Unloop (razonamiento general) y trl-lab/qwen3.5-2b-grpo-sqale (codigo e instrucciones). Los especialistas MLLM son tencent/WePocketModel1.0-2B (GUI grounding y OCR), typhoon-ai/typhoon-ocr2-2b (OCR tailandes y de documentos), AminiTech/Soma-1X-lite (OCR de documentos), infly/Infinity-Parser2-Flash (parsing de documentos) y moganai/MoganOCR-TR (OCR en turco).
+El modelo parte de Qwen/Qwen3.5-2B, una arquitectura Transformer multimodal con torre de vision integrada, y se obtiene por fusion de pesos (model merging) de diez especialistas, todos ellos fine-tuned desde el mismo checkpoint base. Los cinco especialistas LLM son empero-ai/Qwen3.8-2B-Distill (matematicas y razonamiento), allenai/tmax-2b (codigo), AlioLeuchtmann/qwen-3.5-sql-27B-Distill-2B (SQL y codigo), occ-ai/Qwen3.5-2B-Unloop (razonamiento general) y trl-lab/qwen3.5-2b-grpo-sqale (codigo e instrucciones). Los cinco especialistas MLLM son tencent/WePocketModel1.0-2B (GUI grounding y OCR), typhoon-ai/typhoon-ocr2-2b (OCR en tailandes y documentos), AminiTech/Soma-1X-lite (OCR de documentos), infly/Infinity-Parser2-Flash (parsing de documentos) y moganai/MoganOCR-TR (OCR en turco).
 
-La tecnica empleada es CADS-Flow, descrita en el paper arXiv:2612.38977, un metodo de model merging que el autor enuncia como libre de reentrenamiento y de sobrecoste en inferencia. La model card reporta metricas de retencion y absorcion: retencion del 104,91% en el conjunto Common-8 general (60,80 -> 62,22, +1,42) y absorcion global del 93,39% en los benchmarks de especialista (94,76% en LLM general y 90,64% en MLLM general). No se ofrece informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si los especialistas usaron RLHF o DPO; tampoco sobre innovaciones de decodificacion o atencion. El toolkit de fusion esta publicado en GitHub bajo inclusionAI/Uni-merge.
+La innovacion tecnica principal es CADS-Flow, un metodo de fusion de modelos que combina los diez checkpoints en un unico modelo en precision bfloat16 sin reentrenamiento ni coste adicional de inferencia. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion de los datasets ni sobre el uso de RLHF o DPO en los especialistas, mas alla de que trl-lab/qwen3.5-2b-grpo-sqale indica GRPO en su denominacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con soporte de modo de pensamiento ("thinking mode") segun el regimen de evaluacion a 16K indicado en la model card.
-- Razonamiento matematico: resolucion de problemas de competicion y algebra (resultados declarados en GSM8K y MATH-500).
-- Generacion de codigo y razonamiento sobre codigo (HumanEval+, LiveCodeBench).
-- Generacion de SQL dentro del bloque de codigo y datos.
-- Seguimiento de instrucciones en contexto conversacional.
-- Vision-lenguaje: entrada de imagen y texto (pipeline image-text-to-text) con compresion visual de escenas (MMMU, MMBench-EN) y deteccion de alucinaciones visuales (HallusionBench).
-- OCR y parsing de documentos, incluidos alfabetos no latinos evaluados en tailandes y turco.
-- GUI grounding: localizacion de elementos de interfaz a partir de capturas (evaluado en ScreenSpot-Pro).
-- Capacidades multilingues limitadas a ingles y chino de forma declarada; el autor publica ademas benchmarks de OCR en tailandes y turco, sin garantia explicita de soporte general en esos idiomas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponibles de forma explicita en la informacion proporcionada, mas alla de las aptitudes de GUI grounding y razonamiento encadenado.
+- Generacion de texto, razonamiento general y resolucion de problemas matematicos (GSM8K, MATH-500, GPQA-Diamond).
+- Generacion de codigo y capacidad de instrucciones (HumanEval+, LiveCodeBench, IFEval).
+- Generacion y comprension de SQL.
+- Vision-lenguaje: OCR en ingles y chino, OCR en tailandes y turco, parsing de documentos y extraccion estructurada.
+- Grounding de interfaz grafica (ScreenSpot-Pro) para agentes de automatizacion de escritorio.
+- Capacidad multimodal image-text-to-text con entrada de imagenes y texto.
+- Modo de pensamiento con ventana de 16K segun la evaluacion de benchmarks de razonamiento.
+- Capacidades conversacionales y de instrucciones generales.
+- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: al tratarse de un modelo multimodal con conversacion multi-turno (tag "conversational"), puede gestionar dialogos que combinan texto e imagenes, por ejemplo capturas de factura o de error enviadas por el usuario. La ventana de contexto exacta no esta publicada, por lo que conviene validarla antes de disenar flujos de historial largo.
-- Extraccion estructurada de documentos: los especialistas fusionados cubren olmOCR-Bench y parsing de documentos, por lo que el modelo puede convertir facturas, formularios y PDF escaneados en texto o campos estructurados, con soporte adicional de OCR tailandes y turco para documentos internacionales.
-- Grounding de interfaces para automatizacion de escritorio y RPA: la capacidad heredada de WePocketModel1.0-2B permite localizar botones y campos a partir de capturas de pantalla (ScreenSpot-Pro), util en agentes de navegador o pipelines de pruebas de UI.
-- Asistencia a programadores con generacion de SQL: el modelo puede traducir preguntas en lenguaje natural a consultas SQL y explicar el esquema, con un coste de 2,27B parametros que permite ejecucion local en portatiles con GPU.
-- Tutoria de matematicas y resolucion de problemas: los saltos reportados en GSM8K (+59,06) y MATH-500 (+53,80) frente al base lo hacen adecuado para asistencia educativa paso a paso en modo thinking, verificando siempre el resultado.
-- Modulo de vision-lenguaje en pipelines edge: por su tamano y licencia Apache 2.0 puede desplegarse en servidores modestos para tareas de descripcion de imagenes, VQA y control de calidad visual, sin depender de APIs externas.
-- Generacion de codigo en entornos cerrados: con pesos safetensors y licencia permisiva, el modelo puede integrarse en entornos on-premise para autocompletado y revision de codigo en repositorios internos, evitando enviar codigo propietario a terceros.
+- **Digitalizacion de documentos en produccion**: el modelo combina OCR, parsing estructurado y grounding de GUI en un unico checkpoint de 2B, lo que permite extraer tablas, formularios y texto de facturas o documentos escaneados con una unica dependencia y en entornos con memoria limitada.
+- **Agentes de automatizacion de escritorio**: su entrenamiento en grounding (ScreenSpot-Pro via WePocketModel1.0-2B) permite localizar elementos de interfaz a partir de capturas de pantalla, util para RPA ligero y agentes que operan sobre interfaces graficas.
+- **Asistente SQL embebido**: la fusion de qwen-3.5-sql-27B-Distill-2B posibilita traducir preguntas en lenguaje natural a consultas SQL dentro de aplicaciones de analitica, sin requerir un modelo de 7B o superior.
+- **Tutoria de matematicas y razonamiento en local**: con GSM8K en 79,76 y MATH-500 en 65,80, el modelo es adecuado para asistencia de problemas en clientes de bajo recurso como portatiles con 8 GB de VRAM.
+- **Revision de codigo y asistencia en IDE**: su rendimiento en HumanEval+ e IFEval, heredado de tmax-2b y grpo-sqale, permite autocompletado y generacion de tests en entornos de desarrollo sin acceso a la nube.
+- **Procesamiento multiidioma de imagenes**: cubre OCR en ingles, chino, tailandes y turco, lo que resulta util para pipelines de digitalizacion en mercados del sudeste asiatico o Turquia.
+- **Despliegue en el borde y dispositivos**: los GGUF Q4_K_M con imatrix permiten ejecutar el modelo con llama.cpp, Ollama o LM Studio en hardware de consumo, manteniendo las capacidades de vision via mmproj-F16.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card, comparados con el checkpoint base Qwen/Qwen3.5-2B.
+Datos publicados por el autor comparando con la base Qwen/Qwen3.5-2B:
 
-| Benchmark | Base | UniMerge | Delta vs Base |
+| Benchmark | Base | UniMerge | Delta |
 |---|---:|---:|---:|
+| GSM8K | 20,70 | 79,76 | +59,06 |
+| MMLU | 33,47 | 69,82 | +36,35 |
+| MATH-500 | 12,00 | 65,80 | +53,80 |
+| GPQA-Diamond | 4,55 | 38,89 | +34,34 |
+| LiveCodeBench | 1,71 | 15,43 | +13,72 |
+| ThaiOCRBench | 28,33 | 49,73 | +21,40 |
+| TurkishOCR-Bench | 79,37 | 93,37 | +14,00 |
+| olmOCR-Bench | 46,96 | 49,15 | +2,19 |
 | MMMU | 36,00 | 48,56 | +12,56 |
 | BBH | 37,78 | 42,96 | +5,18 |
 | MMBench-EN | 82,30 | 85,80 | +3,50 |
 | C-Eval | 54,09 | 57,21 | +3,12 |
 | HallusionBench | 68,03 | 69,72 | +1,69 |
 | ARC-Challenge | 80,46 | 81,57 | +1,11 |
-| Common-8 Improved Avg (6 benchmarks) | 59,78 | 64,30 | +4,53 |
-| GSM8K | 20,70 | 79,76 | +59,06 |
-| MMLU | 33,47 | 69,82 | +36,35 |
-| ThaiOCRBench | 28,33 | 49,73 | +21,40 |
-| TurkishOCR-Bench | 79,37 | 93,37 | +14,00 |
-| olmOCR-Bench | 46,96 | 49,15 | +2,19 |
-| MATH-500 | 12,00 | 65,80 | +53,80 |
-| GPQA-Diamond | 4,55 | 38,89 | +34,34 |
-| LiveCodeBench | 1,71 | 15,43 | +13,72 |
-| Specialist Improved Avg (8 benchmarks) | 28,39 | 57,74 | +29,36 |
 
-Notas de retencion y absorcion declaradas: retencion Common-8 del 104,91% (60,80 -> 62,22, +1,42); absorcion de LLM general del 94,76%; absorcion de MLLM general del 90,64%; absorcion global de especialistas del 93,39%. Las tablas de especialistas citan tambien HumanEval+ y IFEval como benchmarks de evaluacion de los especialistas de codigo, pero no se publican las puntuaciones concretas en la informacion disponible. No hay evaluaciones con una configuracion de cuantizacion distinta de bfloat16.
+Medias agregadas: Common-8 (6 benchmarks) pasa de 59,78 a 64,30 (+4,53); Especialistas (8 benchmarks) pasa de 28,39 a 57,74 (+29,36). No se publican comparaciones contra modelos de terceros como Llama 3.2 3B o Phi-4-mini en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bfloat16: aproximadamente 4,5 GB solo para pesos (2.274.069.824 parametros x 2 bytes), mas memoria para el procesador multimodal (torch_dtype=torch.bfloat16, device_map="auto" segun la model card); en la practica se recomienda reservar entre 6 y 8 GB incluyendo cache de atencion y las imagenes de entrada.
-- VRAM en cuantizacion de 8 bits: del orden de 2,3 GB de pesos, mas overhead; en 4 bits, del orden de 1,2 GB de pesos. No se publican cuantizaciones oficiales ni mediciones de calidad asociadas.
-- GPU recomendadas: A100 y H100 para lotes grandes y despliegue de produccion; RTX 4090 o RTX 3090 para uso interactivo con margen amplio.
-- GPU de consumo: el modelo cabe con holgura en tarjetas de 8 GB como RTX 3070/4060 y, en bfloat16 con margen ajustado, en tarjetas de 6-8 GB; en 4 bits podria ejecutarse en GPUs de 4 GB o incluso en CPU, si bien no hay datos oficiales que lo verifiquen.
-- Opciones de despliegue: transformers (AutoModelForImageTextToText y AutoProcessor, tal como indica la model card), vLLM y llama.cpp/Ollama mediante conversion a GGUF, TGI. La model card solo documenta el ejemplo con transformers.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada: los pesos BF16 ocupan aproximadamente 4,4 GB (2B parametros x 2 bytes), mas la torre visual; el repo completo pesa 8,8 GB por incluir BF16 y GGUF.
+- Q8_0 GGUF: aproximadamente 2,3 GB de pesos mas el proyector mmproj-F16.
+- Q4_K_M GGUF: aproximadamente 1,4-1,5 GB, apto para GPU de 4 GB o inferencia en CPU.
+- GPU recomendadas: para BF16 en produccion, cualquier GPU con 8 GB o mas (RTX 4070/4060 Ti 16GB, L4, A10); para Q4_K_M cabe en GPUs de consumo de 4-6 GB (RTX 3060, RTX 4060).
+- Opciones de despliegue: transformers (biblioteca declarada), llama.cpp, Ollama y LM Studio mediante los GGUF oficiales; no se confirma compatibilidad con vLLM o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultados clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| UniMerge-Qwen3.5-2B-General-10in1 | 2,274B | No disponible | GSM8K 79,76; MMLU 69,82; MATH-500 65,80; MMMU 48,56 | Apache 2.0 | Hugging Face, endpoints_compatible |
-| Qwen/Qwen3.5-2B (modelo base) | 2B | No disponible | GSM8K 20,70; MMLU 33,47; MATH-500 12,00; MMMU 36,00 | No disponible | Hugging Face |
-| Variantes de la familia UniMerge | 0,8B / 2B / 4B / 9B | No disponible | No se publican cifras por tamano en la informacion disponible | Apache 2.0 | Hugging Face (coleccion inclusionAI/uni-merge) |
-| UniMerge-Qwen3.5-2B-DomainMix-16in1 | 2B | No disponible | No se publican cifras en la informacion disponible | No disponible | Hugging Face |
+| UniMerge-Qwen3.5-2B-General-10in1 | 2B | No disponible | Apache 2.0 | Safetensors, GGUF | Fusion de 10 especialistas multimodal; benchmarks propios arriba |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Apache 2.0 | Safetensors | Referencia de comparacion; rendimiento inferior en todos los ejes mostrados |
+| Uni-Merge-Qwen3.5-4B-General-10in1 | 4B | No disponible | Apache 2.0 | No disponible | Variante superior del mismo metodo, disponible en el catalogo inclusionAI |
+| Uni-Merge-Qwen3.5-0.8B-General-10in1 | 0.8B | No disponible | Apache 2.0 | No disponible | Variante inferior del mismo metodo |
 
-La comparativa con alternativas externas de la misma categoria (modelos multimodales de ~2B como las familias Gemma, Llama o Phi en sus variantes locales) no se incluye porque no hay datos de dichos modelos en la informacion proporcionada. La comparativa disponible se limita, por tanto, al checkpoint base y a las variantes propias de la serie UniMerge.
+No se dispone de datos de benchmarks de terceros para comparar directamente con modelos de otros fabricantes de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documenta ningun analisis de sesgos; al ser una fusion de diez especialistas, los sesgos individuales de los modelos originales pueden persistir o combinarse de forma no controlada.
-- Alucinacion: el autor reporta una mejora de +1,69 en HallusionBench, pero el valor absoluto (69,72) indica que sigue habiendo margen de error en tareas visuales propensas a alucinacion. No hay datos sobre tasa de alucinacion en tareas de texto general.
-- Contexto: la longitud de contexto no esta declarada en la informacion proporcionada; las referencias a "16K Thinking" deben interpretarse como regimen de evaluacion, no como garantia de ventana de contexto maxima.
-- Idiomas: solo ingles y chino estan declarados como idiomas soportados. Los benchmarks de OCR tailandes y turco no implican capacidad general de texto en esos idiomas, solo en la tarea de reconocimiento documental evaluada.
-- Benchmarking: todas las cifras provienen de la model card del autor y no han sido verificadas por terceros. Las medias de "Common-8 Improved Avg" y "Specialist Improved Avg" se calculan sobre subconjuntos de benchmarks (6 y 8 respectivamente), por lo que no deben compararse directamente con agregados de otros modelos.
-- Licencia: Apache 2.0 permite uso comercial; conviene revisar igualmente las licencias de los diez especialistas fusionados, que no se detallan en la informacion proporcionada.
-- Produccion: no constan cuantizaciones oficiales, herramientas de despliegue probadas distintas de transformers, ni mediciones de latencia o throughput. El hecho de que el modelo no haya sido reentrenado implica que no existe adaptacion especifica a instrucciones nuevas ajenas a los especialistas originales.
-- Formato multimodial: los repositorios especialistas de OCR y parsing estan orientados a documentos; no se garantiza un rendimiento equivalente en imagenes naturales genericas ni en video.
+- Idiomas oficiales limitados a ingles y chino; los especialistas OCR cubren tailandes y turco, pero no hay declaracion de cobertura multilingue amplia.
+- Riesgo de alucinacion inherente a modelos de 2B, especialmente en tareas de razonamiento extendido o documentos de baja calidad.
+- El rendimiento en LiveCodeBench (15,43) y GPQA-Diamond (38,89) sigue siendo bajo en terminos absolutos; el modelo no es adecuado para tareas de codigo avanzado o ciencia de alto nivel en produccion sin verificacion humana.
+- La longitud de contexto no esta especificada; los benchmarks de razonamiento usan 16K, por lo que se recomienda no asumir ventanas mayores.
+- La fusion de pesos puede degradar capacidades no presentes en ningun especialista (por ejemplo, tool calling o instrucciones largas); conviene validar en caso de uso propio.
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking con etiquetas think; su comportamiento en agentes complejos no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial sin restricciones, pero los modelos base de los especialistas pueden tener condiciones propias adicionales no detalladas aqui.
+- El recuento de parametros no esta verificado por el autor; no inferir requisitos de VRAM mas alla de la nomenclatura 2B.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-2B-General-10in1
-- Pagina del proyecto Uni-merge: https://www.inclusion-ai.org/Uni-merge/
-- Repositorio GitHub de Uni-merge: https://github.com/inclusionAI/Uni-merge
-- Paper arXiv:2612.38977: https://arxiv.org/abs/2612.38977
+- Hugging Face: https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-2B-General-10in1
+- GGUF: https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-2B-General-10in1/tree/main/gguf
+- Pagina de proyecto: https://www.inclusion-ai.org/Uni-merge/
+- Toolkit en GitHub: https://github.com/inclusionAI/Uni-merge
+- Paper arXiv: https://arxiv.org/abs/2612.38977
 - PDF del paper: https://arxiv.org/pdf/2612.38977
-- Coleccion UniMerge en Hugging Face: https://huggingface.co/collections/inclusionAI/uni-merge
-- Modelo base Qwen/Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Variante 0.8B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1
-- Variante 4B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-4B-General-10in1
+- Coleccion en Hugging Face: https://huggingface.co/collections/inclusionAI/uni-merge
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
 - Variante 9B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-General-10in1
-- Variante Domain-Mix 16-in-1: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1
-- Especialistas fusionados: https://huggingface.co/empero-ai/Qwen3.8-2B-Distill, https://huggingface.co/allenai/tmax-2b, https://huggingface.co/AlioLeuchtmann/qwen-3.5-sql-27B-Distill-2B, https://huggingface.co/occ-ai/Qwen3.5-2B-Unloop, https://huggingface.co/trl-lab/qwen3.5-2b-grpo-sqale, https://huggingface.co/tencent/WePocketModel1.0-2B, https://huggingface.co/typhoon-ai/typhoon-ocr2-2b, https://huggingface.co/AminiTech/Soma-1X-lite, https://huggingface.co/infly/Infinity-Parser2-Flash, https://huggingface.co/moganai/MoganOCR-TR
-- Contacto del autor: mailto:yanhong.sjtu@gmail.com
+- Variante 4B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-4B-General-10in1
+- Variante 0.8B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1
+- Domain-Mix 16-in-1: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-2B-DomainMix-16in1
+- Contacto: yanhong.sjtu@gmail.com

@@ -2,108 +2,104 @@
 
 ## Resumen
 
-SelfForge-35B es un modelo de lenguaje open weights orientado a programación, publicado por joshuaswarren, especializado en escritura, compilación y verificación de kernels GPU (CUDA, Triton, Vulkan) y parches de ingeniería de sistemas. Está construido sobre el modelo base Qwen/Qwen4-35B-A3B, del que hereda una arquitectura MoE (mezcla de expertos), y se entrena mediante un bucle automatizado de automejora: el propio modelo genera parches, se compilan y verifican en hardware real, y solo se promocionan a este repositorio los pesos que superan benchmarks held-out sin regresiones.
+SelfForge-35B es un adaptador LoRA sobre el modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario joshuaswarren y etiquetado bajo la generación Gen-8.2 de su proyecto SelfForge. El adaptador se entrenó sobre 40 proyecciones de atención con rango 32 y alpha 64, y se distribuye en formatos PEFT (safetensors), MLX-LM y GGUF compatible con llama.cpp. No es un modelo completo con pesos propios, sino un delta que debe aplicarse sobre el checkpoint del modelo base en una revisión concreta (c93e56b88723044caa5fb44d752795e41f7a0cc8).
 
-La versión actual es Gen-8.1 (`moe_ties70_30_d35`), obtenida por souping TIES determinista de deltas efectivos entre Gen-7 y el MoE de Gen-8.1, con adaptadores LoRA de rango 32 y alpha 64 entrenados sobre trazas verificadas de optimización de kernels. El modelo se distribuye principalmente en GGUF (cuantizaciones Q4_K_M, Q6_K y Q8_0), además de una versión nativa para Apple Silicon en MLX 4-bit y adaptadores LoRA en PEFT y GGUF.
+El objetivo declarado es mejorar capacidades de generación de código especializado, en particular tareas de kernel CUDA y optimización de bajo nivel, evaluadas con sus propios conjuntos de pruebas (OptBench-v4, OptBench-v5h y un coding canary). El autor reporta resultados de la versión Gen-8.2 ejecutada con CUDA sobre NVIDIA RTX PRO 6000 con expertos en INT8 y BF16 PLE, incluyendo un mecanismo de reparación con feedback del verificador tras el primer intento fallido.
 
-Su relevancia actual radica en que ofrece un modelo local sin dependencia de la nube para tareas muy específicas de optimización de bajo nivel, con resultados verificados en CUDA en vivo y compatibilidad con llama.cpp sobre NVIDIA, Apple Silicon, AMD e Intel. El repositorio acumula 731,3 GB y cerca de 1,93 millones de descargas, con licencia Apache 2.0. No hay información sobre el tamaño total de parámetros ni la longitud de contexto del modelo en la información disponible.
+Su relevancia práctica radica en que permite aplicar una mejora de codificación sobre un modelo MoE de 35B (etiquetado A3B, lo que sugiere aproximadamente 3B parámetros activos) sin reentrenar desde cero, con publicación de pesos en varios formatos y con soporte de despliegue local vía llama.cpp, MLX-LM y PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada del modelo base Qwen/Qwen4-35B-A3B; detalles de capas y expertos no disponibles) |
-| Parametros totales | No disponible (la model card indica 35B en el nombre; recuento sin verificar) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador LoRA sobre transformer MoE (modelo base Qwen4-35B-A3B); 40 proyecciones de atención, rango 32, alpha 64 |
+| Parametros totales | 35B en el modelo base (etiqueta 35B-A3B); no disponible el número de parámetros del adaptador |
+| Parametros activos | Aproximadamente 3B según la nomenclatura A3B del modelo base; no disponible medición oficial |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF: Q4_K_M, Q6_K, Q8_0, F16 (adaptador LoRA); MLX 4-bit (`group_size=64`, `bits=4`, `mode="affine"`); PEFT LoRA en safetensors (r=32, alpha=64) |
-| Idiomas soportados | Ingles (según la model card y el tag de idioma) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, safetensors (MLX y adaptadores PEFT), adaptador LoRA GGUF F16 |
+| Tipos de cuantizacion | INT8 para expertos y BF16 para PLE citados en evaluación; GGUF del adaptador en F16 (SelfForge-35B-Gen8.2-F16-LoRA.gguf); otras cuantizaciones no disponibles |
+| Idiomas soportados | en (inglés); resto no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT), MLX (MLX-LM), GGUF (LoRA F16); el repositorio también declara library_name gguf |
 
 ## Arquitectura y entrenamiento
 
-SelfForge-35B parte de Qwen/Qwen4-35B-A3B, un modelo Mixture-of-Experts, y aplica encima adaptadores LoRA (r=32, alpha=64) entrenados de forma iterativa. El proceso de automejora escribe parches reales de kernels GPU y sistemas, los compila y verifica en hardware real (CUDA, Triton y Vulkan), extrae trazas de éxito y fracaso para construir nuevos conjuntos de entrenamiento y solo promociona los pesos que superan benchmarks held-out con cero regresiones. La verificación cuenta con un firewall de contaminación sobre cinco benchmarks (0 duplicados, 0 filas contaminadas según la model card).
+SelfForge-35B no es un modelo entrenado desde cero: es un adaptador LoRA de rango 32 con alpha 64 que se inyecta en 40 proyecciones de atención del modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35B de parámetros totales y aproximadamente 3B activos. El adaptador se publica en tres representaciones: PEFT con safetensors y adapter_config.json, una versión en formato MLX-LM que requiere un build de texto del base en MLX, y un LoRA en GGUF F16 para usar con llama.cpp sobre una cuantización GGUF del base.
 
-La versión Gen-8.1 se construye mediante souping TIES determinista de deltas efectivos: `0.70 * Gen-7 ties_85_15_d30 + 0.30 * Gen-8.1 MoE`, con `density=0.35`, `r=32` y `alpha=64`. La versión anterior, Gen-6, se obtuvo con souping lineal de MoE al estilo WSD (`0.80 * merged-s0 + 0.20 * merged-s1rl`). El modelo base no documenta en la información disponible si hubo RLHF o DPO, número de tokens de entrenamiento ni composición exacta del dataset.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. El autor describe el proceso dentro de una línea generacional ("gen8.2") con etiquetas como "self-improving", pero la tarjeta no documenta el ciclo de entrenamiento. La evaluación reportada incluye un bucle de reparación: las tareas de kernel CUDA fallidas reciben un intento adicional con feedback del verificador, lo que sugiere un pipeline de generación-verificación propio del autor.
 
 ## Capacidades
 
-- Generación de texto y conversación (pipeline text-generation, tag conversational).
-- Generación y reparación de código, con foco en CUDA, Triton y Vulkan.
-- Optimización de kernels GPU: propose, compila y verifica parches en hardware real.
-- Razonamiento de múltiples pasos con verificación empírica (compilación y ejecución).
-- Soporte de tool calling y function calling: no disponible de forma explícita en la model card.
-- Capacidades de agente: sí, mediante el bucle de automejora y ciclos de verificación; soporte formal de frameworks de agentes no disponible.
-- Capacidades multilingües: limitadas al inglés según la información del repo.
-- Capacidades especiales: cuantización GGUF lista para `llama.cpp >= b13494`, soporte MLX 4-bit nativo en Apple Silicon, adaptadores LoRA promocionables, etiquetas `imatrix` para cuantización calibrada.
+- Generación de texto conversacional en inglés.
+- Generación de código, con énfasis declarado en kernels CUDA y tareas de optimización de bajo nivel (OptBench-v4, OptBench-v5h).
+- Pipeline de reparación de código con verificación: el autor reporta mejora de 136/157 a 142/157 tras un intento de reparación.
+- Integración con PEFT sobre transformers (clase Qwen4MoeForCausalLM), MLX-LM y llama.cpp mediante LoRA GGUF.
+- Compatible con endpoints (etiqueta endpoints_compatible).
+- No se documentan capacidades de visión, audio, tool calling ni razonamiento multi-paso.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Optimización de kernels CUDA en producción: el modelo genera variantes de kernels, las compila con nvcc y valida corrección y speedup frente al baseline. Su rendimiento en OptBench-v4 (48/60, con speedups medios de 21,73x) y OptBench-v5h (41/42, 97,6%) lo hace adecuado para pipelines de búsqueda de kernels en automático.
-- Parcheo de código de sistemas en local: en entornos sin acceso a la nube, el modelo escribe parches para siderúrgica (sistemas, drivers, build) y los verifica en la máquina del desarrollador con CUDA o Metal.
-- Asistente de desarrollo en Apple Silicon: la versión MLX 4-bit (31,26 GB) permite ejecutar el modelo en Macs con memoria unificada amplia, sin depender de servicios externos.
-- Generación de código en CI/CD: puede integrarse en un pipeline de revisión para proponer y probar mejoras de rendimiento en módulos con tests de verificación automáticos.
-- Prototipado de kernels para GPU alternatives (AMD/Intel): la compatibilidad GGUF con ROCm y Vulkan permite validar kernels en entornos no NVIDIA.
-- Evaluación interna de modelos de código: los benchmarks públicos del repo (Coding Canary-50, OptBench-v4/v5h) y las herramientas de souping del SelfForge-Toolkit permiten reproducir el pipeline y medir regresiones antes de adoptar una nueva generación.
+- Generación de kernels CUDA para equipos de sistemas: el adaptador está evaluado específicamente en tareas de kernel (OptBench) y puede aplicarse sobre el base Qwen4-35B-A3B para asistir en la escritura de reducciones, operaciones de memoria y optimizaciones de bajo nivel en CUDA.
+- Asistencia a la optimización de rendimiento de código existente: uso del adaptador junto con un verificador externo para iterar propuestas de optimización y validar cambios, aprovechando el ciclo de reparación con feedback que el autor documenta en su evaluación.
+- Despliegue local en estaciones de trabajo con GPU: al ser un LoRA en GGUF o PEFT sobre un MoE de ~3B activos, permite ejecutar el modelo en máquinas con GPU consumer o RTX PRO con cuantización INT8 en expertos, reduciendo el coste frente a un dump denso de 35B.
+- Integración en pipelines de herramientas de desarrollo en inglés: generación de fragmentos de código y explicaciones técnicas dentro de editores o CLIs con llama.cpp (`llama-cli -m base.gguf --lora adaptador.gguf`).
+- Evaluación reproducible de técnicas de mejora por adapter: el repositorio incluye receipts de evaluación (eval_receipt.json) y conjuntos de prueba propios, lo que lo hace útil para experimentos de comparación de LoRA sobre el mismo base.
+- Prototipado en macOS Apple Silicon: la variante MLX-LM permite usar el adaptador con `mlx_lm.generate` sobre un build MLX del modelo base, útil para desarrollo en portátiles y estudios de cuantización.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (verificación CUDA en vivo, sin caché, subprocesos aislados):
+Resultados reportados por el autor para Gen-8.2 sobre NVIDIA RTX PRO 6000 (Blackwell CUDA), con expertos en INT8 y BF16 PLE, usando PEFT:
 
-| Modelo | Python BPB | Coding Canary-50 | OptBench-v4 (60) | Unseen OptBench-v5h (42) | Combined-157 | Tokens / tarea resuelta |
-|---|---:|---:|---:|---:|---:|---:|
-| SelfForge-35B Gen-8.1 (LoRA) | 1,20821 | 50/50 | 48/60 (21,73x) | 41/42 (97,6%) | 143/157 | 308,2 |
-| SelfForge-35B Gen-8.1 (Q4_K_M standalone merged) | 1,20821 | 50/50 | 46/60 (17,488x) | 39/42 | 139/157 | 315,9 |
-| SelfForge-30B-Dense Gen-7 (control denso) | 1,21002 | 50/50 | 47/60 (19,80x) | 40/42 (95,2%) | 141/157 | 450,3 |
-| SelfForge-35B Gen-6 (flagship anterior) | n/a | 49/50 | 47/60 (22,74x) | 30/42 (71,4%) | 131/157 | 339,6 |
+| Tarea | Resultado | Contexto |
+|---|---|---|
+| General | 4/5 | Evaluación general |
+| Coding canary | 50/50 | Prueba de código |
+| OptBench-v4 | 50/60 | Optimización de kernels |
+| OptBench-v5h | 38/42 | Optimización de kernels (versión extendida) |
+| First attempt | 136/157 | Total en primer intento |
+| With repairs | 142/157 | Tras un intento de reparación fallida con feedback del verificador |
 
-- En OptBench-v5h, Gen-8.1 obtiene 41/42 frente a 30/42 de Gen-6 (McNemar bilateral exacto: b=11, c=0, p=0,000977 < 0,001).
-- Combined-157: Gen-8.1 (143/157) frente a Gen-6 (131/157), con p=0,00754.
-- En General-5, Gen-8.1 obtiene 4/5 (pasa aritmética, factual, extracción de años y formato; falla el límite de 20 palabras en un resumen).
-- El modelo Q4_K_M standalone alcanza 229,3 tok/s en verificación CUDA posterior a la fusión, según la model card.
-- No se reportan resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+No hay comparación con otros modelos en la información disponible, y las métricas no son benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada: `Q4_K_M` ocupa 36,06 GB en disco; `Q6_K` 51,30 GB; `Q8_0` 59,98 GB; MLX 4-bit 31,26 GB. Los tamaños de archivo equivalen aproximadamente al pico de memoria durante la carga con llama.cpp, aunque el uso activo de un MoE puede ser menor con offload de expertos (no disponible de forma explícita).
-- GPU recomendadas: H100 o A100 (80 GB) para Q6_K/Q8_0 sin compresión; RTX 4090 (24 GB) requerirá offload de expertos a RAM o usar cuantizaciones más agresivas no listadas; Apple Silicon con 48-64 GB de memoria unificada para MLX 4-bit y Q4_K_M.
-- Calcula la VRAM como mínimo: ~36 GB para Q4_K_M, ~51 GB para Q6_K, ~60 GB para Q8_0; el MLX 4-bit cabe en un Mac con 48 GB o más.
-- Opciones de despliegue: llama.cpp (CUDA, Metal, ROCm, Vulkan; requiere `>= b13494`), MLX (Apple Silicon), endpoits compatibles (tag `endpoints_compatible`).
-- Throughput conocido: 229,3 tok/s para Q4_K_M merged publicado en la model card; latencia del adaptador LoRA no disponible. El control denso de 30B es 2,1x-2,6x más lento que el MoE según la model card.
+- VRAM estimada: no disponible en la información proporcionada. Dado que el modelo base está etiquetado como 35B-A3B (MoE), el requisito depende de la cuantización del base; con INT8 en expertos y BF16 en PLE como en la evaluación, el consumo sería del orden de decenas de GB, pero no se documenta medición oficial.
+- GPU empleadas en la evaluación: NVIDIA RTX PRO 6000 (Blackwell) con CUDA.
+- Compatibilidad con GPU consumer: no confirmada en la tarjeta; la etiqueta "cuda" y la recomendación de llama.cpp con GGUF sugieren viabilidad en RTX de gama alta, pero no se dan cifras.
+- Opciones de despliegue:
+  - PEFT + transformers (Qwen4MoeForCausalLM).
+  - MLX-LM sobre un build MLX del base (macOS Apple Silicon).
+  - llama.cpp con el LoRA GGUF F16 y una cuantización GGUF del base.
+  - Endpoints compatibles (etiqueta endpoints_compatible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Combined-157) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| SelfForge-35B Gen-8.1 (MoE) | 35B (total, sin verificar) | No disponible | 143/157 | Apache 2.0 | Hugging Face, GGUF/MLX/PEFT |
-| SelfForge-30B-Dense Gen-7 | ~30B denso | No disponible | 141/157 | Apache 2.0 | Hugging Face |
-| SelfForge-35B Gen-6 (MoE) | 35B (total, sin verificar) | No disponible | 131/157 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SelfForge-35B (adapter) | Base 35B (A3B) + LoRA r32 | no disponible | apache-2.0 | Especializado en código/CUDA vía LoRA |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | no documentada en la búsqueda | Modelo base; sin ajuste específico de kernels |
+| Otros LoRA sobre Qwen4-35B-A3B | no disponible | no disponible | no disponible | No se dispone de alternativas comparables documentadas |
 
-La comparativa se limita a las generaciones del mismo proyecto y al modelo base, porque no se han publicado datos de modelos de referencia homólogos en la información disponible.
+No se dispone de información suficiente en la búsqueda para comparar el rendimiento con modelos de la misma categoría (mismo tamaño o misma tarea). No se deben inferir resultados de benchmarks estándar a partir de los datos del autor.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en código de sistemas y kernels GPU; su rendimiento en tareas generales es limitado (General-5: 4/5, con fallo en restricciones de formato).
-- Riesgo de alucinación en APIs o funciones no presentes en el entorno: aunque el pipeline verifica con compilación real, la generación de código sin verificación puede producir invocaciones inexistentes.
-- Idioma: solo inglés; no se documenta soporte multilingüe.
-- Recuento de parámetros sin verificar: la model card no confirma el tamaño exacto de pesos ni el número de parámetros activos; no se debe inferir VRAM a partir del nombre.
-- La longitud de contexto no está documentada, por lo que no se recomienda asumir ventanas extensas.
-- Licencia Apache 2.0 permite uso comercial con atribución, pero el modelo base Qwen/Qwen4-35B-A3B puede tener sus propios términos que conviene revisar por separado.
-- La verificación oficial se realiza en CUDA; el rendimiento en ROCm/Metal/Vulkan está soportado por llama.cpp pero sin benchmarks publicados en la información disponible.
-- El repositorio contiene múltiples generaciones históricas (Gen-3.2, Gen-4, Gen-6, Gen-8.1) con archivos de más de 700 GB en total; es necesario fijar el tag y el hash SHA-256 correctos para garantizar reproducibilidad.
+- Es un adaptador, no un modelo autónomo: requiere el checkpoint Qwen/Qwen4-35B-A3B en la revisión específica c93e56b88723044caa5fb44d752795e41f7a0cc8 y un parser/herramienta con soporte de LoRA para los respectivos formatos (PEFT, MLX, llama.cpp).
+- Idiomas: solo inglés declarado; no se garantiza calidad en castellano u otros idiomas.
+- Contexto: no se documenta la longitud de contexto del base en la tarjeta.
+- Benchmarks propios y no verificados externamente: las cifras (4/5, 50/50, 50/60, 38/42, 136/157, 142/157) provienen de evaluaciones del autor, sin comparación con benchmarks estándar ni desglose público de los conjuntos.
+- El "with repairs" implica un verificador externo que ejecuta el código y proporciona feedback; reproducir ese resultado en producción exige ese bucle adicional.
+- Código generado de bajo nivel (kernels CUDA) puede ser incorrecto o tener condiciones de carrera; se recomienda validación y pruebas de estrés antes de usar en producción.
+- Licencia apache-2.0 declarada por el autor para el adaptador, pero el uso comercial también depende de la licencia del modelo base Qwen4-35B-A3B, que no está documentada en la información disponible; verificar antes de publicar productos.
+- El tamaño del repositorio es de 731,4 GB, lo que puede complicar el clonado completo; utilizar la descarga selectiva por ficheros/revisión.
+- El recuento de parámetros no está verificado (nota de la tarjeta); no inferir VRAM a partir del tamaño del repo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joshuaswarren/SelfForge-35B
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Colección SelfForge: https://huggingface.co/collections/joshuaswarren/selfforge-6b207335f9ec349a4bfb8a29
-- Repositorio de herramientas SelfForge-Toolkit: https://github.com/joshuaswarren/SelfForge-Toolkit
-- Descargas directas Gen-8.1:
-  - Q4_K_M: https://huggingface.co/joshuaswarren/SelfForge-35B/resolve/main/SelfForge-35B-Gen8.1-Q4_K_M.gguf
-  - Q6_K: https://huggingface.co/joshuaswarren/SelfForge-35B/resolve/main/SelfForge-35B-Gen8.1-Q6_K.gguf
-  - Q8_0: https://huggingface.co/joshuaswarren/SelfForge-35B/resolve/main/SelfForge-35B-Gen8.1-Q8_0.gguf
-  - MLX 4-bit: https://huggingface.co/joshuaswarren/SelfForge-35B/tree/main/SelfForge-35B-Gen8.1-MLX-4bit
-  - LoRA GGUF: https://huggingface.co/joshuaswarren/SelfForge-35B/resolve/main/SelfForge-35B-Gen8.1-F16-LoRA.gguf
-  - PEFT LoRA: https://huggingface.co/joshuaswarren/SelfForge-35B/tree/main/gen8.1
+- Hugging Face: https://huggingface.co/joshuaswarren/SelfForge-35B
+- Repositorio de la revisión gen-8.2 (PEFT, MLX, LoRA GGUF): https://huggingface.co/joshuaswarren/SelfForge-35B/tree/gen-8.2
+- Receipt de evaluación: https://huggingface.co/joshuaswarren/SelfForge-35B/blob/gen-8.2/gen8.2/eval_receipt.json
+- LoRA GGUF F16: https://huggingface.co/joshuaswarren/SelfForge-35B/blob/gen-8.2/SelfForge-35B-Gen8.2-F16-LoRA.gguf
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+- https://huggingface.co/Qwen/Qwen4-35B-A3B

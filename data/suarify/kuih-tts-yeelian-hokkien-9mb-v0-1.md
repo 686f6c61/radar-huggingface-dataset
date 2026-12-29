@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Kuih TTS Yeelian Hokkien 9MB v0.1 es un modelo de síntesis de voz (text-to-speech) en formato ONNX int8 de 9,27 MB, desarrollado por Suarify. Sintetiza voz femenina en hokkien (variante de Singapur y Malasia) a partir de texto en hanzi, con control de velocidad, tono y rango tonal.
+kuih-tts-yeelian-hokkien-9mb-v0.1 es un modelo de síntesis de voz (TTS) en formato ONNX int8 de 9,27 MB, publicado por el usuario Suarify. Genera voz femenina en hokkien (variante de Singapur y Malasia) a partir de texto en hanzi, y no soporta inglés, malayo ni mandarín. Su nombre interno, yeelian_v1, indica que deriva de la voz Yeeling con una capa fonética específica de hokkien.
 
-El modelo se construyó destilando una voz clonada mediante MERaLiON-OmniVoice-Hokkien-TTS sobre 2.000 líneas de hokkien del corpus Paradee; tras filtrar con MERaLiON-3-3B-ASR se retuvieron 1.121 clips (CER ≤ 0,35, mediana 0,30) para ajustar la etapa de texto y la etapa de sonido de un modelo preexistente (Yeeling). El resultado es un TTS compacto (9 MB) ejecutable con ONNX Runtime en CPU, con salida a 24 kHz mono.
-
-Su relevancia radica en cubrir una lengua con muy pocos recursos (hokkien) con un modelo de menos de 10 MB, licencia Apache-2.0 y dependencias mínimas (`onnxruntime`, `soundfile`, `numpy`, `opencc-python-reimplemented`), lo que facilita su integración en aplicaciones embebidas o de bajo coste.
+El modelo se construyó con destilación: un modelo maestro de TTS en hokkien clonó la voz de referencia de Yeeling sobre 2.000 líneas; un verificador ASR filtró esas muestras hasta dejar 1.121 líneas con tasa de error de carácter (CER) ≤ 0,35 (mediana 0,30); y el estudiante se afinó sobre ellas, con la etapa de texto detenida a los 8 minutos y la etapa de sonido entrenada 60 minutos. Por su tamaño y licencia Apache-2.0, es relevante para despliegues ligeros de TTS en hokkien sin GPU, algo poco cubierto en modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo neural TTS en dos etapas: etapa de texto + etapa de sonido, formato ONNX) |
-| Parametros totales | No disponible (repo de 0,0 GB; archivo int8 ONNX de 9,27 MB) |
+| Arquitectura | No disponible (pipeline TTS en dos etapas: etapa de texto y etapa de sonido) |
+| Parametros totales | No disponible (peso int8 ONNX de 9,27 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (TTS: entrada es una secuencia de caracteres hanzi; longitud máxima no especificada) |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | Hokkien (variante Singapur/Malasia), entrada en hanzi; no habla inglés, malayo ni mandarín |
-| Licencia | Apache-2.0 (con excepciones de licencias upstream: Taiwan MoE Dictionary via g0v/moedict-data-twblg, CC BY-SA 4.0) |
-| Formato de pesos | ONNX (int8) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Int8 (ONNX) |
+| Idiomas soportados | Hokkien (variante Singapur/Malasia); no soporta ingles, malayo ni mandarin |
+| Licencia | Apache-2.0 (con componentes de terceros: CC BY-SA 4.0, MERaLiON Public Licence v3) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna con precisión en la información disponible, pero el modelo sigue un esquema de TTS en dos etapas (etapa de texto y etapa de sonido) que recibe `input_ids` (vocabulario Kokoro v1.1 generado por `frontend/hokkien_layer.py`) y parámetros escalares `speed`, `pitch` (en semitonos) y `range` (movimiento tonal). El front-end convierte hanzi en sílabas hokkien con tonos usando el diccionario Minnan del MoE de Taiwán (vía `hokkien_g2p.py` de Paradee) más vocabulario SG/MY (巴剎, 咖啡, etc.), con reglas fonológicas propias (parada glotal final -h, vocales nasales con tilde, desplazamientos vocálicos SG ing→eng, ir→u, er→e, palatalización de ts/s/j ante i). Los tonos 1/2/3/5 reutilizan marcas tonales del mandarín y los tonos 4, 7, 8 usan tres marcas nuevas (ids 26-28).
+El modelo sigue un esquema en dos etapas (texto y sonido) heredado de la voz Yeeling, adaptado con una capa fonética específica de hokkien. La entrada es `input_ids` de tipo int64 con forma [1,T] generados por `frontend/hokkien_layer.py`, junto con los controles flotantes `speed`, `pitch` y `range`. El front end convierte hanzi en sílabas de hokkien con tonos usando el diccionario Minnan del Ministerio de Educación de Taiwán (vía `hokkien_g2p.py`) más vocabulario de Singapur y Malasia. Los tonos 1/2/3/5 reutilizan marcas tonales del modelo de mandarín y los tonos 4/7/8 usan marcas nuevas (ids 26-28).
 
-El proceso de entrenamiento consistió en: (1) un profesor, MERaLiON-OmniVoice-Hokkien-TTS, clonó la voz de Yeeling sobre 2.000 líneas de hokkien del corpus Paradee; (2) un verificador, MERaLiON-3-3B-ASR, transcribió cada clip y se conservaron 1.121 con error de carácter ≤ 0,35 (mediana 0,30); (3) un estudiante basado en las etapas de texto y sonido de Yeeling se ajustó fino sobre esos clips, con early stopping a los 8 minutos en la etapa de texto y 60 minutos en la etapa de sonido (`held_spec_loss` de 3,96 a 2,38). No se indica uso de RLHF/DPO.
+El entrenamiento consistió en tres pasos: un modelo maestro de TTS en hokkien clonó la voz de Yeeling sobre 2.000 líneas; un ASR verificador (MERaLiON-3-3B-ASR) transcribió cada clip y se conservaron 1.121 con CER ≤ 0,35; y el estudiante se afinó sobre esas líneas, con la etapa de texto detenida anticipadamente a los 8 minutos y la etapa de sonido entrenada 60 minutos (held_spec_loss de 3,96 a 2,38). No se indica uso de RLHF ni DPO. La salida es audio mono a 24 kHz.
 
 ## Capacidades
 
-- Síntesis de voz femenina en hokkien (Singapur/Malasia) a partir de texto en hanzi.
-- Control de velocidad (`speed`), tono (`pitch`, en semitonos) y rango tonal (`range`).
-- Salida de audio a 24 kHz mono (WAV vía SoundFile).
-- Front-end G2P hokkien con reglas fonológicas y léxico específico SG/MY.
-- Inferencia con ONNX Runtime, sin GPU obligatoria.
-- No soporta inglés, malayo ni mandarín (el autor remite a Yeeling para esos idiomas).
-- No soporta tool calling, agentes, visión ni otras capacidades multimodales: es exclusivamente un modelo TTS.
+- Síntesis de voz femenina en hokkien a partir de texto en hanzi (variante Singapur/Malasia).
+- Control de velocidad (`speed`), tono en semitonos (`pitch`) y rango entonativo (`range`).
+- Conversión G2P (grafema a fonema) integrada con léxico de hokkien de Taiwán y vocabulario SG/MY (por ejemplo, 巴剎, 咖啡).
+- Inferencia en ONNX int8 con onnxruntime, sin necesidad de GPU.
+- No incluye tool calling, agentes ni capacidades de visión o audio de entrada.
+- No soporta inglés, malayo ni mandarín.
 
 ## Casos de uso
 
-- Aplicaciones de audio guiado en hokkien: el modelo convierte avisos escritos en hanzi en voz sintetizada de 24 kHz para sistemas de megafonía o paneles interactivos en comunidades hokkien-parlantes de Singapur y Malasia.
-- Asistentes de voz embebidos de bajo coste: al ser un ONNX int8 de 9,27 MB, puede ejecutarse en dispositivos con recursos limitados con `onnxruntime` en CPU y entregar audio mono a 24 kHz.
-- Lectura de textos culturales o educativos: el front-end G2P resuelve hanzi a sílabas con tonos usando el diccionario Minnan del MoE y vocabulario local, útil para materiales de aprendizaje de hokkien.
-- Locución para contenido digital de nicho: con control de `pitch` y `range`, se puede ajustar la prosodia de locuciones breves para vídeos, podcasts o audiolibros en hokkien.
-- Prototipado de interfaces conversacionales multilingües: se puede usar como módulo TTS específico de hokkien dentro de un pipeline mayor, seleccionando el modelo por idioma.
-- Investigación en TTS de bajos recursos: el modelo y su front-end reproducible (`frontend/hokkien_layer.py`, `samples/bench_qc.json`) sirven como línea base para experimentos de destilación y evaluación con ASR en lenguas con pocos datos.
+- Amenizar contenido educativo en hokkien: leer frases cortas o textos escolares generados en hanzi con la voz femenina y controles de velocidad para adaptar el ritmo a estudiantes principiantes.
+- Accesibilidad de bajo coste: integrar TTS en dispositivos sin GPU o en navegador para leer notificaciones o textos en hokkien con un runtime ONNX de 9 MB.
+- Prototipos de asistentes de voz en Singapur y Malasia: generar respuestas habladas en hokkien dentro de una app móvil usando el modelo como salida de un pipeline de texto, con control de tono y velocidad.
+- Locución de audioguías o cartelería hablada: sintetizar guiones turísticos breves en hanzi para lengua hokkien, dado el tamaño reducido que permite empaquetar el modelo en kioscos o puntos de información.
+- Generación de datos para investigación lingüística: producir muestras de voz controladas (pitch, speed) para estudios fonéticos o para validar otros sistemas ASR de hokkien.
+- Prueba de integración en aplicaciones de transcripción inversa: usar las muestras generadas para comprobar un ASR en hokkien y detectar variantes ortográficas (por ejemplo, 这/即), ya que el propio autor documenta estos desajustes.
 
 ## Benchmarks y rendimiento
 
-Evaluación de calidad con 125 líneas hokkien reservadas (no vistas en entrenamiento), puntuadas por MERaLiON-3-3B-ASR con error de carácter normalizado a chino simplificado:
+El autor reporta calidad sobre 125 líneas de hokkien no vistas en entrenamiento, evaluadas con MERaLiON-3-3B-ASR en CER normalizada a chino simplificado:
 
 | Metrica | Valor |
 |---|---|
-| Mediana CER (125 líneas) | 0,40 |
-| Mediana CER de los clips del profesor | 0,30 |
-| Líneas con CER ≤ 0,35 | 54 / 125 |
-| Líneas de ≤ 5 caracteres | Median CER > 1; el ASR suele detectar inglés o malayo (18 / 125 líneas) |
+| CER mediana, 125 lineas hold-out | 0,40 |
+| CER mediana, clips del maestro | 0,30 |
+| Lineas con CER ≤ 0,35 | 54 de 125 |
+| Lineas de 5 caracteres o menos | CER mediana superior a 1 (18 de 125 lineas mal reconocidas) |
 
-Notas del autor: parte del error atribuido se debe a variantes ortográficas del hokkien que el ASR escribe de forma distinta (p. ej. 这/即, 啥物/啥乜), no a mala pronunciación. Resultados por línea en `samples/bench_qc.json`. El autor indica que el audio no ha sido revisado a oído por el propietario ("Not yet ear-checked by the owner").
+Parte del error procede de variantes ortográficas de hokkien que el ASR escribe de forma distinta (这/即, 啥物/啥乜), no de mala pronunciación. El autor indica que las salidas no han sido revisadas a oído por el propietario. No se han publicado resultados comparativos con otros modelos TTS en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica. El modelo es ONNX int8 de 9,27 MB y se ejecuta con `onnxruntime` (CPU razonable; no se especifican requisitos de GPU).
-- GPU recomendadas: no se especifican; el autor muestra un ejemplo en CPU con `onnxruntime`.
-- Cabe en cualquier equipo consumer: sí, por tamaño (9,27 MB) y dependencias mínimas.
-- Opciones de despliegue: `onnxruntime` (Python, según el ejemplo del autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo TTS ONNX).
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Salida: audio 24 kHz mono (WAV, mediante `soundfile`).
+- VRAM estimada para inferencia: los pesos ocupan 9,27 MB en int8, por lo que cabe en CPU y en cualquier GPU con memoria mínima; el consumo real de memoria del runtime no se declara.
+- GPU recomendadas: no disponibles; por tamaño, cualquier GPU consumer, incluidas RTX 3000/4000 de gama baja o incluso sin GPU, con onnxruntime.
+- Cabe en GPU consumer: sí, y en CPU.
+- Opciones de despliegue: onnxruntime; el autor no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Tipo / formato | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tamano | Idioma | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kuih TTS Yeelian Hokkien 9MB v0.1 | 9,27 MB (int8 ONNX) | TTS dos etapas | Hokkien (SG/MY) | Apache-2.0 (con noticas upstream CC BY-SA 4.0) | Hugging Face, público |
-| MERaLiON-OmniVoice-Hokkien-TTS | No disponible | TTS (profesor usado en destilación) | Hokkien | No disponible | No disponible en la información |
-| Yeeling (modelo base del que deriva el estudiante) | No disponible | TTS dos etapas | Probablemente inglés/malayo/mandarín | No disponible | No disponible en la información |
-| MERaLiON-3-3B-ASR | 3B (aprox., según nombre) | ASR (verificador) | No disponible | No disponible | No disponible en la información |
+| kuih-tts-yeelian-hokkien-9mb-v0.1 | 9,27 MB int8 ONNX | Hokkien SG/MY | Apache-2.0 | Hugging Face publica | Voz derivada del maestro MERaLiON-OmniVoice-Hokkien-TTS |
+| MERaLiON-OmniVoice-Hokkien-TTS | No disponible en la informacion | Hokkien | MERaLiON Public Licence v3 | Hugging Face | Modelo maestro; licencia distinta de Apache-2.0 |
+| paradee-hokkien-tts (G2P componente) | No disponible | Hokkien | Apache-2.0 | Repositorio de terceros | Aporta G2P y léxico, no comparable como TTS completo |
 
-No hay datos de rendimiento comparativo de otros modelos TTS de hokkien en la información disponible; la tabla anterior solo recoge modelos mencionados en la model card, no necesariamente alternativas directas de la misma categoría.
+No se dispone de datos de comparación de calidad frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- SOLO habla hokkien (variante Singapur/Malasia); no sintetiza inglés, malayo ni mandarín.
-- Calidad limitada: CER mediano de 0,40 en 125 líneas de prueba; el propio autor declara que no ha revisado el audio a oído.
-- Líneas cortas (≤ 5 caracteres) son débiles: mediana de CER por encima de 1 y el ASR suele confundir el audio con inglés o malayo.
-- Parte del error de evaluación es ortográfico (variantes ASR del hokkien), no fonético; la métrica puede sobreestimar el fallo real.
-- Sesgo de dominio: entrenado sobre 2.000 líneas del corpus Paradee (hokkien), por lo que la cobertura fuera de ese dominio es desconocida.
-- Licencia Apache-2.0, pero con excepciones upstream: el léxico Minnan del MoE de Taiwán vía g0v/moedict-data-twblg está bajo CC BY-SA 4.0 (obligaciones de atribución y share-alike aplicables a ese componente); conviene revisar `LICENSE` y `NOTICE` del repositorio GitHub antes de uso comercial.
-- Limitaciones de frontera de entrada: el texto debe pasar por `frontend/hokkien_layer.py` (vocabulario Kokoro v1.1); no hay interfaz genérica de texto libre sin ese front-end.
-- No hay datos públicos de latencia ni throughput; conviene medir en el hardware objetivo antes de producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: es un modelo muy nuevo y sin validación comunitaria.
+- Solo habla hokkien; no genera inglés, malayo ni mandarín.
+- Calidad limitada: CER mediana de 0,40 en hold-out, y las líneas de cinco caracteres o menos presentan CER mediana superior a 1, con confusiones del ASR hacia inglés o malayo.
+- Parte del error es ortográfico (variantes de escritura del hokkien), no fonético.
+- Las muestras no han sido verificadas a oído por el propietario, según la model card.
+- Licencia Apache-2.0 para pesos y código, pero con componentes de terceros: léxico CC BY-SA 4.0 y audio maestro sujeto a MERaLiON Public Licence v3; revisar `LICENSE` y `NOTICE` del repositorio antes de uso comercial.
+- La voz se construyó sobre audio generado por otro modelo, lo que puede implicar obligaciones de atribución y uso.
+- Número de descargas y likes cero en el momento de la consulta; comunidad y soporte mínimos.
+- No se declaran sesgos específicos, idiomas adicionales ni contexto limitado por ventana, ya que es un TTS y no un modelo de lenguaje.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-9mb-v0.1
+- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-9mb-v0.1/resolve/main/samples/01_HK.wav (y 02 a 10 sincronizados en la model card)
 - Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yeelian-hokkien-9mb-v0.1/resolve/main/samples/01_HK.wav (y hasta `10_HK.wav`)
-- Front-end G2P hokkien (vía Paradee): `frontend/vendor/paradee_hokkien/hokkien_g2p.py` (Apache-2.0, sivasub987/paradee-hokkien-tts)
-- Léxico Minnan del MoE de Taiwán: g0v/moedict-data-twblg (CC BY-SA 4.0; ver `frontend/vendor/paradee_hokkien/NOTICE`)
-- Resultados de evaluación por línea: `samples/bench_qc.json` (en el repositorio del modelo)
+- Modelo maestro MERaLiON-OmniVoice-Hokkien-TTS: https://huggingface.co/MERaLiON/MERaLiON-OmniVoice-Hokkien-TTS
+- Licencia MERaLiON: https://huggingface.co/MERaLiON/MERaLiON-OmniVoice-Hokkien-TTS/resolve/main/MERaLiON-Public-Licence-v3.pdf
+- G2P de hokkien (paradee): sivasub987/paradee-hokkien-tts
+- Diccionario Minnan de Taiwán: g0v/moedict-data-twblg

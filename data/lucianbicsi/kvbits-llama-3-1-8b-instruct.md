@@ -2,112 +2,109 @@
 
 ## Resumen
 
-KVBits para Llama-3.1-8B-Instruct es un códec de caché KV (key-value cache) de tipo "folded cross-layer" entrenado sobre los pesos congelados de meta-llama/Llama-3.1-8B-Instruct. Lo desarrolla Lucian Bicsi (repositorio hashgrid-labs/kvbits) y se publica junto al artículo "The 2KB Token: Attending Directly to a Shared Cross-Layer KV Cache" (arXiv:2612.40502). No es un modelo nuevo con pesos reentrenados, sino un artefacto de 403,4 MB que comprime la caché KV del modelo base de 131.072 B/token en bf16 a 2.048 B/token en int4 (64× de compresión) y permite que la atención lea directamente esos códigos sin materializarlos de vuelta a bf16.
+KVBits 2KB/Token Codec es un códec de compresión de caché KV para el modelo base meta-llama/Llama-3.1-8B-Instruct, desarrollado por Lucian Bicsi en el marco del articulo arXiv:2612.40502, titulado "The 2KB Token: Attending Directly to a Shared Cross-Layer KV Cache". No es un modelo de lenguaje nuevo, sino un checkpoint de codec de 403,4 MB que comprime el estado de atencion de 131.072 bytes por token en bf16 a 2.048 bytes por token en int4, una reduccion de 64 veces, y permite que la atencion opere directamente sobre codigos comprimidos sin materializar de nuevo las claves y los valores en precision completa.
 
-El problema que resuelve es el coste de memoria y de ancho de banda de la caché KV en contexto largo: en una NVIDIA L4 de 24 GB, el modelo base con bf16 agota memoria con batch 1 a 32k de contexto, mientras que el códec habilita 32k con batch 32 (1,02M de tokens en caché, 68,2 tok/s). Los pesos del modelo base permanecen 100 % congelados; el códec se obtiene mediante un proceso de auto-destilación KL de 3.600 pasos ejecutado en una única GPU de 24 GB.
+El problema que resuelve es el cuello de botella de memoria de la caché KV en inferencia de contexto largo: con 8.000 millones de parametros y una ventana de 128.000 tokens, la caché KV original de 32 capas excede con holgura la VRAM de GPU de 24 GB a partir de lotes pequenos. La propuesta combina un codec cross-layer con decodificacion especulativa sin materializacion (Triton) y una geometria de sectores globales y locales con buffer circular, con la que cada una de las 32 capas lee solo 1.536 de las 4.096 coordenadas int4 compartidas.
 
-Su relevancia radica en que combina compresión de caché con una atención en Triton que se salta la decodificación intermedia, con pérdida medida de solo un 1,17 % de precisión media en LongBench frente a bf16 y un resultado de 100 % en NIAH a 32k. Está empaquetado como librería `kvbits` que se conecta a `transformers` sin parchear el modelo.
+Es relevante porque demuestra que es posible atender con perdida minima (98,83 % de la precision bf16 en LongBench a 8 tareas) y ganar rendimiento real: a 32.000 tokens de contexto, un solo L4 de 24 GB pasa de 13,0 tok/s y lote 1 con FlashDecoding exacto a 102,0 tok/s con lote 75 y 2,53 millones de tokens en caché, cifras que el autor reporta como 7,84 veces el pico y un lote 79 veces superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama-3.1-8B-Instruct) con códec de caché KV cross-layer plegado, cuantización int4 y kernel de atención en Triton |
-| Parametros totales | 8B (modelo base congelado); códec de 403,4 MB |
-| Parametros activos | no disponible (modelo denso) |
-| Longitud de contexto | 32k verificado en los benchmarks publicados; arquitectura base Llama 3.1 soporta hasta 128k, no verificado con el códec |
-| Tipos de cuantizacion | int4 (16 niveles, niveles impares de −15 a 15) para la caché KV; pesos del modelo base en bf16 |
-| Idiomas soportados | no disponible |
-| Licencia | MITNC-1.0 (MIT + NO CLAUDE) para el códec; los pesos base se rigen por la Meta Llama 3.1 Community License |
-| Formato de pesos | `kvbits_llama-3.1-8b-instruct_sector1536_r4096_folded.pt` (403,4 MB) |
+| Arquitectura | Codec de caché KV (int4, cross-layer) para transformer Llama-3.1-8B-Instruct; atencion Triton sin materializacion |
+| Parametros totales | No disponible como modelo generativo; el codec es un checkpoint de 403,4 MB acoplado a los 8.000 millones de parametros congelados de Llama-3.1-8B-Instruct |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | Ventana del modelo base: 128.000 tokens segun la documentacion de Llama-3.1; el ejemplo de uso configura max_len=32.768 en la caché KVBits |
+| Tipos de cuantizacion | Caché KV en int4 (16 niveles impares {-15, ..., 15}); los pesos del modelo base permanecen en bf16 |
+| Idiomas soportados | No disponibles en la ficha del codec (los del modelo base Llama-3.1-8B-Instruct) |
+| Licencia | MITNC-1.0 (MIT + NO CLAUDE License); el uso con los pesos de Llama-3.1-8B-Instruct queda sujeto ademas a la Meta Llama 3.1 Community License |
+| Formato de pesos | Checkpoint PyTorch .pt (kvbits_llama-3.1-8b-instruct_sector1536_r4096_folded.pt, 403,4 MB); tamano del repo: 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Llama-3.1-8B-Instruct, un transformer decoder-only denso de 8B parámetros con pesos congelados. Lo novedoso es el códec de caché KV: en lugar de almacenar las claves y valores por capa en bf16 (131.072 B/token), proyecta la información a una representación compartida entre capas de `r = 4096` coordenadas int4, con un ancho de código de 2.048 B/token. Cada una de las 32 capas lee solo un subconjunto de `r_layer = 1536` coordenadas, compuesto por `g = 256` coordenadas globales compartidas y 1.280 de un sector cíclico de la representación (ring-buffer sector sharding). Este reparto reduce el tráfico por capa desde HBM en 2,67× respecto a bf16.
+El codec sigue una arquitectura folded cross-layer: un unico espacio compartido de r = 4096 coordenadas int4 (16 niveles impares) codifica la caché KV de las 32 capas de atencion de Llama-3.1-8B-Instruct. Cada capa lee un subconjunto r_layer = 1536, compuesto por g = 256 coordenadas globales compartidas y 1280 correspondientes a un sector de buffer circular ciclico entre capas. Ademas se conserva una ventana exacta con 4 tokens sink, una ventana local de 128 tokens y bloques de 16. La decodificacion se implementa en Triton y atiende directamente sobre los codigos int4 de 2 KB, sin desempaquetarlos a bf16, lo que reduce el trafico de HBM por capa 2,67 veces por debajo de bf16.
 
-La atención se implementa en un kernel de Triton con decodificación sin materialización ("zero-materialization Triton decode"): opera directamente sobre los códigos int4 sin descomprimirlos a bf16. Además, el códec retiene una ventana exacta de atención con `sinks = 4`, `window = 128` y `block = 16`. El códec se entrenó de forma offline mediante auto-destilación KL de 3.600 pasos sobre una única NVIDIA L4 de 24 GB, sin modificar los pesos del modelo base. No se detallan en la model card la composición del dataset de destilación, el número de tokens de entrenamiento ni el uso de RLHF o DPO.
+El entrenamiento se realizo sin modificar los pesos del modelo base (100 % congelados): 3.600 pasos de destilacion del tipo KL healing auto-destilada en una unica GPU NVIDIA L4 de 24 GB, partiendo de la salida del modelo original como referencia. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO; tampoco se especifican innovaciones como atencion lineal o SSM, ya que la innovacion principal es el esquema de compresion y la atencion directa sobre codigos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados de Llama-3.1-8B-Instruct, con la fidelidad verificada sobre LongBench (98,83 % de la puntuación bf16).
-- Atención de contexto largo eficiente: procesa contextos de 32k con hasta 1,02M de tokens en caché simultáneos en una GPU de 24 GB.
-- Recuperación de información en contexto largo: 100 % en NIAH a 32k, y 85,0 % en RULER a 32k frente a 82,5 % de bf16.
-- Integración directa con `transformers`: `kvbits.KVBitsCache` se pasa como `past_key_values` a `model.generate()`, con `attn_implementation="kvbits"` y sin modificar el modelo.
-- CLI propia: `kvbits generate --model ... --codec ... --prompt ...`.
-- Kernel de atención en Triton con soporte de CUDA Graph para servicio en lote.
-- Tool calling y function calling: heredados del modelo base, no evaluados con el códec en la información disponible.
-- Capacidades multilingües: no disponible (los idiomas del códec no se declaran en la model card).
-- Modo de razonamiento o etiquetas think: no disponible.
+- Herencia de capacidades de Llama-3.1-8B-Instruct: generacion de texto en ingles y otros idiomas, razonamiento, codigo y matematicas, dentro de los limites del modelo base.
+- Compresion de caché KV a 64 veces: de 131.072 B/token en bf16 a 2.048 B/token en int4.
+- Atencion directa sobre codigos int4 compartidos sin desempaquetado, con decodificacion en kernels Triton.
+- Sharding de sectores global y ciclico por capa: r = 4096 coordenadas totales, r_layer = 1536 por capa (256 globales + 1280 locales ciclicos).
+- Ventana exacta para tokens recientes y sinks: 4 sinks, 128 tokens de ventana, bloques de 16.
+- Integracion con Hugging Face Transformers mediante kvbits.KVBitsCache y past_key_values, sin modificar el modelo; tambien hay interfaz CLI (kvbits generate).
+- Soporte de lotes grandes con CUDA Graph en contextos de 32.000 tokens, segun el benchmark del autor.
+- Compatibilidad con el modelo base para generacion autoregresiva estandar; no se documentan capacidades especiales adicionales como tool calling o vision en el codec.
+- Estado del proyecto: 41 descargas y 0 likes en el momento de la consulta; actualizado el 2026-12-27, un dia despues de su creacion.
 
 ## Casos de uso
 
-- Servicio en lote de contexto largo en GPU de gama media: con una única L4 de 24 GB, el códec permite servir batch 32 a 32k de contexto a 68,2 tok/s, donde bf16 sufre OOM incluso a batch 2. Adecuado para resúmenes o preguntas sobre documentos sin escalar a A100/H100.
-- Resumen y extracción sobre documentos extensos: la ventana de 32k verificada y la retención exacta de las últimas 128 posiciones más 4 tokens sink permiten procesar informes, contratos o artículos largos manteniendo coherencia en las respuestas.
-- Recuperación de información en bases documentales largas (RAG con ventanas muy amplias): el 100 % en NIAH a 32k lo hace viable para localizar hechos en pasajes extensos antes de que el retriever produzca fragmentos pequeños.
-- Despliegue en entornos con memoria limitada: el códec reduce la caché en 64× frente a bf16, de modo que el consumo total de memoria queda dominado por los pesos del modelo (bf16) y no por la caché, lo que simplifica el escalado horizontal en instancias de 24 GB.
-- Evaluación de pipelines de atención larga en investigación: al ajustarse con `attn_implementation="kvbits"` sobre `transformers`, sirve como sustituto directo de bf16 en experimentos de longitud de contexto sin reescribir el código del modelo.
-- Generación de código sobre repositorios extensos: hereda las capacidades de código de Llama-3.1-8B-Instruct y permite incluir más contexto del repositorio por la reducción de memoria de la caché, aunque el rendimiento en código con el códec no está medido en la información disponible.
-- Servicio conversacional multi-turno con historial largo: la ventana exacta de 128 tokens evita degradar el turno reciente mientras el resto del historial se atiende desde los códigos int4 compartidos.
+- Atencion al cliente con conversaciones muy largas: el codec mantiene en 32.000 tokens una caché de solo 2 KB/token, por lo que un servidor con un L4 de 24 GB puede sostener historiales extensos de dialogo multi-turno sin renunciar a las ultimas 128 posiciones exactas y a los tokens sink.
+- Servicio de chat de alto lote en GPU consumer: el autor reporta 102,0 tok/s con lote 75 y 22,83 GB en una L4 a 32k, lo que permite desplegar un modelo de 8B para decenas de sesiones concurrentes en hardware modesto.
+- Analisis de documentos extensos (informes, contratos, codigo): el modelo base procesa ventanas largas y el codec reduce la memoria necesaria para mantener hasta 2,53 millones de tokens en caché agregada en el benchmark, lo que abre la puerta a procesar corpus largos por lotes.
+- Evaluacion de atencion larga en investigacion: el checkpoint permite reproducir el experimento de 32k RULER (85,0 % de exactitud, 100 % en NIAH) y comparar con SnapKV y bf16 exacto en una sola GPU de 24 GB.
+- Aceleracion de pipelines de evaluacion de agentes con muchas llamadas: la reduccion de 64 veces en memoria de caché reduce el coste de mantener estado de conversacion en un runtime de inferencia con Transformers, integrándose con past_key_values sin modificar el modelo.
+- Prototipado de sistemas de recuperacion de larga duracion: al caber contextos de decenas de miles de tokens en 24 GB, se pueden probar flujos de resumen iterativo sobre historiales completos antes de escalar a hardware mayor.
+- Generacion de codigo con contexto de repositorio: el modelo base es apto para codigo y el codec permite mantener archivos extensos en contexto; util para experi­mentos de asistencia de codigo en local en GPU que con bf16 exacto no cabrian.
 
 ## Benchmarks y rendimiento
 
-Fidelidad en contexto largo (modelo base Llama-3.1-8B-Instruct, GPU L4 de 24 GB):
+Datos publicados por el autor en la model card, medidos sobre meta-llama/Llama-3.1-8B-Instruct en una unica NVIDIA L4 de 24 GB:
 
-| Método | Caché / token | LongBench 8 tareas (media, % bf16) | RULER 32k |
+| Metodo | Cache / token | LongBench 8 tareas (% bf16) | 32k RULER |
 |---|---|---|---|
-| bf16 exacto | 131.072 B (1×) | 59,08 (100 %) | 82,5 % |
-| SnapKV (500 tok, ortogonal) | 2.048 B (64×) | 57,24 (96,89 %) | — |
-| KVBits (este códec, 2 KB/tok) | 2.048 B (64×) | 58,39 (98,83 %) | 85,0 % (100 % NIAH) |
+| Exact bf16 | 131.072 B (1x) | 59,08 (100 %) | 82,5 % |
+| SnapKV (500 tok, orthog.) | 2.048 B (64x) | 57,24 (96,89 %) | no disponible |
+| KVBits (este codec, 2 KB/tok) | 2.048 B (64x) | 58,39 (98,83 %) | 85,0 % (100 % NIAH) |
 
-Rendimiento de servicio con batch a 32k (CUDA Graph, incluye codificación, L4 de 24 GB):
-
-| Batch | bf16 exacto (FlashDecoding) | KVBits (2 KB/tok) |
+| Tamano de lote | Exact bf16 FlashDecoding | KVBits (2 KB/tok) |
 |---|---|---|
-| B = 1 | 13,0 tok/s (20,4 GB, máximo antes de OOM) | 13,6 tok/s (1,05×) |
+| B = 1 | 13,0 tok/s (20,4 GB, maximo antes de OOM) | 13,8 tok/s (1,06x) |
 | B = 2 | OOM | 24,6 tok/s |
-| B = 32 | OOM | 68,2 tok/s (21,9 GB, 1,02M tokens en caché, pico 5,25×) |
-
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+| B = 75 | OOM | 102,0 tok/s (22,83 GB, 7,84x pico) |
+| B = 79 | OOM | 100,8 tok/s (23,14 GB, 2,53M tokens en cache, 79x lote) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos del modelo base en bf16 ocupan aproximadamente 16 GB; el códec añade 403,4 MB. La caché KV a razón de 2.048 B/token implica 67,1 MB por cada 32.768 tokens (unos 2,1 GB para 1,02M tokens). En el benchmark, batch 1 a 32k consume 20,4 GB en bf16 frente a un uso muy inferior de caché con el códec; batch 32 a 32k usa 21,9 GB con KVBits.
-- GPU validadas: NVIDIA L4 de 24 GB (única GPU usada en el entrenamiento y en los benchmarks).
-- Cabe en GPUs de consumo de 24 GB (RTX 4090, RTX A5000) por la reducción de caché, aunque no hay benchmarks publicados en esas tarjetas.
-- No cabe en GPUs de consumo de 16 GB o menos con los pesos del modelo base en bf16.
-- Opciones de despliegue: librería `kvbits` sobre `transformers` (`attn_implementation="kvbits"` y `kvbits.KVBitsCache`), o la CLI `kvbits generate`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 13,6 tok/s con batch 1 y 68,2 tok/s con batch 32 a 32k en una L4 de 24 GB, con CUDA Graph y contando la codificación.
+- VRAM estimada: elcodec ocupa 403,4 MB en disco; en ejecucion requiere el modelo base Llama-3.1-8B-Instruct en bf16 (en torno a 16 GB de pesos) mas la cache KVBits de 2 KB/token. El autor documenta 22,83 GB para B = 75 con 32k de contexto y 23,14 GB para B = 79, todo dentro de 24 GB.
+- GPU recomendadas: NVIDIA L4 de 24 GB es el hardware de referencia del entrenamiento y de todos los benchmarks publicados; no se han documentado mediciones en A100, H100 u otras GPU.
+- GPU consumer: no es un modelo que quepa completo en una tarjeta de 8-12 GB, dado que los pesos bf16 del base rondan 16 GB; con cuantizacion de los pesos (no soportada por el codec segun la informacion disponible) habria que validar compatibilidad.
+- Opciones de despliegue: libreria kvbits (pip install git+https://github.com/hashgrid-labs/kvbits.git) sobre Transformers con attn_implementation="kvbits", y CLI kvbits generate. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 13,8 tok/s con B = 1 a 32k en L4 y 102,0 tok/s con B = 75, segun la tabla del autor.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Caché / token | LongBench vs bf16 | RULER 32k | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| KVBits (este códec) | Códec KV int4 cross-layer para Llama-3.1-8B | 2.048 B (64×) | 58,39 (98,83 %) | 85,0 % (100 % NIAH) | MITNC-1.0 + Llama 3.1 Community | Hugging Face, pip desde GitHub |
-| bf16 exacto | Caché KV sin comprimir | 131.072 B (1×) | 59,08 (100 %) | 82,5 % | Llama 3.1 Community | Hugging Face / transformers |
-| SnapKV (500 tok) | Compresión por selección ortogonal de tokens | 2.048 B (64×) | 57,24 (96,89 %) | no disponible | según implementación | distintas implementaciones |
-| Alternativas de DKV/quantización KV en la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | KVBits (este codec) | SnapKV (500 tok, orthog.) | bf16 exacto (FlashDecoding) |
+|---|---|---|---|
+| Tecnica | Codec int4 cross-layer + atencion Triton directa a codigos | Pruning ortogonal de 500 tokens | Cache KV sin compresion |
+| Cache por token | 2.048 B | 2.048 B | 131.072 B |
+| LongBench 8 tareas (% bf16) | 98,83 % (58,39) | 96,89 % (57,24) | 100 % (59,08) |
+| 32k RULER | 85,0 % (100 % NIAH) | no disponible | 82,5 % |
+| Lote maximo a 32k en L4 24 GB | 79 | no disponible | 1 |
+| Throughput pico a 32k en L4 | 102,0 tok/s (B = 75) | no disponible | 13,0 tok/s (B = 1) |
+| Licencia | MITNC-1.0 + Meta Llama 3.1 | no disponible | Meta Llama 3.1 (Llama-3.1-8B-Instruct) |
+| Disponibilidad | Hugging Face, 41 descargas, 2026-12-26 | no disponible | model card publica de Meta |
 
-Las cifras de SnapKV corresponden a la tabla del propio artículo; no se dispone de comparación con otros códecs como H2O, PyramidKV o KVQuant en la información proporcionada.
+La comparativa con alternativas equivalentes del mismo tamano o tarea no esta disponible en la informacion proporcionada; SnapKV y bf16 exacto son las unicas referencias publicadas por el autor en la model card.
 
 ## Limitaciones y advertencias
 
-- El códec se entrena por auto-destilación KL contra el modelo base; la pérdida de precisión medida es de 1,17 % en LongBench, pero no se ha cuantificado en tareas de generación de código o matemáticas.
-- Solo validado a 32k de contexto: aunque Llama-3.1 soporta 128k, no hay resultados del códec por encima de 32k.
-- La ventana exacta se limita a 128 tokens más 4 sinks; los tokens fuera de esa ventana se atienden a partir de códigos int4 compartidos entre capas, por lo que la fidelidad en pasajes muy alejados del final no está cuantificada más allá de las métricas agregadas.
-- Solo un único tamaño y variante: Llama-3.1-8B-Instruct. No existe códec publicado para modelos más grandes ni para otras familias.
-- Requiere GPU NVIDIA con Triton; no hay backend publicado para CPU, Metal ni ROCm.
-- Idiomas soportados no declarados en la model card.
-- Restricciones de licencia: el códec usa MITNC-1.0 (MIT + NO CLAUDE), que prohíbe su uso con Claude; la combinación con los pesos de Llama-3.1-8B-Instruct queda además sujeta a la Meta Llama 3.1 Community License y a sus requisitos de atribución y política de uso aceptable.
-- Riesgo de alucinación: heredado del modelo base; el códec no incorpora salvaguardas adicionales ni cambios en pesos del modelo.
-- Integración experimental: el repositorio y la librería se publican junto al artículo y dependen de `transformers` con un atributo de atención no estándar (`attn_implementation="kvbits"`), lo que puede romper actualizaciones de la librería.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin evidencia de uso en producción por terceros.
+- El codec no es un modelo autonomo: solo funciona con los pesos de meta-llama/Llama-3.1-8B-Instruct y la libreria kvbits; no se documenta compatibilidad con otros fines-tunes ni con pesos cuantizados del base.
+- La licencia MITNC-1.0 incluye una clausula de prohibicion de uso con Claude ("NO CLAUDE") cuyos terminos exactos conviene leer en el archivo LICENSE antes de un despliegue comercial; ademas, el uso conjunto con Llama-3.1-8B-Instruct esta sujeto a la Meta Llama 3.1 Community License.
+- Precisión aproximada, no identica a bf16: 58,39 frente a 59,08 en LongBench (perdida de 1,17 % relativo) y presion sobre el rendimiento en tareas de recuperacion larga; aunque 32k RULER sube a 85,0 % frente a 82,5 %, no debe asumirse rendimiento identico al modelo exacto en todos los dominios.
+- Riesgo de alucinacion y sesgos: heredados del modelo base Llama-3.1-8B-Instruct; la ficha del codec no documenta evaluaciones de sesgo ni de toxicidad.
+- Idiomas: la ficha no especifica idiomas soportados; debe consultarse la documentacion de Llama-3.1-8B-Instruct.
+- Hardware: las cifras de rendimiento provienen de una sola GPU NVIDIA L4 de 24 GB; no se han publicado mediciones en A100, H100 ni GPU consumer.
+- Proyecto muy reciente y poco adoptado: 41 descargas, 0 likes, creado el 2026-12-26 y actualizado el 2026-12-27; el modelo de la beta es dependiente de un paquete instalado desde GitHub (no desde PyPI) y de un paper de diciembre de 2026, por lo que la madurez de la implementacion no esta verificada.
+- Restricciones de contexto: la ventana de 128.000 tokens es del modelo base; en los ejemplos y benchmarks el codec se usa con max_len de 32.768 y no se documenta comportamiento a 128k.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lucianbicsi/kvbits-llama-3.1-8b-instruct
+- Hugging Face del codec: https://huggingface.co/lucianbicsi/kvbits-llama-3.1-8b-instruct
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Artículo arXiv: https://arxiv.org/abs/2612.40502
-- Página del artículo en Hugging Face Papers: https://huggingface.co/papers/2612.40502
+- Paper arXiv: https://arxiv.org/abs/2612.40502
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2612.40502
 - Repositorio GitHub: https://github.com/hashgrid-labs/kvbits
-- Instalación: `pip install git+https://github.com/hashgrid-labs/kvbits.git`
-- Licencia del códec: archivo `LICENSE` en el repositorio del modelo
+- Licencia del codec: archivo LICENSE en el repositorio de Hugging Face del modelo

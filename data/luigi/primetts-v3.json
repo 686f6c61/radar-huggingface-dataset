@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Luigi/PrimeTTS-v3",
+  "slug": "luigi-primetts-v3",
+  "author": "Luigi",
+  "url": "https://huggingface.co/Luigi/PrimeTTS-v3",
+  "created_at": "2026-12-29T08:54:13.000Z",
+  "updated_at": "2026-12-29T08:54:48.000Z",
+  "license": "posl-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "tts",
+    "voice-cloning",
+    "streaming",
+    "zh-tw",
+    "mandarin",
+    "english",
+    "edge",
+    "zh",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 348509156,
+  "storage_human": "349 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Luigi — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Luigi",
+      "snippet": "Luigi ... Luigi (ルイージ, Ruīji?) est un personnage de jeu vidéo, frère de Mario dans la série de jeux vidéo du même nom. Il apparaît …"
+    },
+    {
+      "title": "Luigi - Super Mario Wiki, the Mario encyclopedia",
+      "url": "https://www.mariowiki.com/Luigi",
+      "snippet": "Luigi is Mario's younger but taller twin brother, the secondary protagonist of the Super Mario franchise, and the main protagonist of …"
+    },
+    {
+      "title": "Luigi Mangione - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Luigi_Mangione",
+      "snippet": "Luigi Nicholas Mangione[f] (born May 6, 1998) is an American former computer engineer, data scientist, and video game creator who …"
+    },
+    {
+      "title": "Luigi | Wiki Mario | Fandom",
+      "url": "https://mario.fandom.com/fr/wiki/Luigi",
+      "snippet": "Luigi existe depuis Mario Bros. et revient dans presque tous les opus. À première vue, Luigi se présente comme un peureux …"
+    },
+    {
+      "title": "Luigi - Wiki Mario, l’encyclopédie en ligne dédiée à Mario et à ses …",
+      "url": "https://wikimario.fr/Luigi",
+      "snippet": "Luigi est un protagoniste des séries de jeux vidéo Super Mario, Super Mario Bros. et Super Mario Land. Il est un humain originaire …"
+    }
+  ]
+}

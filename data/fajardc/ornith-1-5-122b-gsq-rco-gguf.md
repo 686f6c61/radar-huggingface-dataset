@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Ornith-1.5-122B-GSQ-RCO-GGUF es una cuantización comunitaria, realizada por el usuario fajardc, del modelo ornith-ai/Ornith-1.5-122B, un modelo de mezcla de expertos (MoE) de 122.111 millones de parámetros construido sobre la arquitectura Qwen3.5-122B-A10B, con aproximadamente 10.000 millones de parámetros activos por token. Esta ficha describe concretamente el artefacto GGUF cuantizado, no el modelo original en precisión completa.
+Ornith-1.5-122B-GSQ-RCO-GGUF es una cuantización comunitaria en formato GGUF del modelo ornith-ai/Ornith-1.5-122B, un modelo de mezcla de expertos (MoE) de 122.111.526.912 parámetros construido sobre la arquitectura Qwen3.5-122B-A10B (identificador `qwen35moe`), con unos 10.000 millones de parámetros activos por token. La publicación la firma el usuario fajardc y no constituye una versión oficial ni del equipo Ornith ni de Qwen; aplica métodos publicados por el DAS Lab del IST Austria (GSQ y RCO).
 
-El archivo emplea dos técnicas del DAS Lab del IST Austria: GSQ (Gumbel-Softmax Quantization), que refina los códigos enteros de cada tensor contra las activaciones reales que recibe, y RCO (Riemannian Constrained Optimization), que asigna un tipo de cuantización por tensor bajo un presupuesto exacto de tamaño minimizando la divergencia KL frente al modelo BF16. El resultado es una cuantización de precisión mixta de 53,45 GB (3,502 bits por peso) en la que los tensores fuera de los expertos enrutados se mantienen en Q6_K y los expertos reciben tipos entre IQ2_XS y Q4_K.
+El interés de esta ficha reside en la técnica de cuantización: el archivo ocupa 53,45 GB (49,78 GiB) con una media de 3,502 bits por peso, combinando tipos heterogéneos por tensor (de IQ2_XS a Q4_K en los expertos enrutados) y Q6_K en todos los tensores cuantizados fuera de los expertos. Frente al modelo BF16, el autor reporta una divergencia KL media de 0,1177 en WikiText-2, 0,0488 en código C++ y 0,0561 en instrucciones de Open-Platypus, con tasas de coincidencia en el top-1 superiores al 87 %.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de 122B con 262.144 tokens de contexto en hardware de consumo de gama alta (el autor lo generó en un equipo con una RTX 3090 y una RTX 3070 Ti), manteniendo una divergencia KL media de 0,0488-0,1177 según dominio frente al modelo BF16. Es una cuantización no oficial, no publicada por el equipo de Ornith ni por el de Qwen.
+El modelo soporta una ventana de contexto de 262.144 tokens y está pensado para ejecución local con llama.cpp. Esta cuantización contiene únicamente el modelo de lenguaje: no incluye el codificador de visión ni la cabeza MTP del modelo original, que deben añadirse por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen35moe` (MoE híbrida: 48 capas, 36 Gated DeltaNet + 12 de atención completa, 256 expertos, 8 activos + 1 compartido) |
-| Parametros totales | 122.111.526.912 (~122B) |
-| Parametros activos | ~10B por token (variante A10B) |
+| Arquitectura | qwen35moe (MoE sobre Qwen3.5-122B-A10B): 48 capas (36 Gated DeltaNet + 12 atención completa), 256 expertos, 8 activos + 1 compartido |
+| Parametros totales | 122.111.526.912 (122,1 B) según metadatos del Hub |
+| Parametros activos | ~10 B por token (de la nomenclatura A10B del modelo base) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Precisión mixta: IQ2_XS a Q4_K en expertos enrutados; Q6_K en el resto de tensores cuantizados; 3,502 bpw medios |
+| Tipos de cuantizacion | Mezcla heterogénea por tensor: IQ2_XS a Q4_K en expertos enrutados y Q6_K en el resto de tensores cuantizados; presupuesto global de 3,502 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (dos partes: `-00001-of-00002.gguf` y `-00002-of-00002.gguf`) |
+| Formato de pesos | GGUF (dos fragmentos: 26,79 GB + 26,66 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una MoE sobre la arquitectura Qwen3.5-122B-A10B: 48 capas, de las cuales 36 son Gated DeltaNet (atención lineal con estado recurrente) y 12 son de atención completa, con 256 expertos por capa y 8 activos más 1 compartido. El checkpoint original incluye además un codificador de visión y una cabeza de predicción multi-token (MTP) para decodificación especulativa, ninguno de los cuales está presente en este archivo GGUF.
+El modelo base emplea una arquitectura de mezcla de expertos con 48 capas, de las cuales 36 son bloques Gated DeltaNet y 12 son de atención completa. Cada capa enruta tokens hacia 256 expertos, activando 8 expertos enrutados más 1 compartido, lo que da lugar a unos 10.000 millones de parámetros activos sobre un total de 122.111.526.912.
 
-El proceso de cuantización parte del checkpoint original en BF16 y aplica GSQ para refinar los códigos enteros de cada tensor contra sus entradas reales, seguido de RCO para seleccionar el tipo de cada tensor bajo un presupuesto de 3,50 bits por peso, minimizando la KL del modelo completo. Las Hessianas se calcularon con el doble de tokens de calibración en la revisión de noviembre de 2026, y los pesos continuos (escalas de bloque, normas y routers) se ajustaron de extremo a extremo contra la salida del modelo BF16. No se dispone de información sobre los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO).
+La cuantización no sigue un esquema uniforme. Para cada tensor se refinan los códigos enteros con GSQ (Gumbel-Softmax Quantization) frente a las entradas reales que ese tensor observa, evaluando todos los tipos candidatos; a continuación RCO (Riemannian Constrained Optimization) elige un tipo por tensor bajo un presupuesto de tamaño exacto, minimizando la divergencia KL de la salida global respecto al modelo BF16. El presupuesto coincide con el que ISTA emplea en sus publicaciones IQ3_S: 3,50 bits por peso sobre el archivo completo. Además, desde la revisión del 11 de noviembre de 2026, todos los tensores cuantizados fuera de los expertos enrutados (proyecciones de atención y DeltaNet, expertos compartidos, embeddings y cabeza, un 5 % de los pesos) se fijan en Q6_K para que RCO concentre el presupuesto en los expertos; las matrices hessianas provienen del doble de tokens de calibración y se aplicó un ajuste extremo a extremo de escalas de bloque, normas y routers contra el modelo BF16.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de 262.144 tokens.
-- Razonamiento y respuesta a instrucciones, según los dominios de evaluación reportados (Open-Platypus).
-- Generación de código, con divergencia KL medida específicamente sobre código fuente C++ de llama.cpp.
-- Procesamiento de imagen y texto (`image-text-to-text`), siempre que se cargue un proyector de visión (mmproj) GGUF externo, ya que este archivo no lo incluye.
-- Decodificación especulativa mediante la cabeza MTP, disponible solo si se exporta por separado desde el checkpoint original y se carga con `-md` en `llama-server`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional y procesamiento de instrucciones (etiqueta de pipeline `conversational`).
+- Razonamiento y código: hay mediciones específicas de fidelidad de cuantización sobre código fuente C++ y sobre instrucciones de Open-Platypus.
+- Multilingüismo: no disponible (no se declaran idiomas soportados).
+- Entrada de imagen: el modelo base la soporta, pero esta cuantización no incluye el proyector de visión; requiere cargar un `mmproj` GGUF aparte (por ejemplo, el de bartowski para Ornith-1.5-122B).
+- Decodificación especulativa: el modelo base dispone de cabeza MTP, ausente en este archivo; puede exportarse con `convert_hf_to_gguf.py --mtp` y pasarse a `llama-server` con `-md`.
+- Tool calling y agentes multi-paso: no disponible como capacidad documentada de forma explícita en la información proporcionada.
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto largo: con 262.144 tokens de ventana, el modelo puede mantener conversaciones o procesar documentos extensos (manuales, expedientes, bases de código) sin truncar, algo viable en un equipo con 64 GB de RAM y GPU de 24 GB gracias a los 53,45 GB del archivo y al offload parcial.
-- Generación y revisión de código en local: la cuantización conserva una KL de 0,0488 y un 94,62 % de coincidencia en top-1 sobre código C++ de llama.cpp, por lo que es adecuada para autocompletado, refactorización y explicación de código en estaciones de trabajo sin acceso a la nube.
-- Procesamiento de documentación técnica con imágenes: cargando un mmproj compatible (por ejemplo, el bf16 de bartowski), el modelo puede responder preguntas sobre capturas, diagramas y documentos escaneados junto a texto largo.
-- Despliegue en servidor de inferencia local con llama.cpp: `llama-server` puede servir el modelo dividido en dos archivos y, opcionalmente, usar la cabeza MTP como draft para decodificación especulativa, reduciendo latencia en generación token a token.
-- Evaluación e investigación de técnicas de cuantización: al documentar KL, tasa top-1 y ratio de perplejidad por dominio, el archivo sirve como referencia reproducible para comparar GSQ-RCO frente a cuantizaciones uniformes IQ3_S.
-- Prototipado de agentes y automatizaciones: el tamaño del modelo y su contexto permiten construir pipelines de razonamiento multi-paso sobre repositorios o corpus largos en hardware de una sola máquina, aunque el soporte explícito de tool calling no está documentado.
-- Fine-tuning o experimentación educativa: al ser MIT y GGUF, puede usarse como base para experimentos de inferencia en entornos académicos con GPUs de consumo.
+- Ejecución local de un MoE de 122 B en escritorio: con 49,78 GiB de archivo, el modelo cabe en un equipo de gama alta con GPU de 24 GB más memoria del sistema, escenario exacto en el que el autor construyó la cuantización (Ryzen 9 5900X, 64 GB de RAM, RTX 3090 y RTX 3070 Ti).
+- Asistencia de código con contexto largo: los 262.144 tokens de ventana permiten cargar repositorios o ficheros fuente completos y la degradación medida frente a BF16 en C++ es la más baja de las tres (KLD 0,0488, 94,62 % de coincidencia top-1).
+- Procesamiento de documentos extensos: resumen y extracción sobre textos largos aprovechando la ventana máxima, siempre teniendo en cuenta que no se declaran idiomas soportados.
+- Servicio de chat con `llama-server`: el repositorio es compatible con endpoints de Hugging Face (`endpoints_compatible`) y la arquitectura `qwen35moe` está soportada por llama.cpp.
+- Comparación y estudio de métodos de cuantización: sirve de referencia reproducible para investigar el efecto de GSQ y RCO por tensor frente a cuantizaciones uniformes IQ3_S.
+- Despliegue con visión añadiendo el `mmproj` de bartowski: amplía el caso de uso a descripción de imágenes y consultas sobre capturas o diagramas, aunque el LLaVA-style projector no forma parte de esta publicación.
+- Decodificación especulativa experimental: exportando la cabeza MTP a un GGUF Q8_0 y cargándola con `-md`, se reduce la latencia en hardware con memoria disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de fidelidad frente al modelo BF16, medidas sobre 100 fragmentos de 512 tokens por dominio, con dominios excluidos de calibración y ajuste:
+No se publican benchmarks de evaluación tipo MMLU, HumanEval o GSM8K en la información disponible. El autor reporta únicamente métricas de fidelidad de cuantización frente al GGUF BF16 del mismo modelo (100 fragmentos de 512 tokens por dominio, dominios excluidos de calibración y ajuste):
 
-| Dominio | KL media | Misma top-1 | Ratio de perplejidad vs BF16 |
+| Dominio | KLD medio | Coincidencia top-1 | Ratio de PPL vs BF16 |
 |---|---|---|---|
 | WikiText-2 test (prosa enciclopédica) | 0,1177 | 87,03 % | 0,938 |
 | Código fuente C++ (llama.cpp) | 0,0488 | 94,62 % | 0,985 |
 | Open-Platypus, filas reservadas (instrucciones) | 0,0561 | 94,28 % | 0,964 |
 
-La revisión del 11 de noviembre de 2026 mejoró la KL frente a la primera publicación: −8,8 % en WikiText-2, −12,0 % en C++ y −20,2 % en Open-Platypus. El autor advierte que el ratio de perplejidad inferior a 1 no implica superioridad sobre BF16, sino un efecto del ajuste de extremo a extremo.
+En la primera versión (revisión `3e3ca36fc174af27dd9321572004d319cc654ad7`) los valores eran 0,1291, 0,0554 y 0,0703 respectivamente, es decir, una mejora del −8,8 %, −12,0 % y −20,2 % en la reconstrucción. El autor advierte que el ratio de PPL inferior a 1 no implica un archivo mejor que BF16: la tuning extremo a extremo asigna en media algo menos de probabilidad al token correcto (1,2, 0,3 y 0,6 puntos menos en los tres dominios), pero más donde BF16 da poca probabilidad. La métrica válida de cercanía a BF16 es la KLD.
 
 ## Requisitos de hardware
 
-- Tamaño en disco: 53,45 GB (49,78 GiB) repartidos en dos archivos de 26,79 GB y 26,66 GB.
-- VRAM estimada: el archivo completo no cabe en una GPU de consumo; se requiere offload a RAM del sistema. El autor lo generó con 64 GB de RAM, una RTX 3090 (24 GB) y una RTX 3070 Ti.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para offload parcial de capas; A100 40/80 GB o H100 para carga completa en GPU.
-- Cabe en GPU de consumo: solo parcialmente, mediante offload de capas con llama.cpp; no cabe entero en ninguna GPU de consumo actual.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), con soporte de los dos archivos divididos, mmproj externo para visión y draft MTP con `-md`. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el archivo pesa 53,45 GB (49,78 GiB) en dos fragmentos; en inferencia híbrida o parcialmente offloaded parte de los pesos reside en memoria del sistema, por lo que se recomienda al menos 64 GB de RAM más VRAM de GPU en un sistema de consumo alto.
+- GPU recomendadas: el autor validó con RTX 3090 y RTX 3070 Ti; en entornos profesionales son razonables A100 80 GB, H100 80 GB o configuraciones multi-GPU de 2×24 GB para colocar el modelo completo en VRAM.
+- Cabe en GPU de consumo: parcialmente, con offloading a RAM; no cabe completo en una sola RTX 4090 (24 GB) ni en la RTX 3090, dado el tamaño de ~50 GiB.
+- Opciones de despliegue: llama.cpp y `llama-server` (nativos); Ollama puede cargar GGUF; vLLM y TGI no documentados para esta cuantización.
+- Latencia y throughput: no disponibles; se espera impacto positivo si se añade la cabeza MTP para decodificación especulativa (Q8_0 como borrador), pero no hay números publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| fajardc/Ornith-1.5-122B-GSQ-RCO-GGUF | 122B totales, ~10B activos | 262.144 | GGUF mixto, 53,45 GB | MIT | Cuantización comunitaria con GSQ-RCO; sin visión ni MTP incluidos |
-| ornith-ai/Ornith-1.5-122B | 122B totales, ~10B activos | 262.144 | BF16 (original) | MIT | Modelo base; incluye visión y MTP; requiere hardware de laboratorio |
-| bartowski/Ornith-1.5-122B-GGUF | 122B totales, ~10B activos | 262.144 | GGUF (cuantizaciones estándar) | MIT | Cuantización alternativa; proporciona mmproj bf16 compatible con este archivo |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | no disponible | no disponible | GGUF GSQ-RCO | no disponible | Referencia metodológica citada por el autor, no un modelo comparable directo |
+| Ornith-1.5-122B-GSQ-RCO-GGUF (esta ficha) | 122,1 B totales, ~10 B activos | 262.144 | GGUF, 53,45 GB, 3,502 bpw | MIT | Cuantización personal con GSQ + RCO; sin visión ni MTP integrados |
+| Ornith-1.5-122B (modelo base) | 122,1 B totales, ~10 B activos | 262.144 | BF16 safetensors (no disponible tamaño exacto) | MIT | Incluye codificador de visión y cabeza MTP |
+| Ornith-1.5-122B-GGUF (bartowski) | 122,1 B totales, ~10 B activos | 262.144 | GGUF + `mmproj` bf16 | MIT | Cuantizaciones estándar; el proyector de visión es compatible con esta publicación |
+| Qwen3.8-Flash-Next-GSQ-RCO-GGUF (ISTA-DASLab) | no disponible | no disponible | GGUF IQ3_S con 3,50 bpw | no disponible | Referencia metodológica del procedimiento GSQ-RCO seguido aquí |
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: no está publicada por el equipo de Ornith, el de Qwen ni el IST Austria; cualquier problema de calidad debe atribuirse al cuantizador.
-- Sin visión ni MTP en el archivo: para entrada de imágenes hace falta un mmproj externo y para decodificación especulativa un draft GGUF exportado aparte.
-- Divergencia respecto a BF16 no nula: entre el 5,4 % y el 13 % de los tokens no coinciden en top-1 según dominio, con mayor degradación en prosa enciclopédica (KL 0,1177) que en código o instrucciones.
-- Riesgo de alucinación: inherente al modelo base; no se documentan evaluaciones de veracidad en la información disponible.
-- Idiomas soportados no documentados: no hay lista oficial de idiomas en esta ficha ni en la model card.
-- Sesgos: no disponibles en la información proporcionada.
-- Licencia MIT: permite uso comercial, pero se recomienda verificar la licencia del modelo base y de cualquier mmproj de terceros cargado junto al modelo.
-- Requisitos de memoria: con 53,45 GB en disco y offload parcial, el rendimiento depende críticamente del ancho de banda de RAM y del número de capas descargadas a CPU.
-- Compatibilidad de herramientas: solo se documenta llama.cpp; otros motores de inferencia no están verificados.
+- No es una publicación oficial: la cuantización la realizó una persona en un escritorio doméstico; no está respaldada por el equipo Ornith, el del modelo Qwen ni el IST Austria.
+- Ausencia de visión en este archivo: sin un `mmproj` cargado aparte no se pueden pasar imágenes, pese a la etiqueta `image-text-to-text` del pipeline.
+- Ausencia de MTP: no lleva la cabeza de decodificación especulativa; hay que exportarla del checkpoint original si se quiere usar.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; aplican por herencia del modelo base BF16.
+- Idiomas: no se declaran; la evaluación de cuantización cubre dominios en inglés, por lo que el comportamiento multilingüe no está verificado.
+- Contexto: 262.144 tokens declarados para el modelo base; no se han publicado mediciones específicas de este GGUF a esa longitud.
+- Licencia MIT: permite uso comercial y modificación, pero conviene citar autor y métodos (GSQ/RCO) correctamente.
+- Cifras de rendimiento: las métricas publicadas son divergencias KL y ratio de PPL, no benchmarks de tarea; no existe evidencia empírica de calidad en tareas concretas (código, matemáticas, QA) para este archivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fajardc/Ornith-1.5-122B-GSQ-RCO-GGUF
+- Hugging Face: https://huggingface.co/fajardc/Ornith-1.5-122B-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
-- Licencia del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B/blob/main/LICENSE
-- Referencia metodológica GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Proyector de visión alternativo: https://huggingface.co/bartowski/Ornith-1.5-122B-GGUF
-- Paper GSQ (arXiv:2405.14852): https://arxiv.org/abs/2405.14852
-- Paper RCO (arXiv:2604.18556): https://arxiv.org/abs/2604.18556
-- Paper adicional citado (arXiv:2605.00649): https://arxiv.org/abs/2605.00649
+- Referencia GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Proyector de visión sugerido (bartowski): https://huggingface.co/bartowski/Ornith-1.5-122B-GGUF
+- Papers referenciados en tags: arxiv:2405.14852, arxiv:2604.18556, arxiv:2605.00649

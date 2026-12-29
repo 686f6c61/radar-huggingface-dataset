@@ -2,112 +2,116 @@
 
 ## Resumen
 
-KVBits para Qwen3-4B es un códec de compresión de caché KV entrenado y autocontenido, desarrollado por Lucian Bicsi (hashgrid-labs), que se aplica sobre el modelo base Qwen/Qwen3-4B sin modificar sus pesos. Su función es reducir el coste de memoria de la caché KV en inferencia de contexto largo: pasa de 147.456 B/token en `bf16` a 2.048 B/token en códigos `int4` (compresión bruta de 72x, y 56x de huella total con contexto de 32k).
+KVBits Qwen3-4B es un códec de caché KV preentrenado y autocontenido que comprime la caché de atención de Qwen/Qwen3-4B a 2.048 bytes por token en `int4` (frente a los 147.456 bytes por token en `bf16`), lo que supone una compresión bruta de 72x y una reducción de huella total de 56x con 32k de contexto. Lo desarrolla Lucian Bicsi (organización hashgrid-labs) y se publica como modelo independiente de 0,5 GB en el Hub, con el artículo "The 2KB Token: Attending Directly to a Shared Cross-Layer KV Cache" (arXiv:2612.40502).
 
-La innovación técnica es un códec plegado entre capas: las 36 capas comparten un espacio de 4.096 coordenadas `int4`, y cada capa lee solo 1.536 (256 globales más 1.280 de un sector cíclico de ring-buffer). Durante la decodificación, un kernel de Triton atiende directamente sobre los códigos `int4` compartidos sin materializar claves ni valores en `bf16`.
+El problema que resuelve es el cuello de botella de memoria de la caché KV en inferencia de contexto largo: en lugar de recomprimir o descartar tokens, el códec almacena una única representación compartida entre las 36 capas y la atención lee directamente esos códigos `int4` sin materializarlos de vuelta a `bf16`. Es relevante porque mantiene el 99,30% del rendimiento medio de LongBench en 8 tareas respecto a `bf16` exacto, con un 100% en NIAH a 32k, y permite servir lotes de 169 peticiones a 32k en una sola GPU L4 de 24 GB que con `bf16` se queda sin memoria a partir de lote 3.
 
-Es relevante porque habilita contextos de 32k y lotes grandes (hasta 2,05 millones de tokens en caché con 19 GB) en una única GPU de 24 GB, y lo hace con pérdida mínima de precisión: 56,92 frente a 57,31 en la media de 8 tareas de LongBench (99,32 % del `bf16` exacto).
+Los pesos del modelo base permanecen 100% congelados: solo se entrena el códec, en unas 4-6 horas sobre una NVIDIA L4 de 24 GB mediante destilación propia con reparación KL en 3.600 pasos. No es un modelo nuevo, sino un componente de inferencia que se enchufa en `transformers` sin parchear el modelo.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Códec de caché KV plegado entre capas sobre transformer Qwen3-4B; atención con kernel Triton sobre códigos `int4` compartidos |
-| Parámetros totales | No disponible para el códec; el modelo base Qwen3-4B tiene 4B (dato de referencia) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens en los benchmarks; caché configurable vía `max_len` |
-| Tipos de cuantización | `int4` con 16 niveles impares (`-15` a `15`), 4.096 coordenadas compartidas, ventana exacta `sinks=4`, `window=128`, `block=16` |
-| Idiomas soportados | No disponibles |
-| Licencia | MIT + NO CLAUDE (MITNC-1.0) |
-| Formato de pesos | Checkpoint `.pt` (`kvbits_qwen3-4b_sector1536_r4096_folded.pt`, 453,8 MB) |
+| Arquitectura | Códec de caché KV `int4` plegado entre capas sobre Transformer decoder Qwen3-4B (36 capas); códec compartido global + sector cíclico en anillo |
+| Parametros totales | 4B en el modelo base Qwen/Qwen3-4B (pesos congelados); el códec suma un checkpoint de 453,8 MB |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens soportados en el ejemplo de referencia; compresión 56x de huella a 32k |
+| Tipos de cuantizacion | `int4` de 16 niveles impares ({-15, ..., 15}) con ancho de código `r = 4096`; 2.048 bytes/token; compatible con SnapKV al 50% (1.024 bytes/token) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT + NO CLAUDE (MITNC-1.0), etiquetada como `other` en el Hub |
+| Formato de pesos | Checkpoint `.pt` (`kvbits_qwen3-4b_sector1536_r4096_folded.pt`, 453,8 MB); el modelo base en safetensors en Qwen/Qwen3-4B |
 
-Geometría del códec: `r = 4096` coordenadas `int4`, `r_layer = 1536` por capa (`g = 256` globales + 1.280 cíclicas locales), 2.048 bytes/token.
+Geometría del códec: `r = 4096` coordenadas `int4` totales; cada una de las 36 capas lee solo `r_layer = 1536` (`g = 256` globales compartidas + 1.280 de sector local cíclico). Ventana exacta: `sinks = 4`, `window = 128`, `block = 16`.
 
 ## Arquitectura y entrenamiento
 
-El códec se apoya en el transformer Qwen3-4B (36 capas) y sustituye la caché KV estándar por un código compartido entre capas. Cada token se representa con 4.096 coordenadas `int4` cuantizadas en 16 niveles impares; cada capa atiende sobre un subconjunto de 1.536 coordenadas (256 globales más 1.280 procedentes de un sector cíclico de ring-buffer), lo que reduce el tráfico HBM por capa 2,67 veces por debajo del `bf16`. La atención se ejecuta con un kernel Triton que no materializa claves ni valores descomprimidos ("zero-materialization").
+KVBits sustituye la caché KV convencional por un códec `int4` compartido entre capas con estructura de sector cíclico tipo anillo. La atención decodifica en Triton directamente sobre los códigos `int4` de 2 KB por token sin descomprimir claves ni valores a `bf16` ("zero-materialization"), y el reparto global + sector cíclico reduce el tráfico HBM por capa 2,67x respecto a `bf16`. El mecanismo exacto mantiene `sinks = 4` tokens y una ventana local de 128 tokens en precisión exacta, con bloques de 16.
 
-El entrenamiento es offline y no toca los pesos del modelo base, que permanecen 100 % congelados. Se realizó un proceso de self-distillation con pérdida KL ("KL healing") de 3.600 pasos, aproximadamente 4-6 horas en una sola NVIDIA L4 de 24 GB. El artículo de referencia es arXiv:2612.40502, "The 2KB Token: Attending Directly to a Shared Cross-Layer KV Cache".
+El entrenamiento es offline y solo afecta al códec: los pesos de Qwen3-4B están congelados al 100%. El proceso consiste en 3.600 pasos de destilación propia con reparación KL ("self-distilled KL healing") durante unas 4-6 horas en una única GPU NVIDIA L4 de 24 GB. La model card no detalla la composición del dataset de calibración ni el número de tokens usados, por lo que esos datos se consideran no disponibles.
+
+Integración: la librería `kvbits` expone `kvbits.register_attention()`, `kvbits.Codec.from_pretrained()` y `kvbits.KVBitsCache(codec, max_len=32768)`, que se pasan como `past_key_values` a `model.generate()` de `transformers` con `attn_implementation="kvbits"`. También hay una CLI `kvbits generate --model ... --codec ...`.
 
 ## Capacidades
 
-- Compresión de caché KV a 2.048 B/token (`int4`, 72x respecto a `bf16`) manteniendo el 99,32 % de la precisión media de LongBench del modelo exacto.
-- Decodificación Triton sin materialización, compatible con CUDA Graph, que incluye el coste de codificación.
-- Integración directa en `transformers` mediante `kvbits.KVBitsCache`, `attn_implementation="kvbits"` y `past_key_values`, además de CLI `kvbits generate`.
-- Soporte de lotes grandes mediante sector sharding global y cíclico (hasta B=64 en 19 GB con 32k de contexto).
-- Ventana exacta de atención (`sinks=4`, `window=128`, `block=16`) combinada con la compresión para mantener el recall en el contexto largo (100 % NIAH en 32k RULER).
-- Combinable con estrategias de poda de tokens como SnapKV al 50 %, alcanzando 1.024 B/token (144x) con 56,95 de media en LongBench.
-- Capacidades heredadas del modelo base Qwen3-4B (generación de texto, razonamiento, código, etiquetas think, tool calling): no detalladas en la información disponible para este códec.
+- Generación de texto autoregresiva con contexto largo (hasta 32k tokens en el ejemplo documentado) heredando las capacidades de Qwen/Qwen3-4B.
+- Compresión de caché KV a 2.048 bytes/token con 72x de compresión bruta y 56x de huella total a 32k.
+- Decodificación en Triton sin materialización de claves y valores a `bf16`, con soporte de CUDA Graph en el benchmark de throughput.
+- Reducción de tráfico HBM por capa 2,67x por debajo de `bf16` gracias al reparto global + sector cíclico de 1.536 coordenadas `int4` por capa.
+- Combinación con SnapKV al 50% para llegar a 1.024 bytes/token (144x de compresión) con 99,37% de la media `bf16` en LongBench.
+- Integración directa con `transformers` mediante `attn_implementation="kvbits"` y `KVBitsCache` como `past_key_values`.
+- Uso con procesamiento de lotes grandes: hasta lote 169 a 32k en una L4 de 24 GB (5,41M tokens en caché).
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento propias distintas de las del modelo base; no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atención sobre documentos largos en una única GPU de 24 GB: con 2.048 B/token, un contexto de 32k ocupa unos 64 MB de caché por secuencia, lo que permite procesar informes, contratos o expedientes completos sin trocear.
-- Servicio de chat con lotes grandes: los benchmarks muestran B=64 con 66,6 tok/s y 2,05M de tokens en caché dentro de 19 GB, adecuado para entornos multiinquilino con presupuesto de VRAM limitado.
-- RAG con ventana amplia: la ventana exacta más el códec mantienen 99,32 % de LongBench, por lo que se puede inyectar más evidencia recuperada por consulta sin degradar la fidelidad.
-- Análisis de código en repositorios completos: el contexto de 32k con 100 % NIAH en 32k RULER permite localizar definiciones cruzadas entre ficheros sin recuperación externa costosa.
-- Experimentación en investigación: el códec se entrena en una L4 de 24 GB en 4-6 horas y el checkpoint ocupa 453,8 MB, lo que facilita reproducir el método con presupuesto reducido.
-- Evaluación de estrategias híbridas de compresión: combinable con SnapKV (50 %) para llegar a 1.024 B/token y 144x con 56,95 de media, útil para comparar trade-offs de memoria y precisión.
-- Despliegue en inferencia de baja latencia por lote: con CUDA Graph y codificación incluida, B=1 da 20,2 tok/s frente a 18,6 tok/s del `bf16` exacto, es decir, no solo ahorra memoria sino que mejora el throughput.
+- Atención al cliente automatizada sobre documentos largos: con 32.768 tokens de ventana y 2 KB por token, un único servidor L4 puede mantener cientos de conversaciones multi-turno abiertas simultáneamente (lote 169 medido a 32k) donde `bf16` se queda sin memoria a partir de lote 3.
+- Analítica sobre repositorios y contratos extensos: ingestión de 32k tokens por petición con solo 56 MB de caché KV por secuencia, apto para resumen y extracción sobre corpus legales o técnicos con memoria limitada a 24 GB.
+- Servicio de inferencia de alto rendimiento con vLLM o backend propio: con CUDA Graph y codificación incluida, KVBits pasa de 18,6 a 20,8 tok/s en lote 1 y de 33,0 a 43,7 tok/s en lote 3, lo que permite cumplir SLA por petición con una sola tarjeta.
+- Evaluación de modelos de contexto largo: el códec permite reproducir configuraciones de 32k en hardware consumer, con 85,0% en RULER y 100% en NIAH, útil para validar prompts largos sin clústeres A100/H100.
+- Prototipado de sistemas RAG con ventanas amplias: al mantener el 99,30% del rendimiento LongBench de `bf16`, se puede experimentar con chunks de mayor tamaño y más documentos recuperados sin caer en la degradación típica de StreamingLLM (70,1%).
+- Despliegue en demanda de Qwen3-4B a 32k: la compresión 72x reduce la memoria de la caché de 147 KB/token a 2 KB/token, permitiendo 1.024 peticiones simultáneas a 32k con 34,05M tokens en caché a 583 tok/s sobre una tarjeta de 96 GiB Blackwell, según la model card.
+- Combinación con SnapKV al 50% para entornos aún más restringidos: el resultado de 1.024 bytes/token (144x de compresión) mantiene 56,95 en la media de 8 tareas de LongBench (99,37% de `bf16`), adecuado para despliegues de bajo presupuesto de VRAM.
 
 ## Benchmarks y rendimiento
 
-LongContext accuracy (Qwen3-4B, NVIDIA L4 de 24 GB):
+Long-context (Qwen/Qwen3-4B, única NVIDIA L4 de 24 GB):
 
-| Método | Caché / token | Media LongBench (8 tareas, % `bf16`) | RULER 32k |
-|---|---|---|---|
-| `bf16` exacto | 147.456 B (1x) | 57,31 (100 %) | 87,5 % |
-| StreamingLLM (4+444) | 2.064 B (71x) | 40,19 (70,1 %) | — |
-| SnapKV (448 tok, orthog.) | 2.064 B (71x) | 54,87 (95,7 %) | — |
-| KIVI-2 (`g=32, W=128`) | 27.648 B (5,3x) | 56,62 (98,8 %) | — |
-| KVBits (2 KB/tok) | 2.048 B (72x) | 56,92 (99,32 %) | 85,0 % (100 % NIAH) |
-| KVBits + SnapKV (50 %) | 1.024 B (144x) | 56,95 (99,37 %) | — |
+| Método | Caché / token | Media LongBench 8 tareas (% `bf16`) | RULER 32k |
+| :--- | :---: | :---: | :---: |
+| `bf16` exacto | 147.456 B (1x) | 57,31 (100%) | 87,5% |
+| StreamingLLM (4+444) | 2.064 B (71x) | 40,19 (70,1%) | — |
+| SnapKV (448 tok, ortogonal) | 2.064 B (71x) | 54,87 (95,7%) | — |
+| KIVI-2 (`g=32, W=128`) | 27.648 B (5,3x) | 56,62 (98,8%) | — |
+| **KVBits (2 KB/tok)** | **2.048 B (72x)** | **56,91 (99,30%)** | **85,0% (100% NIAH)** |
+| **KVBits + SnapKV (50%)** | **1.024 B (144x)** | **56,95 (99,37%)** | — |
 
-Throughput con batching a 32k (CUDA Graph, incluida la codificación, L4 de 24 GB):
+Throughput en servicio por lotes a 32k (CUDA Graph, incluyendo codificación, L4 de 24 GB):
 
-| Batch | `bf16` FlashDecoding | KVBits (2 KB/tok) |
-|---|---|---|
-| B = 1 | 18,6 tok/s | 20,2 tok/s (1,09x) |
-| B = 3 | 33,1 tok/s (22,3 GB, máximo antes de OOM) | 37,4 tok/s (1,13x) |
-| B = 4 | OOM | 43,9 tok/s |
-| B = 64 | OOM | 66,6 tok/s (19,0 GB, 2,05M de tokens en caché, 2,01x pico) |
+| Batch | `bf16` exacto FlashDecoding | KVBits (2 KB/tok) |
+| :---: | :--- | :--- |
+| B = 1 | 18,6 tok/s | 20,8 tok/s (1,12x) |
+| B = 3 | 33,0 tok/s (22,31 GB, máximo antes de OOM) | 43,7 tok/s (1,32x) |
+| B = 96 | OOM | 97,9 tok/s (16,83 GB, 2,96x de pico) |
+| B = 169 | OOM | 95,9 tok/s (23,02 GB, 5,41M tokens en caché, 56,3x de lote) |
+
+Sobre 96 GiB de memoria Blackwell se reporta B = 1.064 con 34,05M tokens de caché a 583,0 tok/s.
 
 ## Requisitos de hardware
 
-- Los benchmarks se ejecutaron en una única NVIDIA L4 de 24 GB; es el hardware de referencia y el usado para el entrenamiento (3.600 pasos, 4-6 horas).
-- Huella de caché: 2.048 B/token, de modo que 32k de contexto ocupan unos 64 MB por secuencia; B=64 con 32k cabe en 19,0 GB.
-- Peso del modelo base Qwen3-4B en `bf16`: unos 8 GB, no detallado en la información disponible.
-- El checkpoint del códec ocupa 453,8 MB (`.pt`), además del repositorio de 0,5 GB.
-- No se indica compatibilidad con GPU de consumo (RTX 4090, etc.); el kernel Triton y la ruta `attn_implementation="kvbits"` no tienen requisitos adicionales documentados en la información disponible.
-- Opciones de despliegue: `kvbits` (integración con `transformers`, `model.generate()` y CLI `kvbits generate`), compatible con CUDA Graph. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: B=1 a 20,2 tok/s, B=3 a 37,4 tok/s, B=4 a 43,9 tok/s y B=64 a 66,6 tok/s en L4 con contexto de 32k.
+- VRAM del modelo base: Qwen3-4B en `bf16` ocupa aproximadamente 8 GB de pesos; el códec añade un checkpoint de 453,8 MB, por lo que cabe en una GPU consumer de 24 GB (RTX 4090, RTX 5090) y en tarjetas profesionales como L4 de 24 GB, A10G de 24 GB, A100 o H100.
+- Caché KV: 2.048 bytes por token. Para 32k tokens son unos 67 MB por secuencia, frente a unos 4,8 GB de `bf16`; con SnapKV al 50% baja a unos 34 MB por secuencia.
+- GPU recomendadas: el benchmark principal se ha ejecutado en una sola NVIDIA L4 de 24 GB; sobre 96 GiB Blackwell se reporta lote 1.064 a 32k con 583 tok/s. No se proporcionan medidas específicas para RTX 4090, A100 ni H100.
+- Cabe en GPU consumer: sí, con los pesos de Qwen3-4B en `bf16` (unos 8 GB) más la caché comprimida; no se documentan pruebas concretas en hardware consumer.
+- Opciones de despliegue: librería `kvbits` instalable desde `pip install git+https://github.com/hashgrid-labs/kvbits.git`, integración con `transformers` mediante `attn_implementation="kvbits"` y `kvbits.KVBitsCache`, y CLI `kvbits generate`. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: en L4 de 24 GB a 32k con CUDA Graph, 20,8 tok/s en lote 1, 43,7 tok/s en lote 3 y 97,9 tok/s en lote 96 con 16,83 GB de pico; el modelo requirió una sola GPU L4 de 24 GB para entrenar 3.600 pasos en 4-6 horas. No hay datos de latencia por token más allá del throughput agregado.
 
 ## Comparativa con modelos similares
 
-Compresión de caché KV sobre Qwen3-4B (datos de los benchmarks del autor):
+| Método | Tipo | Caché / token | LongBench (% `bf16`) | RULER 32k | Licencia | Disponibilidad |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- |
+| KVBits (este códec) | Códec `int4` compartido entre capas, decodificación directa en Triton | 2.048 B (72x) | 56,91 (99,30%) | 85,0% | MITNC-1.0 | Hub de Hugging Face (`lucianbicsi/kvbits-qwen3-4b`) y GitHub `hashgrid-labs/kvbits` |
+| StreamingLLM (4+444) | Desalojo con tokens sink + ventana local | 2.064 B (71x) | 40,19 (70,1%) | — | No disponible | No disponible como modelo en esta información |
+| SnapKV (448 tok, ortogonal) | Selección de tokens por atención | 2.064 B (71x) | 54,87 (95,7%) | — | No disponible | No disponible como modelo en esta información |
+| KIVI-2 (`g=32, W=128`) | Cuantización KV asimétrica por grupos (`k` en `int2`, `v` en `int4`) | 27.648 B (5,3x) | 56,62 (98,8%) | — | No disponible | No disponible como modelo en esta información |
 
-| Método | Caché / token | LongBench (% `bf16`) | Ventaja principal |
-|---|---|---|---|
-| KVBits (este códec) | 2.048 B (72x) | 56,92 (99,32 %) | Mayor relación compresión/precisión, decodificación directa sin materializar |
-| KIVI-2 (`g=32, W=128`) | 27.648 B (5,3x) | 56,62 (98,8 %) | Menos agresivo en compresión, mayor huella |
-| SnapKV (448 tok) | 2.064 B (71x) | 54,87 (95,7 %) | Poda de tokens, pérdida mayor en LongBench |
-| StreamingLLM (4+444) | 2.064 B (71x) | 40,19 (70,1 %) | Atención a sinks y ventana reciente, precisión muy inferior |
-| `bf16` exacto | 147.456 B (1x) | 57,31 (100 %) | Referencia sin pérdida, inviable en lotes grandes |
+El punto clave de la comparativa es la relación compresión/calidad: KVBits vence a KIVI-2 en compresión (72x frente a 5,3x) y también en calidad media de LongBench (56,91 frente a 56,62), a costa de implementar un códec entrenado específicamente para la geometría de Qwen3-4B. Frente a StreamingLLM y SnapKV, con caché del mismo orden (unos 2 KB/token), la ganancia en precisión es de 16,7 y 2,0 puntos absolutos respectivamente.
 
 ## Limitaciones y advertencias
 
-- La licencia MITNC-1.0 (MIT + NO CLAUDE) restringe el uso relacionado con Claude; conviene leer `LICENSE` antes de un despliegue comercial.
-- El códec está entrenado específicamente para Qwen/Qwen3-4B: no se documenta transferencia a otros modelos ni a otras arquitecturas.
-- Pérdida de precisión medida: 99,32 % en LongBench y 85,0 % en RULER 32k frente a 87,5 % del `bf16` exacto; la degradación no es nula en tareas de recuperación a 32k.
-- No hay datos de seguridad, sesgos ni de capacidades multilingües del códec; los idiomas figuran como no disponibles.
-- Requiere la librería `kvbits` y un kernel Triton propio; no se documentan servidores estándar (vLLM, TGI, llama.cpp) ni cuantizaciones adicionales (GGUF, AWQ, GPTQ).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el pipeline no está disponible: es un artefacto reciente (creado el 2026-12-26) sin validación externa publicada.
-- El rendimiento puede variar fuera de la NVIDIA L4: no hay mediciones en A100, H100 ni GPU de consumo.
+- El códec está acoplado a Qwen/Qwen3-4B (`sector1536_r4096_folded`); la model card no documenta compatibilidad con otros modelos ni con otras longitudes de contexto distintas de las 32k citadas.
+- La evaluación pública se limita a 8 tareas de LongBench y a RULER 32k (NIAH al 100%); el comportamiento de generación libre en contextos cortos no se reporta con métricas detalladas.
+- La licencia MITNC-1.0 incluye la cláusula "NO CLAUDE", que añade una restricción específica al uso permitido distinta del MIT estándar; hay que revisar `LICENSE` antes de adoptarla en producción comercial. La licencia del modelo base Qwen3-4B debe cumplirse adicionalmente.
+- Riesgo de alucinación: el códec mantiene el 99,30% de `bf16`, por lo que las pérdidas de calidad son pequeñas, pero cualquier degradación se suma a las limitaciones del modelo base Qwen3-4B en tareas de hecho y razonamiento.
+- Idiomas soportados: no declarados en la model card; la calidad multilingüe depende de la del Qwen3-4B subyacente y no se ha evaluado por separado.
+- Sesgos: no se documenta ningún análisis de sesgos ni de datos de calibración del códec; se desconocen los sesgos específicos derivados del proceso de destilación.
+- Requiere instalación de la librería `kvbits` (instalación desde git, no desde PyPI en el momento de publicar) y de Triton; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Los benchmarks numéricos se han medido en una GPU NVIDIA L4 de 24 GB y, para lotes grandes, en memoria de 96 GiB Blackwell; las cifras de throughput pueden variar significativamente en otro hardware.
+- El repositorio tiene un tamaño de 0,5 GB, con descargas y "likes" muy bajos; el ecosistema de herramientas (CLI, librería) está en fase temprana y su mantenimiento es desconocido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lucianbicsi/kvbits-qwen3-4b
+- Modelo en Hugging Face: https://huggingface.co/lucianbicsi/kvbits-qwen3-4b
+- Artículo en arXiv: https://arxiv.org/abs/2612.40502
+- Página del artículo en Hugging Face Papers: https://huggingface.co/papers/2612.40502
+- Repositorio de código: https://github.com/hashgrid-labs/kvbits
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Paper (arXiv): https://arxiv.org/abs/2612.40502
-- Paper (HF Papers): https://huggingface.co/papers/2612.40502
-- Repositorio GitHub: https://github.com/hashgrid-labs/kvbits
-- Licencia: LICENSE del repositorio

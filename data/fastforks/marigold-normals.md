@@ -2,123 +2,119 @@
 
 ## Resumen
 
-`fastforks/marigold-normals` es una ficha de catálogo (model card sin pesos) publicada por el proyecto fastforks para el modelo `marigold-normals-lcm-v0-1`, un modelo de estimación de normales de superficie por difusión desarrollado originalmente por Ke et al. (ETH Zurich / prs-eth). Se trata de un UNet de Stable Diffusion 2 afinado para eliminar ruido de una latente de normales condicionada por la latente de la imagen, destilado con Latent Consistency Model a un único paso de inferencia.
+`fastforks/marigold-normals` es un repositorio de tipo *model card* (no aloja pesos) que empaqueta y verifica dos variantes del modelo Marigold normals, desarrollado originalmente por el grupo PRS-ETH (Ke et al., 2023 y 2025). Marigold normals aborda la estimación de mapas de normales de superficie a partir de una única imagen RGB mediante difusión: un UNet de Stable Diffusion 2 afinado para desruidar un latente de normales condicionado por el latente de la imagen (variante v1-1) o destilado a un único paso LCM (variante v0.1).
 
-El modelo resuelve la tarea de predicción de normales superficiales (mapas de vectores unitarios en el marco de cámara: x derecha, y abajo, z hacia delante) a partir de una única imagen RGB. Su relevancia práctica radica en que la destilación LCM reduce el coste de muestreo de decenas de pasos a uno solo, lo que permite inferencia de aproximadamente 167 ms por imagen 994x1482 en una GPU de consumo (RTX 5060 Ti 16 GB) con el backend `kernels`.
+El modelo resuelve un problema clásico de visión por computador — inferir la orientación 3D de la superficie en cada píxel a partir de una sola fotografía — y lo hace aprovechando el prior visual de Stable Diffusion 2 en lugar de enfoques puramente discriminativos. Es relevante porque combina la calidad de un modelo generativo de difusión con opciones de despliegue ligeras (backend portable, kernels propios, compilación con `torch.compile` y TensorRT), llegando a ~109 ms por inferencia a 994x1482 píxeles.
 
-Esta ficha describe el envoltorio de fastforks (código Apache-2.0, tier experimental, backends `portable` y `kernels`), no el repositorio de pesos original de prs-eth. La arquitectura subyacente es un UNet de difusión con VAE y codificador de texto (componentes heredados de Stable Diffusion 2), sin parámetros totales publicados en la información disponible.
+Este repositorio en concreto actúa como capa de distribución: descarga los pesos de los autores, los valida frente a SHA-256 registrados en `card.toml` y expone una API unificada. La salida es `result.normals`, un tensor `[B, H, W, 3]` de vectores unitarios en el sistema de cámara (x derecha, y abajo, z hacia delante).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusión (Stable Diffusion 2) con VAE y text encoder; destilación LCM a un paso |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen; cualquier H x W >= 1, redimensionada o con padding dentro del modelo) |
-| Tipos de cuantizacion | no disponible (se documenta fp16 y fp32; no se enumeran formatos cuantizados) |
-| Idiomas soportados | no disponible (modelo de visión, no de texto) |
-| Licencia | openrail++ en la ficha; pesos Apache-2.0 con restricciones OpenRAIL++-M de Stable Diffusion 2 (Attachment A) |
-| Formato de pesos | safetensors (`unet/diffusion_pytorch_model.safetensors`, `vae/diffusion_pytorch_model.safetensors`, `text_encoder/model.safetensors`) |
-| Modelo base | `prs-eth/marigold-normals-lcm-v0-1` |
-| Pipeline | depth-estimation |
-| Salida | `result.normals` con forma `[B, H, W, 3]` (vectores unitarios, marco de cámara) |
-| Backends | `portable`, `kernels` |
-| Libreria | fastforks |
+| Arquitectura | UNet de difusion derivado de Stable Diffusion 2 (v1-1); destilado LCM a un paso (v0-1) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada H x W >= 1, redimensionada o rellenada internamente) |
+| Tipos de cuantizacion | No disponible (pesos originales en safetensors fp16 para v1-1; safetensors para v0-1) |
+| Idiomas soportados | No aplica (modelo de visión, sin componente textual) |
+| Licencia | openrail++ (código Apache-2.0; pesos v0-1 Apache-2.0, pesos v1-1 LicenseRef-CreativeML-OpenRAIL-PlusPlus-M) |
+| Formato de pesos | safetensors (UNet + VAE) |
+| Tarea (pipeline) | depth-estimation / normales de superficie |
+| Backends | portable y kernels (kernel-libs) |
+| Entrada | Una imagen RGB |
+| Salida | `result.normals` `[B, H, W, 3]`, vectores unitarios en marco de cámara |
+| Tier | experimental |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un UNet de difusión derivado de Stable Diffusion 2, afinado para denoizar una latente de normales condicionada por la latente de la imagen de entrada. Sobre esa base se aplica destilación LCM (Latent Consistency Model) que colapsa el proceso de muestreo a un solo paso (variante v0.1). La salida no es profundidad, sino un mapa de normales: la ficha indica que los modelos "normals-only" devuelven `result.normals` como vectores unitarios en el marco de cámara (x derecha, y abajo, z hacia delante).
+Marigold normals parte de un UNet de Stable Diffusion 2 fine-tuneado para una tarea de desruido condicionado: el modelo recibe el latente de una imagen RGB como condición y aprende a desruidar un latente correspondiente a un mapa de normales de superficie. La variante v1-1 mantiene el proceso de difusión completo (múltiples pasos), mientras que v0-1 ha sido destilada con Latent Consistency Model (LCM) para generar en un único paso, lo que reduce drásticamente la latencia manteniendo resultados cercanos en los tiempos de inferencia medidos (~109 ms en ambos con el backend de kernels a 994x1482).
 
-Según la evidencia de licencia recogida en la ficha, los pesos parten de Stable Diffusion 2 (subconjuntos de LAION-5B) y se afinan sobre los datasets sintéticos Hypersim, Virtual KITTI 2 y otros conjuntos sintéticos según el paper de Marigold (arXiv 2505.09358), seguido de la destilación LCM. No se detallan en la información disponible el número de tokens de imagen, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (en un modelo de difusión de visión no son el mecanismo habitual).
+El entrenamiento se apoya en los pesos originales de Stable Diffusion 2 (subconjuntos de LAION-5B) y se afina sobre datos sintéticos —Hypersim, Virtual KITTI 2 y otros conjuntos sintéticos según el artículo de Marigold (arXiv 2505.09358)— para obtener la variante v0-1, que se destila posteriormente con LCM. La dependencia de datos sintéticos es una decisión habitual en este dominio para disponer de normales de superficie *ground truth* precisas, ya que es costoso anotarlas en imágenes reales.
 
-La innovación técnica destacable es doble: por un lado, la formulación de normales superficiales como problema de difusión condicionada; por otro, la destilación a un paso LCM, que reduce drásticamente la latencia frente a los muestreos multi-paso. El envoltorio fastforks añade verificación de integridad por SHA-256 de los pesos del autor y un backend `kernels` optimizado que, según las cifras publicadas, acelera la inferencia 1,7x frente al código original y 1,6x frente al backend `portable`.
+La API expuesta por este repositorio permite además compilar el grafo (`torch.compile`) y exportar a ONNX/TensorRT, con una preparación de 64,5 s para `compile` y 182 s para la construcción de motor TensorRT. Según la documentación del repo, no está previsto usar el campo `intrinsics` en los modelos solo-normales: no se toma ni se requiere.
 
 ## Capacidades
 
-- Estimación de normales de superficie a partir de una única imagen RGB (monocular).
-- Salida de vectores unitarios por píxel en marco de cámara (`[B, H, W, 3]`).
-- Inferencia en un solo paso de difusión gracias a la destilación LCM.
-- Acepta entradas de cualquier tamaño H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000 en fp16.
-- Verificación de integridad de pesos mediante SHA-256 en el flujo de descarga de fastforks.
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels optimizados del proyecto).
-- Compatibilidad con `torch.compile` y exportación a TensorRT/ONNX según los benchmarks publicados.
-- No dispone de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de regresión densa.
-- No es un modelo de profundidad: la ficha clasifica la tarea como "depth" a efectos de pipeline, pero el campo `kind` es `none` y la salida son normales, no mapas de profundidad.
+- Estimación de mapas de normales de superficie (normals) a partir de una única imagen RGB.
+- Devuelve normales en marco de cámara como vectores unitarios (`[B, H, W, 3]`).
+- Soporta dos modos de inferencia: difusión completa (v1-1) o un solo paso LCM (v0-1).
+- Admite entradas de tamaño arbitrario H x W >= 1, con redimensionado o relleno interno.
+- Ejecución vía dos backends: `portable` (PyTorch) y `kernels` (kernel-libs de fastforks), este último con hasta 2,6x de aceleración respecto al original.
+- Compilación con `torch.compile` y exportación a TensorRT fp16.
+- No ofrece generación de texto, tool calling, agentes ni capacidades multilingües: es un modelo exclusivamente de visión.
+- No ofrece mapas de profundidad directos en esta ficha: la salida es únicamente normales (`kind = none`), aunque el *pipeline* declarado en Hugging Face sea `depth-estimation`.
 
 ## Casos de uso
 
-- Reconstrucción 3D y fotogrametría: las normales por píxel alimentan etapas de integración de superficie o de refinamiento de mallas; el modelo es adecuado porque produce normales densas en un solo paso, lo que permite procesar secuencias de imágenes a velocidad interactiva (167 ms por imagen 994x1482 con el backend `kernels`).
-- Realce de iluminación y renderizado diferido en pipelines de visión por computador: las normales se usan para estimar sombreado, reiluminación o efectos de post-procesado; la salida en marco de cámara simplifica la integración con motores gráficos.
-- Aumento de datos sintéticos para entrenamiento de modelos 3D: al aceptar entradas de hasta 3000x4000 y cualquier relación de aspecto, se puede generar supervisión de normales a alta resolución sobre renders propios.
-- Control de calidad en inspección industrial: la estimación de orientación de superficie permite detectar abolladuras, inclinaciones o deformaciones en piezas; la latencia de un solo paso facilita el procesado en línea.
-- Robótica y navegación: las normales de suelo, paredes y obstáculos complementan mapas de profundidad en tareas de percepción; el modelo no requiere intrínsecos ni calibración de cámara.
-- Edición y composición de imágenes: las normales sirven como guía para transferencia de estilo, relighting o inserción de objetos con coherencia geométrica.
-- Investigación en visión monocular: como referencia reproducible con verificación SHA-256 de pesos y comparativa de backends (`portable`, `kernels`, `torch.compile`, TensorRT) para estudiar el compromiso latencia/memoria.
+- **Reconstrucción 3D a partir de una imagen**: las normales por píxel son la base para integrar una superficie en un algoritmo de reconstrucción o alimentar un *baseline* de *structure from motion* en un solo fotograma, útil en escaneado con móvil cuando no hay fotogrametría disponible.
+- **Mejora de iluminación y *relighting* en edición de imagen**: un pipeline de retoque puede usar las normales estimadas para ponderar la iluminación virtual y aplicar sombreado sobre la superficie sin necesidad de un modelo 3D.
+- **Realce de detalles en *rasterizado* o *texturizado***: en un flujo de *asset* 3D, las normales inferidas permiten generar *normal maps* automáticos para texturas a partir de fotografías planas, reduciendo trabajo manual en herramientas como Blender.
+- **Preprocesado en tuberías de visión por computador**: como fase previa a tareas de *segmentation* o detección de superficies con datos limitados, aprovechando que Marigold no requiere entrenamiento propio y da resultados listos en < 1 s por imagen.
+- **Automatización de visión en robótica o inspección**: para robots dotados de una cámara RGB, estimar normales por fotograma permite inferir la orientación de superficies en tiempo real (109 ms por fotograma a 994x1482 con backend `kernels`) y decidir agarres o trayectorias.
+- **Generación aumentada en AR/VR desde una sola vista**: insertar un objeto virtual sobre una superficie requiere estimar su plano y orientación; Marigold normals puede alimentar ese proceso en tiempo de carga sin necesidad de sensores de profundidad dedicados.
+- **Investigación en modelos de difusión para visión**: como referencia reproducible para comparar métodos de estimación de normales y estudiar el efecto de la destilación LCM frente a la difusión completa, ya que se publican hashes y medidas de memoria/latencia.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de velocidad y memoria (RTX 5060 Ti 16 GB, sm_120), no de precisión numérica completa (la tabla de accuracy aparece truncada en la información proporcionada).
+Las cifras publicadas en la model card corresponden a medidas de tiempo y memoria, no a métricas de calidad numéricas (MMLU, HumanEval, GSM8K, etc.) que no proceden en esta tarea.
 
-| Metrica | Original fp32 | Original (fp16) | Portable | Kernels | TensorRT (fp16) |
+| Modelo | Entrada | Tiempo portable | Tiempo kernels | Aceleración kernels vs original | Memoria pico portable (MiB, alloc/reserved) |
 |---|---|---|---|---|---|
-| Tiempo inferencia 994x1482 (ms) | no disponible | 280 | 272 | 167 | 109 |
-| Memoria pico asignada (MiB) | no disponible | 3441 | 2792 | 2361 | 4220 (engine + torch) |
-| Memoria pico reservada (MiB) | no disponible | 3640 | 2960 | 2500 | 4250 (engine + torch) |
-| Carga del modelo (s) | no disponible | 6,02 | 4,11 | 8,22 | no disponible |
-| Primera llamada (s) | no disponible | 2,86 | 0,62 | 0,47 | no disponible |
-| Aceleracion vs original | 1,0x | 1,0x | no disponible | 1,7x | no disponible |
-| Aceleracion vs portable | no disponible | no disponible | 1,0x | 1,6x | no disponible |
+| `marigold-normals-lcm-v0-1` | 994x1482 | 273 ms | 109 ms | 2,6x | 2646 / 2940 |
+| `marigold-normals-v1-1` | 994x1482 | 273 ms | 108 ms | 2,6x | 2646 / 2940 |
 
-Datos adicionales de `torch.compile` y TensorRT para 994x1482: `portable` 272 ms, `compile` 223 ms (preparacion en frio 64,5 s), TensorRT 109 ms (construccion ONNX + engine 182 s), `kernels` 167 ms. Memoria pico asignada/reservada: `portable` 2792/2960 MiB, `compile` 2348/2436 MiB, `kernels` 2361/2500 MiB, TensorRT 4220/4250 MiB.
+| Modelo | Carga (s): original / portable / kernels | Primera llamada (s): original / portable / kernels |
+|---|---|---|
+| `marigold-normals-lcm-v0-1` | 6,02 / 0,93 / 1,12 | 2,86 / 0,60 / 0,32 |
+| `marigold-normals-v1-1` | 8,30 / 0,67 / 0,85 | 0,89 / 0,60 / 0,32 |
 
-Entrada máxima probada en `portable` fp16: 3000x4000 con 3,0 GiB de memoria pico asignada y 3,8 GiB reservada.
+| Modelo | Compile | TensorRT fp16 | Preparación compile | ONNX + motor | Memoria pico TRT (MiB, alloc/reserved) |
+|---|---|---|---|---|---|
+| `marigold-normals-lcm-v0-1` | 223 ms | 109 ms | 64,5 s | 182 s | 4220 / 4250 |
 
-La tabla de accuracy sobre datasets públicos (error angular medio de normales, siguiendo el protocolo de evaluacion de Marigold) aparece truncada en la informacion disponible; no se han podido extraer cifras numericas de precision. No se han publicado resultados de benchmarks de precision completos en la informacion disponible.
+No se han publicado resultados de benchmarks (por ejemplo, error angular medio en SNU, NYUv2 o métricas equivalentes) en la información proporcionada. Las cifras anteriores son de latencia y memoria, no de calidad de las normales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (994x1482, fp16): 2,3-3,0 GiB de asignacion pico segun backend (`kernels` 2361 MiB, `portable` 2792 MiB, original 3441 MiB).
-- VRAM estimada para entrada 3000x4000 (fp16, `portable`): 3,0 GiB asignados, 3,8 GiB reservados.
-- GPU utilizada en los benchmarks: RTX 5060 Ti 16 GB (sm_120).
-- Cabe en GPU de consumo: si, con al menos 4-6 GB de VRAM libres para resoluciones medias; con TensorRT el pico sube a unos 4,2 GiB por el motor y el runtime de torch.
-- Opciones de despliegue: PyTorch (`portable`), backend `kernels` de fastforks, `torch.compile`, exportacion a ONNX y TensorRT. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de vision).
-- Latencia: 167 ms (kernels), 272 ms (portable), 223 ms (compile), 109 ms (TensorRT) para 994x1482; primera llamada 0,47-0,62 s en portable/kernels.
-- Throughput: no disponible explicitamente; a partir de la latencia de 167 ms por imagen se puede estimar del orden de 6 imagenes por segundo en una RTX 5060 Ti 16 GB con el backend `kernels` (estimacion derivada, no publicada).
+- **VRAM estimada**: para entrada 994x1482, la memoria pico asignada en el backend portable es de 2646 MiB y reservada 2940 MiB; con el backend de kernels baja a 2220/2408 MiB. Con TensorRT fp16 sube a 4220/4250 MiB (motor + PyTorch).
+- **Entradas grandes**: en una RTX 5060 Ti 16 GB, la model card reporta 3000x4000 píxeles con 3,0 GiB asignados / 3,8 GiB reservados (v0-1) y 2,8 GiB / 3,5 GiB (v1-1) en backend portable fp16.
+- **GPU recomendadas**: cualquier GPU NVIDIA con al menos ~4 GiB de VRAM libre para el modo portable; las pruebas publicadas se han realizado sobre una RTX 5060 Ti 16 GB. No se facilitan resultados sobre A100, H100 o RTX 4090.
+- **Cabe en GPU de consumo**: sí, la RTX 5060 Ti 16 GB es la referencia publicada. Con entradas inferiores a la máxima probada cabe en GPUs de rango medio con 8 GB o más, aunque el dato no está confirmado en la información disponible.
+- **Opciones de despliegue**: paquete Python `fastforks` (librería declarada), con backends `portable` y `kernels`; exportación a ONNX y TensorRT; `torch.compile`; código original en Hugging Face `diffusers` (commit `086bf95`). Para la vía de difusión original existe un *pipeline* de `diffusers`. vLLM, llama.cpp y Ollama no aplican (modelo de visión, no de texto).
+- **Latencia y throughput**: a 994x1482, 109 ms por inferencia con backend `kernels`, 273 ms con portable y 223 ms con `torch.compile`; arranque de 0,67-1,12 s y primera llamada de 0,32-0,60 s según backend. No se ha publicado throughput en imágenes por segundo con lotes grandes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `marigold-normals-lcm-v0-1` (fastforks) | no disponible | imagen H x W >= 1, probado hasta 3000x4000 | normales `[B,H,W,3]` | openrail++ / pesos Apache-2.0 con restricciones OpenRAIL++-M | ficha fastforks + pesos en prs-eth |
-| `marigold-normals` (prs-eth, sin LCM) | no disponible | imagen | normales | Apache-2.0 (con restricciones SD2) | Hugging Face prs-eth |
-| `marigold-depth-lcm-v0-1` (prs-eth) | no disponible | imagen | profundidad afín-invariante | Apache-2.0 (con restricciones SD2) | Hugging Face prs-eth |
-| Modelos de profundidad metricos citados (`metric3d-vit-large`, `da3metric-large`) | no disponible | imagen + intrínsecos K | profundidad metrico en metros | no disponible | referenciados en la ficha fastforks |
+No se dispone en la información proporcionada de modelos comparables con métricas de calidad o de memoria que permitan una comparativa cuantitativa fiables. La model card cita otros modelos en su repositorio hermano de profundidad (por ejemplo `da3metric-large`, `depth-pro`, `unidepth-v2-vitl14`), pero esos modelos devuelven mapas de profundidad, no normales, y no se ofrecen aquí sus métricas ni sus pesos. La comparativa rigurosa queda por tanto:
 
-La comparativa se limita a la informacion disponible; no se dispone de cifras de precision comparativas para establecer rankings numericos.
+| Modelo | Tipo de salida | Parametros | Contexto | Rendimiento publicado en la card | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| fastforks/marigold-normals-lcm-v0-1 | Normales superficiales | No disponible | N/A | 109 ms a 994x1482 (kernels) | Apache-2.0 (pesos) / openrail++ | Hugging Face (repo `prs-eth`) |
+| fastforks/marigold-normals-v1-1 | Normales superficiales | No disponible | N/A | 108 ms a 994x1482 (kernels) | OpenRAIL++-M | Hugging Face (repo `prs-eth`) |
+| Alternativas de estimación de normales monocular | No disponible | No disponible | N/A | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La ficha es solo una model card: no aloja pesos. fastforks descarga los pesos del autor y los verifica por SHA-256; sin acceso a los repositorios de prs-eth el modelo no es utilizable.
-- Tier experimental segun la propia ficha; no se recomienda como dependencia de produccion sin validacion propia.
-- La tarea declarada en el pipeline es "depth", pero la salida real son normales (`kind` = `none`); integrar el modelo esperando mapas de profundidad en metros producira resultados incorrectos.
-- Restricciones de licencia: los pesos derivan de Stable Diffusion 2 y les aplican las restricciones de uso de CreativeML OpenRAIL++-M (Attachment A) ademas de los terminos Apache-2.0; el uso comercial esta permitido segun la tabla de variantes, pero debe revisarse el texto completo de las restricciones antes de cualquier despliegue.
-- Riesgo de alucinacion geometrica: como modelo de difusion, puede generar normales plausibles pero inconsistentes en regiones ambiguas, texturas repetitivas u oclusiones; no hay datos de error angular publicados en la informacion disponible para cuantificarlo.
-- Sesgos de dominio: el afinado se realizo sobre datasets sinteticos (Hypersim, Virtual KITTI 2 y otros), por lo que la generalizacion a escenas reales fuera de esos dominios no esta documentada en la informacion disponible.
-- Sin soporte multilingue ni de texto: no es un modelo de lenguaje y no acepta prompts ni instrucciones.
-- La precision de los benchmarks de accuracy no esta disponible en la informacion proporcionada (tabla truncada); no debe asumirse un nivel de error angular concreto.
-- El backend `kernels` tiene una carga inicial mas lenta (8,22 s frente a 4,11 s de `portable`) y la compilacion en frio de `torch.compile` tarda 64,5 s; TensorRT requiere 182 s de construccion de ONNX y engine.
-- La estimacion de throughput (6 imagenes/s) es derivada de la latencia publicada y no un dato oficial.
+- **Licencia**: aunque el repositorio declara `openrail++`, los pesos de `marigold-normals-v1-1` usan `LicenseRef-CreativeML-OpenRAIL-PlusPlus-M`, lo que impone restricciones de uso (Attachment A de Stable Diffusion 2) que deben heredarse en cualquier redistribución. La variante v0-1 declara Apache-2.0 en sus pesos, pero, según el propio autor, el código original es Apache-2.0 y las restricciones OpenRAIL++-M aplican a los pesos derivados de SD 2. Revisar el texto exacto antes de un uso comercial.
+- **Sesgos de dominio**: el afinado se ha realizado sobre conjuntos sintéticos (Hypersim, Virtual KITTI 2 y otros), por lo que el rendimiento en escenas reales fuera de las distribuciones de esos sintéticos no está garantizado ni se reportan métricas que lo cuantifiquen.
+- **Ausencia de métricas de calidad**: la model card no publica error angular medio ni métricas cuantitativas de exactitud, solo latencia y memoria. No se puede afirmar objetivamente la calidad de las normales devueltas.
+- **Alucinación geométrica**: al ser un modelo de difusión, puede generar normales plausibles pero inconsistentes con la estructura real en regiones ambiguas o con poca textura; en reconstrucción 3D esto puede producir superficies irreales. Conviene añadir verificación geométrica y, si es posible, otra vista.
+- **Sin profundidad absoluta**: la salida son normales, no una distancia métrica; no sustituye a un modelo de profundidad si la aplicación necesita metros.
+- **Repositorio huésped sin pesos**: `fastforks/marigold-normals` no aloja los pesos; depende de descargas externas de `prs-eth` y de la verificación SHA-256 en `card.toml`. La disponibilidad del repositorio depende de los enlaces originales.
+- **Compatibilidad del backend**: los kernels propios (`kernels`) exigen el paquete `fastforks/kernel-libs` y entorno CUDA/PyTorch concretos; el backend portable es la opción más portátil pero más lenta.
+- **Tier experimental**: el propio repositorio etiqueta el modelo como experimental y de uso de investigación; no hay garantías de estabilidad de API ni de soporte a largo plazo.
+- **Idiomas y texto**: no aplica, no es un modelo lingüístico; no procesa prompt ni texto.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/fastforks/marigold-normals
-- Repositorio de pesos originales: https://huggingface.co/prs-eth/marigold-normals-lcm-v0-1
-- Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels de fastforks: https://huggingface.co/fastforks/kernels
-- `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/marigold_normals/card.toml
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Codigo original (diffusers, commit 086bf95): https://github.com/huggingface/diffusers
-- Paper de Marigold: https://arxiv.org/abs/2505.09358
-- Licencia de Stable Diffusion 2 (restricciones OpenRAIL++-M): https://huggingface.co/stabilityai/stable-diffusion-2/blob/main/LICENSE-MODEL
-- Evidencia de licencia del modelo base: https://huggingface.co/prs-eth/marigold-normals-lcm-v0-1/blob/28214f06633a6a73088b569d1d068c3e48ea7902/README.md
+- Repositorio principal: https://huggingface.co/fastforks/marigold-normals
+- Repositorio de pesos v0-1 (autores): https://huggingface.co/prs-eth/marigold-normals-lcm-v0-1
+- Repositorio de pesos v1-1 (autores): https://huggingface.co/prs-eth/marigold-normals-v1-1
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Hashes completos (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/marigold_normals/card.toml
+- Kernels backend: https://huggingface.co/fastforks/kernel-libs
+- Código original (diffusers, commit 086bf95): https://github.com/huggingface/diffusers
+- Artículo Marigold (arXiv 2505.09358): referencia citada en la model card
+- Licencia de pesos de Stable Diffusion 2 (OpenRAIL++-M, Attachment A): https://huggingface.co/stabilityai/stable-diffusion-2/blob/main/LICENSE-MODEL
+- Evidencia de licencia v0-1 (README de prs-eth): https://huggingface.co/prs-eth/marigold-normals-lcm-v0-1/blob/28214f06633a6a73088b569d1d068c3e48ea7902/README.md

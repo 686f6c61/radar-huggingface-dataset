@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Speed-2-Decider-MLX-8bit es la cuantización a 8 bits en formato MLX del modelo Speed-2-Decider de sKT-Ai-Labs, preparada por Xylolabs para ejecución en Apple Silicon. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) de tipo Mixtral, entrenado específicamente para tomar decisiones tipadas: dado un estado y un conjunto de opciones etiquetadas, devuelve la opción óptima junto con probabilidades calibradas, en lugar de generar texto libre.
+Speed-2-Decider es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) entrenado desde cero por sKT-Ai-Labs para una tarea muy concreta: la toma de decisiones tipadas. Dado un estado actual (por ejemplo, un mensaje de cliente o una descripcion de incidente) y un conjunto de opciones etiquetadas, el modelo selecciona la opcion optima y devuelve probabilidades calibradas sobre cada alternativa. La version analizada aqui es la cuantizacion MLX de 8 bits publicada por Xylolabs, pensada para ejecutarse en Apple Silicon mediante mlx-lm.
 
-El modelo base fue entrenado desde cero en sKT-Ai-Labs y Xylolabs lo ha mapeado sin pérdida desde la clase original `Speed2CausalLM` a la implementación estándar `MixtralForCausalLM` de MLX (`PCC = 1.000000`), lo que permite usarlo directamente con `mlx-lm` sin código personalizado. La cuantización de 8 bits con `group_size=64` produce pesos de 0,793 GB, los embeddings atados y la atención se mantienen a 8 bits y los routers MoE permanecen en FP16 para preservar la precisión del enrutamiento.
+La relevancia de esta ficha radica en que Speed-2-Decider-MLX-8bit es una build de 0,793 GB de pesos que mantiene un 90,58 % de acuerdo top-1 y un 93,8 % (60/64) en la evaluacion de decisiones, con una divergencia KL media de 0,014588 respecto al modelo original. El modelo base pesa en bfloat16 y proviene de un checkpoint identificado como `e2801430d4b3`; la cuantizacion mapea sin perdidas la clase personalizada `Speed2CausalLM` a un `MixtralForCausalLM` estandar con PCC = 1,000000.
 
-Es relevante porque cubre un nicho poco frecuente (enrutamiento y toma de decisiones discretas con probabilidades calibradas) y ofrece una variante cuantizada ejecutable en portátiles Apple con pérdida mínima: KL medio de 0,0146 frente a FP16/base, con un 93,8% de acierto en un test de decisión de 64 prompts, frente al 90,6% de la variante de 4 bits.
+Al tratarse de una build cuantizada y no del modelo original, las especificaciones completas del base (parametros totales, activos, longitud de contexto) no estan documentadas en la informacion disponible y se indican como tales. La licencia Apache 2.0 del base y de la cuantizacion permite uso comercial con las obligaciones habituales de atribucion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MixtralForCausalLM (Mixture-of-Experts, transformer de tipo Mixtral) |
-| Parametros totales | no disponible (recuento no verificado; pesos cuantizados de 0,793 GB) |
-| Parametros activos | no disponible (arquitectura MoE confirmada por tags y nombre de clase) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits con group_size=64 (MLX); routers MoE en FP16; embeddings atados y atención a 8 bits |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mapeado a `MixtralForCausalLM` estandar) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (arquitectura MoE, sin detalle de expertos activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits, `group_size=64` (embeddings atados y atencion a 8 bits; routers MoE en FP16) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | MLX safetensors (0,793 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Speed-2-Decider es un Mixture-of-Experts entrenado desde cero por sKT-Ai-Labs para decisiones tipadas, con el formato de prompt `### User:\n<instrucciones>\n\n<estado>\n\nOptions:\n<opt>: <descripción>\n### Assistant:\n`. La clase original `Speed2CausalLM` se ha remapeado de forma sin pérdida a `MixtralForCausalLM`, lo que según la model card mantiene una correlación de Pearson de 1,000000 con el original. La cuantización aplicada por Xylolabs usa 8 bits con tamaño de grupo de 64 y deja los routers MoE en FP16, un detalle técnico relevante porque los routers son la parte más sensible a la cuantización en modelos MoE.
+Speed-2-Decider es un Mixture-of-Experts entrenado desde cero por sKT-Ai-Labs para decisiones tipadas. El autor de la cuantizacion describe el mapeo de `Speed2CausalLM` a `MixtralForCausalLM` como sin perdidas (PCC = 1,000000), lo que confirma que la arquitectura de bloques es compatible con la familia Mixtral. En la build MLX de 8 bits, los routers MoE se mantienen en FP16 para preservar la precision de la seleccion de expertos, mientras que los embeddings atados y las capas de atencion se cuantizan a 8 bits con `group_size=64`.
 
-No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineamiento como RLHF o DPO. Tampoco se indica la ventana de contexto soportada. La variante cuantizada no se ha reentrenado: es una conversión de precisión del modelo base de sKT-Ai-Labs.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La model card del base documenta el formato de prompt (`### User:` / `### Assistant:`), el uso de opciones etiquetadas (`Options: true: yes`) y una funcion auxiliar `decide()` que calcula probabilidades normalizadas sobre todas las opciones, lo que sugiere un entrenamiento orientado a la prediccion de una opcion con log-probabilidad calibrada.
 
 ## Capacidades
 
-- Toma de decisiones tipadas con probabilidades calibradas: dado un estado y una lista de opciones, devuelve la opción y la distribución normalizada sobre las candidatas (función `decide` incluida en la model card).
-- Generación de texto conversacional en formato instrucción (pipeline `text-generation`, tag `conversational`).
-- Clasificación y enrutamiento: asignación de un mensaje o caso a una categoría de un conjunto cerrado (por ejemplo, equipos de soporte).
-- Uso amigable con agentes: la model card incluye instrucciones para que un agente de programación lo ejecute con `mlx-lm`.
-- Inferencia en Apple Silicon nativa mediante MLX.
-- Capacidades multilingües: no disponible (no se especifican idiomas).
-- Tool calling, function calling y razonamiento multi-paso: no disponible (no se documentan).
+- Toma de decisiones tipadas: selecciona una opcion de una lista etiquetada dado un estado e instrucciones.
+- Probabilidades calibradas: devuelve una distribucion normalizada sobre las opciones candidatas (ejemplo de la card: `{'billing': 0.56, 'shipping': 0.29, 'technical': 0.15}`).
+- Generacion de texto conversacional con el formato de prompt citado.
+- Clasificacion y enrutado: asignacion de casos a equipos, categorias o acciones.
+- Base para razonamiento de un solo paso por invocacion; no consta soporte explicito de tool calling, agentes multi-step, vision ni audio.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta cumplimentado).
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el mensaje del cliente y una lista de equipos (facturación, envíos, técnico) y devuelve la opción más probable junto con la distribución de probabilidades, permitiendo umbrales de confianza para derivar casos ambiguos a revisión humana.
-- Aprobaciones automáticas de devoluciones o reembolsos: con el prompt `Should we refund?` y las opciones `true`/`false`, el modelo devuelve la decisión y su probabilidad calibrada, útil en pipelines de gestión de pedidos.
-- Clasificación de intenciones con confianza: sustituye a un clasificador discriminativo cuando se necesita la probabilidad normalizada de cada etiqueta para decidir cuándo escalar al humano.
-- Decisiones de control en agentes: la model card propone como prompt de ejemplo "Decide the next action.", lo que encaja en bucles de agentes donde el conjunto de acciones es discreto y finito.
-- Moderação y triaje de contenido: ante un estado y opciones como `allow`, `review`, `block`, el modelo devuelve la categoría con probabilidades que pueden alimentar una política de umbrales.
-- Asistentes locales en macOS: gracias a los 0,793 GB de pesos en formato MLX, puede ejecutarse en un portátil Apple con `mlx-lm` sin dependencias de GPU NVIDIA ni de servidor.
-- Evaluación de consistencia en pipelines de decisión: la variante de 8 bits mantiene el 93,8% de acierto del test de 64 prompts, adecuada para entornos donde la memoria esté limitada pero la precisión de las rutas sea crítica.
+- Enrutado de tickets de soporte: usar `decide()` con el mensaje del cliente como estado y los equipos (`billing`, `shipping`, `technical`) como opciones para asignar el ticket y ordenar la cola por probabilidad. El modelo devuelve las probabilidades para permitir umbrales de derivacion humana.
+- Decisiones de negocio automatizadas: refunds, aprobaciones o escalados, donde las opciones booleanas (`true`/`false`) y la probabilidad calibrada permiten fijar politicas de confianza.
+- Triage en pipelines de datos: clasificar eventos o alertas con una lista cerrada de etiquetas, usando el top-1 como etiqueta y las probabilidades como score de confianza.
+- Enrutado dentro de un sistema de agentes: decidir "siguiente accion" entre opciones predefinidas antes de invocar una herramienta concreta.
+- Ejecucion local en Apple Silicon: la build de 0,793 GB se ejecuta con `mlx_lm.generate` en portatiles y equipos de escritorio con chip M-series, util para prototipado sin GPU.
+- Servicios de bajo consumo de memoria: despliegues en entornos con 1 GB de RAM disponible para pesos, donde una cuantizacion de 8 bits mantiene un 93,8 % de acierto respecto al modelo de referencia.
+- Evaluacion offline de decisiones: generar datasets de decisiones con probabilidades para analizar calibracion y umbrales antes de produccion.
 
 ## Benchmarks y rendimiento
 
-Datos comparativos entre cuantizaciones del mismo modelo (de la model card del autor):
+La model card publica comparativas de cuantizaciones contra el modelo de referencia, con KL media, acuerdo top-1 y evaluacion de 64 prompts de decision:
 
-| Build | Pesos (GB) | KL medio | Top-1 medio | Decisión (64 prompts) |
+| Cuantizacion | Pesos (GB) | Mean KL | Mean top-1 | 64-prompt decision |
 |---|---:|---:|---:|---:|
-| MLX-3bit* | 0,416 | 0,045838 | 81,67% | 53/64 (82,8%) |
-| MLX-4bit* | 0,491 | 0,024807 | 87,34% | 58/64 (90,6%) |
-| MLX-6bit | 0,642 | 0,015532 | 90,19% | 59/64 (92,2%) |
-| MLX-8bit | 0,793 | 0,014588 | 90,58% | 60/64 (93,8%) |
+| MLX 3-bit | 0,416 | 0,045838 | 81,67 % | 53/64 (82,8 %) |
+| MLX 4-bit | 0,491 | 0,024807 | 87,34 % | 58/64 (90,6 %) |
+| MLX 6-bit | 0,642 | 0,015532 | 90,19 % | 59/64 (92,2 %) |
+| MLX 8-bit | 0,793 | 0,014588 | 90,58 % | 60/64 (93,8 %) |
 
-*Las variantes por debajo de 4,5 bpw están destinadas a entornos con memoria limitada.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u similares) en la información disponible.
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 0,8-1,0 GB en pesos para la variante de 8 bits; en Apple Silicon, la memoria se comparte entre CPU y GPU, por lo que cabe en equipos con 8 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX. La variante base en PyTorch (`bfloat16`, `device_map="cuda"`) puede ejecutarse en GPU NVIDIA con CUDA; requisitos exactos de VRAM no disponibles.
-- Cabida en GPU de consumo: sí, por su tamaño (0,793 GB de pesos) cabe en cualquier GPU de consumo con al menos 1-2 GB de memoria libre, además de en Apple Silicon.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate --model Xylolabs/Speed-2-Decider-MLX-8bit`); el modelo base admite `transformers` con `trust_remote_code=True`. Existen además variantes GGUF y NVFP4 publicadas por el mismo autor.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para la build MLX de 8 bits: 0,793 GB de pesos; en Apple Silicon el requisito practico es de aproximadamente 1-1,5 GB de memoria unificada.
+- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max) mediante MLX. No consta soporte para CUDA en esta build; para NVIDIA existen las variantes GGUF y NVFP4 del mismo autor.
+- No cabe en consumer GPU CUDA con el formato MLX; en Apple Silicon cabe en cualquier portatil con 8 GB o mas de memoria unificada.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`), segun la guia de inicio de la model card. Tambien existen builds GGUF (compatible con llama.cpp y Ollama) y NVFP4.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Pesos (GB) | Decisión (64 prompts) | Licencia |
-|---|---|---:|---:|---|
-| Xylolabs/Speed-2-Decider-MLX-8bit | MLX 8 bits | 0,793 | 60/64 (93,8%) | Apache 2.0 |
-| Xylolabs/Speed-2-Decider-MLX-6bit | MLX 6 bits | 0,642 | 59/64 (92,2%) | Apache 2.0 |
-| Xylolabs/Speed-2-Decider-MLX-4bit | MLX 4 bits | 0,491 | 58/64 (90,6%) | Apache 2.0 |
-| sKT-Ai-Labs/Speed-2-Decider | PyTorch (bfloat16) | no disponible | referencia | Apache 2.0 (según base) |
+No se dispone de informacion sobre modelos comparables de la misma familia o tarea en los datos proporcionados. Como referencia interna, las cuantizaciones del mismo modelo permiten comparar:
 
-Otras alternativas de la misma categoría (clasificadores de decisión o modelos MoE ligeros) no están disponibles en la información proporcionada.
+| Version | Pesos (GB) | Mean KL | Mean top-1 | 64-prompt decision |
+|---|---:|---:|---:|---:|
+| MLX 3-bit | 0,416 | 0,045838 | 81,67 % | 53/64 (82,8 %) |
+| MLX 4-bit | 0,491 | 0,024807 | 87,34 % | 58/64 (90,6 %) |
+| MLX 6-bit | 0,642 | 0,015532 | 90,19 % | 59/64 (92,2 %) |
+| MLX 8-bit | 0,793 | 0,014588 | 90,58 % | 60/64 (93,8 %) |
+
+Frente a otros modelos de la misma categoria (decision tipada), la informacion disponible no permite ofrecer una comparativa externa.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado para decisiones tipadas con un formato de prompt muy concreto (`### User:`, `Options:`, `### Assistant:`); fuera de ese formato, su comportamiento no está documentado.
-- No se especifican idiomas soportados, por lo que el rendimiento fuera del inglés no está garantizado.
-- La ventana de contexto no está publicada; estados y listas de opciones largos pueden quedar truncados.
-- La cuantización introduce divergencia respecto al modelo base (KL medio de 0,0146, 90,58% de acuerdo top-1), de modo que el resultado puede diferir del modelo en FP16 en casos límite.
-- Riesgo de alucinación: no hay datos sobre ello en la model card; el modelo elige entre opciones cerradas, pero no se documenta su comportamiento ante entradas fuera de distribución.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, sin condiciones relevantes conocidas, pero deben conservarse los avisos de licencia.
-- El recuento de parámetros no está verificado; no debe inferirse el tamaño del modelo ni los requisitos de VRAM a partir de él.
-- Para producción con requisitos de latencia o de multi-idioma conviene validar el rendimiento real en el dominio concreto antes de desplegar.
+- Es un modelo especializado en decisiones tipadas; su uso como generador de texto general puede degradar la calidad frente a modelos conversacionales genericos.
+- Las probabilidades calibradas se obtienen con la funcion `decide()` de la card, que calcula la log-probabilidad agregada de cada opcion; no debe asumirse calibracion fuera de ese esquema.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto; las pruebas deben realizarse con los prompts de la card.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- La cuantizacion de 8 bits introduce divergencia KL (0,014588) y un 9,42 % de desacuerdo top-1 respecto al modelo de referencia; para aplicaciones criticas debe validarse el threshold de confianza.
+- Los pesos estan en formato MLX y requieren hardware Apple Silicon; en Linux o Windows con CUDA debe usarse la build GGUF o NVFP4.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, con las obligaciones de atribucion y aviso de cambios de la licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Speed-2-Decider-MLX-8bit
-- Modelo base: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider (commit `e2801430d4b3`)
+- Modelo base: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider
 - Variante GGUF: https://huggingface.co/Xylolabs/Speed-2-Decider-GGUF
 - Variante NVFP4: https://huggingface.co/Xylolabs/Speed-2-Decider-NVFP4
-- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/speed-2-decider-mlx-8bit/
-- Biblioteca MLX-LM: https://github.com/ml-explore/mlx-lm
-- Repositorio Xylolabs (referencia en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante MLX 3-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-MLX-3bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-MLX-4bit
+- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-MLX-6bit
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/speed-2-decider-mlx-8bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -1,91 +1,94 @@
 # karwin7664/AX-Llama-3.3-70B-Instruct-Uncensored-FITQ
 
 ## Resumen
-AX-Llama-3.3-70B-Instruct-Uncensored-FITQ es una conversión a GGUF cuantizado del modelo huihui-ai/Llama-3.3-70B-Instruct-abliterated, una variante "abliterated" (sin el rechazo aprendido por alineamiento) de Llama-3.3-70B-Instruct de Meta. Lo publica el usuario karwin7664 y está empaquetado para el motor de inferencia AmpereXceed-Dense (`axd`), parte del ecosistema CUDAXceed, con soporte nativo para GPUs Ampere y compatibilidad con Volta, Turing, Ada y Blackwell.
+AX-Llama-3.3-70B-Instruct-Uncensored-FITQ es una conversión a formato GGUF cuantizado del modelo huihui-ai/Llama-3.3-70B-Instruct-abliterated, una versión sin censura ("abliterated") de Llama-3.3-70B-Instruct-abliterated de Meta Llama 3.3. Lo publica el usuario karwin7664 dentro de su ecosistema AmpereXceed-Dense / CUDAXceed, herramientas de motor de inferencia orientadas a GPUs NVIDIA para ejecutar modelos densos con decodificación especulativa nativa.
 
-El objetivo es ofrecer un 70B denso sin censura en formato cuantizado propietario FITQ (trellis quantizer) con decodificación especulativa incluida mediante un drafter Llama-3.2-1B-Instruct cuantizado. La motivación práctica es ejecutar un modelo de gran tamaño en GPUs de 24-32 GB o de 48-80 GB con pesos ya adaptados al motor y sin necesidad de cuantizar en el momento de la carga.
+El modelo está pensado para usuarios que despliegan inferencia local de un modelo de 70B parámetros con contextos largos y necesidad de decodificación especulativa, pero sin la política de censura de Llama 3.3 Instruct. Su formato FITQ (trellis quantization, con niveles T3, T3.5 y T4) produce archivos GGUF de 26,63 GiB y 30,61 GiB, lo que permite cargarlo en GPUs de 24 GB (híbrido a 3 vías) o de 32/48/80 GB en VRAM completa.
 
-El repositorio ocupa 62,1 GB e incluye dos variantes de pesos del 70B (26,63 GiB y 30,61 GiB) más el drafter de 615 MiB. La licencia es llama3.3, heredada del modelo base de Meta.
+Es relevante ahora porque combina tres tendencias: cuantización de precisión mixta orientada a aceleración de tensor cores en NVIDIA Ampere y superiores, decodificación especulativa con un drafter Llama-3.2-1B-Instruct empaquetado, y un enfoque "uncensored" demandado por usuarios de modelos locales y open weights.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.3) |
-| Parametros totales | 70B (según nombre del modelo y model card; alcance sin verificar por el autor) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de arranque usa `--ctx 16384` |
-| Tipos de cuantizacion | FITQ_T3 (FFN) + FITQ_T3P5 (attention) + FITQ_T4 (head); FITQ_T3P5 + FITQ_T4; FITQ_T4 para el drafter |
-| Idiomas soportados | No disponibles oficialmente; la model card menciona generación coherente en inglés y coreano |
+| Arquitectura | Transformer denso (derivado de Llama-3.3-70B-Instruct, con abliteración aplicada sobre el modelo base) |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado) |
+| Parametros activos | no es un modelo MoE; toda la red se activa por token |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | FITQ_T3 (FFN) + FITQ_T3P5 (Attention) + FITQ_T4 (Head); FITQ_T3P5 (FFN) + FITQ_T4 (Attention/Head); drafter en FITQ_T4 |
+| Idiomas soportados | no disponibles en la model card (la verificación menciona generación coherente en inglés y coreano) |
 | Licencia | llama3.3 |
-| Formato de pesos | GGUF (formato propietario FITQ dentro del contenedor GGUF) |
+| Formato de pesos | GGUF (cuantización FITQ, orientada a ejecución nativa en CUDA) |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantización del checkpoint huihui-ai/Llama-3.3-70B-Instruct-abliterated, que a su vez deriva de Llama-3.3-70B-Instruct de Meta. La arquitectura subyacente es un transformer denso de 70B parámetros con attention multi-cabeza agrupada (GQA) y RoPE, característica estándar de la familia Llama 3.x. El proceso "abliterated" del modelo base consiste en una edición de pesos orientada a eliminar la dirección de rechazo aprendida durante el ajuste de instrucciones, sin reentrenamiento completo.
+El modelo es una cuantización de huihui-ai/Llama-3.3-70B-Instruct-abliterated, que a su vez deriva de Llama-3.3-70B-Instruct. Se trata de un transformer denso clásico (no MoE) con 70B parámetros totales, aunque el autor no publica el desglose de capas ni el número exacto de parámetros dentro de la ficha. La "abliteración" es una técnica de edición de pesos que elimina la dirección de rechazo para reducir sesgos de censura en las respuestas; no es un reentrenamiento desde cero.
 
-La conversión a FITQ aplica un cuantizador trellis (fitq-Volta) con distintos niveles de precisión por componente: los bloques FFN usan T3 o T3P5, la atención T3P5 o T4 y la cabeza de salida T4. No hay información sobre tokens de entrenamiento, composición del dataset ni si el modelo base pasó por RLHF o DPO más allá del ajuste de instrucciones original de Meta. La innovación destacable es el emparejamiento con un drafter Llama-3.2-1B-Instruct cuantizado para decodificación especulativa sin pérdida (verificación exacta), con factores de aceptación reportados de E[tau]=4,40 en código y E[tau]=3,81 en prosa coreana.
+Sobre la cuantización, el autor emplea FITQ (Faster Inference Trellis Quantization), con asignación mixta por bloques: niveles T3 y T3.5 en las proyecciones FFN y de atención, y T4 en la cabeza LM. El repo incluye un drafter Llama-3.2-1B-Instruct en FITQ_T4 (615 MiB) que se usa como modelo borrador para decodificación especulativa con verificación sin pérdida; la ficha reporta E[τ]=4,40 (longitud media de aceptación de tokens) en pruebas best-of-3 sobre una suite de código en inglés. No se detallan tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO, porque el modelo no se ha entrenado en este repo: solo se ha cuantizado.
 
 ## Capacidades
-- Generación de texto en inglés (y, según la model card, coreano) con el rechazo de instrucciones atenuado.
-- Razonamiento de propósito general y comprensión de instrucciones heredadas de Llama-3.3-70B-Instruct.
-- Generación de código, evaluada explícitamente en el conjunto de prompts `sparkDash EN Code`.
-- Decodificación especulativa integrada mediante el drafter Llama-3.2-1B-Instruct empaquetado, con verificación sin pérdida.
-- Soporte de cuantización nativa FITQ para ejecución en GPUs Volta, Turing, Ampere, Ada y Blackwell según el fork de CUDAXceed.
-- No se documentan capacidades de tool calling, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generación de texto en inglés (verificada) y coreano (verificada en la model card), sin informes de benchmarks multilingües.
+- Generación de código (la suite de verificación sparkDash EN Code reporta throughput de 28,33 tok/s en V100 32 GB).
+- Decodificación especulativa con drafter Llama-3.2-1B-Instruct empaquetado, con verificación sin pérdida (lossless).
+- Respuestas sin la política de rechazo habitual de Llama 3.3 Instruct (comportamiento "abliterated" / uncensored).
+- Compatibilidad con endpoints HTTP estándar (tag `endpoints_compatible`) y motores CUDAXceed / AmpereXceed-Dense.
+- No hay evidencia en la info de soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think). No disponible.
 
 ## Casos de uso
-- Generación de código sin filtros en pipelines internos: el modelo funciona bien con prompts de programación (`sparkDash EN Code`) y el drafter de 1B reduce latencia, algo útil en entornos de desarrollo donde se quieren respuestas directas sin rechazos.
-- Asistencia de escritura creativa sin restricciones: la variante abliterated evita rechazos en ficción y guiones, y la ventana de contexto larga de Llama 3.3 permite mantener tramas y personajes.
-- Investigación sobre alineamiento y seguridad: sirve como referencia de modelo abliterated para estudiar qué cambia al eliminar la dirección de rechazo y comparar con Llama-3.3-70B-Instruct original.
-- Inferencia en GPUs de 24-32 GB: la variante T3 (26,63 GiB) cabe en una RTX 3090 con configuración híbrida de 3 vías o en una GPU de 32 GB a VRAM completa, lo que permite ejecutar un 70B donde normalmente haría falta un 80 GB.
-- Servidores de 48-80 GB: la variante T3P5/T4 (30,61 GiB) se recomienda para A6000 o A100 con el drafter como compañero, orientada a mayor fidelidad de pesos.
-- Evaluación de cuantización trellis: sirve para medir el impacto de FITQ_T3 frente a FITQ_T3P5/T4 en calidad de generación y throughput frente a otros esquemas como GGUF Q4_K_M.
-- Despliegue con servidor HTTP del hub CUDAXceed: el comando `axd serve` expone una API local con contexto de 16K, útil para pruebas integradas de prototipos.
+- Inferencia local de un modelo 70B en una workstation con GPU de 24 GB: la variante T3 (26,63 GiB) puede cargarse en modo híbrido a 3 vías con una RTX 3090 24 GB, lo que permite ejecutar un 70B sin alquilar GPUs en la nube.
+- Despliegue en un servidor con A100 80 GB o A6000 48 GB: la variante T3P5/T4 (30,61 GiB) entra en VRAM completa y permite cargar el drafter Llama-3.2-1B en paralelo para decodificación especulativa, mejorando el throughput en generación larga.
+- Investigación sobre alineamiento y seguridad: usar la versión abliterated como línea base para comparar tasas de rechazo frente a Llama-3.3-70B-Instruct original en tests de red teaming.
+- Evaluación de cuantizaciones FITQ: medir pérdida de calidad respecto al modelo en BF16 en benchmarks propios antes de adoptar el formato en producción.
+- Generación de código asistida en pipelines internos: la suite de verificación del autor es de código, y el modelo hereda las capacidades de programación de Llama 3.3.
+- Fine-tuning ligero posterior: cargar los GGUF con un motor compatible para LoRA/QLoRA sobre las capas de atención y FFN, aunque el formato trellis puede complicar la integración con frameworks estándar como PEFT.
+- Aplicaciones creativas o de escritura sin restricciones de política de contenido: escenarios donde las respuestas de Llama-3.3-70B-Instruct son bloqueadas y se necesita una alternativa local.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Únicamente se reporta throughput de decodificación especulativa sobre una suite propia de código.
 
-| Configuracion | Conjunto | Temp | Throughput (tok/s) | E[tau] |
+| Configuracion | Suite | Temp | Throughput (tok/s) | Notas |
 |---|---|---|---|---|
-| V100 32GB · FITQ_T3 + drafter 1B | sparkDash EN Code | 0.0 | 28,33 | 4,40 |
-| V100 32GB · FITQ_T3 + drafter 1B | sparkDash-KO Prose | 0.0 | 24,42 | 3,81 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son mediciones del autor en hardware V100 32GB con decodificación especulativa sin pérdida.
+| V100 32 GB · FITQ_T3 + Llama-3.2-1B Companion | sparkDash EN Code | 0,0 | 28,33 | E[τ] = 4,40, verificación sin pérdida |
+| Resto de configuraciones | sparkDash / sparkDash-KO | no detallado | no detallado | Benchmark best-of-3, resultados parciales |
 
 ## Requisitos de hardware
-- VRAM estimada: 26,63 GiB para la variante FITQ_T3 y 30,61 GiB para la variante T3P5/T4; el drafter de 1B ocupa 615 MiB adicionales.
-- GPU recomendadas: A100 80GB, A6000 48GB, V100 32GB (validada por el autor), RTX 3090 24GB en modo híbrido de 3 vías para la variante T3.
-- En consumer GPU: cabe en RTX 3090 solo con la variante T3 y configuración híbrida; las RTX 4090 de 24GB requerirían la misma estrategia, no confirmada en la model card.
-- Despliegue: motor AmpereXceed-Dense (`axd`) del ecosistema CUDAXceed; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 28,33 tok/s en código y 24,42 tok/s en prosa coreana sobre V100 32GB con drafter activo.
+- VRAM estimada: la variante FITQ_T3 ocupa 26,63 GiB de pesos; con KV cache y overhead de activaciones se recomienda al menos 32 GiB de VRAM total (o modo híbrido a 3 vías en 24 GB).
+- La variante FITQ_T3P5_T4 ocupa 30,61 GiB; se recomienda 48 GiB (A6000) o 80 GiB (A100) para VRAM completa y cargar el drafter en paralelo.
+- Drafter Llama-3.2-1B: 615 MiB adicionales, se puede alojar en la misma GPU o en una segunda.
+- GPUs recomendadas: A100 80 GB, H100, A6000 48 GB para VRAM completa; RTX 3090 24 GB con configuración híbrida; V100 32 GB está verificada (throughput medido).
+- No cabe en GPUs consumer de 16 GB (RTX 4080/4090 en 24 GB solo con configuración híbrida); no se sobre CUDA con offloading masivo a CPU.
+- Motores de despliegue: CUDAXceed (hub), AmpereXceed-Dense, VoltaXceed-Dense, TuringXceed-Dense, y variantes para Ada, Hopper y Blackwell; no hay integración declarada con vLLM, llama.cpp ni Ollama en la información disponible.
+- Latencia/throughput: 28,33 tok/s en V100 32 GB con decodificación especulativa (temp 0,0) sobre la suite de código del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AX-Llama-3.3-70B-Instruct-Uncensored-FITQ | 70B denso | No disponible (ejemplo con 16K) | llama3.3 | Hugging Face, solo motor `axd` |
-| huihui-ai/Llama-3.3-70B-Instruct-abliterated | 70B denso | 128K según Llama 3.3 | llama3.3 | Hugging Face, safetensors |
-| Llama-3.3-70B-Instruct (Meta) | 70B denso | 128K | llama3.3 | Hugging Face, safetensors; soporte amplio |
-| Llama-3.2-1B-Instruct (drafter) | 1B | 128K | llama3.2 | Hugging Face; usado como drafter empaquetado |
+| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Motor | Notas |
+|---|---|---|---|---|---|---|
+| AX-Llama-3.3-70B-Instruct-Uncensored-FITQ | 70B denso (no verificado) | no disponible | llama3.3 | FITQ (GGUF) | CUDAXceed / AmpereXceed-Dense | Base abliterated, decodificación especulativa incluida |
+| huihui-ai/Llama-3.3-70B-Instruct-abliterated | 70B | 128k (según Llama 3.3 original) | llama3.3 | BF16 / safetensors | transformers, vLLM | Modelo base sin cuantizar |
+| Llama-3.3-70B-Instruct | 70B | 128k | llama3.3 | BF16, FP8, GGUF | amplio soporte | Versión oficial con censura y guardrails |
+| Llama-3.1-70B-Instruct (referencia) | 70B | 128k | llama3.1 | BF16, GGUF | amplio soporte | Generación anterior, menor calidad |
 
-Frente al modelo base original, la ventaja es la cuantización fija y el soporte especulativo listo para usar; la desventaja es que la ejecución queda atada a un motor propio y menos extendido que llama.cpp o vLLM.
+La ventaja de esta variante es el formato FITQ orientado a tensor cores y el drafter incluido; la desventaja es la dependencia exclusiva del ecosistema CUDAXceed y la falta de soporte documentado en motores estándar como vLLM o llama.cpp.
 
 ## Limitaciones y advertencias
-- La variante abliterated elimina restricciones de seguridad; es esperable la generación de contenido que el modelo original rechazaría. No es apta para aplicaciones de cara al público sin filtros externos.
-- Riesgo de alucinación propio de un 70B instruido, agravado por la cuantización trellis T3/T3P5, cuyos efectos en calidad no están medidos con benchmarks estándar.
-- Idiomas: la model card solo verifica generación en inglés y coreano; no hay confirmación de rendimiento en castellano.
-- Licencia llama3.3: impone condiciones de uso comercial y requisitos de atribución del modelo de Meta; su cumplimiento recae en el usuario al redistribuir derivados.
-- El alcance del recuento de parámetros está sin verificar por el autor; el tamaño del repo (62,1 GB) incluye varias variantes de pesos, no un único checkpoint.
-- Dependencia fuerte del motor `axd`: no se documenta compatibilidad con herramientas estándar y la verificación de integridad depende de `SHA256SUMS.txt`.
-- Repositorio con 0 likes y 869 descargas; soporte y madurez limitados.
+- Modelo "abliterated": puede generar contenido que Llama 3.3 original rechaza. En producción conviene filtrar por políticas propias y revisar casos de uso sensibles.
+- No se han publicado evaluaciones de calidad tras la abliteración ni comparativas contra el Llama 3.3 Instruct original; es esperable cierta degradación en coherencia y seguridad.
+- La cuantización FITQ es un formato propietario del autor; podría no ser compatible con herramientas estándar de GGUF (llama.cpp), lo que limita la portabilidad.
+- Licencia llama3.3: hereda los términos de la Llama 3.3 Community License, con restricciones para empresas con >700M usuarios mensuales y obligaciones de atribución. Revisar el texto completo antes de uso comercial.
+- Riesgo de alucinación típico de modelos de 70B sin verificaciones en tareas factuales; no hay benchmark publicado que lo cuantifique.
+- Idiomas no documentados oficialmente: solo se haya verificado inglés y coreano en la model card; para castellano o español no hay prueba publicada.
+- Dependencia de hardware NVIDIA con sm_70..sm_121a (Volta en adelante según las tablas del ecosistema); no apto para ROCm, Metal ni CPU.
+- La ficha del modelo no documenta contexto máximo, tokenizer ni plantilla de prompt; asumir el formato de Llama 3.3 Instruct.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/karwin7664/AX-Llama-3.3-70B-Instruct-Uncensored-FITQ
 - Modelo base: https://huggingface.co/huihui-ai/Llama-3.3-70B-Instruct-abliterated
 - Drafter: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
 - AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
-- Simulador de setup GPU: https://wjsghk7664.github.io/CUDAXceed/
+- VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- fitq-Volta (herramienta de cuantización): https://github.com/wjsghk7664/fitq-Volta
+- Simulador GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Cuantizador fitq-Volta: https://github.com/wjsghk7664/fitq-Volta
-- X: https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
+- X (Twitter): https://x.com/CudaXceed
+- Sponsorship: https://github.com/sponsors/wjsghk7664

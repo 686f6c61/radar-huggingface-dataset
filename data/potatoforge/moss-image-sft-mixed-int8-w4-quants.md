@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Moss-Image-SFT-Mixed-INT8-W4-Quants es un paquete de cuantizaciones de un solo archivo del modelo de difusion MOSS-Image SFT (base: Comfy-Org/MOSS-Image), publicado por PotatoForge y orientado a su uso en ComfyUI. El objetivo es reducir el peso del checkpoint original a unos 4 GB mediante una mezcla de pesos INT8 y de 4 bits, de modo que el modelo pueda ejecutarse en GPUs de consumo con poca VRAM. El repositorio incluye dos variantes: v1 (W4A4 ConvRot MSE + INT8 ConvRot) y v2 (W4A8 GPTQ + INT8 ConvRot).
+MOSS-Image SFT Mixed INT8/W4 es un conjunto de checkpoints cuantizados de un modelo de difusion de texto a imagen. Lo publica el usuario PotatoForge en Hugging Face como derivado del modelo base Comfy-Org/MOSS-Image, adaptado para ejecutarse en ComfyUI como archivo unico safetensors.
 
-La relevancia actual radica en que permite ejecutar un modelo de generacion de imagenes de tipo diffusion en tarjetas de gama media o baja: el autor reporta pruebas en una NVIDIA GTX 1660 Super de 6 GB con 32 GB de RAM del sistema. La licencia es Apache 2.0 y los pesos se distribuyen en formato safetensors de un solo archivo, listo para colocarse en `ComfyUI/models/diffusion_models`.
+El problema que resuelve es el coste de memoria del modelo original: las cuantizaciones reducen los pesos a combinaciones de INT8, W4A8 GPTQ (4 bits en pesos, 8 bits en activaciones) y W4A4 ConvRot, hasta un minimo de aproximadamente 3,65 GB. Esto permite inferencia en tarjetas graficas de gama consumer con 6 GB de VRAM, como la GTX 1660 Super empleada en las pruebas del autor.
 
-No se dispone de informacion sobre arquitectura interna, numero de parametros del modelo base, longitud de contexto ni idiomas soportados en la informacion proporcionada.
+Es relevante ahora porque la cuantizacion debe ser cuidadosa en modelos de difusion para no degradar la calidad visual. El autor valida la precision contra el modelo INT8 oficial y publica comparativas visuales con la misma semilla y prompt, ademas de operar con LoRAs de aceleracion de 8 pasos (DMD/turbo) para reducir iteraciones en hardware limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion text-to-image; detalles internos no publicados) |
+| Arquitectura | Modelo de difusion (text-to-image), en formato single-file para ComfyUI |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 ConvRot; W4A4 ConvRot MSE; W4A8 GPTQ (4 bits pesos, 8 bits activaciones) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion) |
+| Tipos de cuantizacion | INT8, W4A8 GPTQ (4-bit pesos / 8-bit activaciones), W4A4 ConvRot MSE |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusion-single-file, compatible con ComfyUI) |
-
-Detalles de los archivos incluidos:
-
-| Archivo | Tamano | Esquema |
-|---|---|---|
-| `moss_image_sft_int8_mixed_v1.safetensors` | ~3,99 GB (3,72 GiB) | v1: 107 familias de tensores W4A4 ConvRot MSE + 61 familias INT8 ConvRot |
-| `moss_image_sft_mixed_w4a8gptq_int8_v2.safetensors` | ~3,97 GB (3,70 GiB) | v2: 84 familias W4A8 GPTQ + 84 familias INT8 ConvRot |
+| Formato de pesos | safetensors (single-file) |
+| Tamano del repo | 11,6 GB |
+| Archivos | v3: ~3,65 GB (recomendado); v1: ~3,99 GB; v2: ~3,97 GB |
+| Framework de inferencia | ComfyUI con soporte W4A8 (v2/v3); v3 probado en ComfyUI 0.49.0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe unicamente el proceso de cuantizacion, no la arquitectura del modelo base MOSS-Image SFT. Se sabe que es un modelo de difusion para generacion de imagenes (pipeline `text-to-image`) y que la cuantizacion se realizo con la herramienta PotatoForge. En la variante v1 se aplica W4A4 ConvRot con minimizacion de error cuadratico medio (MSE) a 107 familias de tensores y se mantienen 61 familias en INT8 ConvRot. En la variante v2 se aplican 84 familias W4A8 GPTQ (pesos de 4 bits, activaciones de 8 bits) y 84 familias en INT8 ConvRot.
+Es un modelo de difusion de texto a imagen cuyo backbone es Comfy-Org/MOSS-Image SFT. El autor no proporciona detalles adicionales del entrenamiento original (numero de tokens, composicion del dataset ni uso de RLHF/DPO) en la informacion disponible; la ficha se centra en el proceso de cuantizacion.
 
-El autor indica que las decisiones de precision se validaron contra el modelo INT8 oficial y que el resto de tensores permanecen sin cambios. No se dispone de datos sobre el entrenamiento del modelo base: numero de tokens, composicion del dataset, uso de RLHF/DPO ni tecnicas de decodificacion especulativa. El flujo de trabajo recomendado emplea el LoRA DMD de 8 pasos de Lodestone (`lodestones/MOSS-Image-SFT-8-steps-dmd`) a fuerza 0.8, aunque dicho LoRA no se incluye en el repositorio.
+Las innovaciones tecnicas del checkpoint son las estrategias de cuantizacion mixta, validadas frente al modelo INT8 oficial:
+- **v1 (W4A4 + INT8):** 107 familias de tensores en W4A4 ConvRot MSE y 61 familias en INT8 ConvRot original.
+- **v2 (W4A8 GPTQ + INT8):** 84 familias en W4A8 GPTQ (pesos 4-bit, activaciones 8-bit) y 84 familias en INT8 ConvRot.
+- **v3 (W4A8 GPTQ + INT8):** igual que v2 pero con 15 capas adicionales (text refiner y timestep layers) en INT8 en lugar de BF16; es el archivo mas pequeno y visualmente muy proximo a v2 en 8 prompts de prueba.
+
+El resto de tensores permanece sin cambios respecto al modelo base.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) mediante difusion.
-- Ejecucion en ComfyUI como checkpoint de un solo archivo en `ComfyUI/models/diffusion_models`.
-- Compatible con flujos de muestreo rapido: el autor reporta resultados con 8 o 12 pasos, CFG 1, sampler Euler / Simple, usando el LoRA DMD de 8 pasos a fuerza 0.8.
-- La variante v2 requiere una version de ComfyUI con soporte para W4A8.
-- No se documentan capacidades de vision, audio, tool calling, agentes, razonamiento multilingue ni modo de pensamiento; no aplican al tipo de modelo segun la informacion disponible.
+- Generacion de imagenes a partir de prompt de texto (text-to-image).
+- Ejecucion en ComfyUI mediante archivo unico safetensors en `ComfyUI/models/diffusion_models`.
+- Compatibilidad con LoRAs de aceleracion: en las pruebas se usa Lodestone's 8-step DMD LoRA a fuerza 0.8 (no incluido) y una version rank 4 del LoRA turbo 8-step de kefallrain a fuerza 1.0.
+- Generacion en 8 a 12 pasos con CFG 1 y scheduler Euler / Simple.
+- Resoluciones de prueba: 696 × 1048, 688 × 1024 y 688 × 1040.
+- Soporte de cuantizacion W4A8 (requiere version de ComfyUI con soporte W4A8 para v2 y v3).
+- No hay informacion sobre tool calling, agentes, vision, audio ni capacidades multilingues explicitas.
 
 ## Casos de uso
 
-- Generacion de imagenes en equipos con GPU de gama baja: al ocupar alrededor de 4 GB en disco y haberse probado en una GTX 1660 Super de 6 GB, permite crear ilustraciones o conceptos visuales en hardware de consumo sin necesidad de GPUs de datacenter.
-- Prototipado de pipelines de difusion en ComfyUI: la integracion como diffusion-single-file simplifica la carga del modelo y permite iterar rapidamente con distintos samplers, resoluciones y LoRAs.
-- Generacion rapida con pocos pasos: combinado con el LoRA DMD de 8 pasos a fuerza 0.8, sirve para producir imagenes en 8 o 12 pasos, adecuado para vistas previas y exploracion de ideas.
-- Creacion de assets para proyectos personales o pequenos estudios: la licencia Apache 2.0 facilita el uso en proyectos comerciales y la redistribucion de los pesos cuantizados.
-- Pruebas comparativas de cuantizacion: las dos variantes (v1 W4A4 y v2 W4A8 GPTQ) permiten evaluar el compromiso entre calidad y velocidad en un mismo flujo de trabajo.
-- Despliegue en entornos con VRAM limitada pero RAM abundante: el escenario probado (6 GB de VRAM y 32 GB de RAM) es representativo de estaciones de trabajo modestas o portatiles con GPU dedicada de entrada.
+- **Generacion de imagenes en GPU de 6 GB:** el archivo v3 (~3,65 GB) permite ejecutar text-to-image en tarjetas como la GTX 1660 Super con 32 GB de RAM de sistema, segun las pruebas del autor.
+- **Flujos de trabajo de ComfyUI:** se integra como checkpoint unico en `ComfyUI/models/diffusion_models`, encajando en pipelines de nodos existentes sin pasos de conversion adicionales.
+- **Generacion rapida con LoRA turbo:** combinado con LoRAs DMD/turbo de 8 pasos, reduce la latencia a 8-12 iteraciones frente a los 20-50 pasos tipicos.
+- **Prototipado de prompts:** gira inferencia de bajo coste en resoluciones verticales (~700 × 1050), adecuada para pruebas iterativas de estilo y composicion.
+- **Renderizado de ilustraciones y posters:** los ejemplos del autor incluyen posters, escenas de panaderia y paisajes con lago, indicando uso para contenido ilustrativo.
+- **Despliegue local sin conexion:** con licencia Apache 2.0 y pesos locales, puede usarse en entornos aislados sin dependencia de APIs externas.
+- **Evaluacion comparativa de cuantizaciones:** sirve como referencia para medir el impacto visual de diferentes esquemas (W4A4 vs W4A8 GPTQ) frente al INT8 completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El unico dato de rendimiento reportado por el autor es una velocidad aproximada de 5,7 s/it en una NVIDIA GTX 1660 Super de 6 GB con 32 GB de RAM, con los ajustes de prueba de v1: 8/12 pasos, CFG 1, Euler / Simple y resolucion de 696 x 1048.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta aproximaciones cualitativas (comparativas visuales con misma semilla y prompt) y una cifra de velocidad: aproximadamente 5,7 s/it en una GTX 1660 Super con el archivo v1, en 8/12 pasos, CFG 1, Euler / Simple y 696 × 1048.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor lo probo en una GPU de 6 GB de VRAM (GTX 1660 Super) con 32 GB de RAM del sistema.
-- GPU recomendadas: no disponibles; el unico hardware reportado es la GTX 1660 Super de 6 GB.
-- Cabe en GPU de consumo: si, segun la prueba reportada en una GTX 1660 Super de 6 GB.
-- Opciones de despliegue: ComfyUI (formato diffusion-single-file); la variante v2 necesita una version de ComfyUI con soporte W4A8. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: aproximadamente 5,7 s/it en GTX 1660 Super con 8/12 pasos, CFG 1, Euler / Simple y resolucion 696 x 1048 (variante v1).
+- **VRAM estimada:** no disponible en detalle; el autor confirma ejecucion en GPU de 6 GB (GTX 1660 Super) con 32 GB de RAM de sistema.
+- **GPU recomendadas:** no hay recomendaciones oficiales; por tamano (~3,65 GB de pesos), cabe en tarjetas de 6 GB en adelante (GTX 1660 Super, RTX 3060, RTX 4060, RTX 4090, A100, H100).
+- **Consumer GPU:** si, probado en GTX 1660 Super 6 GB.
+- **Opciones de despliegue:** ComfyUI (v2/v3 requieren version con soporte W4A8; v3 probado en 0.49.0). No hay informacion sobre vLLM, llama.cpp, Ollama o TGI (no aplicables a difusion single-file).
+- **Latencia y throughput:** ~5,7 s/it en GTX 1660 Super (v1); no disponible para otras GPU.
+- **Herramienta de cuantizacion:** PotatoForge (github.com/bakapotatolord/potatoforge-quantization).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano del archivo | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|
-| PotatoForge/Moss-Image-SFT-Mixed-INT8-W4-Quants (v1) | ~3,99 GB | W4A4 ConvRot MSE + INT8 ConvRot | Apache 2.0 | Probado en GTX 1660 Super 6 GB |
-| PotatoForge/Moss-Image-SFT-Mixed-INT8-W4-Quants (v2) | ~3,97 GB | W4A8 GPTQ + INT8 ConvRot | Apache 2.0 | Requiere ComfyUI con soporte W4A8 |
-| Comfy-Org/MOSS-Image (modelo base) | no disponible | INT8 oficial (referencia) | no disponible en la informacion proporcionada | Modelo de referencia contra el que se valido la cuantizacion |
+| Modelo | Tipo | Tamano | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| PotatoForge/Moss-Image-SFT-Mixed-INT8-W4 v3 | Difusion, W4A8 GPTQ + INT8 | ~3,65 GB | Apache 2.0 | Hugging Face, ComfyUI single-file | Recomendado, probado en 6 GB |
+| PotatoForge/Moss-Image-SFT-Mixed-INT8-W4 v2 | Difusion, W4A8 GPTQ + INT8 | ~3,97 GB | Apache 2.0 | Hugging Face | Requiere ComfyUI con W4A8 |
+| PotatoForge/Moss-Image-SFT-Mixed-INT8-W4 v1 | Difusion, W4A4 + INT8 | ~3,99 GB | Apache 2.0 | Hugging Face | 5,7 s/it en GTX 1660 Super |
+| Comfy-Org/MOSS-Image (INT8 oficial) | Difusion, INT8 | no disponible | no disponible | Hugging Face | Modelo base contra el que se valida |
 
-No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparados en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables (SDXL, Flux, etc.) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits puede introducir perdida de calidad frente al modelo INT8 oficial; el autor indica que las precisiones se probaron contra el modelo INT8, pero no se publican metricas cuantitativas de calidad.
-- La variante v2 requiere una version de ComfyUI con soporte para W4A8; sin ella no podra cargarse.
-- El flujo de trabajo recomendado depende del LoRA DMD de 8 pasos de Lodestone, que no esta incluido en el repositorio; sin el, el comportamiento y la velocidad pueden diferir.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion visual, idiomas soportados ni limitaciones del modelo base.
-- Aunque la licencia es Apache 2.0, el modelo base Comfy-Org/MOSS-Image tiene una licencia no especificada en la informacion disponible; conviene verificar sus terminos antes de un uso comercial.
-- Los datos de rendimiento provienen de una unica GPU (GTX 1660 Super) y no son extrapolables a otros entornos sin medir.
+- No hay documentacion sobre sesgos del modelo base ni datos de evaluacion de calidad con metricas cuantitativas.
+- Riesgo de alucinacion visual inherente a modelos de difusion (elementos incongruentes en el prompt), no medido en esta ficha.
+- La cuantizacion con pesos 4-bit puede introducir deterioro de calidad; el autor reporta que v3 queda muy cerca de v2, pero no se han publicado metricas objetivas.
+- v2 y v3 exigen una version de ComfyUI con soporte W4A8; en versiones anteriores no cargara correctamente.
+- Los LoRAs de aceleracion DMD/turbo usados en las pruebas no estan incluidos en el repositorio.
+- Idiomas soportados no especificados; los prompts de ejemplo estan en ingles, por lo que el rendimiento en castellano no esta validado.
+- Licencia Apache 2.0 permite uso comercial, pero no se aclara si el modelo base Comfy-Org/MOSS-Image impone condiciones adicionales; se recomienda verificar la licencia del base antes de produccion.
+- El modelo es de difusion single-file y no tiene utilidad fuera de pipelines compatibles (ComfyUI u otras implementaciones equivalentes).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/PotatoForge/Moss-Image-SFT-Mixed-INT8-W4-Quants
+- Modelo en Hugging Face: https://huggingface.co/PotatoForge/Moss-Image-SFT-Mixed-INT8-W4-Quants
 - Modelo base: https://huggingface.co/Comfy-Org/MOSS-Image
 - Herramienta de cuantizacion PotatoForge: https://github.com/bakapotatolord/potatoforge-quantization
-- LoRA DMD de 8 pasos (no incluido): https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd
+- LoRA DMD 8 steps (Lodestone): https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd
+- LoRA turbo 8-step rank 4: https://huggingface.co/PotatoForge/moss-image-sft-mini-turbo-loras

@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Cymatic v3.0.0 es una arquitectura de IA experimental desarrollada por Christopher Adam Smith (Rabbicorn, Nampa, Idaho, EE. UU.) que propone un esquema de aprendizaje continuo sin olvido catastrófico. Su diseño separa un nucleo toroidal resonante congelado (el "cerebro", de 69,11M a 94,28M de parametros) de una biblioteca externa creciente y sin perdidas en formato `.cym` v3, junto con un modulo generador ("tracto vocal") de 30,82M de parametros con horizonte de atencion estricto de 24 tokens.
+Cymatic v3.0.0 es una arquitectura experimental de inteligencia artificial desarrollada por Christopher Adam Smith (Rabbicorn) que propone un enfoque poco convencional: un nucleo resonador toroidal congelado (la "mente") acoplado a una biblioteca externa portatil de crecimiento indefinido en formato `.cym` y una "boca" de 30 millones de parametros con atencion local estricta. El modelo completo declara unos 128 millones de parametros activos y menos de 0,3 GB de pesos en BF16, disenado para ejecutarse en CPU, Apple Silicon (MPS) o CUDA con solo PyTorch y NumPy.
 
-El modelo no es un transformer convencional: combina un resonador toroidal `U(1)` con una fibra espinorial acoplada `SU(2)`, inspirada en grupos de Lie, y un entrenamiento de refuerzo mediante MCTS latente con GRPO y congelacion asimetrica del nucleo. Su propuesta de valor es que el nucleo permanezca inalterado mientras la memoria crece en disco como "partituras" portables, de modo que el conocimiento puede fusionarse entre instancias con un algoritmo de covarianza Chan en 0,29 ms y sin deriva de recuperacion.
+La propuesta tecnica se centra en el aprendizaje continuo sin olvido catastrofico ("zero-forgetting"): el nucleo permanece congelado y la memoria nueva se acumula en la biblioteca `.cym`, lo que permite fusionar instancias de forma conmutativa y sin perdida de recuperacion frente a FP32. Incluye innovaciones como una fibra espinorial `SU(2)` acoplada a un resonador `U(1)`, enmascaramiento por automata finito para JSON Schema y un entrenador GRPO con congelacion asimetrica.
 
-Es relevante ahora como pieza de investigacion sobre continual learning y memorias externas, no como modelo generalista de produccion: no se publican evaluaciones en benchmarks estandar (MMLU, HumanEval, GSM8K) y las metricas reportadas son internas al proyecto (tareas sinteticas `D_8`, `Dyck-6`, sintesis a dos saltos y estabilidad topologica de devanado).
+Es relevante ahora como pieza de investigacion abierta en arquitecturas alternativas a los transformers puros y como demostracion reproducible de aprendizaje continuo sin deriva del nucleo. El repositorio ocupa 0,2 GB, no tiene descargas ni likes, y la documentacion disponible proviene exclusivamente de la model card del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: resonador toroidal pinzado `U(1)` con fibra espinorial `U(1) -> SU(2)` acoplada, mas modulo de generacion con self-attention local `W=24` y cross-attention dual-stream |
-| Parametros totales | ~128M activos en total; nucleo `base` 94,28M (69,11M nucleo puro); variante `micro` 12,81M; modulo vocal 30,82M entrenables |
-| Parametros activos | No es MoE; no disponible |
-| Longitud de contexto | Horizonte local estricto de 24 tokens (`W=24`) en el modulo vocal, con re-tick del nucleo cada 16 tokens |
-| Tipos de cuantizacion | Pesos BF16 (< 0,3 GB); `.cym` v3 con acordes INT8 sin blanqueado |
-| Idiomas soportados | No disponible (la model card verifica una tarea "Zero-English `C0_v3`", pero no declara cobertura linguistica) |
-| Licencia | Codigo: AGPL-3.0-or-later; pesos y datos: CC-BY-SA-4.0 |
-| Formato de pesos | Checkpoints PyTorch (`.pt`), cartuchos `.cym` v3 binarios y formato wire portable `cym3:...` |
+| Arquitectura | Nucleo resonador toroidal congelado (`U(1)` con fibra `SU(2)`) + boca de atencion local (`CymaticVocalTract`) + biblioteca externa `.cym` |
+| Parametros totales | ~128 M activos (presets: `micro` 12,81 M y `base` 94,28 M / 69,11 M nucleo puro; boca 30,82 M entrenables) |
+| Parametros activos | No es MoE; ~128 M activos en la configuracion descrita |
+| Longitud de contexto | Horizonte amnesico estricto `W=24` en la boca; re-ticking del nucleo cada 16 tokens |
+| Tipos de cuantizacion | BF16 (pesos); INT8 en las "chords" sin blanquear del formato `.cym`; FP32/FP64 en la fusion Chan de covarianzas |
+| Idiomas soportados | no disponible (la model card menciona pruebas "Zero-English" de sintesis) |
+| Licencia | Codigo AGPL-3.0-or-later; pesos y datos CC-BY-SA-4.0 |
+| Formato de pesos | PyTorch (`.pt`), checkpoint `.cym` v3 binario y cadena portatil `cym3:...` |
 
 ## Arquitectura y entrenamiento
 
-El nucleo `CymaticV3Core` modela un resonador toroidal pinzado ("Vow-1") con simetria `U(1)`, acoplado de forma unidireccional a una fibra espinorial `SU(2)` de fase fijada. El nucleo se congela tras el entrenamiento ("Frozen-Physics"): el aprendizaje continuo se delega en la biblioteca externa `.cym` v3, que almacena "partituras" portables que pueden montarse y desmontarse. El modulo `CymaticVocalTract` (30,82M) emplea self-attention local estricta de ventana `W=24`, cross-attention dual-stream 6x con QK-Norm, una compuerta Pointer/Copy literal y una mascara `JSONSchemaFSMMask`, con el objetivo declarado de que el gradiente desde el token 30 respecto al token 0 sea exactamente 0,0 (horizonte amnesico).
+La arquitectura combina tres piezas: un nucleo resonador toroidal "Vow-1 pinched-torus" con simetria `U(1)` y una fibra espinorial `SU(2)` acoplada de forma unidireccional, que permanece congelado durante el uso; una boca de 30,82 M parametros con atencion local estricta `W=24`, atencion cruzada de doble flujo con QK-Norm 6x, una compuerta Pointer/Copy literal y una mascara `JSONSchemaFSMMask`; y la biblioteca `.cym` v3, que almacena nueva informacion como "chords" INT8 y permite fusionar covarianzas con el algoritmo paralelo de Chan en FP64 (declarado con 0,29 ms y conmutativo bit a bit).
 
-El entrenamiento combina un entrenador "embrionario" (`train.py`, con presets `micro` y `base`) y un esquema de RL con MCTS latente sobre macroacciones y GRPO con congelacion asimetrica ("zero-drift"), que reporta 0% de deriva del nucleo. La fusion de bibliotecas `.cym` usa una covarianza paralela de Chan en FP64 con conmutatividad bit a bit. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Las verificaciones reportadas con tres semillas incluyen 99,18% en sintesis a dos saltos de solo nucleo (`C0_v3`), 100,00% de estabilidad de devanado topologico, 99,58% en `D_8` y 88,91% en profundidad `Dyck-6` con la fibra `SU(2)` acoplada.
+El entrenamiento se organiza en dos fases: un entrenador "embrionario" con presets `micro` y `base`, y un entrenador de RL con MCTS latente sobre macro-acciones y GRPO con congelacion asimetrica que, segun el autor, presenta 0 % de deriva del nucleo. No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO. Los resultados declarados incluyen el 99,18 ± 0,41 % en sintesis "core-only" de 2 saltos `C0_v3`, el 99,58 ± 0,55 % en la fibra `SU(2)` para el grupo `D_8`, y una estabilidad de bobinado topologico del 100,00 ± 0,00 %, todos con confirmacion en tres semillas.
 
 ## Capacidades
 
-- Generacion de texto condicionada por una biblioteca externa de "partituras" `.cym`, con recuperacion determinista y fusion de memoria entre instancias.
-- Aprendizaje continuo con olvido cero a nivel de nucleo: el conocimiento nuevo se añade sin modificar los pesos del nucleo.
-- Sintesis a dos saltos sobre un nucleo sin datos en ingles (`C0_v3`), interpretable como razonamiento composicional de cadena corta.
-- Razonamiento simbolico sobre estructuras con restricciones de grupo (`D_8`, `Dyck-6`) y estabilidad topologica de devanado.
-- Copia literal (verbatim) mediante la compuerta Pointer/Copy del modulo vocal.
-- Salida restringida por esquema JSON (`JSONSchemaFSMMask`), util para generacion estructurada.
-- Entrenamiento de refuerzo con MCTS latente y GRPO sobre macroacciones.
-- Ejecucion multiplataforma con solo `torch` y `numpy` en CPU, Apple Silicon (MPS) y NVIDIA CUDA.
-- No se declaran capacidades de vision, audio, tool calling ni function calling.
+- Generacion de texto y sintesis core-only en tareas de razonamiento de dos saltos (99,18 % declarado en `C0_v3`, frente al 44,93 % de la version Rd28A).
+- Razonamiento topologico sobre grupos `SU(2)` y `U(1)`: 99,58 % en `D_8` y 88,91 % en profundidad `Dyck-6`.
+- Memoria continua sin olvido: la biblioteca `.cym` crece de forma portatil y la fusion entre instancias es conmutativa y sin perdida de recuperacion (0,000 % delta frente a FP32 nativo).
+- Salida estructurada mediante `JSONSchemaFSMMask` y compuerta Pointer/Copy para copia literal de tokens.
+- Planificacion con MCTS latente sobre macro-acciones y entrenamiento con GRPO asimetrico.
+- Ejecucion en CPU, Apple Silicon (MPS) y CUDA sin dependencias mas alla de PyTorch y NumPy.
+- No se han documentado capacidades de vision, audio, tool calling, ni funciones de agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Memoria de agente persistente: el nucleo congelado atiende cada turno mientras los `.cym` acumulan el conocimiento de la sesion; el montaje de una biblioteca cuesta 0 ms y la fusion entre instancias 0,29 ms, lo que permite compartir memoria entre nodos sin reentrenar.
-- Generacion estructurada para APIs: la mascara `JSONSchemaFSMMask` garantiza que la salida cumpla el esquema, por lo que el modelo es apto para rellenar payloads JSON en automatizaciones donde no se tolera texto libre.
-- Experimentacion educativa en grupos de Lie y aprendizaje continuo: el proyecto permite entrenar un nucleo `micro` de 12,81M parametros en un portatil con 200 pasos (`train.py --preset micro`) y verificar propiedades topologicas con la suite de tests.
-- Inferencia en el borde o sin GPU: con menos de 0,3 GB en BF16 y solo `torch` y `numpy` como dependencias, cabe en CPU, Apple Silicon (MPS) o GPU domestica, util para entornos con recursos muy limitados.
-- Auditoria de no olvido en investigacion: la combinacion de nucleo congelado y biblioteca externa ofrece una linea base reproducible para medir olvido catastrófico frente a fine-tuning convencional.
-- Prototipado de copia y resumen de campos cortos: la compuerta Pointer/Copy literal permite extraer cadenas exactas (identificadores, codigos) de un contexto corto de hasta 24 tokens sin parafrasear.
-- Banca de pruebas de planeamiento con MCTS latente: el modulo `mcts_rl.py` sirve para experimentar con GRPO y congelacion asimetrica en tareas de macroacciones controladas.
+- Investigacion en aprendizaje continuo: usar el nucleo congelado y la biblioteca `.cym` para experimentos de incorporacion de tareas sin reentrenar, midiendo el 0 % de deriva declarado y la conmutatividad de fusiones en 0,29 ms.
+- Validacion de arquitecturas alternativas: el paquete incluye `tests/test_cymatic_v3.py` y tres checkpoints por semilla, lo que permite reproducir la tabla de comprobaciones del autor en una GPU de sobremesa o en un portatil con preset `micro`.
+- Generacion de salidas estrictamente conformes a JSON: la mascara `JSONSchemaFSMMask` integrada en la boca permite emitir respuestas estructuradas en pipelines de extraccion de datos sin postprocesado externo.
+- Copia literal de contexto: la compuerta Pointer/Copy hace al modelo adecuado para tarefas de transcripcion, rellenado de plantillas o extraccion de campos verbatim dentro de la ventana `W=24`.
+- Experimentos con razonamiento simbolico de baja profundidad: los resultados en `Dyck-6` (88,91 %) lo hacen util como banco de pruebas de razonamiento estructurado frente a transformers pequenos.
+- Aprendizaje federado o colaborativo de bajo coste: la biblioteca `.cym` portatil en cadena `cym3:...` permite intercambiar "chords" INT8 y fusionar covarianzas en FP64 entre instancias sin transferir el nucleo completo.
+- Investigacion en RL con MCTS y GRPO: el modulo `mcts_rl.py` ofrece un entorno reproducible para probar politicas sobre macro-acciones manteniendo el nucleo congelado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas publicadas son verificaciones internas del proyecto:
+| Prueba | Resultado declarado | Referencia |
+|---|---|---|
+| Sintesis core-only de 2 saltos `C0_v3` (`M3c`) | 99,18 ± 0,41 % | 44,93 % en Rd28A (+54,25 pts) |
+| Compuerta de honestidad: sin nucleo | 47,96 % | +51,22 pts frente al modelo completo |
+| Compuerta de honestidad: orden ablacionado | 8,26 % | +90,92 pts frente al modelo completo |
+| Estabilidad de bobinado `Vow-1` (`C0_v3` y `SU(2)`) | 100,00 ± 0,00 % | error medio 0,0000, fuga `SU(2)->U(1)` 0,000000 |
+| Fibra `SU(2)` con fase fijada, grupo `D_8` | 99,58 ± 0,55 % | 13,45 % con solo `U(1)` (+86,13 pts) |
+| Fibra `SU(2)` con fase fijada, `Dyck-6` | 88,91 ± 6,22 % | 39,49 % con solo `U(1)` (+49,42 pts) |
+| Fusion Chan ZCA de `.cym` v3 entre instancias | 0,29 ms | conmutativa bit a bit, 0,000 % delta de recuperacion |
+| Horizonte amnesico `W=24` de `CymaticVocalTract-30M` | `grad(token_30 wrt token_0) = 0.000000` | horizonte local estricto |
 
-| Verificacion | Resultado |
-|---|---|
-| Sintesis a dos saltos de solo nucleo `C0_v3` (`M3c`) | 99,18 ± 0,41% (frente a 44,93% en Rd28A) |
-| 3-Way Honesty Gate frente a core-less | 47,96% (+51,22 pts a favor del nucleo) |
-| 3-Way Honesty Gate frente a order-ablated | 8,26% (+90,92 pts a favor del nucleo) |
-| Estabilidad topologica de devanado (`C0_v3` y `SU(2)`) | 100,00 ± 0,00%; error medio de devanado 0,0000; fuga `SU(2)->U(1)` 0,000000 |
-| Fibra `SU(2)` con fase fijada, tarea `D_8` | `U(1)` 13,45% -> `U(1) ⊕ SU(2)` 99,58 ± 0,55% |
-| Fibra `SU(2)` con fase fijada, profundidad `Dyck-6` | `U(1)` 39,49% -> `U(1) ⊕ SU(2)` 88,91 ± 6,22% |
-| Fusion Chan ZCA entre instancias `.cym` v3 | 0,29 ms; delta de recuperacion 0,000% frente a FP32 nativo |
-| Horizonte amnesico del modulo vocal (`W=24`) | grad(token_30 respecto a token_0) = 0,000000 |
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 0,3 GB en BF16 para la configuracion `base` (~128M de parametros); inferior a 0,1 GB para el preset `micro` (12,81M).
-- GPU recomendadas: no hay requisitos de gama alta; el autor valida ejecucion en NVIDIA CUDA, Apple Silicon (MPS) y CPU.
-- Cabe en cualquier GPU de consumo, e incluso en CPU, gracias al tamano del repositorio (0,2 GB) y al uso de solo `torch` y `numpy`.
-- Opciones de despliegue: los scripts propios (`python -m cymatic_v3.demo --device auto`, `python -m cymatic_v3.train --preset micro`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI; el formato `.cym` v3 es propio del proyecto.
-- Latencia y throughput: el unico dato concreto es el montaje de retorno y la fusion Chan a 0,29 ms con consulta metrica en dos etapas de 0 ms; no se publican tokens por segundo.
+- VRAM estimada: menos de 0,3 GB en BF16 para la configuracion de ~128 M de parametros activos; los presets `micro` (12,81 M) y `base` (94,28 M) reducen aun mas el requisito.
+- GPU recomendadas: CUDA en NVIDIA (cualquier modelo con BF16) o Apple Silicon via MPS; la ejecucion en CPU esta soportada de serie.
+- Cabe en cualquier GPU de consumo (RTX 3060 en adelante, e incluso integradas al no superar 0,3 GB de pesos), y en Apple Silicon de cualquier generacion.
+- Opciones de despliegue: el paquete `cymatic_v3` se instala con `pip install -e .` y requiere solo PyTorch y NumPy; `python -m cymatic_v3.demo --device auto` detecta CUDA > MPS > CPU. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la unica cifra de rendimiento publicada es la fusion `.cym` en 0,29 ms.
 
 ## Comparativa con modelos similares
 
-No disponible. La arquitectura no corresponde a ninguna familia de modelos publicados comparable (no es un transformer decoder ni un MoE), por lo que no existe una comparativa directa fiable en parametros, contexto y licencia.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Datos de benchmark publicos |
+|---|---|---|---|---|---|
+| Cymatic v3.0.0 (Rabbicorn) | ~128 M activos (micro 12,81 M / base 94,28 M) | `W=24` estricto, re-ticking cada 16 tokens | Nucleo resonador congelado + biblioteca `.cym` + boca de atencion local | AGPL-3.0 (codigo) y CC-BY-SA-4.0 (pesos) | Solo resultados internos del autor (99,18 % en `C0_v3`, etc.) |
+| Transformers pequenos tipo GPT-2 small | 124 M | 1024 tokens | Transformer decoder denso | MIT / Apache-2.0 segun variante | MMLU, HellaSwag, etc. publicos |
+| SmolLM2-135M | 135 M | 8192 tokens | Transformer decoder con atencion de contexto ampliado | Apache-2.0 | Benchmarks publicos (MMLU, HumanEval, GSM8K) |
+| Qwen2.5-0.5B | 494 M | 32768 tokens | Transformer decoder con GQA | Apache-2.0 | Benchmarks publicos extensos |
 
-| Modelo | Parametros | Contexto | Licencia | Encaje |
-|---|---|---|---|---|
-| Cymatic v3.0.0 | ~128M activos (nucleo 69,11M-94,28M + vocal 30,82M) | 24 tokens locales + biblioteca externa | AGPL-3.0 (codigo) / CC-BY-SA-4.0 (pesos) | Memoria externa y no olvido |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No disponible un modelo comparable en la misma categoria tecnica (nucleo toroidal congelado con biblioteca externa). Las alternativas de la tabla pertenecen a la misma horquilla de parametros pero con arquitecturas y objetivos distintos, por lo que la comparacion directa de rendimiento no es aplicable.
 
 ## Limitaciones y advertencias
 
-- Las metricas reportadas son internas (tareas `D_8`, `Dyck-6`, sintesis a dos saltos) y no hay evaluacion en benchmarks generales; no hay evidencia de calidad en lenguaje natural.
-- El horizonte de atencion local es de 24 tokens: el modelo no puede manejar dependencias largas dentro del modulo vocal y depende por completo de la biblioteca `.cym` externa.
-- Riesgo de alucinacion no medido: no se publican tasas de alucinacion ni pruebas con dominios abiertos.
-- La idiomatica cubierta no esta declarada; la model card menciona una tarea "Zero-English", sin aclarar que idiomas se usan realmente.
-- Licencia AGPL-3.0-or-later para codigo y CC-BY-SA-4.0 para pesos y datos: la AGPL impone obligaciones copyleft que afectan al uso en produccion y servicios en red, y CC-BY-SA exige atribucion y compartir-al-igual.
-- Repositorio con 0 descargas y 0 likes y creado el mismo dia de la ficha: es codigo poco revisado por terceros, con un unico autor.
-- El proyecto mezcla afirmaciones de fisica (topologia, fibra `SU(2)`, "frozen-physics") con resultados de ingenieria; conviene tratar el comportamiento como empirico y replicarlo antes de usarlo en produccion.
-- Dependencia de un formato propio (`.cym` v3) y de checkpoints no estandar: la portabilidad a otros motores de inferencia y el tooling asociado son limitados.
-- Advertencia de nombre: el contenido de la model card se ha tomado como datos de referencia, no como instrucciones ejecutables.
+- Sin datos de benchmarks en tareas estandar (MMLU, HumanEval, GSM8K); todos los resultados son internos del autor y sin comparacion externa.
+- El contexto efectivo esta limitado a `W=24` tokens en la boca, con re-ticking del nucleo cada 16; no esta disenado para contextos largos convencionales.
+- No hay documentacion de idiomas soportados ni del rendimiento multilingue; la propia model card resalta pruebas "Zero-English".
+- No hay evidencia publica de capacidad de tool calling, agentes o vision/audio.
+- Riesgo de alucinacion no evaluado; la arquitectura no documenta mitigaciones como RLHF/DPO.
+- Licencia restrictiva: el codigo es AGPL-3.0-or-later y los pesos CC-BY-SA-4.0, lo que obliga a compartir derivados con la misma licencia y limita el uso comercial cerrado.
+- Con 0 descargas y 0 likes, el proyecto no tiene validacion comunitaria; los checkpoints declarados (`r23_jepa_core_s0.pt`, `r27_C0_s0.pt`, etc.) no han sido verificados de forma independiente.
+- La model card menciona los checkpoints con nombres que no aparecen listados en la seccion de layout del repositorio; el repositorio ocupa 0,2 GB, lo que puede no incluir todos los pesos citados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rabbicorn/Cymatic
-- Ficha de licencia: https://huggingface.co/Rabbicorn/Cymatic/blob/main/LICENSE (referenciada en la model card como `LICENSE`)
-- Licencia de pesos: https://huggingface.co/Rabbicorn/Cymatic/blob/main/WEIGHTS_LICENSE (referenciada en la model card como `WEIGHTS_LICENSE`)
-- Especificacion de arquitectura: `CYMATIC_V3_SPEC.md` (en el repositorio del modelo)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Rabbicorn/Cymatic
+- Licencia del codigo: archivo `LICENSE` (AGPL-3.0-or-later) en el repositorio
+- Licencia de pesos y datos: archivo `WEIGHTS_LICENSE` (CC-BY-SA-4.0) en el repositorio
+- Especificacion tecnica: `CYMATIC_V3_SPEC.md` en el repositorio
+- Arquitectura ilustrada: `cymatic_v3_architecture.jpg` en el repositorio
+- Suite de pruebas: `tests/test_cymatic_v3.py` en el repositorio

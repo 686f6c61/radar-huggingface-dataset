@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 112,
+  "downloads_30d": 113,
   "trending_score": 0,
   "parameters": 87811119966,
   "parameters_human": "87.81B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "dakeldani/red-snow-5.3-flash-exl3",
-  "renamed_at": "2026-12-26T08:01:16.129Z",
+  "renamed_to": "dakeldani/red-snow-5.3-flash-EXL3",
+  "renamed_at": "2026-12-29T09:48:57.932Z",
   "benchmarks": [],
   "sources": []
 }

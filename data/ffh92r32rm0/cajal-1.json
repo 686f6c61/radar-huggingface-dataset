@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 36,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": 218752604,
   "parameters_human": "218.8M",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "francesco-hamilton/Cajal-1",
+  "renamed_at": "2026-12-29T10:38:11.654Z",
   "benchmarks": [],
   "sources": []
 }

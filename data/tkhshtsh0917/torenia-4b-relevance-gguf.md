@@ -1,99 +1,111 @@
 # tkhshtsh0917/torenia-4B-relevance-GGUF
 
 ## Resumen
-torenia-4B-relevance-GGUF es la exportación en formato GGUF (para llama.cpp) del modelo torenia-4B-relevance, un modelo de 4.841.450.496 parámetros desarrollado por el usuario tkhshtsh0917 y especializado en reranking de pasajes en japonés para pipelines de búsqueda y recuperación (retrieval). Su tarea concreta no es generar texto libre, sino emitir una puntuación de decisión para cada par pregunta-pasaje, indicando si el pasaje responde explícitamente al menos a una parte de la pregunta.
+torenia 4B relevance GGUF es la version cuantizada en formato GGUF del modelo tkhshtsh0917/torenia-4B-relevance, desarrollado por tkhshtsh0917. Es un modelo de decision orientado a ranking de pasajes para busqueda y recuperacion de informacion en japones: puntua un par pregunta-pasaje y devuelve una senal de orden, no genera texto abierto ni resuelve la consulta. Su funcion es reordenar resultados de recuperacion para priorizar los pasajes mas prometedores antes de una revision humana.
 
-El modelo está diseñado como una "decision model" (interfaz propia de torenia, expuesta en llama.cpp mediante el endpoint `/v1/systemone`), y no como un modelo de chat convencional. La versión documentada es la v0.2.0, con pesos idénticos a la v0.3.0 del repositorio `torenia-4B-GGUF`; el autor recomienda migrar a esta última para nuevas descargas, manteniendo los pesos actuales si ya se dispone de ellos. La longitud máxima de entrada es de 2.048 tokens, incluyendo prompt y esquema.
+El modelo base anuncia 4.841.450.496 parametros totales y una ventana maxima de 2.048 tokens por peticion, incluidos prompt y esquema, por lo que encaja en plataformas llama.cpp con suficiente memoria. Se distribuye como reedicion del repositorio original, que pasara a privado el 26 de enero de 2027, y se apoya en un endpoint especifico de llama-server (/v1/systemone) que expone una interfaz de decision con preguntas, tipos y criterios booleanos.
 
-Su relevancia radica en que ofrece una alternativa open source (licencia Apache 2.0) para reranking en japonés, con resultados de evaluación publicados sobre el split de desarrollo de Japanese MIRACL (MAP de 0,8324 y recall de positivos en la mitad superior del 89,02 % con Q8_0), superando a la base previa al entrenamiento torenia (Qwen3.5-4B, MAP 0,7674) y a una comparación exploratoria con Ruri v3 310M (MAP 0,7819). El tamaño del repo GGUF es de 53,9 GB, lo que indica la presencia de múltiples cuantizaciones.
+La relevancia actual es doble: el autor publica mediciones de ranking sobre MIRACL dev en japones (738 preguntas, 7.663 pasajes juzgados) y una comparativa frente al modelo base y un embedding de 310M. Los resultados son informativos y limitados al reranking de un pool fijo, no a recuperacion sobre indice completo ni a latencia.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo transformer del que no se detalla arquitectura interna; el modelo base es Qwen3.5-4B segun la evaluacion) |
+| Arquitectura | No disponible en la informacion proporcionada |
 | Parametros totales | 4.841.450.496 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 2.048 tokens (maximo, incluyendo prompt y esquema; los excesos deben rechazarse) |
-| Tipos de cuantizacion | GGUF; Q8_0 es la referencia recomendada; el repositorio contiene varias variantes (53,9 GB en total) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 2.048 tokens, incluyendo prompt y esquema |
+| Tipos de cuantizacion | Q8_0 (referencia), Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S; BF16 como export separado |
 | Idiomas soportados | Japones (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); existe exportacion BF16 en `tkhshtsh0917/torenia-4B-relevance` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF para llama.cpp; export BF16 en el repositorio base |
+| Modelo base | tkhshtsh0917/torenia-4B-relevance |
+| Pipeline | text-ranking |
+| Tamano del repo | 53,9 GB |
+| Compatibilidad | Build de llama.cpp con endpoint /v1/systemone (probado con build 13368) |
+| Descargas | 4.023 |
 
 ## Arquitectura y entrenamiento
-El modelo es una especialización del modelo base torenia-4B-relevance, que a su vez parte de Qwen3.5-4B (citado en la evaluación como "Qwen3.5-4B before torenia training"). No se detalla en la información disponible la arquitectura interna (número de capas, atención, tipo de posición, etc.), ni el número de tokens de entrenamiento, la composición del dataset o si se empleó RLHF/DPO.
+La documentacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento en terminos de tokens, composicion del dataset, uso de RLHF/DPO u otras tecnicas. La model card describe el comportamiento funcional: el modelo evalua un pasaje cada vez y comprueba si responde explicitamente a alguna parte de la pregunta, devolviendo una puntuacion por par pregunta-pasaje que se usa para ordenar.
 
-La innovación principal es la interfaz de decisión "torenia": en lugar de generar texto, el modelo recibe un estado (pregunta y evidencias) y un esquema de preguntas tipificadas (por ejemplo, `type: "noul"` con instrucciones y criterios true/false) y devuelve una puntuación por pasaje, que se utiliza para ordenar candidatos (campo `answers.q.noul`). El uso recomendado es puntuar un pasaje cada vez y presentar primero los más prometedores a un revisor humano. Los pipelines estándar de text-generation y sequence-classification de Transformers no implementan esta interfaz; se requiere el servidor llama.cpp con el endpoint `/v1/systemone` (probado con build 13368) o el código del repositorio `torenia`.
+En la comparativa de cuantizacion se indica que el modelo se evalua con una interfaz de decision propia, accesible en llama.cpp mediante /v1/systemone. La salida relevante para ordenar es el campo answers.q.noul dentro de la respuesta HTTP. La version v0.2.0 esta orientada a ranking de pasajes en japones y se pide mantener separada la version v0.1.0 si existe un servicio de parada previo, cada una con su prompt, umbral y contexto.
 
 ## Capacidades
-- Reranking de pasajes en japonés: puntuación de relevancia de pares pregunta-pasaje mediante la interfaz de decisión torenia.
-- Decisión booleana tipificada (`noul` u otros tipos de pregunta del esquema) con criterios false/true configurables por el usuario.
-- Integración con búsqueda y recuperación: ordenación de resultados de un pool fijo de candidatos, preservando el orden de recuperación en caso de empate.
-- Soporte de conversación (tag `conversational` en el Hub), aunque el uso documentado es el reranking.
-- Compatibilidad con llama.cpp mediante el endpoint `/v1/systemone` y el cliente de ejemplo `examples/rank_passages.py`.
-- En la v0.3.0 (mismos pesos) se añade, como función experimental, la sugerencia de orden para verificar afirmaciones en la fuente original ("single-source claim review"), documentada en la guía del proyecto.
-- No se documentan capacidades de visión, audio, tool calling ni agentes.
+- Ranking de pasajes en japones para pares pregunta-pasaje.
+- Evaluacion directa de si un pasaje responde al menos a una parte de la pregunta.
+- Puntuacion booleana con criterios personalizables en la peticion (tipo noul y criterios false/true).
+- Ordenacion de resultados con conservacion de IDs y respeto del orden de recuperacion en caso de empate.
+- Se ejecuta en llama.cpp con el endpoint /v1/systemone.
+- No se documentan capacidades de generacion abierta, codigo, matematicas, vision, audio, tool calling ni modos de razonamiento extendido.
 
 ## Casos de uso
-- Reranking en motores de búsqueda interna en japonés: tras una recuperación inicial (BM25, embeddings o búsqueda híbrida), puntuar cada pasaje candidato con la interfaz de decisión y presentar primero los más prometedores al usuario o revisor.
-- Asistencia a revisión documental: en flujos donde un analista debe verificar afirmaciones contra una colección de documentos, usar el modelo para ordenar los pasajes que contienen al menos parte de la respuesta, reduciendo el número de pasajes que revisar a mano.
-- Sistemas de preguntas frecuentes con evidencia: dada una pregunta en japonés y un conjunto de fragmentos de manuales o bases de conocimiento, ordenar los fragmentos que responden explícitamente antes de mostrarlos, dejando la validación final a un humano.
-- Filtrado de candidatos en pipelines RAG: como etapa de reranking previa a un generador, priorizando los pasajes más relevantes para reducir el contexto que se pasa al modelo de generación.
-- Evaluación de calidad de corpus de recuperación: puntuar pares pregunta-pasaje anotados para medir o auditar la calidad de un conjunto de datos de búsqueda en japonés (la propia evaluación usó Japanese MIRACL dev con 738 preguntas y 7.663 pasajes juzgados).
-- Verificación de afirmaciones en la fuente (v0.3.0, experimental): sugerir el orden en que un revisor debería comprobar afirmaciones contra los pasajes originales, como función adicional al ranking por relevancia.
-- Investigación sobre reranking ligero: el modelo ocupa ~4,8 B de parámetros y cabe en una GPU de consumo en Q8_0, lo que permite experimentar con reranking en japonés sin infraestructura de gran escala.
+- Reranking de resultados de busqueda en japones: enviar cada pasaje como evidencia con la pregunta y ordenar por la puntuacion de answers.q.noul para que un revisor vea primero los candidatos mas prometedores.
+- Revision de evidencia en sistemas de QA documental: puntuar pasajes recuperados de un indice y presentar a una persona la mitad superior de la lista, aceptando que se pierden positivos en la parte baja.
+- Triage de documentos en soporte interno: ordenar fragmentos de manuales o politicas antes de que un operador verifique manualmente las respuestas.
+- Construccion de conjuntos de entrenamiento: usar la senal de orden como priorizacion para seleccionar casos que requieren etiquetado humano, manteniendo revision humana antes de aceptar o rechazar etiquetas.
+- Integracion en pipelines de evaluacion offline: comparar configuraciones de recuperacion sobre un pool de pasajes juzgados con una metrica de MAP y recall en la mitad superior.
+- Filtrado conservador de candidatos: usar el orden del modelo para decidir que pasajes revisar primero, sin usar los umbrales como etiqueta automatica de correccion.
+- Despliegue local en herramienta de escritorio: ejecutar llama-server con el modelo Q8_0 o Q4_K_M y una ventana de 2.048 tokens para assistir en busquedas japonesas.
 
 ## Benchmarks y rendimiento
+Evaluacion en Japanese MIRACL dev: 7.663 pasajes juzgados (1.594 positivos) para 738 preguntas. Se excluyeron preguntas sin mezcla, posibles solapamientos con trabajo previo y un caso sobredimensionado. El autor advierte de posible exposicion previa durante el preentrenamiento.
 
-Evaluación publicada sobre 738 preguntas de Japanese MIRACL dev (7.663 pasajes juzgados, 1.594 positivos), con Q8_0 como referencia:
-
-| Modelo | Mean AP (MAP) | Recall de positivos en la mitad superior |
+| Modelo | Mean AP | Recall de positivos en la mitad superior |
 |---|---:|---:|
 | torenia 4B relevance Q8_0 | 0,8324 | 89,02 % |
 | Qwen3.5-4B antes del entrenamiento torenia, misma interfaz | 0,7674 | 84,76 % |
-| Ruri v3 310M (similitud de embeddings) | 0,7819 | 83,06 % |
+| Ruri v3 310M por similitud de embeddings | 0,7819 | 83,06 % |
 
-El autor indica una mejora predeclarada frente a la base de +0,0650 MAP (intervalo emparejado del 95 %: +0,0476 a +0,0823, 4.000 remuestreos de 647 grupos de preguntas conectados). La comparación con Ruri fue exploratoria. Estas métricas miden reranking dentro de un pool fijo de pasajes juzgados; no miden recuperación sobre índice completo, latencia ni ahorro de tiempo humano.
+Comparativa con el modelo base: +0,0650 MAP (intervalo pareado del 95 % de +0,0476 a +0,0823; 4.000 remuestreos de 647 grupos de preguntas conectados). La comparacion con Ruri es exploratoria. Las mediciones cubren reranking dentro de un pool fijo de pasajes juzgados; no miden recuperacion sobre indice completo, latencia ni ahorro de tiempo humano.
 
-Advertencia sobre calibración: revisando la mitad superior por pregunta (redondeo al alza) se cubren 3.942 pasajes y se pierden 175 positivos; de las puntuaciones ≥ 0,9, 878 de 2.134 se juzgan negativas; de las puntuaciones ≤ 0,1, 201 de 4.950 son positivas. El autor recomienda tratar las puntuaciones como señales de orden, revisar posiciones bajas y mantener revisión humana.
+Revision de la mitad superior por pregunta, redondeando hacia arriba: 3.942 pasajes con desempate aleatorio en el corte, que dejan fuera 175 positivos. De las puntuaciones >= 0,9, 878 de 2.134 se juzgan negativas; de las puntuaciones <= 0,1, 201 de 4.950 son positivas.
 
-Las verificaciones de cuantización comparan formatos GGUF (GiB, MAP, recall en la mitad superior y coincidencia con la primera opción de Q8_0), pero la tabla está cortada en la información proporcionada, por lo que los resultados por formato distintos de Q8_0 no están disponibles.
+Comprobacion de cuantizacion sobre las mismas 738 preguntas:
+
+| Formato | GiB | MAP | Recall mitad superior | Mismo top que Q8_0 |
+|---|---:|---:|---:|---:|
+| BF16 | 9,030 | 0,8323 | 89,02 % | 722/738 |
+| Q8_0 | 4,804 | 0,8324 | 89,02 % | 738/738 |
+| Q6_K | 3,712 | No disponible | No disponible | No disponible |
+| Q5_K_M | 3,286 | No disponible | No disponible | No disponible |
+| Q5_K_S | 3,192 | No disponible | No disponible | No disponible |
+| Q4_K_M | 2,886 | 0,8338 | 89,21 % | 637/738 |
+| Q4_K_S | 2,724 | No disponible | No disponible | Solo comprobaciones de carga y esquema |
 
 ## Requisitos de hardware
-- VRAM estimada: con 4.841.450.496 parámetros, Q8_0 requiere aproximadamente 5 GB de pesos más overhead del servidor llama.cpp; los formatos menores (FP16/BF16, si estuvieran en el repo, o cuantizaciones Q4/Q5) no tienen cifras confirmadas en la información disponible.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cabe en GPUs de consumo (RTX 4090, RTX 3090, etc. con ≥ 8 GB en Q8_0, o ≥ 12 GB con margen). No hay recomendaciones de A100/H100 publicadas.
-- Cabe en consumer GPU: sí, el modelo en Q8_0 es compatible con GPU de consumo de gama alta; el tamaño reduce la necesidad de hardware de centro de datos.
-- Despliegue: llama.cpp con el endpoint `/v1/systemone` (build 13368 probado), arrancado con `llama-server -m torenia-4b-Q8_0.gguf -c 2048 --parallel 1 --flash-attn on --no-context-shift`; también se ofrece un cliente Python (`examples/rank_passages.py` del repo `torenia`) y existe exportación BF16 para Transformers, aunque la interfaz no es compatible con los pipelines estándar.
-- Latencia y throughput: no disponibles; la evaluación no mide latencia.
+- VRAM estimada: Q8_0 ocupa 4,804 GiB de pesos; BF16 ocupa 9,030 GiB; Q6_K 3,712 GiB; Q5_K_M 3,286 GiB; Q5_K_S 3,192 GiB; Q4_K_M 2,886 GiB; Q4_K_S 2,724 GiB. A anadir el overhead de llama-server y la cache de contexto (hasta 2.048 tokens).
+- GPU recomendadas: no disponibles en la informacion proporcionada. El modelo se ejecuta mediante llama.cpp; el autor no publica una lista de GPU validadas.
+- Cabe en GPU de consumo: si, en tarjetas con al menos ~5-6 GB de memoria libre para Q8_0 y ~3-4 GB para Q4_K_M, segun overhead de contexto y servidor. No se enumeran modelos concretos.
+- Opciones de despliegue: llama.cpp con llama-server y endpoint /v1/systemone (build probado 13368), con `--parallel 1 --flash-attn on --no-context-shift`; el checkout de torenia con uv para el script de ranking; HTTP directo a POST /v1/systemone. Los pipelines estandar de Transformers (text-generation y sequence-classification) no implementan la interfaz de decision.
+- Latencia y throughput: no publicados. Las mediciones del autor excluyen latencia y rendimiento.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento (MAP en MIRACL dev ja) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| torenia 4B relevance GGUF (Q8_0) | 4.841.450.496 | 2.048 tokens | 0,8324 | Apache-2.0 | GGUF en Hugging Face |
+| Qwen3.5-4B antes del entrenamiento torenia | no disponible | no disponible | 0,7674 | no disponible | referencia de comparacion del autor |
+| Ruri v3 310M embedding similarity | 310M | no disponible | 0,7819 | no disponible | referencia de comparacion del autor |
 
-| Modelo | Parámetros | Contexto | MAP (MIRACL dev ja) | Recall mitad superior | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| torenia-4B-relevance-GGUF (Q8_0) | 4,84 B | 2.048 tokens | 0,8324 | 89,02 % | Apache 2.0 | GGUF en HF y BF16 en `tkhshtsh0917/torenia-4B-relevance` |
-| Qwen3.5-4B pre-torenia (misma interfaz) | 4 B aprox. | No disponible | 0,7674 | 84,76 % | No disponible | Base de torenia, no publicada como reranker específico |
-| Ruri v3 310M (similitud de embeddings) | 310 M | No disponible | 0,7819 | 83,06 % | No disponible | Modelo de embeddings; comparación exploratoria |
+La comparativa se limita al pool fijo de pasajes juzgado y a la interfaz de decision; no mide recuperacion sobre indice completo.
 
 ## Limitaciones y advertencias
-- Es un modelo de decisión, no un generador de chat: no debe usarse con pipelines estándar de text-generation o sequence-classification; requiere la interfaz torenia y el endpoint `/v1/systemone`.
-- No está pensado para asignar etiquetas de verdad automáticamente ni para decidir cuándo detener la búsqueda; el autor recomienda explícitamente revisar también los candidatos de baja puntuación y mantener revisión humana.
-- Calibración imperfecta de las puntuaciones: hay falsos positivos con puntuación ≥ 0,9 (878 de 2.134) y falsos negativos con puntuación ≤ 0,1 (201 de 4.950); las puntuaciones son señales de ordenación, no probabilidades.
-- Límite estricto de 2.048 tokens incluyendo prompt y esquema; los excesos deben rechazarse y no se debe recortar evidencia silenciosamente.
-- Solo japonés (ja); no hay evaluación ni soporte documentado para otros idiomas.
-- La evaluación proviene de un único conjunto (Japanese MIRACL dev) con posibles solapamientos con trabajo previo y exposición previa durante el preentrenamiento de la base; no mide recuperación completa, latencia ni ahorro de tiempo.
-- Riesgo de alucinación: no aplica de forma directa al no generar texto, pero sí la posibilidad de puntuaciones erróneas que ordenen mal los pasajes.
-- Riesgo de confusión de versiones: la revisión por defecto del repositorio sirve el modelo antiguo de v0.1.0 (parada de búsqueda); para nuevas descargas hay que usar `--revision v0.3.0` en `torenia-4B-GGUF` o fijar el commit de v0.2.0. Los servicios deben mantenerse separados.
-- Licencia Apache 2.0: permite uso comercial, pero no se documentan políticas de uso responsable adicionales.
-- Si la descarga con el CLI de Hugging Face se detiene, reintentar con `HF_HUB_DISABLE_XET=1`; verificar los archivos con `SHA256SUMS`.
+- Uso previsto: apoyo a revision humana; el autor indica explicitamente no usarlo para asignar etiquetas de verdad automaticamente ni para detener la busqueda. Revisar tambien los candidatos con baja puntuacion.
+- Las puntuaciones son senales de orden, no probabilidades calibradas: con puntuaciones >= 0,9 hay 878 negativos de 2.134; con <= 0,1 hay 201 positivos de 4.950.
+- Revision limitada a la mitad superior: se pierden 175 positivos en el analisis de seguimiento, con desempate aleatorio en el corte.
+- Ventana maxima de 2.048 tokens contando prompt y esquema; los inputs que superen el limite deben rechazarse, sin recortar evidencia de forma silenciosa.
+- El modelo solo documenta japones; su comportamiento en otros idiomas no esta disponible.
+- Posible exposicion previa durante el preentrenamiento del modelo base, segun advierte el autor.
+- Migracion: el repositorio original pasara a privado el 26 de enero de 2027 a las 09:00 UTC. Hay que cambiar scripts y URLs fijadas a tkhshtsh0917/torenia-4B-GGUF con `--revision v0.3.0`; los pesos son identicos.
+- v0.2.0 esta orientada a ranking de pasajes en japones; si existe un servicio de parada con v0.1.0, mantener ambos servicios separados con su propio prompt, umbral y contexto.
+- Para reproducir ejecuciones, fijar commit con `--revision` y verificar cada archivo contra SHA256SUMS del mismo commit.
+- Si la descarga de Hugging Face CLI se bloquea, reintentar con `HF_HUB_DISABLE_XET=1`.
+- Licencia Apache-2.0: no se documentan restricciones adicionales para uso comercial en la informacion disponible.
+- El endpoint /v1/systemone es imprescindible: las APIs convencionales de Transformers no cubren esta interfaz.
 
 ## Enlaces
-- Hugging Face (este repo): https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF
-- Exportación BF16: https://huggingface.co/tkhshtsh0917/torenia-4B-relevance
-- Repositorio GGUF v0.3.0 (migración recomendada): https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0
-- Versión v0.1.0 (servicio de parada de búsqueda): https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/d4cd8e66e0bec4270e2517388f24dc14d1a7a435
-- Código torenia (v0.3.0): https://github.com/tkhshtsh0917/torenia/tree/v0.3.0
-- Código torenia (main): https://github.com/tkhshtsh0917/torenia
-- Guía de relevancia: https://github.com/tkhshtsh0917/torenia/blob/main/docs/guides/relevance.md
-- Guía de verificación de afirmaciones: https://tkhshtsh0917.github.io/torenia/guides/review/
-- Dataset Japanese MIRACL: https://huggingface.co/datasets/miracl/miracl/tree/5be20db9509754dadad47689368639fcec739c00/miracl-v1.0-ja
-- Corpus MIRACL (revisión usada): https://huggingface.co/datasets/miracl/miracl-corpus/tree/d921ec7e349ce0d28daf30b2da9da5ee698bef0d
+- [Hugging Face: tkhshtsh0917/torenia-4B-relevance-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF)
+- [Modelo base BF16: tkhshtsh0917/torenia-4B-relevance](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance)
+- [Repositorio de destino: tkhshtsh0917/torenia-4B-GGUF (v0.3.0)](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0)
+- [Repositorio de codigo: tkhshtsh0917/torenia](https://github.com/tkhshtsh0917/torenia)
+- [Guia de relevancia](https://github.com/tkhshtsh0917/torenia/blob/main/docs/guides/relevance.md)
+- [Dataset Japanese MIRACL dev](https://huggingface.co/datasets/miracl/miracl/tree/5be20db9509754dadad47689368639fcec739c00/miracl-v1.0-ja)
+- [Corpus MIRACL (revision utilizada)](https://huggingface.co/datasets/miracl/miracl-corpus/tree/d921ec7e349ce0d28daf30b2da9da5ee698bef0d)

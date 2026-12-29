@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SFAgen/robotwin_handover_block_lerobot_source_and_robotwin_clean_100_smolvla_b32",
+  "renamed_at": "2026-12-29T10:30:11.733Z",
   "benchmarks": [],
   "sources": [
     {

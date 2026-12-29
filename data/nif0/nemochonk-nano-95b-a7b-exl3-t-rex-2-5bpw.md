@@ -2,102 +2,106 @@
 
 ## Resumen
 
-NemoChonk Nano 95B A7B T-REX 2.5bpw es una cuantizacion en formato T-REX, desarrollada por el usuario nif0, del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo de mezcla de expertos (MoE) de Mistral. El modelo original tiene 95.2B parametros totales con 6.7B activos por token. Esta version comprime los pesos del modelo de texto de aproximadamente 58 GB a 32.5 GB mediante cuantizacion trellis de 2.5 bits por peso (bpw) en los expertos enrutados, con cuantizacion mayor (4.5-6 bpw) en el resto de capas.
+NemoChonk-Nano-95B-A7B-EXL3-T-REX-2.5bpw es una cuantizacion extrema en formato T-REX (2,5 bits por peso de media) del modelo NemoChonk-Nano-95B-A7B-Preview de Mistral, un modelo de mezcla de expertos (MoE) de 95.200 millones de parametros totales con 6.700 millones activos por token. El autor de la cuantizacion es el usuario nif0, que reduce el peso del modelo de texto de unos 58 GB en BF16 a unos 32,5 GB, incluyendo ademas la torre de vision cuantizada (1,26 GB frente a 3,34 GB en BF16) dentro de un unico archivo `.trex` de 33,8 GB.
 
-El modelo es solo de texto: el codificador de vision y la cabeza MTP (multi-token prediction) del modelo base no estan incluidos. El formato T-REX es compatible con la filosofia de EXL3 pero no es binariamente compatible con ExLlamaV3 estandar, vLLM, Transformers ni llama.cpp; requiere un fork especifico de ExLlamaV3. El repositorio contiene unicamente la model card en el momento de la ultima actualizacion; el archivo de pesos no habia sido subido aun.
+El interes de esta variante es doble: permite ejecutar un MoE de casi 100.000 millones de parametros en hardware de consumo (se ha probado en una RTX 3060 Ti de 8 GB usando hasta 5,7 GB de VRAM, con parte de los expertos en memoria del sistema) y, segun las mediciones del autor, conserva mejor la distribucion del modelo original que cuantizaciones EXL3 de tamano comparable. La contrapartida es un formato propietario con soporte limitado: no lo cargan ExLlamaV3 estandar, vLLM, Transformers ni llama.cpp, sino unicamente un fork de ExLlamaV3 mantenido por el mismo autor.
+
+El modelo hereda las capacidades de su base (texto y vision) pero no incluye la cabeza de decodificacion especulativa MTP del modelo original, de modo que no aprovecha esa aceleracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformador del modelo base NemoChonk-Nano-95B-A7B-Preview (Mistral) |
-| Parametros totales | 95.2B (modelo base) |
-| Parametros activos | 6.7B (modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | T-REX (formato trellis, estilo EXL3), 2.5 bpw promedio en expertos enrutados (2.0-3.5 bpw); 4.5-6 bpw en el resto de capas de texto; embedding en DF11 |
-| Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (other) |
-| Formato de pesos | Un unico archivo `.trex` de 32.5 GB (tokenizer y config incluidos), no compatible con safetensors, GGUF, EXL3 ni ExLlamaV3 estandar |
+| Arquitectura | Mezcla de expertos (MoE) de tipo transformer, con torre de vision ViT de 30 capas y proyector |
+| Parametros totales | 95.200 millones en el modelo base; 6.700 millones activos |
+| Parametros activos | 6.700 millones (modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | T-REX (trellis), 2,5 bpw de promedio: expertos enrutados entre 2,0 y 3,5 bpw, resto del modelo de texto mayoritariamente entre 4,5 y 6 bpw, torre de vision a 6 bpw; embeddings en DF11 |
+| Idiomas soportados | no disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia propia de Mistral, no estandar OSI) |
+| Formato de pesos | Archivo unico `.trex` (33,8 GB) con tokenizador, config y torre de vision; embeddings en DF11 |
+| Tamano del repo | 33,8 GB |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Cabeza especulativa MTP | No incluida |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 95.2B parametros totales con 6.7B activos, atribuido a Mistral. La cuantizacion T-REX reparte bits de forma variable: los expertos enrutados (28 capas x 512 expertos) se almacenan entre 2.0 y 3.5 bpw, con media de 2.5 bpw y un total de 28.5 GB; el resto del modelo de texto (atencion, embeddings, capas no expertas) se cuantiza mayoritariamente entre 4.5 y 6 bpw (2.9 GB); los embeddings de tokens usan formate DF11 (1.1 GB). La calibracion se realizo con mitad WikiText y codigo, mitad salidas de chat y razonamiento generadas por el propio modelo.
+El modelo base es un MoE de Mistral con 95.200 millones de parametros y 6.700 millones activos, lo que da una relacion de activacion de aproximadamente 7:1. La cuantizacion actua sobre 28 capas con 512 expertos enrutados cada una; esos expertos son la mayor parte del modelo y concentran la compresion. El autor aplica tasas de bits variables por experto (de 2,0 a 3,5 bpw, con media de 2,5) asignando mas bits a los expertos que mas lo requieren. El resto del modelo de texto se mantiene mayoritariamente entre 4,5 y 6 bpw (2,9 GB), los embeddings van en DF11 (1,1 GB) y la torre de vision, un ViT de 30 capas con proyector, se cuantiza a 6 bpw dejando la convolucion de parches y las normas en BF16 sin tocar (1,26 GB).
 
-T-REX es un formato de cuantizacion "trellis" inspirado en EXL3: trabaja sobre mosaicos reduciendo la probabilidad conjunta con estados trellis, pero el bitstream no es compatible con ExLlamaV3 estandar. La evaluacion del autor usa 10.720 tokens de un conjunto de retencion (no empleado en calibracion); mas de la mitad son prompt de chat. No se documentan detalles de entrenamiento del modelo base (numero de tokens, dataset, RLHF/DPO) en la informacion proporcionada.
+T-REX es un formato trellis "en el espiritu de EXL3", pero los archivos no son intercambiables entre ambos. La calibracion se hizo con una mezcla del 50 % de WikiText y codigo, y el otro 50 % con salida de chat y razonamiento generada por el propio modelo. La evaluacion se realizo sobre texto reservado que no se uso en calibracion. No hay informacion disponible sobre los datos de entrenamiento del modelo base (tokens, composicion del dataset, uso de RLHF o DPO) ni sobre innovaciones del base distintas de la existente en la model card.
 
 ## Capacidades
 
-- Generacion de texto en modo chat y con modo pensamiento (etiquetas think), segun los conjuntos de prueba mencionados.
-- Generacion de codigo: el autor incluye codigo en calibracion y evaluacion (conjunto Code and prose).
-- Razonamiento por cadenas de pensamiento generado por el propio modelo (multi-step reasoning).
-- Razonamiento de tipo MoE con 6.7B parametros activos: se espera velocidad y memoria cercanas a un modelo denso de ~7B.
-- No soporta vision: el codificador de vision del modelo base esta excluido.
-- No se mencionan tool calling, function calling ni capacidades de agente en la informacion disponible.
-- Idiomas no disponibles: no se especifican.
+- Generacion de texto y comprension de lenguaje a partir de un modelo base de 95.200 millones de parametros con 6.700 millones activos.
+- Procesamiento de imagenes: incluye torre de vision cuantizada y proyector dentro del mismo archivo; la interfaz de chat del fork acepta `--image` y un prompt de texto.
+- Razonamiento y chat: la model card menciona conjuntos de prueba y calibracion de "chat and thinking", lo que indica soporte de modos de razonamiento heredados del modelo base.
+- Generacion de codigo: aparece como dominio en la calibracion y en los conjuntos de evaluacion de la cuantizacion.
+- Tool calling y funcionamiento como agente: no disponible en la informacion proporcionada (no se documenta en la model card).
+- Capacidades multilingues: no disponible; la model card no lista idiomas.
+- Cabeza especulativa MTP: no incluida en esta cuantizacion, por lo que no se dispone de esa aceleracion.
 
 ## Casos de uso
 
-- Asistente de chat local en GPU consumer: el modelo ocupa hasta ~5.7 GB de VRAM en una RTX 3060 Ti (8 GB) segun el autor, con 32.5 GB de disco para el archivo `.trex` y ~64 GB de RAM para cachearlo. Adecuado para usuarios con un PC de escritorio y no con un portatil de VRAM limitada.
-- Experimentacion con cuantizacion trellis en investigacion: permite evaluar la calidad de una cuantizacion de 2.5 bpw frente a EXL3-SC 2.60 y EXL3-KFC 2.63 en KL divergence y top-token misses.
-- Evaluacion comparativa de cuantizaciones: el autor publica metricas de KL divergence (0.036 global para T-REX frente a 0.048 SC y 0.063 KFC) que sirven como referencia practica para benchmarks propios.
-- Prototipado de aplicaciones de chat y programacion offline: los conjuntos de prueba incluyen chat, pensamiento, codigo y prosa, lo que sugiere uso en asistentes de programacion autohospedados en entornos sin conexion.
-- Redaccion y resumen de documentos tecnicos: la cuantizacion mantiene el modelo de texto completo, adecuado para tareas de generacion de texto largo.
-- Creacion de derivados cuantizados sobre el modelo base: disponer de una version T-REX documentada con pipeline reproducible (fork de ExLlamaV3, `build_trex.bat`) facilita construir variantes locales.
+- Prototipado local de un MoE de casi 100.000 millones de parametros: un desarrollador con una GPU de consumo (el autor probo con una RTX 3060 Ti de 8 GB, usando hasta 5,7 GB de VRAM) y 34 GB de disco puede ejecutar el modelo con el fork de ExLlamaV3, algo inviable con el modelo BF16 de 58 GB.
+- Procesamiento de imagenes con un modelo grande en una sola estacion: la torre de vision incluida en el archivo permite describir imagenes o extraer informacion de capturas y documentos escaneados mediante `chat.py --image`.
+- Evaluacion comparativa de metodos de cuantizacion: el repositorio documenta tres cuantizaciones del mismo modelo (T-REX 2,5 bpw, EXL3-SC 2,60 bpw y EXL3-KFC 2,63 bpw) evaluadas sobre los mismos 10.720 tokens, lo que sirve de referencia para estudios de divergencia KL y tasa de fallo en el token mas probable.
+- Asistencia de codigo en entornos aislados: con 28,5 GB ocupados por expertos y codigo presente en la calibracion, el modelo puede generar y revisar codigo en una maquina offline; su uso en produccion queda condicionado a la licencia.
+- Experimentacion con razonamiento de varios pasos: los conjuntos de prueba del autor incluyen chat y "thinking", de modo que el modelo puede usarse en investigacion sobre cadenas de razonamiento, aunque sin la cabeza MTP del original.
+- Generacion de texto largo sobre corpus propios: con los embeddings en DF11 y WF/KL bajo en WikiText (0,049 en T-REX frente a 0,062 en SC y 0,035 en KFC), es util para resumir o reescribir documentacion tecnica de forma reproducible en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de calidad de cuantizacion sobre 10.720 tokens de retencion:
+El autor publica metricas de fidelidad frente al modelo original sobre 10.720 tokens reservados, comparando con dos cuantizaciones EXL3:
 
-| Metrica | T-REX 2.5bpw | EXL3-SC 2.60bpw | EXL3-KFC 2.63bpw |
-|---|---:|---:|---:|
-| KL divergence global (menor mejor) | 0.036 | 0.048 | 0.063 |
-| Top-token misses por 1.000 tokens (menor mejor) | 76 | 93 | 93 |
-| KL Chat + thinking | 0.031 | 0.041 | 0.081 |
-| KL Code + prose | 0.038 | 0.054 | 0.040 |
-| KL Short passages | 0.038 | 0.046 | 0.043 |
-| KL WikiText | 0.049 | 0.062 | 0.035 |
-| Tamano del modelo de texto | 32.5 GB | 31.9 GB | 31.3 GB |
+| Metrica | T-REX 2,5 bpw | EXL3-SC 2,60 bpw | EXL3-KFC 2,63 bpw |
+|---|---|---|---|
+| Divergencia KL global (menor mejor) | 0,036 | 0,048 | 0,063 |
+| Fallos en el token mas probable por 1.000 tokens (menor mejor) | 76 | 93 | 93 |
+| KL en chat y thinking | 0,031 | 0,041 | 0,081 |
+| KL en codigo y prosa | 0,038 | 0,054 | 0,040 |
+| KL en pasajes cortos | 0,038 | 0,046 | 0,043 |
+| KL en WikiText | 0,049 | 0,062 | 0,035 |
+| Tamano del modelo de texto | 32,5 GB | 31,9 GB | 31,3 GB |
 
-El conjunto de prueba tiene tamano reducido; mas de la mitad son tokens de chat.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el autor reporta hasta 5.7 GB de VRAM en una RTX 3060 Ti (8 GB) por capa/enrutado; no especifica el total de memoria para cargar todo el modelo, que depende de la gestion de pesos del fork.
-- GPU recomendadas: NVIDIA con soporte CUDA 12.9. El build por defecto apunta a `sm_86` (RTX 30-series); para otras arquitecturas hay que fijar `TORCH_CUDA_ARCH_LIST` antes de compilar.
-- GPU consumer: si, cabe en una RTX 3060 Ti de 8 GB segun el autor.
-- Espacio en disco: 32.5 GB para el archivo `.trex`.
-- Memoria de sistema: 64 GB probados por el autor; se requiere suficiente RAM para cachear el archivo.
-- Despliegue: solo mediante el fork de ExLlamaV3 con soporte T-REX (rama `trex`). No compatible con vLLM, TGI, Ollama, llama.cpp ni ExLlamaV3 estandar.
-- Entorno: PyTorch 2.10.0+cu128, CUDA toolkit 12.9, MSVC 2022 build tools; probado en Windows 11, Linux sin probar.
-- Latencia y throughput: no disponibles.
+- VRAM: el autor no da una cifra de VRAM necesaria para el modelo completo; la unica medicion disponible es de hasta 5,7 GB de VRAM en una RTX 3060 Ti de 8 GB, con el archivo respaldado en memoria del sistema.
+- Memoria del sistema: se necesita capacidad suficiente para mantener en cache el archivo de 33,8 GB; solo se ha probado con 64 GB de RAM.
+- GPU: probado en RTX 3060 Ti (8 GB). La compilacion se dirige a `sm_86` (RTX 30-series) por defecto; para otras GPUs hay que fijar `TORCH_CUDA_ARCH_LIST` antes de compilar.
+- Cabe en GPU de consumo: si, segun la prueba con la RTX 3060 Ti, siempre que se disponga de RAM para el archivo.
+- Opciones de despliegue: solo el fork de ExLlamaV3 con soporte T-REX (rama `trex`). ExLlamaV3 estandar, vLLM, Transformers y llama.cpp no pueden cargar el formato.
+- Plataformas: Windows 11 con MSVC 2022, CUDA Toolkit 12.9 y PyTorch 2.10.0+cu128; Linux no esta probado.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano texto | bpw | KL global | Contexto | Licencia | Compatibilidad |
-|---|---:|---:|---:|---|---|---|
-| T-REX (este) | 32.5 GB | 2.5 (expertos) | 0.036 | No disponible | Mistral 5 Ecosystem Open-Weight | Solo fork ExLlamaV3-TREX |
-| EXL3-SC (turboderp) | 31.9 GB | 2.60 | 0.048 | No disponible | Mistral 5 Ecosystem Open-Weight | ExLlamaV3 |
-| EXL3-KFC (spiritbuun) | 31.3 GB | 2.63 | 0.063 | No disponible | Mistral 5 Ecosystem Open-Weight | ExLlamaV3 |
+| Modelo | Formato | Tamano texto | KL global | Fallos token/1.000 | Licencia |
+|---|---|---|---|---|---|
+| nif0/NemoChonk-Nano-95B-A7B-EXL3-T-REX-2.5bpw | T-REX 2,5 bpw | 32,5 GB | 0,036 | 76 | Mistral 5 Ecosystem Open-Weight |
+| turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3 (SC) | EXL3 2,60 bpw | 31,9 GB | 0,048 | 93 | Mistral 5 Ecosystem Open-Weight |
+| spiritbuun/NemoChonk-Nano-95B-A7B-EXL3-KFC-2.63bpw | EXL3 2,63 bpw | 31,3 GB | 0,063 | 93 | Mistral 5 Ecosystem Open-Weight |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | BF16 | ~58 GB | referencia | referencia | Mistral 5 Ecosystem Open-Weight |
 
-Los tres derivan del mismo modelo base (NemoChonk-Nano-95B-A7B-Preview). T-REX obtiene la mejor KL global a costa de mayor tamano, mejor top-token miss rate (76 frente a 93) y peor KL en WikiText (0.049 frente a 0.035 de KFC).
+La ventaja de T-REX es la fidelidad al modelo original con un coste de 0,6 a 1,2 GB adicionales de disco frente a las alternativas EXL3; la desventaja es que solo funciona con un fork no estandar, mientras que los archivos EXL3 se cargan con erramientas EXL3 ampliamente adoptadas.
 
 ## Limitaciones y advertencias
 
-- Los pesos no estaban subidos al repositorio en la ultima actualizacion (solo model card): no es descargable aun.
-- No compatible con tools estandar: requiere compilar el fork de ExLlamaV3-TREX, con CUDA 12.9, MSVC 2022 y build manual; Linux no esta probado.
-- Excluye vision y la cabeza MTP: no sirve como sustituto completo del modelo base en tareas multimodales ni de decodificacion especulativa multi-token.
-- Calidad evaluada sobre conjuntos pequenos (10.720 tokens): conclusiones no extrapolables a produccion sin validacion propia.
-- Idioma: no se especifican idiomas soportados.
-- Sesgos y datos de entrenamiento del modelo base: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a un modelo generativo; no hay evaluacion especifica.
-- Licencia Mistral 5 Ecosystem Open-Weight: los negocios de Model-as-a-Service y las empresas con mas de 1.000 millones de dolares de ingresos anuales requieren acuerdo separado con Mistral.
-- Solo texto: no se deben asumir capacidades de agente o tool calling sin validacion previa.
+- Formato no compatible: `.trex` no se carga en ExLlamaV3 estandar, vLLM, Transformers ni llama.cpp; requiere compilar el fork de Nif00, lo que limita el despliegue en infraestructura ya existente.
+- Soporte de plataformas: solo probado en Windows 11 con una RTX 3060 Ti; Linux no esta testeado y el comportamiento en otras GPUs no esta documentado.
+- Sin cabeza especulativa MTP: el modelo no puede usar decodificacion especulativa como la version original.
+- Evaluacion limitada: las metricas de calidad proceden de 10.720 tokens y conjuntos pequenos; mas de la mitad son chat, por lo que los dominios de codigo, prosa y WikiText tienen menos muestra.
+- Alucinacion y sesgos: no hay informacion proporcionada; al ser una cuantizacion de un modelo base no se han publicado evaluaciones de sesgo ni de seguridad.
+- Licencia restrictiva: Mistral 5 Ecosystem Open-Weight License exige un acuerdo separado con Mistral para empresas con mas de 1.000 millones de dolares de ingresos anuales y para negocios que ofrezcan el modelo como servicio gestionado.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, con actualizacion el 26 de diciembre de 2026; conviene verificar mantenimiento del fork antes de adoptarlo en produccion.
+- Idiomas y contexto: no documentados en la model card, por lo que no se puede garantizar la calidad en castellano ni el maximo de tokens de contexto sin probar con el base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nif0/NemoChonk-Nano-95B-A7B-EXL3-T-REX-2.5bpw
+- Modelo en Hugging Face: https://huggingface.co/nif0/NemoChonk-Nano-95B-A7B-EXL3-T-REX-2.5bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Fork ExLlamaV3-TREX: https://github.com/Nif00/exllamav3-trex/tree/trex
-- Documentacion T-REX: https://github.com/Nif00/exllamav3-trex/blob/trex/TREX.md
+- Fork de ExLlamaV3 con soporte T-REX: https://github.com/Nif00/exllamav3-trex/tree/trex
+- Documentacion del formato T-REX: https://github.com/Nif00/exllamav3-trex/blob/trex/TREX.md
 - Cuantizacion EXL3-SC: https://huggingface.co/turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3
 - Cuantizacion EXL3-KFC: https://huggingface.co/spiritbuun/NemoChonk-Nano-95B-A7B-EXL3-KFC-2.63bpw

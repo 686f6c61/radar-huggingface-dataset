@@ -1,93 +1,98 @@
 # Xylolabs/Nemotron-3-Nano-30B-A3B-tt-model
 
 ## Resumen
-Nemotron-3-Nano-30B-A3B-tt-model es un paquete de despliegue comunitario, publicado por Xylolabs, que ejecuta el modelo NVIDIA Nemotron-3-Nano-30B-A3B-BF16 sobre aceleradores Tenstorrent Blackhole P150 mediante una pila propia (tensix-runner, tensix-kernels y tt-model-manager sobre ttnn 0.83.0). No es un modelo entrenado de nuevo: es una redistribucion cuantizada a bfp4 en formato empaquetado (bfp4-packed) del modelo base de NVIDIA, con un servidor HTTP compatible con la API de OpenAI.
+`Xylolabs/Nemotron-3-Nano-30B-A3B-tt-model` es un bundle de despliegue (scripts, servidor HTTP compatible con OpenAI y kernels TT-NN) publicado por Xylolabs que ejecuta el modelo `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` sobre una única chip Tenstorrent Blackhole `P150`. No se trata de un modelo nuevo, sino de una cuantización empaquetada en bfp4 y adaptada al hardware Tensix, con pesos hospedados aparte en `Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix`.
 
-El modelo subyacente es un transformer hibrido con capas Mamba2 y mezcla de expertos (MoE) de 30B parametros totales y 3B activos (de ahi el sufijo 30B-A3B). Su relevancia practica esta en que permite servir un MoE de 30B en un unico chip Blackhole P150 con unos 0,50 J/token medidos, y en cuatro chips P300 en configuracion TP4 con unos 161 tokens/s de generacion.
+El modelo base es un MoE híbrido Mamba2 + atención con 30 mil millones de parámetros totales y unos 3 mil millones activos por token (de ahí el sufijo A3B), lo que permite latencias de decodificación propias de un modelo pequeño con capacidad de uno grande. El problema que resuelve este bundle es habilitar inferencia local de ese modelo sin GPU NVIDIA, usando dos chips Blackhole en topología TP4 (perfil p300x2) o una sola chip `P150`.
 
-La ficha disponible es escasa en datos de entrenamiento y capacidades del modelo base; todo lo relativo a arquitectura interna, dataset o benchmarks no aparece en la informacion proporcionada y se marca como no disponible.
+Es relevante ahora porque demuestra que un MoE de 30B cabe en 32 GB de GDDR6 con cuantización bfp4 y mantiene tool calling y modo razonamiento, abriendo una vía alternativa a las GPU para despliegues de agentes en hardware dedicado. La versión data del 28 de diciembre de 2026 y acumula 173 descargas y 0 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas Mamba2 y mezcla de expertos (MoE); inferencia sobre Tenstorrent Blackhole con ttnn 0.83.0 |
-| Parametros totales | 30B (segun el nombre del modelo) |
-| Parametros activos | 3B (segun el nombre del modelo) |
-| Longitud de contexto | 4.224 tokens por defecto (--max-seq ajustable dentro del limite de 32 GB GDDR6) |
-| Tipos de cuantizacion | bfp4 empaquetado (bfp4-packed); modelo base en BF16 |
+| Arquitectura | Transformer híbrido MoE con capas Mamba2 (etiquetas `mamba2`, `moe`) |
+| Parametros totales | 30B (según el identificador del modelo base) |
+| Parametros activos | Aproximadamente 3B por token (sufijo A3B) |
+| Longitud de contexto | 4.224 tokens por defecto en el servidor (`--max-seq` ajustable, limitado por 32 GB de GDDR6); contexto nativo del modelo base: no disponible en la información proporcionada |
+| Tipos de cuantizacion | bfp4 empaquetado (`bfp4-packed/`); el base está en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | pesos: nvidia-nemotron-open-model-license; scripts y servidor del bundle: Apache-2.0 |
-| Formato de pesos | bfp4-packed para TT-NN; pesos cargados desde Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix (revision 343728d598ee) |
+| Licencia | Scripts y servidor: Apache-2.0; pesos: `nvidia-nemotron-open-model-license` |
+| Formato de pesos | Pesos Tenstorrent/Tensix en `bfp4-packed/` hospedados en `Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix`; el modelo base en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
-El modelo base, NVIDIA-Nemotron-3-Nano-30B-A3B-BF16, combina capas de atencion/Mamba2 con capas MoE: de los 30B parametros solo se activan aproximadamente 3B por token, lo que reduce el coste de inferencia respecto a un denso equivalente. La variante de Xylolabs no modifica la arquitectura, sino que repaqueta los expertos a bfp4 (formato de bloque de Tenstorrent) y compila kernels TT-NN especificos para el chip Blackhole.
+El modelo base `NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` es un MoE híbrido que combina capas Mamba2 (state space model) con mecanismo de mezcla de expertos de 30B parámetros totales y ~3B activos. No se dispone de detalles en la información proporcionada sobre el número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni métodos de alineación.
 
-La model card no detalla tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. Tampoco se describe ningun mecanismo de decodificacion especulativa: la decodificacion es greedy en dispositivo y, segun la nota de rendimiento, se mide con decode trazado simple sin MTP (multi-token prediction). La innovacion tecnica principal del paquete es el soporte de vLLM sobre tt-model-manager con un servidor HTTP compatible con OpenAI.
+El bundle de Xylolabs añade la capa de ejecución: cuantización bfp4 empaquetada (formato propio de Blocks Floating Point para Tensix), kernels `tensix-kernels`, el ejecutor `tensix-runner` y un servidor HTTP compatible con OpenAI sobre `ttnn==0.83.0`. El soporte se reparte en dos perfiles: `p150` (una chip Blackhole) y `p300x2` (dos chips en topología TP4, es decir, 4 chips por tensor-parallel). En el arranque se reempaquetan los expertos y se compilan los kernels TT-NN; el segundo arranque tarda 54 segundos en 4 núcleos de una CPU Ryzen 9 9950X.
 
 ## Capacidades
-- Generacion de texto autoregresiva con contexto largo (hasta el limite configurable de la ventana, 4.224 tokens por defecto).
-- Soporte de tool calling o function calling: la guia incluye una comprobacion explicita con `tt-model check --tools`.
-- Ejecucion de razonamiento multi-turno en un unico usuario servido (max_num_seqs: 1), con peticiones HTTP concurrentes serializadas.
-- Exposicion mediante API HTTP compatible con OpenAI, lo que facilita integrarla en clientes existentes.
-- Cuantizacion bfp4 empaquetada orientada a accelerators Tenstorrent Blackhole P150 y P300 (TT-QuietBox 2).
-- Capacidades multilingues, de codigo, matematicas o vision: no disponible en la informacion proporcionada.
+- Generación de texto en modo chat con plantilla y servidor HTTP compatible con OpenAI.
+- Razonamiento en modo "thinking": está desactivado por defecto y se activa con `"chat_template_kwargs": {"enable_thinking": true}` en la petición (etiquetas think en las respuestas).
+- Tool calling / function calling: validado en el propio bundle con `tt-model check --tools`; el resultado de herramientas se devuelve en el formato propio del modelo.
+- Razonamiento multi-paso para agentes: el propio quickstart invita a que un agente de código ejecute la instalación; esto es un uso demostrado, no una garantía de fiabilidad para agentes complejos.
+- Generación determinista por defecto (decodificación greedy en el dispositivo).
+- Capacidades multilingües: no disponible.
+- Sin capacidades de visión ni audio documentadas.
 
 ## Casos de uso
-- Asistente conversacional de un solo usuario en una estacion de trabajo con Blackhole P150: el modelo se sirve con tt-model serve en el puerto 20000 y se consulta con un cliente compatible con OpenAI; la ventana de 4.224 tokens cubre conversaciones medianas con contexto acumulado.
-- Automatizacion con tool calling en un agente local: la comprobacion `--tools` y la API compatible permiten conectar el modelo a scripts que ejecutan funciones del sistema, con la limitacion de que solo se atiende una peticion a la vez.
-- Prototipado de aplicaciones de razonamiento de bajo consumo: con 0,503 J/token y 70,5 W medidos en P150, es adecuado para entornos donde el consumo electrico y la refrigeneracion son restrictivos (oficina, laboratorio, borde).
-- Evaluacion de arquitecturas MoE hibridas Mamba2 en hardware no GPU: investigadores que comparan el modelo BF16 con la version bfp4-packed pueden medir calidad percibida sin reescribir codigo de despliegue.
-- Laboratorios docentes o de investigacion con equipamiento Tenstorrent: al ser un bundle con scripts de instalacion, permite a estudiantes lanzar el modelo sin调配 versiones de ttnn o compilar kernels manualmente.
-- Demostraciones offline de generacion de texto de marca: la naturaleza independiente del proyecto y la licencia del bundle Apache-2.0 facilitan empaquetar demos internas, siempre respetando la licencia de los pesos.
+- Servidor local de chat con API compatible con OpenAI: levantar el servicio con `tt-model serve ... --port 20000` y conectar cualquier cliente HTTP que hable con la API de OpenAI; adecuado cuando no se quiere depender de GPUs NVIDIA y se tiene hardware Tenstorrent Blackhole.
+- Asistentes de código con tool calling en local: el bundle valida que funcionan las herramientas (`tt-model check --tools`) y sirve para IDE o agentes de código que requieran función de ejecución de herramientas con ventana corta (4.224 tokens).
+- Despliegue de agentes en un appliance dedicado (TT-QuietBox 2): el perfil `p300x2` permite servir un MoE de 30B dentro de un consumo de 205,8 W medidos y con 160,79 tokens/s de decodificación para batch 1.
+- Prototipos de razonamiento paso a paso con modo thinking: activando `enable_thinking` se obtienen respuestas con traza de razonamiento, útil para evaluación de técnicas de prompting en un entorno determinista (decodificación greedy).
+- Inferencia en entornos sin GPU de alto consumo: el perfil p150 opera a 70,5 W con 130,42 tokens/s, encajando en centros de datos con límites de potencia o en racks de cómputo alternativo.
+- Interoperabilidad con vLLM: el bundle se etiqueta como `vllm` y expone un endpoint OpenAI, de modo que puede colocarse detrás de un router que reparta peticiones entre este servicios y otros backends de inferencia.
+- Evaluación de cuantización bfp4 frente a BF16: al tener ambos pesos publicados, se puede comparar la degradación de calidad de bfp4 en tareas de razonamiento frente a la versión de referencia.
 
 ## Benchmarks y rendimiento
-La informacion disponible solo incluye mediciones de rendimiento del servidor, no benchmarks de calidad (MMLU, HumanEval, GSM8K u otros).
 
-| Perfil | ISL | OSL | Usuarios | TTFT | pp | tg | W | J/tok | Nota |
+No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo publica medidas de rendimiento de servicios del bundle:
+
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | p150 | 512 | 128 | 1 | 598,8 | 855,1 | 130,42 | 70,5 | 0,503 | 1 chip, bfp4-packed (d4096: 127,75) |
 | p300x2 | 512 | 128 | 1 | 486,3 | 1.053,0 | 160,79 | 205,8 | 1,150 | 4 chips TP4, bfp4-packed (d4096: 157,06) |
 
-Medido en Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decode trazado sin MTP, ttnn 0.83.0, telemetria hwmon a 4 Hz).
-
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Medido sobre Blackhole p300c (TT-QuietBox 2), 180 W TDP, batch 1, decodificación trazada sin MTP, ttnn 0.83.0, telemetría hwmon a 4 Hz. El servidor es de usuario único (`max_num_seqs: 1`) y serializa peticiones HTTP concurrentes.
 
 ## Requisitos de hardware
-- Acelerador: Blackhole P150 (1 chip) o P300/P300C (TT-QuietBox 2, configuracion TP4 con 4 chips).
-- Memoria: GDDR6 integrada en Blackhole; la ventana de contexto se ajusta dentro del limite de 32 GB.
-- Sistema operativo y software: Linux x86_64, TT-KMD >= 2.11, tt-model (tt-model-manager), ttnn 0.83.0 y SFPI 7.96.0.
-- Tiempo de arranque: la primera ejecucion tardo 20 minutos en 4 nucleos de un Ryzen 9 9950X (repack de expertos y compilacion de kernels TT-NN); los arranques posteriores, 54 segundos.
-- Despliegue: tt-model pull/serve/check/stop y servidor HTTP compatible con OpenAI; tambien aparece vLLM entre las etiquetas.
-- Concurrencia: un solo usuario (max_num_seqs: 1); las peticiones HTTP concurrentes se serializan.
-- No cabe en GPU consumer: la pila esta vinculada a hardware Tenstorrent y ttnn 0.83.0; no se proporcionan datos para RTX 4090 u otras GPU.
+- GPU/hardware: una chip Tenstorrent Blackhole tipo `P150` (perfil p150) o cuatro chips Blackhole en topología TP4 (perfil p300x2, p. ej. TT-QuietBox 2 / p300c).
+- Requisitos de sistema: Linux x86_64, `TT-KMD >= 2.11`, herramienta `tt-model` del repo `tenstorrent/tt-model-manager`; el `install.sh` instala SFPI 7.96.0 en el venv del bundle.
+- Memoria: 32 GB de GDDR6 por la limitación de ventana de contexto indicada; el bundle reempaqueta expertos y compila kernels en el primer arranque.
+- No es compatible con GPU consumer (RTX 4090, etc.) según la información disponible: el despliegue es únicamente sobre Tenstorrent Tensix.
+- Consumo: 70,5 W (p150) y 205,8 W (p300x2) medidos en decodificación.
+- Latencia y throughput: TTFT de 598,8 ms / 486,3 ms y 130,42 / 160,79 tok/s de generación a batch 1; segunda puesta en marcha en 54 segundos en 4 núcleos de Ryzen 9 9950X.
+- Despliegue: `tt-model pull`, `tt-model serve` (HTTP OpenAI-compatible, `ttnn==0.83.0`), e integración prevista vía `tensix-runner` y `tensix-kernels`; no se documenta soporte de llama.cpp, vLLM nativo, Ollama ni TGI en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Hardware |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-3-Nano-30B-A3B-tt-model (Xylolabs) | 30B totales / 3B activos | 4.224 tokens por defecto (ajustable) | 130,4 tok/s en P150; 160,8 tok/s en P300x2 | NVIDIA Nemotron Open Model License (pesos) | Tenstorrent Blackhole P150/P300 |
-| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | 30B / 3B activos | no disponible | no disponible | NVIDIA Nemotron Open Model License | GPU NVIDIA (BF16) |
-| Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix | 30B / 3B activos | no disponible | no disponible | NVIDIA Nemotron Open Model License | Tenstorrent Blackhole |
+| Nemotron-3-Nano-30B-A3B-tt-model (bundle Xylolabs) | 30B totales / ~3B activos, bfp4 | 4.224 por defecto | 130,4-160,8 tok/s @ batch 1; 0,503-1,150 J/tok | Apache-2.0 (servidor) + nvidia-nemotron-open-model-license (pesos) | Hugging Face + repo `Xylolabs/tensix-bfp-gptq` y `tenstorrent/tt-model-manager` |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 (base) | 30B totales / ~3B activos, BF16 | no disponible | no disponible en la información | nvidia-nemotron-open-model-license | Hugging Face |
+| Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix (pesos bfp4) | 30B totales / ~3B activos, bfp4 | depende del servidor | no disponible | nvidia-nemotron-open-model-license | Hugging Face (`343728d598ee`) |
 
-No hay comparativas de calidad entre el modelo bfp4 y el base BF16 en la informacion disponible.
+No se dispone de datos en la información proporcionada para comparar con otros modelos de 30B MoE (tipo Mixtral o similares) en esta ficha.
 
 ## Limitaciones y advertencias
-- Servicio de un solo usuario: max_num_seqs 1 y serializacion de peticiones concurrentes; no apto para cargas multiusuario.
-- Ventana de contexto por defecto de 4.224 tokens; ampliarla depende de los 32 GB GDDR6 del chip y de la memoria de trabajo del servidor.
-- Decodificacion greedy por defecto, sin MTP; la calidad de salida no se ha evaluado publicamente.
-- Primera ejecucion muy lenta (20 minutos) por repack de expertos y compilacion de kernels; requiere planificar el arranque en entornos de CI o reinicios frecuentes.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica del modelo base en esta ficha; al derivar de un modelo NVIDIA, hereda las advertencias del mismo.
-- Licencia de pesos restrictiva: NVIDIA Nemotron Open Model License; es necesario revisar sus terminos antes de uso comercial. El bundle de scripts y servidor es Apache-2.0, pero no cubre los pesos.
-- Proyecto comunitario independiente, no afiliado ni avalado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Sin garantia de soporte, actualizaciones ni verificacion de calidad: apenas 92 descargas y 0 likes en la fecha de consulta.
+- Servicio de usuario único: `max_num_seqs: 1` y serialización de peticiones; no sirve para carga concurrente ni alta disponibilidad sin escalado manual.
+- Ventana de contexto por defecto de 4.224 tokens; ampliarla exige jugar con `--max-seq` dentro de los 32 GB de GDDR6, lo que puede comprometer memoria.
+- Decodificación greedy por defecto, lo que reduce la diversidad y puede ser problemático para tareas creativas o de muestreo esperado.
+- El modo thinking está desactivado por defecto; activarlo cambia el comportamiento de calidad y latencia.
+- Es un bundle de hardware específico: no funciona en GPU ni en CPU; una máquina sin Blackhole no puede ejecutarlo.
+- El primer arranque requiere reempaquetar expertos y compilar kernels TT-NN (54 s de segunda puesta en marcha; el primer arranque es más lento), lo que complica despliegues efímeros o autoscaling.
+- Licencia de pesos `nvidia-nemotron-open-model-license`: hay que revisar los términos antes de uso comercial; el Apache-2.0 solo cubre scripts y servidor.
+- Proyecto comunitario independiente: no está afiliado, patrocinado ni respaldado por Tenstorrent Inc.; `Tenstorrent`, `Tensix`, `Blackhole` y `Wormhole` son marcas de Tenstorrent Inc.
+- No se publican tarjetas de evaluación de calidad, sesgos ni tasas de alucinación; se recomienda evaluar la degradación de bfp4 frente a BF16 antes de ponerlo en producción.
+- El changelog del 27-12-2026 introduce cambios en el formato de devolución de resultados de herramientas y en la retención de etiquetas de herramienta; conviene repull el bundle si se había descargado antes.
+- Idiomas soportados no documentados: no se puede garantizar calidad más allá del inglés.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Nemotron-3-Nano-30B-A3B-tt-model
+- Hugging Face del bundle: https://huggingface.co/Xylolabs/Nemotron-3-Nano-30B-A3B-tt-model
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Pesos bfp4-packed (Tenstorrent-Tensix): https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix
-- Guia de ejecucion en el Model Zoo: https://modelzoo.xylolabs.com/m/nemotron-3-nano-30b-a3b-tt-model/
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Licencia de pesos: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix/blob/main/LICENSE
+- Pesos Tenstorrent/Tensix: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/nemotron-3-nano-30b-a3b-tt-model/
+- Gestor de modelos: https://github.com/tenstorrent/tt-model-manager
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia de pesos: https://huggingface.co/Xylolabs/Nemotron-3-Nano-30B-A3B-tt-model/blob/main/LICENSE-MODEL

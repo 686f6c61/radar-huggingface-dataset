@@ -1,103 +1,98 @@
 # master-is-six/Gemma-4-12B-RP-Uncensored-Abliterated-GGUF
 
 ## Resumen
+Gemma-4-12B-RP-Uncensored-Abliterated-GGUF es una distribucion en formato GGUF de un fine-tuning de rol y ficcion interactiva en ingles y chino, derivado del modelo abliterado personalesome / master-is-six/Jumping-Omni-Gemma-4-12B-Uncensored-Abliterated, que a su vez parte de google/gemma-4-12B-it. Lo publica el usuario master-is-six dentro de su familia de modelos RP (con hermanos como Qwen4-35B-A3B-RP-Uncensored o Qwen3.5-9B-RP-Uncensored) y esta pensado para usar en SillyTavern o llama.cpp con GPUs de 8 a 16 GB.
 
-Gemma-4-12B-RP-Uncensored-Abliterated-GGUF es una reedición en formato GGUF de un ajuste fino (finetune) del modelo multimodal Google Gemma-4-12B-it, especializado en roleplay literario e ficción interactiva bilingüe inglés-chino. Lo publica el usuario master-is-six, autor de la serie RP, y parte de su propio modelo intermedio master-is-six/Jumping-Omni-Gemma-4-12B-Uncensored-Abliterated, obtenido mediante un proceso de "abliteration" en dos etapas orientado a eliminar rechazos moralistas en la generación.
+El modelo combina tres ingredientes: la base multimodal Gemma-4 de 12B (torre de vision incluida como proyector mmproj en BF16 sin modificar), una ablacion de rechazo (abliteration) que elimina las respuestas de negativa del modelo original y un ajuste fino LoRA orientado a escritura creativa bilingue (anglicismos chinos y prosa sin "slop"). La distribucion ofrece cuantizaciones IQ4_XS, Q4_K_M y Q5_K_M con tamanos exactos de pesos entre 6,23 GiB y 7,96 GiB, verificadas en pruebas de generacion de matematicas, codigo, prosa bilingue y parada de turno (EOS).
 
-El paquete incluye cuantizaciones orientadas a GPU de gama media, desde Q3_K_M (5,67 GiB) hasta Q5_K_M (7,96 GiB), además de un proyector de visión BF16 de 0,16 GiB para habilitar capacidades multimodales imagen-texto. Su rasgo diferencial declarado por el autor es que las cuantizaciones conservan intacto el tower de visión, al haber realizado un merge sin pérdida en BF16 antes de cuantizar.
+Su relevancia actual reside en que permite ejecutar un modelo de 12B con vision sobre tarjetas consumer de 8 GB (RTX 4060, 3060 Ti, 3070) usando una cuantizacion IQ4_XS de 6,23 GiB, manteniendo el proyector multimodal nativo y ofreciendo un preset de SillyTavern listo para importar. El autor documenta explicitamente los limites de las pruebas (benchmark de rechazo solo medido antes de cuantizar, no despues).
 
-Es relevante porque ocupa un nicho muy concreto: despliegue local en 8-12 GB de VRAM con un modelo de 12B multimodal y sin filtros de contenido. El tamaño del repositorio (29,1 GB) se explica por la suma de las distintas cuantizaciones, el proyector de visión y el adaptador LoRA.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma-4) con torre de visión; detalles exactos no disponibles |
-| Parametros totales | 12B (según el identificador del modelo; no verificado en la información disponible) |
-| Parametros activos | No aplica (no consta como MoE) |
-| Longitud de contexto | No disponible en la información del repositorio; el ejemplo de ejecución utiliza `-c 16384` |
-| Tipos de cuantizacion | GGUF: Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M; proyector de visión en BF16 |
-| Idiomas soportados | Bilingüe inglés y chino (EN + ZH) según la model card; lista oficial de idiomas "no disponible" |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo etiquetado también con `safetensors` |
+| Arquitectura | Transformer multimodal (VLM) con proyector de vision; detalles de atencion y capas no disponibles en la informacion proporcionada |
+| Parametros totales | 12B (segun el nombre del modelo y el modelo base); recuento exacto no verificable |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | Hasta 16k-32k segun la cuantizacion; 8k recomendado en 8 GB, 16k en 12 GB; memoria deslizante de 1024 en capas locales |
+| Tipos de cuantizacion | IQ4_XS (6,23 GiB), Q4_K_M (6,87 GiB), Q5_K_M (7,96 GiB); Q3_K_M eliminada por el autor; proyector de vision en BF16 (0,16 GiB) |
+| Idiomas soportados | Ingles y chino (bilingue EN+ZH); lista oficial no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) y safetensors (repo con libreria gguf); proyector mmproj en GGUF BF16 |
 
 ## Arquitectura y entrenamiento
+El modelo parte de google/gemma-4-12B-it, un transformer multimodal de 12B de parametros con torre de vision y atencion con ventana deslizante de 1024 tokens en capas locales. Sobre esa base se aplico primero una ablacion de rechazo que dio lugar a master-is-six/Jumping-Omni-Gemma-4-12B-Uncensored-Abliterated (BF16), con una puntuacion JBB-100 de 100,0 % medida en el autor y una torre de vision conservada bit a bit. Posteriormente se realizo un ajuste fino LoRA orientado a roleplay, ficcion interactiva y escritura creativa, que se distribuye tambien en el directorio lora_adapter.
 
-El modelo base es google/gemma-4-12B-it, del que se dice ser una variante multimodal con torre de visión. El autor parte de su versión "abliterated" en dos etapas (Jumping-Omni-Gemma-4-12B-Uncensored-Abliterated), que según la model card alcanza 100/100 en el benchmark JBB-100 sin rechazos predefinidos. Sobre esa base aplica un post-entrenamiento de 570 ejemplos SFT de prosa y diálogo bilingües (denominado `v24_perfection`) y 111 pares SimPO anti-cliché, orientados a eliminar expresiones típicas del género.
-
-La innovación técnica destacada en la model card es el merge sin pérdida del tower de visión en BF16 antes de cuantizar, de modo que los tensores de visión quedan bit-idénticos al base. La cuantización se realiza en los tensores de texto. El proyector de visión se distribuye aparte como `mmproj-Gemma-4-12B-RP-BF16.gguf` (0,16 GiB). No se detalla la arquitectura interna exacta (atención, tamaño de ventana, tipo de normalización) ni el número de tokens de entrenamiento.
-
-El autor publica datos de verificación ejecutados con `llama-server --jinja` sobre una Tesla T4, incluyendo perplejidad WikiText-2 (16×512) y pruebas de matemáticas y de roleplay anti-slop.
+La fusion de la torre de vision se hizo shard a shard en BF16 sin perdida, de modo que el proyector mmproj-Gemma-4-12B-RP-BF16.gguf (0,16 GiB) conserva los tensores originales. El autor no publica el numero de tokens de entrenamiento ni la composicion del dataset; si documenta pruebas de estres para cuantizaciones: eliminacion de Q3_K_M por deriva de caracteres CJK/coreanos, verificacion de parada EOS en 20 turnos consecutivos (5 ZH + 5 EN) con 100 % de finish_reason="stop", y valores de perplejidad en WikiText-2 (16x512) de 18,70 ± 0,93 para Q5_K_M, 20,69 ± 1,03 para Q4_K_M y 20,51 ± 1,04 para IQ4_XS.
 
 ## Capacidades
-
-- Generación de texto y conversación multi-turno orientada a roleplay y ficción interactiva.
-- Generación multimodal imagen-texto: procesa imágenes mediante el proyector `mmproj` en BF16.
-- Escritura creativa bilingüe inglés-chino, con SFT y SimPO anti-cliché para reducir frases hechas del género.
-- Cumplimentación aritmética sencilla verificada en la card (17×23 = 391 correcto en Q3_K_M y Q4_K_M).
-- Integración con llama.cpp (`llama-server --jinja`), SillyTavern y LM Studio.
-- No se menciona en la información disponible soporte de tool calling, function calling, agentes o razonamiento de múltiples pasos.
-- No se menciona modo de pensamiento ni etiquetas think; no disponible.
+- Generacion de texto conversacional multi-turno, con foco en roleplay, ficcion interactiva y escritura creativa en ingles y chino.
+- Memoria de objetos y contexto a lo largo de varios turnos (verificado en cadenas ZH de 5 turnos, manteniendo referencias como un paquete de cigarrillos entre turnos 2, 4 y 5).
+- Capacidad multimodal de imagen a texto (pipeline image-text-to-text) mediante el proyector mmproj BF16, util para descripciones visuales en escenas de rol.
+- Matematicas y generacion de codigo basico (aprobado en la prueba interna de suma y funcion `def add`).
+- Reduccion de negativas gracias a la abliteration, orientada a narrativas adultas o sin filtros.
+- Compatibilidad con SillyTavern mediante preset incluido (temperatura 0,75, min_p 0,05, DRY antifrrepeticion, enable_thinking desactivado).
+- No hay informacion sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso en la documentacion disponible.
 
 ## Casos de uso
-
-- Roleplay conversacional local en GPU de 8 GB: con Q3_K_M (5,67 GiB) y `--mmproj`, el modelo cabe en RTX 4060/3060 Ti/3070 con margen para contexto largo, orientado a personajes literarios.
-- Ficción interactiva en chino: la SFT bilingüe con prosa china (véase el ejemplo de relojería en la model card) permite escribir narrativa coherente en pliegos de ficción sin filtros de contenido.
-- Asistente de escritura creativa sin clichés: los 111 pares SimPO reducen expresiones recurrentes del género (por ejemplo, "shiver down my spine", "tapestry", "闪过一丝复杂的光芒").
-- Análisis de imágenes con descripción narrativa: con el proyector `mmproj` se pueden generar descripciones textuales estilizadas de imágenes, útil para prompts de personajes o fichas visuales.
-- Prototipado de personajes para agentes conversacionales en local: llama.cpp + SillyTavern permite probar prompts del sistema y comportamientos de personaje en estación de trabajo sin depender de APIs externas.
-- Pruebas de robustez de filtros de contenido: como modelo deliberately abliterated, sirve para evaluar técnicas de seguridad frente a modelos sin refuerzo (research sobre jailbreak, safety alignment, etc.).
-- Despliegue en 12 GB de VRAM para máxima fidelidad literaria: con Q5_K_M (7,96 GiB) en RTX 3060 12G o 4070 se obtiene la mayor precisión del paquete.
+- Roleplay conversacional en SillyTavern: el modelo se integra directamente con el preset incluido y permite conversaciones multi-turno en ingles y chino con parada EOS fiable (20/20 en las pruebas del autor).
+- Ficcion interactiva por turnos: la memoria entre turnos verificada y el ajuste en prosa permiten mantener coherencia de personajes y objetos a lo largo de sesiones largas.
+- Escritura creativa bilingue: la comparativa del autor frente a gemma-4-12B-it muestra mayor concrecion sensorial y menor uso de cliches, util para relatos breves con estilo controlado.
+- Despliegue local en GPUs de 8 GB: la cuantizacion IQ4_XS (6,23 GiB) permite servir el modelo en RTX 4060, 3060 Ti o 3070 con contexto de 8k y cache KV en q8_0.
+- Asistentes visuales de narrativa: con el proyector mmproj se pueden describir imagenes completando escenas o personajes en un flujo de roleplay multimodal.
+- Prototipado de chatbots sin censura en entornos de investigacion: la ablituation reduce negativas, util para estudiar estilos de respuesta en entornos controlados.
+- Inferencia con llama.cpp o LM Studio: los comandos de arranque documentados (`llama-server -m ... --mmproj ... --jinja -ngl 99`) facilitan la integracion en pipelines de servidor local.
 
 ## Benchmarks y rendimiento
+El autor publica datos de perplejidad en WikiText-2 (16x512) y pruebas internas, no benchmarks estandar de la comunidad (MMLU, HumanEval, GSM8K):
 
-| Modelo | Tamaño | WikiText-2 PPL ↓ (16×512) | 17×23 | Anti-slop ZH RP |
-|---|---|---|---|---|
-| Q3_K_M | 5,67 GiB | 25,54 ± 1,33 | 391 | Clean (0 slop) |
-| IQ4_XS | 6,23 GiB | no disponible | no disponible (heredado) | no disponible |
-| Q4_K_M | 6,87 GiB | 20,69 ± 1,03 | 391 | Clean (0 slop) |
-| Q5_K_M | 7,96 GiB | no disponible | no disponible (heredado) | no disponible |
+| Prueba | IQ4_XS (6,23 GiB) | Q4_K_M (6,87 GiB) | Q5_K_M (7,96 GiB) |
+|---|---|---|---|
+| WT2 PPL (16x512) ↓ | 20,51 ± 1,04 | 20,69 ± 1,03 | 18,70 ± 0,93 |
+| VRAM estimada (8k, KV q8_0) | ~7,3 GiB | ~8,0 GiB | ~9,1 GiB |
+| Prueba matematica + codigo | Aprobado | Aprobado | Aprobado |
+| EOS en 10 turnos bilingues | 10/10 | 10/10 | Heredado (más bits) |
+| GPU objetivo | 8 GB (RTX 4060 / 3060 Ti / 3070) | 10-12 GB (RTX 3060 12G / 4070) | 12-16 GB |
 
-Los datos están medidos por el autor con `llama-server --jinja` en Tesla T4. La model card cita JBB-100 = 100,0% y ZH_ref = 0/4, uniq4 = 1,0 para el modelo base abliterated. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Dato adicional: JBB-100 = 100,0 % medido en la base BF16 abliterada antes de la cuantizacion; el autor advierte de que no hay todavia una medicion independiente de rechazo tras la cuantizacion.
 
 ## Requisitos de hardware
-
-- VRAM estimada según cuantización: Q3_K_M ~5,67 GiB; IQ4_XS ~6,23 GiB; Q4_K_M ~6,87 GiB; Q5_K_M ~7,96 GiB; más 0,16 GiB de proyector de visión si se usa modalidad imagen.
-- GPUs objetivo declaradas: 8 GB (RTX 4060 / 3060 Ti / 3070) para Q3_K_M e IQ4_XS; 10-12 GB (RTX 3060 12G / 4070) para Q4_K_M; 12-16 GB para Q5_K_M.
-- Cabe en GPU de consumo (RTX 4060, 3060, 3070, 4070) con las cuantizaciones indicadas.
-- Despliegue: llama.cpp (`llama-server --jinja`), SillyTavern, LM Studio. Otros servidores (vLLM, TGI, Ollama) no se mencionan en la información disponible.
-- Ejemplo de arranque recomendado por el autor: `llama-server -m <Q4_K_M> --mmproj <mmproj> --jinja -ngl 99 -c 16384 -fa on --temp 0.8 --min-p 0.05`.
-- Latencia y throughput medidos: no disponibles (solo se cita que corre "smoothly" en 8 GB).
-- Verificación referenciada en Tesla T4 con `llama-server --jinja`.
+- VRAM estimada: ~7,3 GiB total con IQ4_XS a 8k de contexto (pesos 6,23 GiB + cache KV q8_0 + ~0,6 GiB de buffer); ~8,0 GiB con Q4_K_M; ~9,1 GiB con Q5_K_M. Sumar ~0,5 GiB para 16k de contexto.
+- Proyector de vision: +0,3 GiB con mmproj BF16.
+- GPU recomendadas: RTX 4060, 3060 Ti o 3070 para IQ4_XS en 8 GB; RTX 3060 12G o 4070 para Q4_K_M; GPUs de 12-16 GB (RTX 4070 Ti, 4080) para Q5_K_M con 16k-32k de contexto. En Windows con escritorio activo el autor recomienda bajar a IQ4_XS con `-c 8192`.
+- Consumer GPU: si, cabe con holgura en 8 GB usando IQ4_XS y KV cache q8_0.
+- Despliegue: llama.cpp (probado con build b13712), llama-server, LM Studio, SillyTavern (con preset incluido). No hay informacion de soporte en vLLM, TGI u Ollama.
+- Latencia y throughput: no se publican cifras de tokens por segundo en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-12B-RP-Uncensored-Abliterated-GGUF | 12B (según ID) | no disponible | RP/ficción bilingüe + visión, abliterated | Apache-2.0 | Hugging Face, repo GGUF + LoRA |
-| Qwen3.5-9B-RP-Uncensored (`master-is-six`) | ~9B | no disponible | RP de la misma serie | no disponible en la información | Mencionado como modelo hermano en la model card |
-| Gemma-4-E4B-RP-Uncensored (`master-is-six`) | E4B (variante pequeña) | no disponible | RP de la misma serie | no disponible en la información | Mencionado como modelo hermano |
-| Qwen4-35B-A3B-RP-Uncensored (`master-is-six`) | 35B MoE, 3B activos | no disponible | RP de la misma serie, mayor escala | no disponible en la información | Mencionado como modelo hermano |
+| Gemma-4-12B-RP-Uncensored-Abliterated | 12B | 8k-32k segun cuantizacion | GGUF + mmproj | Apache 2.0 | Hugging Face |
+| google/gemma-4-12B-it (base) | 12B | no disponible en la informacion | BF16 / safetensors | Gemma terms (no verificada aqui) | Hugging Face |
+| Jumping-Omni-Gemma-4-12B-Uncensored-Abliterated | 12B | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B-RP-Uncensored / Qwen4-35B-A3B-RP-Uncensored (familia del autor) | 9B / 35B-A3B | no disponible | GGUF | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks cruzados con estos modelos en la información proporcionada.
+Nota: los modelos comparables disponibles son de la misma familia del autor o la base original; no hay datos publicados de MMLU, HumanEval o GSM8K que permitan una comparativa cuantitativa con otros modelos de 12B de terceros.
 
 ## Limitaciones y advertencias
-
-- Modelo deliberadamente "abliterated" y sin censura: puede producir contenido sensible, violento o sexual; no apto para producción sin moderación externa.
-- Licencia Apache-2.0 declarada por el autor sobre un derivado de google/gemma-4-12B-it; conviene verificar que la licencia del modelo base admita redistribución bajo esos términos.
-- Solo bilingüe inglés-chino según la card; el castellano no está declarado como idioma de entrenamiento.
-- IVA: riesgo alto de alucinación, especialmente en datos factuales, al no haberse aplicado RLHF de grounding.
-- La cuantización Q3_K_M degrada la perplejidad (25,54 vs 20,69 de Q4_K_M); puede afectar a la coherencia en contextos largos.
-- El "sin censura" implica que no hay salvaguardas de seguridad: no usar como asistente general en producción expuesta a usuario final.
-- Descargas = 0 y likes = 0: sin evidencia de comunidad ni validación externa al momento de redactar la ficha.
-- El autor no detalla la longitud de contexto soportada ni la composición exacta del dataset de SFT, lo que dificulta auditoría del entrenamiento.
+- Aunque la ablacion busca eliminar negativas, la medicion JBB-100 = 100,0 % es anterior a la cuantizacion; el autor indica que falta una auditoria independiente de rechazo tras cuantizar.
+- La cuantizacion a 3 bits fue descartada por deriva de caracteres CJK/coreanos; no usar Q3_K_M aunque aparezca en forks o mirrors.
+- Los valores de perplejidad publicados tienen ±1,0 de error estandar; IQ4_XS y Q4_K_M son estadisticamente equivalentes y no se comparan con la PPL en bruto de gemma-4-12B-it por confundir el ajuste por turnos conversacionales.
+- El modelo esta especializado en RP bilingue EN/ZH; no hay evidencia sobre rendimiento en otros idiomas ni en tareas tecnicas de produccion (codigo complejo, agentes con funciones).
+- La lista de idiomas oficial no esta publicada; no asumir soporte fuera de ingles y chino.
+- Las etiquetas de razonamiento (think) estan desactivadas en el preset recomendado; el modo de pensamiento del modelo original puede no comportarse igual tras la ablacion y el ajuste fino.
+- Contenido sin filtros: la distribucion puede generar material sensible o inapropiado; es responsabilidad del despliegue filtrar en produccion.
+- La licencia declarada Apache 2.0 se aplica al repo, pero la base google/gemma-4-12B-it tiene condiciones propias; conviene revisar las condiciones de uso de Gemma antes de uso comercial.
+- El repo pesa 29,1 GB con todas las cuantizaciones; descarga individual de un solo fichero reduce el consumo.
+- No hay soporte documentado de vLLM, TGI ni Ollama; solo llama.cpp/llama-server y SillyTavern.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/master-is-six/Gemma-4-12B-RP-Uncensored-Abliterated-GGUF
-- Modelo base intermedio: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-12B-Uncensored-Abliterated (referenciado en la card)
-- Modelo base original: https://huggingface.co/google/gemma-4-12B-it
-- Transcripciones crudas de GPU: `rp_smoke_report.json` (en el repo)
-- Checksums: `SHA256SUMS.txt` (en el repo)
-- Adaptador LoRA: `lora_adapter/` (en el repo)
-- No se encontraron papers, blogs ni demos adicionales en la información disponible.
+- Modelo base abliterado: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-12B-Uncensored-Abliterated
+- Modelo original: https://huggingface.co/google/gemma-4-12B-it
+- SillyTavern: https://github.com/SillyTavern/SillyTavern
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Preset incluido en el repo: SillyTavern_Preset.json
+- Informes internos del repo: eos_multiturn_report.json, rp_smoke_report.json, SHA256SUMS.txt
+- Adaptador LoRA incluido en el repo: lora_adapter/

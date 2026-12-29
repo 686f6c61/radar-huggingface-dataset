@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "continuum-spectrum/spectrum-m0.9",
+  "slug": "continuum-spectrum-spectrum-m0-9",
+  "author": "continuum-spectrum",
+  "url": "https://huggingface.co/continuum-spectrum/spectrum-m0.9",
+  "created_at": "2026-12-29T05:41:41.000Z",
+  "updated_at": "2026-12-29T05:42:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "qwen3",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3-0.6B-Base",
+    "base_model:quantized:Qwen/Qwen3-0.6B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 12,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 818715509,
+  "storage_human": "819 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B-Base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

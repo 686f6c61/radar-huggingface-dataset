@@ -2,118 +2,119 @@
 
 ## Resumen
 
-TinyASR-CoreML es una conversión a Core ML del modelo de reconocimiento automático de voz TelegramMessenger/TinyASR, publicada por el usuario bitsbyteslab. El paquete está diseñado específicamente para ejecutarse sobre Apple Neural Engine y la API Accelerate.BNNSGraph en iOS 18+ y macOS 15+, ofreciendo dos modos de inferencia: contexto completo y streaming de baja latencia. La arquitectura subyacente es Zipformer2, un transformer con estructura U-Net de 15 capas y 6 stacks, con decodificador y joiner TDT (Transducer).
+TinyASR-CoreML es la conversión a Core ML de TelegramMessenger/TinyASR, un modelo de reconocimiento automático del habla (ASR) en streaming basado en Zipformer2. Lo publica el usuario bitsbyteslab y está orientado a la ejecución local en dispositivos Apple con iOS 18+ y macOS 15+, aprovechando el Apple Neural Engine (ANE) y `Accelerate.BNNSGraph`. El modelo resuelve la necesidad de transcripción en tiempo real y de baja latencia en el propio dispositivo, sin depender de la nube, para cuatro idiomas: chino, inglés, ruso y ucraniano.
 
-El modelo cubre cuatro idiomas (chino, inglés, ruso y ucraniano) en dos packs separados: uno para chino y otro para inglés-ruso-ucraniano. El repo incluye dos variantes de precisión (mixta fp16-w8-fp16, recomendada, y fp16 pura), modelos auxiliares (TinyLID para identificación de idioma, TinyPar para puntuación y Silero VAD) y una tabla de embeddings cuantizada. El pack completo ocupa 98,2 MiB (zh) y 92,6 MiB (en-ru-uk) en la variante recomendada.
+El paquete se distribuye en dos variantes de precisión completas (fp16-w8-fp16 y fp16 pura) y una carpeta de modelos auxiliares (TinyLID para detección de idioma, TinyPar para puntuación y párrafos, y Silero VAD). La arquitectura del codificador es un Zipformer2 U-Net de 15 capas organizado en 6 stacks y dividido en tres bloques (4L / 6L / 5L) para caber en los límites de compilación del ANE. El repositorio ocupa unos 0,4 GB y ofrece modos de inferencia de contexto completo y streaming de baja latencia.
 
-Su relevancia radica en que permite ASR de streaming enteramente en dispositivo sobre Apple Silicon con residencia 100 % en el Neural Engine, latencias de 3,5-3,7 ms por chunk y cero fallbacks a CPU, lo que lo hace apto para aplicaciones móviles de dictado y transcripción en tiempo real. Existen variantes oficiales de precisión y modelos auxiliares empaquetados en el mismo repo, todo ello derivado del modelo base de Telegram.
+Su relevancia actual radica en que demuestra una inferencia 100 % residente en el ANE (residencia del 100 %, sin fallbacks a CPU) con latencias de milisegundos por chunk, lo que habilita ASR en tiempo real en iPhone y Mac sin coste de servidor, con tamaños de pack de entre 92,6 MiB y 130,4 MiB según idioma y variante.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer2 (transformer U-Net de 15 capas, 6 stacks) con decodificador/joiner TDT |
-| Parámetros totales | no disponible (el pack `zh` completo pesa 98,2 MiB en fp16-w8-fp16 y 130,4 MiB en fp16; `en-ru-uk` 92,6 MiB y 124,9 MiB) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como tokens de texto; el encoder usa ventanas de audio `t656` (full) y `t1504` (full largo), y chunks de streaming de 640 ms (`zh`) y 320-640 ms (`en`) |
-| Tipos de cuantización | FP16, W8A16/W16A32 en BNNSGraph, embeddings `per_row_int8` y `block32_int8` |
-| Idiomas soportados | chino (zh), inglés (en), ruso (ru), ucraniano (uk) |
+| Arquitectura | Zipformer2 U-Net (15 capas, 6 stacks, 3 chunks: 4L/6L/5L) con decoder/joiner TDT |
+| Parametros totales | no disponible (peso de pack: 92,6–130,4 MiB según variante e idioma) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventanas de entrada: full_t656, full_t1504, stream_chunk de 640 ms zh / 320 ms en) |
+| Tipos de cuantizacion | FP16, W8A16 (BNNSGraph), W16A32 (decoder/joiner), per_row_int8 y block32_int8 (embeddings) |
+| Idiomas soportados | zh, en, ru, uk |
 | Licencia | no disponible |
-| Formato de pesos | Core ML (`.mlmodelc`), `Accelerate.BNNSGraph`, `.npz` para embeddings y sidecars |
+| Formato de pesos | Core ML (.mlmodelc), NPZ (.npz), JSON |
+| Modelo base | TelegramMessenger/TinyASR (relación: quantized) |
+| Tags | coreml, apple-neural-engine, bnnsgraph, automatic-speech-recognition, zipformer2, streaming-asr, ios, macos |
+| Pipeline | automatic-speech-recognition |
+| Tamano del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Zipformer2 del modelo base TelegramMessenger/TinyASR: un encoder tipo U-Net con 15 capas divididas en 6 stacks y un decodificador TDT (Transducer) con joiner. La conversión Core ML divide el encoder en tres chunks de 4, 6 y 5 capas (`p1`, `p2`, `p3`) para mantenerse por debajo del límite de compilación de un solo grafo del ANE, sin necesidad de tensores skip adicionales (la salida de `p2` en el rango de canales 384:512 transporta el tail `s3` que necesita `p3`). Las convoluciones depthwise de kernel grande (`k=15/16/31`) se han descompuesto algebraicamente en kernels `K ≤ 13` para poder ejecutarse nativamente en ANE, eliminando 42 barreras de fallback a CPU y acelerando el streaming 9,6 veces.
+El modelo hereda la arquitectura Zipformer2 U-Net de TelegramMessenger/TinyASR, un codificador de 15 capas distribuido en 6 stacks, con un decoder y joiner de tipo TDT (Token-and-Duration Transducer) para la decodificación. La conversión a Core ML divide el codificador en tres chunks (p1 con 4 capas, p2 con 6 capas y p3 con 5 capas) mediante el esquema `[(0,2), (2,4), (4,6)]`, de forma que cada gráfico permanezca por debajo del límite de compilación de un solo grafo en el ANE y sin necesidad de tensores skip adicionales (la salida `h_out[:, :, 384:512]` de p2 transporta el cola `s3` que necesita el `combine` de p3).
 
-La precisión se gestiona con una mezcla FP16 + W8A16 + FP16 ('p1' FP16, 'p2' W8A16, 'p3' FP16) que reduce el tamaño a 98,2 MiB (zh) con solo +0,27 ms de sobrecoste frente a FP16 puro, o bien la variante FP16 pura que alcanza el techo de precisión del ANE. Los modelos auxiliares (TinyLID de 4 capas basado en Whisper-tiny, TinyPar para puntuación y párrafos, y Silero VAD para detección de actividad de voz) completan el pipeline. No se han detallado en la información disponible los datos de entrenamiento, número de tokens, composición del dataset ni si se aplicaron técnicas de RLHF/DPO; el modelo es un fine-tune derivado de TinyASR de Telegram.
+Entre las optimizaciones técnicas destacan: la división algebraica de convoluciones depthwise de kernel grande (k=15/16/31) en convoluciones nativas del ANE con K <= 13, lo que elimina 42 barreras de fallback a CPU y acelera el streaming 9,6 veces; el uso de buckets completos `t656` y `t1504` que evitan dimensiones de canal ocultas críticas (por ejemplo `ff3_dim=640`) y logran una consistencia entre buckets de 57 dB; el encadenamiento sin copias entre p1, p2 y p3 con reutilización total de `MLPredictionOptions.outputBackings`; y la ejecución del decoder, joiner, `eou_head`, TinyPar y Silero VAD en CPU/AMX mediante `Accelerate.BNNSGraph` con scratchpads de 9 a 102 KB. No se indica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) para chino, inglés, ruso y ucraniano.
-- Inferencia en streaming de baja latencia con chunks de 320-640 ms y latencias de 3,5-3,7 ms por chunk.
-- Inferencia de contexto completo para transcripciones offline de audio de hasta 13,1 s en ventana `t656` y `t1504`.
-- Identificación de idioma automática mediante TinyLID (4 capas, 100 % ANE, 100 % de precisión Top-1 según la model card).
-- Puntuación y segmentación de párrafos con TinyPar (FP32 BNNSGraph, ventana dinámica 2-64).
-- Detección de actividad de voz (Silero VAD, 32 ms por chunk a 16 kHz) para procesar audio de forma selectiva.
-- Detección de fin de turno (EOU) mediante la cabeza EOU del modelo `en-ru-uk`.
-- Ejecución 100 % en el Neural Engine en el encoder y en BNNSGraph/CPU/AMX en decodificador y auxiliares, sin fallbacks a GPU.
+- Reconocimiento automático del habla en streaming de baja latencia (chunks de 640 ms en chino y 320 ms en inglés) y en modo de contexto completo.
+- Transcripción multilingüe para chino, inglés, ruso y ucraniano; la variante `en-ru-uk` incluye una cabeza EOU (end-of-utterance) para detección de fin de turno.
+- Decodificación TDT (Token-and-Duration Transducer) con pasos sparse de decoder y joiner.
+- Modelo auxiliar TinyLID para detección de idioma (Whisper-tiny de 4 capas, 100 % ANE, Top-1 del 100 % según la model card).
+- Modelo auxiliar TinyPar para puntuación y segmentación en párrafos (BNNSGraph FP32, RangeDim 2..64).
+- Detección de actividad de voz con Silero VAD (chunks de 32 ms a 16 kHz, BNNSGraph FP32).
+- Ejecución nativa en Apple Neural Engine y Apple Silicon, sin dependencias de nube.
+- Inferencia en las dos direcciones: modo full-context para precisión máxima y modo streaming para latencia mínima.
 
 ## Casos de uso
 
-- Dictado offline en aplicaciones iOS: el modelo se ejecuta dentro de la app con el pack `zh` o `en-ru-uk` en Core ML, procesando audio en chunks de 640 ms para mostrar texto transcrito en tiempo real sin conexión a red.
-- Transcripción de notas de voz en macOS: usando el modo de contexto completo (`t656`/`t1504`), se transcribe una grabación de hasta varios segundos con una única inferencia del encoder y decodificación TDT completa.
-- Streaming de baja latencia para llamadas: la variante `fp16-w8-fp16` con 3,67 ms por chunk permite transcripciones en directo durante una llamada o reunión, con detección de fin de turno (EOU) para gestionar turnos de conversación.
-- Aplicaciones de voz multiplataforma: el modelo cubre zh, en, ru y uk, por lo que se puede usar en asistentes de voz para usuarios multilingües sin cambiar de modelo en tiempo de ejecución (con TinyLID para la selección de pack).
-- Búsqueda y análisis de audio en dispositivo: usando TinyPar y VAD, se transcriben y puntúan archivos de audio locales (por ejemplo, podcasts o grabaciones) para indexación o búsqueda semántica sin enviar datos a servidores.
-- Transcripción en tiempo real con privacidad: la residencia 100 % en ANE y la ausencia de conexiones externas facilitan su uso en dispositivos de salud, atención al cliente o entornos regulados donde el audio no puede salir del dispositivo.
-- Reconocimiento en streaming para subtítulos: la variante `en.stream` a 3,52 ms por chunk permite generar subtítulos sincronizados en vídeo o streaming en directo en macOS e iOS.
-- Prototipado de nuevos modelos ASR en Apple Silicon: la implementación de referencia y los benchmarks publicados pueden servir como base para comparar nuevos encoders Zipformer contra un baseline Core ML optimizado.
+- Transcripción en directo en apps de iOS: integración del modo streaming con chunks de 320–640 ms para subtitular conversaciones o reuniones en tiempo real dentro de una aplicación nativa, con residencia total en ANE y sin coste de servidor.
+- Asistentes de voz locales en Mac: uso de la variante `en-ru-uk` con la cabeza EOU para detectar el final del turno del usuario en un asistente conversacional que no sale del dispositivo.
+- Dictado y notas de voz offline: transcripción de audios grabados con el modo full-context (`t656`/`t1504`) para maximizar la precisión en notas o mensajes de voz, prescindiendo de conectividad.
+- Transcripción multilingüe en el propio dispositivo: combinación de TinyLID (detección de idioma) y TinyASR-CoreML para aplicar la ruta `zh` o `en-ru-uk` según el idioma detectado en contenidos mezclados.
+- Segmentación y post-procesado de transcripciones: encadenamiento de TinyPar para añadir puntuación y agrupar en párrafos las salidas del ASR antes de mostrarlas o almacenarlas.
+- Activación por voz (wake word y VAD): uso de Silero VAD para filtrar silencios y disparar el ASR solo cuando hay habla, reduciendo consumo de batería y cómputo en dispositivos móviles.
+- Investigación en ASR eficiente: reproducir y evaluar la conversión a Core ML como referencia para investigar residencia en ANE, cuantización W8A16/W16A32 y división de grafos en pipelines embebidos.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden a comparaciones entre FP32 de PyTorch y las variantes Core ML en Apple Silicon (no son benchmarks estándar de ASR como WER o MMLU, sino métricas de paridad numérica y velocidad):
+Los datos publicados en la model card evalúan velocidad, tamaño y fidelidad numérica frente a la referencia PyTorch FP32 en Apple Silicon. No se reportan métricas estándar tipo WER, MMLU o HumanEval.
 
-| Variante | Pack | Tamaño del pack | Velocidad full (t656) | Velocidad stream | Residencia en ANE (stream) |
-|---|---|---:|---:|---:|---:|
-| `fp16-w8-fp16` | `zh` | 98,2 MiB | 58,05 ms (226×) | 3,67 ms (174×) | 100,00 % |
-| `fp16-w8-fp16` | `en-ru-uk` | 92,6 MiB | — | 3,52 ms (91×) | 100,00 % |
-| `fp16` | `zh` | 130,4 MiB | 57,92 ms (227×) | 4,23 ms (151×) | 100,00 % |
-| `fp16` | `en-ru-uk` | 124,9 MiB | — | 4,14 ms (77×) | 100,00 % |
+### Velocidad del codificador y residencia en ANE
 
-Paridad numérica respecto a PyTorch FP32 (en dB, mayor es mejor):
+| Variante | Tamano del pack (Enc / Full Pack) | zh.full_t656 (13,1 s) | zh.stream (640 ms) | en.stream (320 ms) | Residencia ANE en streaming |
+|---|---:|---:|---:|---:|---:|
+| fp16-w8-fp16 | 81,9 MiB / 98,2 MiB (zh); 81,7 MiB / 92,6 MiB (en-ru-uk) | 58,05 ms (226x) | 3,67 ms (174x) | 3,52 ms (91x) | 100,00 % (0 CPU) |
+| fp16 | 114,1 MiB / 130,4 MiB (zh); 114,0 MiB / 124,9 MiB (en-ru-uk) | 57,92 ms (227x) | 4,23 ms (151x) | 4,14 ms (77x) | 100,00 % (0 CPU) |
 
-| Pack | Variante | Corto (t656) | low1 % | Largo (t1504) | Stream lazo cerrado |
-|---|---|---:|---:|---:|---:|
-| `zh` | `fp16-w8-fp16` | 49,27 dB | 49,57 dB | 31,06 dB | 48,87 dB |
-| `zh` | `fp16` | 50,93 dB | 51,30 dB | 28,77 dB | 51,68 dB |
-| `en-ru-uk` | `fp16-w8-fp16` | 47,09 dB | 45,21 dB | 48,82 dB | 48,20 dB |
-| `en-ru-uk` | `fp16` | 52,04 dB | 48,81 dB | 52,81 dB | 52,48 dB |
+### Precisión numérica (PT FP32 frente a CoreML ANE) y paridad de transcripción
 
-Métricas de los modelos auxiliares y del decodificador BNNSGraph:
+| Pack | Variante | Corto (t656) | Weak low1% | Largo (t1504) | Stream closed-loop | EOU abs(diff) | Exact Token Match (s/l/st) |
+|---|---|---:|---:|---:|---:|---:|---|
+| zh | fp16-w8-fp16 | 49,27 dB | 49,57 dB | 31,06 dB | 48,87 dB | — | True / True / True |
+| zh | fp16 | 50,93 dB | 51,30 dB | 28,77 dB | 51,68 dB | — | True / True / True |
+| en-ru-uk | fp16-w8-fp16 | 47,09 dB | 45,21 dB | 48,82 dB | 48,20 dB | 1,48e-4 | True / True / True |
+| en-ru-uk | fp16 | 52,04 dB | 48,81 dB | 52,81 dB | 52,48 dB | 6,59e-5 | True / True / True |
 
-| Modelo | Backend | Latencia | Workspace | Precisión frente a referencia |
+### BNNSGraph y modelos auxiliares
+
+| Modelo | Backend | Latencia | Workspace | Precision vs referencia |
 |---|---|---:|---:|---|
-| `zh` decoder / joiner | BNNSGraph (W16A32) | 0,210 ms / 0,136 ms | 46 KB / 30 KB | 67,6-93,9 dB |
-| `en-ru-uk` decoder / joiner / eou | BNNSGraph (W16A32) | 0,194 / 0,058 / 0,033 ms | 46 / 14 / 102 KB | 68,3-83,4 dB |
-| TinyLID (t512, 10,2 s) | 100 % ANE (FP16) | 5,41 ms (1 893×) | no disponible | 56,4-76,1 dB (100 % Top-1) |
-| TinyPar (N=16) | BNNSGraph (FP32) | no disponible | no disponible | no disponible |
+| zh decoder_step / joiner_step | BNNSGraph (W16A32) | 0,210 ms / 0,136 ms | 46 KB / 30 KB | 67,6–93,9 dB |
+| en-ru-uk decoder / joiner / eou | BNNSGraph (W16A32) | 0,194 ms / 0,058 ms / 0,033 ms | 46 / 14 / 102 KB | 68,3–83,4 dB |
+| TinyLID (t512, 10,2 s) | ANE (FP16) 100 % | 5,41 ms (1.893x) | — | 56,4–76,1 dB (100 % Top-1) |
+| TinyPar (N=16, RangeD...) | no disponible (tabla truncada en la model card) | no disponible | no disponible | no disponible |
 
-No se han publicado valores de WER (Word Error Rate) ni benchmarks estándar de ASR en la información disponible.
+Según la model card, la variante mixta `fp16-w8-fp16` gana entre +6,1 y +6,5 dB frente a W8 completo con solo +0,27 ms de sobrecoste en streaming, y la variante `fp16` pura alcanza el techo de precisión FP16 del hardware ANE (aproximadamente 51–53 dB frente a PyTorch FP32).
 
 ## Requisitos de hardware
 
-- Apple Silicon con Neural Engine: Apple M-series o chips A-series en iPhone/iPad compatibles con iOS 18+ / macOS 15+.
-- Tamaño en memoria: 98,2 MiB (pack `zh`, variante recomendada) o 130,4 MiB (pack `zh`, FP16 puro). El pack `en-ru-uk` ocupa 92,6 MiB o 124,9 MiB según variante. Los modelos auxiliares suman 22,0 MiB.
-- No se requiere GPU discreta; todo el encoder se ejecuta en ANE y el decodificador en BNNSGraph sobre CPU/AMX.
-- No hay datos de requisitos en GPUs NVIDIA (A100, H100, RTX 4090) porque el formato es Core ML específico de Apple Silicon.
-- Opciones de despliegue: Core ML en iOS 18+/macOS 15+ con Accelerate.BNNSGraph; no se ha publicado soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 3,5-3,7 ms por chunk de streaming (640 ms en zh, 320 ms en en); 58 ms para inferencia de contexto completo `t656` de 13,1 s de audio.
-- Throughput: factor de tiempo real de 91×-227× según variante y pack.
+- Hardware objetivo: Apple Silicon con Apple Neural Engine; requisitos mínimos iOS 18+ y macOS 15+.
+- Memoria: las variantes mixto-precision ocupan 92,6–98,2 MiB de pack completo; la variante FP16 ocupa 124,9–130,4 MiB; los modelos auxiliares suman 22,0 MiB. No se especifica VRAM adicional (el ANE dispone de memoria unificada del sistema).
+- GPUs recomendadas: no aplica en sentido estricto; la ejecución es en ANE (iPhone/iPad/Mac con chip A-series o M-series). No se documenta soporte para GPUs NVIDIA ni AMD.
+- Cabe en consumer hardware: sí, en cualquier dispositivo Apple con ANE compatible con iOS 18 / macOS 15; no hay opción documentada para GPUs de escritorio no Apple.
+- Opciones de despliegue: Core ML Runtime / Create ML, `mlmodelc` nativo, `Accelerate.BNNSGraph` para las piezas no ANE, y componentes auxiliares (VAD, LID, puntuación) integrados en el mismo pipeline. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este formato).
+- Latencia y throughput: en streaming, 3,52–4,23 ms por chunk según variante e idioma; en full-context, 57,92–58,05 ms para 13,1 s de audio en chino (aceleración de 226–227x); decoder/joiner en 0,194–0,210 ms / 0,058–0,136 ms. La residencia en ANE es del 100 % en streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TinyASR-CoreML (bitsbyteslab) | no disponible (≈ 98 MiB pack recomendado) | ventanas t656/t1504 + chunks streaming 320-640 ms | zh, en, ru, uk | no disponible | Core ML para iOS 18+/macOS 15+ |
-| TelegramMessenger/TinyASR (base) | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible | Hugging Face |
-| Whisper-tiny (referencia usada para TinyLID) | 4 capas en el derivado TinyLID; tamaño del original no disponible aquí | ventanas de 30 s en Whisper (habitual) | multilingüe | MIT (habitual en Whisper, no verificado aquí) | PyTorch / Core ML / ONNX |
-| Silero VAD (auxiliar incluido) | no disponible | chunk de 32 ms a 16 kHz | independiente del idioma | no disponible | ONNX, Core ML, BNNSGraph |
+No se han publicado comparativas directas en la información disponible. A modo de referencia estructural, el propio modelo base TelegramMessenger/TinyASR y Whisper-tiny (empleado aquí únicamente como TinyLID) son alternativas relacionadas, pero no se dispone de datos de rendimiento WER comparativos en la model card.
 
-No se dispone de datos comparativos de rendimiento (WER, latencia) frente a los modelos de la fila anterior.
+| Modelo | Parametros | Contexto / ventana | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TinyASR-CoreML | no disponible (pack 92,6–130,4 MiB) | full_t656 / full_t1504 / stream 320–640 ms | 100 % residencia ANE; exact token match en zh y en-ru-uk | no disponible | Hugging Face (bitsbyteslab/TinyASR-CoreML) |
+| TelegramMessenger/TinyASR (base) | no disponible | no disponible | referencia PyTorch FP32 | no disponible | Hugging Face (TelegramMessenger/TinyASR) |
+| Whisper-tiny (referencia TinyLID) | no disponible (arquitectura 4 capas, 512/t1500) | t512 / t1500 (LID) | 100 % Top-1 en LID, 5,41 ms | no disponible | Uso como modelo auxiliar en este repo |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si permite uso comercial; es imprescindible verificarla antes de integrar en producción.
-- El modelo es un fine-tune derivado de TelegramMessenger/TinyASR; las condiciones de licencia y atribución del modelo base deben revisarse igualmente.
-- Cobertura lingüística limitada a chino, inglés, ruso y ucraniano; no está confirmado el soporte para otros idiomas ni la calidad por idioma (no hay WER publicado).
-- La model card no detalla el tamaño exacto de parámetros ni los datos de entrenamiento, lo que dificulta evaluar sesgos de dominio.
-- El uso de precisión mixta (W8A16 en `p2`) reduce la paridad numérica respecto a PyTorch FP32 en la ventana larga `t1504` (31,06 dB frente a 52,81 dB en `en-ru-uk`), por lo que la variante `fp16` pura es más fiable para audios largos.
-- El formato Core ML limita el despliegue a Apple Silicon con iOS 18+/macOS 15+; no es portable a Linux, Windows ni GPUs NVIDIA sin reconversión.
-- Riesgo de alucinación en ASR: como en cualquier modelo de transcripción, se pueden producir sustituciones o repeticiones en secciones de audio ininteligible; la model card no reporta tasas de error.
-- El repositorio tiene 0 descargas y 0 likes; la madurez de la comunidad y el soporte posterior no están confirmados.
-- No hay cifras de consumo energético ni de comportamiento en dispositivos de gama baja.
+- Licencia no disponible: no se confirma si se permite uso comercial; conviene verificarla antes de desplegar en producción.
+- Solo funciona en Apple Silicon / ANE y requiere iOS 18+ o macOS 15+; no hay soporte documentado para otras plataformas.
+- La model card está parcialmente truncada (sección de Benchmark de TinyPar cortada en `RangeD...`), por lo que faltan datos de esa pieza.
+- Sin métricas estándar de calidad ASR (WER/CER) publicadas: los benchmarks reportados miden fidelidad numérica frente a PyTorch y speedups, no calidad transcrita.
+- Contexto limitado a ventanas concretas (t656, t1504, stream_chunk); audios muy largos deben trocearse o usar streaming.
+- Idiomas restringidos a zh, en, ru y uk; no se cubren otros idiomas.
+- La variante mixta `fp16-w8-fp16` introduce pérdida de precisión frente a `fp16` pura (de 28,77–52,81 dB frente a 31,06–52,81 dB según bucket), por lo que para máxima calidad numérica conviene `fp16`.
+- Repositorio muy reciente (creado el 26/12/2026) y con 0 descargas/0 likes: no hay evidencia comunitaria aún, por lo que el soporte y la madurez están por validar.
+- Riesgo de alucinación y sesgos no evaluados en la información disponible; las transcripciones de un ASR siempre deben considerarse sujetas a errores de reconocimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bitsbyteslab/TinyASR-CoreML
+- Hugging Face: https://huggingface.co/bitsbyteslab/TinyASR-CoreML
 - Modelo base: https://huggingface.co/TelegramMessenger/TinyASR

@@ -1,124 +1,113 @@
 # chenfix/CoCo-Alpha-4B
 
 ## Resumen
+CoCo-Alpha-4B es un modelo de lenguaje de 4.022 millones de parámetros desarrollado por el usuario chenfix, presentado como un agente LLM especializado en minería de alfas (alpha mining) para finanzas cuantitativas. Parte del modelo base Qwen/Qwen3-4B-Thinking-2507 y se distribuye bajo licencia Apache 2.0. El modelo está diseñado para recibir un factor alfa semilla junto con su puntuación de backtest, razonar sobre los resultados, proponer nuevas expresiones de factor, leer la retroalimentación y refinar sus propuestas a lo largo de múltiples rondas.
 
-CoCo-Alpha-4B es un agente LLM de 4.000 millones de parametros especializado en *alpha mining* para finanzas cuantitativas. Lo desarrolla el autor de Hugging Face `chenfix` (repositorio `chenfix/CoCo-Alpha-4B`) y parte de `Qwen/Qwen3-4B-Thinking-2507`. Su funcion es recibir un factor alpha semilla junto con su puntuacion de backtest y evolucionarlo en varias rondas: razona sobre los resultados, propone nuevas expresiones de factor, lee la retroalimentacion y refina sus propuestas.
+La particularidad del modelo es que opera de forma autónoma en despliegue, sin orquestación multiagente ni memoria externa, lo que simplifica la infraestructura necesaria frente a sistemas como AlphaAgent, QuantaAlpha o AlphaPROBE. Está orientado específicamente a mercados de acciones A de China, universo CSI500, y su entrenamiento combina aprendizaje por refuerzo y post-entrenamiento sobre el checkpoint de paso 450 de Qwen3-4B-Thinking-2507 (denominado v8p2 en el artículo arXiv:2612.23219).
 
-El modelo opera en solitario en despliegue, sin orquestacion multiagente ni memoria externa, y esta orientado al mercado de acciones A de China (universo CSI500). Su relevancia practica es que un modelo de 4B, entrenado especificamente para esta tarea, supera a agentes single-LLM y multi-LLM de mayor tamano (Kimi-K3, DeepSeek-V4-Pro con AlphaAgent, QuantaAlpha y AlphaPROBE) en metricas de backtest como retorno anualizado excesivo, ratio de informacion, IC y RankIC, tanto dentro como fuera de ventana.
+Su relevancia radica en que la evolución de alfas formulaicos es una tarea de razonamiento iterativo con retroalimentación numérica, donde el modelo supera en las métricas reportadas a agentes de mayor tamaño como Kimi-K3 o DeepSeek-V4-Pro en el conjunto de semillas de prueba Alpha158. Con 104 descargas y publicado recientemente, se posiciona como una propuesta ligera y autocontenida para pipelines de research cuantitativo.
 
-La arquitectura es un transformer causal denso (`Qwen3ForCausalLM`, 36 capas) con pesos en bf16, publicados en safetensors, y licencia Apache-2.0, lo que permite uso comercial sin restricciones significativas. El checkpoint corresponde al paso de entrenamiento 450, seleccionado por mejor puntuacion de validacion y reportado como CoCo-Alpha-4B (v8p2) en el articulo arXiv:2612.23219.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso Qwen3 (`Qwen3ForCausalLM`, 36 capas) |
-| Parametros totales | 4.022.468.096 (aproximadamente 4B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Qwen3ForCausalLM (transformer, 36 capas) |
+| Parámetros totales | 4.022.468.096 (4B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | Ingles (segun metadatos y model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantización | no disponible (pesos en bf16; no se documentan GGUF ni AWQ) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+CoCo-Alpha-4B es un ajuste de Qwen/Qwen3-4B-Thinking-2507, un transformer causal de 36 capas con 4.022 millones de parámetros almacenados en bf16. El modelo hereda la arquitectura Qwen3 y se entrena como agente de evolución de factores: dado un alfa semilla con su puntuación de backtest, ejecuta rondas de razonamiento en las que analiza el resultado, formula nuevas expresiones dentro de un DSL de factores y lee la retroalimentación del entorno. El entrenamiento emplea aprendizaje por refuerzo y un proceso de post-entrenamiento identificado en las etiquetas como "opd" (on-policy distillation, según la terminología habitual), con el checkpoint del paso 450 seleccionado por mejor puntuación de validación.
 
-CoCo-Alpha-4B se construye sobre `Qwen/Qwen3-4B-Thinking-2507`, un transformer causal denso de 36 capas y 4.022.468.096 parametros. No es un modelo MoE ni hibrido: todos los parametros participan en cada inferencia. El ajuste fino parte de un modelo base con modo de razonamiento ("thinking"), y el modelo final conserva esa capacidad de razonar antes de proponer expresiones de factor.
-
-El entrenamiento se etiqueta en la model card y en los metadatos del Hub con `reinforcement-learning`, `opd` (destilacion on-policy, por sus siglas habituales en la literatura) y `post-train`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO convencionales. El checkpoint publicado es el paso 450, elegido por mejor puntuacion de validacion, e identificado en el articulo como variante v8p2. Existen otras variantes de entrenamiento (v6, v7 y v8p1) cuyos pesos no estan en este repositorio.
-
-La innovacion principal es el bucle de evolucion de alfas: el agente recibe un factor semilla y su backtest, genera expresiones en un DSL de factores (campos `$` y funciones definidos en un prompt de sistema), invoca herramientas definidas en un esquema JSON y usa la retroalimentacion del backtest para refinar la siguiente ronda. No hay orquestacion multiagente: un unico modelo gestiona el ciclo completo.
+El modelo se despliega con un system prompt fijo y un esquema de herramientas (tool schema) exactos a los usados en entrenamiento, ambos incluidos en el repositorio como `system_prompt.txt` y `tool_schema.json`. El system prompt define el DSL de factores (campos `$` disponibles y funciones) y el protocolo de evolución multi-ronda. No se documenta el número de tokens de entrenamiento, la composición completa del dataset ni la técnica concreta de refuerzo en la información proporcionada. El checkpoint v8p2 mostrado aquí es el mejor en la partición in-window del experimento y se compara con variantes v6, v7 y v8p1 cuyos pesos no están en el repositorio.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en modo "thinking": el modelo reflexiona sobre los resultados de backtest antes de emitir propuestas.
-- Generacion y refinamiento de expresiones de factor en un DSL especifico, con campos y funciones definidos en el prompt de sistema.
-- Tool calling / function calling mediante un esquema JSON incluido en el repositorio (`tool_schema.json`).
-- Razonamiento iterativo multironda: propone, lee retroalimentacion y ajusta, sin memoria externa ni varios agentes.
-- Evaluacion de metricas financieras de backtest a partir de la retroalimentacion recibida (IC, IR, drawdown, etc., tal como se reportan en los benchmarks).
-- Capacidad multilingue limitada al ingles segun los metadatos; no se declara soporte de espanol ni otros idiomas.
-- No se declaran capacidades de vision, audio ni multimodalidad.
+- Generación de texto y razonamiento iterativo sobre retroalimentación numérica de backtest.
+- Evolución de alfas formulaicas en el DSL de Alpha158: propuesta de nuevas expresiones de factor, lectura de resultados y refinamiento en múltiples rondas.
+- Uso de herramientas (tool calling) según el esquema `tool_schema.json` incluido en el repositorio.
+- Operación como agente único autónomo, sin orquestación multiagente ni memoria externa.
+- Modo de razonamiento propio de la familia Qwen3-Thinking (etiquetas think).
+- Capacidad multilingüe limitada: el modelo está etiquetado únicamente para inglés.
+- No se documentan capacidades de visión, audio ni generación de código general.
 
 ## Casos de uso
-
-- Investigacion cuantitativa en acciones A de China: usar el modelo para evolucionar factores semilla en el universo CSI500, iterando sobre el DSL de factores con retroalimentacion real de backtest; el modelo fue entrenado y evaluado en ese mercado, por lo que es el escenario natural de uso.
-- Generacion automatizada de candidatos de alfa: integrar el modelo en un pipeline que reciba semillas de la libreria Alpha158 y produzca expresiones nuevas en cada ronda, reduciendo el trabajo manual de exploracion de factores.
-- Sistemas de investigacion sin orquestacion compleja: al operar como agente unico con tool calling, se puede desplegar en entornos donde montar frameworks multiagente resulta costoso o arriesgado.
-- Evaluacion de estrategias long-only con rebalanceo periodico: los benchmarks del modelo usan carteras con el 10% superior de acciones por z-score y rebalanceo cada 5 dias habiles, de modo que el modelo encaja en ese tipo de simulacion.
-- Pruebas de robustez fuera de ventana: el modelo mantuvo metricas positivas (AER 0.407, IR 3.657) en el periodo 2024-02 a 2025-12, lo que permite usarlo como base para validar ideas antes de su despliegue en produccion.
-- Prototipado de agentes financieros en GPU de consumo: con 4B parametros y pesos bf16, cabe en tarjetas de 8-16 GB (segun precision) y permite iterar rapidamente en local.
-- Investigacion academica reproducible: el paper arXiv:2612.23219 y los archivos de prompt y esquema permiten reproducir el protocolo de evolucion de alfas con un modelo abierto y licencia permisiva.
+- **Investigación cuantitativa de factores**: el modelo recibe una semilla Alpha158 con su puntuación de backtest y evoluciona expresiones de factor en rondas sucesivas, usando el DSL definido en `system_prompt.txt`. Es adecuado porque sustituye el trabajo manual de iterar variantes de un factor con una única llamada de agente.
+- **Generación automatizada de candidatos alfa para CSI500**: en un pipeline batch, cada semilla de Alpha158 se procesa en paralelo con el modelo como agente aislado; la ventaja es que no requiere infraestructura de memoria compartida ni coordinación entre agentes.
+- **Evaluación comparativa de alfas**: el modelo puede actuar como proponente de variantes que luego se puntúan con el backtester; su puntuación in-window reportada (AER 0.582, IR 5.433) lo hace útil como generador de candidatos para filtrado posterior.
+- **Prototipado de agentes financieros ligeros**: con 4B de parámetros en bf16 cabe en una GPU de consumo, lo que permite iterar localmente sobre el esquema de herramientas y el prompt sin depender de APIs externas.
+- **Validación de un DSL de factores**: el modelo se entrenó con un DSL concreto de campos `$` y funciones; puede usarse para probar la expresividad y los límites de ese lenguaje generando expresiones y observando qué produce el backtest.
+- **Docencia y reproducción de research**: al estar publicado bajo Apache 2.0 con el paper y los archivos de prompt y esquema de herramientas, sirve para reproducir el experimento de evolución de alfas en un entorno académico.
 
 ## Benchmarks y rendimiento
+Resultados reportados en el artículo arXiv:2612.23219 para la combinación de los 10 mejores alfas por IR en ventana con pesos iguales y cartera long top 10% rebalanceada cada 5 días con costes de transacción, sobre semillas de prueba Alpha158 no vistas en entrenamiento.
 
-Resultados de evolucion de alfas sobre semillas de prueba Alpha158 (no vistas en entrenamiento) en el mercado CSI500. La cartera combina los 10 mejores alfas por IR con pesos iguales tras normalizar por z-score, va larga en el 10% superior de acciones y rebalancea cada 5 dias habiles con costes de transaccion.
+**In window** (2023-01-01 a 2024-01-01, mercado bajista):
 
-**En ventana** (2023-01-01 a 2024-01-01, mercado bajista):
-
-| Metodo | Entrenable | AER↑ | IR↑ | MDD↑ | IC↑ | ICIR↑ | RankIC↑ | RankICIR↑ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Método | Entrenable | AER | IR | MDD | IC | ICIR | RankIC | RankICIR |
+|---|:---:|---|---|---|---|---|---|---|
 | Kimi-K3 | No | 0.126 | 2.358 | -0.018 | 0.0280 | 2.953 | 0.0378 | 3.595 |
 | DeepSeek-V4-Pro | No | 0.059 | 1.468 | -0.016 | 0.0155 | 1.649 | 0.0214 | 1.977 |
 | Qwen3-4B-Thinking | No | 0.070 | 0.936 | -0.045 | 0.0322 | 1.952 | 0.0445 | 3.081 |
 | AlphaAgent (Kimi-K3) | No | 0.099 | 1.430 | -0.039 | 0.0442 | 1.734 | 0.0797 | 3.391 |
-| QuantaAlpha (Kimi-K3) | No | 0.046 | 0.498 | -0.060 | 0.0450 | 2.042 | 0.0752 | 3.604 |
+| QuantaAlpha (DeepSeek-V4-Pro) | No | 0.145 | 1.463 | -0.045 | 0.0554 | 1.935 | 0.0971 | 3.363 |
 | AlphaPROBE (Kimi-K3) | No | 0.191 | 3.665 | -0.018 | 0.0478 | 3.720 | 0.0560 | 4.487 |
-| CoCo-Alpha-4B (v6) | Si | 0.419 | 4.943 | -0.028 | 0.0893 | 6.146 | 0.0912 | 5.183 |
-| CoCo-Alpha-4B (v8p2), este modelo | Si | **0.582** | **5.433** | -0.021 | **0.1166** | **6.171** | **0.1163** | 4.988 |
+| **CoCo-Alpha-4B (v8p2)** | Sí | 0.582 | 5.433 | -0.021 | 0.1166 | 6.171 | 0.1163 | 4.988 |
+| CoCo-Alpha-4B (v7) | Sí | 0.431 | 5.187 | -0.018 | 0.0914 | 5.120 | 0.1050 | 4.742 |
+| CoCo-Alpha-4B (v6) | Sí | 0.419 | 4.943 | -0.028 | 0.0893 | 6.146 | 0.0912 | 5.183 |
 
-**Fuera de ventana** (2024-02-01 a 2025-12-31):
+**Out of window** (2024-02-01 a 2025-12-31, 2024 alcista y 2025 oscilante):
 
-| Metodo | Entrenable | AER↑ | IR↑ | MDD↑ | IC↑ | ICIR↑ | RankIC↑ | RankICIR↑ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Método | Entrenable | AER | IR | MDD | IC | ICIR | RankIC | RankICIR |
+|---|:---:|---|---|---|---|---|---|---|
 | Kimi-K3 | No | -0.039 | -0.509 | -0.146 | -0.0121 | -0.898 | -0.0082 | -0.552 |
+| DeepSeek-V4-Pro | No | -0.058 | -0.755 | -0.169 | -0.0119 | -0.864 | -0.0072 | -0.476 |
 | Qwen3-4B-Thinking | No | -0.207 | -2.537 | -0.407 | 0.0029 | 0.185 | 0.0090 | 0.532 |
+| AlphaAgent (Kimi-K3) | No | -0.058 | -0.718 | -0.157 | 0.0127 | 0.497 | 0.0380 | 1.482 |
+| QuantaAlpha (DeepSeek-V4-Pro) | No | -0.154 | -1.477 | -0.285 | -0.0129 | -0.439 | 0.0330 | 1.000 |
 | AlphaPROBE (Kimi-K3) | No | -0.066 | -0.953 | -0.179 | -0.0016 | -0.131 | 0.0014 | 0.103 |
-| CoCo-Alpha-4B (v6) | Si | 0.123 | 1.033 | -0.049 | 0.0207 | 1.486 | 0.0507 | 2.675 |
-| CoCo-Alpha-4B (v7) | Si | 0.075 | 0.838 | -0.072 | 0.0463 | 2.575 | **0.0714** | 3.364 |
-| CoCo-Alpha-4B (v8p2), este modelo | Si | **0.407** | **3.657** | **-0.040** | **0.0761** | **4.251** | 0.0617 | **3.948** |
+| **CoCo-Alpha-4B (v8p2)** | Sí | 0.407 | 3.657 | -0.040 | 0.0761 | 4.251 | 0.0617 | 3.948 |
+| CoCo-Alpha-4B (v7) | Sí | 0.075 | 0.838 | -0.072 | 0.0463 | 2.575 | 0.0714 | 3.364 |
+| CoCo-Alpha-4B (v6) | Sí | 0.123 | 1.033 | -0.049 | 0.0207 | 1.486 | 0.0507 | 2.675 |
 
-AER: retorno anualizado excesivo; IR: ratio de informacion; MDD: caida maxima; IC/ICIR: coeficiente de informacion y su IR; RankIC/RankICIR: IC por rangos y su IR. Un guion doble (--) indica que el backtest rechazo el compuesto top-10 de Qwen3-1.7B, rankeable en solo 17 de los 49 dias de rebalanceo de 2023 (se exigen al menos 20). Unica metrica con ventaja de v7 sobre v8p2: RankIC en ventana (0.0714 frente a 0.0617), y RankICIR en ventana segun la tabla (v6: 5.183 frente a v8p2: 4.988).
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generales de texto en la informacion disponible.
+Métricas: AER = exceso de retorno anualizado; IR = ratio de información; MDD = máxima caída (valores más cercanos a cero son mejores); IC/ICIR = coeficiente de información y su ratio; RankIC/RankICIR = IC de rango y su ratio. La variante v8p2 es la mejor en 6 de 8 métricas en in-window y en 5 de 8 en out-of-window.
 
 ## Requisitos de hardware
-
-- El modelo tiene 4.022.468.096 parametros. En bf16 (precision de publicacion) los pesos ocupan aproximadamente 8 GB, de modo que el repo de 8.1 GB coincide con esa cifra.
-- VRAM estimada para inferencia: alrededor de 9-10 GB en bf16 incluyendo cache de activaciones y KV; con cuantizacion a 8 bits, unos 4.5-5 GB; a 4 bits, unos 3-4 GB (estimaciones orientativas, no publicadas por el autor).
-- Cabe en GPU de consumo: RTX 4090 (24 GB) en bf16 sin problemas; RTX 4080/4070 Ti Super (16 GB) en bf16 ajustado; RTX 4060 Ti 16 GB y tarjetas de 8-12 GB solo con cuantizacion.
-- GPU de datacenter recomendadas: A100, H100, H200 o L40S, donde el modelo ocupa una fraccion minima de la memoria y permite batching elevado.
-- Opciones de despliegue: transformers (via incluida en la model card), text-generation-inference (indicado en los tags `text-generation-inference` y `endpoints_compatible`), vLLM, llama.cpp u Ollama si se generan conversiones GGUF no publicadas.
-- Latencia y throughput: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia en bf16: aproximadamente 8 GB de pesos más overhead de activaciones, KV cache y runtime; se recomienda un mínimo de 12-16 GB para una ventana razonable.
+- GPU recomendadas: A100, H100 o L40S para servicio; una RTX 4090 (24 GB) funciona cómodamente en bf16.
+- Cabe en GPU de consumo: sí, en RTX 4090, 4080, 3080 de 16 GB o superiores en bf16; no se han publicado pesos cuantizados (GGUF/AWQ/GPTQ) en este repositorio, aunque el modelo puede cuantizarse externamente con herramientas estándar de transformers.
+- Opciones de despliegue: transformers (biblioteca declarada), text-generation-inference (etiqueta del Hub), endpoints compatibles; vLLM y llama.cpp no están certificados en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrenable | AER en ventana | IR en ventana | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---:|---|---|
-| CoCo-Alpha-4B (v8p2) | Agente single-LLM para alfa mining | 4B | Si | 0.582 | 5.433 | Apache-2.0 | Abierto, repo chenfix |
-| AlphaPROBE (Kimi-K3) | Agente multi-LLM para alfa mining | No disponible (Kimi-K3) | No | 0.191 | 3.665 | No disponible | No disponible |
-| AlphaAgent (Kimi-K3) | Agente multi-LLM para alfa mining | No disponible (Kimi-K3) | No | 0.099 | 1.430 | No disponible | No disponible |
-| QuantaAlpha (DeepSeek-V4-Pro) | Agente multi-LLM para alfa mining | No disponible (DeepSeek-V4-Pro) | No | 0.145 | 1.463 | No disponible | No disponible |
-| Qwen3-4B-Thinking-2507 | LLM general con thinking (base) | 4B | No | 0.070 | 0.936 | Apache-2.0 | Abierto, Qwen |
+| Modelo | Parámetros | Contexto | Resultado IR out-of-window | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CoCo-Alpha-4B (v8p2) | ~4.0B | no disponible | 3.657 | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Qwen3-4B-Thinking-2507 | ~4.0B | no disponible en esta ficha | -2.537 | Apache 2.0 (modelo base) | Pesos abiertos en Hugging Face |
+| AlphaAgent (Kimi-K3) | no disponible | no disponible | -0.718 | no disponible | Agente no entrenable sobre Kimi-K3 |
+| AlphaPROBE (Kimi-K3) | no disponible | no disponible | -0.953 | no disponible | Agente no entrenable sobre Kimi-K3 |
+| QuantaAlpha (DeepSeek-V4-Pro) | no disponible | no disponible | -1.477 | no disponible | Agente no entrenable sobre DeepSeek-V4-Pro |
 
-La comparativa mide rendimiento segun las tablas del propio articulo. No se dispone de datos de parametros de los modelos de terceros usados dentro de los agentes multi-LLM en la informacion proporcionada.
+La diferencia principal es que CoCo-Alpha-4B es un agente entrenado de 4B parámetros y pesos abiertos, mientras que los comparables son sistemas que envuelven modelos cerrados o de mayor tamaño, sin entrenamiento específico reportado y sin pesos de agente públicamente disponibles.
 
 ## Limitaciones y advertencias
-
-- Requiere el prompt de sistema y el esquema de herramientas exactos usados en entrenamiento (`system_prompt.txt` y `tool_schema.json` incluidos en el repo). Sin ellos, el rendimiento es impredecible porque el formato de las expresiones de factor y el protocolo multironda forman parte del entrenamiento.
-- Validado exclusivamente en acciones A de China (universo CSI500). Su traslado a otros mercados o activos no esta evaluado.
-- Idiomas: solo se declara ingles; no hay soporte documentado de espanol ni de otras lenguas.
-- Contexto: la model card no publica la longitud de contexto efectiva del checkpoint; aunque herede la de Qwen3-4B-Thinking-2507, este dato no esta disponible en la informacion proporcionada.
-- Ruido de evaluacion: la variabilidad entre variantes de entrenamiento (v6, v7, v8p1 y v8p2) es alta en algunas metricas (por ejemplo, MDD en ventana: -0.015 en v8p1 frente a -0.021 en v8p2; AER en ventana de v8p1 fue 0.210 frente a 0.582 en v8p2). El resultado puede depender del paso de entrenamiento elegido.
-- Riesgo de alucinacion: aunque el modelo ejecuta funciones y lee un backtest, las expresiones de factor propuestas pueden ser sintacticamente validas pero economicamente erróneas; se requiere validacion externa antes de invertir.
-- Aviso financiero: los resultados de backtest no garantizan rendimientos futuros; los autores aplican costes de transaccion, pero no se detallan otros costes de mercado.
-- Uso comercial: licencia Apache-2.0 sin restricciones relevantes, pero el uso en decisiones de inversion reales conlleva responsabilidad regulatoria del operador.
-- No se han publicado resultados de benchmarks generales de texto, matematicas o codigo; no se puede evaluar su competencia fuera de la tarea de alpha mining.
+- Mercado y activos limitados: está modelado y evaluado únicamente para acciones A de China, universo CSI500, y con el conjunto de factores Alpha158; no se garantiza transferencia a otros mercados, instrumentos o bibliotecas de factores.
+- Riesgo de sobreajuste temporal: los resultados in-window son muy superiores a los out-of-window, y la mayoría de agentes comparados obtienen métricas negativas en el periodo fuera de ventana, lo que sugiere fragilidad ante regímenes de mercado distintos.
+- Dependencia fuerte del prompt: el modelo espera exactamente el system prompt y el tool schema de entrenamiento; desviaciones en el fork o la versión del DSL pueden degradar la calidad de las propuestas.
+- Idiomas: solo se declara inglés; el prompt y el DSL están en inglés y no se reporta capacidad multilingüe.
+- Contexto: no se ha publicado la longitud máxima de contexto; el protocolo multi-ronda consume bastantes tokens por evolución.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Thinking-2507 está sujeto a sus propios términos, por lo que conviene revisar el LICENSE y NOTICE del repositorio antes de desplegar.
+- Riesgo de salida inválida: al generar expresiones en un DSL específico, es posible que emita factores sintácticamente incorrectos o inestables; debe validarse cada propuesta con el backtester.
+- Cifras reportadas por los autores del artículo: los datos de benchmark son presentados en la model card y el paper del propio autor, sin replicación independiente disponible en la información facilitada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/chenfix/CoCo-Alpha-4B
+- Artículo: https://arxiv.org/abs/2612.23219
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Paper: https://arxiv.org/abs/2612.23219
-- Prompt de sistema: system_prompt.txt (dentro del repositorio de Hugging Face)
-- Esquema de herramientas: tool_schema.json (dentro del repositorio de Hugging Face)
-- Repositorio citado en el ejemplo de uso (distinto del de metadatos): https://huggingface.co/alphaend-labs/coco-alpha-4b-1.0
+- System prompt (en el repositorio): system_prompt.txt
+- Esquema de herramientas (en el repositorio): tool_schema.json
+- Licencia y aviso (en el repositorio): LICENSE, NOTICE

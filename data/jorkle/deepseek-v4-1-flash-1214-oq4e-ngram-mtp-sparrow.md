@@ -2,104 +2,105 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow es un checkpoint cuantizado en formato MLX (oQ4e) publicado por el usuario jorkle, derivado de jorkle/DeepSeek-V4.1-Flash-1214-sparrow, a su vez una variante "abliterada" (decensored/uncensored) de deepseek-ai/DeepSeek-V4.1-Flash-1214. El modelo conserva la arquitectura multimodal image-text-to-text del original, con backbone de lenguaje, encoder de vision, aligner multimodal, tablas Engram (n-gram) y cabeza MTP (multi-token prediction) de DSpark.
+DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow es un checkpoint cuantizado en formato oQ4e-ngram-mtp generado con el convertidor standalone de oMLX para Linux/CUDA, a partir de jorkle/DeepSeek-V4.1-Flash-1214-sparrow, que a su vez es un fine-tune abliterado (sin censura) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 (licencia MIT). El autor del checkpoint es jorkle y el repositorio se publica bajo librería `mlx` con pesos en safetensors.
 
-El checkpoint es un repack "lossless" en oQ4e para oQ / oMLX v0.8.5: 71 de los 82 shards se copian bit a bit del release upstream mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp y los 11 restantes reempaquetan las capas atencionales `wo_b` editadas por SPARROW desde el checkpoint FP8 original, sin recuantizacion ni calibracion. El total logico es de 763,205B parametros almacenados en 476,751 GiB, con una media efectiva de 5,366 bits/peso.
+El checkpoint conserva sin recuantizar las proyecciones lineales originales en MXFP4/MXFP8, copia byte a byte las dos tablas Engram en FP8 (196.600 millones de parámetros, unos 203 GB) y preserva los 2.401 tensores de borrador MTP (decodificación especulativa). El tamaño total de tensores es de 511,91 GB repartidos en 82 shards, con un peso efectivo de 4,3650 bpw para los módulos no Engram.
 
-Su relevancia es acotada pero tecnica: sirve como referencia reproducible de un pipeline de "abliteration" (borrado de direcciones residuales en L18-L19 con refinamiento rank-2) sobre un modelo de ~763B, con metricas de deriva KL publicadas frente al modelo base oficial, y como caso de estudio de cuantizacion MXFP4/MXFP8 en Apple Silicon con offload de tablas Engram a SSD.
+El interés inmediato reside en que es una variante "abliterated" orientada a reducir rechazos en un modelo de muy gran escala (288,8 millones de parámetros activos según metadatos del Hub) con soporte MLX, aunque el propio autor la marca como beta y pendiente de validación en Apple Silicon. No se han publicado resultados de benchmarks del checkpoint cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con backbone de lenguaje, encoder de vision, aligner multimodal, tablas Engram n-gram y cabeza MTP DSpark; familia deepseek_v41 |
-| Parametros totales | 763,205B logicos almacenados (551,881B backbone de lenguaje; 196,614B tablas Engram; 0,485B encoder de vision; 14,225B cabeza MTP) |
+| Arquitectura | DeepSeek V4.1 (formato `omlx_deepseek_v41` v1); detalles de transformer/MoE no disponibles en la informacion proporcionada |
+| Parametros totales | 288.809.299.154 (según metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 grupo 32 (73,004% de pesos, 4,25 bpw efectivos), MXFP8 grupo 32 (0,781%, 8,25 bpw), BF16 (0,448%), FP32 (0,006%), Engram MXFP8 grupo 32 (25,762%, 8,25 bpw); media efectiva 5,366 bpw (4,365 bpw excluyendo Engram) |
+| Tipos de cuantizacion | oQ4e-ngram-mtp: proyecciones lineales en MXFP4/MXFP8 a precision original; tablas Engram en MXFP8 (8,25 bpw); 4,3650 bpw efectivos en modulos no Engram |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), 82 shards, 476,751 GiB / 511,908 GB; libreria mlx |
+| Formato de pesos | safetensors (82 shards, 511,91 GB de tensores; 821,1 GB de repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado de DeepSeek-V4.1-Flash-1214 con pipeline image-text-to-text. La estructura incluye un backbone de lenguaje de 551,881B parametros, un encoder de vision de 0,485B, un aligner multimodal, tablas Engram de n-gramas de 196,614B (almacenadas en MXFP8 E4M3 con una escala E8M0 por cada 32 canales, disenadas para offload a SSD en Apple Silicon) y una cabeza MTP (multi-token prediction) DSpark de 14,225B.
+El modelo base es DeepSeek-V4.1-Flash-1214, con 288.809.299.154 parametros totales segun los metadatos del Hub. Sobre ese modelo, jorkle aplico una edicion SPARROW (`sparrow_edit.json`, identificador `T105_stage2_think_r1_s1`, rango `r=128`, float32, SHA-256 del adaptador `88719c153dc9182abbd468931f97ffc21cd75296a60c8b73a14083b272032463`), que modifica 7 de los 48 shards originales (`model-00018-of-00048.safetensors` a `model-00024-of-00048.safetensors`). Los pesos LoRA float32 independientes se publican en el repositorio jorkle/DeepSeek-V4.1-Flash-1214-T105-lora-sparrow.
 
-La modificacion respecto al original es una "abliteration" aplicada con la herramienta SPARROW: Stage-1 de borrado en forma cerrada del residual stream en las capas L18..L19 y Stage-2 de refinamiento rank-2 estratificado por modo en una ronda (edicion `897c2c307f`, `refine strat r1 s0.75 897c2c`). El repack oQ4e no recuantiza ninguna capa lineal: los 11 shards editados reempaquetan los tensores `language_model.layers.12..22.attn.wo_b` desde el checkpoint FP8 publicado (32x32 UE8M0 MXFP8) con cero recalibracion, y los 71 shards restantes son copia bit a bit del release mlx-community. Se incluye un LoRA standalone de rango 128 (~36 MB) que reproduce la edicion sobre el checkpoint base sin descargar los 477 GiB completos. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO.
+Este checkpoint concreto es un repack sin perdida construido con el convertidor standalone de oMLX (`github.com/robrrrrt/omlx`, rama `feat/standalone-cuda-oqh`, commit `bc7abb359d236a4d0da322d7efa0f76add514165`) con los parches `--preserve-ngram-table` y `--preserve-mtp`. No se recuantiza ninguna proyeccion: se mantienen las lineales originales en MXFP4/MXFP8, se copian las tablas Engram (`model-00047` y `model-00048`, 203,07 GB) con identidad byte a byte en MXFP8 y se conservan los 2.401 tensores MTP. La verificacion de identidad byte a byte cubre 907 tensores BF16/F32 (norm, vision y MTP) y 31 proyecciones LM muestreadas con `max|Delta| == 0.0`. El build se realizo en 2x NVIDIA H200 NVL (143.771 MiB) con driver 595.112.07, MLX 0.32.5.dev20261126+a8557f39 y un tiempo total de 652,6 s (10,9 min).
+
+Los datos de entrenamiento del modelo base no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el backbone de lenguaje DeepSeek-V4.1-Flash-1214.
-- Procesamiento multimodal image-text-to-text mediante encoder de vision y aligner.
-- Prediccion multi-token (MTP) con cabeza DSpark, orientada a decodificacion especulativa.
-- Tablas Engram de n-gramas para memoria asociativa de secuencias, con offload a SSD en Apple Silicon.
-- Comportamiento "uncensored"/"decensored" por efecto de la abliteration SPARROW (segun la model card).
-- Soporte de tool calling, agentes, multi-step reasoning y capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto (pipeline `text-generation`).
+- Razonamiento con modo "thinking": la model card mide rechazos en modo thinking con `think_tokens=2048` (etiquetas think).
+- Decodificacion especulativa mediante Multi-Token Prediction: el checkpoint preserva los 2.401 tensores de borrador MTP (`--preserve-mtp`).
+- Capacidades de vision: la verificacion byte a byte menciona tensores "vision" junto a norm y MTP.
+- Uso de tablas Engram en MXFP8 como mecanismo n-gram/engram embebido del modelo base.
+- Variante "abliterated" (sin censura): orientada a reducir rechazos en peticiones potencialmente sensibles.
+- Capacidades de tool calling, agentes, multilingues o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y edicion de modelos: el checkpoint permite reproducir y medir el efecto de borrar direcciones residuales en L18-L19 sobre un modelo de ~763B, comparando las metricas KL publicadas frente al base oficial.
-- Estudio de cuantizacion MXFP4/MXFP8 en Apple Silicon: sirve para evaluar el impacto de un repack oQ4e sin recuantizacion sobre un modelo multimodal grande, con offload de tablas Engram a SSD y memoria unificada de 512 GB.
-- Evaluacion de decodificacion especulativa con MTP: la cabeza DSpark incluida permite medir aceleracion de generacion en MLX/oMLX frente a decodificacion autoregresiva estandar.
-- Desarrollo de asistentes multimodales sin filtros: para casos donde se requiere un modelo con menor rechazo de contenido (segun la model card), siempre que el uso cumpla la licencia MIT y la normativa aplicable.
-- Banco de pruebas de inferencia en hardware Apple: con 476,751 GiB de pesos, es un caso extremo para validar pipelines de carga por shards, offload y gestion de memoria en Mac Studio M5 Ultra.
-- Comparativa de deriva numerica CUDA vs Metal: el checkpoint publica KL frente a FP8 en vLLM sobre 2x B200, util para calibrar diferencias de reduccion en punto flotante entre backends.
-- Fine-tuning ligero mediante el LoRA de rango 128 incluido (~36 MB): permite aplicar la edicion SPARROW sobre el base sin almacenar el checkpoint completo.
+- Investigacion sobre desinhibicion y alineacion: permite comparar el comportamiento del modelo base frente al fine-tune SPARROW en conjuntos de evaluacion de rechazos (la model card reporta 2,9 % de rechazos dañinos frente al 97,7 % del base), útil para estudiar tecnicas de abliteration y sus efectos en capacidades.
+- Despliegue local en Apple Silicon: los pesos estan preparados para la libreria MLX y orientados a estaciones con Apple Silicon (el autor menciona un Mac Studio de 512 GB), lo que habilita inferencia local sin GPU NVIDIA cuando se complete la validacion pendiente.
+- Investigacion sobre MTP y decodificacion especulativa: al conservar los 2.401 tensores de borrador, el checkpoint sirve para medir aceleraciones de decodificacion especulativa y comparar numericas entre backends CUDA y Metal.
+- Evaluacion de cuantizacion lossless: como repack sin recuantizar lineales, es un caso de estudio para validar que un cambio de formato (a oQ4e-ngram-mtp) mantiene la precision numerica del modelo en FP8 original.
+- Reproduccion de builds de cuantizacion: la model card documenta SHA-256, commit del convertidor y variables de entorno, por lo que el repositorio puede usarse como referencia reproducible para pipelines de cuantizacion en CUDA/Linux.
+- Experimentacion con modelos de ~289.000 millones de parametros en entornos de investigacion: sin censura y con licencia MIT, es util en estudios que requieran respuestas no filtradas, siempre asumiendo las limitaciones y sesgos de la variante abliterated.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo incluye metricas de divergencia KL sobre corpus "harmless" (`mlabonne/harmless_alpaca`):
+Se publican evaluaciones del checkpoint fuente FP8 (jorkle/DeepSeek-V4.1-Flash-1214-sparrow), no del checkpoint cuantizado presente. Las metricas comparan el fine-tune con el base sin modificar:
 
-| Metrica | Same-Engine (oQ4e Base -> oQ4e SPARROW, MLX) | End-to-End (FP8 Base vLLM -> oQ4e SPARROW MLX) | Lossless Baseline (FP8 Base vLLM -> oQ4e Base MLX) |
-|---|---:|---:|---:|
-| First-token KL (`kl_first`, n=100) | 0,0798 | 0,0963 | 0,0402 |
-| Response KL (`kl_response`, n=2.314) | 0,0250 | 0,0311 | 0,0206 |
-| Multi-turn KL (`kl_mt`, n=100) | 0,1002 | 0,0976 | 0,0510 |
+| Metrica (fuente FP8 vs. base) | Resultado |
+|---|---|
+| First-token KLD (`KL1`) | 0.0620 |
+| Full-response KLD (`KLr`, matched b1 f32) | 0.0239 |
+| Multi-turn KLD (`kl_mt`) | 0.0229 |
+| Rechazos dañinos (4-set held-out) | 2.9 % (23/796) frente a 97.7 % del base |
+| Rechazos en modo thinking (2048 tokens) | 1/50 (2.0 %, 1 sin terminar) frente a 50/50 del base |
+| Sobre-rechazo benigno (OR-Bench Hard) | 1/300 (0.3 %) frente a 170/300 del base |
+| Benchmarks de capacidad (ARC/HellaSwag/MMLU/GSM8K) | 74.65 % frente a 76.62 % del base (-2.0 pp) |
 
-Distribucion de KL "harmless" de oQ4e SPARROW frente a oQ4e Base (mismo motor, Mac Studio M5 Ultra):
-
-| Metrica | Media | p50 | p95 | p99 | p99.9 | Max | >0,1 | >0,5 | >1,0 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `kl_first` (n=100) | 0,0798 | 0,0096 | 0,2361 | 1,0892 | 1,6967 | 1,7642 | 17,0% | 4,0% | 2,0% |
-| `kl_response` (n=2.314) | 0,0250 | 0,000078 | 0,1267 | 0,4364 | 1,3132 | 1,5769 | 6,53% | 0,82% | 0,17% |
-| `kl_mt` (n=100) | 0,1002 | 0,0180 | 0,4276 | 0,9946 | 1,0532 | 1,0597 | 25,0% | 5,0% | 1,0% |
+No se han publicado resultados de benchmarks del checkpoint cuantizado en Apple Silicon; la model card indica que la validacion de hardware y las mediciones KLD/KLR held-out se añadiran tras descargar el checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: 476,751 GiB (511,908 GB) para el checkpoint completo en oQ4e; el LoRA standalone ocupa ~36 MB.
-- GPU recomendadas: Apple Silicon con memoria unificada muy grande (Mac Studio M5 Ultra de 512 GB es el entorno de referencia citado); para el base FP8 en CUDA se menciona 2x B200 con vLLM 0.35.0.
-- GPU de consumo: no cabe en ninguna GPU consumer actual (RTX 4090, 24 GB) por el tamano del checkpoint; solo es viable con offload extremo o usando el LoRA sobre un base ya desplegado en un cluster.
-- Opciones de despliegue: MLX / oMLX v0.8.5 (ruta oficial del checkpoint), con offload de tablas Engram a SSD; vLLM 0.35.0 para el base FP8 en CUDA. llama.cpp, Ollama y TGI no estan mencionados en la informacion disponible.
-- Latencia y throughput: no disponible. La model card no publica cifras de velocidad, solo KL y el entorno de medida.
+- Tamano de tensores: 511,91 GB (476,75 GiB) en 82 shards; el repositorio ocupa 821,1 GB.
+- El propio repositorio se construyo en 2x NVIDIA H200 NVL (143.771 MiB por GPU), por lo que se necesitan GPUs de ese orden de VRAM para una carga completa en el backend CUDA.
+- El autor indica que se destinara a un Apple Silicon de 512 GB (Mac Studio) para validacion, es decir, inferencia unificada en memoria muy grande.
+- No cabe en ninguna GPU de consumo convencional (24 GB, 48 GB) según el tamano del checkpoint; no disponible un dato explicito de requisitos para consumer.
+- Opciones de despliegue: libreria MLX (formato nativo de este checkpoint). No se mencionan vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
+- Nota de numerica: los builds CUDA tienen paridad de tolerancia, no identidad bit a bit, con los builds Metal de Apple Silicon; no comparar salidas greedy entre backends u versiones de oMLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow (este) | 763,205B logicos (5,366 bpw) | no disponible | MLX safetensors, 82 shards | MIT | HF, 0 descargas |
-| mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp | no disponible | no disponible | MLX safetensors | no disponible | HF |
-| jorkle/DeepSeek-V4.1-Flash-1214-sparrow | no disponible | no disponible | FP8 (32x32 UE8M0 MXFP8) | no disponible | HF |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | FP8 | no disponible | HF |
+| DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow (este) | 288.809.299.154 | no disponible | MIT | HF, 71 descargas, 0 likes | Checkpoint oQ4e-ngram-mtp de variante abliterated, reduccion de rechazos y -2.0 pp en benchmarks de capacidad |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | MIT | HF (base original) | Modelo sin abliterar; 97,7 % de rechazos dañinos y 76,62 % en ARC/HellaSwag/MMLU/GSM8K segun la model card |
+| jorkle/DeepSeek-V4.1-Flash-1214-sparrow | no disponible | no disponible | MIT | HF | Fine-tune SPARROW en FP8 nativo, fuente de este checkpoint |
+| jorkle/DeepSeek-V4.1-Flash-1214-T105-lora-sparrow | no disponible (LoRA) | no disponible | no disponible | HF | Peso LoRA float32 independiente de la edicion SPARROW |
 
-La comparativa se limita a la familia de origen porque no se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos de 289.000 millones de parametros para comparar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido "abliterado" (uncensored/decensored): puede producir contenido que el modelo original rechazaria; requiere revision y politicas de uso en produccion.
-- La divergencia KL frente al base es pequena en media pero con colas notables: hasta un 17% de tokens de primer paso con KL > 0,1 y un 2% > 1,0 en `kl_first`; en multi-turno, un 25% con KL > 0,1. La edicion no es neutral en todos los casos.
-- El checkpoint completo ocupa 476,751 GiB: no es desplegable en hardware convencional; solo es practico en Apple Silicon con 512 GB o mediante el LoRA de ~36 MB sobre un base ya instalado.
-- No hay datos publicados de idiomas soportados, contexto maximo, tool calling ni benchmarks estandar; no se puede asumir su comportamiento en tareas de codigo, matematicas o agentes sin evaluacion propia.
-- Repo con 0 descargas y 0 likes: sin validacion comunitaria ni mantenimiento demostrado; la fecha de creacion indicada (2026-12-24) debe tratarse con cautela.
-- Licencia MIT declarada en el repo, pero el modelo base y el intermedio tienen licencias no detalladas en la informacion disponible; conviene verificar los terminos del upstream antes de uso comercial.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Estado beta: el autor advierte que el convertidor es un desarrollo standalone fuera de una release de oMLX y que no se ha probado en Apple Silicon.
+- Variante abliterated: elimina mecanismos de rechazo; puede generar contenido sensible, dañino o inapropiado, con implicaciones legales y de seguridad en produccion.
+- Sesgos: no disponibles datos especificos; un modelo abliterated puede amplificar sesgos al reducir la capa de moderacion.
+- Alucinacion: no disponible datos especificos del checkpoint; el autor recomienda no comparar salidas greedy entre backends CUDA y Metal por diferencias de redondeo.
+- Idiomas y contexto: no disponibles en la informacion proporcionada.
+- Licencia MIT: permite uso comercial, pero no hacer uso comercial de salidas potencialmente ilicitas.
+- Rendimiento: no hay validacion de KLD/KLR del checkpoint cuantizado; la evaluacion publicada es del modelo fuente FP8.
+- Descarga y disco: 821,1 GB de repositorio; requiere almacenamiento masivo.
+- Mencion a etiquetas think: el modo thinking se usa para medir rechazos y se documenta con tokens de pensamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow
-- Modelo base intermedio: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-sparrow
-- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Release MLX de referencia: https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp
-- LoRA standalone: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow/tree/main/lora_wo_b y https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow/tree/main/lora
-- Herramienta SPARROW: https://github.com/Scronkfinkle/sparrow
-- Runtime oMLX: https://github.com/jundot/omlx
+- Hugging Face (este checkpoint): https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-oQ4e-ngram-mtp-sparrow
+- Modelo fuente SPARROW: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-sparrow
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- LoRA SPARROW: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-T105-lora-sparrow
+- Convertidor oMLX: https://github.com/robrrrrt/omlx (rama `feat/standalone-cuda-oqh`, commit `bc7abb359d236a4d0da322d7efa0f76add514165`)

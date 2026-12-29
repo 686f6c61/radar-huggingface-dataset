@@ -2,106 +2,103 @@
 
 ## Resumen
 
-LFM3-1.7B-hermes-GGUF es la version cuantizada en formato GGUF del modelo caentzminger/LFM3-1.7B-hermes, un merge de LiquidAI/LFM3-1.7B con el adaptador LoRA harness-hub/LFM3-1.7B-hermes. El modelo base pertenece a la familia LFM3 de LiquidAI, orientada a modelos pequenos de proposito general con 1.728.801.600 parametros, y el adaptador anade un ajuste fino orientado a trazas de agente Hermes. El resultado es un modelo conversacional de 1,7 B de parametros distribuido en seis ficheros GGUF con distintos niveles de cuantizacion, pensado para ejecutarse con llama.cpp y llama-server.
+LFM3-1.7B-hermes-GGUF es un conjunto de cuantizaciones en formato GGUF de un modelo de 1.728.801.600 parámetros obtenido al fusionar el adaptador LoRA `harness-hub/LFM3-1.7B-hermes` sobre los pesos base de `LiquidAI/LFM3-1.7B`. Lo publica el usuario `caentzminger` en Hugging Face y su propósito es ofrecer versiones listas para `llama.cpp` (y por extensión `llama-server`, Ollama y otros runtimes compatibles con GGUF) de un modelo ajustado para flujos conversacionales y de agentes con trazas de estilo Hermes.
 
-La relevancia practica del repositorio esta en su enfoque de despliegue: cuantizaciones entre 1,05 GB y 3,47 GB, valores de divergencia KL medidos frente al merge FP32 y una receta de ejecucion concreta con llama-server, plantilla Jinja, contexto configurado en 32.768 tokens y parametros de muestreo recomendados. Tambien documenta el soporte experimental de decodificacion especulativa con los drafters DSpark y DFlash2 de LiquidAI, junto con una advertencia sobre cambios en las salidas greedy.
+El paquete incluye seis ficheros que cubren desde BF16 (3,47 GB) hasta Q4_0 (1,05 GB), con matrices de importancia calculadas sobre trazas públicas de razonamiento de agentes y WikiText-2 para las variantes K-quant. La recomendación del autor es Q8_0 por defecto para uso con agentes, con un contexto declarado de 32.768 tokens en el ejemplo de servidor.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 26 de diciembre de 2026. Su utilidad es fundamentalmente la de ofrecer pesos GGUF listos para inferencia local de un modelo de 1,7 B afinado para trazas de agente, con licencia LFM Open License v1.0.
+Es relevante ahora porque permite desplegar en GPU de consumo un modelo de ~1,7B con ventana de 32K y plantilla de chat aplicada vía `--jinja`, sin necesidad de infraestructura de servidor, y porque documenta de forma explícita las métricas de deriva (KL frente a F32) de cada cuantización, algo poco habitual en repositorios GGUF de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base LFM3 de LiquidAI) |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM3-1.7B; no se detalla en la información proporcionada) |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | No disponible |
-| Longitud de contexto | 32.768 tokens (valor configurado en el comando de ejemplo con `-c 32768`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (valor usado en el comando de ejemplo del autor; no se especifica el máximo nativo) |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0 |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (`lfm1.0`), con campo `license: other` en los metadatos |
-| Formato de pesos | GGUF (convertido desde el merge FP32 con llama.cpp `b13709`) |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (licencia `other` en el Hub, con `license_name: lfm1.0`) |
+| Formato de pesos | GGUF (generado con llama.cpp build b13709) |
 
-Detalle de los ficheros publicados:
+Tamaños y métricas de los ficheros publicados:
 
-| Fichero | Tamano | KL media frente a F32 (menor es mejor) |
-|---|---|---|
-| `LFM3-1.7B-hermes-BF16.gguf` | 3,47 GB | 0,0057 |
-| `LFM3-1.7B-hermes-Q8_0.gguf` | 1,85 GB | 0,0484 |
-| `LFM3-1.7B-hermes-Q6_K.gguf` | 1,43 GB | 0,1580 |
-| `LFM3-1.7B-hermes-Q5_K_M.gguf` | 1,26 GB | 0,3081 |
-| `LFM3-1.7B-hermes-Q4_K_M.gguf` | 1,10 GB | 0,6811 |
-| `LFM3-1.7B-hermes-Q4_0.gguf` | 1,05 GB | 0,9696 |
+| Fichero | Tamaño | Matriz de importancia | KL medio frente a F32 (menor es mejor) |
+|---|---|---|---|
+| LFM3-1.7B-hermes-BF16.gguf | 3,47 GB | no | 0,0057 |
+| LFM3-1.7B-hermes-Q8_0.gguf | 1,85 GB | no | 0,0484 |
+| LFM3-1.7B-hermes-Q6_K.gguf | 1,43 GB | sí | 0,1580 |
+| LFM3-1.7B-hermes-Q5_K_M.gguf | 1,26 GB | sí | 0,3081 |
+| LFM3-1.7B-hermes-Q4_K_M.gguf | 1,10 GB | sí | 0,6811 |
+| LFM3-1.7B-hermes-Q4_0.gguf | 1,05 GB | sí | 0,9696 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LFM3-1.7B ni el proceso de preentrenamiento de LiquidAI. Lo que si se documenta es la cadena de derivacion: se parte de LiquidAI/LFM3-1.7B, se le aplica el adaptador LoRA harness-hub/LFM3-1.7B-hermes y se hace un merge en FP32, que despues se convierte a GGUF con llama.cpp en la version `b13709`. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+No se realizó entrenamiento, ajuste fino ni entrenamiento con cuantización consciente en este repositorio: se trata de cuantizaciones posteriores al entrenamiento de un modelo ya fusionado. El proceso documentado consta de cuatro pasos: fusión del adaptador LoRA `harness-hub/LFM3-1.7B-hermes` sobre los pesos base con la fórmula `W + (alpha / r) * B @ A`, almacenando el resultado en FP32; conversión a GGUF con `convert_hf_to_gguf.py --outtype f32` de llama.cpp b13709 (requirió renombrar una clave del tokenizer, de `extra_special_tokens` a `additional_special_tokens`, en una copia temporal); cálculo de matriz de importancia con `llama-imatrix -c 2048 -b 2048 --parse-special` sobre 503.690 tokens de trazas públicas de agentes Hermes (`lambda/hermes-agent-reasoning-traces`) más 450.000 caracteres de WikiText-2; y cuantización con `llama-quantize` desde el GGUF F32, aplicando `--imatrix` a Q6_K, Q5_K_M, Q4_K_M y Q4_0, y no a BF16 ni a Q8_0.
 
-La cuantizacion emplea una matriz de importancia (imatrix) calibrada con trazas publicas de agente de Hermes del dataset lambda/hermes-agent-reasoning-traces y con texto de WikiText para los niveles Q6_K y inferiores. Q4_0 es una cuantizacion estandar, no la version quantization-aware (QAD) de Liquid. Las medidas de KL se calcularon sobre 49.627 tokens de trazas Hermes reservadas fuera de la calibracion, con los marcadores de chat puntuados como texto plano; el autor advierte que esos valores solo son comparables entre cuantizaciones de este mismo modelo.
+Las trazas empleadas para la matriz se mezclaron con semilla fija, se renderizaron con la plantilla de chat del modelo y se recortaron a 6.000 tokens por conversación; solo se usó el primero de los dos ficheros del conjunto de datos. El autor señala que Q4_0 es una cuantización convencional, no la versión con cuantización consciente (QAD) de Liquid. También se probaron variantes no publicadas sobre el modelo pi: Q4_K_M sin matriz de importancia obtuvo 0,118 frente a 0,097 con ella, y mantener los embeddings de tokens a 8 bits apenas cambió el resultado (Q4_K_M 0,096, Q4_0 0,152) a cambio de ficheros un 4-6 % más grandes. La decodificación especulativa con los borradores DSpark y DFlash2 de Liquid se describe como experimental: cargan y se ejecutan, pero en pruebas sobre CUDA alteraron las salidas greedy, incluso lejos de empates, y el mismo comportamiento apareció con el GGUF base de Liquid, por lo que la causa es desconocida.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con etiquetas de plantilla de chat gestionadas mediante `--jinja` en llama-server.
-- Ajuste orientado a trazas de agente Hermes, segun la procedencia del adaptador LoRA mergeado.
-- Ejecucion local en CPU y GPU mediante llama.cpp y llama-server.
-- Contexto configurable hasta 32.768 tokens en la receta proporcionada.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Decodificacion especulativa experimental con los drafters LiquidAI DSpark y DFlash2 (con caveats, ver limitaciones).
-- No se documentan capacidades de vision, audio, tool calling explicito, modo de razonamiento extendido ni cobertura multilingue verificada.
+- Generación de texto conversacional con plantilla de chat aplicada mediante `--jinja`.
+- Ajuste orientado a trazas de razonamiento de agentes (adaptador Hermes fusionado sobre el modelo base).
+- Uso previsto con agentes y ejecución multipaso, según la recomendación del autor de emplear Q8_0 como opción por defecto para uso con agentes.
+- Ventana de contexto de 32.768 tokens en la configuración de servidor de ejemplo.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- No se documentan capacidades de visión, audio, tool calling explícito ni modos de razonamiento con etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local de un asistente conversacional en portatil o estacion de trabajo: el fichero Q4_K_M ocupa 1,10 GB, por lo que cabe en cualquier GPU consumer con al menos 4 GB de VRAM y en CPU con llama.cpp, gestionando conversaciones multi-turno con plantilla Jinja.
-- Prototipado de agentes en local: el modelo esta ajustado sobre trazas de agente Hermes y la cuantizacion Q8_0 esta marcada como opcion sugerida por el autor para uso con agentes, con 1,85 GB de peso.
-- Procesamiento de documentos largos en local: con la ventana configurada a 32.768 tokens, permite resumir o extraer informacion de contratos, informes o hilos de correo sin enviar datos a servicios externos.
-- Servidor HTTP embebido para aplicaciones internas: llama-server expone una API compatible con OpenAI que puede levantarse con un solo comando apuntando directamente al repositorio de Hugging Face.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica seis niveles con sus valores de KL frente al merge FP32, lo que permite medir el compromiso entre tamano y fidelidad de salida para un pipeline concreto.
-- Entorno de investigacion sin red o aislado: al ser ficheros GGUF autocontenidos de 1 a 3,5 GB, se pueden distribuir y ejecutar en maquinas sin acceso a internet ni GPU dedicada.
-- Base para experimentos de decodificacion especulativa: sirve para probar los drafters DSpark y DFlash2 de LiquidAI, siempre que se asuma que las salidas greedy pueden variar respecto a la ejecucion sin drafter.
+- Asistente conversacional local en estación de trabajo: con Q8_0 (1,85 GB) y 32.768 tokens de contexto se puede servir una conversación multi-turno con `llama-server -hf ... --jinja -c 32768`, manteniendo el histórico completo de sesiones largas en memoria de una GPU de consumo.
+- Agente de automatización de tareas en local: el adaptador está entrenado sobre trazas de razonamiento de agentes Hermes, y el autor recomienda Q8_0 precisamente para este escenario, por lo que encaja en bucles de decisión y ejecución de pasos encadenados con baja temperatura (`--temp 0.1`, `--top-k 50`, `--repeat-penalty 1.1` como ajustes de referencia).
+- Prototipado de pipelines de razonamiento con presupuesto de memoria reducido: Q4_K_M (1,10 GB, KL 0,6811) o Q5_K_M (1,26 GB, KL 0,3081) permiten iterar sobre el comportamiento del modelo en máquinas con 2-4 GB de VRAM o incluso en CPU, a cambio de una deriva medible frente a F32.
+- Evaluación comparativa de cuantizaciones: el repositorio publica KL medio frente a F32 para los seis ficheros, lo que permite elegir el compromiso tamaño/fidelidad con un criterio numérico en lugar de por intuición, útil en equipos que calibran despliegues de modelos pequeños.
+- Inferencia en el borde o en portátiles sin GPU dedicada: Q4_0 (1,05 GB) y Q4_K_M caben en memoria RAM compartida y se ejecutan con llama.cpp en CPU, adecuados para demos offline y pruebas de integración.
+- Integración en herramientas tipo Ollama o scripts de CI que validen respuestas del modelo: el formato GGUF y la plantilla Jinja hacen que el artefacto sea consumible por los runtimes habituales sin conversión adicional.
+- Generación de código y texto técnico asistido: la pipeline declarada es `text-generation` y el modelo base es una familia de 1,7B; se puede usar como autocompletado o redacción asistida en local, siempre que se asuma el techo de capacidad de un modelo de ese tamaño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica expresamente que no se reevaluo el rendimiento en tareas despues del merge ni de la cuantizacion, y remite a la model card del adaptador harness-hub/LFM3-1.7B-hermes para los resultados de dicho adaptador.
-
-Los unicos datos cuantitativos publicados son las medidas de divergencia KL frente al merge FP32, recogidas en la tabla de especificaciones: 0,0057 para BF16, 0,0484 para Q8_0, 0,1580 para Q6_K, 0,3081 para Q5_K_M, 0,6811 para Q4_K_M y 0,9696 para Q4_0.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que ninguna cuantización se ha evaluado en tareas y que una prueba piloto de 10 tareas sobre los ficheros Q8_0 solo verificó que el entorno de test funciona, por lo que no se reporta como resultado. Las únicas métricas publicadas son de deriva probabilística (KL medio frente a F32 con `llama-perplexity --kl-divergence`, contexto 2048, sobre 49.627 tokens de trazas Hermes reservadas y no usadas para calibración), recogidas en la tabla de especificaciones. El autor advierte que la KL no es una puntuación de tarea y que solo debe compararse entre cuantizaciones de este mismo modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos: aproximadamente 1,05 GB (Q4_0), 1,10 GB (Q4_K_M), 1,26 GB (Q5_K_M), 1,43 GB (Q6_K), 1,85 GB (Q8_0) y 3,47 GB (BF16), a los que hay que sumar la KV cache asociada a 32.768 tokens de contexto.
-- GPU recomendadas: no hay recomendaciones publicadas por el autor. Por tamano de pesos, cualquier GPU con 6-8 GB de VRAM o mas cubre comodamente los niveles Q4 a Q8 con el contexto indicado; BF16 encaja en GPUs de 8-16 GB.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090, entre otras) usando Q4_K_M o Q8_0, y tambien en CPU.
-- Opciones de despliegue: llama.cpp y llama-server (metodo documentado por el autor, con el comando `llama-server -hf caentzminger/LFM3-1.7B-hermes-GGUF:Q8_0 --jinja -c 32768 --temp 0.1 --top-k 50 --repeat-penalty 1.1`). Otros motores compatibles con GGUF, como Ollama, no estan documentados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM mínima estimada para inferencia: unos 3,5 GB para BF16 (3,47 GB de pesos más caché KV y overhead), unos 1,9 GB para Q8_0 (1,85 GB) y en torno a 1,1-1,4 GB para Q4_K_M, Q4_0 y Q5_K_M. Cálculo estimado a partir del tamaño de los ficheros; con contexto de 32.768 tokens la caché KV añade memoria adicional no cuantificada en la información disponible.
+- GPU recomendadas: no se especifican en la información proporcionada. El ejemplo de servidor usa `--jinja -c 32768` sin indicar hardware; el autor menciona pruebas en CUDA únicamente en el contexto de decodificación especulativa.
+- GPU de consumo: por tamaño de pesos, todas las cuantizaciones caben en tarjetas con 4 GB o más de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 3060) y también en equipos Apple Silicon con memoria unificada; la cifra exacta a 32K de contexto debe validarse en el hardware concreto.
+- Opciones de despliegue: `llama.cpp` (conversión y cuantización realizadas con la build b13709), `llama-server` con `--jinja`, y cualquier runtime compatible con GGUF. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles. El autor advierte que la decodificación especulativa con DSpark y DFlash2 (por ejemplo `--spec-type draft-dflash2 --spec-draft-n-max 7`) es experimental y altera las salidas greedy en CUDA, por lo que debe evitarse si se requiere reproducibilidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento publicado |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| caentzminger/LFM3-1.7B-hermes-GGUF | 1,73 B | 32.768 en el comando de ejemplo | GGUF (6 cuantizaciones) | LFM Open License v1.0 | No disponible (solo KL frente a FP32) |
-| caentzminger/LFM3-1.7B-hermes | 1,73 B (pesos completos segun metadatos del Hub) | No disponible | No disponible | LFM Open License v1.0 | No disponible |
-| harness-hub/LFM3-1.7B-hermes | No disponible | No disponible | Adaptador LoRA | No disponible | Resultados del adaptador, no reproducidos aqui |
-| LiquidAI/LFM3-1.7B | No disponible | No disponible | No disponible (existe base GGUF de Liquid) | No disponible | No disponible |
+| caentzminger/LFM3-1.7B-hermes-GGUF (este) | 1,7288B | 32.768 tokens en config de ejemplo | Sin benchmarks de tarea; KL frente a F32 publicada por cuantización | LFM Open License v1.0 | GGUF en Hugging Face |
+| LiquidAI/LFM3-1.7B | 1,7B (familia) | no disponible | no disponible en la información proporcionada | LFM Open License v1.0 (según el repositorio base) | Pesos originales en Hugging Face |
+| caentzminger/LFM3-1.7B-hermes | 1,7288B | no disponible | no disponible en la información proporcionada | LFM Open License v1.0 | Pesos fusionados en FP32/safetensors en Hugging Face |
+| harness-hub/LFM3-1.7B-hermes | adaptador LoRA sobre LFM3-1.7B | no disponible | Resultados y limitaciones del adaptador en su model card | no disponible | Adaptador LoRA en Hugging Face |
 
-Los cuatro modelos comparten el mismo linaje: LFM3-1.7B de LiquidAI, sobre el que se aplica el adaptador Hermes y, en este repositorio, la cuantizacion GGUF. No se dispone de datos de rendimiento comparable entre ellos en la informacion proporcionada.
+Los modelos comparables más directos son las otras variantes de la misma familia LFM3-1.7B; no se dispone de datos que permitan comparar con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Rendimiento no verificado: el autor declara que no se reevaluo el rendimiento en tareas tras el merge ni tras la cuantizacion, por lo que las capacidades reales del modelo merged pueden diferir tanto del base como del adaptador.
-- Decodificacion especulativa experimental: los drafters DSpark y DFlash2 cargan y funcionan con estos ficheros, pero en pruebas sobre CUDA alteraron salidas greedy frente a la ejecucion sin drafter, incluso en casos en los que el modelo no estaba cerca de un empate. El mismo comportamiento aparece con el GGUF base de Liquid, la causa es desconocida y se recomienda ejecutar sin drafter si se necesita reproducibilidad.
-- Divergencia KL alta en niveles bajos: Q4_K_M (0,6811) y Q4_0 (0,9696) se alejan notablemente del merge FP32; para uso con agentes el autor sugiere Q8_0 (0,0484).
-- Q4_0 es una cuantizacion estandar, no la version quantization-aware de Liquid.
-- Comparabilidad de las medidas KL: solo son validas dentro de este modelo; el autor advierte que no son comparables con otras cuantizaciones de modelos harness evaluados sobre textos distintos.
-- Idiomas: no disponibles en la informacion proporcionada, por lo que no hay garantia de cobertura multilingue.
-- Licencia: LFM Open License v1.0. Los ficheros son modificados respecto al modelo base; el campo `license: other` en los metadatos del Hub indica condiciones adicionales que conviene revisar en el fichero `LICENSE` antes de cualquier uso comercial.
-- Riesgo de alucinacion: no documentado en la informacion proporcionada; es un modelo de 1,7 B, con las limitaciones de fidelidad tipicas de ese tamano.
-- Ventana de contexto: los 32.768 tokens corresponden al valor pasado a llama-server en el ejemplo, no a una especificacion formal declarada del modelo base.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin evaluacion comunitaria disponible.
+- No hay evaluación en tareas de ninguna cuantización: la única métrica es la divergencia KL frente a F32, que mide deriva de probabilidades y no calidad.
+- El autor no comprobó si las trazas públicas usadas para calibrar se solapan con los datos de entrenamiento del adaptador.
+- La decodificación especulativa con DSpark y DFlash2 cambia las salidas greedy en CUDA; se recomienda ejecutar sin borrador para obtener comportamiento reproducible.
+- Q4_0 es una cuantización estándar, no la variante con cuantización consciente (QAD) de Liquid, por lo que su comportamiento puede diferir del publicado por el fabricante.
+- Licencia LFM Open License v1.0: es una licencia `other` que debe revisarse antes de cualquier uso comercial; los ficheros están modificados respecto al modelo base.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; debe asumirse el riesgo habitual de un modelo de 1,7B, especialmente en contextos largos.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe más allá del inglés de las trazas de entrenamiento.
+- No se documenta soporte de tool calling nativo ni de visión; cualquier uso agéntico debe validarse empíricamente.
+- El tamaño del repositorio (10,2 GB) incluye todas las variantes; descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/caentzminger/LFM3-1.7B-hermes-GGUF
-- Modelo base del merge: https://huggingface.co/caentzminger/LFM3-1.7B-hermes
-- Modelo LFM3-1.7B de LiquidAI: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Adaptador LoRA Hermes: https://huggingface.co/harness-hub/LFM3-1.7B-hermes
-- Drafter DSpark: https://huggingface.co/LiquidAI/LFM3-1.7B-DSpark-GGUF
-- Drafter DFlash2: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF
-- Dataset de trazas de agente Hermes: https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces
+- Modelo base fusionado: https://huggingface.co/caentzminger/LFM3-1.7B-hermes
+- Modelo base original: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Adaptador LoRA: https://huggingface.co/harness-hub/LFM3-1.7B-hermes
+- Borrador especulativo DSpark: https://huggingface.co/LiquidAI/LFM3-1.7B-DSpark-GGUF
+- Borrador especulativo DFlash2: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF
+- Conjunto de datos de trazas: https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces
+- WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

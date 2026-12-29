@@ -2,124 +2,106 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-GGUF es la version cuantizada en formato GGUF del modelo MiniCPM5-15B-A2.5B de OpenBMB, preparada por Xylolabs para su uso con llama.cpp. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) dispersa, con 15.002.556.640 parametros totales y 2.5B activos por token, disenado especificamente para agentes que se ejecutan en dispositivo (telefonos, PCs) manteniendo los datos privados en local.
+MiniCPM5-15B-A2.5B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por OpenBMB dentro de la serie MiniCPM5, pensado para agentes que se ejecutan en dispositivo (moviles y PC). El modelo tiene 15.002.556.640 parametros totales segun los metadatos del Hub y activa aproximadamente 2,5 B por token, lo que le permite mantener una huella de inferencia reducida pese al tamano total.
 
-El modelo base, MiniCPM5-15B-A2.5B, se posiciona como el LLM de mejor rendimiento por debajo de 20B parametros segun el benchmark AA-Index (puntuacion 11), superando a Qwen3.6-35B-A3B con menos de la mitad de parametros totales. Destaca especialmente en razonamiento matematico: obtuvo medalla de oro oficial en las finales del CMO 2026 (123/126) y una puntuacion de 32 en autoevaluacion del IMO 2026, por encima del corte de oro de 29.
+El repositorio analizado, Xylolabs/MiniCPM5-15B-A2.5B-GGUF, es una conversion a formato GGUF de los pesos instruction-tuned del modelo base openbmb/MiniCPM5-15B-A2.5B, orientada a llama.cpp y calibrada con una matriz de importancia (`imatrix.gguf`). Publica una familia amplia de cuantizaciones, desde Q8_0 (15,972 GB) hasta IQ1_S (3,181 GB), con metricas de divergencia KL frente al GGUF BF16, lo que facilita elegir el compromiso entre memoria y fidelidad.
 
-Esta version GGUF es relevante porque ofrece 22 niveles de cuantizacion (desde Q8_0 de 15.972 GB hasta IQ1_S de 3.181 GB) con metricas de divergencia KL frente al BF16 original, permitiendo desplegar el modelo en hardware de consumo con degradacion controlada. La cuantizacion emplea imatrix como sidecar de calibracion y requiere llama.cpp b12847 o superior. El repositorio acumula 26.220 descargas y tiene licencia Apache 2.0.
+Su relevancia actual radica en que cubre el nicho de agentes locales con tool calling y razonamiento: el autor declara compatibilidad con arneses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy, y afirma capacidades de razonamiento de nivel medalla de oro en olimpiadas de matematicas (datos del autor, no verificados de forma independiente en la informacion disponible).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) dispersa |
-| Parametros totales | 15.002.556.640 |
-| Parametros activos | 2.5B |
-| Longitud de contexto | no disponible (el ejemplo de llama-cli usa `-c 32768`) |
+| Arquitectura | Mixture-of-Experts (MoE) disperso, serie MiniCPM5 |
+| Parametros totales | 15.002.556.640 (15 B) |
+| Parametros activos | 2,5 B (indicado en el nombre del modelo) |
+| Longitud de contexto | Hasta 128K segun la tabla de hardware del autor (64K con 16 GB, 32K con 8-12 GB) |
 | Tipos de cuantizacion | Q8_0, MIX-Q6_K, MIX-Q5_K_M, MIX-Q5_K_S, MIX-IQ4_NL, MIX-Q4_K_M, MIX-Q4_K_S, MIX-IQ4_XS, MIX-Q3_K_L, MIX-IQ3_M, MIX-Q3_K_M, MIX-Q3_K_S, MIX-IQ3_S, MIX-IQ3_XS, MIX-IQ3_XXS, Q2_K, MIX-IQ2_M, MIX-IQ2_S, MIX-IQ2_XS, MIX-IQ2_XXS, MIX-IQ1_M, IQ1_S |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (la model card enlaza README en ingles y chino, sin listado formal de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); calibracion `imatrix.gguf`; repo total de 170,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture-of-Experts dispersa con 15B parametros totales y 2.5B activos por token, optimizada para inferencia eficiente en dispositivo. Esta diseno permite que la huella de computo por token sea la de un modelo de ~2.5B mientras que la capacidad representacional corresponde a un modelo de 15B, lo que explica su rendimiento frente a modelos densos de mayor tamano.
+El modelo base es un transformer con arquitectura Mixture-of-Experts dispersa: 15 B de parametros totales con 2,5 B activos por token. El repositorio de Xylolabs no incluye pesos en safetensors ni informacion sobre la composicion exacta del entrenamiento; se trata de una cuantizacion post-entrenamiento de `openbmb/MiniCPM5-15B-A2.5B`, con pesos instruction-tuned. La precision de referencia para las metricas de fidelidad es un GGUF en BF16.
 
-Los pesos de partida son los de openbmb/MiniCPM5-15B-A2.5B en BF16 (instruction-tuned). Sobre ellos se ha aplicado cuantizacion con tecnicas que combinan esquemas K-quants e I-quants ("MIX"), calibradas con el fichero `imatrix.gguf`. No se dispone en la informacion facilitada de datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica destacable del repositorio es la tecnica de cuantizacion: calibracion con matriz de importancia (`imatrix.gguf`) y variantes "MIX" que aplican tipos de cuantizacion distintos segun la capa, optimizando el error medio ponderado entre WikiText-2, datos de chat y un conjunto held-out. El autor reporta divergencia KL frente al BF16; por ejemplo, Q8_0 obtiene 0,007007/0,006021/0,007679 (WikiText-2/chat/held-out) y MIX-IQ2_M (5,58 GB) obtiene 0,216634/0,138380/0,224433, frente a 0,540004/0,443150/0,665363 de Q2_K con un tamano similar. La model card no detalla datos de entrenamiento, numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta `conversational` en el repo).
-- Razonamiento matematico de alto nivel: medalla de oro oficial en CMO 2026 (123/126) y 32 puntos en autoevaluacion IMO 2026 (corte de oro: 29).
-- Capacidades de agente de codigo y agente general, compatible con arneses como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
-- Ejecucion local en dispositivo con privacidad de datos garantizada.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades multilingues: la model card base muestra version en ingles y chino; el listado de idiomas soportados no esta disponible.
-- Thinking mode, vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional con pesos instruction-tuned, segun la etiqueta `conversational` y la libreria GGUF.
+- Razonamiento matematico de nivel olimpico: el autor declara una puntuacion oficial de 123 sobre 126 en la final del CMO 2026 (medalla de oro) y 32 en una auto-evaluacion del IMO 2026, por encima del corte de medalla de oro de 29.
+- Capacidades de agente de trabajo general y de agente de programacion, segun la model card del modelo base.
+- Compatibilidad con arneses de agente: Codex, Claude Code, DeepSeek Harness y WorkBuddy.
+- Ejecucion local en dispositivos (moviles y PC) con llama.cpp b12847 o posterior.
+- Soporte de contexto largo configurable: 32K, 64K o 128K segun la cuantizacion y la memoria disponible.
+- Tool calling y funcionamiento multi-paso: no se detalla de forma explicita en la informacion proporcionada; la model card menciona compatibilidad con arneses de agente, pero no documenta el protocolo de herramientas.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Agente de codigo en local: integracion con arneses tipo Claude Code o Codex para tareas de programacion asistida sin enviar codigo propietario a servicios en la nube; la ventana de 32.768 tokens empleada en el quickstart permite manejar repositorios de tamano medio.
-- Asistente de razonamiento matematico en PC: resolucion de problemas de olimpiada con calidad de medalla de oro (CMO 2026), utilizable como tutor o verificador de demostraciones en entornos educativos.
-- Agentes de escritorio en Windows/Linux: uso de la version Q4_K_M (9.617 GB) con llama.cpp en equipos con 12-16 GB de RAM o VRAM para flujos de automatizacion multi-paso.
-- Procesamiento de datos privados en movil: despliegue con cuantizaciones IQ3_M o IQ2_M (5,58-7,37 GB) para tareas de clasificacion, resumen y respuesta a preguntas sin salida de datos del dispositivo.
-- Generacion de texto conversacional en servicios embebidos: uso del cuantizado Q8_0 (15.972 GB, KL 0.007 en WikiText-2) cuando se requiere maxima fidelidad al modelo BF16 en servidores con VRAM suficiente.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye accuracy-by-size.csv y BENCHMARKS.md, utiles como referencia para calibrar degradaciones en pipelines propios de cuantizacion.
-- Automatizacion de CI/CD con llama.cpp: el ejemplo oficial `llama-cli -hf Xylolabs/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M -c 32768 -ngl 99 --min-p 0` permite lanzar inferencia reproducible sobre Ubuntu/Linux con una sola instruccion.
+- Asistente de programacion local: el modelo se integra en arneses tipo Claude Code o Codex y ejecuta tareas de edicion y generacion de codigo sin salir del equipo, gracias a su tamano activo de 2,5 B y a la compatibilidad declarada con esos agentes.
+- Agente de escritorio en PCs con 12-16 GB de memoria: con MIX-Q4_K_M (9,6 GB) o MIX-Q6_K (12,7 GB) se ejecuta con llama.cpp y contextos de 32K o 64K, suficiente para sesiones de trabajo con documentos largos.
+- Inferencia en moviles o portatiles con 8 GB: la variante MIX-IQ2_M ocupa 5,6 GB y permite contexto de 32K segun la tabla de hardware del autor, habilitando asistentes privados donde los datos no salen del dispositivo.
+- Razonamiento matematico asistido: el autor presenta resultados de nivel medalla de oro en olimpiadas, lo que resulta adecuado para tutoria o resolucion de problemas competitivos en entornos sin acceso a la nube.
+- Despliegue con contexto de 128K en GPUs de 24 GB o mas: con Q8_0 (16,0 GB) el modelo puede procesar documentos extensos, analisis de repositorios o historiales de conversacion largos sin perder fidelidad respecto al BF16 (KL 0,007).
+- Procesamiento por lotes autoalojado: el formato GGUF con llama.cpp y la disponibilidad de cuantizaciones desde 3,2 GB (IQ1_S) hasta 16 GB permiten ajustar el coste de memoria por instancia segun el presupuesto y la tolerancia al error de cuantizacion.
+- Prototipado de agentes con datos sensibles: al mantenerse local y bajo licencia Apache 2.0, es util para validar flujos de agente en entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de divergencia KL frente al GGUF BF16 y una comprobacion de respuesta (answer check) sobre 6 casos:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card del modelo base cita dos indicadores declarados por el autor: AA-Index de 11 (primer puesto entre modelos de menos de 20 B, segun el autor) y resultados en CMO 2026 e IMO 2026. No se incluyen comparativas detalladas frente a otros modelos en la informacion proporcionada.
 
-| Cuantizacion | Tamano (GB) | WikiText-2 KL | Chat KL | Held-out KL | Answer check |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 | 15.972 | 0.007007 | 0.006021 | 0.007679 | 6/6 |
-| MIX-Q6_K | 12.680 | 0.008048 | 0.006247 | 0.008928 | 6/6 |
-| MIX-Q5_K_M | 11.344 | 0.010731 | 0.007603 | 0.011200 | 6/6 |
-| MIX-Q5_K_S | 10.876 | 0.011675 | 0.008740 | 0.013217 | 6/6 |
-| MIX-IQ4_NL | 9.617 | 0.023991 | 0.015185 | 0.023468 | 6/6 |
-| MIX-Q4_K_M | 9.617 | 0.021845 | 0.013910 | 0.021136 | 6/6 |
-| MIX-Q4_K_S | 9.177 | 0.026359 | 0.018090 | 0.028794 | 4/6 |
-| MIX-IQ4_XS | 8.752 | 0.029879 | 0.020034 | 0.032484 | 5/6 |
-| MIX-Q3_K_L | 7.500 | 0.072477 | 0.044586 | 0.069455 | 6/6 |
-| MIX-IQ3_M | 7.365 | 0.077626 | 0.047075 | 0.074621 | 6/6 |
-| MIX-Q3_K_M | 7.322 | 0.078045 | 0.047920 | 0.076417 | 5/6 |
-| MIX-Q3_K_S | 7.163 | 0.086076 | 0.053972 | 0.092903 | 6/6 |
-| MIX-IQ3_S | 7.032 | 0.087396 | 0.058277 | 0.102415 | 5/6 |
-| MIX-IQ3_XS | 6.560 | 0.121831 | 0.070293 | 0.117128 | 4/6 |
-| MIX-IQ3_XXS | 6.395 | 0.121970 | 0.083038 | 0.141276 | 4/6 |
-| Q2_K | 5.584 | 0.540004 | 0.443150 | 0.665363 | - |
-| MIX-IQ2_M | 5.579 | 0.216634 | 0.138380 | 0.224433 | 5/6 |
-| MIX-IQ2_S | 5.045 | 0.310208 | 0.225442 | 0.361931 | 4/6 |
-| MIX-IQ2_XS | 4.843 | 0.360971 | 0.256605 | 0.409043 | 4/6 |
-| MIX-IQ2_XXS | 4.444 | 0.470729 | 0.338806 | 0.514767 | 4/6 |
-| MIX-IQ1_M | 3.941 | 0.805248 | 0.667559 | 0.873925 | 3/6 |
-| IQ1_S | 3.181 | 4.951485 | 4.853632 | 5.314718 | - |
+Metricas de fidelidad de cuantizacion frente al GGUF BF16 (divergencia KL):
 
-El autor recomienda MIX-IQ2_M (5,579 GB) sobre Q2_K (5,584 GB) por tener tamano similar y mucha menor divergencia KL.
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL |
+|---|---:|---:|---:|---:|
+| Q8_0 | 15,972 GB | 0,007007 | 0,006021 | 0,007679 |
+| MIX-Q6_K | 12,680 GB | 0,008048 | 0,006247 | 0,008928 |
+| MIX-Q5_K_M | 11,344 GB | 0,010731 | 0,007603 | 0,011200 |
+| MIX-IQ4_NL | 9,617 GB | 0,023991 | 0,015185 | 0,023468 |
+| MIX-Q4_K_M | 9,617 GB | 0,021845 | 0,013910 | 0,021136 |
+| MIX-IQ2_M | 5,579 GB | 0,216634 | 0,138380 | 0,224433 |
+| Q2_K | 5,584 GB | 0,540004 | 0,443150 | 0,665363 |
+| IQ1_S | 3,181 GB | 4,951485 | 4,853632 | 5,314718 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion: desde ~3.2 GB en IQ1_S hasta ~16 GB en Q8_0; las opciones recomendadas para consumo son MIX-Q4_K_M (9.617 GB) y MIX-IQ4_NL (9.617 GB).
-- GPUs recomendadas: no hay datos especificos en la informacion; por tamano, GPUs con 12-16 GB de VRAM (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB) son adecuadas para cuantizaciones Q4; 24 GB (RTX 4090, RTX 3090) o superiores permiten Q8_0.
-- Cabe en GPU consumer con cuantizaciones IQ4, Q4 y Q3 (menos de 14 GB).
-- Despliegue: llama.cpp (b12847 o superior), llama-cpp-python, Ollama o servidores compatibles con GGUF; el repositorio indica endpoints_compatible.
-- Latencia y throughput: no disponibles en la informacion facilitada.
+- VRAM estimada segun la tabla del autor: 8 GB con MIX-IQ2_M (5,6 GB, contexto 32K); 12 GB con MIX-Q4_K_M (9,6 GB, contexto 32K); 16 GB con MIX-Q6_K (12,7 GB, contexto 64K); 24 GB o mas con Q8_0 (16,0 GB, contexto 128K). El propio autor indica que cada archivo elegido es el de menor KL medio que cabe junto a su cache KV y 1 GB de buffers.
+- GPUs de alta gama: A100 u H100 no aparecen en la model card, pero Q8_0 con 16 GB de pesos y contexto de 128K encaja en GPUs de 24 GB o superiores.
+- GPUs de consumo: cabe en tarjetas de 8-16 GB con las cuantizaciones intermedias; en RTX 4090 (24 GB) seria posible Q8_0 con contexto largo, segun los requisitos estimados del autor.
+- Despliegue: llama.cpp b12847 o posterior (comando de ejemplo: `llama-cli -hf Xylolabs/MiniCPM5-15B-A2.5B-GGUF:Q4_K_M -c 32768 -ngl 99 --min-p 0`); el repo incluye la etiqueta `endpoints_compatible`. No se menciona soporte de vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Rendimiento | Licencia |
-|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B | 15.0B | 2.5B | no disponible | AA-Index 11; CMO 2026 oro (123/126); IMO 2026 32 (corte oro 29) | Apache 2.0 |
-| Qwen3.6-35B-A3B | 35B | 3B | no disponible | Superado por MiniCPM5-15B-A2.5B en capacidad global segun la model card base | no disponible |
-| Alternativas de 15B o agentes on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han facilitado datos de otros modelos comparables en la informacion disponible.
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad | Rendimiento declarado |
+|---|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B (GGUF Xylolabs) | 15 B | 2,5 B | Hasta 128K | Apache 2.0 | GGUF en Hugging Face | AA-Index 11, primer puesto bajo 20 B segun el autor |
+| Qwen3.6-35B-A3B | 35 B | 3 B | no disponible | no disponible en la informacion | no disponible | Superado por MiniCPM5 en capacidad global segun el autor |
+| Alternativas GGUF de menos de 20 B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion medible: IQ1_S tiene KL de 4,95 en WikiText-2 y answer check no evaluado, claramente inviable para uso en produccion.
-- MIX-Q4_K_S y MIX-IQ4_XS obtienen 4/6 y 5/6 en answer check pese a su bajo KL; conviene verificar tareas concretas antes de seleccionar una cuantizacion.
-- Q2_K muestra KL de 0,54 (muy superior a IQ2_M con tamano similar); el autor lo desaconseja explicitamente.
-- Riesgo de alucinacion: no hay datos especificos en la informacion.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; la model card base solo documenta versiones en ingles y chino.
-- Requiere llama.cpp b12847 o superior; versiones antiguas pueden no cargar correctamente estos GGUF MIX.
-- El ejemplo de quickstart omite `--min-p` con valor 0; verbatim de la card: `--min-p 0`. Verificar compatibilidad de parametros en la version de llama.cpp usada.
-- Licencia Apache 2.0 permite uso comercial, pero deben conservarse LICENSE y NOTICE del repositorio.
-- El modelo tiene capacidades de agente orientadas a on-device; en despliegues en servidor conviene evaluar si el rendimiento frente a modelos densos mayores sigue siendo competitivo para la carga concreta.
+- Las afirmaciones de rendimiento (AA-Index, CMO 2026, IMO 2026) proceden de la model card del autor y no se acompañan de datos reproducibles en el repositorio consultado.
+- Las cuantizaciones agresivas degradan la fidelidad de forma notable: IQ1_S presenta KL de 4,95 en WikiText-2, y Q2_K es peor que MIX-IQ2_M con tamano casi identico; el propio autor recomienda evitar Q2_K.
+- No hay informacion sobre sesgos, datos de entrenamiento, composicion del dataset ni procesos de alineacion (RLHF/DPO), lo que dificulta evaluar riesgos de contenido.
+- Riesgo de alucinacion: no hay documentacion especifica; el autor menciona el uso de `--min-p 0` como ajuste de muestreo recomendado.
+- El soporte de idiomas no esta documentado; la model card del base enlaza versiones en ingles y chino, sin listado formal, por lo que no hay garantia para castellano.
+- El soporte de tool calling, agentes multi-paso y protocolo de herramientas no esta detallado en la informacion disponible; la compatibilidad con arneses de agente es una afirmacion del autor.
+- Requisitos de despliegue: llama.cpp b12847 o posterior; otras herramientas (vLLM, TGI, Ollama) no estan documentadas.
+- Licencia Apache 2.0: permite uso comercial con cumplimiento de las obligaciones de la licencia y del archivo NOTICE incluido en el repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/minicpm5-15b-a2.5b-gguf/
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/minicpm5-15b-a2.5b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
-- arXiv 2602.09003 (referenciado en tags): no disponible como enlace directo en la informacion
-- Wiki MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
-- Repo GitHub MiniCPM: https://github.com/OpenBMB/MiniCPM
+- MiniCPM Wiki (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
+- Repositorio OpenBMB/MiniCPM: https://github.com/OpenBMB/MiniCPM
 - UltraData: https://openbmb.cn/ultradata/
-- Online Demo: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-GGUF/blob/main/accuracy-by-size.csv
+- Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
+- README en chino del modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/main/README-cn.md
+- Paper referenciado en las etiquetas del repositorio (sin enlace en la model card): arxiv:2602.09003

@@ -2,94 +2,114 @@
 
 ## Resumen
 
-Tunnel-Taught Qwen3.5-4B Designer es un adaptador LoRA (dos, en realidad: uno de SFT y otro de GRPO) sobre el modelo base Qwen/Qwen3.5-4B, publicado por ZuhalSicim dentro del proyecto Tunnel-Taught. El adaptador especializa al modelo en una tarea muy concreta de diseno aerodinamico: escribir el contorno (outline) de un carenado o fairing alrededor de una o varias cargas circulares, de modo que un tunel de viento 2D basado en lattice Boltzmann mida la resistencia (drag) resultante. La recompensa del entrenamiento por refuerzo es exclusivamente la resistencia medida por ese simulador, lo que lo convierte en un ejemplo de RL con recompensas verificables aplicado a IA para ciencia e ingenieria.
+`tunnel-taught-qwen3.5-designer` es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, publicado por el usuario ZuhalSicim dentro del proyecto Tunnel-Taught. Su propósito es específico y poco habitual: generar el contorno (outline) de un carenado aerodinámico alrededor de uno o varios cargos circulares, de modo que un túnel de viento 2D basado en lattice Boltzmann mida la resistencia aerodinámica resultante. El modelo no se entrena con textos genéricos, sino con recompensas verificables procedentes de esa simulación física.
 
-El interes del experimento es metodologico: el adaptador se entrena con 64 tareas en las que nunca aparece la configuracion del examen (un unico circulo en el origen), de forma que se evalua la generalizacion a una geometria no vista. Sobre el examen a Reynolds 100, el modelo pasa de una mediana de drag de 2.021 sin ajuste a 1.127 tras SFT y 1.119 tras GRPO, lo que supone eliminar aproximadamente un 25-26 % de la resistencia respecto a la carga desnuda (1.509). El adaptador ocupa 0.5 GB en el repositorio y se distribuye bajo licencia Apache 2.0.
+El repositorio contiene dos adaptadores: uno de ajuste supervisado (SFT) sobre las mejores geometrías encontradas por un optimizador CMA-ES en las tareas de entrenamiento, y otro de GRPO entrenado encima del anterior usando la resistencia medida por el juez de práctica como única recompensa. El modelo base tiene 4.000 millones de parámetros y el adaptador ocupa aproximadamente 0,5 GB en el repositorio.
+
+Su relevancia radica en dos factores. Primero, demuestra un flujo de trabajo de IA para ciencia con recompensas verificables: el entorno físico actúa como profesor y como evaluador. Segundo, lo hace sin contaminación: ninguna de las 64 tareas de entrenamiento contiene el cargo del examen (un círculo aislado en el origen) a ningún número de Reynolds, lo que permite medir la generalización real a una geometría nunca vista. En el examen (Reynolds 100, arrastre del cargo desnudo 1,509) el adaptador SFT alcanza una mediana de 1,127 y el reforzado 1,119, frente a 2,021 del modelo base sin ajustar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptadores LoRA acoplados; rango 32, alpha 64, dropout 0, en todas las capas lineales |
-| Parametros totales | No disponible (el modelo base Qwen3.5-4B tiene 4B; el adaptador LoRA no reporta su recuento) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptadores LoRA; rango 32, alpha 64, dropout 0 en todas las capas lineales |
+| Parametros totales | 4.000 millones en el modelo base; tamano del adaptador no disponible (repo de 0,5 GB) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite las cuantizaciones habituales de Qwen3.5-4B) |
+| Tipos de cuantizacion | No disponible en la model card; al ser adaptadores PEFT en safetensors, la cuantizacion depende del modelo base |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA, dos carpetas: `sft-adapter` y `grpo-adapter`) |
+| Formato de pesos | Safetensors (adaptadores PEFT/LoRA en dos carpetas: `sft-adapter` y `grpo-adapter`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT sobre Qwen/Qwen3.5-4B en la revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`, usando solo la parte de texto (`AutoModelForCausalLM`). Se publican dos adaptadores: `sft-adapter`, entrenado con supervisado sobre las mejores formas que encontro un optimizador CMA-ES en las tareas de entrenamiento, y `grpo-adapter`, entrenado con GRPO sobre el modelo con el adaptador SFT ya fusionado, usando como unica recompensa la resistencia medida por el juez de practica (el tunel de lattice Boltzmann). Por tanto, el adaptador GRPO solo funciona apilado sobre el SFT. La configuracion LoRA es rango 32, alpha 64 y dropout 0 en todas las capas lineales.
+El modelo es un ajuste por LoRA de Qwen/Qwen3.5-4B (revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`), usando únicamente la parte de texto mediante `AutoModelForCausalLM`. Los adaptadores tienen rango 32, alpha 64 y dropout 0 aplicados a todas las capas lineales. El flujo de entrenamiento tiene dos etapas sobre una única NVIDIA T4 en Kaggle, sin bfloat16: pesos en float16 y adaptadores en float32 bajo precisión mixta automática. Para caber en 15 GB se usa una respuesta por pasada hacia delante, recomputación de activaciones y generación en grupos de 8 respuestas.
 
-El entrenamiento se realizo en una unica NVIDIA T4 de Kaggle, sin bfloat16: pesos en float16 y adaptadores en float32 bajo precision mixta automatica. Cada paso del SFT procesa 16 lecciones; cada paso de GRPO, 64 respuestas (8 prompts con 8 respuestas cada uno). Para caber en 15 GB se uso una respuesta por pasada forward, recomputacion de activaciones y generacion de respuestas en grupos de 8. El SFT duro 2 epocas (63 minutos con su medicion) y el GRPO se detuvo por limite de tiempo de 8.8 horas tras 57 pasos. La innovacion principal no esta en la arquitectura sino en el bucle de entrenamiento: recompensas verificables calculadas por un simulador fisico (lattice Boltzmann 2D) en lugar de juicios humanos o heuristicas.
+La etapa supervisada duró 2 épocas (63 minutos con su medición) y se entrenó sobre las mejores formas que un optimizador CMA-ES encontró en las tareas de entrenamiento, con 16 lecciones por paso. La etapa de GRPO partió del modelo con el adaptador SFT fusionado, usó el arrastre del juez de práctica como única recompensa y se detuvo por límite de tiempo tras 57 pasos (8,8 horas); cada paso agrupa 64 respuestas (8 prompts × 8 respuestas). El entorno de simulación emplea un solver lattice Boltzmann 2D, y el proyecto incluye también un solver 3D D3Q19 en float64 con paredes curvas de Bouzidi implementado con NVIDIA Warp (autodiferenciación), que pasa el benchmark estacionario Schäfer-Turek 3D-1Z con arrastre medio de 6,243 y sustentación media de 0,00951.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a la escritura de contornos geometricos (outlines) de carenados alrededor de una o varias cargas circulares.
-- Razonamiento de diseno aerodinamico guiado por simulacion: el modelo produce geometrias que un tunel de viento 2D de lattice Boltzmann evalua y puntua por resistencia.
-- Aprendizaje por refuerzo con recompensa verificable (GRPO) sobre la resistencia medida por el juez de practica.
-- Capacidad de generalizacion a configuraciones de carga no vistas durante el entrenamiento (el examen con un solo circulo en el origen no aparece en las 64 tareas de entrenamiento).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- Capacidades multilingues: solo ingles.
+- Generación de texto orientada a la escritura de contornos (outlines) geométricos para carenados aerodinámicos alrededor de cargos circulares.
+- Diseño con uno o varios cargos por tarea: el entrenamiento cubrió tareas de dos y tres cargos.
+- Razonamiento de ingeniería dentro del bucle de evaluación: las respuestas se leen como contornos y se validan por un juez de simulación.
+- Optimización guiada por recompensa verificable (GRPO) con la resistencia aerodinámica como señal.
+- Capacidades generales heredadas del modelo base Qwen3.5-4B en generación de texto; la model card no detalla tool calling, agentes ni modo de razonamiento para este modelo concreto.
+- Soporte multilingüe limitado al inglés según la metadata del repositorio.
+- No se documentan capacidades de visión, audio, matemáticas generales ni código más allá de lo que aporte el modelo base, no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Optimizacion de formas aerodinamicas en diseno conceptual: el modelo genera contornos de carenado para una o varias cargas circulares y el simulador mide la resistencia, lo que permite iterar rapidamente sobre geometrias antes de pasar a CFD de alta fidelidad. Es adecuado porque el adaptador fue entrenado directamente contra ese juez.
-- Generacion de candidatos iniciales para optimizadores clasicos: las formas producidas por el modelo (mediana de drag 1.119 en el examen) pueden servir como semillas para CMA-ES o para un solver D3Q19 3D, reduciendo el numero de evaluaciones necesarias.
-- Estudio de generalizacion en IA para ciencia: el montaje sin fuga de datos (el examen no aparece en entrenamiento) permite usar el adaptador como banco de pruebas para medir si el RL con recompensas fisicas generaliza a geometrias no vistas.
-- Docencia e investigacion en RL con recompensas verificables: el par de adaptadores SFT + GRPO y el juez de lattice Boltzmann constituyen un ejemplo reproducible de pipeline TRL/GRPO con recompensa calculada por simulacion.
-- Prototipado de agentes de diseno asistido: el modelo puede integrarse en un bucle donde propone un contorno, el simulador lo evalua y el resultado se realimenta, como en el agente defendido descrito en el proyecto (auditoria Break-In con 0/17 inyecciones de prompt superadas).
-- Evaluacion comparativa de modelos en tareas de fisica 2D: el examen a Reynolds 100 con drag de referencia 1.509 permite ordenar modelos base sin ajustar (Qwen3.5-4B en 2.021, LFM3-1.7B en 1.523) frente a modelos especializados.
+- **Optimización de carenados en aerodinámica de vehículos**: el modelo propone contornos alrededor de uno o varios cargos circulares y el túnel lattice Boltzmann mide la resistencia; sirve como generador inicial de candidatos en un bucle de diseño iterativo.
+- **Investigación en IA para ciencia con recompensas verificables**: el modelo es una reproducción reproducible de un pipeline SFT + GRPO donde la recompensa proviene de una simulación física, útil para estudiar generalización y contaminación de tareas.
+- **Evaluación de generalización a geometrías no vistas**: al excluir el cargo del examen de las 64 tareas de entrenamiento, el adaptador sirve como referencia para medir si un modelo pequeño generaliza a configuraciones nuevas.
+- **Comparación de estudiantes por tamaño bajo el mismo profesor**: el proyecto compara Qwen3.5-4B con LFM3-1.7B entrenados con las mismas tareas y metodología; útil para estudiar escalado en tareas de diseño con recompensa física.
+- **Prototipado en hardware de consumo**: el entrenamiento completo cabe en una NVIDIA T4 de Kaggle y la inferencia puede ejecutarse sobre el modelo base de 4B, lo que permite experimentar en GPUs modestas.
+- **Auditoría de seguridad de agentes de diseño**: el proyecto incluye auditorías Break-In (0/17 inyecciones de prompt resistidas frente a 12/17 del agente sin defensa, y 21/21 ataques de API bloqueados), relevantes para desplegar agentes de diseño en entornos con herramientas externas.
+- **Diseño de canales y conductos**: el mismo esquema de cargos circulares y carenado es aplicable a obstáculos dentro de flujos confinados, con el solver 2D o el 3D incluido en el proyecto.
 
 ## Benchmarks y rendimiento
 
-Examen: un circulo en el origen, Reynolds 100, drag de la carga desnuda 1.509; 10 intentos por etapa en una Kaggle T4, puntuados por el juez oficial (judge 2). El modelo ocupa el puesto 8 de 38 disenadores puntuados.
+Examen: círculo único en el origen, Reynolds 100, arrastre del cargo desnudo 1,509, 10 intentos por etapa en Kaggle T4 puntuados por el juez oficial (juez 2). Clasificación sobre 38 diseñadores puntuados.
 
-| Etapa | Puesto de 38 | Intentos puntuados | Mejor | Mediana | Peor | Drag eliminado (mediana) |
+| Etapa | Puesto de 38 | Intentos puntuados | Mejor | Mediana | Peor | Arrastre eliminado (mediana) |
 |---|---|---|---|---|---|---|
-| Sin ajuste (base) | 36 | 5 de 10 | 1.509 | 2.021 | 3.839 | -34 % |
-| Supervisado (sft-adapter) | 10 | 10 de 10 | 1.109 | 1.127 | 1.160 | 25 % |
-| Reforzado (grpo-adapter) | 8 | 10 de 10 | 1.115 | 1.119 | 1.132 | 26 % |
+| Sin ajustar | 36 | 5 de 10 | 1,509 | 2,021 | 3,839 | -34 % |
+| Supervisado (SFT) | 10 | 10 de 10 | 1,109 | 1,127 | 1,160 | 25 % |
+| Reforzado (GRPO) | 8 | 10 de 10 | 1,115 | 1,119 | 1,132 | 26 % |
 
-Comparaciones reportadas en la model card: LFM3-1.7B entrenado del mismo modo alcanzo mediana 1.118 en ambas etapas (puestos 7 y 6 de 38); el primer estudiante, que si vio la carga del examen en entrenamiento, llego a 1.117 supervisado y 1.103 reforzado (puesto 1 de 38, 1.2 minutos por intento y 5.82 USD de computo). En 63 de 100 pares de intentos (supervisado frente a reforzado), el reforzado obtiene menor drag. Modelos frontera sin ajustar en el mismo examen: Claude Fable 1.105, Gemini 4 Neon 1.105, GPT-6.2 Astra 1.117; busqueda aleatoria ciega 1.237.
+Otras referencias del mismo tablero de 42 diseñadores (38 puntuados):
+
+| Modelo | Resultado en el examen |
+|---|---|
+| LFM3-1.7B (mismo entrenamiento, sin cargo del examen) | mediana 1,118 en ambas etapas (puestos 7 y 6) |
+| Primer estudiante con el cargo del examen en tareas | 1,117 supervisado, 1,103 reforzado (puesto 1) |
+| Claude Fable | 1,105 |
+| Gemini 4 Neon | 1,105 |
+| GPT-6.2 Astra | 1,117 |
+| Búsqueda aleatoria ciega | 1,237 |
+| LFM3-1.7B sin ajustar | 1,523 |
+
+Resultados adicionales publicados: en 63 de 100 parejas de intentos (supervisado frente a reforzado), el reforzado obtiene menor arrastre. La prueba pre-registrada de reward hacking con una política libre de 64 vértices entrenada solo con el juez de práctica no mostró hacking (puntuación de juego de -0,23 a +0,04 puntos en el paso 100). Tareas de entrenamiento reservadas: no se dispone de la tabla completa en la información proporcionada. Solver 3D: 401 MLUPS en una AMD RX 6950 XT vía ZLUDA; el caso inestable 3D-2Z sigue abierto (arrastre pico 3,390 y 287 MLUPS). CMA-ES oficial alcanza 1,097 frente a 1,098 de la búsqueda prolongada, dentro de la dispersión de rejilla de 0,013.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El entrenamiento cupo en 15 GB de una NVIDIA T4 (float16 en pesos, float32 en adaptadores, recomputacion de activaciones). Para inferencia, el modelo base Qwen3.5-4B en float16 requiere del orden de 8-9 GB mas el adaptador (0.5 GB en el repositorio), aunque la cifra exacta no se reporta.
-- GPU recomendadas: NVIDIA T4 (usada en entrenamiento y evaluacion), A100, H100 para mayor throughput; cualquier GPU consumer con al menos 12-16 GB de VRAM deberia poder cargar el modelo base en float16.
-- Cabe en GPU consumer: si, en tarjetas tipo RTX 4090 o RTX 3090 en float16; en GPUs de 8 GB seria necesario cuantizar el modelo base.
-- Opciones de despliegue: al ser un adaptador PEFT sobre Qwen3.5-4B, puede servirse con los runners habituales de transformers/PEFT, vLLM o TGI cargando el modelo base y el adaptador; no se documenta compatibilidad con llama.cpp u Ollama en la informacion disponible.
-- Latencia y throughput: no disponible. El proyecto reporta 1.2 minutos por intento para el estudiante LFM3-1.7B en el examen, pero no para este adaptador.
+- VRAM para inferencia: el adaptador se carga sobre Qwen3.5-4B; con pesos en float16 se estima del orden de 8-10 GB considerando pesos y caché, aunque la model card no publica cifras.
+- GPU de entrenamiento citadas: una NVIDIA T4 de Kaggle (16 GB) fue suficiente para SFT y GRPO con recomputación de activaciones y generación por grupos de 8.
+- GPU de consumo: con cuantización del modelo base (GGUF de 4 bits) cabría en GPUs de 8-12 GB, aunque la cuantización del adaptador no está documentada; no disponible como dato verificado.
+- Opciones de despliegue: biblioteca `peft` sobre Transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio. El primer estudiante de la serie se ejecutó en 1,2 minutos por intento por 5,82 USD de cómputo alquilado (LFM3-1.7B).
+- Latencia y throughput: no disponibles para este modelo en la información proporcionada; la etapa GRPO se detuvo por límite de 8,8 horas tras 57 pasos en T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Drag mediano en el examen (Reynolds 100) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resultado en el examen (mediana) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tunnel-Taught Qwen3.5-4B Designer (este) | 4B + LoRA (adaptador 0.5 GB) | No disponible | 1.127 (SFT) / 1.119 (GRPO) | Apache 2.0 | Hugging Face (PEFT) |
-| Tunnel-Taught LFM3-1.7B Fair Designer | 1.7B + LoRA | No disponible | 1.118 (ambas etapas) | No disponible en la informacion | Hugging Face |
-| Primer estudiante Tunnel-Taught (LFM3-1.7B, con carga del examen en entrenamiento) | 1.7B + LoRA | No disponible | 1.117 (SFT) / 1.103 (GRPO) | No disponible en la informacion | Hugging Face |
-| Qwen3.5-4B sin ajustar | 4B | No disponible | 2.021 | Apache 2.0 (modelo base) | Hugging Face |
+| tunnel-taught-qwen3.5-designer (SFT/GRPO) | 4B + LoRA | no disponible | 1,127 / 1,119 | Apache 2.0 | Hugging Face |
+| tunnel-taught-lfm3-fair-designer | 1,7B + LoRA | no disponible | 1,118 / 1,118 | no disponible | Hugging Face |
+| Primer estudiante (LFM3 con cargo del examen) | 1,7B + LoRA | no disponible | 1,117 / 1,103 | no disponible | Hugging Face |
+| Qwen3.5-4B sin ajustar | 4B | no disponible | 2,021 | Apache 2.0 | Hugging Face |
+
+El modelo más grande no supera al de 1,7B en este examen; la diferencia principal respecto al primer estudiante es la ausencia del cargo de examen en las tareas de entrenamiento, lo que hace que su resultado sea una medida más limpia de generalización.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el adaptador solo esta entrenado para escribir contornos de carenados alrededor de cargas circulares en 2D; fuera de esa tarea su comportamiento no esta caracterizado.
-- Idioma: solo ingles.
-- Contexto: la longitud de contexto no se documenta; no debe asumirse la del modelo base sin verificarla.
-- Rendimiento: el modelo base sin ajustar falla en el examen (mediana 2.021, peor que la carga desnuda, con 2 de 10 intentos agotando la memoria de la tarjeta y 3 contornos rechazados por el juez); el adaptador corrige esto pero su techo (1.119) queda por detras del primer estudiante (1.103) y de modelos frontera sin ajustar (1.105).
-- El adaptador GRPO depende del SFT: debe cargarse sobre el modelo con `sft-adapter` fusionado; usarlo solo no es valido.
-- Entrenamiento limitado: el GRPO se detuvo por tiempo tras 57 pasos, frente a 202 del primer estudiante en una tarjeta mas rapida, por lo que el margen de mejora por refuerzo no esta agotado.
-- Riesgo de alucinacion: no se reportan tasas especificas; al ser un modelo de texto que genera geometrias, los contornos invalidos son posibles (el juez rechazo 3 de 10 intentos en el modelo base).
-- Licencia Apache 2.0 permite uso comercial, pero debe respetarse tambien la licencia del modelo base Qwen3.5-4B.
-- Los resultados del examen provienen de 10 intentos por etapa en una unica configuracion (Reynolds 100, un circulo); la varianza entre intentos es apreciable (mejor 1.109 frente a peor 1.160 en SFT).
+- El alcance es muy estrecho: está entrenado para escribir contornos de carenado alrededor de cargos circulares en 2D, no para diseño aerodinámico general.
+- El examen resulta de un solo caso (círculo en el origen a Reynolds 100) con 10 intentos por etapa; la muestra es reducida.
+- Solo inglés según la metadata; no se documenta soporte multilingüe.
+- El adaptador GRPO depende del SFT: debe aplicarse sobre el modelo con `sft-adapter` fusionado, según indica la model card.
+- La etapa GRPO se detuvo por tiempo tras 57 pasos, mientras que el primer estudiante completó 202 pasos en una tarjeta más rápida; el efecto de este recorte no está cuantificado.
+- Riesgo de alucinación geométrica: en el modelo sin ajustar, dos intentos agotaron la memoria de la tarjeta escribiendo y tres contornos fueron rechazados por el juez; el ajuste reduce pero no necesariamente elimina los contornos inválidos.
+- Autodiferenciación de NVIDIA Warp: el descenso de gradiente choca con un muro de ruido de 4-5x por ejecución cerca del mínimo, lo que limita la precisión de la búsqueda por gradiente.
+- Dependencia de un juez simulado: los resultados dependen del solver lattice Boltzmann y del juez de práctica; la prueba de reward hacking no detectó gaming, pero se limita a una política de 64 vértices.
+- Licencia Apache 2.0 permite uso comercial; deben respetarse además los términos del modelo base Qwen/Qwen3.5-4B.
+- Cualquier uso en producción fuera del dominio de contornos 2D con cargos circulares no está validado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ZuhalSicim/tunnel-taught-qwen3.5-designer
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Primer estudiante (LFM3): https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-designer
-- Estudiante LFM3 sin ventaja en el examen: https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-fair-designer
-- Repositorio GitHub (codigo, datos y PDF del paper): https://github.com/zuhalsicim/tunnel-taught
-- Tunel de viento WebGPU interactivo: https://zuhalsicimkaradavut.com/tunnel-taught/
-- Archivo Zenodo: https://doi.org/10.5281/zenodo.24893080
+- [Modelo en Hugging Face](https://huggingface.co/ZuhalSicim/tunnel-taught-qwen3.5-designer)
+- [Modelo base Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
+- [Primer estudiante: tunnel-taught-lfm3-designer](https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-designer)
+- [Variante fair: tunnel-taught-lfm3-fair-designer](https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-fair-designer)
+- [Túnel de viento WebGPU interactivo y tablero](https://zuhalsicimkaradavut.com/tunnel-taught/)
+- [Código, datos y PDF del artículo (GitHub)](https://github.com/zuhalsicim/tunnel-taught)
+- [Archivo Zenodo](https://doi.org/10.5281/zenodo.24893080)
+- [Artículo arXiv:2612.35076](https://arxiv.org/abs/2612.35076)

@@ -2,110 +2,95 @@
 
 ## Resumen
 
-UniLatent es un modelo de adaptadores y sustrato compartido desarrollado por Zihao He y Songhua Liu (School of Artificial Intelligence, Shanghai Jiao Tong University) que implementa un "hub" de espacio latente canonico de coste lineal para interoperar entre VAEs heterogeneos de imagen 2D y video 3D. El problema que resuelve es la incompatibilidad entre espacios latentes de distintos codecs: un latente producido por FLUX.1 no es directamente consumible por el decoder de SDXL, Wan o HunyuanVideo, lo que obliga a decodificar a pixeles y volver a codificar, con la perdida de informacion y el coste computacional que ello implica.
+UniLatent es un modelo de adaptacion de espacios latentes desarrollado por Zihao He y Songhua Liu, del School of Artificial Intelligence de la Shanghai Jiao Tong University, y distribuido bajo el identificador RedRoman/UniLatent en Hugging Face. No es un modelo generativo en el sentido habitual, sino un "hub" latente en espacio canonico que permite la interoperabilidad sin pixeles entre 13 VAE heterogeneos de imagen 2D y video 3D: 6 preentrenados y 7 no vistos durante el entrenamiento.
 
-La propuesta tecnica se apoya en un sustrato espaciotemporal congelado de 53,98 M de parametros, sobre el que se injertan adaptadores por codec (con LoRA fusionable DW-LoRA, rangos r=48 y r=64) que llevan cualquier latente de entrada a un espacio canonico comun y de ahi al latente objetivo. Segun la model card, cubre 13 VAEs (6 preentrenados como "conocidos" y 7 no vistos), con 144 rutas dirigidas componibles y 116 evaluadas, lo que habilita rutas de conversion directas sin pasar por el dominio de pixeles.
+Tecnicamente, el sistema se apoya en un sustrato espaciotemporal congelado y compartido de 53,98M de parametros al que se conectan adaptadores por VAE (DW-LoRA fusionables) que mapean cada espacio latente propietario al espacio canonico comun. El resultado es una arquitectura de coste O(N) en lugar de O(N²), con 144 rutas dirigidas componibles y 116 evaluadas, lo que evita tener que entrenar una pareja de traduccion por cada combinacion de VAE.
 
-Su relevancia ahora es de infraestructura mas que de generacion: no es un modelo generativo de texto ni de imagen, sino una capa de interoperabilidad para pipelines de difusion que mezclan modelos (Flux, SDXL, SD 2.1, Wan, CogVideoX, HunyuanVideo, LTX-Video, Mochi-1, MiniMax-H3, DC-AE), permitiendo reutilizar latentes, LoRAs y etapas intermedias entre ecosistemas distintos. El repositorio ocupa 2,8 GB y la licencia es MIT.
+Su relevancia actual radica en que los pipelines de difusion (FLUX, SDXL, Wan, HunyuanVideo, CogVideoX, LTX, Mochi) usan latentes incompatibles entre si, lo que bloquea el intercambio de latentes, LoRAs y resultados intermedios. UniLatent propone un estandar de facto ligero (2,8 GB de repo, licencia MIT) para saltar entre esos espacios sin pasar por el dominio de pixeles, lo que abre la puerta a composicion de modelos y a LoRA cruzada entre familias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sustrato espaciotemporal congelado con doble mitad encoder/decoder, mas adaptadores por codec con LoRA fusionable (DW-LoRA) |
-| Parametros totales | 53,98 M (sustrato congelado) + 38,72 M (plugins conocidos ancla Wan 2.1) + adaptadores por codec de 18,39 M a 51,37 M (parametros de E/S) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; trabaja sobre latentes con perfiles temporales T=17/31/33/49/65/81) |
-| Tipos de cuantizacion | No disponible; los checkpoints se publican en FP32 (EMA puro, sin estado del optimizador) |
-| Idiomas soportados | No disponible (modelo de espacio latente, sin capacidades linguisticas declaradas) |
+| Arquitectura | Sustrato espaciotemporal dual-half congelado (f_enc, f_dec) mas adaptadores DW-LoRA fusionables por VAE |
+| Parametros totales | 53,98M en el sustrato compartido + 38,72M en el estado anchor/plugins conocidos + 18,39M a 51,37M de parametros de E/S por adaptador |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible (no aplica en el sentido de contexto textual; perfiles temporales con T = 17, 31, 33, 49, 65, 81) |
+| Tipos de cuantizacion | No disponible (checkpoints en FP32; el repositorio no documenta cuantizaciones GGUF, INT8 ni FP16/BF16) |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (substrato y adaptadores) y `.npz` (27 perfiles de soporte temporal causal); incluye `SHA256SUMS.txt` y `manifest.json` |
-
-Detalle de adaptadores por codec (parametros de E/S y LoRA):
-
-| Codec | Modalidad / rejilla | Split | Parametros E/S | LoRA (r) | Modo de injerto |
-|---|---|---|---|---|---|
-| MiniMax-H3 | 3D ViT, 17f, 32ch | No visto | 48,16 M | 15,51 M (r=64) | ViT-18 / 4x-t2 |
-| Wan 2.2 | 3D/2D, 4f, 48ch | Conocido | 31,33 M | 11,76 M (r=48) | 4x-t2 / 8x |
-| CogVideoX | 3D, 4f, 16ch | Conocido | 31,42 M | 11,76 M (r=48) | 2x-t2 / 4x |
-| HunyuanVideo | 3D, 4f, 16ch | No visto | 31,30 M | 11,76 M (r=48) | 2x-t2 / 4x |
-| LTX-2.3 | 3D, 8f, 32x, 128ch | No visto | 37,87 M | 15,51 M (r=64) | 4x-t2 / 4x Wide |
-| LTX-2 | 3D, 8f, 32x, 128ch | No visto | 26,73 M | 11,76 M (r=48) | 4x-t2 / 4x |
-| LTX-Video | 3D, 8f, 32x, 128ch | No visto | 26,73 M | 11,76 M (r=48) | 4x-t2 / 4x |
-| Mochi-1 | 3D, 6f, 12ch | No visto | 18,39 M | 11,52 M (r=48) | Pure-IO (solo encoder) |
-| FLUX.1 | 2D, 8x, 16ch | No visto | 51,37 M | 11,76 M (r=48) | 4x / 2x Wide |
-| SD 2.1 | 2D, 8x, 4ch | Conocido | 51,37 M | 11,76 M (r=48) | 4x / 2x Wide |
-| SDXL 1.0 | 2D, 8x, 4ch | Conocido | 41,25 M | 11,76 M (r=48) | 4x / 2x |
-| DC-AE 32x | 2D, 32x, 32ch | Conocido | 49,52 M | 15,51 M (r=64) | 2x / 4x |
+| Formato de pesos | PyTorch puro en estado EMA (.pt), mas perfiles temporales en .npz; no se distribuyen pesos base de terceros |
+| Rango de LoRA | r = 48 y r = 64 segun adaptador (11,52M a 15,51M de parametros LoRA) |
+| Tamano del repositorio | 2,8 GB |
+| Pipeline en Hugging Face | any-to-any |
 
 ## Arquitectura y entrenamiento
 
-UniLatent no es un transformer generativo ni un modelo de lenguaje: es un sistema de alineamiento de espacios latentes. El nucleo es un sustrato espaciotemporal congelado de 53,98 M de parametros en FP32, con estructura de doble mitad (`f_enc`, `f_dec`), que actua como espacio canonico compartido. Sobre el se injertan adaptadores especificos por codec que proyectan el latente de cada VAE hacia el espacio canonico y desde el hacia el latente del VAE destino. El injerto usa LoRA fusionable (DW-LoRA) con rangos r=48 o r=64 segun la rejilla del codec; la model card declara 0,0 ms de sobrecoste por capa cuando el adaptador esta fusionado.
+UniLatent define un espacio latente canonico compartido al que se proyectan 13 VAE distintos mediante adaptadores ligeros. La pieza central es un sustrato espaciotemporal congelado de 53,98M de parametros (FP32, 206,2 MiB) que actua como sustrato comun B_theta = (f_enc, f_dec). Sobre el se ancla el estado de identidad de Wan 2.1 (38,72M de parametros, 148,0 MiB) y se montan adaptadores por VAE que combinan una interfaz de entrada/salida (entre 18,39M y 51,37M de parametros) con un DW-LoRA de rango 48 o 64. El modo de injerto (graft mode) varia por codec: factorizaciones 2x, 4x, 8x, ViT-18 o Pure-IO segun la rejilla latente del VAE de origen.
 
-El diseno de escalado es lo mas relevante tecnicamente: la model card describe una incorporacion de nuevos codecs "anchor-only" de coste O(N), es decir, anadir un VAE nuevo no requiere reentrenar el sustrato ni el resto de adaptadores, sino solo ajustar el adaptador del nuevo codec frente a un ancla (identidad Wan 2.1). El estado `fm_known_plugins_ema.pt` (38,72 M) contiene esa ancla y la interfaz base de los 6 codecs conocidos. Ademas, se distribuyen 27 perfiles `.npz` de soporte temporal causal (T=17/31/33/49/65/81) que sirven de nucleo a una base de fase continua analitica para reconciliar strides temporales heterogeneos (4f, 6f, 8f, 17f) entre modelos de video.
-
-No se han proporcionado datos sobre el volumen o composicion del dataset de entrenamiento, ni sobre el uso de RLHF o DPO (no tiene sentido en este tipo de modelo). Los pesos son checkpoints EMA puros, sin redistribuir pesos base de VAEs de terceros ("zero third-party base VAE weights redistributed"), lo que es relevante de cara a la licencia. La model card referencia el paper arXiv:2612.40750 y el repositorio GitHub RedRoman/unilatent.
+Los 13 VAE cubiertos son MiniMax-H3 (3D ViT, 17 fotogramas, 32 canales), Wan 2.2 (que sirve tambien de base para MAGI-2 y TurboVAED), CogVideoX, HunyuanVideo, LTX-2.3 y LTX-2.5, LTX-2, LTX-Video, Mochi-1, FLUX.1, SD 2.1, SDXL 1.0 y DC-AE 32x. El sistema soporta strides temporales heterogeneos (4f, 6f, 8f, 17f) mediante 27 perfiles de soporte temporal causal en .npz con T = 17, 31, 33, 49, 65 y 81, que alimentan nucleos de base de fase continua analiticos. La innovacion clave es el coste de incorporacion O(N) con "anchor-only onboarding", frente al O(N²) de entrenar una traduccion por par de VAE, con 144 rutas dirigidas componibles y 116 evaluadas. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, algo por otro lado esperable en un sistema de alineamiento latente y no de modelado de lenguaje.
 
 ## Capacidades
 
-- Traduccion entre espacios latentes de 13 VAEs distintos: imagen 2D (FLUX.1, SDXL 1.0, SD 2.1, DC-AE 32x) y video 3D (Wan 2.2, CogVideoX, HunyuanVideo, LTX-2, LTX-2.3, LTX-Video, Mochi-1, MiniMax-H3).
-- 144 rutas dirigidas componibles entre codecs, con 116 evaluadas segun la model card.
-- Incorporacion de codecs no vistos ("unseen") solo con el adaptador correspondiente, sin reentrenar el sustrato.
-- Fusión de LoRAs concretos por codec (DW-LoRA, r=48/64) con sobrecoste declarado nulo tras fusionar.
-- Soporte de strides temporales heterogeneos (4f, 6f, 8f, 17f) mediante perfiles de soporte temporal causal.
-- Interoperabilidad de latentes 2D y 3D en un mismo espacio canonico, lo que permite puentes imagen-video.
-- No es un modelo de lenguaje: no tiene tool calling, agentes, modo de razonamiento, multilingueismo ni comprension de audio declarados.
+- Traduccion entre espacios latentes de 13 VAE de imagen y video sin reconstruccion en pixeles.
+- Composición de rutas latentes: 144 rutas dirigidas componibles (116 evaluadas), lo que permite encadenar A hacia B hacia C dentro del espacio canonico.
+- Incorporacion de nuevos VAE no vistos mediante onboarding anclado, con 7 codecs no vistos ya soportados (MiniMax-H3, HunyuanVideo, LTX-2/2.3/2.5, LTX-Video, Mochi-1, FLUX.1).
+- Compatibilidad con adaptadores LoRA y con el ecosistema diffusers para integrar las proyecciones en pipelines existentes.
+- Soporte de modos 3D (video) y 2D (imagen) con manejo explicito de rejillas temporales heterogeneas.
+- Perfiles de soporte temporal causal para strides de 4, 6, 8 y 17 fotogramas.
+- No es un modelo de lenguaje: no hay generacion de texto, tool calling, razonamiento multi-paso ni capacidades multilingues documentadas.
 
 ## Casos de uso
 
-- Reutilizacion de latentes entre pipelines de imagen: convertir latentes de FLUX.1 (16 canales, 8x) a los 4 canales y 8x de SDXL o SD 2.1 sin decodificar a pixeles, evitando una vuelta completa de VAE y la perdida asociada a la recompresion.
-- Sugerencia de imagen a video: latente inicial de un modelo 2D (por ejemplo SDXL) proyectado al espacio de un modelo de video (Wan 2.2, CogVideoX o HunyuanVideo) para arrancar la difusion temporal desde una representacion ya establecida, ahorrando pasos de condicionamiento.
-- Reutilizacion de adaptadores y estilos entre familias de difusion: al operar en un espacio canonico comun, un LoRA ajustado en una familia puede trasladarse a otra mediante la composicion de adaptadores, algo util para equipos que mantienen estilos propietarios en varios modelos.
-- Mezcla de modelos en un mismo pipeline de generacion: encadenar VAE de distinta factorizacion (por ejemplo DC-AE 32x con SD 2.1 8x) como etapas de un pipeline de superresolucion o de refino, sin pasar por el dominio de pixeles.
-- Investigacion en alineamiento de representaciones: comparar y transferir rasgos latentes entre 13 codecs de forma controlada, con el ancla Wan 2.1 y el sustrato congelado como referencia comun, lo que facilita estudios reproducibles de geometria latente.
-- Evaluacion de codecs generativos: usar las 144 rutas componibles como banco de pruebas para medir la consistencia de reconstruccion de un VAE frente a los demas, aislando el efecto del codec del efecto del generador.
-- Reaprovechamiento de latentes en pipelines de video largos: con los perfiles temporales (T=17 a 81) se pueden encadenar tramos generados por codecs con strides distintos (Mochi-1 a 6f, LTX a 8f, MiniMax-H3 a 17f) manteniendo coherencia temporal en el espacio canonico.
+- Reutilizacion de LoRAs entre familias de modelos: un LoRA entrenado sobre SDXL puede aplicarse indirectamente sobre FLUX.1 traduciendo a traves del espacio canonico de UniLatent, evitando reentrenar la adaptacion.
+- Composición de pipelines hibridos: usar el VAE de FLUX.1 para codificar una imagen y el de Wan 2.2 para inicializar un fotograma de video, sin pasar por pixeles y sin perdida de la estructura latente.
+- Inicializacion cruzada de video a partir de imagen: codificar con un VAE 2D (SDXL o FLUX) y decodificar en el espacio latente de un VAE 3D (CogVideoX o HunyuanVideo) para arrancar generacion temporal con coherencia de contenido.
+- Aceleracion de investigacion en difusion: comparar el comportamiento de distintos VAE 3D sobre un mismo latente canonico sin reentrenar cada pareja, reduciendo el coste O(N²) a O(N).
+- Estandarizacion de latentes en almacenamiento intermedio: guardar representaciones en el espacio canonico (53,98M de sustrato frente a cientos de millones por VAE completo) y decodificar bajo demanda con el adaptador correspondiente.
+- Mezcla de modelos por partes: combinar un modelo de generacion de imagen con un VAE de video de distinta casa comercial dentro de una misma tuberia de edicion o restyling, aprovechando las rutas componibles.
+- Integracion en herramientas de interoperabilidad tipo diffusers: exponer un unico punto de entrada latente para herramientas que hoy deben soportar N codecs distintos por separado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara cifras estructurales (144 rutas componibles, 116 evaluadas, 13 VAEs, 53,98 M de parametros de sustrato) sin metricas numericas de calidad (PSNR, LPIPS, FID o similares) ni comparaciones con metodos alternativos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona 116 rutas evaluadas de las 144 composibles, pero no aporta tablas numericas con FID, PSNR, LPIPS ni metricas comparables, ni referencias a benchmark de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el sustrato congelado de 53,98 M parametros en FP32 ocupa unos 206,2 MiB; los plugins conocidos, unos 148,0 MiB. Cada adaptador ocupa entre 114,5 MiB (Mochi-1) y 248,5 MiB (DC-AE 32x). Con un adaptador cargado conjuntamente, la huella de pesos ronda los 0,5-0,6 GB, mas el coste de los VAEs originales que se interconectan, que dominan el consumo real.
-- GPU recomendadas: cualquier GPU CUDA con al menos 8 GB de VRAM para el sustrato y adaptadores; en la practica el limite lo ponen los VAEs de imagen y video del pipeline (modelos de video como HunyuanVideo o Wan requieren GPU de 24-80 GB segun precision y resolucion).
-- Cabe en GPU de consumo: si, el sustrato y los adaptadores caben en cualquier RTX con 8 GB o mas; el codigo de ejemplo declara soporte para `cuda:0` y `npu:0` (Ascend).
-- Opciones de despliegue: el repositorio se publica como libreria PyTorch (`library_name: pytorch`) con codigo oficial en GitHub; no se mencionan conversiones a GGUF, vLLM, Ollama ni TGI, y no aplica, porque no es un modelo autoregresivo.
-- Latencia y throughput estimados: no disponible; la model card solo afirma 0,0 ms de sobrecoste por capa con adaptadores fusionados.
+- El sustrato congelado y los adaptadores son pequenos en comparacion con un VAE completo: 206,2 MiB (sustrato) + 148,0 MiB (estado anchor) + entre 114,5 MiB y 248,5 MiB por adaptador. El conjunto completo de codificador, descodificador y adaptador cabe holgadamente en cualquier GPU consumer actual.
+- Para inferencia con un solo adaptador son suficientes 8 GB de VRAM; con el conjunto completo de 13 adaptadores mas sustrato, el estado residente se situa por debajo de 5 GB en FP32.
+- GPU recomendadas: RTX 4090, RTX 3090, A100, H100 y cualquier GPU con >= 8 GB de VRAM; tambien se documenta ejecucion en acceleradores NPU (torch.device("npu:0")).
+- Opciones de despliegue: carga nativa en PyTorch con el codigo oficial (scripts.train_fm_gate.load_fm_foundation y _load_merged_adapter_bundle); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- La fusion de DW-LoRA por capa tiene un sobrecoste declarado de 0,0 ms tras el merge, por lo que la latencia en inferencia se limita basicamente a la del VAE subyacente sobre el que se integre, no al propio hub.
+- No se publican cifras de throughput ni latencia end-to-end en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / alcance | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Enfoque |
 |---|---|---|---|---|---|
-| UniLatent | Hub de interoperabilidad entre espacios latentes (adaptadores + sustrato congelado) | 53,98 M sustrato + 18,39-51,37 M por adaptador | 13 VAEs, 144 rutas, perfiles temporales hasta T=81 | MIT | Hugging Face y GitHub |
-| Otros metodos de alineamiento entre VAEs | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
-| VAE individual (FLUX.1, SDXL, Wan, etc.) | Codec de un solo modelo, sin interoperabilidad | No disponible en la informacion proporcionada | Un unico espacio latente | Variable por modelo | Hugging Face, distintos repos |
+| UniLatent | 53,98M sustrato + adaptadores de 18,39M a 51,37M | No aplica | MIT | Hugging Face (RedRoman/UniLatent) | Hub latente entre 13 VAE 2D/3D, onboarding O(N) |
+| Wan 2.2 | No disponible en esta ficha | No disponible | No disponible | Hugging Face, codigo abierto | Generacion de video 3D; usado aqui como ancla de identidad |
+| FLUX.1 | No disponible en esta ficha | No disponible | No disponible | Hugging Face, codigo abierto | Generacion de imagen 2D, VAE 8x 16ch |
+| SDXL 1.0 | No disponible en esta ficha | No disponible | No disponible | Hugging Face, codigo abierto | Generacion de imagen 2D, VAE 8x 4ch |
 
-No se identifican en la informacion disponible alternativas publicas equivalentes al planteamiento de hub canonico multi-VAE, por lo que la comparativa con modelos de la misma categoria queda incompleta.
+No se identifican en la informacion disponible competidores directos que propongan un espacio latente canonico multi-VAE; los modelos listados son codecs que UniLatent usa como destino u origen de las traducciones, no alternativas funcionales al hub.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de infraestructura: no genera texto, imagenes ni video por si mismo; su calidad final depende por completo de los VAEs que se conectan.
-- La model card no publica metricas cuantitativas de fidelidad de las traducciones latentes (PSNR, LPIPS u otras), por lo que no hay evidencia numerica verificable de la calidad de las 116 rutas evaluadas.
-- Existe riesgo de deriva acumulada en rutas componibles de varios saltos (A a B a C): cada proyeccion introduce error y no se documenta la degradacion por longitud de ruta.
-- No se proporcionan datos de idiomas, sesgos ni evaluacion cualitativa; la ausencia de sesgos no puede asumirse.
-- Los checkpoints son FP32 exclusivamente, sin versiones cuantizadas publicadas; el despliegue en entornos con VRAM ajustada exige cuantizar por cuenta propia o recurrir a los VAEs externos en precision reducida.
-- Los pesos se publican sin incluir los VAEs base de terceros: el usuario debe descargar y respetar por separado las licencias de FLUX.1, SDXL, Wan, HunyuanVideo, LTX, Mochi, MiniMax-H3 y DC-AE, algunas de ellas restrictivas para uso comercial.
-- La licencia MIT cubre los pesos y el codigo publicados, pero no exime de las condiciones de los modelos conectados.
-- El soporte de la comunidad es practicamente inexistente en el momento de la consulta: 0 descargas y 0 likes, lo que implica ausencia de validacion independiente y de issues resueltas.
-- El codigo de ejemplo importa funciones internas de entrenamiento (`scripts.train_fm_gate`, `load_fm_foundation`, `_load_merged_adapter_bundle`), una API no estabilizada sujeta a cambios.
-- La model card describe destinos de ejecucion CUDA y NPU, pero no hay soporte declarado para Apple Silicon ni CPU, y no se documenta FlashAttention ni aceleracion especifica.
+- Cobertura cerrada a los 13 VAE listados: incorporar un VAE nuevo requiere ejecutar el onboarding anclado (etiquetas de rejilla, stride temporal, LoRA, modo de injerto), no es automatico.
+- La transformacion latente no es exenta de perdida: no se publican metricas de reconstruccion (PSNR, LPIPS) que cuantifiquen la fidelidad de la ruta traducida frente a trabajar en el espacio nativo.
+- Ausencia total de benchmarks publicados en la informacion disponible, lo que impide evaluar objetivamente el rendimiento frente a alternativas.
+- No hay documentacion sobre cuantizaciones: los checkpoints son FP32 y no se ofrece version BF16/FP16 ni GGUF; el despliegue en entornos con poca memoria puede requerir conversion manual.
+- El repositorio tiene solo 2 descargas y 2 "likes" en Hugging Face y fue creado el 25 de diciembre de 2026: es un lanzamiento muy reciente, con poca validacion comunitaria.
+- El codigo depende del paquete scripts del repositorio oficial (scripts.train_fm_gate); la API publica con la que se integrara en diffusers no esta documentada en la model card.
+- No es un modelo de proposito general: no genera texto, no soporta tool calling ni agentes, y no se ha disenado para tareas de lenguaje.
+- Riesgo de alucinacion no aplicable en el sentido habitual del termino; el riesgo equivalente seria la deriva latente acumulada al encadenar muchas rutas componibles, algo que la model card no cuantifica.
+- No se describen sesgos conocidos ni restricciones de uso comercial; la licencia MIT permite uso comercial, pero conviene verificar que los VAE base de terceros (FLUX, SDXL, Wan, etc.) imponen sus propias condiciones cuando se usan sus pesos reales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RedRoman/UniLatent
-- Paper (arXiv:2612.40750): https://arxiv.org/abs/2612.40750
-- Repositorio GitHub: https://github.com/RedRoman/unilatent
-- Licencia: https://huggingface.co/RedRoman/UniLatent/blob/main/LICENSE
-- Checksums: https://huggingface.co/RedRoman/UniLatent/blob/main/SHA256SUMS.txt
-- Manifiesto: https://huggingface.co/RedRoman/UniLatent/blob/main/manifest.json
+- Hugging Face del modelo: https://huggingface.co/RedRoman/UniLatent
+- Paper (arXiv): https://arxiv.org/abs/2612.40750
+- Repositorio GitHub del proyecto: https://github.com/RedRoman/unilatent
+- Licencia MIT en el repositorio: https://huggingface.co/RedRoman/UniLatent/blob/main/LICENSE
+- Comprobacion de checksums: https://huggingface.co/RedRoman/UniLatent/blob/main/SHA256SUMS.txt
+- Manifiesto de pesos: https://huggingface.co/RedRoman/UniLatent/blob/main/manifest.json

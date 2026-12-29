@@ -2,68 +2,74 @@
 
 ## Resumen
 
-`dronefreak/gc10det-rfdetr-small` es un detector de objetos RF-DETR Small ajustado (fine-tuning) sobre el conjunto de datos GC10-DET de defectos superficiales en acero laminado. Lo publica el usuario dronefreak como parte del zoo de modelos de DetectionBench, un proyecto que aplica una receta de entrenamiento y evaluacion comun a varios detectores para compararlos de forma homogenea. El modelo parte de `Roboflow/rf-detr-small` y se distribuye con licencia Apache 2.0.
+`dronefreak/gc10det-rfdetr-small` es un modelo de deteccion de objetos especializado en defectos superficiales de acero laminado, obtenido mediante fine-tuning de Roboflow `rf-detr-small` (familia de transformers de deteccion en tiempo real, RF-DETR) sobre el dataset GC10-DET. Lo publica el usuario `dronefreak` dentro del proyecto DetectionBench, que agrupa recetas de entrenamiento y evaluacion homogeneas para deteccion en distintos dominios; este es el primer conjunto de datos de inspeccion industrial del proyecto.
 
-El problema que resuelve es la inspeccion automatica de superficies metalicas en entornos industriales: detectar diez tipos de defecto (arrugas, inclusiones, manchas de aceite, poros de punzonado, lineas de soldadura, entre otros) en imagenes de linea en escala de grises. El modelo tiene 32,1 millones de parametros y, segun el autor, alcanza 76,07 de mAP@50 y 42,51 de mAP@50-95 en el split de test de GC10-DET, con una latencia de 1,64 ms por imagen (610 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER.
+La arquitectura es de tipo detection transformer (DETR) con backbone preentrenado derivado de DINOv2, sin NMS, y suministra cajas en espacio de imagen. El checkpoint tiene 32,1 millones de parametros, supera el rendimiento en mAP@50 de todos los detectores comparados en la model card y alcanza 610 FPS con TensorRT en bf16 sobre una RTX 4070 SUPER. Su interes tecnico actual reside en que establece una referencia reproducible para defectos de superficie en acero laminado con licencia Apache 2.0, cambia el foco respecto a los detectores tipo YOLO en escenas naturales, y documenta con transparencia las clases de defecto mas y menos representadas.
 
-Es relevante ahora porque RF-DETR es una arquitectura de deteccion en tiempo real basada en transformer presentada en ICLR 2026, y este checkpoint demuestra su aplicacion a un dominio industrial concreto con datos escasos (1.840 imagenes de entrenamiento). Ademas, la model card documenta de forma transparente las limitaciones del split y del conjunto, lo que facilita evaluar si el modelo es trasladable a un caso real de control de calidad.
+El modelo detecta en 10 clases: `crease`, `crescent_gap`, `inclusion`, `oil_spot`, `punching_hole`, `rolled_pit`, `silk_spot`, `waist_folding`, `water_spot` y `welding_line`. Su dominio son imagenes grayscale de linea de inspeccion industrial, no fotografias en escena natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Small (detector transformer basado en DINOv2, con backbone preentrenado) |
-| Parametros totales | 32,1 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada de imagen a 512 px en evaluacion) |
-| Tipos de cuantizacion | no disponible (la model card menciona inferencia en TensorRT bf16, no cuantizacion del checkpoint) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Arquitectura | Detection transformer (RF-DETR) con backbone DINOv2, sin NMS |
+| Parametros totales | 32,1 M (declarado en la model card; recuento no verificado por la plataforma) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision con entrada fija de 512 px en entrenamiento) |
+| Tipos de cuantizacion | no disponible (la model card solo indica bf16 con TensorRT) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y PyTorch (`checkpoint_best_total.pth`); tamano del repo 0,3 GB |
+| Formato de pesos | safetensors en el repo; `checkpoint_best_total.pth` (PyTorch) para `rfdetr.RFDETRSmall` |
+| Tamano del repo | 0,3 GB |
+| Libreria | rfdetr |
+| Pipeline | object-detection |
+| Dataset de entrenamiento | dronefreak/GC10-DET (2300 imagenes, 1840 de entrenamiento, 10 clases) |
+| Resolucion de inferencia | 512 px (mencionada en la model card) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un RF-DETR Small, un detector de objetos en tiempo real de la familia RF-DETR (Real-Time Detection Transformer), presentada en el articulo `arxiv:2511.09554` (ICLR 2026). La arquitectura combina un backbone de vision tipo DINOv2 (referenciado en `arxiv:2304.07193`) con un decodificador transformer de deteccion, y segun la model card no requiere NMS en la etapa de inferencia. El checkpoint se obtiene por fine-tuning de `Roboflow/rf-detr-small`.
+RF-DETR es un detector basado en transformer con prediccion directa de cajas sin supresion de no maximos (NMS), lo que simplifica el pipeline y favorece el despliegue en entornos de latencia reducida. El backbone preentrenado del checkpoint original es `Roboflow/rf-detr-small`, que a su vez emplea caracteristicas preentrenadas de DINOv2 (citado en el paper `arxiv:2304.07193`). La variante Small tiene 32,1 M de parametros y se evalua a 512 px.
 
-El ajuste se realizo con DetectionBench sobre GC10-DET: 180 epocas configuradas, detenido en la epoca 47, paciencia 25, batch de 6, imagenes a 512 px, optimizador AdamW con learning rate 0,0001 y semilla 42. El conjunto tiene 2.300 imagenes (1.840 de entrenamiento) y 10 clases de defecto. La model card indica que GC10-DET no define un split oficial, por lo que el adaptador crea un split determinista 80/10/10 sobre la lista de imagenes ordenada y barajada con semilla. No se menciona uso de RLHF, DPO ni etapas de alineacion, algo esperable en un modelo de deteccion.
+El ajuste fino se realizo con el recetario de DetectionBench: 180 epocas planificadas con parada temprana en la epoca 48, paciencia 25, batch 6, 512 px, optimizador AdamW con tasa de aprendizaje 0,0001 y semilla 42. No se ha documentado en la model card el uso de RLHF, DPO ni otras tecnicas de alineacion; no consta tampoco ninguna innovacion de entrenamiento especifica mas alla de la receta y la particion estratificada propia.
+
+Sobre la particion: GC10-DET no define split oficial en su paper original (Lv et al., 2020, Sensors), por lo que el autor genera un reparto determinista 80/10/10 sobre la lista de imagenes ordenada y permutada con una semilla concreta. Esto implica que los resultados no son comparables con los de articulos que usen un reparto distinto y que la variabilidad estadistica de las metricas es mayor de lo habitual por el tamano del dataset (2300 imagenes, 1840 de train).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes industriales en escala de grises de superficies de acero laminado.
-- Clasificacion y localizacion de 10 clases de defecto: `crease`, `crescent_gap`, `inclusion`, `oil_spot`, `punching_hole`, `rolled_pit`, `silk_spot`, `waist_folding`, `water_spot` y `welding_line`.
-- Inferencia en tiempo real: 1,64 ms por imagen (610 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red.
-- Sin NMS: la prediccion es directa del decoder transformer.
-- API de prediccion sencilla mediante la libreria `rfdetr` (`model.predict("image.jpg", threshold=0.25)`).
-- No soporta tool calling, agentes, razonamiento multi-paso, generacion de texto ni capacidades multilingues: es un modelo puramente de vision.
-- No hay modo thinking, vision multimodal ni audio.
+- Deteccion de objetos en imagenes con 10 clases de defectos superficiales de acero laminado: `crease`, `crescent_gap`, `inclusion`, `oil_spot`, `punching_hole`, `rolled_pit`, `silk_spot`, `waist_folding`, `water_spot`, `welding_line`.
+- Salida de cajas delimitadoras con puntuaciones de confianza; el umbral es configurable (`threshold` en `model.predict`).
+- Inferencia en tiempo real: 1,64 ms por imagen (610 FPS) con TensorRT bf16 en batch 1 sobre RTX 4070 SUPER.
+- Integracion directa con la libreria `rfdetr` (`RFDETRSmall`) y carga del checkpoint desde Hugging Face Hub mediante `hf_hub_download`.
+- No incluye tool calling, capacidades de razonamiento, agentes, vision-lenguaje ni audio.
 
 ## Casos de uso
 
-- Inspeccion en linea de bobinas de acero: el modelo procesa imagenes de camaras de linea en grises a 512 px y marca defectos como `rolled_pit` o `welding_line`, que en la evaluacion obtienen 100,0 y 99,45 de mAP@50 respectivamente, lo que permite descartar material defectuoso en la propia linea de produccion.
-- Control de calidad en fabricacion de chapa: con 87,86 de precision a umbral de maximo F1, se usa como filtro previo para reducir falsos positivos antes de la revision humana de las piezas marcadas.
-- Monitorizacion de plantas con deteccion en tiempo real: los 610 FPS en TensorRT bf16 sobre una GPU de gama media permiten procesar varias camaras simultaneamente en un unico servidor.
-- Generacion de conjuntos de datos etiquetados asistida: el modelo puede preetiquetar imagenes nuevas de superficies metalicas y un operario solo revisa y corrige, reduciendo el coste de anotacion.
-- Integracion en pipelines de mantenimiento predictivo: al detectar manchas de aceite (`oil_spot`, 69,72 de mAP@50) o inclusiones (`inclusion`, 37,42), se pueden disparar alertas de mantenimiento o ajustes de proceso.
-- Baseline para nuevos dominios industriales: DetectionBench y este checkpoint sirven como punto de partida reproducible para ajustar RF-DETR a otros conjuntos de defectos con la misma receta.
-- Demostraciones y prototipos de inspeccion visual: la API de `rfdetr` y el checkpoint en `.pth` permiten montar una demo en minutos con una sola GPU.
+- Control de calidad en linea de produccion de acero laminado: el modelo se ejecuta sobre las imagenes capturadas por camaras de linea y permite filtrar piezas con `oil_spot`, `water_spot` o `welding_line` en funcion del umbral de confianza, gracias a su latencia de 1,64 ms por imagen con TensorRT.
+- Aplicaciones de inspeccion industrial en grayscale: dado que GC10-DET es imagenes de linea en escala de grises, permite integrar deteccion en cadenas existentes sin cambiar el paradigma de captura y con tranquilidad por la convergencia en defectos de mayor area relativa (mediana 3,48 % del area de imagen).
+- Prototipado rapido de pipelines de defectos con `rfdetr`: la API `rfdetr.RFDETRSmall(pretrain_weights=...)` y la carga del checkpoint permiten poblar un sistema de deteccion con una linea de codigo y evaluar rendimiento antes de invertir en entrenamiento propio.
+- Sistemas de triaje y priorizacion de defectos: el modelo proporciona puntuaciones de confianza por caja que pueden usarse para enviar piezas a revision humana cuando la confianza cae entre dos umbrales, reduciendo el volumen de inspeccion manual.
+- Benchmark y evaluacion de metodos de deteccion en dominio industrial: el modelo forma parte del zoo de GC10-DET del proyecto DetectionBench, por lo que sirve como linea base para comparar arquitecturas (YOLO26, YOLOv8, YOLO11, RF-DETR Medium/Nano) en este dominio.
+- Deteccion de defectos en imagenes de tamano controlado: con 512 px y prediccion sin NMS, el pipeline es especialmente adecuado para entornos con imagenes de resolucion fija, como camaras industriales con encuadre constante.
+- Integracion con sistemas de control de proceso: la salida estructurada (cajas y confidencias) permite registrar eventos de defecto y enlazarlos con identificadores de lote o linea.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en el split de test de GC10-DET, a 512 px, metrica de Supervision mAP. Precision y recall se calculan en el umbral de confianza que maximiza F1 (IoU 0,5).
+Datos declarados en la model-index y en la model card (particion test, 512 px, supervision mAP; precision y recall al umbral de confianza que maximiza F1 con IoU 0,5; latencia TensorRT bf16, batch 1, RTX 4070 SUPER, red solamente):
 
-| Metrica | Valor |
-|---|---:|
-| mAP@50 | 76,07 |
-| mAP@50-95 | 42,51 |
-| Precision | 87,86 |
-| Recall | 65,03 |
-| Latencia | 1,64 ms (610 FPS), TensorRT bf16, batch 1, RTX 4070 SUPER, solo red |
+| Metrica | Valor | Verificado |
+|---|---|---|
+| mAP@50 | 76,07 | no |
+| mAP@50-95 | 42,51 | no |
+| Precision | 87,86 | no |
+| Recall | 65,03 | no |
+| Parametros | 32,1 M | no |
+| FLOPs | no disponible | no |
 
-Comparativa del zoo GC10-DET de DetectionBench (mismos datos y receta; latencia en TensorRT bf16, batch 1, RTX 4070 SUPER; YOLO a 640 px, RF-DETR Nano/Small/Medium a 384/512/576 px; NMS de YOLOv8 y YOLO11 no incluido):
+Comparativa de modelos en el zoo GC10-DET (mismos datos y receta de evaluacion; latencias TensorRT bf16, batch 1, RTX 4070 SUPER, YOLO a 640 px y RF-DETR a 384/512/576 px para Nano/Small/Medium; no se incluye NMS para YOLOv8, YOLO11 y YOLO26):
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
 |---|---:|---:|---:|---:|---:|
-| **RF-DETR Small (este modelo)** | **76,07** | **42,51** | **87,86** | **65,03** | **1,64** |
+| RF-DETR Small (este modelo) | 76,07 | 42,51 | 87,86 | 65,03 | 1,64 |
 | RF-DETR Medium | 75,93 | 41,93 | 78,25 | 67,76 | 2,22 |
 | YOLO26s | 75,77 | 38,15 | 77,16 | 74,07 | 0,85 |
 | YOLO26n | 74,25 | 38,31 | 80,5 | 67,99 | 0,53 |
@@ -75,7 +81,7 @@ Comparativa del zoo GC10-DET de DetectionBench (mismos datos y receta; latencia 
 | YOLO11n | 70,44 | 40,09 | 78,93 | 62,64 | 0,48 |
 | RF-DETR Nano | 70,17 | 38,06 | 77,08 | 71,04 | 1,20 |
 
-Resultados por clase de este checkpoint:
+Resultados por clase (particion test):
 
 | Clase | mAP@50 | mAP@50-95 |
 |---|---:|---:|
@@ -92,43 +98,45 @@ Resultados por clase de este checkpoint:
 
 ## Requisitos de hardware
 
-- Parametros: 32,1 M. El tamano del repo es de 0,3 GB; la model card advierte que el recuento de parametros no esta verificado y no debe usarse para inferir el tamano exacto de los pesos ni la VRAM.
-- VRAM estimada: no disponible como cifra oficial. Con 32,1 M de parametros y entrada de 512 px, cabe holgadamente en cualquier GPU consumer moderna; la medicion de latencia se hizo en una RTX 4070 SUPER.
-- GPUs recomendadas: RTX 4070 SUPER para la latencia declarada (1,64 ms en TensorRT bf16). Por encima, cualquier GPU Ampere o superior (A100, H100, RTX 4090) reducira aun mas la latencia. No se han publicado mediciones en A100 ni H100.
-- GPU consumer: si, cabe en RTX 4060, 4070, 4080, 4090 y equivalentes; no se proporcionan cifras de VRAM exactas.
-- Despliegue: libreria `rfdetr` (PyTorch) y TensorRT bf16, que es la configuracion usada en la medicion de latencia. No se documenta soporte de llama.cpp, Ollama ni TGI (no aplican a un detector).
-- Latencia y throughput: 1,64 ms por imagen, 610 FPS, batch 1, TensorRT bf16, RTX 4070 SUPER, solo red y sin NMS. La precision se midio en PyTorch, no en el motor bf16.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card. El autor mide latencia con TensorRT bf16 en batch 1 sobre una RTX 4070 SUPER (16 GB de VRAM nominales); el modelo, con 32,1 M de parametros, es pequeno para segmentos de gama media.
+- GPU recomendadas: RTX 4070 SUPER (configuracion de referencia del autor, 610 FPS). GPU con soporte TensorRT y bf16 nativo permiten alcanzar rendimiento similar; el backbone DINOv2 y la resolucion de 512 px determinan la carga de calculo.
+- Cabe en GPU de consumo: si, por la naturaleza del modelo (32,1 M de parametros, 512 px). No hay mediciones publicadas en GPU de gama de entrada ni en CPU.
+- Opciones de despliegue: libreria `rfdetr` en PyTorch, carga del checkpoint con `huggingface_hub.hf_hub_download` y ejecucion con `rfdetr.RFDETRSmall`. La model card solo menciona TensorRT bf16 para latencia; no hay constancia de exportacion a ONNX, OpenVINO, TFLite ni otra, y tampoco de soporte en llama.cpp, vLLM, Ollama o TGI (no aplican al ser modelo de vision).
+- Latencia y throughput: 1,64 ms por imagen (610 FPS) con TensorRT bf16, batch 1, RTX 4070 SUPER, red only. Precision y recall no se midieron sobre el motor bf16, solo en PyTorch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | mAP@50 (GC10-DET) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RF-DETR Small (este) | 32,1 M | imagen 512 px | 76,07 | Apache 2.0 | Hugging Face, `dronefreak/gc10det-rfdetr-small` |
-| RF-DETR Medium | no disponible | imagen 576 px | 75,93 | no disponible | zoo DetectionBench |
-| RF-DETR Nano | no disponible | imagen 384 px | 70,17 | no disponible | zoo DetectionBench |
-| YOLO26s | no disponible | imagen 640 px | 75,77 | no disponible | zoo DetectionBench |
-| YOLO11s | no disponible | imagen 640 px | 72,54 | no disponible | zoo DetectionBench |
+La comparativa relevante es con los modelos del mismo zoo GC10-DET (misma receta y evaluacion) y con la familia YOLO para inspeccion industrial. La tabla anterior ya aporta la comparativa numerica del autor; aqui se resumen los atributos clave.
 
-Frente a los YOLO, RF-DETR Small obtiene el mejor mAP@50 y mAP@50-95 del zoo, con mayor precision (87,86 frente a 77,16 de YOLO26s) pero menor recall (65,03 frente a 74,07) y mayor latencia que YOLO26n o YOLOv8n. La comparativa de parametros y licencias de los modelos alternativos no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Resolucion | mAP@50 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| RF-DETR Small (este modelo) | 32,1 M | 512 px | 76,07 | Apache 2.0 | Hugging Face |
+| RF-DETR Medium (mismo zoo) | no disponible | 576 px | 75,93 | Apache 2.0 | Hugging Face |
+| RF-DETR Nano (mismo zoo) | no disponible | 384 px | 70,17 | Apache 2.0 | Hugging Face |
+| YOLO26s (mismo zoo) | no disponible | 640 px | 75,77 | no disponible para esta variante | Hugging Face (mismo zoo) |
+| YOLOv8n (mismo zoo) | no disponible | 640 px | 73,25 | no disponible para esta variante | Hugging Face (mismo zoo) |
+
+Frente a RF-DETR Medium del mismo zoo, el modelo Small obtiene un mAP@50 ligeramente superior (76,07 frente a 75,93), pero menor recall (65,03 frente a 67,76) y menor latencia (1,64 frente a 2,22 ms). Frente a la familia YOLO, RF-DETR Small lidera en mAP@50 y mAP@50-95 pero no en recall ni en latencia: YOLO26s, YOLO11n y YOLOv8n son mas rapidos (0,44 a 0,85 ms), a cambio de una metrica de precision inferior.
 
 ## Limitaciones y advertencias
 
-- Split no oficial: GC10-DET no define division train/valid/test en su articulo; este adaptador crea un split determinista 80/10/10 con semilla. Los resultados no son directamente comparables con articulos que usen otro split.
-- Conjunto pequeno: 2.300 imagenes totales (1.840 de entrenamiento) y 10 clases; las puntuaciones absolutas son sensibles al split concreto y las clases raras son ruidosas.
-- Desbalance severo de clases: `silk_spot` supone el 24,8 % de las cajas, mientras que `crease` tiene solo 74 instancias (2,1 %) en todo el conjunto; su mAP@50 de 25,05 se mide sobre muy pocos ejemplos y debe interpretarse con cautela. `inclusion` tambien es baja (37,42 de mAP@50, 9,83 de mAP@50-95).
-- Imagenes dispersas: 1,55 instancias por imagen de media (mediana 1, maximo 11), con cajas grandes (mediana del 3,48 % del area de la imagen). No es un problema de deteccion de objetos pequenos ni de escenas densas; el rendimiento en escenas congestionadas no esta evaluado.
-- Dominio visual distinto: GC10-DET son imagenes industriales de linea en escala de grises, no escenas naturales. Los resultados no dicen nada sobre el rendimiento en deteccion exterior o natural, ni viceversa; es el primer conjunto de inspeccion industrial de DetectionBench.
-- Riesgo de falsos positivos y negativos: con recall de 65,03 y precision de 87,86 al umbral de maximo F1, un 35 % de los defectos no se detectan en ese punto de operacion; en produccion habria que ajustar el umbral segun el coste de cada error.
-- Advertencia del autor: el recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
-- Licencia Apache 2.0: permite uso comercial y modificacion siempre que se mantengan los avisos de copyright y atribucion; no hay restricciones adicionales documentadas.
-- La precision se midio en PyTorch y la latencia en TensorRT bf16; no se ha verificado que ambas configuraciones den resultados identicos.
+- Particion de evaluacion propia: GC10-DET no define un split oficial en su paper, por lo que el autor crea un reparto 80/10/10 determinista con semilla. Los resultados no son directamente comparables con articulos que usen otro reparto.
+- Dataset pequeno: 2300 imagenes totales (1840 de entrenamiento) en 10 clases, lo que hace que las metricas absolutas dependan mucho de la particion elegida y que las de clases raras sean ruidosas.
+- Desequilibrio severo de clases: `silk_spot` representa el 24,8 % de las cajas, mientras que `crease` tiene solo 74 instancias (2,1 %) en todo el dataset. Su mAP@50 de 25,05 y su mAP@50-95 de 12,4 se miden sobre muy pocos ejemplos y deben interpretarse con cautela; lo mismo aplica a `inclusion` (mAP@50 37,42, mAP@50-95 9,83).
+- Escenas mayoritariamente monodefecto: 1,55 instancias por imagen de media (mediana 1, maximo 11), distante de datasets con escenas densas (PKLot, VisDrone, UAVDT). Es una tarea de localizacion de objetos grandes (mediana 3,48 % del area de imagen) y no de deteccion densa de objetos pequenos.
+- Dominio visual restringido: GC10-DET son imagenes grayscale de linea industrial de acero laminado, no fotografias de escena natural. Los resultados no indican nada sobre el rendimiento en deteccion outdoor y viceversa.
+- Riesgo de confusion en produccion: la precision reportada (87,86 %) y el recall (65,03 %) se calculan al umbral de confianza que maximiza F1 e IoU 0,5, en PyTorch. Antes de desplegar conviene recalibrar el umbral sobre imagenes propias y volver a medir sobre el motor de inferencia (bf16 no fue evaluado en exactitud).
+- Licencia: Apache 2.0, lo que permite uso comercial con atribucion; el dataset GC10-DET original (Lv et al., 2020, Sensors) debe verificarse independientemente para uso comercial segun sus propios terminos.
+- Sesgos: no se documentan analisis de sesgos; por la naturaleza del dataset (linea de acero laminado, iluminacion y captura fijas) la capacidad de generalizacion a otras lineas o tipos de superficie es limitada.
+- Sin informacion sobre cuantizacion mas alla de bf16 en TensorRT: no hay resultados publicados de INT8, FP16 en otras GPUs, ONNX ni despliegue en dispositivo embebido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/gc10det-rfdetr-small
-- Conjunto de datos GC10-DET: https://huggingface.co/datasets/dronefreak/GC10-DET
+- Dataset GC10-DET (espejo del autor): https://huggingface.co/datasets/dronefreak/GC10-DET
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Articulo RF-DETR (ICLR 2026): https://arxiv.org/abs/2511.09554
-- Articulo DINOv2: https://arxiv.org/abs/2304.07193
-- Modelo base: https://huggingface.co/Roboflow/rf-detr-small
-- Articulo original de GC10-DET (Lv et al., Sensors 2020): https://doi.org/10.3390/s20061562
+- Modelo base RF-DETR Small: https://huggingface.co/Roboflow/rf-detr-small
+- Paper RF-DETR (arxiv:2511.09554): https://arxiv.org/abs/2511.09554
+- Paper DINOv2 (arxiv:2304.07193): https://arxiv.org/abs/2304.07193
+- Paper original GC10-DET, Lv et al. (2020), Sensors 20(6):1562: doi 10.3390/s20061562
+- Imagen de demostracion en la model card: gc10det_rfdetr-small_showcase.jpg (en el repositorio)

@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Kotoba 1.0 Eclipse es un modelo de lenguaje de 137,85 millones de parametros entrenado desde cero en ruso por el autor Spasy7h. Se trata de la version superior de la linea Kotoba, tras Kotoba 1.0 Quark (31,8 M): multiplica por 4,3 el numero de parametros, por 8 los tokens de preentrenamiento (6,5 mil millones frente a 820 millones) y amplia el contexto a 2048 tokens. Tanto el tokenizador como los pesos son propios, no un ajuste fino de un modelo existente.
+Kotoba 1.0 Eclipse es un modelo de lenguaje de 137,85 millones de parámetros entrenado desde cero en ruso por el autor Spasy7h. No es un ajuste fino de un modelo existente: tanto el tokenizador SentencePiece BPE de 32.000 tokens como los pesos son propios. Está diseñado específicamente para escribir cuentos infantiles cortos en ruso, continuarlos en capítulos sucesivos con una ventana de contexto de 2048 tokens, gestionar confirmaciones y rechazos breves, responder preguntas básicas sobre sí mismo y rechazar educadamente cualquier otra petición.
 
-Su proposito es acotado: escribir cuentos infantiles cortos en ruso, continuarlos en segunda y tercera capitulo a peticion del usuario, entender confirmaciones y negativas breves, responder a preguntas basicas sobre si mismo y rechazar cortesmente el resto de peticiones (datos facticos, codigo, lenguaje malsonante o texto ininteligible). No es un asistente generalista.
+Es la versión superior de la línea Kotoba, tras Kotoba 1.0 Quark (31,8 millones de parámetros): supone unas 4,3 veces más parámetros, unos 8 veces más tokens de preentrenamiento (6.500 millones frente a 820 millones) y añade la capacidad de continuar un cuento ya escrito en un segundo y tercer capítulo. El modelo se distribuye bajo licencia Apache 2.0 e incluye pesos en formato safetensors (fp32) y archivos GGUF (F16 y Q8_0), lo que permite ejecutarlo en CPU sin necesidad de GPU.
 
-La relevancia actual reside en que demuestra que un modelo de este tamano, entrenado integramente desde cero con datos rusos filtrados (FineWeb-2, prosa de Taiga y Wikipedia), puede ejecutarse en CPU sin tarjeta grafica y distribuirse en GGUF Q8_0 de 141 MB bajo licencia Apache 2.0, lo que lo hace adecuado para experimentacion educativa, despliegue embebido y estudio de pipelines de entrenamiento desde cero.
+Su relevancia radica en ser un ejemplo de entrenamiento completo desde cero (tokenizador incluido) para un dominio estrecho y un único idioma con un presupuesto de cómputo muy reducido. El autor documenta con detalle la arquitectura, el plan de aprendizaje y la composición del corpus, lo que lo convierte en una referencia útil para investigadores interesados en modelos pequeños especializados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (16 capas, d_model 768, 12 cabezas de atencion, FFN 2048 con SwiGLU, RoPE, pesos de entrada y salida compartidos) |
-| Parametros totales | 137.847.552 (137,85 M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Llama (transformer decoder-only), 16 capas, d_model 768, 12 cabezas de atención |
+| Parámetros totales | 137.847.552 (~137,85 M) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | F16 (GGUF), Q8_0 (GGUF); pesos originales en fp32 (safetensors) |
-| Idiomas soportados | Ruso unicamente (segun model card; metadatos del Hub sin idiomas declarados) |
+| Tipos de cuantización | GGUF F16, GGUF Q8_0; pesos originales en fp32 |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers, fp32), GGUF (F16 y Q8_0) |
+| Formato de pesos | safetensors, GGUF |
+
+Especificaciones adicionales del tokenizador y la arquitectura: FFN de 2048 con SwiGLU, RoPE, pesos de entrada y salida compartidos, tokenizador SentencePiece BPE propio con vocabulario de 32.000 tokens, byte fallback y `split_digits`. Formato de chat ChatML, con plantilla incluida en los GGUF y en `tokenizer_config.json`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseno Llama clasico: 16 bloques con atencion multi-cabeza de 12 cabezas, dimension de modelo 768, capa feed-forward de 2048 con activacion SwiGLU, codificacion posicional rotatoria (RoPE) y atencion causal con ventana de 2048 tokens. Los embeddings de entrada y la cabeza de salida comparten pesos. El tokenizador es un BPE SentencePiece propio de 32.000 tokens, con byte fallback y separacion de digitos, disenado especificamente para ruso.
+El modelo sigue la arquitectura Llama con 16 capas, dimensión de modelo 768, 12 cabezas de atención, capa feed-forward de 2048 con activación SwiGLU, embeddings posicionales rotatorios (RoPE), pesos de embedding de entrada y salida compartidos y una ventana de contexto de 2048 tokens. El tokenizador es propio: un SentencePiece BPE de 32.000 tokens con byte fallback y separación de dígitos.
 
-El preentrenamiento consume 6.500 millones de tokens en 12.398 pasos de 524.288 tokens, con una mezcla del 60 % de web en ruso de FineWeb-2 (`rus_Cyrl`) filtrado, 25 % de prosa del corpus Taiga y 15 % de Wikipedia en ruso. El calendario es WSD con LR 1e-3, calentamiento del 2 %, meseta sobre contexto de 1024 durante el 85 % de los pasos, y decaimiento en raiz cuadrada inversa sobre contexto de 2048 con mayor proporcion de documentos largos. El ajuste para chat (SFT) se realiza con 31.680 dialogos durante 2,5 epocas (2.428 pasos, LR 2e-4), calculando la perdida unicamente sobre las respuestas del modelo; la base proviene de Kotoba 1.0 Quark y se amplia con unas 3.750 pares de continuacion de cuento (capitulo 1 a capitulo 2), unas 1.700 cadenas triples (capitulo 1 a 2 a 3), preguntas cortas sobre si mismo, confirmaciones breves y negativas breves.
+El preentrenamiento consumió 6.500 millones de tokens repartidos en 12.398 pasos de 524.288 tokens cada uno. La composición del corpus es un 60 % de texto web de FineWeb-2 (`rus_Cyrl`, tras filtrado), un 25 % de prosa del corpus Taiga (`cointegrated/taiga_stripped_proza`) y un 15 % de Wikipedia en ruso (volcado `20231101.ru`). Se usó un plan de aprendizaje WSD con tasa de aprendizaje máxima `1e-3`, calentamiento del 2 % y un tramo constante a contexto de 1024 hasta el 85 % de los pasos, seguido de un decaimiento con forma «1−√» a contexto de 2048 y mayor proporción de documentos largos.
+
+El ajuste supervisado para chat (SFT) empleó 31.680 diálogos durante 2,5 épocas (2.428 pasos, tasa de aprendizaje `2e-4`), calculando la pérdida únicamente sobre las respuestas del modelo. El conjunto parten de la base de diálogos de Quark (cuentos, respuestas sobre sí mismo, rechazos, turnos multi-step) y añade unas 3.750 parejas de continuación de cuento (capítulo 1 a capítulo 2), unas 1.700 cadenas triples (capítulo 1 a capítulo 2 a capítulo 3) y refuerzo de preguntas breves sobre identidad, confirmaciones breves («давай», «пиши») y rechazos breves («не надо», «потом»). No se documentan fases de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de cuentos infantiles cortos en ruso con personaje, lugar, moraleja o dialogo especificados por el usuario.
-- Continuacion de cuentos ya escritos en segunda y tercera capitulo, con hasta 2048 tokens de contexto.
-- Comprension de confirmaciones breves en ruso ("давай", "пиши", "валяй") y negativas ("не надо", "потом", "нет").
-- Respuestas basicas sobre su propia identidad (nombre, creador) y sus capacidades.
-- Rechazo educado de peticiones de datos facticos, codigo, insultos o texto no comprensible.
-- Formato de chat ChatML con plantilla incluida en GGUF y en `tokenizer_config.json`.
-- No dispone de tool calling, function calling, razonamiento multi-paso, modo thinking, vision, audio ni capacidades de agente.
+- Generación de cuentos infantiles cortos en ruso a partir de una petición con personaje, lugar, moraleja o diálogo.
+- Continuación de cuentos existentes en capítulos sucesivos, a petición de expresiones como «продолжи» o «что было дальше?».
+- Comprensión de confirmaciones breves («давай», «пиши», «дерзай») y rechazos breves («не надо», «потом», «нет»).
+- Respuesta a preguntas básicas sobre su identidad y capacidades.
+- Rechazo educado ante solicitudes de hechos, código, groserías o texto incomprensible.
+- Formato de chat ChatML y compatibilidad con `text-generation-inference` y endpoints compatibles, según las etiquetas del repositorio.
+- Capacidad multilingüe: limitada al ruso; ante entradas en inglés u otros idiomas pide al usuario que escriba algo comprensible.
 
 ## Casos de uso
 
-- Generacion de cuentos infantiles personalizados: un adulto introduce nombre de personaje, escenario y tono, y el modelo produce un relato de pocas decenas de lineas en ruso con la temperatura recomendada (0,7) y `max_new_tokens` en torno a 600, como muestra la propia model card con el cuento del leoncito Bublik.
-- Continuacion serializada de cuentos en aplicaciones de lectura interactiva: gracias a los datos SFT de cadenas capitulo 1 a 2 a 3 y a la ventana de 2048 tokens, el modelo puede encadenar capitulos cortos manteniendo personajes y escenario.
-- Prototipado de chatbots acotados con personalidad: el modelo responde a preguntas sobre su identidad y rechaza lo que no sabe hacer, lo que permite integrar un asistente de dominio muy limitado sin salidas imprevisibles.
-- Investigacion sobre entrenamiento desde cero: con tokenizador propio, receta WSD y mezcla de datos documentada, sirve como referencia reproducible para quien quiera validar pipelines de preentrenamiento de modelos pequenos en idiomas no ingleses.
-- Despliegue embebido en CPU o dispositivos con poca memoria: la variante Q8_0 ocupa 141 MB y no necesita GPU, lo que permite ejecutarlo en un portatil, un Raspberry Pi de gama alta o un contenedor ligero mediante llama.cpp o LM Studio.
-- Docencia y demostracion de LLM en el aula: al ser pequeno y con licencia Apache 2.0, se puede mostrar en directo como un modelo de 138M parametros genera texto coherente en ruso, discutir limitaciones y examinar pesos e hiperparametros.
-- Investigacion de seguridad y comportamiento ante entradas fuera de dominio: el modelo esta entrenado para rechazar groserias, facticos y texto ilegible, por lo que es util para estudiar el calibrado de rechazos tras SFT.
+- Generación de cuentos infantiles personalizados: se le pide un cuento indicando un personaje, un lugar y un final feliz, y el modelo produce una historia de varios párrafos en ruso con diálogo. Es adecuado porque el SFT se centró en este dominio y la muestra de la model card obtiene 7 sobre 10 en una evaluación a ciegas frente a una media de 4.
+- Continuación narrativa por capítulos: el usuario solicita la continuación de la última historia («продолжи») y el modelo enlaza hasta el tercer capítulo gracias al entrenamiento con cadenas de tres capítulos. Útil para plataformas de cuentos interactivos o aplicaciones de lectura para niños.
+- Filtrado o moderación de forma conversacional: el modelo responde de forma educada a insultos y rechaza peticiones fuera de dominio. Puede servir como capa de diálogo en aplicaciones infantiles rusas donde se necesita un comportamiento acotado.
+- Prototipos de asistentes con identidad fija: hogares y chatbots de personaje pueden usar respuestas de identidad estables («Меня зовут Котоба», «Мой создатель — Спейси») sin necesidad de un modelo de gran tamaño.
+- Educación y ejercicios de escritura en ruso: los profesores pueden generar borradores de cuentos en un intervalo de dificultad bajo para que los alumnos los continúen o reescriban. La ventana de 2048 tokens cubre historias de pocas páginas.
+- Investigación sobre modelos pequeños entrenados desde cero: el repositorio documenta plan de aprendizaje, tokenizador, corpus y pasos de entrenamiento, por lo que sirve como referencia reproducible para experimentos de baja escala en un idioma específico.
+- Despliegue en CPU y dispositivos de bajo recurso: con GGUF Q8_0 el modelo ocupa 141 MB, lo que facilita integrarlo en aplicaciones locales o en entornos sin GPU, como demuestra la generación con `llama-server`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo cita una evaluacion cualitativa a ciegas: una de las mejores historias generadas recibio 7 sobre 10, frente a una puntuacion tipica de alrededor de 4 en el conjunto evaluado.
+No se han publicado resultados de benchmarks en la información disponible. La única evaluación citada en la model card es una puntuación a ciegas de 7 sobre 10 para un cuento concreto, frente a una puntuación típica de aproximadamente 4. No se aportan cifras de MMLU, HumanEval, GSM8K ni equivalentes en ruso.
 
 ## Requisitos de hardware
 
-- Inferencia en fp32 (safetensors): en torno a 550 MB de memoria; no requiere GPU.
-- Inferencia GGUF F16: fichero de 264 MB; cabe en cualquier equipo de escritorio o portatil actual, incluso en CPU.
-- Inferencia GGUF Q8_0: fichero de 141 MB; la model card indica que la calidad es practicamente identica a F16 con menor huella.
-- GPU: no se especifican GPU recomendadas; el modelo cabe con holgura en cualquier GPU de consumo (incluso 4 GB de VRAM) y no necesita aceleracion grafica.
-- Opciones de despliegue: llama.cpp (`llama-server -hf Spasy7h/Kotoba-1.0-Eclipse:Q8_0 --jinja`), LM Studio (busqueda de `Spasy7h/Kotoba-1.0-Eclipse`), Transformers con Python y text-generation-inference por compatibilidad de formato ChatML.
-- Latencia y throughput: no disponibles; al ser un modelo de 138 M ejecutado en CPU o GPU modesta, el coste por token sera bajo, pero no se publican cifras medidas.
+- VRAM estimada: el modelo ocupa 526 MB en fp32 y 264 MB en GGUF F16; el formato Q8_0 ocupa 141 MB, por lo que la memoria necesaria es inferior a 1 GB en todos los casos, incluyendo la caché KV para 2048 tokens.
+- GPU recomendadas: no requiere GPU; según el autor, «видеокарта не нужна». Puede ejecutarse en cualquier GPU consumer con capacidad suficiente para alojar los pesos en memoria o directamente en CPU.
+- Cabe en cualquier GPU consumer, incluso en las integradas, y también en dispositivos móviles o de placa única, dado su tamaño en Q8_0 (141 MB).
+- Opciones de despliegue documentadas: llama.cpp (`llama-server -hf Spasy7h/Kotoba-1.0-Eclipse:Q8_0 --jinja`), LM Studio (búsqueda del identificador en el catálogo) y Transformers (`AutoModelForCausalLM` y `AutoTokenizer`). Las etiquetas del Hub incluyen `text-generation-inference` y `endpoints_compatible`.
+- Latencia y throughput: no disponible en la información proporcionada. Con parámetros de generación recomendados (`temperature 0.7`, `top_k 40`, `top_p 0.95`) y `max_new_tokens 600` según el ejemplo de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kotoba 1.0 Eclipse | 137,85 M | 2048 | Ruso | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Kotoba 1.0 Quark | 31,8 M | no disponible | Ruso | no disponible | Hugging Face (`Spasy7h/Kotoba-1.0-Quark`) |
-| Modelos multilingues generalistas pequenos (p. ej. Qwen2.5 0.5B) | ~0,5 B | 32 K | Multiples, incluido ruso | Apache 2.0 | Hugging Face |
+| Kotoba 1.0 Eclipse | 137,85 M | 2048 | Ruso | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| Kotoba 1.0 Quark | 31,8 M | no disponible | Ruso | no disponible en la información | Hugging Face |
+| Otros modelos comparables en la misma categoría (pequeño, ruso, desde cero) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Comparado con Kotoba 1.0 Quark, Eclipse multiplica por 4,3 los parametros, por 8 los tokens de preentrenamiento y anade la capacidad de continuar cuentos con contexto de 2048 tokens, con cuentos notoriamente mas gramaticales y coherentes segun la model card. Frente a modelos multilingues generalistas de tamano similar o algo mayor como Qwen2.5 0.5B, Eclipse es mucho mas pequeno, carece de capacidades facticas, de codigo o tool calling, pero esta especializado en cuentos infantiles en ruso y cuenta con un dataset y una receta de entrenamiento completamente documentados. No hay datos de benchmarks que permitan una comparacion cuantitativa fiable.
+La única alternativa comparable documentada en la información es la versión anterior de la propia línea, Kotoba 1.0 Quark. Quark tiene 31,8 millones de parámetros, un plan de preentrenamiento de 820 millones de tokens (frente a 6.500 millones del Eclipse) y carece de la capacidad de continuar cuentos en capítulos. La model card destaca que Eclipse produce cuentos «notablemente más gramaticales y coherentes» que Quark, aunque la lógica de la trama aún falla a menudo. No se dispone de otros modelos rusos de tamaño y enfoque equivalentes para comparar con datos.
 
 ## Limitaciones y advertencias
 
-- Dominio muy estrecho: fuera de cuentos, continuaciones, confirmaciones/negativas breves y respuestas sobre si mismo, el modelo declina la peticion o responde con texto intrascendente.
-- Logica narrativa debil: la model card reconoce explicitamente que "la logica del argumento todavia cojea a menudo".
-- No responde a preguntas facticas, no programa, no hace matematicas, no admite tool calling ni razonamiento multi-paso.
-- Monolinguee en ruso: las entradas en otros idiomas se consideran texto no comprensible y el modelo pide escribir algo entendible.
-- Posibles sesgos derivados de los datos de preentrenamiento (web rusa, prosa y Wikipedia), sin analisis publicado de sesgos ni de seguridad.
-- Riesgo de alucinacion controlado por diseno mediante rechazos, pero puede generarse contenido facticamente incorrecto dentro de los cuentos.
-- Contexto maximo de 2048 tokens: las historias o conversaciones que excedan esa ventana deben truncarse o gestionarse manualmente.
-- Licencia Apache 2.0 permisiva, sin restricciones conocidas para uso comercial; aun asi, no se publican condiciones adicionales por parte del autor.
-- No se detallan capacidades de seguridad ni existe una evaluacion independiente; se recomienda no usar la salida del modelo como contenido sensible sin revision humana.
-- Las etiquetas del Hub no declaran idiomas, aunque la model card especifica ruso unicamente.
+- Modelo exclusivamente en ruso: acepta entrada en otros idiomas, pero responde pidiendo texto comprensible; no soporta otros idiomas de producción.
+- Riesgo de alucinación y de incoherencia argumental: la propia model card advierte que la lógica narrativa «всё ещё нередко хромает» (aún falla a menudo). No debe usarse para tareas factuales; el modelo rechaza expresamente preguntas de cultura general.
+- Ausencia de benchmarks verificables: no hay resultados publicados en evaluaciones estándar, por lo que no se puede comparar su calidad con modelos de tamaño comparable más allá de la evaluación a ciegas del autor.
+- Sesgos: no se documentan análisis de sesgos en la información disponible. El corpus incluye texto web (FineWeb-2), prosa de Taiga y Wikipedia, lo que puede introducir los sesgos habituales de esas fuentes.
+- Restricciones de licencia: licencia Apache 2.0 sin restricciones de uso comercial, aunque algunas fuentes de datos tienen licencias CC BY-SA 3.0 (Taiga y Wikipedia) y ODC-By 1.0 (FineWeb-2); no se detalla cómo afecta esto a las obligaciones de atribución sobre los pesos derivados.
+- Limitación de contexto: 2048 tokens, suficiente para cuentos cortos y capítulos, pero insuficiente para documentos largos o multi-turn experimentados sin truncado.
+- Uso en producción: la calidad de la prosa y la coherencia de trama no están validadas a gran escala; el modelo está pensado para cuentos infantiles, confirmaciones breves y rechazos, no para tareas generales de generación o razonamiento.
+- El modelo se entrenó sin fases de RLHF/DPO documentadas, por lo que no hay garantía de alineación en dominios fuera de los dados de SFT.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Spasy7h/Kotoba-1.0-Eclipse
-- Modelo predecesor Kotoba 1.0 Quark: https://huggingface.co/Spasy7h/Kotoba-1.0-Quark
-- Dataset HuggingFaceFW/fineweb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset cointegrated/taiga_stripped_proza: https://huggingface.co/datasets/cointegrated/taiga_stripped_proza
-- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Paper, blog, repositorio de codigo y demo: no disponibles en la informacion proporcionada.
+- Modelo anterior (Kotoba 1.0 Quark): https://huggingface.co/Spasy7h/Kotoba-1.0-Quark
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset Taiga prosa: https://huggingface.co/datasets/cointegrated/taiga_stripped_proza
+- Dataset Wikipedia (ruso): https://huggingface.co/datasets/wikimedia/wikipedia
+- Repositorio de llama.cpp (formato GGUF): https://github.com/ggml-org/llama.cpp
+- Página de LM Studio: https://lmstudio.ai/

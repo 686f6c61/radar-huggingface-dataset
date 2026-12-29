@@ -40,7 +40,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-26T09:36:10.592Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "nerology/nero-optimizer-work-simo-lr0p002",
   "renamed_at": "2026-12-12T09:47:14.983Z",
   "benchmarks": [],

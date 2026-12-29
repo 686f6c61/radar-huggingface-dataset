@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "nokkela-ai/Timestral-209M",
+  "slug": "nokkela-ai-timestral-209m",
+  "author": "nokkela-ai",
+  "url": "https://huggingface.co/nokkela-ai/Timestral-209M",
+  "created_at": "2026-12-29T07:57:27.000Z",
+  "updated_at": "2026-12-29T08:03:21.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "timestral",
+  "languages": [],
+  "tags": [
+    "timestral",
+    "safetensors",
+    "time-series",
+    "forecasting",
+    "foundation-model",
+    "time-series-forecasting",
+    "base_model:mistralai/Timestral-209M",
+    "base_model:finetune:mistralai/Timestral-209M",
+    "license:other",
+    "model-index",
+    "region:eu"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 209312256,
+  "parameters_human": "209.3M",
+  "storage_bytes": 837271648,
+  "storage_human": "837 MB",
+  "context_length": null,
+  "base_model": "mistralai/Timestral-209M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "GIFT-Eval",
+      "metric": "MASE",
+      "value": 0.658
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "GIFT-Eval",
+      "metric": "CRPS",
+      "value": 0.446
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "TIME",
+      "metric": "MASE",
+      "value": 0.626
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "TIME",
+      "metric": "CRPS",
+      "value": 0.522
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "fev-bench",
+      "metric": "SQL skill score",
+      "value": 50.39
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "fev-bench",
+      "metric": "MASE skill score",
+      "value": 39.49
+    }
+  ],
+  "sources": []
+}

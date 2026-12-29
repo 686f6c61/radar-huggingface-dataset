@@ -5,7 +5,7 @@
   "author": "jannisai",
   "url": "https://huggingface.co/jannisai/Inkling-2-Mini-BFP4-BFP8-P150A",
   "created_at": "2026-12-28T01:20:21.000Z",
-  "updated_at": "2026-12-28T02:56:22.000Z",
+  "updated_at": "2026-12-28T15:12:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

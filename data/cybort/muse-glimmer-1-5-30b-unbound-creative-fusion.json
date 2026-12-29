@@ -5,7 +5,7 @@
   "author": "cybort",
   "url": "https://huggingface.co/cybort/Muse-Glimmer-1.5-30B-Unbound-Creative-Fusion",
   "created_at": "2026-12-27T11:53:53.000Z",
-  "updated_at": "2026-12-27T16:59:09.000Z",
+  "updated_at": "2026-12-28T15:53:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -26,6 +26,12 @@
     "en",
     "zh",
     "ja",
+    "base_model:DavidAU/Muse-Glimmer-1.5-30B-Dystopia-2-UNCENSORED-Turbo-Brilliance-V2.0-200x",
+    "base_model:merge:DavidAU/Muse-Glimmer-1.5-30B-Dystopia-2-UNCENSORED-Turbo-Brilliance-V2.0-200x",
+    "base_model:SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16",
+    "base_model:merge:SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16",
+    "base_model:coder3101/Amuse-Glummer-30B-v1-heretic",
+    "base_model:merge:coder3101/Amuse-Glummer-30B-v1-heretic",
     "endpoints_compatible",
     "region:us",
     "conversational"
@@ -38,7 +44,7 @@
   "storage_bytes": 106123007776,
   "storage_human": "106.1 GB",
   "context_length": 1048576,
-  "base_model": null,
+  "base_model": "SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16, coder3101/Amuse-Glummer-30B-v1-heretic, DavidAU/Muse-Glimmer-1.5-30B-Dystopia-2-UNCENSORED-Turbo-Brilliance-V2.0-200x",
   "formats": [
     "gguf"
   ],

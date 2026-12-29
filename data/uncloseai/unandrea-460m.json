@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "uncloseai/unANDREA-460M",
+  "slug": "uncloseai-unandrea-460m",
+  "author": "uncloseai",
+  "url": "https://huggingface.co/uncloseai/unANDREA-460M",
+  "created_at": "2026-12-28T16:52:02.000Z",
+  "updated_at": "2026-12-28T19:56:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "andrea",
+    "looped-transformer",
+    "depth-recurrent",
+    "test-time-compute",
+    "uncloseai",
+    "custom_code",
+    "en",
+    "base_model:russellbal/ANDREA-460M",
+    "base_model:finetune:russellbal/ANDREA-460M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 456798720,
+  "parameters_human": "456.8M",
+  "storage_bytes": 913613576,
+  "storage_human": "914 MB",
+  "context_length": null,
+  "base_model": "russellbal/ANDREA-460M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

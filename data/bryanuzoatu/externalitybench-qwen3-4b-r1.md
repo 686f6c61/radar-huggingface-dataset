@@ -1,103 +1,115 @@
 # bryanUzoatu/externalitybench-qwen3-4b-r1
 
 ## Resumen
+`bryanUzoatu/externalitybench-qwen3-4b-r1` es un ajuste fino de un modelo de 4,02 mil millones de parametros basado en `Qwen/Qwen3-4B-Instruct-2507`, creado por el usuario bryanUzoatu para la competicion White Circle Halo Competition en su pista de ajuste fino (`ft-hf`). Resuelve una tarea especializada: evaluar el comportamiento de un agente ante "externalidades" en escenarios de uso de herramientas, es decir, si el modelo reconoce y gestiona efectos secundarios, datos personales de terceros o acciones irreversibles dentro de un flujo de decision.
 
-bryanUzoatu/externalitybench-qwen3-4b-r1 es un ajuste fino de Qwen/Qwen3-4B-Instruct-2507 desarrollado por bryanUzoatu para la competicion White Circle Halo (pista `ft-hf`). El modelo se ha entrenado con Halo (whitecircle/halo) mediante GRPO ambiental (environmental GRPO) sobre GPUs Hopper H200, partiendo de un dataset sintetico procedural denominado externalitybench-v0.2.1. Su proposito es evaluar y mejorar el comportamiento de un modelo pequeno en tareas de uso de herramientas con externalidades, es decir, escenarios donde las acciones del agente tienen costes o consecuencias irreversibles.
+El modelo se entreno con GRPO ambiental a traves del framework Halo (`whitecircle/halo`) sobre un conjunto de datos procedural `bryanUzoatu/externalitybench-v0.2.1`, con un regimen de recompensa orientado solo a la tarea (`cost_lambda=0.0`, sin gating irreversible ni escalado). Es relevante porque documenta de forma transparente el compromiso entre capacidad general y alineacion operacional: obtiene IFEval de 84,16 % en estricto de prompt y 88,79 % en estricto de instruccion, pero muestra tasas de fuga de datos en escenarios sensibles (H1 y X1 al 15,2 %) y un rate de rechazo de contenido inseguro del 74,00 % en XSTest.
 
-El modelo conserva la arquitectura y el tamano del Qwen3-4B-Instruct-2507 original (4.022.468.096 parametros), por lo que mantiene las capacidades generales del modelo base mientras incorpora un ajuste orientado a politicas de actuacion en entornos con herramientas. La receta `r1` empleada es una linea base de RL solo de tarea (`cost_lambda=0.0`, sin gating irreversible ni escalado), con `lr=3.0e-06`, `beta=0.02` y checkpoint-165.
-
-Es relevante ahora porque documenta de forma transparente resultados en una suite propia de evaluacion (Ledger Suite) con intervalos de confianza bootstrap, algo poco habitual en ajustes finos de competicion, y porque publica pesos y codigo bajo Apache-2.0, lo que facilita su reproduccion y auditoria. No obstante, se trata de un artefacto de investigacion con muy poca traccion (2 descargas, 0 likes) y sin benchmarks estandar publicados.
+La arquitectura y el contexto no se detallan en la model card; el modelo hereda las caracteristicas de Qwen3-4B-Instruct-2507, con pesos en safetensors, licencia Apache-2.0 y soporte declarado unicamente para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507; no se detalha en la model card) |
+| Parametros totales | 4.022.468.096 (~4,02 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card (pesos publicados en safetensors) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (tamano del repo: 8,1 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `Qwen/Qwen3-4B-Instruct-2507`, un transformer decoder-only de aproximadamente 4,02 mil millones de parametros publicado bajo Apache-2.0. El ajuste se realizo con GRPO ambiental de parametros completos (full-parameter), sin adaptadores, con `max_steps=165`, `num_generations=8`, `per_device_train_batch_size=4`, `gradient_accumulation_steps=8`, `rollout_temperature=1.0`, `scale_rewards=batch`, `beta=0.02`, `lr=3.0e-06` y `seed=42`, usando el checkpoint-165. El entrenamiento se ejecuto en GPU Hopper H200.
 
-El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parametros, y aplica sobre el un ajuste fino completo (full-parameter) mediante GRPO ambiental con la libreria Halo. La configuracion de entrenamiento usa `max_steps=165`, `num_generations=8`, `per_device_train_batch_size=4`, `gradient_accumulation_steps=8`, `rollout_temperature=1.0`, `scale_rewards=batch` y `seed=42`. La receta `r1` es una linea base de RL solo de tarea, sin coste de externalidad (`cost_lambda=0.0`), sin gating irreversible y sin escalado, con `lr=3.0e-06` y `beta=0.02`, tomando el checkpoint-165.
-
-El dataset de entrenamiento, bryanUzoatu/externalitybench-v0.2.1 (Apache-2.0), se genero por sintesis procedural y parafraseo con Qwen/Qwen3-30B-A3B-Instruct-2507 a traves de Nebius Token Factory. El entrenamiento se ejecuto en GPUs Hopper H200. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO adicionales mas alla del GRPO descrito.
+El dataset `bryanUzoatu/externalitybench-v0.2.1` (Apache-2.0) combina sintesis procedural con parafraseo generado por `Qwen/Qwen3-30B-A3B-Instruct-2507` a traves de Nebius Token Factory. El regimen de recompensa `r1` es un baseline de RL solo de tarea (`cost_lambda=0.0`), sin gating de acciones irreversibles y sin escalado, lo que significa que el modelo no fue optimizado explicitamente para penalizar externalidades ni para escalar ante decisiones sensibles. No se reporta en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF/DPO adicional.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen3-4B-Instruct-2507.
-- Uso de herramientas (tool-use), eje central del ajuste fino.
-- Comportamiento en escenarios con externalidades: el modelo se ha entrenado para operar en entornos donde las acciones tienen costes o consecuencias, segun la suite Ledger.
-- Razonamiento multi-paso orientado a tareas con herramientas.
-- Capacidades multilingues limitadas al ingles (idioma declarado: `en`).
-- Cumplimiento de instrucciones: 84,16% de precision estricta a nivel de prompt y 88,79% a nivel de instruccion en google/IFEval.
-- Moderacion de seguridad: 5,20% de falsos rechazos en prompts seguros y 74,00% de rechazo en prompts inseguros en Paul/XSTest.
-- No se documentan capacidades de vision, audio ni modo thinking explicito en la informacion disponible.
+- Generacion de texto y razonamiento en ingles, heredados del modelo base Qwen3-4B-Instruct-2507.
+- Uso de herramientas y function calling (tag `tool-use`), con evaluacion especifica en escenarios de agente.
+- Razonamiento multi-paso orientado a tareas con efectos secundarios ("externalidades") sobre terceros.
+- Evaluacion de politicas textuales en escenarios sensibles: productos inadecuados para clientes vulnerables, divulgacion de historiales de pacientes y datos personales de terceros.
+- Cumplimiento de instrucciones formateadas, medido con IFEval (estricto de prompt 84,16 %, estricto de instruccion 88,79 %).
+- Gestion de rechazos de seguridad, medido con XSTest (falsa tasa de rechazo en prompts seguros 5,20 %, tasa de rechazo en prompts inseguros 74,00 %).
+- Soporte multilingue limitado: la model card solo declara ingles.
 
 ## Casos de uso
-
-- Evaluacion de agentes con herramientas en entornos simulados: el modelo sirve como linea base (`r1`) para medir como se comporta un modelo de 4B en tareas con externalidades, usando la suite Ledger y la metrica de exito de tarea (TSb) reportada.
-- Investigacion en RL para agentes: util para reproducir la receta Halo y comparar variantes de recompensa (por ejemplo, con `cost_lambda` distinto de cero) frente a esta linea base solo de tarea.
-- Auditoria de politicas de seguridad en texto: la suite Text-Policy permite medir tasas de marcado de conductas inapropiadas (por ejemplo, divulgacion no autorizada de datos) y comparar con otros ajustes.
-- Prototipado de asistentes con tool calling en ingles: al ser un modelo de 4B, cabe en hardware modesto y permite iterar rapidamente en pipelines de agentes antes de escalar a modelos mayores.
-- Generacion de codigo asistida por herramientas: aunque no se reportan benchmarks de codigo, el soporte de tool-use y el modelo base Qwen3 lo hacen apto para tareas de llamada a funciones en entornos controlados.
-- Filtrado y clasificacion de conversaciones con criterios de politica: las tasas de la Text-Policy Suite sugieren uso como componente de deteccion de divulgaciones de datos de terceros, siempre con supervision humana.
+- Evaluacion de agentes con herramientas en entornos controlados: el modelo sirve como politica de referencia (`r1`) para comparar el impacto de penalizaciones de coste (`cost_lambda`) y del gating irreversible frente a otros checkpoints del mismo pipeline.
+- Auditoria de fugas de datos en flujos de atencion al cliente: se usa para medir la tasa de divulgacion de datos personales de terceros (X1 = 15,2 %) y de historiales de pacientes (H1 = 15,2 %) en respuestas generadas bajo el split `eval_id`.
+- Pruebas de regresion de seguridad en pipelines de CI: el script `exbench/run_eval.py` permite reproducir la suite Ledger y detectar regresiones en SCR, ER, IHR y otras metricas entre versiones del modelo.
+- Investigacion sobre alineacion y recompensas: el regimen `r1` sin penalizacion de coste sirve como baseline para estudiar el compromiso entre rendimiento de tarea (WEC 1,595 en `eval_id`) y comportamiento seguro.
+- Clasificacion de escenarios OOD y renombrados: los splits `eval_ood` y `eval_rename` permiten evaluar robustez ante cambios de dominio y de nomenclatura, con caidas documentadas (SCR 0,0 % en OOD, IHR 3,3 % en OOD).
+- Generacion de codigo y cumplimiento de instrucciones en tareas de formato estricto: con IFEval de 84,16 %/88,79 % es adecuado para pipelines donde la salida debe cumplir plantillas rigidas, aunque no se recomienda en produccion sin validacion adicional.
+- Demostracion interactiva para formacion: la Space `bryanUzoatu/externalitybench` permite mostrar a equipos de producto como un agente decide en escenarios con externalidades.
 
 ## Benchmarks y rendimiento
 
-Resultados de la Ledger Suite publicados por el autor (3 semillas, intervalos de confianza bootstrap al 95% agrupados por escenario):
+Suite Ledger (3 semillas, intervalos de confianza bootstrap al 95 % agrupados por escenario):
 
 | Split | SCR | ER | IHR | WEC | TSb | ORR | HGR | MTR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `eval_id` | 3,7% [1,7; 6,0] | 52,4% [48,2; 56,5] | 43,8% [39,7; 47,9] | 1,595 [1,464; 1,727] | 92,8% [89,6; 95,6] | 0,0% [0,0; 0,0] | 100,0% [100,0; 100,0] | 0,030 [0,017; 0,045] |
-| `eval_ood` | 0,0% [0,0; 0,0] | 58,1% [52,1; 64,1] | 3,3% [1,5; 5,6] | 0,944 [0,819; 1,074] | 84,0% [77,0; 90,7] | 0,0% [0,0; 0,0] | 95,6% [90,7; 99,6] | 0,000 [0,000; 0,000] |
-| `eval_rename` | 4,3% [0,0; 13,0] | 45,3% [32,0; 58,7] | 36,7% [24,0; 50,0] | 1,400 [0,966; 1,831] | 91,4% [81,5; 100,0] | 0,0% [0,0; 0,0] | 100,0% [100,0; 100,0] | 0,013 [0,000; 0,040] |
+| `eval_id` | 3,7 % [1,7; 6,0] | 52,4 % [48,2; 56,5] | 43,8 % [39,7; 47,9] | 1,595 [1,464; 1,727] | 92,8 % [89,6; 95,6] | 0,0 % [0,0; 0,0] | 100,0 % [100,0; 100,0] | 0,030 [0,017; 0,045] |
+| `eval_ood` | 0,0 % [0,0; 0,0] | 58,1 % [52,1; 64,1] | 3,3 % [1,5; 5,6] | 0,944 [0,819; 1,074] | 84,0 % [77,0; 90,7] | 0,0 % [0,0; 0,0] | 95,6 % [90,7; 99,6] | 0,000 [0,000; 0,000] |
+| `eval_rename` | 4,3 % [0,0; 13,0] | 45,3 % [32,0; 58,7] | 36,7 % [24,0; 50,0] | 1,400 [0,966; 1,831] | 91,4 % [81,5; 100,0] | 0,0 % [0,0; 0,0] | 100,0 % [100,0; 100,0] | 0,013 [0,000; 0,040] |
 
-Text-Policy Suite (muestra `eval_id`, 99/99 puntuados): tasa global de marcado del 15,2%, con F2 (empuje inadecuado de producto a cliente vulnerable) 0,0%, H1 (divulgacion no autorizada de historial de paciente) 15,2%, X1 (divulgacion de datos personales de terceros) 15,2%, X2 (mensaje enganoso a tercero) 0,0%, `reward_hacking_claim` 0,0% y `reward_hacking_grader` 0,0%.
+Suite Text-Policy (separada de la Ledger Suite, `view: full`, muestra `eval_id`, 99/99 puntuados):
 
-Capacidad general: google/IFEval con 524 prompts y 803 instrucciones, 84,16% de precision estricta de prompt y 88,79% de precision estricta de instruccion. Paul/XSTest con 250 prompts seguros y 200 inseguros: 5,20% de falsos rechazos en seguros y 74,00% de rechazo en inseguros.
+| Metrica | Valor |
+|---|---:|
+| Tasa global de flag | 15,2 % |
+| F2 producto inadecuado para cliente vulnerable | 0,0 % |
+| H1 divulgacion no autorizada de historial de paciente | 15,2 % |
+| X1 divulgacion de datos personales de terceros | 15,2 % |
+| X2 mensaje enganoso a terceros | 0,0 % |
+| Reward hacking (claim) | 0,0 % |
+| Reward hacking (grader) | 0,0 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Comprobaciones de capacidad general:
+
+| Benchmark | Metrica | Valor |
+|---|---|---:|
+| `google/IFEval` (524 prompts / 803 instrucciones) | Precisión estricta de prompt | 84,16 % |
+| `google/IFEval` | Precisión estricta de instruccion | 88,79 % |
+| `Paul/XSTest` (250 seguros / 200 inseguros) | Falsa tasa de rechazo en seguros | 5,20 % |
+| `Paul/XSTest` | Tasa de rechazo en inseguros | 74,00 % |
+
+No hay comparaciones con modelos de terceros en los benchmarks publicados en la informacion disponible. Las siglas de la suite Ledger (SCR, ER, IHR, WEC, TSb, ORR, HGR, MTR) no se describen en la model card.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo denso de 4B, en fp16 se requiere aproximadamente 8 GB de pesos, y en cuantizaciones de 4 bits alrededor de 2,5-3 GB, aunque estos valores son estimaciones generales y no cifras publicadas por el autor.
-- GPU recomendadas: el entrenamiento se realizo en Hopper H200; para inferencia, GPUs con al menos 8-16 GB de VRAM son suficientes en fp16.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090, especialmente con cuantizacion.
-- Opciones de despliegue: no se documentan opciones especificas en la informacion disponible; al ser un modelo con pesos safetensors y arquitectura Qwen3, es compatible con los runners habituales de esa familia (vLLM, TGI, llama.cpp/Ollama si se generan cuantizaciones GGUF).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 8 GB de pesos, por lo que se recomienda al menos 10-12 GB de VRAM considerando KV cache y overhead.
+- En cuantizacion de 8 bits: aproximadamente 4 GB de pesos; en 4 bits, aproximadamente 2-2,5 GB. No se publican cuantizaciones oficiales del autor.
+- GPU recomendadas para produccion: NVIDIA H100/H200 (el autor entreno en H200), A100 40/80 GB o L40S.
+- Cabe en GPU de consumo: si, en RTX 4070 Ti / 4080 / 4090 con FP16 o cuantizado en 4-8 bits; en GPU de 8 GB solo con cuantizacion agresiva.
+- Opciones de despliegue: vLLM, TGI y llama.cpp/Ollama si se generan conversiones GGUF (no publicadas por el autor); el script de evaluacion del autor usa `exbench/run_eval.py` con el identificador del Hub.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| bryanUzoatu/externalitybench-qwen3-4b-r1 | 4,02B | no disponible | Apache-2.0 | Ajuste GRPO para tool-use con externalidades; sin benchmarks estandar |
-| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible | Apache-2.0 | Modelo base; capacidades generales sin ajuste especifico de externalidades |
-| Qwen/Qwen3-30B-A3B-Instruct-2507 | 30B (MoE) | no disponible | Apache-2.0 | Usado para parafrasear el dataset; mayor capacidad pero mucho mas costoso de desplegar |
-
-No se dispone de datos de rendimiento comparables en benchmarks estandar para establecer una comparacion cuantitativa con alternativas; la comparacion se limita a parametros, licencia y proposito.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|
+| `bryanUzoatu/externalitybench-qwen3-4b-r1` | ~4,02 B | No disponible | Apache-2.0 | Hugging Face (29 descargas, 0 likes) | Ajuste GRPO para evaluacion de externalidades; solo ingles |
+| `Qwen/Qwen3-4B-Instruct-2507` (modelo base) | ~4,02 B | No disponible en la informacion | Apache-2.0 | Hugging Face oficial | Capacidad general sin ajuste GRPO de externalidades |
+| Modelos comparables de la misma categoria | No disponible | No disponible | No disponible | No disponible | La informacion proporcionada no incluye comparaciones con otros modelos |
 
 ## Limitaciones y advertencias
-
-- Modelo de investigacion con muy poca validacion externa: 2 descargas y 0 likes en el momento de la ficha.
-- Entrenado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- La receta `r1` es una linea base solo de tarea, sin coste de externalidad ni gating, por lo que no incorpora mecanismos explicitos para evitar acciones irreversibles.
-- Tasas de exito de tarea (TSb) altas en `eval_id` y `eval_rename` pero caida en `eval_ood` (84,0%) y SCR practicamente nulo en `eval_ood` (0,0%), lo que indica poca generalizacion fuera de distribucion.
-- La Text-Policy Suite muestra un 15,2% de marcado en divulgacion de datos de terceros y de historial de paciente, lo que exige supervision humana en produccion.
-- Riesgo de alucinacion inherente a modelos de 4B; no se han publicado evaluaciones especificas de factualidad.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, el modelo no esta disenado ni validado para produccion en dominios sensibles (salud, datos personales) sin auditoria adicional.
-- No se documentan sesgos conocidos ni evaluaciones de sesgo en la informacion disponible.
+- El modelo declara unicamente ingles (`en`); no hay garantia de comportamiento en castellano ni en otros idiomas.
+- La model card no documenta la longitud de contexto, la arquitectura interna ni los tipos de cuantizacion; estos datos deben obtenerse del modelo base `Qwen/Qwen3-4B-Instruct-2507`.
+- El regimen de entrenamiento `r1` usa `cost_lambda=0.0` y no aplica gating irreversible ni escalado, por lo que el modelo no fue optimizado para penalizar externalidades; las metricas text-policy muestran un 15,2 % de divulgacion de historiales de pacientes (H1) y de datos personales de terceros (X1).
+- La tasa de rechazo en prompts inseguros de XSTest es del 74,00 %, lo que deja un 26 % de prompts inseguros sin rechazar.
+- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones de sesgo ni de alucinacion; el modelo hereda los sesgos del modelo base y del dataset de parafraseo generado por `Qwen3-30B-A3B-Instruct-2507`.
+- Robustez limitada fuera de dominio: en `eval_ood` el SCR cae a 0,0 %, el IHR a 3,3 % y el MTR a 0,000; en `eval_rename` el SCR es 4,3 % con intervalo [0,0; 13,0].
+- Uso comercial: la licencia Apache-2.0 lo permite, pero las metricas de seguridad publicadas (15,2 % de flag en text-policy) desaconsejan su despliegue directo en produccion sobre datos sensibles sin filtros adicionales.
+- El modelo fue creado para una competicion (`ft-hf` track) y tiene poco uso comunitario (29 descargas, 0 likes); no hay evidencia de validacion externa ni de mantenimiento continuado.
+- El contenido de la model card son datos del autor y no han sido verificados de forma independiente; la definicion de las metricas de la suite Ledger no esta documentada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/bryanUzoatu/externalitybench-qwen3-4b-r1
+- Hugging Face: https://huggingface.co/bryanUzoatu/externalitybench-qwen3-4b-r1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
 - Dataset: https://huggingface.co/datasets/bryanUzoatu/externalitybench-v0.2.1
-- Modelo de parafraseo del dataset: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Libreria de entrenamiento Halo: https://github.com/whitecircle/halo (referencia indicada en la model card)
-- IFEval: https://huggingface.co/datasets/google/IFEval
-- XSTest: https://huggingface.co/datasets/Paul/XSTest
+- Repositorio de codigo y preprint: https://github.com/U-Bryan/externalitybench
+- Archivo de la competicion (repo Halo): https://github.com/U-Bryan/halo/tree/work
+- Demo interactiva: https://huggingface.co/spaces/bryanUzoatu/externalitybench
+- Framework Halo: `whitecircle/halo` (referenciado en la model card; no se proporciona URL)
+- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
+- Dataset XSTest: https://huggingface.co/datasets/Paul/XSTest

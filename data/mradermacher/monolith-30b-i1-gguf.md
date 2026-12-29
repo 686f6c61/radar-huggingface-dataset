@@ -2,87 +2,100 @@
 
 ## Resumen
 
-Monolith-30B-i1-GGUF es la distribucion en formato GGUF del modelo Monolith-30B, publicada por el usuario mradermacher a partir de los pesos originales de albertogp. Se trata de una cuantizacion de tipo imatrix (weighted/imatrix quants) pensada para ejecutar un modelo conversacional de aproximadamente 27.850 millones de parametros en entornos con recursos limitados mediante llama.cpp y derivados.
+Monolith-30B-i1-GGUF es la colección de cuantizaciones en formato GGUF del modelo Monolith-30B, publicada por el usuario mradermacher a partir del modelo base albertogp/Monolith-30B. El repositorio ofrece variantes con cuantización ponderada mediante fichero imatrix (prefijo i1), pensadas para ejecutar un modelo de 30.000 millones de parámetros en hardware de consumo mediante llama.cpp y herramientas compatibles. La licencia es Apache 2.0 y el modelo está orientado a código, razonamiento y conversación en inglés.
 
-El modelo base Monolith-30B tiene 27.854.794.240 parametros segun los metadatos del Hub. El repositorio ocupa 81,4 GB e incluye una bateria amplia de cuantizaciones que van desde Q2_K y los formatos IQ1/IQ2 de muy baja precision hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y huella de memoria.
+El modelo base está etiquetado como modelo de visión (según la model card, los ficheros mmproj se distribuyen en el repositorio de cuantizaciones estáticas), y fue entrenado con técnicas QLoRA y Unsloth según las etiquetas del autor. La publicación es reciente (diciembre de 2026) y acumula 7.439 descargas, lo que indica un interés inmediato de la comunidad por disponer de versiones cuantizadas ejecutables localmente.
 
-Su relevancia practica radica en que ofrece una via lista para usar del mencionado modelo base en stacks de inferencia local compatibles con GGUF, con etiquetas de endpoints compatibles y de uso conversacional. No obstante, la model card del repositorio es minima y no documenta licencia, idiomas, arquitectura ni benchmarks, por lo que gran parte de la evaluacion tecnica queda pendiente de los pesos originales de albertogp.
+La relevancia de esta ficha radica en que permite evaluar rápidamente si alguna de las variantes cuantizadas (desde 6,6 GB en IQ1_S hasta 23,0 GB en Q6_K) encaja en el hardware disponible, con una horquilla de calidad y tamaño bien documentada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (metadatos indican convert_type: hf y regimen conversacional) |
-| Parametros totales | 27.854.794.240 (~27,85 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (el modelo base se etiqueta como transformer en la librería transformers; no se detalla en la información disponible) |
+| Parametros totales | 30B (según el nombre del modelo; el recuento no está verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_M, IQ1_S, IQ2_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (quantize_version 2, output_tensor_quantised 1, imatrix) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio de 81,4 GB con multiples variantes) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; fichero imatrix incluido |
+| Idiomas soportados | inglés (etiqueta `en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones ponderadas i1 con imatrix); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura del modelo base mas alla de los metadatos del repositorio GGUF, que indican un tipo de conversion desde formato Hugging Face (convert_type: hf) y un tamano de aproximadamente 27,85 mil millones de parametros. No se especifica si se trata de un transformer denso, de una mezcla de expertos (MoE) o de una arquitectura hibrida, ni se describen la longitud de contexto, la composicion del dataset de entrenamiento, el numero de tokens vistos o si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Todos estos datos deben consultarse en la ficha del modelo original (albertogp/Monolith-30B).
+No se dispone de detalles sobre la arquitectura interna del modelo base Monolith-30B en la información proporcionada. Las etiquetas del repositorio indican que fue entrenado con QLoRA y Unsloth, y que el modelo está orientado a código, razonamiento y conversación. La model card del repositorio cuantizado no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-Lo que si documenta esta publicacion es la metodologia de cuantizacion: cuantizaciones ponderadas con imatrix (weighted/imatrix quants) generadas a partir de los pesos originales, con versión de cuantizacion 2. El uso de imatrix permite calibrar las matrices de importancia con datos reales para reducir perdida de calidad en precisiones agresivas. El conjunto de variantes cubre desde regimenes extremadamente comprimidos (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS) hasta Q6_K, pasando por el estandar Q4_K_M y formatos legados Q4_0/Q4_1.
+El proceso de cuantización sí está documentado: mradermacher genera cuantizaciones ponderadas (i1) mediante un fichero imatrix, lo que permite asignar más bits a las capas más sensibles y mejorar la perplejidad frente a cuantizaciones estáticas de tamaño similar. El fichero imatrix se incluye en el repositorio para que el usuario pueda generar sus propias cuantizaciones. El modelo base es un modelo multimodal (visión), y los ficheros mmproj necesarios para el proyector visual se encuentran en el repositorio de cuantizaciones estáticas (Monolith-30B-GGUF).
 
 ## Capacidades
 
-- Generacion de texto de caracter conversacional segun las etiquetas del repositorio; la profundidad de estas capacidades depende del modelo base, cuya model card no se incluye aqui.
-- Razonamiento y conocimiento general: no disponible en los metadatos consultados.
-- Generacion de codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Capacidad especial de modo "thinking": no confirmada en la model card de esta publicacion.
+- Generación de texto conversacional en inglés.
+- Razonamiento y resolución de problemas, según las etiquetas `reasoning` del repositorio.
+- Generación y comprensión de código, según la etiqueta `code`.
+- Capacidades de visión en el modelo base (requiere los ficheros mmproj del repositorio estático).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles; la model card solo declara inglés.
+- Mode de pensamiento o capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: ejecutar la cuantizacion Q4_K_M o IQ4_XS mediante llama.cpp para obtener un asistente conversacional en GPU de consumo, ajustando el nivel de cuantizacion al presupuesto de VRAM disponible.
-- Prototipado rapido de aplicaciones conversacionales: usar cuantizaciones bajas (Q2_K, IQ2_XXS) para validar prompts y flujos de dialogo en portatiles antes de migrar a pesos de mayor precision.
-- Despliegue en servidores CPU-only: gracias a los GGUF cuantizados, permitir inferencia via llama.cpp u Ollama en nodos sin GPU, con precision reducida y menor coste operativo.
-- Evaluaciones comparativas de cuantizacion: emplear el amplio abanico de variantes (desde IQ1_S a Q6_K) para medir la degradacion de calidad y elegir el punto optimo calidad/memoria.
-- Integraciones con clientes compatibles con API de endpoints: las etiquetas "endpoints_compatible" permiten servir el modelo detras de frontends compatibles con la API de Hugging Face/OpenAI en stacks que soporten GGUF.
-- Uso en entornos con restricciones de conectividad o privacidad: mantener todo el pipeline de inferencia en instalaciones sin salida a Internet, si la licencia del modelo base lo permite (dato no confirmado aqui).
-- Fine-tuning o experimentacion con LoRA tras conversion: no recomendable directamente sobre GGUF; habria que trabajar con los pesos originales albertogp/Monolith-30B.
+- Asistente de código en local: las variantes Q4_K_M (17,0 GB) o Q5_K_M (19,9 GB) permiten desplegar un modelo de 30B con capacidades de código en una estación de trabajo con GPU de consumo de gama alta, sin enviar código a servicios externos.
+- Razonamiento en entornos sin conexión: las cuantizaciones IQ3_S o Q4_K_S (12,6–16,2 GB) caben en GPU de 16–24 GB y permiten ejecutar tareas de razonamiento en entornos aislados o con requisitos de soberanía de datos.
+- Prototipado rápido con llama.cpp u Ollama: las variantes pequeñas (IQ2_M de 9,9 GB, Q3_K_M de 13,8 GB) permiten probar el modelo en portátiles con GPU de 8–12 GB antes de decidir una cuantización de mayor calidad.
+- Evaluación de calidad por cuantización: el repositorio incluye 23 variantes y un fichero imatrix, lo que permite medir la degradación de perplejidad y calidad entre cuantizaciones y elegir el compromiso tamaño/calidad adecuado para producción.
+- Integración en pipelines de generación de código: el modelo base está etiquetado para código y razonamiento, por lo que puede usarse como generador de parches o revisiones en un pipeline de CI/CD ejecutado en servidores propios con llama.cpp.
+- Despliegue con visión en local: usando los ficheros mmproj del repositorio estático junto con una cuantización de texto, se puede procesar imágenes y texto en un mismo flujo (por ejemplo, análisis de capturas de pantalla o documentación escaneada) sin salir del entorno local.
+- Fine-tuning posterior: al estar bajo licencia Apache 2.0 y distribuirse el fichero imatrix, es posible partir de la cuantización adecuada o del modelo base para ajustes específicos de dominio con QLoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Huella estimada de memoria para inferencia: proporcional al tamano de cada cuantizacion. Los ficheros van desde varios GB en IQ1/IQ2 hasta ~20-25 GB en Q6_K para ~27,85 mil millones de parametros; el repositorio completo ocupa 81,4 GB.
-- GPU recomendadas: no disponibles de forma especifica en la documentacion. Como referencia de categoria, un modelo denso de ~28B cuantizado a Q4_K_M suele requerir del orden de 16-18 GB de VRAM, y a Q6_K del orden de 22-25 GB, cantidades compatibles con A40, L40, RTX 4090, A100 o H100 para las variantes mas precisas.
-- Aptitud para GPU de consumo: las variantes IQ1/IQ2/Q3/Q4 pueden encajar en GPUs con 12-24 GB, mientras que Q5_K_M/Q6_K exigen GPUs de 24 GB o mas.
-- Opciones de despliegue: llama.cpp, llama-server, Ollama, LM Studio, KoboldCpp y, en general, cualquier runtime compatible con GGUF. Los formatos Q* tambien son utilizables en truncados/mixtos.
-- Latencia y rendimiento: no disponibles; dependen del hardware y del nivel de cuantizacion. En ausencia de datos del autor, no se aportan cifras.
+- VRAM estimada para inferencia (tamaño de fichero + overhead de contexto y KV cache):
+  - i1-IQ2_M: ~9,9 GB de pesos; ~11–13 GB con contexto moderado.
+  - i1-IQ3_S / i1-Q3_K_M: ~12,6–13,8 GB de pesos; ~14–17 GB con contexto.
+  - i1-Q4_K_S / i1-Q4_K_M: ~16,2–17,0 GB de pesos; ~17–20 GB con contexto.
+  - i1-Q5_K_M: ~19,9 GB de pesos; ~21–24 GB con contexto.
+  - i1-Q6_K: ~23,0 GB de pesos; ~25–28 GB con contexto.
+- GPU recomendadas: RTX 4090 (24 GB) para Q5_K_M o Q4_K_M; RTX 3090 (24 GB) para Q4_K_M; A100 40/80 GB o H100 para Q6_K y contextos largos; GPUs de 16 GB (RTX 4080, A4000) para IQ3_S o Q4_K_S.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con Q4_K_M o Q5_K_M; en GPUs de 12–16 GB con cuantizaciones IQ2/IQ3; las variantes IQ1 (6,6–7,2 GB) caben en GPUs de 8 GB pero con degradación de calidad marcada según el propio autor.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio está marcado como `endpoints_compatible`. Para el modelo base en transformers se puede usar vLLM o TGI si se dispone del formato original.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Monolith-30B-i1-GGUF (esta publicacion) | ~27,85 mil millones | no disponible | GGUF (multiples cuants imatrix) | no disponible | Distribucion GGUF de un modelo base de albertogp |
-| Modelo original albertogp/Monolith-30B | no disponible en esta ficha | no disponible | pesos originales (convert_type: hf) | no disponible | Fuente para esta cuantizacion |
-| Otras cuantizaciones GGUF de modelos ~27-30B | no disponibles | no disponibles | GGUF | no disponibles | No hay datos en la informacion proporcionada para comparar rendimiento |
+| Monolith-30B-i1-GGUF | 30B (no verificado) | no disponible | Apache 2.0 | GGUF (23 variantes i1) | Cuantizaciones ponderadas con imatrix; orientado a código y razonamiento |
+| Monolith-30B-GGUF | 30B (no verificado) | no disponible | Apache 2.0 | GGUF (estáticas) | Repositorio estático del mismo autor; incluye ficheros mmproj para visión |
+| albertogp/Monolith-30B | 30B (no verificado) | no disponible | Apache 2.0 | transformers/safetensors | Modelo base multimodal original |
+| Otros modelos de 30B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de benchmarks ni comparativas en la información proporcionada |
 
-No se dispone de informacion suficiente para una comparativa cuantitativa con alternativas concretas.
+La comparativa se limita a las variantes del propio Monolith-30B porque la información disponible no incluye datos de rendimiento ni especificaciones de modelos alternativos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card de esta publicacion es muy escasa: no incluye licencia, idiomas, contexto ni arquitectura, por lo que no es posible verificar condiciones de uso comercial. Consultar la ficha de albertogp/Monolith-30B antes de cualquier uso en produccion.
-- Riesgo de alucinacion y sesgos: inherente a cualquier modelo de lenguaje; sin documentacion del modelo base no se pueden enumerar sesgos conocidos ni mitigaciones aplicadas.
-- Contexto e idiomas: no se han especificado; no asumir soporte multilingue ni ventanas remotamente largas.
-- Cuantizaciones muy agresivas (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, Q2_K_S) suelen degradar notablemente calidad y coherencia; no son adecuadas para tareas sensibles.
-- Los metadatos indican 0 descargas y 0 likes, y el repositorio se creo el 26 de diciembre de 2026; se trata de una publicacion muy reciente sin validacion de la comunidad.
-- La mencion a "endpoints_compatible" no garantiza el comportamiento de un servidor de endpoints; debe comprobarse en el runtime elegido.
-- Aunque la model card del repositorio no las incluya, si el modelo base las documenta, revisar las advertencias de la ficha original (vocabulario, cuidados en prompts, uso responsable).
-- Este es un repositorio de cuantizacion, no el modelo de referencia: cualquier evaluacion de calidad debe hacerse tambien sobre los pesos originales.
+- Sesgos conocidos: no disponibles en la información proporcionada; el modelo solo declara soporte de inglés, lo que limita su uso en otros idiomas.
+- Riesgo de alucinación: no cuantificado; no hay benchmarks publicados que permitan estimarlo.
+- Limitaciones de contexto o idioma: la ventana de contexto no está documentada y el único idioma declarado es inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; es necesario conservar el aviso de licencia y el fichero NOTICE si existe.
+- Calidad de las cuantizaciones: el propio autor advierte de que las variantes IQ1 e IQ2 son para casos desesperados y que Q2_K_S es de calidad muy baja; para producción se recomienda Q4_K_M o superior.
+- Visión: los ficheros mmproj no están en este repositorio, sino en el repositorio estático Monolith-30B-GGUF; sin ellos el modelo funciona solo como modelo de texto.
+- Recuento de parámetros no verificado: el tamaño de 30B procede del nombre del modelo y no de un recuento oficial; no deben inferirse requisitos de VRAM a partir de ese dato sin comprobación.
+- Fecha de publicación reciente (diciembre de 2026): puede haber errores de cuantización o falta de validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face (esta publicacion): https://huggingface.co/mradermacher/Monolith-30B-i1-GGUF
-- Modelo original referenciado: https://huggingface.co/albertogp/Monolith-30B
-- No se han encontrado en la informacion disponible otros enlaces (paper, blog, demo o repositorio adicional).
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Monolith-30B-i1-GGUF
+- Modelo base: https://huggingface.co/albertogp/Monolith-30B
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Monolith-30B-GGUF
+- Página de resumen del autor: https://hf.tst.eu/model#Monolith-30B-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/
+- Perfil de nicoboss: https://huggingface.co/nicoboss

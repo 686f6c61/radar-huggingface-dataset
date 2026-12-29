@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "gursimran0805/ticket-triage-gpt2",
+  "slug": "gursimran0805-ticket-triage-gpt2",
+  "author": "gursimran0805",
+  "url": "https://huggingface.co/gursimran0805/ticket-triage-gpt2",
+  "created_at": "2026-12-29T10:00:36.000Z",
+  "updated_at": "2026-12-29T10:00:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime-web",
+    "intent-classification",
+    "text-classification",
+    "en",
+    "dataset:PolyAI/banking77",
+    "base_model:openai-community/gpt2",
+    "base_model:quantized:openai-community/gpt2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 93586187,
+  "storage_human": "94 MB",
+  "context_length": null,
+  "base_model": "openai-community/gpt2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

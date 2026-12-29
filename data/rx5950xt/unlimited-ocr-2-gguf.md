@@ -2,120 +2,127 @@
 
 ## Resumen
 
-Unlimited-OCR-2-GGUF es la versión cuantizada en formato GGUF del modelo multimodal `baidu/Unlimited-OCR-2`, un sistema de visión-lenguaje especializado en OCR y análisis de documentos. Lo publica el usuario RX5950XT en Hugging Face, no Baidu, y su valor es doble: por un lado ofrece pesos listos para ejecutar en llama.cpp (BF16, Q8_0 y Q4_K_M), y por otro incluye un parche de código que añade a llama.cpp el soporte de la arquitectura `unlimited-ocr2`, que la rama principal todavía no reconoce.
+Unlimited-OCR-2-GGUF es la version cuantizada en formato GGUF de baidu/Unlimited-OCR-2, un modelo vision-language especializado en OCR y analisis de documentos (document parsing) que convierte imagenes de paginas en texto estructurado con etiquetas de bloque y coordenadas de layout. La publica el usuario RX5950XT con licencia MIT y una coleccion de ficheros que incluye BF16, Q8_0 y Q4_K_M, ademas del proyector visual mmproj que necesita cualquier inferencia multimodal.
 
-El modelo base tiene 2.938.670.848 parámetros (unos 2,94 mil millones) y emplea un decodificador tipo DeepSeek-V2 MoE de 12 capas, acompañado de un codificador visual híbrido SAM + CLIP. Su innovación principal está en el mecanismo de atención: codificación posicional 2D por página (page-2D RoPE) y enrutamiento disperso DASH (SR-SWA), que limita cada token a una ventana local de 128 tokens más 12 bloques de imagen relevantes seleccionados por un router con entmax-1.5.
+El modelo base pesa unos 2.938 millones de parametros (2,94B) y mantiene la estructura de decodificador de tipo MoE en 12 capas heredada de DeepSeek-V2, pero introduce dos mecanismos de atencion nuevos que impiden usarlo con el llama.cpp de serie: una codificacion posicional 2D de pagina (page-2D RoPE) y un mecanismo de routing disperso denominado DASH (SR-SWA), que combina una ventana local de 128 tokens con 12 bloques de imagen seleccionados por router. Esta cuantizacion es relevante porque incluye un parche para el codigo fuente de llama.cpp (version b11913) y binarios precompilados para Windows, Linux y macOS, ademas de un imatrix multimodal calculado junto con las imagenes.
 
-Es relevante ahora porque permite ejecutar un OCR de calidad documental en hardware modesto (2-3 GiB de pesos) sin depender de servicios en la nube, y porque demuestra que la cuantización selectiva —atención y router en Q8_0/BF16, expertos MoE en Q4_K_M— preserva más del 99 % de la precisión de texto. El precio es una dependencia estricta de un parche no fusionado en llama.cpp.
+El proyecto destaca por documentar con detalle la perdida de calidad de cada configuracion: la version BF16 reproduce casi exactamente el original de Hugging Face (100 % en modo gundam, 99,85 % en documentos de 3 paginas) y la Q4_K_M de 2,01 GiB retiene el 99,18 % de similitud de texto media frente a BF16, con medianas del 100 %. Es una pieza practica para desplegar OCR local en GPU de consumo, aunque con la restriccion importante de que el llama.cpp principal aun no soporta la arquitectura `unlimited-ocr2`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder MoE (DeepSeek-V2, 12 capas) + encoder visual SAM + CLIP; atención DASH SR-SWA y page-2D RoPE |
-| Parámetros totales | 2.938.670.848 (~2,94 mil millones) |
-| Parámetros activos | no disponible (MoE; los expertos de routing concentran más del 90 % de los parámetros) |
-| Longitud de contexto | 32 768 tokens (uso recomendado en CLI); 65 536 en ejemplo multipágina |
-| Tipos de cuantización | BF16 (sin pérdida), Q8_0, Q4_K_M mejorado; mmproj en F16; imatrix multimodal incluida |
-| Idiomas soportados | Multilingüe (evaluado con documentos en chino e inglés) |
+| Arquitectura | Vision-language con decodificador Mixture-of-Experts de 12 capas (tipo DeepSeek-V2 MoE) mas page-2D RoPE y atencion dispersa DASH (SR-SWA); encoder visual SAM + CLIP |
+| Parametros totales | 2.938.670.848 (2,94B, segun metadatos del Hub) |
+| Parametros activos | no disponible (mas del 90 % de los parametros corresponden a expertos MoE segun la model card, pero no se detalla cuantos se activan por token) |
+| Longitud de contexto | no disponible de forma explicita; el ejemplo de la model card usa `-c 32768` con salida de hasta 8000 tokens |
+| Tipos de cuantizacion | BF16 (sin perdida), Q8_0 y Q4_K_M (receta propia con imatrix multimodal y capas clave en Q8_0); mmproj en F16 |
+| Idiomas soportados | multilingue (la model card menciona documentos en chino e ingles en el conjunto de calibracion) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); patch C++ y binarios Windows x64 precompilados |
+| Formato de pesos | GGUF para llama.cpp, mas mmproj GGUF para el proyector visual, imatrix GGUF y parche `.patch` de llama.cpp |
+
+Tamanos de fichero: BF16 5,48 GiB, Q8_0 2,92 GiB, Q4_K_M 2,01 GiB, mmproj F16 787 MiB, imatrix 20 MiB. El repositorio completo ocupa 12,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El decodificador replica la estructura de DeepSeek-V2 MoE con 12 capas, pero sustituye la atención estándar por dos mecanismos propios. El primero es page-2D RoPE: la posición de cada token se codifica como una tupla (posición dentro de la página, paridad de la página), con 63 pares de frecuencias para la posición intra-página y 1 par para el número de página. El segundo es DASH (SR-SWA): cada token atiende a una ventana local de los 128 tokens más recientes y a 12 bloques de la imagen de la página actual (32 tokens cada uno) elegidos por un router que convierte probabilidades entmax-1.5 en sesgos logarítmicos sobre las puntuaciones de atención. El codificador visual combina SAM y CLIP y se distribuye como proyector mmproj separado en F16.
+El decodificador conserva el esqueleto MoE de DeepSeek-V2 con 12 capas y expertos compartidos, pero la atencion es radicalmente distinta a la de la version v1. Por un lado, la posicion de cada token ya no es un indice plano: se codifica como un par formado por la posicion dentro de la pagina y la paridad del numero de pagina, repartiendo 63 pares de frecuencias para la posicion interna y 1 par para el indice de pagina. Por otro, la atencion DASH (SR-SWA) hace que cada token atienda unicamente a una ventana local de los 128 tokens mas recientes y a 12 bloques de 32 tokens seleccionados por un router a partir del contenido de la pagina; la seleccion se realiza con probabilidades entmax-1.5 convertidas en sesgos logaritmicos que se suman a las puntuaciones de atencion. El router y sus pesos se mantienen en BF16 sin cuantizar en todas las variantes para no alterar la decision de enrutamiento.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO en la información proporcionada. La model card del autor de la cuantización sí documenta el proceso de calibración: la imatrix multimodal se calculó con 48 páginas de OmniDocBench (artículos, libros de texto, periódicos, apuntes, presentaciones, exámenes y estados financieros en chino e inglés), incluyendo las imágenes y usando como objetivo la salida OCR del modelo BF16 con teacher forcing, unos 123 000 tokens en total. En la receta Q4_K_M, los expertos MoE se cuantizan según las reglas Q4_K_M, mientras que atención (q/k/v/o), expertos compartidos, FFN densa de la capa 0, embeddings y capa de salida se mantienen en Q8_0, y el router DASH (proyecciones q/k, norm y head_cls) permanece en BF16/F32 sin cuantizar.
+El patch incluido en el repositorio implementa en llama.cpp esos dos mecanismos completos (router, sumario de bloques, entmax, candidatos de imagen de la misma pagina y ventana local). La model card advierte de que convertir v2 como si fuera v1 produce salidas incorrectas: con atencion completa y RoPE estandar la similitud cae al 5,6 % en una sola pagina, y con atencion completa pero conservando el page-2D RoPE se mantiene un 99,5-99,9 % en una pagina pero se hunde al 25,4 % a partir de la segunda pagina de un documento de tres.
+
+El detalle de entrenamiento del modelo base (numero de tokens, composicion del dataset, presencia de RLHF o DPO) no aparece en la informacion proporcionada. Si se documenta el proceso de calibracion de la cuantizacion: el imatrix se calculo con 48 paginas de OmniDocBench (articulos, libros de texto, periodicos, notas, presentaciones, examenes y estados financieros, en chino e ingles) incluyendo las imagenes, con unas 123.000 tokens objetivo generadas por el modelo BF16 como teacher forcing.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de páginas y documentos, con salida estructurada por bloques.
-- Análisis de maquetación (document parsing): cada bloque se emite como `<BLOCK>tipo[x0, y0, x1, y1]<FORK>contenido`, con coordenadas relativas en el rango 0-1000.
-- Procesamiento multipágina: una página por `<PAGE>`, con soporte de documentos de varias páginas en una sola pasada (contexto de hasta 65 536 tokens en el ejemplo oficial).
-- Dos modos de inferencia: gundam (hasta 16 recortes por página, pensado para una sola página) y base (una vista global de 1024×1024 por página, con `--image-max-tokens 273`, recomendado para multipágina).
-- Capacidades multilingües, con evaluación documentada en chino e inglés.
-- Integración con tool calling / function calling: no documentado en la información disponible.
-- Modo de razonamiento explícito o thinking mode: no documentado en la información disponible.
-- Soporte de audio o vídeo: no disponible.
-- Servidor compatible con la API de OpenAI (`llama-server`, endpoint `/v1/chat/completions`), apto para integración en aplicaciones existentes.
+- Reconocimiento optico de caracteres a nivel de pagina completa (OCR de documento entero, no solo de lineas sueltas).
+- Analisis de layout y document parsing: devuelve el texto con etiquetas estructurales (`BLOCK`, `FORK`) y coordenadas de caja delimitadora.
+- Procesamiento multipagina: el modelo maneja documentos de varias paginas coordinando la posicion de cada pagina con la paridad del indice.
+- Modos de inferencia distintos: modo base (un unico vistazo global de 1024x1024 por pagina, predeterminado para multipagina) y modo gundam (recortes por bloque, predeterminado para pagina individual).
+- Entrada multimodal de imagen mas texto (pipeline `image-text-to-text`), con etiqueta `<PAGE>` y marcador `<__media__>` en el prompt.
+- Capacidad multilingue segun los metadatos del modelo, con calibracion verificada en chino e ingles.
+- Compatibilidad con `llama-mtmd-cli` y `llama-server` de llama.cpp una vez aplicado el parche, y con el modo conversacional con plantilla Jinja (`--jinja`).
+- No se documentan soporte de tool calling, function calling, agentes o modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos: el modelo recibe escaneos de expedientes y devuelve texto con etiquetas de bloque y coordenadas, lo que permite reconstruir tablas, encabezados y pies de página en un pipeline de gestión documental sin depender de servicios externos.
-- Extracción de datos de facturas y estados financieros: la salida estructurada por bloques con coordenadas relativas facilita mapear cada campo (importe, fecha, CIF) a un esquema de base de datos; la model card cita estados financieros entre los tipos de documento usados en la calibración.
-- Procesamiento de artículos académicos y libros de texto: con contexto de 65 536 tokens y modo multipágina, se pueden enviar varias páginas de un PDF convertido a imagen y obtener la transcripción completa en una sola llamada, preservando el orden de lectura.
-- OCR de apuntes manuscritos y presentaciones: el modo gundam, con hasta 16 recortes por página, mejora la resolución efectiva en páginas densas o con anotaciones, útil para digitalizar material de clase.
-- Servicio interno de OCR autoalojado: desplegado con `llama-server` en un equipo con GPU consumer, expone una API compatible con OpenAI que cualquier aplicación interna puede consumir sin enviar documentos confidenciales a terceros.
-- Preprocesado para RAG sobre documentos escaneados: la salida con etiquetas de bloque permite trocear el texto por secciones lógicas antes de indexarlo en un sistema de recuperación, en lugar de cortar por número de caracteres.
-- Extracción de periódicos y revistas: la detección de bloques con coordenadas ayuda a separar columnas, titulares y cuerpos de texto en maquetaciones complejas, un caso presente en el conjunto de calibración.
+- Digitalizacion de archivos historicos y administrativos: se pasan lotes de escaneos multipagina al modelo para extraer texto con coordenadas de bloque, lo que permite reconstruir tablas, encabezados y orden de lectura sin un motor OCR comercial. La ventaja frente a OCR clasico es que agrupa por bloques en lugar de emitir lineas aisladas.
+- Extraccion de datos de estados financieros y facturas: el modelo devuelve etiquetas de bloque por celda o parrafo, faciles de mapear a campos de una base de datos o a un JSON posterior; la calibracion con documentos financieros del conjunto OmniDocBench reduce el riesgo de errores en ese tipo de layout.
+- Indexacion y busqueda semantica de corpus documentales: el texto con estructura generado sirve como entrada para un pipeline RAG de PDFs, libros tecnicos o manuales, permitiendo chunking por bloque y no por parrafo arbitrario.
+- Lectura de documentos academicos y libros de texto: la combinacion de vision global y recortes en modo gundam ayuda a procesar figuras, formulas y notas al pie que suelen romper los OCR tradicionales; el modo base multipagina cubre volumen alto con dos vistazos por pagina.
+- Ejecucion 100 % local en estaciones de trabajo con GPU de consumo: al ocupar apenas 2,01 GiB en Q4_K_M mas 787 MiB de mmproj, encaja en tarjetas de 8 GB o menos y permite procesar documentos confidenciales sin enviar imagenes a la nube.
+- Automatizacion de entrada de formularios en sectores regulados (legal, sanitario, seguros): los binarios precompilados y el binario `llama-server` permiten montar un servicio HTTP interno sin dependencias del stack de Python ni de `transformers`.
+- Evaluacion comparativa de cuantizaciones en proyectos de vision-language: el repositorio publica el imatrix y las mediciones por pagina frente a BF16, lo que lo convierte en un caso de estudio replicable para calibrar otros modelos OCR cuantizados.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor de la cuantización comparan las versiones GGUF con el modelo original en transformers (bf16) y entre cuantizaciones sobre 64 páginas de OmniDocBench no usadas en la calibración. La métrica «texto» elimina etiquetas de bloque, coordenadas y espacios; la métrica «completa» los incluye.
+Se han publicado resultados de comparacion entre el GGUF y la version original de Hugging Face, y entre cuantizaciones, sobre documentos de OmniDocBench. Todas las puntuaciones son similitud de caracteres, no metricas tipo MMLU o HumanEval, que no se aportan.
 
-| Comparación | Métrica | Resultado |
+BF16 GGUF frente a la version original en `transformers` (bf16):
+
+| Prueba | Similitud de caracteres | Observaciones |
 |---|---|---|
-| BF16 GGUF vs original HF, página única (modo gundam) | Similitud de caracteres | 100 % (idéntico carácter a carácter, 3948 caracteres) |
-| BF16 GGUF vs original HF, página única (modo base) | Similitud de caracteres | 99,86 % (3 diferencias, todas coordenadas ±1) |
-| BF16 GGUF vs original HF, documento de 3 páginas | Similitud de caracteres | 99,85 % (11 diferencias, coordenadas ±1-2) |
-| Q8_0 vs BF16, 64 páginas | Texto, media / mediana | 99,46 % / 100 % |
-| Q8_0 vs BF16, 64 páginas | Completa, media / mediana | 99,08 % / 99,84 % |
-| Q4_K_M mejorado vs BF16, 64 páginas | Texto, media / mediana | 99,18 % / 100 % |
-| Q4_K_M mejorado vs BF16, 64 páginas | Completa, media / mediana | 97,81 % / 99,48 % |
+| Pagina unica, modo gundam | 100 % (identico caracter a caracter) | 3948 caracteres |
+| Pagina unica, modo base | 99,86 % | 3 diferencias, todas coordenadas de caja tambien +/-1 |
+| Documento de 3 paginas, modo base | 99,85 % | 11 diferencias, todas coordenadas de caja tambien +/-1 o +/-2 |
 
-El autor también documenta el impacto de ignorar la arquitectura correcta al convertir a llama.cpp, comparando variantes de atención con el código original de HF:
+Impacto de saltarse los mecanismos de atencion de v2 (HF original, 100 % en ambos casos):
 
-| Modo de inferencia | Página única | Documento de 3 páginas |
+| Modo de inferencia | Pagina unica | Documento de 3 paginas |
 |---|---|---|
-| Original (DASH + page RoPE) | 100 % | 100 % |
-| Atención completa + page RoPE | 99,5-99,9 % | 25,4 % (falla desde la página 2) |
-| Atención completa + RoPE estándar (equivalente a v1) | 5,6 % | no disponible |
+| Original (DASH + page-2D RoPE) | 100 % | 100 % |
+| Atencion completa + page-2D RoPE | 99,5-99,9 % | 25,4 % (desde la pagina 2) |
+| Atencion completa + RoPE estandar (equivalente al v1 en llama.cpp) | 5,6 % | no disponible |
 
-Comparativa de recetas Q4 sobre el mismo conjunto de evaluación:
+Cuantizaciones frente a BF16 sobre 64 paginas de OmniDocBench (conjunto de evaluacion no usado en la calibracion):
 
-| Variante Q4 | Tamaño | Completa media | Texto media | Peor página (texto) |
+| Variante | Tamano | Texto completo (media / mediana) | Solo texto (media / mediana) | Peor pagina (solo texto) | Paginas identicas a BF16 |
+|---|---|---|---|---|---|
+| Q8_0 | 2,92 GiB | 99,08 % / 99,84 % | 99,46 % / 100 % | 88,95 % | 10/64 |
+| Q4_K_M propio (imatrix + capas clave Q8_0) | 2,01 GiB | 97,81 % / 99,48 % | 99,18 % / 100 % | 79,39 % | 5/64 |
+
+Comparativa de recetas Q4 sobre el mismo conjunto:
+
+| Variante | Tamano | Texto completo (media) | Solo texto (media) | Peor pagina (solo texto) |
 |---|---|---|---|---|
-| Q4_K_M estándar | 1,82 GiB | 96,82 % | 98,40 % | 70,28 % |
+| Q4_K_M generico | 1,82 GiB | 96,82 % | 98,40 % | 70,28 % |
 | Q4_K_M + imatrix | 1,82 GiB | 96,18 % | 97,83 % | 67,12 % |
-| Q4_K_M + capas clave en Q8_0 | 2,01 GiB | 97,81 % | 98,88 % | 70,71 % |
-| Q4_K_M + imatrix + capas clave en Q8_0 (adoptada) | 2,01 GiB | 97,81 % | 99,18 % | 79,39 % |
+| Q4_K_M + capas clave Q8_0 | 2,01 GiB | 97,81 % | 98,88 % | 70,71 % |
+| Q4_K_M + imatrix + capas clave Q8_0 (elegida) | 2,01 GiB | 97,81 % | 99,18 % | 79,39 % |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para el modelo base.
+Segun la model card, la mediana del 100 % en solo texto indica que en mas de la mitad de las paginas la cuantizacion produce exactamente el mismo texto que BF16, y que las diferencias residuales son sobre todo granularidad de segmentacion o desplazamientos de coordenadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 2,8-3,5 GiB con Q8_0 (2,92 GiB de pesos más 787 MiB del mmproj y caché KV), alrededor de 2,8-3,2 GiB con Q4_K_M (2,01 GiB de pesos más mmproj) y unos 6,3-7 GiB con BF16 (5,48 GiB más mmproj).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q8_0 o Q4_K_M; en el extremo alto, A100 o H100 no aportan ventaja significativa por el tamaño reducido del modelo, salvo por mayor concurrencia.
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 y equivalentes; también en equipos Apple Silicon mediante Metal, que el build de llama.cpp activa automáticamente.
-- Opciones de despliegue: `llama-mtmd-cli` y `llama-server` de llama.cpp compilados con el parche `unlimited-ocr2.patch` sobre la versión b11913 (commit 7aca0d2); el autor distribuye un paquete precompilado para Windows x64 con `llama.dll` y `mtmd.dll` parcheados, compatible con los builds oficiales Vulkan o CUDA 13.4 de b11913. LM Studio y Ollama no pueden cargar estos archivos porque usan la rama principal de llama.cpp, que no soporta la arquitectura v2.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: Q4_K_M 2,01 GiB + mmproj F16 787 MiB, mas KV cache y activaciones; el contexto de ejemplo de 32 768 tokens anade varios GB, por lo que con contexto largo conviene contar 6-8 GB totales. Q8_0 exige 2,92 GiB mas los 787 MiB del proyector; BF16, 5,48 GiB mas 787 MiB.
+- GPUs recomendadas: cualquiera con 8 GB o mas para Q4_K_M y contexto moderado (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090). A100 y H100 funcionan sin problema pero son sobredimensionadas salvo por volumen de peticiones.
+- Cabe en GPU de consumo: si, en Q4_K_M y Q8_0 practicamente cualquier tarjeta moderna con 8 GB o mas; BF16 pide en torno a 8 GB solo con contexto corto.
+- Opciones de despliegue: `llama-mtmd-cli` y `llama-server` de llama.cpp, compilados tras aplicar `llama.cpp-patch/unlimited-ocr2.patch` sobre la version b11913 (commit 7aca0d2). El repositorio publica paquetes superpuestos para Windows x64, Linux x64, Linux arm64, macOS arm64 y macOS x64 que contienen solo `llama.dll` y `mtmd.dll` o equivalentes. Backends: CUDA 13.4, Vulkan y Metal. LM Studio, Ollama y cualquier herramienta que use el llama.cpp principal no cargan la arquitectura `unlimited-ocr2`.
+- Latencia y throughput: no disponible. La model card no publica tiempos de ejecucion ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Unlimited-OCR-2-GGUF (esta ficha) | ~2,94 mil millones (MoE) | 32 768-65 536 tokens | OCR y parsing documental con atención DASH y page-2D RoPE | MIT | GGUF con parche propio de llama.cpp |
-| Unlimited-OCR v1 / DeepSeek-OCR | no disponible | no disponible | OCR con decodificador DeepSeek-V2 MoE de 12 capas y atención estándar | no disponible | Soportado en la rama principal de llama.cpp |
-| baidu/Unlimited-OCR-2 (original) | ~2,94 mil millones | no disponible | Mismo modelo sin cuantizar, en transformers | MIT | Pesos originales en Hugging Face |
+No hay tabla comparativa con otros modelos en la informacion proporcionada. Los dos modelos que se pueden relacionar con este son la version original baidu/Unlimited-OCR-2 en `transformers` y la v1 heredada (DeepSeek-OCR / Unlimited-OCR v1), que ya funcionaba con llama.cpp sin parche; pero no se aportan metricas conjuntas de v1 ni de otros OCR como PaddleOCR o Qwen2.5-VL.
 
-La comparación con alternativas de la misma categoría (por ejemplo, otros OCR multimodales de tamaño similar) no está disponible en la información proporcionada.
+| Modelo | Formato | Parametros | Requiere parche llama.cpp | Licencia | Notas |
+|---|---|---|---|---|---|
+| Unlimited-OCR-2-GGUF (este) | GGUF | 2,94B | Si (b11913 o master de 27/10/2026) | MIT | Cuantizaciones BF16, Q8_0 y Q4_K_M, binarios precompilados |
+| baidu/Unlimited-OCR-2 (original) | safetensors (transformers) | no disponible | No aplica | no disponible en esta informacion | Referencia de calidad: 100 % en modo gundam |
+| Unlimited-OCR v1 / DeepSeek-OCR | GGUF en llama.cpp principal | no disponible | No | no disponible en esta informacion | Arquitectura distinta, sin DASH ni page-2D RoPE |
 
 ## Limitaciones y advertencias
 
-- Dependencia crítica del parche: la rama principal de llama.cpp no reconoce la arquitectura `unlimited-ocr2`; sin el parche, los archivos no cargan. Si el proyecto upstream cambia, `git apply --check` puede fallar y hay que volver a la versión b11913.
-- Riesgo de degradación silenciosa: convertir el modelo como si fuera v1 produce salidas incorrectas (5,6 % de similitud en página única y fallo desde la página 2 en documentos multipágina) sin errores evidentes en tiempo de ejecución.
-- Formato de prompt estricto: es obligatorio usar `--jinja`, colocar un `<PAGE>` por página, separar imágenes con comas y terminar con `Multi page parsing.`; desviarse del formato de entrenamiento degrada la salida.
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo aplicado a OCR, puede inventar texto en regiones ilegibles o con ruido.
-- Sesgos conocidos: no documentados; la evaluación se limita a chino e inglés, por lo que el rendimiento en otras lenguas, incluido el español, no está verificado.
-- Limitaciones de idioma: la etiqueta es «multilingual», pero no hay métricas publicadas fuera de chino e inglés.
-- Restricciones de licencia: MIT permite uso comercial, pero conviene verificar la licencia del modelo base `baidu/Unlimited-OCR-2` y de sus componentes (SAM, CLIP) antes de desplegar en producción.
-- Precisión en cuantizaciones agresivas: Q4_K_M baja al 79,39 % en la peor página del conjunto de evaluación; para documentos críticos se recomienda Q8_0 (88,95 % en la peor página) o BF16.
-- Diferencias de maquetación: parte del error medido corresponde a distinta granularidad de bloques o a coordenadas desplazadas ±1-2, no a caracteres mal reconocidos; los pipelines que dependan de coordenadas exactas deben tolerar ese margen.
+- Dependencia de un parche fuera de la version principal: el llama.cpp de serie, LM Studio u Ollama no cargan estos GGUF porque el identificador de arquitectura es `unlimited-ocr2`. La model card avisa de que, si la rama principal de llama.cpp cambia y `git apply --check` falla, hay que volver al commit b11913.
+- Riesgo alto de uso incorrecto: convertir v2 como si fuera v1 degrada la similitud hasta el 5,6 % en una pagina y descompone el documento multipagina a partir de la pagina 2 (25,4 %). Cualquier usuario debe confirmar que el binario lleva el parche.
+- Riesgo de alucinacion y de segmentacion: las diferencias de salida documentadas se concentran en la granularidad de los bloques y en el desplazamiento de coordenadas; no son errores de letras, pero pueden afectar a pipelines que dependan de cajas exactas. En la peor pagina evaluada, Q4_K_M baja al 79,39 % de similitud de texto y Q8_0 al 88,95 %.
+- Idioma: el conjunto de calibracion se construyo con documentos chinos e ingleses; el rendimiento en castellano u otros idiomas no esta cuantificado. La etiqueta `multilingual` proviene del modelo base y no se respalda con metricas por idioma en la informacion disponible.
+- Contexto: la model card no declara una longitud de contexto oficial para el GGUF; el ejemplo usa 32 768. Los documentos muy largos pueden requerir particionado manual por paginas.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Los binarios superpuestos y el parche tambien se publican en el mismo repositorio, pero no se detalla en la model card la licencia de los binarios por separado.
+- Trazabilidad: el GGUF lo mantiene un desarrollador individual (RX5950XT), no Baidu; conviene fijar la revision de descarga y verificar el numero de descargas y la fecha de actualizacion al integrarlo en produccion.
+- Contexto de mantenimiento: v2 es reciente (repo creado el 27 de octubre de 2026 y actualizado el 28 de diciembre de 2026), por lo que la compatibilidad con versiones futuras de llama.cpp no esta garantizada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/RX5950XT/Unlimited-OCR-2-GGUF
-- Modelo base: https://huggingface.co/baidu/Unlimited-OCR-2
-- llama.cpp (rama principal): https://github.com/ggml-org/llama.cpp
-- Versión de llama.cpp probada (b11913, commit 7aca0d2): https://github.com/ggml-org/llama.cpp/tree/b11913
-- Apoyo al autor de la cuantización: https://ko-fi.com/rx5950xt
+- Repositorio GGUF en Hugging Face: https://huggingface.co/RX5950XT/Unlimited-OCR-2-GGUF
+- Modelo base baidu/Unlimited-OCR-2: https://huggingface.co/baidu/Unlimited-OCR-2
+- Codigo fuente de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Apoyo al mantenedor (Ko-fi): https://ko-fi.com/rx5950xt
+- Ficheros del repositorio (incluye `llama.cpp-patch/unlimited-ocr2.patch`, `Unlimited-OCR-2.imatrix.gguf` y binarios `llama-b11913-unlimited-ocr2-*`): https://huggingface.co/RX5950XT/Unlimited-OCR-2-GGUF/tree/main

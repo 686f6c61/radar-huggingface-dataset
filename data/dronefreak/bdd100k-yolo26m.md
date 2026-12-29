@@ -2,88 +2,88 @@
 
 ## Resumen
 
-YOLO26m Finetuned on BDD100K es un detector de objetos de la familia YOLO26 (Ultralytics) ajustado por el usuario dronefreak sobre el conjunto de datos de conduccion BDD100K. Resuelve el problema de deteccion de objetos en escenas de trafico: 10 clases que cubren personas, ciclistas, vehiculos (coche, camion, autobus, tren, moto, bici) y senalizacion (semaforos y senales de trafico). El modelo se distribuye en formato safetensors y como `best.pt` de Ultralytics, con 21,8 millones de parametros.
+El modelo `dronefreak/bdd100k-yolo26m` es un detector de objetos YOLO26m de Ultralytics afinado sobre el conjunto de datos BDD100K, orientado a escenarios de conduccion autonoma. Lo publica el usuario de Hugging Face `dronefreak` y se distribuye como un checkpoint de 21,8 millones de parametros en formato PyTorch (`best.pt`) compatible con la libreria Ultralytics.
 
-Es relevante porque ofrece una receta reproducible y comparativa ("recipe" de DetectionBench) contra otras familias YOLO (v8, v9, v10, v11, YOLO26) y RF-DETR bajo una misma evaluacion, a 960 px. Reporta 61,55 mAP@50 y 35,88 mAP@50-95 en el split de test definido por el autor, con una latencia de 3,71 ms por imagen (270 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER.
+El problema que resuelve es la deteccion en 2D de diez clases relevantes para conduccion: persona, ciclista, coche, camion, autobus, tren, moto, bicicleta, semaforo y senal de trafico. Su relevancia actual radica en que forma parte de un zoo de modelos (YOLO26, YOLO11, YOLOv10, YOLOv8 y RF-DETR) evaluados con una receta y un protocolo de evaluacion comunes a traves de DetectionBench, lo que permite comparar familias de detectores en igualdad de condiciones sobre la misma particion de datos.
 
-El contexto del modelo es de imagen, no de texto: no aplica ventana de contexto lingueistica. La salida es puramente de cajas delimitadoras y clases sobre 2D, sin anotaciones de carril ni de area transitable.
+Con 21,9 M de parametros y 169,7 GFLOPs a 960 px, el modelo declara un mAP@50 del 61,55 % y un mAP@50-95 del 35,88 % en la particion de test definida por el autor. Se distribuye bajo licencia AGPL-3.0, aunque los datos de entrenamiento (BDD100K) imponen sus propias restricciones de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional (familia YOLO26 de Ultralytics) para deteccion de objetos |
+| Arquitectura | Red neuronal convolucional de deteccion de objetos de la familia YOLO26 (Ultralytics) |
 | Parametros totales | 21.844.500 (21,9 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision por imagen, no de texto; entrada a 960 px) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; latencia reportada con TensorRT bf16) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (entrada de imagen fija de 960 px en entrenamiento y evaluacion) |
+| Tipos de cuantizacion | no disponible oficialmente; el autor reporta latencia con TensorRT en bf16 (excluyendo NMS) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors y `best.pt` (Ultralytics) |
-| Tarea | object-detection (10 clases BDD100K) |
-| Resolucion de entrenamiento/evaluacion | 960 px |
-| FLOPs | 169,7 B @ 960 px |
-| Libreria | ultralytics |
-| Tamano del repo | 0,1 GB |
+| Formato de pesos | PyTorch (`best.pt`), safetensors declarado en los tags del repositorio |
+
+Datos adicionales del repositorio: tamano aproximado de 0,1 GB, biblioteca `ultralytics`, pipeline `object-detection`, 871 descargas y base model `Ultralytics/YOLO26`.
 
 ## Arquitectura y entrenamiento
 
-Es un modelo de deteccion de objetos YOLO26 en variante "m" (medium), de 21,9 millones de parametros y 169,7 GFLOPs a 960 px, derivado por fine-tuning de Ultralytics/YOLO26. La informacion disponible no detalla la arquitectura interna de YOLO26 (backbone, neck ni cabeza), por lo que no se puede describir con mas precision que la pertenencia a la familia YOLO de Ultralytics.
+El modelo es un YOLO26m afinado completamente (fine-tune) sobre el conjunto de datos BDD100K mediante el framework DetectionBench. YOLO26 es la generacion de detectores de Ultralytics sucesora de YOLO11; se trata de un detector de etapa unica con las convenciones arquitectonicas tipicas de la familia YOLO (backbone convolucional, cuello de agregacion de caracteristicas y cabeza de deteccion descentralizada), ampliado en esta variante al tamano "m" (21,9 M de parametros). El autor reporta 169,7 GFLOPs a resolucion de 960 px.
 
-El ajuste se realizo con la receta de DetectionBench: 50 epocas (detenido a la 47), paciencia 10, batch 16, entrada de 960 px, SGD con learning rate 0,01 y semilla 0. El conjunto de datos empleado es la version alojada en `dronefreak/BDD100K`, con etiquetas de deteccion originales de 2018. Aunque la model card menciona que el set de test del autor corresponde a la validacion oficial de BDD100K (10.000 imagenes) mas una porcion del 15% del train separada como validacion con semilla fija, no se especifican los hiperparametros de augmentacion ni la composicion exacta del split de entrenamiento. Tampoco se indica si hubo tecnicas de decodificacion especulativa, atencion lineal u otras innovaciones particulares de YOLO26 (solo se menciona que YOLO26 no requiere NMS).
+El entrenamiento se realizo durante 50 epocas con parada temprana en la epoca 47, paciencia de 10 epocas, tamano de lote 16, resolucion de 960 px, optimizador SGD con tasa de aprendizaje 0,01 y semilla 0. Se evalua con la funcion `val` de Ultralytics con umbral de confianza 0,001 e IoU 0,7. El autor advierte que la particion de "test" utilizada es en realidad la validacion oficial de BDD100K (10.000 imagenes) mas una porcion del 15 % del conjunto de entrenamiento oficial reservada para validacion; por tanto, las metricas no son directamente comparables con el leaderboard oficial de BDD100K. No se menciona en la informacion disponible el uso de tecnicas de RLHF, DPO ni aumentos de datos especificos.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de trafico en 2D, en 10 clases: `person`, `rider`, `car`, `truck`, `bus`, `train`, `motor`, `bike`, `traffic light`, `traffic sign`.
-- Inferencia directa con `ultralytics.YOLO` y prediccion con umbral de confianza configurable.
-- Salida de cajas delimitadoras y clases (sin etiquetas de carril ni area transitable: solo deteccion).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo de vision, no de lenguaje).
-- No es multilingue en el sentido linguistico; solo procesa imagenes.
-- No dispone de modo "thinking", ni de capacidades de vision-lenguaje, audio o texto.
-- La variante de inferencia en TensorRT bf16 se reporta a 3,71 ms por imagen (270 FPS) en RTX 4070 SUPER, a 960 px y batch 1, sin NMS.
+- Deteccion de objetos en 2D en imagenes de escenas de conduccion urbana y en carretera.
+- Diez clases: `person`, `rider`, `car`, `truck`, `bus`, `train`, `motor`, `bike`, `traffic light` y `traffic sign`.
+- Inferencia en imagen individual mediante `YOLO(...).predict(...)` con umbral de confianza configurable.
+- Compatibilidad con el ecosistema Ultralytics: entrenamiento, validacion, exportacion a TensorRT y otras formulas de despliegue.
+- No soporta vision multiclase fuera de las diez clases del dataset.
+- No implementa lane-marking ni drivable-area (anotaciones descartadas por el autor).
+- No dispone de tool calling, agentes ni procesamiento de lenguaje natural: es exclusivamente un modelo de vision.
+- Capacidades multilingues y modo de razonamiento: no aplicables.
 
 ## Casos de uso
 
-- **Deteccion de trafico en sistemas de asistencia a la conduccion (ADAS):** el modelo procesa fotogramas de camara a 960 px a 270 FPS en GPU de gama media-alta, permitiendo a un sistema embarcado identificar coches, peatones, senales y semaforos en tiempo real.
-- **Analisis de grabaciones de flota para logistica:** con 61,55 mAP@50 en BDD100K, se puede ejecutar sobre archivos de video para contar coches, camiones y autobuses, o etiquetar zonas con alta presencia de vehiculos.
-- **Investigacion reproducible en deteccion de objetos:** los datos del "model zoo" permiten comparar de forma controlada YOLO26m frente a YOLOv8m, v10m, v11m y RF-DETR Nano bajo un mismo pipeline de evaluacion, util para publicar resultados o validar nuevas arquitecturas.
-- **Prototipado de sistemas de vigilancia urbana no comercial:** al licenciarse bajo AGPL-3.0 y con datos BDD100K no comerciales, encaja en proyectos academicos o municipales sin animo de lucro para detectar personas, ciclistas y vehiculos en escenas de calle.
-- **Monitorizacion de semaforos y senales:** las clases `traffic light` (73,19 mAP@50) y `traffic sign` (77,77 mAP@50) son las mejor resueltas en su categoria respectiva, permitiendo aplicar el modelo en inspeccion de senalizacion (con cautela, dado el pequeno tamano de estos objetos).
-- **Benchmarking de cuantizacion y despliegue:** su tamano (21,9 M de parametros, 0,1 GB en repo) facilita integrarlo en pipelines de CI/CD para validar el impacto de cuantizaciones (bf16, int8) en precision frente a latencia.
-- **Deteccion de pequenos objetos como reto de investigacion:** la mediana de las cajas es del 0,09% del fotograma a 1280x720, lo que convierte a este modelo en un caso interesante para evaluar tecnicas de super-resolucion o alta resolucion de entrada.
+- **Deteccion de vehiculos en tiempo real para vehiculos autonomos o ADAS**: el modelo traza cajas de coche, camion, autobus y moto con un mAP@50 de 84,51 en `car` y una latencia de red de 3,71 ms en TensorRT bf16 sobre RTX 4070 SUPER, adecuada para bucles de percepcion a 270 FPS (sin contar NMS).
+- **Monitorizacion de trafico urbano en camaras fijas**: sirve para contar y clasificar vehiculos y peatones en imagenes 1280x720; su buena precision en `person` (73,33 mAP@50) permite inventarios de flujo peatonal, con la cautela de que la deteccion de objetos pequenos como semaforos y senales depende mucho de la resolucion de entrada.
+- **Deteccion de senales y semaforos como preprocesado**: integrable en pipelines que requieran ubicar semaforos (`traffic light`, 73,19 mAP@50) y senales (`traffic sign`, 77,77 mAP@50) antes de un clasificador especifico de estado o tipo.
+- **Sistemas de grabacion de conduccion (dashcam) con analitica offline**: util para anotar automaticamente clips de trayectos, filtrar eventos de proximidad a peatones o contribuir a datasets propios.
+- **Evaluacion de modelos de deteccion en investigacion**: el zoo publicado por el autor (YOLO26m, YOLOv10m, YOLO11m, YOLOv8m, RF-DETR Nano y variantes pequeñas) permite construir comparativas reproducibles dentro de entornos academicos con la misma receta y protocolo.
+- **Prototipos de conduccion simulada o datasets academicos**: por su licencia AGPL-3.0 y las restricciones de BDD100K, es adecuado para experimentos de investigacion no comerciales y para educacion en vision por computador.
+- **Base para fine-tuning adicional**: al ser un checkpoint intermedio sobre BDD100K, puede servir como punto de partida para dominios cercanos (escenas de trafico en otros paises o condiciones climaticas) redistribuidos solo con fines no comerciales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index; no verificados). Todos medidos en el split de test definido por el autor (validacion oficial de BDD100K + 15% del train), a 960 px, con la `val` de Ultralytics (conf 0,001, IoU 0,7):
+Datos declarados por el autor (`verified: false`) sobre la particion de test definida en DetectionBench (que como se ha indicado corresponde a la validacion oficial de BDD100K mas una reserva del 15 % del train oficial).
 
 | Metrica | Valor |
-|---|---:|
-| mAP@50 | 61,55 % |
-| mAP@50-95 | 35,88 % |
-| Precision | 77,04 % |
-| Recall | 56,05 % |
-| Latencia | 3,71 ms (270 FPS) a 960 px, TensorRT bf16, batch 1, RTX 4070 SUPER, red sola (sin NMS) |
+|---|---|
+| mAP@50 (test) | 61,55 % |
+| mAP@50-95 (test) | 35,88 % |
+| Precision (test, mejor F1) | 77,04 % |
+| Recall (test, mejor F1) | 56,05 % |
+| Parametros | 21,9 M |
+| FLOPs | 169,7 B @ 960 px |
+| Latencia | 3,71 ms (270 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red (sin NMS) |
 
-Comparativa del "model zoo" del propio autor (mismos datos y receta):
+Comparativa del zoo publicada por el autor sobre la misma receta y evaluacion:
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
 |---|---:|---:|---:|---:|---:|
 | **YOLO26m** | **61,55** | **35,88** | **77,04** | **56,05** | **3,71** |
 | YOLOv10m | 61,13 | 35,63 | 76,78 | 55,65 | – |
-| YOLO11m | 61,1 | 35,57 | 66,78 | 55,61 | 3,61 |
+| YOLO11m | 61,10 | 35,57 | 66,78 | 55,61 | 3,61 |
 | YOLOv8m | 60,89 | 35,47 | 66,52 | 55,42 | 3,87 |
 | YOLO26s | 58,76 | 33,86 | 75,49 | 53,07 | 1,73 |
 | YOLOv8s | 57,93 | 33,25 | 75,38 | 51,63 | 1,62 |
 | YOLOv10s | 57,64 | 33,34 | 75,02 | 52,12 | – |
-| YOLO11s | 57,63 | 33,1 | 74,31 | 52,42 | 1,61 |
-| RF-DETR Nano | 56,9 | 31,58 | 80,68 | 64,78 | 2,10 |
+| YOLO11s | 57,63 | 33,10 | 74,31 | 52,42 | 1,61 |
+| RF-DETR Nano | 56,90 | 31,58 | 80,68 | 64,78 | 2,10 |
 | YOLO26n | 52,25 | 29,23 | 72,56 | 46,87 | 0,91 |
 | YOLOv9t | 52,04 | 29,46 | 71,34 | 46,72 | 1,38 |
 | YOLOv10n | 51,95 | 29,31 | 71,58 | 46,62 | – |
 | YOLOv8n | 51,67 | 29,09 | 70,95 | 46,59 | 0,77 |
 | YOLO11n | 51,63 | 29,06 | 71,68 | 46,34 | 0,84 |
 
-Desglose por clase de YOLO26m (mAP@50 / mAP@50-95):
+Resultados por clase de YOLO26m sobre el test definido por el autor:
 
 | Clase | mAP@50 | mAP@50-95 |
 |---|---:|---:|
@@ -91,56 +91,53 @@ Desglose por clase de YOLO26m (mAP@50 / mAP@50-95):
 | rider | 54,43 | 29,24 |
 | car | 84,51 | 53,05 |
 | truck | 70,88 | 52,35 |
-| bus | 70,14 | 54,7 |
+| bus | 70,14 | 54,70 |
 | train | 1,57 | 0,98 |
 | motor | 53,35 | 27,45 |
 | bike | 56,29 | 29,72 |
 | traffic light | 73,19 | 29,53 |
 | traffic sign | 77,77 | 42,69 |
 
-Notas: la evaluacion de precision se hizo en PyTorch, no en el motor bf16; las latencias de YOLOv8, YOLOv9 y YOLO11 no incluyen NMS; RF-DETR se evaluo a 576 px (no a 960 px); el guion indica que no se midio.
+Nota de comparabilidad: las latencias se midieron con TensorRT bf16, batch 1, sobre RTX 4070 SUPER y solo cubren la red (YOLO a 960 px, RF-DETR a 576 px; NMS no incluido para YOLOv8, YOLOv9, YOLO11 y YOLO26). Las precisiones altas de RF-DETR no implican mejor mAP.
 
 ## Requisitos de hardware
 
-- **VRAM de inferencia:** no se detalla en la ficha. Para 21,9 M de parametros en un detector CNN a 960 px, la inferencia en bf16 suele requerir del orden de pocos GBs, pero el dato concreto no esta en la informacion disponible.
-- **GPU recomendadas:** la latencia oficial se midio en RTX 4070 SUPER con TensorRT bf16 (3,71 ms por imagen, 270 FPS). El autor no reporta datos para A100, H100 u otras.
-- **GPU de consumo:** por tamano (21,9 M de parametros, 0,1 GB de repo) y por el benchmark en RTX 4070 SUPER, cabe en GPUs consumer de gama media-alta. No hay datos de rendimiento para RTX 4090, RTX 3090 ni modelos inferiores.
-- **Despliegue:** la model card usa la libreria `ultralytics` con `YOLO(hf_hub_download(..., "best.pt"))`. No se detallan opciones para vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector CNN); si se reporta uso de TensorRT bf16 para la medida de latencia. El modelo no necesita NMS (nota del autor).
-- **Latencia y throughput:** 3,71 ms por imagen / 270 FPS en TensorRT bf16, batch 1, RTX 4070 SUPER, a 960 px, red sola. Otras GPUs y cuantizaciones no tienen datos.
+- **VRAM estimada para inferencia**: no publicada por el autor. Como referencia razonable para un detector de 21,9 M de parametros en FP32 (unos 87 MB de pesos) o bf16 (unos 44 MB), la huella en memoria es muy reducida y dominada por las activaciones a 960 px, por debajo de 1 GB en GPU consumer.
+- **GPU recomendadas**: el propio autor valida sobre RTX 4070 SUPER; por tamano de modelo, es viable en cualquier GPU consumer moderna (RTX 3060 en adelante) y en GPU de datacenter (A100, H100, L4, T4) sin limitaciones de memoria.
+- **Compatibilidad con GPU consumer**: si, incluida gama media (RTX 3060, RTX 4070, RTX 4090).
+- **Opciones de despliegue**: Ultralytics (PyTorch), TensorRT (formato en el que se midio la latencia), exportacion a ONNX/OpenVINO/TFLite segun la documentacion de Ultralytics; el README no menciona vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un detector.
+- **Latencia y throughput estimados**: 3,71 ms y 270 FPS por imagen a 960 px, batch 1, TensorRT bf16, RTX 4070 SUPER, sin incluir NMS.
 
 ## Comparativa con modelos similares
 
-Comparativa con alternativas del mismo zoo (detectores BDD100K, misma receta, mismos datos, medidos a 960 px salvo RF-DETR a 576 px):
+| Modelo | Parametros | tarea / dataset | mAP@50 | mAP@50-95 | Latencia (ms) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| **YOLO26m (este)** | 21,9 M | Deteccion BDD100K | 61,55 | 35,88 | 3,71 | AGPL-3.0 | Hugging Face `dronefreak/bdd100k-yolo26m` |
+| YOLOv10m (mismo zoo) | no disponible | Deteccion BDD100K | 61,13 | 35,63 | no disponible | no disponible | en el zoo del autor |
+| YOLO11m (mismo zoo) | no disponible | Deteccion BDD100K | 61,10 | 35,57 | 3,61 | no disponible | en el zoo del autor |
+| YOLOv8m (mismo zoo) | no disponible | Deteccion BDD100K | 60,89 | 35,47 | 3,87 | no disponible | en el zoo del autor |
+| RF-DETR Nano (mismo zoo) | no disponible | Deteccion BDD100K (576 px) | 56,90 | 31,58 | 2,10 | no disponible | en el zoo del autor |
 
-| Modelo | Parametros | Entrada | mAP@50 | mAP@50-95 | Latencia | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---:|---|---|
-| YOLO26m (este) | 21,9 M | 960 px | 61,55 | 35,88 | 3,71 ms | AGPL-3.0 | Hugging Face (dronefreak) |
-| YOLOv10m | no disponible | 960 px | 61,13 | 35,63 | no medida | no disponible | no disponible |
-| YOLO11m | no disponible | 960 px | 61,1 | 35,57 | 3,61 ms | no disponible | no disponible |
-| YOLOv8m | no disponible | 960 px | 60,89 | 35,47 | 3,87 ms | no disponible | no disponible |
-| RF-DETR Nano | no disponible | 576 px | 56,9 | 31,58 | 2,10 ms | no disponible | no disponible |
-
-Todas las variantes comparadas pertenecen al mismo zoo gestionado por el autor y no se dispone de sus especificaciones completas (numero de parametros, licencia o procedencia de pesos) mas alla de los resultados. La latencia de YOLOv8m, YOLOv9t y YOLO11 no incluye NMS; la de YOLO26m es red sola.
+En el propio zoo, YOLO26m obtiene el mejor mAP@50 y mAP@50-95 de la familia, con una ganancia marginal sobre YOLOv10m, YOLO11m y YOLOv8m (entre 0,42 y 0,66 puntos de mAP@50) y una precision significativamente superior (77,04 frente a 66,5–66,8 en YOLO11m y YOLOv8m). Las variantes "s" y "n" son mas rapidas pero pierden entre 2,8 y 9,3 puntos de mAP@50. RF-DETR Nano presenta la mejor precision y recall del zoo pero el peor mAP.
 
 ## Limitaciones y advertencias
 
-- **Clases muy desbalanceadas:** `car` (55,4% de las cajas), `traffic sign` (18,6%) y `traffic light` (14,5%) dominan el dataset; `rider` (0,4%), `motor` (0,2%) y especialmente `train` (unas 150 cajas en todo el dataset) son muy raras. El resultado de `train` (mAP@50 = 1,57) es practicamente ruido.
-- **Objetos pequenos:** la mediana de caja cubre solo el 0,09% del fotograma a 1280x720; las clases mas afectadas (semaforos y senales) dependen fuertemente de la resolucion de entrada.
-- **Ambito geografico limitado:** BDD100K cubre escenas de carretera de Estados Unidos; la generalizacion fuera de ese dominio no esta probada.
-- **Sin desglose por condiciones:** los resultados son agregados sobre clima, hora del dia y escenarios, sin reportar rendimiento por subgrupo.
-- **Solo deteccion 2D:** se descartan las anotaciones de carril y de zona transitable de BDD100K.
-- **No comparable con el leaderboard oficial:** el set "test" usado es esencialmente la validacion oficial (10.000 imagenes) mas un 15% del train; no corresponde al split de test oficial de BDD100K (cuyas etiquetas no son publicas).
-- **Etiquetas de 2018:** las anotaciones corresponden a la version original de 2018, no a la publicacion de 2020, y provienen de un espejo de Kaggle de dos saltos; el autor advierte que no localizo una version posterior de etiquetas.
-- **Licencia AGPL-3.0 para el modelo, con implicaciones de copyleft:** el uso comercial en productos derivados requiere cumplir AGPL (apertura del codigo que lo use en red) y, ademas, la licencia de los datos BDD100K permite redistribucion solo con fines educativos, de investigacion y no lucrativos con aviso; el uso comercial de los datos requiere permiso separado de UC Berkeley (Office of Technology Licensing).
-- **Metricas no verificadas:** los valores de benchmark tienen `verified: false` en el model-index; precision/recall se midieron en PyTorch, no en el motor bf16 sobre el que se midio la latencia.
-- **Riesgo de alucinacion:** no aplica en el sentido linguistico, pero la precision por clase (77% global, pero muy baja por ejemplo en `motor` y `train`) implica falsos positivos y falsos negativos en supervisiones automaticas.
-- **Sin informacion de cuantizacion ni de soporte en plataformas embarcadas:** no hay datos de INT8 o despliegue en movil/edge.
+- **Metricas no verificadas**: todas las cifras del model-index estan marcadas como `verified: false`; proceden del propio autor.
+- **No comparable con el leaderboard oficial**: el "test" usado es la validacion oficial de BDD100K (10.000 imagenes) mas un 15 % del train oficial, y el autor lo advierte explicitamente.
+- **Desequilibrio severo de clases**: `car` supone el 55,4 % de las cajas, seguido de `traffic sign` (18,6 %) y `traffic light` (14,5 %); `rider` (0,4 %), `motor` (0,2 %) y `train` (unas 150 cajas en todo el dataset) son raros. El resultado en `train` (1,57 mAP@50) es practicamente ruido dado el numero de ejemplos.
+- **Objetos pequenos**: la mediana de las cajas ocupa solo el 0,09 % del fotograma 1280x720; semaforos y senales tienen medianas de unos 16 y 21 px a resolucion nativa, por lo que su deteccion depende mucho de la resolucion de entrada.
+- **Restricciones de licencia**: el modelo se publica bajo AGPL-3.0, pero BDD100K impone su propia licencia de datos que solo permite redistribucion con fines educativos, de investigacion y sin animo de lucro con atribucion; el uso comercial requiere permiso separado de UC Berkeley. La combinacion de ambas restricciones condiciona su uso en produccion comercial.
+- **Cobertura limitada de tareas**: solo se cubre deteccion 2D; las anotaciones de marcas viales y area transitable de BDD100K se descartan.
+- **Sin desglose por condiciones**: el autor no publica resultados por clima, hora del dia o escena, y la generalizacion fuera de escenas de carretera de EE. UU. (unicas en BDD100K) no esta probada.
+- **Antiguedad de etiquetas**: el autor advierte que las etiquetas de deteccion usadas son la version de 2018 (no la publicacion del paper de 2020), obtenida a traves de un mirror intermedio en Kaggle.
+- **Sesgos potenciales**: al estar entrenado sobre escenas de conduccion de EE. UU. con predominancia de coches, es previsible que rinda peor en composiciones de trafico distintas (motocicletas mayoritarias, ambientes rurales no vistos, otros paises) y en condiciones de baja iluminacion no desglosadas.
+- **Riesgo de alucinacion**: no aplica en el sentido habitual de texto, pero si el de detecciones espurias a confianza baja; el README indica que la evaluacion usa confianza 0,001, lo que significa que la operacion real debera ajustar umbrales y aplicar NMS adecuadamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-yolo26m
-- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
-- Repositorio DetectionBench (receta y evaluacion): https://github.com/dronefreak/DetectionBench
-- Modelo base YOLO26 de Ultralytics: https://huggingface.co/Ultralytics/YOLO26
-- Articulo referenciado en tags (arxiv:2606.03748): https://arxiv.org/abs/2606.03748
-- Recursos de demo dentro del repo: https://huggingface.co/dronefreak/bdd100k-yolo26m/tree/main/assets
+- Hugging Face del modelo: https://huggingface.co/dronefreak/bdd100k-yolo26m
+- Dataset BDD100K usado: https://huggingface.co/datasets/dronefreak/BDD100K
+- Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
+- Paper referenciado en los tags (`arxiv:2606.03748`): https://arxiv.org/abs/2606.03748
+- Modelo base Ultralytics YOLO26: https://huggingface.co/Ultralytics/YOLO26
+- Recursos del repositorio del modelo (poster y video de demo): https://huggingface.co/dronefreak/bdd100k-yolo26m/tree/main/assets

@@ -1,113 +1,88 @@
 # botdevhq/Mistral-5-Flash-422B-MLX-256GB
 
 ## Resumen
+Mistral 5 Flash 422B para Macs con 256 GB es una conversión en formato MLX de los pesos de Mistral 5 Flash 422B (modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview), preparada por el usuario botdevhq para su uso en Apple Silicon. El bundle conserva los 18.432 expertos enrutados del modelo original y ocupa 186,00 GiB de pesos de texto en RAM (186,01 GiB de carpeta), de modo que entra en el límite por defecto de GPU de 224 GiB de un Mac de 256 GB sin recurrir a búsqueda de pesos en SSD. El fichero es solo de texto, sin componentes multimodales.
 
-Mistral-5-Flash-422B-MLX-256GB es una cuantización en formato MLX del modelo mixto de mezcla de expertos (MoE) `mistralai/NemoChonk-Flash-422B-A24B-Preview`, desarrollado por el usuario `botdevhq` para ejecutarse en Macs con Apple Silicon y 256 GB de memoria unificada. El modelo base fue preentrenado conjuntamente por Mistral AI y NVIDIA dentro de la Nemotron Coalition, con 422B parámetros totales y 24B activos por token. Esta versión comprime el original de 240,5 GiB a 167,30 GiB en disco (164,12 GiB cargados solo para texto), manteniendo los 512 expertos enrutados por capa y la cabeza MTP nativa de 3 pasos.
+El modelo pertenece a la familia Mistral 5 y se publica con la licencia Mistral 5 Ecosystem Open-Weight License. La conversión mantiene una equivalencia del 98,5 % de "lossless" frente a los pesos publicados por Mistral, medidos sobre 70 textos de 10 materias, 71.454 posiciones y el total de 262.144 tokens candidatos. Es relevante ahora porque permite ejecutar en当地人 hardware de Apple Silicon un modelo de escala 422B con contexto de 262.144 tokens sin decompresión ni lectura en disco, algo impracticable con pesos en safetensors estándar.
 
-La propuesta es relevante porque permite ejecutar un modelo de 422B con contexto de hasta 256K y capacidad de visión (torre Pixtral) en hardware de consumo profesional (Mac Studio con M5 Ultra y 256 GB), algo impensable con el modelo original sin cuantización agresiva. La cuantización utiliza 3,5 bits por peso en los expertos enrutados de las 36 capas MoE, tras eliminar 22.145.703 unidades ocultas de experto cuyo peso de salida es exactamente cero. No es una publicación oficial de Mistral AI ni de NVIDIA.
+Esta ficha se basa únicamente en la información de la model card y de los metadatos de Hugging Face; no se han encontrado benchmark públicos de la conversión ni del modelo base en la documentación disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con 36 capas MoE, 512 expertos enrutados por capa, cabeza MTP de 3 pasos, torre de visión Pixtral |
-| Parámetros totales | 422B (según el nombre del modelo; recuento no verificado) |
-| Parámetros activos | 24B (según el nombre del modelo; recuento no verificado) |
-| Longitud de contexto | Hasta 256K (261.632 tokens verificados en pruebas) |
-| Tipos de cuantización | MLX cuantizado, 3,5 bits por peso en expertos enrutados; KV cache cuantizada a 4 bits (`--kv-quant tq4`) |
-| Idiomas soportados | 47 idiomas: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Arquitectura | No disponible en la informacion proporcionada |
+| Parametros totales | 422B (indicado en la denominacion del modelo); no se especifica el reparto exacto entre parametros densos y expertos |
+| Parametros activos | No disponible en la informacion proporcionada; el nombre A24B sugiere 24B, pero no se confirma en la documentacion |
+| Longitud de contexto | 262.144 tokens confirmados en pruebas con bucle de atencion de 16 bits y sin swap |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el bundle es MLX en precision alta (aprox. 186 GiB de pesos) |
+| Idiomas soportados | 44 idiomas declarados: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
 | Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | safetensors (formato MLX) |
-| Tamaño en disco | 167,30 GiB (incluye 3,16 GiB de torre de visión) |
-| Tamaño cargado en memoria (texto) | 164,12 GiB |
-| Librería | mlx |
-| Pipeline | image-text-to-text |
+| Formato de pesos | MLX (safetensors), ~186,00 GiB en RAM; tamano del repo 349,2 GB |
 
 ## Arquitectura y entrenamiento
+La información disponible identifica el modelo base como mistralai/NemoChonk-Flash-422B-A24B-Preview y la conversión como "nemochonk", es decir, una mezcla de expertos con enrutamiento sparse, conservando los 18.432 expertos enrutados. La model card no describe la arquitectura interna del transformer ni los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal, más allá de la mención a "three-token prediction" en las mediciones de velocidad.
 
-El modelo base `NemoChonk-Flash-422B-A24B-Preview` es un transformer MoE preentrenado conjuntamente por Mistral AI y NVIDIA a través de la Nemotron Coalition. La arquitectura consta de 36 capas MoE con 512 expertos enrutados por capa y una cabeza MTP (Multi-Token Prediction) nativa de 3 pasos para decodificación especulativa. Incorpora además una torre de visión Pixtral que se carga bajo demanda al enviar una imagen y se descarga tras 60 segundos de inactividad.
-
-Esta versión cuantizada de `botdevhq` aplica una técnica de compresión en dos fases: primero identifica y elimina 22.145.703 unidades ocultas de experto (16,76% del total) cuyo peso de salida es exactamente cero en el modelo publicado, sin alterar la salida ni siquiera por redondeo; después reinvierte los bytes liberados en aumentar la precisión de 3,0 a 3,5 bits por peso en todos los expertos enrutados de las 36 capas MoE. El resultado reduce la divergencia KL frente a la conversión sin pérdida de 0,0363 a 0,0218 (una bajada del 40,1% con intervalo de confianza del 95% que excluye el cero), con 0 de 595 cambios de token confiables y mejora en 15 de 16 dominios de prueba. Los pesos de texto pasan de 166,99 a 164,12 GiB.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
+La innovación principal de este bundle es la estrategia de almacenamiento de pesos: se ha reempaquetado el modelo para que la inferencia se complete en la memoria unificada del Mac sin recurrir a memoria virtual ni a lectura de expertos en SSD. Botdevhq midió una equivalencia del 98,5 % en la probabilidad del siguiente token frente a los pesos oficiales de Mistral, evaluando 71.454 posiciones sobre 262.144 token choices, lo que indica una degradación mínima derivada del formato.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso, con modos de esfuerzo `low` y `high` (según las pruebas del autor, 11 de 12 tareas de código, razonamiento y herramientas pasadas en ambos modos).
-- Generación de código, incluyendo tareas multi-archivo con tests ocultos (4 de 8 PRs reales pasadas en pruebas del autor).
-- Comprensión de imágenes mediante torre Pixtral (49 de 49 comprobaciones de imagen pasadas en pruebas del autor).
-- Soporte de tool calling y function calling (4 de 4 comprobaciones de herramientas con contexto largo de 32K pasadas).
-- Capacidades de agente y razonamiento multi-paso con contexto de hasta 256K tokens.
-- Extracción estructurada de datos (19 de 20 comprobaciones pasadas en pruebas del autor).
-- Capacidades multilingües en 47 idiomas.
-- Decodificación especulativa mediante cabeza MTP nativa de 3 pasos.
-- Compatibilidad con las APIs `/v1` de OpenAI y `/v1/messages` de Anthropic a través de `botdev-local` y `mlx-serve`.
+- Generacion de texto autoregresiva en 44 idiomas, con soporte de los principales idiomas europeos, asiaticos y arabe/farsi.
+- Contexto largo efectivo de hasta 262.144 tokens, verificado con cache de atencion completo en 16 bits.
+- Razonamiento y generacion de codigo, segun las pruebas realizadas con prompts de codigo Rust y textos tecnicos.
+- Inference en Apple Silicon mediante MLX, con "three-token prediction" como modo de aceleracion opcional.
+- Servidor local con capacidad de atender conversaciones concurrentes (8 streams de 4K probadas).
+- No se documenta tool calling, function calling ni modo "thinking"; la model card no menciona capacidades multimodales y el bundle explicitamente es solo texto.
+- Etiquetas de razonamiento: no confirmadas en la informacion disponible.
 
 ## Casos de uso
-
-- Atención al cliente automatizada en varios idiomas: el modelo gestiona conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite mantener historiales largos de cliente y documentación de producto en una sola ventana. Los 47 idiomas soportados cubren la mayoría de mercados internacionales.
-- Generación de código en producción: el soporte de tool calling y su rendimiento en tareas de código multi-archivo (4 de 8 PRs reales pasadas) permiten integrarlo en pipelines de CI/CD para revisión de código, generación de tests y corrección de errores, con la ventaja de ejecutarse localmente sin enviar código propietario a la nube.
-- Extracción estructurada de documentos: con 19 de 20 comprobaciones de extracción estructurada pasadas, el modelo es adecuado para convertir facturas, contratos o informes en JSON estructurado, combinando texto e imágenes (torre Pixtral) en un mismo flujo.
-- Análisis de documentos con imágenes: la torre Pixtral permite procesar capturas de pantalla, diagramas o documentos escaneados junto con texto, útil para auditoría documental o extracción de datos de formularios.
-- Asistentes de programación locales (estilo Claude Code, Cursor, Cline): el modelo se integra con las APIs de OpenAI y Anthropic, por lo que puede servir como backend local para herramientas de asistencia de código sin depender de servicios en la nube.
-- Procesamiento de contexto largo: con 256K tokens verificados (261.632 tokens con un hecho plantado), es adecuado para analizar repositorios completos, libros técnicos o expedientes legales extensos en una sola pasada.
-- Investigación y prototipado en IA: al ejecutarse en hardware local con licencia de pesos abiertos, permite experimentar con un MoE de 422B sin costes de API, útil para investigación sobre enrutamiento de expertos o cuantización.
+- Programacion asistida en local: el modelo genero codigo Rust en pruebas de 400 tokens a 34,1 tok/s base y 44,3 tok/s con three-token prediction; encaja como asistente de edicion en un IDE o pipeline local sin dependencia de la nube.
+- Analisis de repositorios completos: con 262.144 tokens de contexto se pueden pasar varios ficheros grandes, logs largos o documentacion tecnica y hacer preguntas sobre el conjunto.
+- Atencion al cliente multilingue: los 44 idiomas soportados y la ventana larga permiten mantener historiales extensos de conversacion en castellano, frances, aleman o arabe.
+- Documentacion tecnica multiidioma: traduccion y resumen de informes largos aprovechando el contexto de 262K y el soporte para 44 idiomas.
+- Servidor local multitarea: con servidor local y concurrencia de 8 streams de 4K, puede despachar varias peticiones de usuarios o agentes desde un Mac de escritorio.
+- Investigacion sin cloud: ejecutar prompts de investigacion sobre corpus privados sin enviar datos a terceros, gracias a la inferencia local y a la ausencia de búsqueda en SSD.
+- Automatizacion de tareas de desarrollo: generacion y revision de parches, resumenes de commits o redaccion de tests en un flujo local con `botdev run`.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente publica mediciones propias de velocidad y memoria en un Mac M5 Ultra de 512 GB:
 
-Los datos disponibles provienen de las pruebas del autor en un Mac Studio con Apple M5 Ultra. No son benchmarks académicos estándar (MMLU, HumanEval, GSM8K), sino pruebas internas del autor.
-
-| Prueba | Resultado | Condiciones |
-|---|---|---|
-| Comprobaciones de herramientas con contexto de 32K | 4 / 4 | M5 Ultra 512 GB, `botdev-metal`, `--ctx-size 131072 --kv-quant tq4` |
-| Extracción estructurada | 19 / 20 | Mismas condiciones |
-| PRs de código multi-archivo con tests ocultos | 4 / 8 | Mismas condiciones, 40-52 tok/s en decodificación |
-| Comprobaciones de imagen | 49 / 49 | Pico de 182,01 GiB wired bajo límite de 192 GiB |
-| Hecho plantado en contexto de 256K | Pasado | 261.632 tokens, 184,58 GiB pico wired, 0 swapouts |
-| Tareas de código, razonamiento y herramientas | 11 / 12 | Modo sin flags a 224 GiB, modos `low` y `high` |
-| Decodificación simple | 33,4 tok/s | `mlx-serve`, límite de 192 GiB |
-| Decodificación con MTP | 54 tok/s | `mlx-serve`, límite de 192 GiB |
-| Decodificación con 4 chats | 90-92 tok/s | `mlx-serve`, límite de 192 GiB |
-| Decodificación con 8 chats | 119 tok/s | `mlx-serve`, límite de 192 GiB |
-| Prefill 4K sin caché | 1.850 tok/s | `mlx-serve`, límite de 192 GiB |
-| KL frente a conversión sin pérdida | 0,0218 (v2: 0,0363) | Bajada del 40,1% |
-| Cambios de token confiables | 0 / 595 (v2: 1 / 594) | — |
+| Metrica | Valor |
+|---|---|
+| Velocidad base (prompt de codigo Rust, 400 tokens) | 34,1 tok/s |
+| Velocidad con three-token prediction (mismo prompt) | 44,3 tok/s |
+| Mediana con three-token prediction (3 prompts de codigo) | 43,4 tok/s (44,3 / 43,4 / 39,2) |
+| Mediana sin prediccion (3 prompts, codigo y redaccion tecnica) | 34,1 tok/s (34,1 / 34,0 / 34,1) |
+| Lectura inicial de prompt (~4.283 tokens) | 1.101,7 / 1.100,5 / 1.099,9 tok/s (mediana ~1.100 tok/s) |
+| Throughput agregado con 8 streams concurrentes de 4K | 43,6 tok/s con 191,56 GiB de GPU pico y 0 swap |
+| Memoria adicional con contexto 262K y three-token prediction | 191,20 GiB wired (190,29 GiB GPU) |
+| Equivalencia con pesos originales | 98,5 % de lossless sobre 71.454 posiciones |
+| Repositorio | 349,2 GB (pesos de texto 186,00 GiB) |
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: 164,12 GiB cargados solo para texto; 167,30 GiB en disco con torre de visión; pico de 184,58 GiB wired en contexto de 256K; pico de 182,01 GiB con imagen.
-- GPU recomendadas: Apple M5 Ultra con 256 GB o 512 GB de memoria unificada (verificado en Mac Studio físico de 256 GB). En Macs M3/M4 se usa el motor `mlx-serve` en lugar de `botdev-metal`.
-- No cabe en GPU de consumo convencionales (RTX 4090, etc.) por el tamaño de 164 GiB; requiere Apple Silicon con memoria unificada de al menos 256 GB.
-- Opciones de despliegue: `botdev-local` 0.2.7 o superior (descarga automática del runtime `botdev-metal` en M5 o `mlx-serve` en M3/M4), `botdevhq/mlx-serve` v26.12.4-botdev.12, y compilación desde código fuente de `mlx-serve`. Expone APIs compatibles con OpenAI (`/v1`) y Anthropic (`/v1/messages`) en `http://127.0.0.1:8080/v1`.
-- Latencia y throughput: arranque en caliente de 0,08 s; 33,4 tok/s en decodificación simple; 54 tok/s con MTP; 90-92 tok/s con 4 chats; 119 tok/s con 8 chats; 1.850 tok/s en prefill 4K sin caché. En un M5 Ultra físico de 256 GB con pesos v2: 45-67 tok/s y 172,9 GiB de asignación GPU.
-- Requisito de sistema: macOS 26.2 o superior en Apple Silicon.
+- Memoria: los pesos de texto ocupan 186,00 GiB en RAM; la model card indica que cabe en el límite por defecto de 224 GiB de GPU de un Mac de 256 GB sin swap en las mediciones realizadas con contexto moderado.
+- Contexto 262K: requiere entorno de 512 GB (se probo en M5 Ultra de 512 GB); con three-token prediction el pico fue de 191,20 GiB extra, lo que deja margen bajo el tope de 224 GiB de un Mac de 256 GB, aunque el autor aclara que no lo ha confirmado en una maquina fisica de 256 GB.
+- GPU recomendadas: Apple M5 Ultra (equipo usado en las mediciones); el bundle no esta pensado para GPUs NVIDIA y requiere Apple Silicon con MLX.
+- No cabe en tarjetas consumer (RTX 4090, etc.) ni en Macs de 64/128 GB: la huella de 186 GiB de pesos lo descarta fuera de sistemas con 256 GB o mas de memoria unificada.
+- Despliegue: libreria MLX y la herramienta botdev (`botdev run`), que ofrece servidor local con ajuste automatico de contexto segun memoria libre y numero de chats.
+- Latencia y throughput: ~34 tok/s base y ~44 tok/s con three-token prediction en M5 Ultra; primera lectura de prompt ~1.100 tok/s.
+- Requiere acceso al repo de 349,2 GB para descargar el bundle MLX.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Mistral-5-Flash-422B-MLX-256GB (este) | 422B totales / 24B activos | Hasta 256K | mistral-5-ecosystem-open-weight-license | Hugging Face (botdevhq) | Cuantización MLX para Mac 256 GB, visión Pixtral, 167,30 GiB en disco |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 422B totales / 24B activos | No disponible | No disponible | Hugging Face (mistralai) | Modelo original sin cuantizar, 240,5 GiB |
-| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se dispone de información sobre alternativas comparables en la información proporcionada |
+No disponible: la model card no cita alternativas comparables (ni modelos Mistral de la misma familia publicados con datos de benchmark, ni conversiones de terceros con resultados equivalentes). Las unicas referencias disponibles son los pesos oficiales de Mistral (mistralai/NemoChonk-Flash-422B-A24B-Preview), frente a los cuales esta conversion mantiene el 98,5 % de equivalencia, y la restriccion de memoria es la unica diferencia documentada.
 
 ## Limitaciones y advertencias
-
-- No es una publicación oficial de Mistral AI ni de NVIDIA; el autor `botdevhq` no está afiliado ni respaldado por ninguna de las dos compañías.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other"; deben revisarse los términos exactos en `LICENSE.md` antes de cualquier uso comercial.
-- El recuento de parámetros (422B totales / 24B activos) no está verificado y procede del nombre del modelo; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- La cuantización a 3,5 bits por peso introduce una divergencia KL de 0,0218 frente a la conversión sin pérdida; aunque el autor reporta 0 cambios de token confiables, existe un riesgo residual de degradación en dominios no cubiertos por sus 16 dominios de prueba.
-- Los benchmarks disponibles son pruebas internas del autor, no evaluaciones académicas estandarizadas; no hay datos de MMLU, HumanEval ni GSM8K.
-- El modelo requiere hardware muy específico (Apple Silicon con 256 GB o más de memoria unificada y macOS 26.2+); no es desplegable en GPUs convencionales.
-- El rendimiento en MTP y multi-chat es entre un 5% y un 12% más lento que la versión v2 de la cuantización, según el propio autor.
-- La torre de visión se descarga tras 60 segundos de inactividad, lo que introduce latencia en el primer uso tras un periodo sin imágenes.
-- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo de lenguaje, puede generar contenido incorrecto con apariencia plausible.
-- El modelo base fue preentrenado por Mistral AI y NVIDIA; los sesgos conocidos del modelo base no se detallan en la información proporcionada.
+- Solo texto: el bundle no incluye pesos multimodales, por lo que no puede procesar imagenes ni audio.
+- Restricciones de licencia: la licencia Mistral 5 Ecosystem Open-Weight License exige revisar las secciones 2 y 3 si se ofrecen servicios gestionados del modelo o si el grupo supera los 1.000 millones de dosis? No: si el grupo supera los 1.000 millones de dolares de ingresos en 12 meses consecutivos, puede requerirse una licencia separada (contacto en mistral.ai/contact/).
+- Equivalencia imperfecta: la conversion preserva el 98,5 % de "lossless"; puede haber pequenas diferencias en probabilidades de siguiente token frente a los pesos oficiales, especialmente en tareas de codigo, donde el autor recomienda probar con bugs propios.
+- Memoria: 186 GiB de pesos requiere 256 GB como minimo practico; el propio autor no ha confirmado el ajuste en un Mac fisico de 256 GB con contexto 262K.
+- Sin benchmarks: no hay datos de evaluacion estandar (MMLU, HumanEval, GSM8K) que permitan comparar calidad con otros modelos; las unicas cifras son de velocidad y memoria.
+- Sin garantia de soporte oficial: es una conversion de terceros dentro de la libreria MLX; la licencia obliga a mantener atribucion a Mistral y la licencia incluida en el repo.
+- Riesgo de alucinacion y sesgos: no se documentan, pero al tratarse de un LLM de gran tamano es previsible; no hay evaluaciones de sesgo en la informacion disponible.
+- No se describen capacidades de tool calling, function calling ni agentes, por lo que no conviene integrarlo en pipelines que dependan de esas funciones sin validacion previa.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/botdevhq/Mistral-5-Flash-422B-MLX-256GB
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Guía de instalación y selección para otros tamaños de Mac: https://bot.dev/local
-- Configuración de clientes (pi, Claude Code, Cursor, Cline, Open WebUI): https://bot.dev/local#connect
-- Repositorio `mlx-serve`: https://github.com/botdevhq/mlx-serve
-- Script de instalación: https://bot.dev/local/install.sh
+- Guia de instalacion en Mac: https://bot.dev/local
+- Contacto de licencia comercial: https://mistral.ai/contact/
+- Licencia incluida en el repo: LICENSE.md (referenced en la model card)

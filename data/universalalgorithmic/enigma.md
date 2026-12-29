@@ -2,115 +2,109 @@
 
 ## Resumen
 
-ENIGMA (Equivalent but Non-Isomorphic Computational Graphs for Model Training Acceleration) es un proyecto de investigacion y un repositorio de codigo publicado por UniversalAlgorithmic, acompanado del paper arXiv:2612.38482. No es un modelo de lenguaje en sentido estricto, sino un conjunto de reescrituras de grafos computacionales que aceleran el entrenamiento de modelos grandes manteniendo equivalencia matematica con la actualizacion original. El repositorio incluye programas ejecutables para seis familias de modelos: Qwen3-8B, DINOv2-B/14, SAM 3, Wan2.1-1.3B, SmolVLA y DiT-XL/2.
+ENIGMA (Equivalent but Non-Isomorphic Computational Graphs for Model Training Acceleration) es un proyecto de investigacion del autor UniversalAlgorithmic, publicado en arXiv (2612.38482), que propone reescrituras del grafo computacional de un paso de entrenamiento completo para acelerar el entrenamiento de modelos grandes y reducir el pico de memoria GPU. No es un modelo de lenguaje en si, sino un conjunto de pruebas, resultados y programas ejecutables centrados en la optimizacion de actualizaciones de pesos y estado del optimizador.
 
-El enfoque trata la actualizacion completa de pesos, momentos del optimizador y estado persistente como una unica expresion matematica, y aplica optimizaciones guiadas por LLM sobre el grafo para reducir tiempo de paso, memoria pico y error numerico. En una RTX A6000 se reporta una aceleracion mediana de 1,408x sobre lineas base compiladas en 83 comparaciones emparejadas, con reduccion de asignacion pico de GPU en 55 de ellas; en Qwen3-8B con LoRA en modo replay caliente se alcanza hasta 5,345x.
+El repositorio de Hugging Face ocupa 12.4 GB e incluye artefactos como un APK para Android que demuestra la ejecucion de dos actualizaciones LoRA de Qwen3-8B en un Pixel 8 (1.48x de speedup y 64.8% menos PSS pico del entrenador en el emulador). La propuesta trata el paso de entrenamiento como una unica expresion matematica, del batch preprocesado y estado actual a los siguientes pesos, momentos del optimizador y estado persistente.
 
-Su relevancia actual radica en que permite ejecutar experimentos de entrenamiento que de otro modo excederian presupuesto de memoria o computo en GPU academicas, e incluso en movil: la model card anuncia una aplicacion Android que ejecuta dos actualizaciones LoRA de Qwen3-8B en un Pixel 8 con 1,48x de aceleracion y 64,8 % menos PSS pico del entrenador. El repositorio ocupa 12,4 GB y se distribuye bajo licencia MIT.
+La relevancia actual radica en que las reescrituras reportadas alcanzan un speedup mediano de 1.408x frente a baselines compiladas en 83 comparaciones emparejadas sobre una RTX A6000, con reduccion de asignacion pico de GPU en 55 de ellas, y permiten que dos cargas de trabajo Wan entren solo tras aplicar la reescritura. Esta orientado a estudiantes universitarios e investigadores con presupuestos limitados de memoria o computo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal: conjunto de reescrituras de grafos computacionales (PyTorch/Triton) aplicadas a seis familias de modelos (Qwen3-8B, DINOv2-B/14, SAM 3, Wan2.1-1.3B, SmolVLA, DiT-XL/2) |
-| Parametros totales | No disponible (depende del modelo objetivo; Qwen3-8B tiene 8.000 millones) |
+| Arquitectura | No es un modelo neuronal; framework de reescritura de grafos computacionales para entrenamiento (PyTorch, Triton) |
+| Parametros totales | No disponible (repositorio de 12.4 GB con artefactos y resultados) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (en Qwen3-8B se reportan entradas de hasta 29.037 tokens por actualizacion) |
-| Tipos de cuantizacion | No disponible (se menciona BF16 en DiT-XL/2 y pesos LoRA en Qwen3-8B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio incluye codigo Python, scripts de reproduccion, CSV de mediciones y un APK para Android) |
+| Formato de pesos | No disponible (no distribuye pesos de un modelo propio; el APK y los scripts acompanan el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-ENIGMA no define una red neuronal propia, sino una metodologia de optimizacion de entrenamiento. Cada caso de estudio parte de tres implementaciones comparables: baseline en modo eager (E), baseline compilado (C) y actualizacion reescrita compilada (R). La reescritura transforma el grafo de la actualizacion completa (batch preprocesado y estado actual hasta nuevos pesos, momentos del optimizador y estado persistente) en un grafo no isomorfo pero equivalente, es decir, con el mismo resultado matematico pero distinta estructura de computo. Las optimizaciones se guian por un LLM y se implementan con PyTorch y kernels Triton.
+ENIGMA no define una arquitectura de red neuronal propia, sino un enfoque que reformula el paso de actualizacion de entrenamiento como una expresion matematica unica, que abarca desde el batch preprocesado y el estado actual hasta los siguientes pesos, los momentos del optimizador y otro estado persistente. La idea central es que cambiar el grafo computacional (obtener grafos equivalentes pero no isomorfos) puede reducir el tiempo por paso, disminuir el pico de memoria GPU asignada y mejorar la precision numerica, sin necesidad de que el modelo realice predicciones durante el paso medido.
 
-Los datos de entrenamiento no aplican a ENIGMA como tal; lo que se reporta son mediciones de coste de actualizacion y error numerico en ejecuciones cortas. Para cada modelo se publica el RMSE de los pesos entrenables finales frente a una referencia independiente, y la model card advierte explicitamente de que la convergencia queda fuera del estudio. Se mencionan innovaciones como el uso de CUDA Graphs en el caso LoRA de Qwen3-8B (modo warm replay, excluyendo el tiempo de captura) y la reordenacion de operaciones para reducir asignaciones pico de memoria.
+El material cubre seis familias de modelos (Qwen3-8B, DINOv2-B/14, SAM 3, Wan2.1-1.3B, SmolVLA y DiT-XL/2), con tres programas ejecutables por caso (baseline eager E, baseline compilada C y reescritura compilada R). Los resultados se miden con rapidez relativa (tiempo C dividido por tiempo R) y memoria pico de asignacion GPU durante la ventana cronometrada. La concordancia numerica se reporta por modelo como RMSE final de los pesos entrenables frente a una referencia independiente; las ejecuciones son cortas y no estudian la convergencia.
 
 ## Capacidades
 
-- Aceleracion de pasos de entrenamiento en seis familias de modelos: LLM (Qwen3-8B), vision (DINOv2-B/14, SAM 3), video generativo (Wan2.1-1.3B), robotica (SmolVLA) y difusion (DiT-XL/2).
-- Reescritura de grafos computacionales guiada por LLM con verificacion de equivalencia numerica mediante RMSE frente a referencia.
-- Reduccion de memoria pico de GPU: por ejemplo, DINOv2 mixed pasa de 14,823 GiB a 2,121 GiB en 2048x2048, y Wan2.1-1.3B de 15,676 GiB a 6,372 GiB.
-- Soporte de entrenamiento completo (full fine-tuning) y LoRA, con modos estrictos y mixtos de longitud de secuencia.
-- Ejecucion en CPU para inspeccion y dry-run sin descargar pesos ni instalar dependencias de GPU.
-- Aplicacion Android (APK) para ejecutar actualizaciones LoRA de Qwen3-8B en un Pixel 8 en modo offline.
-- No se documentan capacidades de generacion de texto, vision, tool calling ni agentes, por no tratarse de un modelo generativo.
+- Aceleracion de entrenamiento mediante reescritura de grafos computacionales en PyTorch y Triton.
+- Reduccion del pico de memoria GPU asignada en pasos de actualizacion de pesos.
+- Soporte de actualizaciones completas (full) y LoRA, con distintos tamanos de batch y secuencias.
+- Benchmarks reproducibles para seis familias de modelos: Qwen3-8B, DINOv2-B/14, SAM 3, Wan2.1-1.3B, SmolVLA y DiT-XL/2.
+- Comparacion entre baseline eager (E), baseline compilada (C) y reescritura compilada (R).
+- Verificacion numerica: RMSE de pesos entrenables frente a referencia independiente.
+- Aplicacion Android (APK) para ejecutar dos actualizaciones LoRA de Qwen3-8B en un Pixel 8.
+- Scripts de reproduccion (`verify.py`, `reproduce.py`) con modo `--dry-run` en CPU.
+- No se documentan capacidades de generacion, vision, tool calling ni agentes, al no ser un modelo de proposito general.
 
 ## Casos de uso
 
-- Investigacion academica con GPU limitada: aplicar las reescrituras a un fine-tuning de Qwen3-8B permite reducir el tiempo de actualizacion de 4.806 ms a 1.460 ms (3,290x) en el caso Full B, haciendo viables experimentos que antes excedian el presupuesto de computo.
-- Fine-tuning de modelos de vision con encoder congelado: en DINOv2-B/14 con cabeza de segmentacion a 2048x2048, la memoria pico cae de 14,823 GiB a 2,121 GiB (4,279x de aceleracion), lo que permite entrenar en GPU de menor capacidad.
-- Ajuste de modelos de segmentacion por imagen: SAM 3 con mascaras completas a 1008x1008 reduce el paso de 1.008 ms a 532 ms, util para iterar rapidamente sobre datasets pequenos.
-- Entrenamiento de modelos de video generativo: Wan2.1-1.3B con entradas 49x480x832 pasa de 19.987 ms a 12.344 ms y de 15,676 GiB a 6,372 GiB, permitiendo ejecutar dos cargas de trabajo que solo cabian tras la reescritura.
-- Ajuste de politicas roboticas: SmolVLA con batch 144 reduce el paso de 2.502 ms a 1.398 ms y la memoria de 41,838 GiB a 11,267 GiB, adecuado para experimentos de imitation learning en laboratorio.
-- Entrenamiento en dispositivo movil: el APK para Pixel 8 ejecuta dos actualizaciones LoRA de Qwen3-8B offline con 1,48x de aceleracion y 64,8 % menos PSS pico, util para demos educativas sin acceso a cluster.
-- Validacion de equivalencia numerica en pipelines de investigacion: los scripts de validacion comparan el RMSE de pesos entrenables frente a una referencia independiente antes de adoptar una reescritura en produccion.
+- Investigacion academica con GPU limitada: usar las reescrituras como referencia para reducir el pico de memoria en pasos de entrenamiento, de modo que trabajos como DINOv2 con entrada 2048x2048 pasen de 14.823 GiB a 2.121 GiB en el caso Head mixed compilado.
+- Afinado LoRA de modelos de lenguaje: aplicar la reescritura LoRA R con replay en caliente a Qwen3-8B, donde se reporta un speedup de 5.345x (7,270.76 ms a 1,360.22 ms) con batch 16.
+- Entrenamiento eficiente de modelos de difusion: usar la reescritura Full BF16 de DiT-XL/2 con entrada 256x256, con 1.558x de speedup (84.76 ms a 54.40 ms).
+- Ajuste de cabezas de segmentacion con codificador congelado: en DINOv2-B/14, las reescrituras Head strict y Head mixed dan 2.235x y 4.279x, respectivamente, con batch 2 a 2048x2048.
+- Ajuste fino de modelos de segmentacion con prompts: en SAM 3, la reescritura Full masks a 1008x1008 con dos prompts y batch 1 reduce de 1,008.31 ms a 531.89 ms (1.896x).
+- Entrenamiento de modelos de video: Wan2.1-1.3B con Full, entrada 49 x 480 x 832 y batch 2, pasa de 19,987.10 ms a 12,344.22 ms (1.619x) y de 15.676 GiB a 6.372 GiB.
+- Prototipado movil: ejecutar actualizaciones LoRA de Qwen3-8B en un Pixel 8 mediante el APK incluido, con 1.48x de speedup y 64.8% menos PSS pico frente al emulador de Android.
+- Integracion en pipelines de investigacion reproducibles: usar `matrix.csv`, los scripts de reproduccion y la validacion numerica para comparar E, C y R en entornos con Python 3.12 y CUDA.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Actualizacion | Entrada | Batch | E → C → R (ms) | Aceleracion | E → C → R (GiB) |
-|---|---|---|---:|---:|---:|---:|
-| Qwen3-8B | Full B | 795 → 1.142 tokens | 16 | 4.778,80 → 4.806,01 → 1.460,65 | 3,290x | 42,298 → 42,298 → 44,531 |
-| Qwen3-8B | Full L | 22.140 → 29.037 tokens | 16 | 31.477,63 → 31.898,99 → 16.207,31 | 1,968x | 45,213 → 45,213 → 45,738 |
-| Qwen3-8B | LoRA R (warm replay) | 699 → 699 tokens | 16 | 7.242,68 → 7.270,76 → 1.360,22 | 5,345x | 15,776 → 15,749 → 15,798 |
-| DINOv2-B/14 | Head strict | 2048² | 2 | 5.699,96 → 5.606,97 → 2.508,17 | 2,235x | 14,823 → 14,823 → 2,492 |
-| DINOv2-B/14 | Head mixed | 2048² | 2 | 5.699,96 → 5.606,97 → 1.310,42 | 4,279x | 14,823 → 14,823 → 2,121 |
-| SAM 3 | Full masks | 1008², dos prompts | 1 | 1.073,49 → 1.008,31 → 531,89 | 1,896x | 16,296 → 15,717 → 15,538 |
-| Wan2.1-1.3B | Full | 49 × 480 × 832 | 2 | 24.106,75 → 19.987,10 → 12.344,22 | 1,619x | 17,325 → 15,676 → 6,372 |
-| SmolVLA | Expert and projections | 3 × 256² → 512² | 144 | 2.720,16 → 2.501,54 → 1.398,03 | 1,789x | 41,838 → 41,838 → 11,267 |
-| DiT-XL/2 | Full BF16 | 256² | 2 | 94,92 → 84,76 → 54,40 | 1,558x | 12,612 → 12,623 → 12,037 |
+Datos publicados en el repositorio (E = baseline eager, C = baseline compilada, R = reescritura compilada; speedup = tiempo C / tiempo R):
 
-Agregado: 1,408x de aceleracion mediana sobre lineas base compiladas en 83 comparaciones emparejadas en una RTX A6000, con reduccion de asignacion pico de GPU en 55 de ellas. El caso LoRA M de Qwen3-8B alcanza 1,298x con longitudes mixtas sin replay. No se publican resultados de benchmarks tipo MMLU, HumanEval o GSM8K porque ENIGMA no es un modelo de lenguaje evaluable en esas tareas.
+| Modelo | Actualizacion | Entrada | Batch | E → C → R (ms) | Speedup | E → C → R (GiB) |
+|---|---|---|---:|---:|---:|---:|
+| Qwen3-8B | Full B | 795 → 1,142 tokens por actualizacion | 16 | 4,778.80 → 4,806.01 → 1,460.65 | 3.290x | 42.298 → 42.298 → 44.531 |
+| Qwen3-8B | Full L | 22,140 → 29,037 tokens por actualizacion | 16 | 31,477.63 → 31,898.99 → 16,207.31 | 1.968x | 45.213 → 45.213 → 45.738 |
+| Qwen3-8B | LoRA R (replay en caliente) | 699 → 699 tokens por actualizacion | 16 | 7,242.68 → 7,270.76 → 1,360.22 | 5.345x | 15.776 → 15.749 → 15.798 |
+| DINOv2-B/14 | Head strict | 2048² | 2 | 5,699.96 → 5,606.97 → 2,508.17 | 2.235x | 14.823 → 14.823 → 2.492 |
+| DINOv2-B/14 | Head mixed | 2048² | 2 | 5,699.96 → 5,606.97 → 1,310.42 | 4.279x | 14.823 → 14.823 → 2.121 |
+| SAM 3 | Full masks | 1008², dos prompts | 1 | 1,073.49 → 1,008.31 → 531.89 | 1.896x | 16.296 → 15.717 → 15.538 |
+| Wan2.1-1.3B | Full | 49 x 480 x 832 | 2 | 24,106.75 → 19,987.10 → 12,344.22 | 1.619x | 17.325 → 15.676 → 6.372 |
+| SmolVLA | Expert and projections | 3 x 256² → 512² | 144 | 2,720.16 → 2,501.54 → 1,398.03 | 1.789x | 41.838 → 41.838 → 11.267 |
+| DiT-XL/2 | Full BF16 | 256² | 2 | 94.92 → 84.76 → 54.40 | 1.558x | 12.612 → 12.623 → 12.037 |
+
+Notas del autor: el resultado global es un speedup mediano de 1.408x sobre baselines compiladas en 83 comparaciones emparejadas en una RTX A6000, con reduccion de asignacion pico de GPU en 55 de ellas. En Qwen3-8B los casos Full B y L usan memoria de host sin replay; LoRA R usa secuencias nuevas con longitudes que coinciden con CUDA Graphs en cache y su 5.345x excluye el tiempo de captura; LoRA M alcanza 1.298x con longitudes mixtas sin replay. En DINOv2 se entrena una cabeza de segmentacion con codificador congelado; SAM 3 se afina con imagenes individuales; DiT usa pesos aleatorios con semilla en las ejecuciones medidas. La concordancia numerica depende de la ruta aritmetica y cada pagina de modelo reporta el RMSE de los pesos entrenables finales frente a una referencia independiente; los estudios no cubren convergencia.
+
+Datos en el emulador Android (Pixel 8): 1.48x de speedup y 64.8% menos PSS pico del entrenador en dos actualizaciones LoRA offline de Qwen3-8B.
 
 ## Requisitos de hardware
 
-- GPU de referencia en el estudio: NVIDIA RTX A6000 (48 GB de VRAM), donde se obtiene la aceleracion mediana de 1,408x.
-- Consumo de memoria pico durante la ventana medida: entre 2,121 GiB (DINOv2 mixed) y 45,738 GiB (Qwen3-8B Full L). Qwen3-8B Full B y L usan memoria de host sin replay y superan los 42 GiB de asignacion en GPU.
-- DINOv2-B/14, SAM 3, DiT-XL/2 y SmolVLA caben en GPUs de 16 a 24 GB tras la reescritura; Wan2.1-1.3B queda en 6,372 GiB, compatible con GPUs consumer de 8-12 GB.
-- Despliegue: el repositorio usa Python 3.12 con CUDA y nvcc, PyTorch y Triton; se instalan dependencias por entorno especifico (`environments/dinov2.txt`, etc.). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Inspeccion en CPU: los comandos `verify.py` y `reproduce.py --dry-run` permiten previsualizar las ejecuciones sin GPU ni descarga de pesos.
-- Movil: APK ejecutable en Pixel 8 en modo offline con dos actualizaciones LoRA de Qwen3-8B.
-- Latencia y throughput: los tiempos de paso reportados en la tabla de benchmarks son la referencia disponible; no se publican cifras de latencia por token.
+- Los experimentos de referencia se ejecutaron en una RTX A6000; no se publican requisitos minimos ni recomendados en la informacion disponible.
+- Pico de memoria GPU observado segun caso: 2.121-15.798 GiB en DINOv2, SAM 3, Wan2.1-1.3B y DiT-XL/2; 15.776-45.738 GiB en Qwen3-8B; 11.267-41.838 GiB en SmolVLA. Esto condiciona si cabe en GPU de consumo: los casos por debajo de 16 GiB pueden caber en tarjetas tipo RTX 4090 (24 GB), a diferencia de los casos Qwen3-8B que superan ese tamano.
+- Entorno: Python 3.12, CUDA y `nvcc` para medir en GPU; la ejecucion `--dry-run` de DINOv2 puede inspeccionarse en CPU sin descargar pesos ni instalar dependencias de GPU.
+- Despliegue incluido: scripts de reproduccion (`verify.py`, `reproduce.py`), repositorio GitHub y APK de Android para Pixel 8. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: datos de tiempo por paso en la tabla de benchmarks (por ejemplo, DiT-XL/2 bajando de 84.76 ms a 54.40 ms; Qwen3-8B Full B pasando de 4,806.01 ms a 1,460.65 ms). No se publican tasas de tokens por segundo ni throughput agregado.
 
 ## Comparativa con modelos similares
 
-ENIGMA no es un modelo comparable a LLMs; se compara con herramientas de compilacion y optimizacion de entrenamiento.
-
-| Herramienta | Enfoque | Beneficio reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ENIGMA | Reescritura de grafos guiada por LLM sobre actualizaciones completas | 1.408x mediana sobre baseline compilado (RTX A6000) | MIT | Hugging Face, GitHub, APK Android |
-| torch.compile (baseline C) | Compilacion de graficos PyTorch | Utilizado como referencia; en los nueve casos ENIGMA lo supera | BSD-3 | Integrado en PyTorch |
-| Baseline eager (E) | Ejecucion sin compilacion | Referencia inferior; en Qwen3-8B LoRA 7.242,68 ms frente a 1.360,22 ms de ENIGMA | BSD-3 | Integrado en PyTorch |
+No disponible. ENIGMA es una tecnica de aceleracion de entrenamiento y no un modelo de proposito general, por lo que no puede compararse directamente con modelos de lenguaje o vision del mismo tipo; la comparacion relevante es E frente a C frente a R dentro del propio conjunto de resultados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni responde a prompts; su uso requiere el codigo del repositorio y modelos objetivo descargables por separado.
-- Las mediciones son de ejecuciones cortas centradas en el coste de actualizacion y el error numerico; la convergencia del entrenamiento queda fuera del estudio.
-- La equivalencia numerica depende de la ruta aritmetica; cada pagina de modelo publica el RMSE de pesos entrenables frente a una referencia independiente y debe consultarse antes de adoptar una reescritura.
-- El caso LoRA R de Qwen3-8B excluye del 5,345x el tiempo de captura de CUDA Graphs, y LoRA M sin replay baja a 1,298x con longitudes mixtas.
-- En Qwen3-8B Full B y Full L la reescritura aumenta ligeramente la memoria pico (42,298 → 44,531 GiB y 45,213 → 45,738 GiB), por lo que la mejora es de tiempo y no de memoria.
-- DiT-XL/2 se mide con pesos aleatorios con semilla, no con un modelo entrenado realista.
-- El repositorio ocupa 12,4 GB y tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un proyecto muy reciente y con poca validacion comunitaria independiente.
-- La licencia MIT permite uso comercial, pero el paper y el codigo los firma un unico autor (LizhengMathAi); el soporte y la evolucion del proyecto no estan garantizados.
-- No se dispone de informacion sobre sesgos, idiomas ni alucinaciones por no tratarse de un modelo generativo.
+- No es un modelo entrenado para inferencia o generacion: no hay parametros, contexto ni idiomas que evaluar.
+- Los estudios son ejecuciones cortas que miden coste de actualizacion y error; la convergencia del entrenamiento quedo fuera del estudio y no debe asumirse que las reescrituras mantengan la convergencia de las baselines.
+- La concordancia numerica depende de la ruta aritmetica; conviene revisar el RMSE reportado por cada modelo antes de adoptar una reescritura en produccion.
+- Los resultados de DiT usan pesos aleatorios con semilla, no pesos preentrenados.
+- El speedup de Qwen3-8B LoRA R excluye el tiempo de captura de CUDA Graphs y requiere secuencias con longitudes compatibles con los grafos capturados; con longitudes mixtas sin replay el speedup baja a 1.298x.
+- En algunos casos el pico de memoria de la reescritura no es menor que el de la baseline compilada (Qwen3-8B Full B: 44.531 GiB frente a 42.298 GiB), aunque el tiempo por paso baja.
+- Algunos casos dependen de memoria de host sin replay (Qwen3-8B Full B y L); el patron de memoria cambia en funcion de la configuracion.
+- Licencia MIT: permisiva para uso comercial, pero no se documentan avisos sobre los modelos de terceros (Qwen3-8B, SAM 3, Wan2.1, etc.) cuyas licencias pueden imponer condiciones adicionales.
+- El APK de Android se valida en emulador (salvo la ejecucion declarada en Pixel 8); la reproducibilidad en otros dispositivos no esta documentada.
+- No se publican idiomas soportados ni datos de sesgos, al no ser un modelo generativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UniversalAlgorithmic/ENIGMA
-- Paper: https://arxiv.org/abs/2612.38482
-- PDF del paper: https://arxiv.org/pdf/2612.38482
+- Paper (arXiv): https://arxiv.org/abs/2612.38482
+- Paper (PDF): https://arxiv.org/pdf/2612.38482
 - Repositorio GitHub: https://github.com/LizhengMathAi/ENIGMA
-- Guia de ejecucion: GUIDE.md en el repositorio
-- Validacion numerica: VALIDATION.md en el repositorio
-- Mediciones: matrix.csv en el repositorio
+- Guia de ejecucion: https://github.com/LizhengMathAi/ENIGMA/blob/main/GUIDE.md
+- Guia de validacion numerica: https://github.com/LizhengMathAi/ENIGMA/blob/main/VALIDATION.md
+- Medidas (matrix.csv): https://huggingface.co/UniversalAlgorithmic/ENIGMA/blob/main/matrix.csv
 - Graficas de tiempo y memoria: https://huggingface.co/UniversalAlgorithmic/ENIGMA/blob/main/evidence/px-time-memory.pdf
-- APK Android Pixel 8: https://huggingface.co/UniversalAlgorithmic/ENIGMA/resolve/main/applications/qwen3-8b-android/ENIGMA-Pixel8.apk?download=true
-- Suma SHA-256 del APK: https://huggingface.co/UniversalAlgorithmic/ENIGMA/resolve/main/applications/qwen3-8b-android/ENIGMA-Pixel8.apk.sha256?download=true
-- Guia movil: https://github.com/LizhengMathAi/ENIGMA/blob/main/applications/qwen3-8b-android/README.md#run-on-your-pixel-8
-- Resultados Qwen3-8B: results/qwen3-8b/README.md en el repositorio
-- Resultados DINOv2: results/dinov2/README.md en el repositorio
-- Resultados SAM 3: results/sam3/README.md en el repositorio
-- Resultados Wan2.1: results/wan/README.md en el repositorio
-- Resultados SmolVLA: results/smolvla/README.md en el repositorio
-- Resultados DiT: results/dit/README.md en el repositorio
+- APK para Android: https://huggingface.co/UniversalAlgorithmic/ENIGMA/resolve/main/applications/qwen3-8b-android/ENIGMA-Pixel8.apk?download=true
+- Checksum del APK: https://huggingface.co/UniversalAlgorithmic/ENIGMA/resolve/main/applications/qwen3-8b-android/ENIGMA-Pixel8.apk.sha256?download=true
+- Guia para Pixel 8: https://github.com/LizhengMathAi/ENIGMA/blob/main/applications/qwen3-8b-android/README.md#run-on-your-pixel-8

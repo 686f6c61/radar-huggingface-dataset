@@ -5,14 +5,14 @@
   "author": "MrNaveen",
   "url": "https://huggingface.co/MrNaveen/NeuroBrain-Instruct-70M",
   "created_at": "2026-12-22T06:57:12.000Z",
-  "updated_at": "2026-12-24T16:05:48.000Z",
+  "updated_at": "2026-12-28T14:23:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": "neurobrain-llm",
+  "library": "hybridbrain-llm",
   "languages": [],
   "tags": [
-    "neurobrain-llm",
+    "hybridbrain-llm",
     "safetensors",
     "neurobrain",
     "custom-architecture",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 116,
+  "downloads_30d": 117,
   "trending_score": 0,
   "parameters": 74849420,
   "parameters_human": "74.8M",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MrNaveen/HybridBrain-Instruct-70M",
+  "renamed_at": "2026-12-29T05:05:25.187Z",
   "benchmarks": [
     {
       "task": "Causal Language Modeling (Stage 2 Base)",

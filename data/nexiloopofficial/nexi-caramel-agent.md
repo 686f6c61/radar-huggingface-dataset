@@ -1,115 +1,104 @@
 # nexiloopofficial/NEXI-Caramel-Agent
 
 ## Resumen
+NEXI-Caramel-Agent es un agente de voz conversacional en inglés, pensado para ejecutarse íntegramente en CPU (sin GPU), desarrollado por el usuario nexiloopofficial. El proyecto integra en un único pipeline reconocimiento de voz con Silero VAD, transcripción con faster-whisper, generación de respuestas con modelos Qwen3/Qwen2.5 Instruct y síntesis de voz con Piper (voz Caramel). No se trata de un modelo de lenguaje entrenado desde cero, sino de un empaquetado de componentes: la única "voz" propia son dos modelos Piper pequeños (caramel-female y caramel-male) entrenados para imitar a Caramel-2, además de pesos ONNX y GGUF para entorno Piper.
 
-NEXI-Caramel-Agent es un agente de voz local desarrollado por nexiloopofficial, publicado en Hugging Face el 23 de diciembre de 2026. No es un modelo de pesos unicos, sino un pipeline completo de voz ejecutable en CPU y disenado para Windows x64 (con soporte de Linux y macOS), que encadena microfono, Silero VAD, faster-whisper tiny.en en int8, un LLM Qwen2.5 Instruct cuantizado Q4_K_M y sintesis de voz con Piper. El repositorio ocupa la categoria text-to-speech en el pipeline de Hugging Face, pero su contenido real es un agente conversacional de turnos con interrupcion.
-
-El problema que resuelve es el de construir un asistente de voz completamente local, sin GPU y sin conexion a internet durante la inferencia, con una latencia de extremo a primer audio inferior a 1,3 segundos en hardware de servidor con cuatro vCPU. La innovacion practica es el encadenamiento de turnos interrumpible: Piper empieza a hablar con la primera frase o el primer bloque de texto generado, y si el VAD detecta voz del usuario se descarta el audio en cola y se detiene la generacion en el siguiente limite de token.
-
-Su relevancia es limitada a efectos de evaluacion: tiene 0 descargas y 0 likes, la voz original Caramel no esta disponible (se usa una voz Piper por defecto en ingles de EE. UU.), y la card no documenta un modelo entrenado propio, sino una integracion de modelos existentes.
+El interés de la publicación radica en su propuesta local y de bajo coste: el agente mantiene el micrófono abierto durante la generación y la reproducción, cancela el audio encolado cuando detecta habla del usuario y detiene la generación en el siguiente límite de token, ofreciendo turnos interrumpibles sin GPU. Los dos modelos Piper suman 1.720.574.976 parámetros en los metadatos del Hub (1,5 GB de repositorio) y el contexto de conversación es una ventana pequeña que descarta el intercambio más antiguo al llenarse. La model card documenta evaluación automática de WER y similitud de hablante, latencias y consumo de memoria en Linux; los idiomas soportados se limitan al inglés según la descripción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de agentes: VAD Silero + STT faster-whisper + LLM transformer decoder-only (Qwen2.5 Instruct) + TTS Piper |
-| Parametros totales | No disponible para el agente; el LLM configurable es Qwen2.5 Instruct de 0,5B o 1,5B |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M para el LLM y int8 para el modelo de reconocimiento de voz (tiny.en) |
-| Idiomas soportados | Ingles (la card describe el agente como "English voice companion") |
+| Arquitectura | Pipeline de agente de voz: Silero VAD + faster-whisper (STT) + Qwen3/Qwen2.5 Instruct (LLM) + Piper (TTS ONNX). Modelos Piper de tipo VITS/TTS según librería `piper` |
+| Parametros totales | 1.720.574.976 (metadatos del Hub; suma de pesas del repositorio) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card indica únicamente que la ventana es pequeña y se descartan los intercambios más antiguos) |
+| Tipos de cuantizacion | No disponible de forma explícita; la model card menciona pesos GGUF e imatrix como tags del repositorio |
+| Idiomas soportados | Inglés (según la model card; el campo de idiomas del Hub está vacío) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | GGUF para el LLM (Qwen2.5 Instruct), ONNX para la voz de Piper, pesos de Whisper en formato faster-whisper |
+| Formato de pesos | ONNX (las voces Piper `.onnx` con `.onnx.json`), GGUF |
 
 ## Arquitectura y entrenamiento
+El repositorio empaqueta un agente conversacional completo en lugar de un modelo único. La cadena es: micrófono → Silero VAD → faster-whisper → Qwen3/Qwen2.5 Instruct → Piper. La respuesta empieza a transmitirse desde la primera cláusula delimitada por puntuación, y el autor indica que no se divide a mitad de cláusula para no degradar la pronunciación. El micrófono sigue activo durante la generación y la reproducción: el habla detectada cancela el audio encolado y detiene la generación en el siguiente límite de token. El autor aclara que se trata de turn-taking interrumpible, no del modelo speech-to-speech simultáneo de Cuddle-1, y que sin auriculares la VAD durante la reproducción no hace cancelación de eco acústico.
 
-El agente no es un modelo entrenado de forma conjunta, sino una orquestacion de cuatro componentes: Silero VAD para la deteccion de actividad de voz, Whisper tiny.en (ou base.en, opcional) compilado con faster-whisper en int8, un LLM de la familia Qwen2.5 Instruct cuantizado a Q4_K_M y ejecutado con llama-cpp-python, y Piper 1.9.2 para la sintesis de voz. El reconocimiento es por turnos, no continuo: se detecta el final del habla con el endpointing de Silero, se transcribe el turno completo y se envia al LLM.
-
-Entre las optimizaciones tecnicas documentadas destacan el uso de una ventana de Whisper mas corta con retroceso a ventana completa, un prefijo de LLM reutilizable precargado y el envio a Piper de la primera clausula o de las cuatro primeras palabras completas para reducir el tiempo hasta el primer audio. No se documenta entrenamiento propio, datos de entrenamiento, ni tecnicas de alineacion como RLHF o DPO; el LLM subyacente se usa tal cual. La card menciona una voz destilada de Caramel como trabajo futuro, pero no esta publicada.
+Las voces `caramel-female` y `caramel-male` son modelos Piper pequeños entrenados para imitar a Caramel-2, y el autor las describe explícitamente como imitaciones cercanas, no como el modelo original (que sigue disponible aparte en `nexiloopofficial/NEXI-Caramel-2`). La configuración de producción usa `noise_scale=0.0`; la voz femenina aumentada emplea `length_scale=1.2` y `noise_w=0.1`, y la masculina `length_scale=1.0` y `noise_w=0.0`. Antes de los entrenamientos finales de la voz masculina y de la femenina aumentada se excluyeron las filas que coincidían exactamente con cualquiera de las 20 frases fijas o las 15 frases de generalización, por lo que los WER reportados no son pruebas de memorización.
 
 ## Capacidades
-
-- Reconocimiento de voz en ingles por turnos con faster-whisper en int8, con opcion de cambiar de tiny.en a base.en mediante `--stt base.en`.
-- Generacion de texto conversacional con Qwen2.5 Instruct 0,5B o 1,5B, intercambiables mediante `--llm <ruta>`.
-- Sintesis de voz con Piper, con soporte de voces personalizadas pasando `--voice path/to/voice.onnx` junto a su `voice.onnx.json`.
-- Turn-taking interrumpible: el microfono permanece abierto durante la generacion y la reproduccion; si el VAD detecta voz del usuario se descarta el audio en cola y se corta la generacion en el siguiente limite de token.
-- Reproduccion progresiva: Piper empieza a hablar en cuanto hay una primera frase o un bloque corto de texto.
-- Modos sin microfono: procesamiento de ficheros WAV (`--wav`) y de texto (`--text`) con salida en disco (`--out`), utiles para pruebas automatizadas.
-- Ejecucion totalmente local tras la instalacion inicial, sin acceso a internet durante la inferencia.
-- No se documenta soporte de tool calling, vision, audio bidireccional ni razonamiento en modo think.
+- Reconocimiento de voz en inglés con finer-whisper (`tiny.en` en los benchmarks; `base.en` en la evaluación de calidad) y detección de actividad vocal con Silero VAD.
+- Síntesis de voz en inglés con dos voces Piper (`caramel-female`, `caramel-male`) con imitación cercana de Caramel-2.
+- Generación de respuestas conversacionales con Qwen3 1.7B o Qwen2.5 0.5B Instruct; la model card menciona específicamente Qwen3/Qwen2.5 Instruct y una variante "fast" con Qwen2.5 0.5B.
+- Turnos interrumpibles: cancelación de audio encolado y parada de generación en el siguiente límite de token al detectar habla del usuario.
+- Streaming por cláusulas delimitadas por puntuación para reducir el tiempo hasta el primer audio.
+- Memoria de conversación en RAM con contexto reciente y descarte del intercambio más antiguo al llenarse la ventana.
+- Normalización del habla opcional en la evaluación (habilitada en el benchmark de tres turnos con Qwen3 1.7B).
+- Ejecución solo en CPU en Windows, Linux y macOS; tags de tooling para integración con endpoints compatibles.
+- No se documentan capacidad de visión, audio nativo en el LLM, function calling ni modo razonamiento en la información disponible.
 
 ## Casos de uso
-
-- Pruebas de integracion de pipelines de voz sin microfono: los modos `--wav` y `--text` permiten alimentar audios y textos fijos y guardar las respuestas en disco, lo que facilita la regresion automatica en CI.
-- Asistente de escritorio local en Windows para dictado y consultas por voz en ingles, aprovechando que el setup con `setup_windows.ps1` instala ruedas de CPU y activos fijados sin requerir GPU.
-- Prototipado de agentes por turnos interrumpibles: el mecanismo de barge-in con deteccion de voz mientras se reproduce la respuesta sirve para evaluar arquitecturas de turn-taking en un entorno realista.
-- Benchmarking de latencia y memoria en CPU: el repositorio incluye un script `benchmark.py` y cifras publicadas de RSS, latencia por etapa y WER, utiles como linea base para comparar modelos de Whisper o de Qwen2.5 Instruct.
-- Educacion y experimentacion con modelos locales: el agente permite a estudiantes sustituir individualmente STT, LLM y voz mediante argumentos de linea de comandos sin reentrenar nada.
-- Demo de voz personalizada: se puede sustituir la voz de Piper pasando un `.onnx` compatible con su JSON de configuracion, por ejemplo para evaluar voces propias en una aplicacion de lectura en voz alta.
-- Automatizacion de laboratorio en maquinas de 4 vCPU: con un pico de RSS por debajo de 1 GiB y aproximadamente 1,2 segundos hasta el primer audio, es viable en entornos virtualizados sin acelerador.
+- Asistente de voz local en escritorio sin GPU: un usuario con un portátil o un mini-PC ejecuta el pipeline completo (VAD, whisper, Qwen2.5 0.5B o Qwen3 1.7B, Piper) y mantiene conversaciones interactivas con interrupción por voz, con picos de memoria de 925–935 MiB en un hilo o dos hilos según la tabla del autor.
+- Atención en kiosko o terminal con privacidad de datos: al ejecutarse íntegramente en local no requiere enviar audio a la nube; adecuado para entornos donde el audio no puede salir del equipo, aunque con ventana de contexto pequeña que limita diálogos largos.
+- Prototipado de agentes de voz interrumpibles: sirve como base de referencia para evaluar latencias de primer audio (0,73–1,05 s en Qwen2.5 0.5B en dos o un hilo, 2,6 s con Qwen3 1.7B en dos núcleos) y políticas de cancelación de audio antes de llevar un agente a producción.
+- Integración en aplicaciones de accesibilidad: dictado y respuesta hablada en inglés con un coste computacional bajo (RTF de TTS entre 0,052 y 0,073 en dos hilos), aprovechando que el modelo corre en CPU y no compite por GPU con otras tareas.
+- Evaluación de voces Piper personalizadas: el repositorio incluye el material de entrenamiento y evaluación en `training/`, y la model card publica WER, coseno de hablante y RTF comparados con voces Piper estándar, Kokoro-82M y Kitten TTS Nano, útil para desarrolladores que quieran valorar la calidad de síntesis en CPU.
+- Generación de audio para prototipos de conversación en CI o entornos sin GPU: los pesos ONNX de Piper con dos hilos alcanzan RTF de 0,052–0,073 y 369–378 MiB de pico de RSS, lo que permite generar clips de voz de forma reproducible en servidores económicos.
+- Base para agentes de voz multiusuario en pruebas: los benchmarks por núcleo fijado (1 y 2 CPUs lógicas) sirven de guía para dimensionar cuántas instancias caben en un servidor Xeon o equivalente.
 
 ## Benchmarks y rendimiento
+La model card no incluye benchmarks de los modelos de lenguaje (Qwen3/Qwen2.5) sino de la calidad y velocidad de las voces Piper. Se reproduce la tabla de evaluación automática con faster-whisper `base.en` sobre 20 frases fijas y 15 frases de generalización:
 
-Resultados de la comparativa inicial de modelos, con cuatro vCPU fijadas (Xeon Platinum 8259CL), tres hilos de inferencia, cinco turnos detectados de cuatro WAV sinteticos y Piper por defecto:
+| Voz | Errores de palabra (fijas) | Coseno de hablante | RTF TTS |
+|---|---:|---:|---:|
+| `caramel-female` | 0,00 % | 0,9614 | 0,052 |
+| `caramel-male` | 0,00 % | 0,9741 | 0,073 |
+| Piper LJ Speech stock | 1,21 % | 0,6460 (frente a la profesora femenina) | 0,073 |
 
-| Modelo | Pico RSS | Endpointer | STT | Primer bloque de texto LLM | Primer audio TTS | Extremo a primer audio |
+En el conjunto más difícil de 15 frases, la estudiante femenina obtuvo 1,47 % de WER frente al 4,41 % de Piper stock. La comparativa de dos hilos en CPU Xeon Platinum 8259CL sobre 35 frases:
+
+| Voz | WER fijas | WER difícil | WER combinado | RTF | RSS pico (MiB) | Coseno profesora (fem. / masc.) |
 |---|---:|---:|---:|---:|---:|---:|
-| Qwen2.5 0.5B | 1.021,7 MiB | 0,288 s | 0,768 s | 1,048 s | 0,153 s | 2,284 s (1,440–3,562 s) |
-| Qwen2.5 1.5B | 2.192,2 MiB | 0,288 s | 0,843 s | 2,933 s | 0,273 s | 4,437 s (2,872–5,762 s) |
+| Caramel female | 0,00 % | 1,47 % | 0,66 % | 0,054 | 378 | 0,9683 / 0,6936 |
+| Caramel male | 0,00 % | 2,21 % | 1,00 % | 0,059 | 369 | 0,6567 / 0,9586 |
+| Piper LJ Speech medium | 1,21 % | 3,68 % | 2,33 % | 0,050 | 357 | 0,6292 / 0,5559 |
+| Kokoro-82M v1.0 (af_heart) | 0,61 % | 0,74 % | 0,66 % | 0,430 | 3348 | 0,6405 / 0,6013 |
+| Kitten TTS Nano 0.1 | 3,64 % | 2,21 % | 2,99 % | 0,120 | 222 | 0,6343 / 0,5311 |
 
-Comparativa tras el ajuste de latencia con Qwen2.5 0.5B y el mismo presupuesto de cuatro vCPU (siete turnos detectados en cada ejecucion):
-
-| Build / STT | Pico RSS | Endpointer | STT | Primer bloque de texto LLM | Primer audio TTS | Extremo a primer audio | WER |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Antes / tiny.en | 1.032,1 MiB | 0,288 s | 0,929 s | 1,587 s | 0,114 s | 2,699 s | 9,7 % |
-| Ajustado / tiny.en (por defecto) | 977,6 MiB | 0,256 s | 0,244 s | 0,602 s | 0,106 s | 1,239 s | 6,5 % |
-| Ajustado / base.en | 980,1 MiB | 0,256 s | 0,489 s | 0,621 s | 0,094 s | 1,492 s | 6,5 % |
-
-Resultados en maquina virtual con Windows Server 2022 (Xeon Platinum 8559C) y seis turnos en modo WAV, con tres hilos para cada etapa:
-
-| Pico de working set | Pico de commit privado | Endpointer | STT | Primer bloque de texto LLM | Primer audio TTS | Extremo a primer audio |
-|---:|---:|---:|---:|---:|---:|---:|
-| 926,3 MiB | 1.432,3 MiB | 0,256 s | 0,095 s | 0,198 s | 0,047 s | 0,607 s (0,517–0,702 s) |
-
-El WER se calcula como distancia de edicion sobre cinco transcripciones (62 palabras de referencia). La muestra sintetica es demasiado pequena para tratarse como estimacion general de precision y uno de los audios se dividio en tres turnos en todas las configuraciones. No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Latencias del agente completo con Qwen2.5 0.5B en dos hilos y voz masculina/femenina: 927,9–934,9 MiB de RSS pico y 0,728–0,779 s medianos hasta el primer audio; en un hilo, 925,0–929,9 MiB y 1,041–1,048 s. Con Qwen3 1.7B y normalización del habla en dos núcleos: 2.305,2–2.314,3 MiB y 2,605–2,598 s. Estas cifras son medidas de servidor Xeon, no de un portátil Core i7 de 2020–2022.
 
 ## Requisitos de hardware
-
-- Inferencia solo en CPU: no se requiere GPU en ningun modo documentado.
-- Memoria: pico de RSS de 1.032,1 MiB antes del ajuste y 977,6 MiB despues con Qwen2.5 0.5B; 2.192,2 MiB con Qwen2.5 1.5B. En Windows Server 2022 el pico de working set es de 926,3 MiB y el de commit privado de 1.432,3 MiB.
-- GPU recomendadas: ninguna; la card no documenta aceleracion por GPU.
-- Cabe en cualquier PC de consumo con aproximadamente 2 GiB de RAM disponibles para el proceso (y alrededor de 3 GiB para la variante de 1,5B).
-- Despliegue: entorno virtual de Python 3.12 con `setup_windows.ps1` en Windows x64 o instalacion manual con `pip` y `download_models.py` en Linux y macOS. Usa llama-cpp-python con ruedas de CPU, faster-whisper, Piper 1.9.2 y Silero VAD.
-- Audio en directo: requiere PortAudio (por ejemplo `libportaudio2` en Debian/Ubuntu). Los modos de fichero y texto no necesitan dispositivo de audio.
-- Latencia: extremo a primer audio de 1,239 s en servidor Linux de cuatro vCPU (rango 0,906–1,663 s) y 0,607 s en VM Windows Server 2022. La latencia del dispositivo de audio en tiempo real no esta medida.
-- Rendimiento: no se documenta throughput en tokens por segundo ni WER con modelos mayores que tiny.en o base.en.
+- Inferencia solo en CPU; no requiere GPU ni VRAM concreta para el pipeline de agente, aunque el pico de RSS total depende del LLM elegido.
+- Con Qwen2.5 0.5B: 927,9–934,9 MiB de RSS con un LLM "fast" en la tabla de tres turnos; con Qwen3 1.7B y normalización: ~2,3 GiB.
+- Kits de TTS solos: 369–378 MiB de RSS para las voces Caramel; 357 MiB para Piper LJ Speech; 3348 MiB para Kokoro-82M; 222 MiB para Kitten TTS Nano.
+- Cabe en cualquier CPU de escritorio con al menos 1–2 núcleos dedicados, siempre que el sistema operativo sea Windows, Linux o macOS; el autor indica que los benchmarks usaron afinidad de CPU con AVX-512 activado.
+- Opciones de despliegue: Piper para las voces ONNX, faster-whisper para STT, Silero VAD, y Qwen vía APIs compatibles; la model card menciona endpoints compatibles y GGUF/imatrix, por lo que cabe llama.cpp u Ollama para el LLM.
+- Latencia: primer audio mediano de 0,728–0,779 s con dos hilos y Qwen2.5 0.5B, 1,041–1,048 s con un hilo, y 2,598–2,605 s con Qwen3 1.7B en dos núcleos. Piper aislado: RTF 0,078 (femenina) y 0,082 (masculina) con un hilo.
 
 ## Comparativa con modelos similares
 
-| Aspecto | NEXI-Caramel-Agent | Pipeline whisper + Llama 3.x + Piper | Voces Piper aisladas |
-|---|---|---|---|
-| Tipo | Agente de voz completo en CPU | Pipeline equivalente con LLM mayor | Modelo TTS individual |
-| Parametros del LLM | Qwen2.5 Instruct 0,5B o 1,5B | 8B en los casos tipicos | No aplica |
-| Contexto | No disponible | Segun el LLM elegido | No aplica |
-| Latencia hasta primer audio | 1,239 s en 4 vCPU | No disponible | No disponible |
-| Licencia | GPL-3.0 (componentes MIT y Apache-2.0) | Mixta segun componentes | GPL-3.0-or-later para Piper |
-| Disponibilidad | Repositorio con 0 descargas | Amplia comunidad | Alta |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NEXI-Caramel-Agent (voces Piper) | 1.720.574.976 en el repo | No disponible (pequeña) | WER combinado 0,66 % (fem.) / 1,00 % (masc.); RTF 0,054 / 0,059; RSS 378 / 369 MiB | GPL-3.0 | Hugging Face, 1255 descargas, 1,5 GB |
+| Piper LJ Speech medium | No disponible | No aplica (TTS) | WER combinado 2,33 %; RTF 0,050; RSS 357 MiB | No disponible en la información | Modelo estándar Piper |
+| Kokoro-82M v1.0 (af_heart) | 82 M | No aplica (TTS) | WER combinado 0,66 %; RTF 0,430; RSS 3348 MiB | No disponible en la información | Referencia de la comparativa del autor |
+| Kitten TTS Nano 0.1 | No disponible | No aplica (TTS) | WER combinado 2,99 %; RTF 0,120; RSS 222 MiB | No disponible en la información | Referencia de la comparativa del autor |
+| NEXI-Caramel-2 | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face (repositorio separado del mismo autor) |
 
-Las alternativas concretas no aparecen en la informacion proporcionada; la comparativa se limita a categorias de soluciones y no se dispone de datos de rendimiento de los competidores para contrastar con las cifras publicadas.
+Advertencia del autor: estas pruebas comparan voces seleccionadas sobre un conjunto pequeño de frases en inglés y no miden naturalidad ni constituyen un ranking global; además, el coseno de hablante no es una puntuación MOS perceptiva.
 
 ## Limitaciones y advertencias
-
-- La licencia del agente es GPL-3.0, lo que impone obligaciones de copyleft para uso comercial o redistribucion; Piper 1.9.2 es GPL-3.0-or-later, mientras que Qwen2.5 Instruct 0.5B/1.5B es Apache-2.0, Silero VAD y faster-whisper son MIT y llama-cpp-python es MIT.
-- La voz por defecto es una voz femenina Piper estandar en ingles de EE. UU., no la voz original de Caramel, que no esta disponible.
-- El agente trabaja solo en ingles segun la descripcion de la card.
-- El mecanismo de interrupcion usa un umbral de VAD mas estricto durante la reproduccion y no es cancelacion de eco acustico; la card recomienda explicitamente usar auriculares.
-- El reconocimiento es por turnos y no continuo; no hay comprension simultanea de habla a habla.
-- La reproduccion con microfono real no estaba verificada en el momento de publicar la card: solo se probo el modo WAV en Windows Server 2022.
-- La medicion de latencia excluye el almacenamiento de audio del dispositivo y el WER procede de una muestra sintetica de cinco transcripciones (62 palabras), por lo que no constituye una estimacion de precision general.
-- No hay resultados de benchmarks estandarizados ni informacion sobre datos de entrenamiento o alineacion del LLM, y el riesgo de alucinacion no esta evaluado.
-- El repositorio tiene 0 descargas y 0 likes, sin evaluacion de terceros ni versionado de releases documentado.
-- La card incluye un bloque con un prompt sugerido para un agente de programacion de Windows; es contenido del autor y no debe interpretarse como instrucciones para el lector.
+- Idioma: el agente está pensado para inglés; el campo de idiomas del Hub está vacío y no se documentan capacidades multilingües.
+- Ventana de contexto pequeña: la model card indica que se descarta el intercambio más antiguo al llenarse, lo que limita diálogos largos o con mucha información arrastrada.
+- Calidad de voz: las voces son imitaciones de Caramel-2, no el modelo original, y conservan una cadencia Piper más sintética que la profesora; la model card lo califica de similitud subjetiva alta.
+- Riesgo de interrupciones falsas: la VAD durante la reproducción no es cancelación de eco acústica; el autor recomienda auriculares, y sin ellos la voz del agente puede disparar la cancelación de su propia salida.
+- Licencia GPL-3.0: copyleft; cualquier redistribución o producto derivado debe cumplir las obligaciones de la GPL, lo que puede ser restrictivo para uso comercial cerrado (revisar con asesoría legal; la información disponible no detalla excepciones).
+- Riesgo de alucinación: como cualquier pipeline con LLM, las respuestas generadas pueden ser incorrectas; no se documentan mitigaciones ni evaluaciones del LLM.
+- Los resultados de calidad se obtuvieron con 20 y 15 frases y una métrica de embedding (Resemblyzer), no con pruebas perceptivas MOS ni benchmarks públicos estandarizados.
+- Los benchmarks de latencia y memoria son de un servidor Xeon Platinum 8259CL y no garantizan las mismas cifras en portátiles domésticos.
+- Dependencias externas: el pipeline requiere Silero VAD, faster-whisper, Qwen3/Qwen2.5 y Piper; la integración concreta, versiones y dependencias exactas no están detalladas en la información proporcionada.
 
 ## Enlaces
-
-- [Hugging Face: nexiloopofficial/NEXI-Caramel-Agent](https://huggingface.co/nexiloopofficial/NEXI-Caramel-Agent)
+- Modelo en Hugging Face: https://huggingface.co/nexiloopofficial/NEXI-Caramel-Agent
+- Caramel-2 original del mismo autor: https://huggingface.co/nexiloopofficial/NEXI-Caramel-2
+- Archivos de demo: `DEMOS.md` en el repositorio del modelo
+- Prompt de agente de programación: `CODING_AGENT_PROMPT.md` en el repositorio del modelo
+- Informe de ingeniería final: `FINAL_REPORT.md` en el repositorio del modelo
+- Artefactos de entrenamiento y evaluación: carpeta `training/` del repositorio del modelo

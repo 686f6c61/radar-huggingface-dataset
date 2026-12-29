@@ -1,90 +1,89 @@
 # MeldhLLC/Olune-Qwen3.5-4B-v1.0
 
 ## Resumen
+Olune Qwen3.5-4B v1.0 es un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-4B, publicado por MeldhLLC el 5 de noviembre de 2026. Está orientado a la reflexión filosófica conversacional dentro de la aplicación Olune (olune.ai), con un enfoque específico en ese dominio en lugar de una capacitación generalista.
 
-Olune Qwen3.5-4B v1.0 es un ajuste fino (finetune) del modelo Qwen3.5-4B de Alibaba Qwen, publicado por MeldhLLC. Está diseñado específicamente para la reflexión filosófica dentro de la aplicación Olune (olune.ai), un producto de acompañamiento conversacional. El modelo hereda la arquitectura y el tamaño del modelo base, con 4.205.751.296 parámetros totales, y se distribuye únicamente en formato GGUF cuantizado Q4_K_M (2,71 GB) para su uso con llama.cpp.
+El modelo se distribuye en formato GGUF bajo la librería llama.cpp, con una única cuantización publicada Q4_K_M de 2,71 GB y 4.205.751.296 parámetros totales según los metadatos del Hub. La arquitectura subyacente es la del modelo Qwen3.5-4B (transformer de Qwen), de la que no se detallan especificaciones en la información proporcionada.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo de propósito general ni de una nueva arquitectura, sino de una especialización vertical sobre un modelo base de 4B parámetros. Su interés para desarrolladores e investigadores radica en ser un ejemplo de finetune de nicho (dominio filosófico/conversacional) empaquetado exclusivamente para inferencia local mediante llama.cpp, con licencia Apache 2.0 y un único idioma declarado (inglés).
-
-No se dispone de información publicada sobre el proceso de entrenamiento, la composición del dataset de ajuste, el número de tokens utilizados ni resultados de evaluación. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+Es relevante por dos motivos: muestra el patrón habitual de ajustes finos verticales sobre modelos abiertos de ~4B para productos concretos, y publica datos de entrenamiento y evaluación en meldh.com, lo que facilita la auditoría del proceso. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B; detalles no disponibles) |
+| Arquitectura | Transformer (hereda la de Qwen3.5-4B; detalles no disponibles) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); no se listan otras variantes |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); no se publican otras |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (librería llama.cpp) |
+
+Tamaño del repositorio: 2,7 GB. Descargas acumuladas en el Hub: 131.
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.5-4B y se ajusta mediante finetune (relación declarada en los metadatos del Hub: `base_model_relation: finetune`). La arquitectura interna, la longitud de contexto nativa, los tokens totales de entrenamiento, la composición del dataset y si se empleó RLHF, DPO u otro método de alineación no se especifican en la información disponible.
 
-El modelo es un finetune del modelo base Qwen/Qwen3.5-4B, según declara la model card con la relación `base_model_relation: finetune`. No se especifica en la documentación disponible la arquitectura interna del modelo base (tipo de atención, uso de MoE, mecanismos de atención lineal u otras innovaciones), por lo que no es posible detallar más allá de que se trata de un transformer de 4,2B parámetros. Tampoco se indica si el ajuste se realizó mediante SFT, RLHF, DPO u otra técnica, ni el volumen o la composición del dataset de entrenamiento.
-
-La única información técnica adicional es operativa: el modelo requiere un runtime con soporte para GGUF de Qwen3.5 y acepta únicamente entrada de texto. Se distribuye una sola cuantización, Q4_K_M, de 2,71 GB, junto con un fichero de checksum SHA-256 y un aviso de atribución (NOTICE). No se documentan innovaciones técnicas propias del finetune.
+El autor publica el enlace a los datos de entrenamiento y evaluación en meldh.com/olune-model-data/#olune. No se documentan en la model card innovaciones técnicas adicionales (decodificación especulativa, atención lineal, modo thinking, etc.). El modelo se etiqueta con `pipeline_tag: text-generation` y `region:us`, y los tags incluyen `conversational`, `gguf` y `philosophy`.
 
 ## Capacidades
-
-- Generación de texto conversacional orientada a reflexión filosófica, según el propósito declarado por el autor.
-- Entrada exclusivamente de texto: no hay soporte de visión, audio ni otras modalidades.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso estructurado.
-- Capacidades multilingües limitadas al inglés según el campo `language` de la model card.
-- No se documenta modo de razonamiento explícito (thinking mode) ni capacidades matemáticas o de código específicas.
-- Integración con endpoints compatibles (tag `endpoints_compatible`).
+- Generación de texto conversacional orientada a reflexión filosófica según el uso declarado por el autor.
+- Entrada solo de texto: la model card indica explícitamente "Text input only", sin visión ni audio.
+- Idiomas: únicamente inglés (según el campo `language` y los tags).
+- Soporte de tool calling / function calling: no disponible en la información.
+- Capacidades de agente o razonamiento multi-paso: no disponibles en la información.
+- Modo thinking explícito: no documentado.
 
 ## Casos de uso
-
-- Aplicación de reflexión filosófica: es el uso previsto por el autor; el modelo se integra en la app Olune para generar respuestas conversacionales de carácter reflexivo, con controles de seguridad gestionados por la propia aplicación y no por los pesos.
-- Despliegue local en estaciones de trabajo: al distribuirse en GGUF Q4_K_M de 2,71 GB, puede ejecutarse con llama.cpp en equipos sin GPU dedicada de gran capacidad, lo que facilita prototipos offline.
-- Diálogo conversacional en inglés de un solo turno o multi-turno: adecuado para interfaces de chat simples donde no se requieran herramientas externas ni contexto muy extenso (longitud de contexto no disponible).
-- Prototipado de asistentes de nicho: sirve como base para experimentar con finetunes verticales sobre modelos de 4B y evaluar el coste/beneficio frente al modelo base original.
-- Investigación sobre especialización de dominio: permite comparar el comportamiento del finetune frente a Qwen3.5-4B en tareas de reflexión y estilo conversacional, siempre que se disponga del modelo base para la comparación.
-- Integración en pipelines de inferencia compatibles con llama.cpp: el formato GGUF y el checksum publicado facilitan su incorporación en entornos de despliegue que ya usan esta librería.
+- Conversaciones de reflexión filosófica en producto: la aplicación Olune (olune.ai) lo integra como motor de conversación, lo que permite reutilizar directamente los mismos pesos en una app equivalente orientada a inglés.
+- Asistente pregunta-respuesta sobre textos filosóficos: al estar entrenado sobre contenidos asociados a la app Olune, es adecuado para elaborar respuestas discursivas sobre autores y corrientes, siempre con verificación humana.
+- Prototipos de chat conversacional embebido: el GGUF Q4_K_M de 2,71 GB permite desplegarlo en portátiles, Raspberry Pi con 8 GB o contenedores pequeños para pruebas de UX sin depender de API externa.
+- Educación y debate guiado: puede generar preguntas de discusión sobre dilemas éticos en inglés, útil en talleres o foros moderados con supervisión.
+- Componentes de UX reflexiva en apps de diario o mindfulness (en inglés): generación de prompts de escritura y respuestas conversacionales sin salir del entorno local.
+- Evaluación de ajustes finos: sirve como referencia para investigar el efecto de un finetune de dominio sobre el rendimiento general frente al base Qwen3.5-4B, dado que el autor publica datos en meldh.com.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 2,7-3,5 GB con la cuantización Q4_K_M distribuida (el peso del fichero es 2,71 GB; hay que sumar el overhead de contexto y del runtime).
-- GPU recomendadas: no se especifican. Por tamaño, cualquier GPU consumer con 6 GB o más de VRAM debería poder cargarlo; no se dispone de datos de throughput ni latencia.
-- Cabe en GPU consumer: sí, previsiblemente en modelos con 6-8 GB de VRAM o más, aunque el autor no lo confirma.
-- Opciones de despliegue: llama.cpp (librería declarada); requiere un runtime con soporte para GGUF de Qwen3.5. No se documentan otras opciones como vLLM, TGI u Ollama.
+- VRAM estimada para inferencia: ~3 GB con Q4_K_M (archivo de 2,71 GB más overhead de contexto y KV cache). Con contexto largo la VRAM crece, pero no se especifica la longitud máxima.
+- GPT print: no disponible.
+- GPU recomendadas:
+  - Consumo/entusiasta: RTX 3060 12 GB, RTX 4060 8 GB o RTX 4070 sirven con holgura para Q4_K_M; cabe también en GPUs de 4-6 GB (GTX 1650, RTX 3050 6 GB) a costa de reducir contexto.
+  - No es necesario hardware de datacenter (A100, H100) para este tamaño; podría usarse para lotes grandes.
+- Consumer GPU: sí, cabe en GPUs con 4-8 GB de VRAM al ser Q4_K_M.
+- Opciones de despliegue: llama.cpp (librería declarada), Ollama, llama-server y LM Studio. vLLM y TGI no son compatibles de forma directa con el peso GGUF publicado (no se distribuye safetensors en este repositorio).
 - Latencia y throughput estimados: no disponibles.
+- Requisito de runtime: la model card exige un runtime con soporte para Qwen3.5 en GGUF ("Requires a runtime with Qwen3.5 GGUF support"). Conviene comprobar la versión de llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Olune Qwen3.5-4B v1.0 | 4,2B | no disponible | Apache 2.0 | GGUF (Q4_K_M) | Finetune de nicho filosófico, solo inglés |
-| Qwen/Qwen3.5-4B (base) | 4,2B | no disponible | no disponible en la informacion proporcionada | no disponible | Modelo base del que deriva; propósito general |
-| Alternativas de ~4B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Olune Qwen3.5-4B v1.0 | 4,2B | no disponible | Apache 2.0 | GGUF (Q4_K_M) | Finetune filosófico del base Qwen3.5-4B |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | Apache 2.0 | Safetensors (y GGUF en cuantizaciones de terceros) | Base oficial; uso general |
+| Qwen3-4B (equivalente anterior) | ~4B | 32K+ según publicaciones oficiales de Qwen | Apache 2.0 | Safetensors | Alternativa generalista de la misma familia |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con modelos de la misma categoría.
+Las especificaciones detalladas del base Qwen3.5-4B y de posibles alternativas de 4B de otros laboratorios no están en la información proporcionada, por lo que la comparativa debe tratarse como orientativa; no hay datos de benchmarks para Olune.
 
 ## Limitaciones y advertencias
-
-- El propio autor advierte de que el modelo puede cometer errores, inventar información y manejar mal el contexto o las correcciones; las afirmaciones importantes deben verificarse.
-- No sustituye asesoramiento médico, de salud mental, legal o financiero cualificado; es relevante porque el dominio declarado (reflexión filosófica) puede solaparse con conversaciones sensibles.
-- Los controles de seguridad de la app Olune son independientes de estos pesos: desplegar el modelo fuera de la app implica asumir la responsabilidad de las salvaguardas.
-- Idioma limitado al inglés según la model card; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Longitud de contexto no documentada, lo que dificulta planificar casos de uso con conversaciones largas o documentos extensos.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribución indicada en el fichero NOTICE.
-- Sin datos de benchmarks ni de evaluación de sesgos; no hay evidencia publicada sobre su calidad frente al modelo base.
-- Repositorio sin descargas ni interacciones en el momento de la consulta: no existe validación comunitaria observable.
+- Riesgo de alucinación reconocido por el autor: "The model can make mistakes, invent information, and mishandle context or corrections".
+- No es sustituto de consejo médico, psicológico, legal o financiero según la model card; el autor desaconseja usarlo sin supervisión en contextos de salud.
+- Los controles de seguridad de la app Olune no forman parte de los pesos: desplegado por separado, el modelo carece de esas salvaguardas.
+- Idioma único: inglés. No está validado en castellano ni en otros idiomas.
+- No se documenta contexto soportado ni la versión mínima de llama.cpp con soporte Qwen3.5; conviene verificar la compatibilidad del runtime.
+- Etiquetas de razonamiento tipo think: no se documenta si el modelo las conserva; la model card no las menciona.
+- Licencia Apache 2.0: permisiva para uso comercial; se requiere atribución y conservar la licencia (ficheros LICENSE y NOTICE incluidos).
+- Sesgos conocidos: no documentados por el autor; un finetune de un solo dominio puede degradar capacidades generales (matemáticas, código) respecto al modelo base.
+- Solo se publica una cuantización (Q4_K_M); no hay variantes en fp16/bf16 ni en GGUF de menor precisión publicadas en este repositorio.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0
-- Descarga directa GGUF Q4_K_M: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0/resolve/main/olune-qwen35-v1.0-Q4_K_M.gguf
+- Repositorio del modelo: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Descarga directa GGUF Q4_K_M: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0/resolve/main/olune-qwen35-v1.0-Q4_K_M.gguf
+- Datos de entrenamiento y evaluación: https://meldh.com/olune-model-data/#olune
 - Aplicación Olune: https://olune.ai/
 - Licencia Apache 2.0: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0/blob/main/LICENSE
-- Atribución: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0/blob/main/NOTICE
-- Checksum SHA-256: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0/blob/main/SHA256SUMS
+- Aviso de atribución (NOTICE): https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0/blob/main/NOTICE
+- Sumas SHA-256: https://huggingface.co/MeldhLLC/Olune-Qwen3.5-4B-v1.0/blob/main/SHA256SUMS

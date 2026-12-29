@@ -2,108 +2,107 @@
 
 ## Resumen
 
-olala-VL-GGUF es el repositorio de cuantizaciones GGUF del modelo multimodal olala-VL (v3), desarrollado por MyEcoria sobre el modelo base OVHaiLLM/Olala-v1.0-mini-7A1B y el codificador visual google/siglip2-so400m-patch16-naflex. Se trata de un modelo de vision-lenguaje (image-text-to-text) con arquitectura híbrida que combina bloques Mamba3 y mezcla de expertos (MoE), con aproximadamente 6.775 millones de parámetros totales y alrededor de 1.000 millones activos. La licencia es Apache 2.0 y los idiomas declarados son inglés y francés.
+olala-VL-GGUF es la colección de cuantizaciones GGUF del modelo multimodal MyEcoria/olala-VL (v4), un vision-language model de arquitectura híbrida Mamba3 y Mixture of Experts con codificador visual SigLIP2-SO400M-NaFlex. El modelo base combina unos 6.775 millones de parámetros totales con aproximadamente 1.000 millones de parámetros activos en texto gracias a 256 expertos enrutados, lo que permite ejecutar inferencia multimodal en GPUs de consumo. El autor, MyEcoria, lo entrenó de extremo a extremo en una única AMD Radeon RX 9070 de 16 GB.
 
-El repositorio ofrece 23 variantes cuantizadas con calibración imatrix y protección dinámica de tensores (esquema UD-*), desde BF16 (12,66 GiB) hasta cuantizaciones de 2 y 3 bits, además de proyectores multimodales mmproj (BF16, F16 y Q8_0) para el codificador SigLIP2-SO400M-NaFlex. Es relevante porque permite ejecutar un VLM MoE de ~7B en hardware de consumo mediante llama.cpp, con una horquilla de tamaños de 3 a 12,7 GiB y métricas publicadas de fidelidad (PPL), razonamiento (ARC-C), matemáticas (GSM8K), alucinación visual (RePOPE) y conteo (CountBenchQA).
+El repositorio publica 23 variantes de cuantización con calibración imatrix y protección dinámica de tensores (nomenclatura UD), desde BF16 hasta 2 bits, junto con tres proyectores visuales mmproj (BF16, F16 y Q8_0) que se emparejan con cualquier cuantización del lenguaje. La relevancia práctica reside en la amplia matriz de idiomas declarada (ocho idiomas con chat visual nativo y generalización zero-shot adicional en neerlandés, coreano, árabe y polaco), en el soporte de conversaciones multi-turno con visión y modo de razonamiento, y en que las variantes de 4 a 6 bits caben en GPUs de 8 GB de VRAM.
 
-Una advertencia importante: el soporte de visión requiere compilar un fork específico de llama.cpp (OVHai-LLM/llama.cpp) con el parche incluido olala-vl-llama-cpp.patch, que añade los 36 bloques VisionFFN y el tipo de proyector PROJECTOR_TYPE_OLALA_VL.
+La licencia Apache 2.0 y el pipeline image-text-to-text lo sitúan como una alternativa abierta y desplegable localmente frente a VLMs propietarios. No obstante, la activación de visión exige compilar un fork específico de llama.cpp con un parche incluido, por lo que la integración no es directa en herramientas estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba3 + MoE (mezcla de expertos) con codificador visual SigLIP2-SO400M-NaFlex y proyector MLP 2×2 Unshuffle |
-| Parametros totales | 6.775.272.608 (~6,78B) |
-| Parametros activos | ~1B (según model card: ~7B total / ~1B activos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, UD-Q8_K_XL, UD-Q6_K_XL, UD-Q6_K, UD-Q5_K_XL, UD-Q5_K_M, UD-Q5_K_S, UD-Q4_K_XL, UD-Q4_K_M, UD-Q4_K_S, UD-IQ4_NL, UD-IQ4_XS, UD-Q3_K_XL, UD-IQ3_S, UD-IQ3_XXS, UD-Q2_K_XL, UD-IQ2_M, UD-IQ2_S, UD-IQ2_XS (imatrix + dynamic quantization) |
-| Idiomas soportados | en, fr |
+| Arquitectura | Híbrida Mamba3 + MoE con codificador visual SigLIP2-SO400M-NaFlex y 36 bloques VisionFFN |
+| Parametros totales | 6.775.272.608 (metadatos del Hub) |
+| Parametros activos | Aproximadamente 1.000 millones en ruta de texto (256 expertos enrutados) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 23 variantes: BF16, Q8_K_XL, Q8_0, Q6_K_XL, Q6_K, Q5_K_XL, Q5_K_M, Q5_K_S, Q4_K_XL, Q4_K_M, IQ4_NL, Q4_K_S, IQ4_XS, Q3_K_XL, IQ3_S, IQ3_XXS, Q2_K_XL, IQ2_M y otras hasta 2 bits; proyectores mmproj en BF16, F16 y Q8_0 |
+| Idiomas soportados | en, fr, es, de, it, pt, zh, ja (nativos) y generalización zero-shot declarada del 99,2% en nl, ko, ar, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con mmproj GGUF para visión: BF16, F16, Q8_0) |
+| Formato de pesos | GGUF (librería gguf), más parche olala-vl-llama-cpp.patch para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina bloques Mamba3 con capas de mezcla de expertos (MoE), lo que da un total de ~6,78B parámetros con ~1B activos por token. La parte visual emplea SigLIP2-SO400M-NaFlex (variante de resolución nativa flexible) seguida de un proyector MLP con 2×2 Unshuffle y un token image_newline. En el lado de texto, la model card menciona 36 bloques VisionFFN (opción 3a) y un tipo de proyector específico PROJECTOR_TYPE_OLALA_VL implementado en el fork de llama.cpp.
+olala-VL v4 emplea una arquitectura híbrida que combina capas Mamba3 con una capa Mixture of Experts de 256 expertos enrutados en la rama de texto, de los cuales solo una fracción se activa por token (unos 1.000 millones de parámetros activos sobre 6.775 millones totales). La rama visual utiliza el codificador SigLIP2-SO400M-NaFlex con un MLP de Unshuffle 2×2 y un token image_newline, y el modelo añade 36 bloques VisionFFN en las capas de visión. La cuantización se ha realizado con una matriz imatrix calibrada con 120 fragmentos multilingües y protección dinámica de tensores (capas ffn_latent_up, attn_output y ffn_down_shexp en BF16, capas pico blk.0, blk.1, blk.5 y blk.19 protegidas, y los 36 bloques VisionFFN en Q6_K, Q8_0 y BF16).
 
-Según la model card del repositorio, el modelo base olala-VL (v3) se entrenó con una etapa "Stage 5C", una fase "Phase 4 CoT/Dr.GRPO" (razonamiento encadenado con GRPO) y un "Norm-Preserving Model Soup" con mezcla 35/65. No se detallan el número de tokens de entrenamiento ni la composición del dataset. Las cuantizaciones se generaron con un imatrix calibrado sobre 120 chunks (olala-vl.imatrix) y protección dinámica de tensores: ffn_latent_up, attn_output y ffn_down_shexp en BF16, capas pico blk.(0|1|5|19) protegidas y los 36 bloques VisionFFN protegidos en Q6_K/Q8_0/BF16.
+El entrenamiento se realizó de extremo a extremo en una sola AMD Radeon RX 9070 de 16 GB. La model card menciona correcciones específicas de la versión v4: chat visual nativo en ocho idiomas con generalización zero-shot, respuestas en frases completas por defecto (frente a formato restringido cuando se solicita), corrección del multi-turno en visión y modo de razonamiento, y 256 expertos de texto congelados y exactos. No se especifican el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos están marcados como no disponibles.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline image-text-to-text, tag conversational).
-- Comprensión de imágenes: descripción, respuesta a preguntas visuales (VQA), conteo de objetos (evaluado con CountBenchQA) y razonamiento visual (evaluado con RePOPE).
-- Razonamiento matemático (evaluado con GSM8K) y razonamiento de sentido común (ARC-Challenge).
-- Modo de razonamiento encadenado (CoT) entrenado mediante Dr.GRPO, según la model card.
-- Capacidades multilingües limitadas a inglés y francés.
-- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso en la información disponible.
-- No se documenta soporte de audio ni de otras modalidades distintas de texto e imagen.
+- Generación de texto y razonamiento multimodal con entrada de imagen y texto (pipeline image-text-to-text).
+- Conversaciones multi-turno con visión, con corrección específica del multi-turno en la versión v4.
+- Modo de razonamiento (thinking) con etiquetas think, según la model card.
+- Respuestas en frases completas por defecto y formato restringido cuando se solicita.
+- Multilingüismo nativo en en, fr, es, de, it, pt, zh y ja, con generalización zero-shot declarada del 99,2% en nl, ko, ar y pl.
+- Matemáticas y razonamiento numérico (evaluado en GSM8K y CountBenchQA).
+- Comprensión de imágenes con conteo de objetos y preguntas de atributos (evaluado en RePOPE y CountBenchQA).
+- Capacidad de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidad de agentes y razonamiento multi-paso: no disponible como característica declarada, aunque el modo thinking puede habilitar cadenas de razonamiento.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en inglés o francés: el modelo recibe una imagen más un prompt textual y genera una descripción; su codificador SigLIP2-NaFlex permite procesar imágenes a resolución nativa sin recortes fijos.
-- Atención al cliente con soporte visual: un usuario envía una captura o foto de un producto o error y el modelo responde en inglés o francés; la cuantización UD-Q4_K_M (4,62 GiB) permite desplegarlo en una GPU de consumo.
-- Conteo y verificación de inventario en imágenes: CountBenchQA (85% en BF16) respalda tareas de contar objetos en fotografías, útil en control de stock o auditoría visual.
-- Asistente de accesibilidad: generar texto alternativo para imágenes en aplicaciones web o pipelines de publicación de contenidos, con la variante UD-Q5_K_S (4,96 GiB) como compromiso entre calidad (79,7% global) y tamaño.
-- Evaluación de documentos escaneados en francés o inglés: extracción de información de capturas y formularios mediante preguntas visuales, aprovechando el pipeline image-text-to-text.
-- Despliegue en portátiles o equipos sin GPU dedicada: las variantes UD-IQ3_S (3,96 GiB) o UD-Q4_K_S (4,35 GiB) caben en memoria unificada o VRAM modesta y mantienen un rendimiento global de 77,7%–82,2% según la tabla del autor.
-- Prototipado de investigación en VLM MoE: el repositorio incluye 23 cuantizaciones con métricas comparativas, útil para estudiar el impacto de la cuantización en modelos híbridos Mamba3+MoE.
+- Asistente de atención al cliente con imágenes: el modelo procesa capturas de pantalla o fotos de productos y mantiene conversaciones multi-turno con contexto de imagen, útil para soporte de e-commerce donde el usuario adjunta una foto del defecto o del pedido.
+- Generación de descripciones y etiquetado de contenido visual: para catálogos de productos o archivos de imágenes, el modelo produce descripciones en ocho idiomas nativos, lo que permite etiquetado multilingüe sin modelos separados.
+- Extracción de información de documentos con imagen: facturas, formularios o tickets fotografiados pueden convertirse en texto estructurado con preguntas guiadas en los idiomas del usuario.
+- Análisis de accesibilidad y contenido para revisión humana: precribado de imágenes con conteo de objetos y preguntas de atributos (capacidad evaluada en RePOPE y CountBenchQA) para priorizar revisiones.
+- Razonamiento matemático sobre problemas con contexto visual: ejercicios de libros o pizarras fotografiadas, aprovechando que las cuantizaciones mantienen rendimiento en GSM8K (76% en BF16, 80% en Q6_K) con tamaños de 6 GB.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las variantes UD-Q4_K_M (4,62 GiB) y UD-IQ4_NL (4,33 GiB) caben en GPUs de 8 GB y ofrecen 33-38,7 tokens por segundo en una RX 9070, adecuadas para prototipos y uso profesional individual.
+- Asistentes de razonamiento en idiomas minoritarios dentro de Europa: con generalización zero-shot en neerlandés, polaco y coreano, el modelo puede atender consultas en idiomas no incluidos en el entrenamiento declarado con una tasa de acierto del 99,2% según el autor.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (evaluados con mmproj-Q8_0.gguf; ARC-C n=50, GSM8K n=25, RePOPE n=30, CountBenchQA n=20):
+Resultados declarados por el autor con mmproj-Q8_0 en una AMD Radeon RX 9070 (ROCm), según la tabla comparativa de las 23 cuantizaciones. Las métricas de ARC-Challenge (n=50), GSM8K (n=25), RePOPE (n=30) y CountBenchQA (n=20) son evaluaciones reducidas.
 
-| Variante | Tamaño | WikiText-2 PPL (fidelidad) | ARC-C | GSM8K | RePOPE | Count | Global | Velocidad CPU |
+| Variante | Tamano | WikiText-2 PPL (fidelidad) | ARC-C | GSM8K | RePOPE | Count | Overall | Velocidad RX 9070 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 | 12,66 GiB | 15,18 (100,0%) | 70% | 80% | 96,7% | 85% | 82,9% | 14,6 t/s |
-| UD-Q8_K_XL | 7,36 GiB | 15,18 (100,0%) | 70% | 80% | 96,7% | 80% | 81,7% | 19,5 t/s |
-| Q8_0 | 6,40 GiB | 15,15 (100,0%) | 68% | 80% | 96,7% | 80% | 81,2% | 22,0 t/s |
-| UD-Q6_K_XL | 6,39 GiB | 15,15 (100,0%) | 68% | 76% | 96,7% | 75% | 78,9% | 22,2 t/s |
-| UD-Q6_K | 6,17 GiB | 15,16 (100,0%) | 70% | 76% | 96,7% | 80% | 80,7% | 24,3 t/s |
-| UD-Q5_K_XL | 6,23 GiB | 15,20 (99,9%) | 68% | 76% | 96,7% | 80% | 80,2% | 22,3 t/s |
-| UD-Q5_K_M | 5,95 GiB | 15,23 (99,7%) | 66% | 68% | 96,7% | 75% | 76,4% | 25,3 t/s |
-| UD-Q5_K_S | 4,96 GiB | 15,21 (99,8%) | 70% | 72% | 96,7% | 80% | 79,7% | 25,6 t/s |
-| UD-Q4_K_XL | 5,23 GiB | 15,33 (99,0%) | 70% | 84% | 96,7% | 75% | 81,4% | 22,3 t/s |
-| UD-Q4_K_M | 4,62 GiB | 15,44 (98,3%) | 72% | 76% | 96,7% | 80% | 81,2% | 26,5 t/s |
-| UD-IQ4_NL | 4,33 GiB | 15,57 (97,5%) | 62% | 76% | 96,7% | 75% | 77,4% | 26,6 t/s |
-| UD-Q4_K_S | 4,35 GiB | 15,51 (97,9%) | 72% | 80% | 96,7% | 80% | 82,2% | 26,7 t/s |
-| UD-IQ4_XS | 4,25 GiB | 15,59 (97,4%) | 66% | 80% | 96,7% | 85% | 81,9% | 26,9 t/s |
-| UD-Q3_K_XL | 4,65 GiB | 16,27 (93,3%) | 66% | 80% | 96,7% | 85% | 81,9% | 22,7 t/s |
-| UD-IQ3_S | 3,96 GiB | 16,61 (91,4%) | 66% | 68% | 96,7% | 80% | 77,7% | 24,6 t/s |
-| UD-IQ3_XXS | 3,83 GiB | 17,17 (88,4%) | 72% | 72% | 90,0% | 85% | 79,8% | 25,7 t/s |
-| UD-Q2_K_XL | 4,34 GiB | 17,34 (87,5%) | 62% | 64% | 93,3% | 85% | 76,1% | 22,8 t/s |
-| UD-IQ2_M | 3,06 GiB | 57,49 (26,4%) | 0% | 0% | 0,0% | 0% | 0,0% | 0,0 t/s |
-| UD-IQ2_S | 2,98 GiB | 71,40 (21,3%) | 0% | 0% | 0,0% | 0% | 0,0% | 0,0 t/s |
-| UD-IQ2_XS | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BF16 | 12,66 GiB | 15,13 (100,0%) | 68% | 76% | 96,7% | 70% | 77,7% | 29,5 t/s |
+| Q8_0 | 6,40 GiB | 15,13 (100,0%) | 72% | 76% | 96,7% | 65% | 77,4% | 37,9 t/s |
+| UD-Q6_K_XL | 6,39 GiB | 15,15 (99,9%) | 74% | 76% | 96,7% | 70% | 79,2% | 37,5 t/s |
+| UD-Q5_K_XL | 6,23 GiB | 15,17 (99,7%) | 68% | 68% | 96,7% | 70% | 75,7% | 49,2 t/s |
+| UD-Q4_K_M | 4,62 GiB | 15,48 (97,7%) | 70% | 72% | 96,7% | 70% | 77,2% | 33,0 t/s |
+| UD-IQ4_NL | 4,33 GiB | 15,51 (97,5%) | 68% | 68% | 96,7% | 70% | 75,7% | 38,7 t/s |
+| UD-IQ3_S | 3,96 GiB | 16,57 (91,3%) | 76% | 64% | 96,7% | 75% | 77,9% | 37,1 t/s |
+| UD-IQ3_XXS | 3,83 GiB | 17,47 (86,6%) | 68% | 72% | 93,3% | 60% | 73,3% | 37,5 t/s |
+| UD-Q2_K_XL | 4,34 GiB | 17,44 (86,8%) | 64% | 60% | 93,3% | 75% | 73,1% | 27,4 t/s |
 
-Paridad BF16 PyTorch frente a llama.cpp GGUF (n=50 imágenes diversas): 61,8% en PyTorch BF16 frente a 52,0% en llama.cpp GGUF, con acuerdo de puntuación del 76,0% y coincidencia exacta del 56,0%.
+Además, el autor declara paridad verificada entre Q8_0 y UD-Q4_K_M en llama-server con ROCm (n=80 en visión y 480 elementos de UX multilingüe): visión 76,3% frente a 79,7% (diferencia de +3,32 puntos, acuerdo del 95,0%) e idioma de respuesta 100,0% en ambos casos.
+
+No se han publicado resultados de benchmarks en la información disponible para comparar con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos; sumar ~550–806 MiB para el mmproj): BF16 ~12,7 GiB; Q8_0 ~6,4 GiB; Q6 ~6,2–6,4 GiB; Q5 ~5,0–6,2 GiB; Q4 ~4,3–5,2 GiB; Q3 ~3,8–4,7 GiB; Q2_K_XL ~4,3 GiB.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible. Por tamaño, las variantes Q4 y Q5 caben en GPUs de consumo con 8 GB de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 3070) y con margen en 12 GB (RTX 3060 12 GB, RTX 4070); BF16 requiere 16 GB o más (RTX 4080, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, desde UD-IQ3_S (3,96 GiB) hasta UD-Q5_K_M (5,95 GiB) en tarjetas de 8 GB; BF16 y Q8 en tarjetas de 16 GB o superiores.
-- Opciones de despliegue: llama.cpp (obligatorio el fork OVHai-LLM/llama.cpp con el parche olala-vl-llama-cpp.patch para visión); el repositorio incluye tag endpoints_compatible. No se documenta compatibilidad con vLLM, Ollama ni TGI.
-- Latencia y throughput: velocidades en CPU publicadas por el autor entre 14,6 t/s (BF16) y 26,9 t/s (UD-IQ4_XS). No se publican cifras de throughput en GPU.
+- VRAM estimada para inferencia: desde unos 3,8 GiB (UD-IQ3_XXS) hasta 12,7 GiB (BF16) para la rama de texto, más 550 MiB (mmproj-Q8_0) o 806 MiB (mmproj-BF16/F16) para el proyector visual.
+- GPUs recomendadas: AMD Radeon RX 9070 de 16 GB es el hardware de referencia del autor; por tamaño de pesos, cualquier GPU con 8 GB o más puede ejecutar CUDA-Q4_K_M o superior, y las variantes de 3-4 bits caben en GPUs de 6-8 GB.
+- Cabe en GPU de consumo: sí, en GPUs con 8 GB (UD-Q4_K_M, UD-IQ4_NL, UD-Q5_K_S) y presumiblemente en 6 GB con variantes de 3 bits, siempre que se sume la VRAM del proyector mmproj.
+- Opciones de despliegue: llama.cpp mediante el fork OVHai-LLM/llama.cpp con el parche olala-vl-llama-cpp.patch incluido (necesario para visión); llama-server con ROCm; vLLM, TGI y Ollama no están declarados en la información disponible.
+- Latencia y throughput estimados: entre 27,4 y 49,4 tokens por segundo en RX 9070 con ROCm según la tabla del autor (por ejemplo, 33,0 t/s en UD-Q4_K_M y 37,9 t/s en Q8_0).
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la información disponible. El repositorio únicamente compara sus propias variantes de cuantización entre sí (ver tabla de benchmarks). Como referencia de categoría, los modelos comparables serían VLM de ~7B con licencia permisiva (por ejemplo, familias Qwen2-VL o Llama-3.2-Vision de tamaño similar), pero no hay datos de rendimiento cruzado en la información proporcionada.
+No se dispone de datos de modelos comparables en la información proporcionada. La ficha no incluye benchmarks frente a otros VLMs abiertos de tamaño similar (como Qwen2-VL, InternVL o Llama-3.2-Vision) ni comparativas de licencia o disponibilidad.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| olala-VL-GGUF (v4) | 6,78B totales / ~1B activos | No disponible | 77,7% overall en BF16 (evaluación propia del autor) | Apache 2.0 | GGUF en Hugging Face, requiere fork de llama.cpp para visión |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y francés; no se declara soporte de español.
-- Riesgo de alucinación visual: el autor reporta una caída de rendimiento en la paridad llama.cpp frente a PyTorch BF16 (52,0% frente a 61,8% en n=50 imágenes), lo que indica degradación en la ruta GGUF.
-- Las cuantizaciones de 2 bits UD-IQ2_M y UD-IQ2_S están rotas (0% en todas las métricas, PPL 57,49 y 71,40); no deben usarse.
-- La visión requiere compilar un fork específico de llama.cpp con un parche; no funciona con builds estándar de llama.cpp, Ollama o vLLM.
-- La longitud de contexto no está documentada; no se puede garantizar el comportamiento en conversaciones largas.
-- Las evaluaciones publicadas usan muestras pequeñas (ARC-C n=50, GSM8K n=25, RePOPE n=30, CountBenchQA n=20), por lo que la varianza estadística es alta y los porcentajes deben interpretarse con cautela.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los modelos base (OVHaiLLM/Olala-v1.0-mini-7A1B y google/siglip2-so400m-patch16-naflex) antes de producción.
-- El tamaño del repositorio es de 247,4 GB por incluir las 23 variantes; la descarga selectiva de un solo archivo es imprescindible.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Sesgos conocidos: no disponibles en la información proporcionada; no hay evaluación de sesgos demográficos, de género ni culturales.
+- Riesgo de alucinación: el modelo es un VLM generativo y puede producir descripciones o respuestas incorrectas sobre imágenes; las evaluaciones del autor usan muestras pequeñas (n=20 a n=50 por tarea), por lo que los porcentajes tienen alta incertidumbre estadística.
+- Evaluaciones reducidas: los benchmarks declarados (ARC-C n=50, GSM8K n=25, RePOPE n=30, CountBenchQA n=20) no son comparables con evaluaciones completas de referencia.
+- Limitación de integración: la visión solo funciona compilando el fork de llama.cpp con el parche olala-vl-llama-cpp.patch; sin él, el modelo queda restringido a texto o falla con visión. No hay soporte declarado en vLLM, Ollama ni TGI.
+- Idiomas: los ocho idiomas nativos están declarados, pero la evaluación de UX multilingüe se limita a 480 elementos; la generalización zero-shot del 99,2% en nl, ko, ar y pl procede solo del autor y no está verificada de forma independiente.
+- Cuantizaciones extremas: en 2 y 3 bits agresivos la fidelidad cae (86,6% de fidelidad en IQ3_XXS, 86,8% en Q2_K_XL), con riesgo de degradación en tareas de visión y matemáticas.
+- Tamaño del repositorio: 371,1 GB en total, lo que implica un coste de almacenamiento y descarga elevado si se quiere acceder a todas las variantes.
+- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de la licencia del codificador SigLIP2 (Google) y del modelo base OVHaiLLM/Olala-v1.0-mini-7A1B antes de producción.
+- Contexto: la longitud de contexto no está publicada, por lo que no se puede garantizar el rendimiento en documentos largos o conversaciones extensas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/MyEcoria/olala-VL-GGUF
 - Modelo base: https://huggingface.co/MyEcoria/olala-VL
-- Modelo base original: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Codificador visual: https://huggingface.co/google/siglip2-so400m-patch16-naflex
-- Fork de llama.cpp: https://github.com/OVHai-LLM/llama.cpp (según la model card; parche incluido en el repositorio como olala-vl-llama-cpp.patch)
+- Modelo base OVHaiLLM: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
+- Codificador visual SigLIP2: https://huggingface.co/google/siglip2-so400m-patch16-naflex
+- Parche llama.cpp: olala-vl-llama-cpp.patch (incluido en el repositorio)
+- Matriz imatrix: olala-vl.imatrix (incluida en el repositorio)

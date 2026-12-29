@@ -1,116 +1,92 @@
 # RLinf/RUA-R1
 
 ## Resumen
+RUA-R1 es un agente generalista de uso de robots («Robot-Use Agent») desarrollado por RLinf y postentrenado a partir de Qwen/Qwen3.8-27B. Se entrena exclusivamente mediante aprendizaje por refuerzo online a gran escala sobre simuladores heterogéneos, sin demostraciones de robots ni ajuste supervisado (SFT). El modelo resuelve el problema de la generalización física en manipulación robótica: aprender habilidades de control desde percepción visual y lenguaje sin datos de trayectorias humanas.
 
-RUA-R1 es un modelo vision-lenguaje (VLM) de tipo *Robot-Use Agent* desarrollado por RLinf y post-entrenado sobre el modelo base Qwen/Qwen3.8-27B. Su objetivo es actuar como agente generalista para control de robots manipuladores a partir de percepción RGB-D e instrucciones en lenguaje natural, ejecutando acciones físicas encadenadas (*action chunking*) en entornos reales y simulados.
+Su relevancia radica en que obtiene un 57,3 % de media en nueve benchmarks de robótica con pesos abiertos, frente al 19,7 % de su base sin ajustar, y logra transferencia zero-shot a cuatro plataformas físicas. El entrenamiento abarca 13.890 escenarios interactivos, 7 simuladores, 5 stacks de simulación y 10 morfologías de robot, e integra el arnés RUA-Harness, el algoritmo DAGPO y la infraestructura RUA-Infra.
 
-La singularidad del modelo radica en su método de entrenamiento: ha sido ajustado mediante aprendizaje por refuerzo online puro (algoritmo DAGPO) a escala masiva en 7 simuladores heterogéneos, sin demostraciones de robots ni SFT supervisado. Este enfoque busca resolver un cuello de botella clásico en robótica aprendida: la dependencia de datos de demostración costosos y con sesgo de dominio, sustituyéndola por generalización física a través de diversidad de simuladores.
+Es un modelo multimodal de 27.356.728.560 parámetros (no MoE), con pesos en safetensors (54,7 GB en el repositorio), licencia Apache 2.0 y soporte únicamente en inglés.
 
-Con 27.356 millones de parámetros y ventana de contexto de 128k tokens en su configuración por defecto, RUA-R1 reporta un 80,0 % de éxito medio en cuatro suites de manipulación (LIBERO, LIBERO-PRO, RoboLab-120 y RoboTwin 2.0), manteniendo además rendimiento en benchmarks VLM generales (81,96 % de media macro), lo que indica que el RL concreto no degradó su inteligencia multimodal de base.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLM de tipo transformer (base Qwen3.8-27B), agente con interfaz de acción en 3D (RUA-Harness) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 128.000 tokens (configuración de despliegue por defecto; hasta 100 turnos) |
-| Tipos de cuantizacion | BF16 nativo; no se documentan cuantizaciones pre-empaquetadas en la información disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (18 shards en BF16) |
+| Arquitectura | Transformer multimodal (visión-lenguaje-acción) basado en Qwen/Qwen3.8-27B; no MoE |
+| Parámetros totales | 27.356.728.560 (~27,4 B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada; el presupuesto de test-time evaluado llega a 128k tokens / 100 turnos |
+| Tipos de cuantización | BF16 (checkpoint publicado); otras cuantizaciones no disponibles |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+RUA-R1 parte de Qwen/Qwen3.8-27B y se postentrena con RL online asíncrono puro (DAGPO, Decoupled Asynchronous Group Policy Optimization) durante 200 pasos totales: 65 en la etapa 1 (5 simuladores) y 135 en la etapa 2 (7 simuladores). No hay SFT ni demostraciones. El algoritmo desacopla ratios de tres políticas para estabilizar la optimización multi-turno asíncrona, equilibra cuotas de batch entre simuladores y dentro de cada simulador, y la infraestructura RUA-Infra gestiona colocación híbrida de GPU, liberación temprana de slots por episodio y backpressure con variación de 20× en la duración de episodios.
 
-RUA-R1 parte del modelo multimodal Qwen/Qwen3.8-27B y lo post-entrena como agente robótico. La interfaz agente-robot, denominada RUA-Harness, unifica percepción RGB-D calibrada, coordenadas canónicas de base de montaje y *action chunking* no bloqueante por contacto con `K_max = 4` acciones por paso, compatible con configuraciones de un brazo y de dos brazos. Sobre esta interfaz, el entrenamiento emplea DAGPO, un algoritmo de RL asíncrono guiado por currículum que optimiza conjuntamente la percepción 3D activa y el control físico por bloques.
-
-El entrenamiento se realizó exclusivamente mediante RL online asíncrono (200 pasos totales: 65 en etapa 1 y 135 en etapa 2), sin SFT ni demostraciones de robots. La cobertura de entrenamiento abarca 13.890 escenarios interactivos en 7 simuladores (LIBERO, RoboLab-120, ManiSkill 3, Meta-World, RoboPaint, RoboTwin 2.0 y RoboDojo), 5 motores de física y renderizado y 10 morfologías robóticas. La infraestructura RUA-Infra combina motores actor y de rollout en la misma máquina, mientras agrega pools de simuladores aislados con liberación temprana de slots por episodio y balanceo dinámico de batch entre simuladores, gestionando sesgos de duración de episodio de hasta 20×. El modelo soporta *test-time scaling*: ampliar el presupuesto de despliegue de 64k/40 turnos a 128k/100 turnos aporta +14,3 pp en LIBERO-PRO y +20,9 pp en RoboTwin 2.0.
+El arnés RUA-Harness unifica percepción RGB-D calibrada (`view_env`, `segment`, `back_project`), coordenadas canónicas de base de montaje, TCP de agarre en la almohadilla interior, chunking de acciones no bloqueante (`execute_actions`, K_max = 4) y compactación dinámica de contexto para robots de uno y dos brazos. El entrenamiento cubre LIBERO, RoboLab-120, ManiSkill 3, Meta-World, ArkPaint, RoboTwin 2.0 y RoboDojo; la evaluación abarca 9 benchmarks, 8 simuladores y 11 morfologías.
 
 ## Capacidades
-
-- Percepción visual 3D calibrada RGB-D y segmentación orientada a objetos del entorno (interfaz `capture`, `segment`, `back_project`).
-- Generación de acciones físicas por bloques (*chunking*) para robots de uno y dos brazos, con hasta `K_max = 4` acciones por turno.
-- Razonamiento multi-paso tipo agente: planificación de tareas de manipulación con hasta 100 turnos por episodio.
-- Razonamiento compacto: resuelve LIBERO-PRO OOD con 442 tokens por turno y 10,1k tokens por episodio (4,7× menos que PEAR-27B según el autor).
-- Capacidades generales de VLM preservadas tras el RL (benchmarks multimodales y de razonamiento general en torno al 81,96 % macro).
-- Transferencia zero-shot entre simuladores, motores de física y a robots físicos reales (Franka FR3 de uno y dos brazos, ARX X5 bimanual, YAM de un brazo).
-- No se documenta soporte de tool calling / function calling en la información disponible.
-- No se documenta capacidad de audio ni de visión en vídeo; el foco multimodal está en imagen-texto ligado a robótica.
+- Manipulación robótica visual-lenguaje-acción en entornos simulados y físicos, con brazos simples y duales.
+- Percepción 3D calibrada RGB-D: segmentación, retroproyección y estimación de poses de agarre.
+- Ejecución de acciones por chunks con K_max = 4, con reintentos de esquema inferiores al 0,1 %.
+- Razonamiento multi-turno con compactación de contexto y presupuestos de test-time escalables (hasta 128k tokens / 100 turnos).
+- Recuperación de errores en bucle cerrado y estrategias emergentes de agarre lateral horizontal sin rotación.
+- Mantiene capacidades generales del VLM base: multimodalidad, espacial, matemáticas y código (81,96 % de media en 7 benchmarks, frente a 81,82 % del base).
+- Tool calling y function calling: no documentado explícitamente en la información disponible.
+- Multilingüe: solo inglés.
 
 ## Casos de uso
-
-- Manipulación robótica en laboratorio: ejecutar tareas de pick-and-place, apertura de cajones o anidado de vasos sobre plataformas Franka FR3 o ARX X5 realizando despliegue zero-shot desde simulación, dado que el modelo fue entrenado sobre 10 morfologías y transfiere a hardware físico sin ajuste adicional.
-- Generación de políticas para bimanualidad: en tareas como RoboTwin 2.0, el modelo planifica y ejecuta acciones coordinadas en dos brazos con `K_max = 4` por paso, permitiendo manipulación que requiere colaboración de ambas extremidades.
-- Investigación en RL para robótica: usar el checkpoint como referencia y línea base reproducible (código en RLinf) para comparar algoritmos, currículums o entornos frente a DAGPO y el enfoque *zero-demonstration*.
-- Evaluación OOD de agentes físicos: emplear el modelo como sujeto de prueba frente a perturbaciones de física, render y dominios no vistos (RoboUniverse, RoboPaint), donde demuestra degradación contenida (−0,7 pp en LIBERO-PRO).
-- Prototipado de agentes de percepción activa: aprovechar la interfaz RGB-D y el razonamiento de tokens compactos (≈442 tokens/turno) para construir sistemas que deciden qué segmentar o medir antes de actuar, con menor presupuesto de cómputo que alternativas PEAR-27B.
-- Sistemas embebidos de manipulación con presupuesto de contexto largo: explotar la ventana de 128k tokens para mantener historial de hasta 100 turnos en tareas de manipulación de larga duración, ganando +14,3 pp en LIBERO-PRO respecto a la configuración 64k/40 turnos.
-- Benchmarking de VLM generales con capacidades físicas: usar el modelo como evaluación dual, ya que mantiene 81,96 % macro en 7 benchmarks generales VLM, frente al 79,23 % de Lento 1.0 basado en SFT.
+- Automatización de almacenes con brazos duales: el modelo planifica y ejecuta agarres y colocaciones desde observaciones RGB-D, con chunking de K_max = 4 y recuperación en bucle cerrado ante fallos de agarre.
+- Robótica de laboratorio con Franka FR3 (simple o dual): despliegue zero-shot desde simulación sin conjuntos de demostraciones, con una tasa de éxito real del 82,0 % (41/50) y tiempo medio de 64,9 s.
+- Inspección y pintura en ArkPaint o Meta-World: reutiliza políticas entrenadas en simuladores heterogéneos para tareas de precisión con perturbaciones de cámara y objeto.
+- Benchmarking de investigación en embodied AI: sirve como referencia de pesos abiertos (57,3 % en 9 benchmarks) para comparar políticas VLA y evaluar transferencia OOD en LIBERO-PRO y RoboUniverse.
+- Control bimanual con ARX X5 y YAM: el arnés resuelve coordenadas de montaje y TCP de agarre para morfologías de uno y dos brazos sin retraining.
+- Generación de trayectorias sintéticas para entrenar otros modelos: las políticas con RL permiten producir episodios exitosos en simulador que alimenten pipelines de destilación o evaluación.
+- Asistencia multimodal general en inglés: conserva el 81,96 % del base en razonamiento matemático, espacial y de código, por lo que puede usarse como VLM combinado con el módulo robótico.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del autor. Las cifras están tal cual se han publicado; no se ha verificado independientemente.
+| Benchmark | RUA-R1 (etapa 2) | RUA-R1 Stage1 | Qwen3.8-27B base (mismo arnés) | Lento 1.0 (trajectory-supervised) |
+|---|---|---|---|---|
+| Media 9 benchmarks (%) | 57,3 | 52,2 | 19,7 | 43,5 |
+| LIBERO-PRO (%) | 83,8 | 73,2 | no disponible | no disponible |
+| RoboUniverse (%) | 26,5 | 24,0 | no disponible | no disponible |
+| LIBERO in-domain (%) | 89,0 | no disponible | no disponible | no disponible |
 
-| Modelo | Post-entrenamiento | 4-Suite Avg. (%) | LIBERO-PRO (%) | RoboTwin 2.0 (%) | Precisión |
-|---|---|---|---|---|---|
-| RLinf/RUA-R1 | Etapa 2 (200 pasos RL) | 80,0 | 88,3 | 75,9 | BF16 |
-| RLinf/RUA-R1-Stage1 | Etapa 1 (65 pasos RL) | 70,8 | 78,5 | 54,2 | BF16 |
-
-Otras cifras reportadas por el autor:
-
-| Metric | Valor |
-|---|---|
-| LIBERO (RUA-R1) | 89,0 % |
-| LIBERO-PRO zero-shot | 88,3 % (−0,7 pp de caída OOD global) |
-| RoboUniverse (simulador no visto) | 34,0 % (+23,5 pp sobre Base) |
-| VLM general (macro 7 benchmarks) | 81,96 % (Base: 81,82 %; Lento 1.0: 79,23 %) |
-| Transferencia física: abrir cajón | 80 % |
-| Transferencia física: anidar vasos | 100 % |
-| Tiempo extremo a extremo (pruebas físicas) | 67,5 s vs 207,3 s (3,1× de mejora) |
-
-La comparación con el modelo base Qwen3.8-27B y con Lento 1.0 también se menciona en la tarjeta: +60,1 pp sobre Base y +9,7 pp sobre el SOTA open-weight previo (Lento 1.0) en el promedio de cuatro suites. El resto de benchmarks (Meta-World, ManiSkill 3, RoboPaint, RoboDojo, RoboLab-120 desglosados) aparece truncado en la información disponible; no se dispone de cifras individuales verificables.
+Datos adicionales reportados: transferencia zero-shot a LIBERO-PRO con −5,2 pp respecto a dominio frente a −43,6 pp de π0.5; AgileX Piper bimanual no visto 17,0 %; media en 7 benchmarks generales 81,96 % (base 81,82 %, Lento 1.0 79,23 %); éxito real en robot físico 82,0 % (40/50 para GPT-6 Astra, 80,0 %, con 3,0×–5,6× de aceleración); coste de tokens por episodio en LIBERO-PRO reducido 3,0× (40,8k → 13,8k, 498 tokens/turno). Aumentar el presupuesto de test-time de 64k/40 turnos a 128k/100 añade +9,8 pp en LIBERO-PRO y +10,0 pp en RoboLab-120.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: los pesos ocupan aproximadamente 27.356 M de parámetros × 2 bytes ≈ 54,7 GB (coherente con los 54,7 GB del repo de 18 shards safetensors), más KV-cache para contexto de hasta 128k tokens, lo que añade varios GB adicionales.
-- GPU recomendadas para BF16 completo: H100 80 GB, A100 80 GB u H200; en dos GPU de 40 GB o menos con paralelismo tensor.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16; requeriría cuantización (no se documentan pesos pre-cuantizados) o sharding en varias GPUs.
-- Opciones de despliegue: la tarjeta apunta a `transformers` con safetensors (compatible con endpoints); no se confirman integraciones oficiales con vLLM, llama.cpp, Ollama o TGI en la documentación disponible.
-- Requisitos adicionales de agente: para simulación se necesita RUA-Infra y los simuladores (LIBERO, RoboTwin 2.0, etc.); para robot real, el hardware y drivers del manipulador correspondiente (Franka FR3, ARX X5, YAM).
-- Latencia y throughput: no disponible explícitamente; la cifra de 67,5 s por episodio se refiere a la prueba física de extremo a extremo, no a throughput de inferencia puro.
+- Inferencia en BF16: ~55 GB de pesos más KV cache; requiere GPU de 80 GB (A100 80 GB, H100 80 GB) o repartir en varias GPU.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en BF16; necesitaría cuantización a 4 bits no publicada en la información disponible.
+- Despliegue: transformers (librería declarada); otros servidores como vLLM, TGI u Ollama no están confirmados para esta pipeline de robótica.
+- Entrenamiento: RUA-Infra coordina placement híbrido de GPU y soporta episodios de duración con variación 20×; requisitos exactos de VRAM para RL no disponibles.
+- Latencia: 64,9 s de media por tarea real frente a 232,0 s del punto de comparación; throughput de tokens por episodio reducido a 498 tokens/turno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | 4-Suite Avg. | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RLinf/RUA-R1 (este) | 27,36 B | 128k (despliegue por defecto) | 80,0 % | Apache-2.0 | Hub (RLinf/RUA-R1) |
-| Qwen/Qwen3.8-27B (base) | 27 B (no verificado) | no disponible | inferior en +60,1 pp | Apache-2.0 | Hub |
-| RLinf/RUA-R1-Stage1 | 27,36 B | no disponible | 70,8 % | Apache-2.0 | Hub (RLinf/RUA-R1-Stage1) |
-| Lento 1.0 | no disponible | no disponible | 79,23 % (VLM macro) / ligeramente inferior en manipulación | no disponible | no disponible |
-| PEAR-27B | 27 B | no disponible | no disponible (referencia para tokens por episodio) | no disponible | no disponible |
-
-Nota: la comparativa con Lento 1.0 en manipulación se cita como "+9,7 pp por debajo de RUA-R1" en la tarjeta; su cifra exacta por suite no se detalla en el extracto disponible. El resto de datos de los comparadores no está en la información proporcionada.
+| RUA-R1 | 27,4 B | hasta 128k en test-time | 57,3 % media 9 benchmarks; 82,0 % real | Apache 2.0 | Hugging Face (RLinf/RUA-R1) |
+| Qwen3.8-27B (base) | ~27,4 B | no disponible | 19,7 % con mismo arnés | no disponible aquí | Hugging Face (Qwen) |
+| Lento 1.0 | no disponible | no disponible | 43,5 % media 9 benchmarks | no disponible | no disponible |
+| π0.5 (VLA especialista) | no disponible | no disponible | caída OOD −43,6 pp vs. −5,2 pp de RUA-R1 | no disponible | no disponible |
+| GPT-6 Astra | no disponible | no disponible | 80,0 % real (40/50) | propietaria | API propietaria |
 
 ## Limitaciones y advertencias
-
-- Idiomas: la tarjeta declarada solo incluye inglés; no hay evidencia de soporte multilingüe (castellano, etc.).
-- Sesgos: no hay información sobre evaluación de sesgos visuales o protección de datos personales en la model card.
-- Alucinación: como VLM en tareas de percepción abierta, puede alucinar objetos o completar acciones sin contacto válido; el entrenamiento en RL amortigua pero no elimina este riesgo, especialmente en entornos muy distintos a los simulados.
-- Dependencia del harness: el rendimiento está ligado a la interfaz RUA-Harness y al protocolo de captura/back-project; sin ese stack, la política puede degradarse.
-- Limitación de transferencia: la caída en RoboUniverse es notable (34 % frente a 89 % en LIBERO), señal de que el OOD extremo fuera de los simuladores vistos sigue siendo exigente.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe cumplir la atribución y conservar la licencia; verificar además las licencias de los simuladores (LIBERO, RoboTwin, etc.) y del base Qwen3.8-27B.
-- Sobrecarga de contexto: usar la ventana completa de 128k mejora resultados pero dispara consumo de KV-cache y latencia; el propio autor reconoce la necesidad de presupuesto (64k/40 o 128k/100) según el caso.
-- Riesgos de producción: la tarjeta no describe mecanismos de seguridad física (paradas de emergencia, límites de fuerza); cualquier despliegue en robot real debe añadir capas de seguridad independientes.
-- Estado del modelo: creado el 24 de diciembre de 2026 y con 0 descargas en el momento de la consulta; disponibilidad de soporte y evolución del proyecto no está garantizada.
-- Paper y código: el artículo aún aparece como "Coming Soon" en el repositorio, por lo que no existen resultados revisados por pares.
+- Solo entrenado y evaluado en inglés; no hay datos de soporte multilingüe.
+- Riesgo de alucinación en planificación de acciones fuera de las distribuciones de los simuladores; la recuperación de errores se limita a perturbaciones vistas o cercanas.
+- Rendimiento en dominios estrictamente no vistos sigue siendo bajo (26,5 % en RoboUniverse; 17,0 % en bimanual AgileX Piper), aunque mejora monótonamente con el currículo.
+- Alta necesidad de VRAM (~55 GB en BF16) para uso directo; cuantizaciones ligeras no publicadas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos de Qwen3.8-27B subyacente y del arnés RLinf.
+- Requiere software de simulación y el arnés RUA-Harness (view_env, segment, back_project, execute_actions) para funcionar correctamente; no es un VLM genérico autónomo sin herramientas.
+- Los benchmarks reportados provienen del autor; no hay replicaciones independientes en la información disponible.
+- No se documentan tool calling, visión general fuera de robótica ni soporte de audio.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/RLinf/RUA-R1
 - Checkpoint etapa 1: https://huggingface.co/RLinf/RUA-R1-Stage1
-- Colección RUA-R1: https://huggingface.co/collections/RLinf/rua-r1-6b2cfa2f56c128bcc099da37
+- Colección: https://huggingface.co/collections/RLinf/rua-r1-6b2cfa2f56c128bcc099da37
 - Página del proyecto: https://rua-r1.github.io
-- Código (RLinf, rama reproduce/rua-r1): https://github.com/RLinf/RLinf/tree/reproduce/rua-r1
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Paper: anunciado como "Coming Soon" en el modelo original; enlace placeholder no funcional en la información disponible.
+- Paper (arXiv:2612.41437): https://arxiv.org/abs/2612.41437
+- Código RLinf: https://github.com/RLinf/RLinf/tree/reproduce/rua-r1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

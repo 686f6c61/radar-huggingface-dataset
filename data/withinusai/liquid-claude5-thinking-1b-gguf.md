@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Liquid.Claude5.Thinking.1B-GGUF es la cuantizacion Q8_0 en formato GGUF de WithinUsAI/Liquid.Claude5.Thinking.1B, un modelo de 1.170.340.608 parametros (~1,17 B) derivado de LiquidAI/LFM2.5-1.2B-Thinking mediante fine-tuning en dos fases realizado por WithinUsAI. Emplea la arquitectura lfm2 (Lfm2ForCausalLM), un diseno hibrido con 16 capas: 10 de convolucion corta y 6 de atencion completa, con dimension oculta de 2048 y vocabulario de 65536 tokens.
+Liquid.Claude5.Thinking.1B-GGUF es la cuantización Q8_0 del modelo WithinUsAI/Liquid.Claude5.Thinking.1B, un fine-tune en dos fases derivado de LiquidAI/LFM2.5-1.2B-Thinking de Liquid AI y publicado por el usuario WithinUsAI en Hugging Face. El modelo está diseñado para generación de texto con razonamiento encadenado permanente ("thinking mode" siempre activo), con cuatro niveles de esfuerzo de razonamiento seleccionables mediante el parámetro `reasoning_effort` de la plantilla de chat: `med`, `high` (predeterminado), `xhigh` y `xhyper`.
 
-El modelo esta especializado en razonamiento con modo de pensamiento permanente activado, con cuatro niveles de esfuerzo seleccionables (med, high, xhigh, xhyper). Se entreno sobre un conjunto de datasets de trazas de razonamiento destiladas de modelos Claude (Sonnet 4.5/4.6, Opus 4.6/4.7/4.8, Fable 5 y trazas de codigo de Claude Code), lo que lo orienta a tareas de codigo, matematicas y razonamiento multi-paso en un tamano muy reducido.
+El modelo base es de tipo `lfm2` (Lfm2ForCausalLM), con 16 capas (10 de convolución corta y 6 de atención completa), dimensión oculta 2048, vocabulario de 65536 tokens y embeddings atados. El archivo GGUF ocupa aproximadamente 1,25 GB y contiene 148 tensores (55 en F32 y 93 en Q8_0). Su interés para desarrolladores reside en que ofrece un modelo pequeño de razonamiento con licencia LFM Open License v1.0, desplegable en hardware de consumo y con una plantilla de chat que fuerza el modo thinking, lo que permite construir pipelines de razonamiento sin lógica adicional en el cliente.
 
-Su relevancia practica radica en que ofrece capacidades de razonamiento "thinking" en un modelo de ~1,2 B de parametros que puede ejecutarse en CPU o en GPU de consumo con llama.cpp, con una licencia LFM Open License v1.0 que permite uso comercial condicionado a un umbral de ingresos anuales de 10 millones de dolares.
+Es relevante por su tamaño reducido y su enfoque en trazas de razonamiento y agentes (el entrenamiento combina datasets de trazas de razonamiento y de agentes). Sin embargo, no ha publicado resultados de benchmarks oficiales; el autor solo reporta pérdidas en validación y pruebas de humo internas, por lo que cualquier evaluación de rendimiento debe realizarse por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | lfm2 (Lfm2ForCausalLM): 16 capas (10 short-conv + 6 full-attention), hidden 2048, vocab 65536, tied embedding |
-| Parametros totales | 1.170.340.608 (~1,17 B) |
+| Arquitectura | Lfm2ForCausalLM (arquitectura `lfm2`): 16 capas (10 de convolución corta y 6 de atención completa), dimensión oculta 2048, embeddings atados, vocabulario 65536 (longitud de tokenizer 64402) |
+| Parametros totales | 1.170.340.608 (según metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (tensores 2D); norms y tensores pequenos en F32. Existen cuantizaciones comunitarias Q2_K-f16 de la version pre-fix |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (attribution retenida; uso comercial condicionado a umbral de 10 M USD de ingresos anuales) |
-| Formato de pesos | GGUF (`Liquid.Claude5.Thinking.1B-Q8_0.gguf`, 1.246.262.720 bytes); bf16 safetensors como fuente |
-
-Otros datos tecnicos: tokenizer length 64402, BOS 1 / EOS 7 / PAD 0; 148 tensores (55 F32, 93 Q8_0); conversion con `convert_hf_to_gguf.py --outtype q8_0`. SHA-256 del GGUF: `3d8d4a3ee585bc0243da697b7cb5d8e7d8bf551d377777f1837afd4697e74a1e`.
+| Tipos de cuantizacion | Q8_0 (pesos 2D cuantizados; normas y tensores pequeños en F32) |
+| Idiomas soportados | no disponible (la model card no lista idiomas) |
+| Licencia | LFM Open License v1.0 (licencia `other`, con umbral de ingresos anuales de 10 M USD para uso comercial) |
+| Formato de pesos | GGUF (archivo `Liquid.Claude5.Thinking.1B-Q8_0.gguf`, 1.246.262.912 bytes, SHA-256 `b8e2841f0ddf592d89d80d67deec32327ba311992f25b77defd8283c42da1aec`); modelo base en bf16 safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura lfm2 combina capas de convolucion corta (short-conv) con capas de atencion completa en una proporcion de 10:6 sobre 16 capas totales, con dimension oculta de 2048 y embeddings atados. Es una arquitectura hibrida disenada por Liquid AI para modelos pequenos eficientes, no un transformer puro.
+La arquitectura es `lfm2`, implementada en llama.cpp como Lfm2ForCausalLM, con 16 capas que alternan 10 capas de convolución corta y 6 capas de atención completa, dimensión oculta 2048, vocabulario de 65536 tokens y embeddings atados. El tokenizer tiene longitud 64402 con BOS 1, EOS 7 y PAD 0; la plantilla de chat no emite `bos_token` (el runtime debe añadirlo una sola vez con `tokenizer.ggml.add_bos_token=true`). El GGUF contiene 148 tensores, de los cuales 93 están cuantizados en Q8_0 y 55 permanecen en F32.
 
-El fine-tuning se realizo en dos fases mas una fase de correccion (fix1). La Fase 2 finaliza en el commit `b54280f3327b2d84eb4e3847824ef6d0681a0e99`, con 670 pasos de optimizador, 2.742.808 tokens de perdida acumulada y 10.708 ejemplos entrenados. La fase fix1 (307/307 pasos, 4900 ejemplos, 934.300 tokens de perdida) se centro en arreglar el formato de respuesta `#### number` en razonamiento, la escalabilidad de profundidad de modo, el bloque think vacio en codigo, el modo med escaso y un bug de doble BOS en la plantilla. Los datos de entrenamiento provienen de datasets de trazas de razonamiento destiladas de modelos Claude (TeichAI, armand0e, lordx64, greghavens, AlinCiocan, drkylj, atmike) y de datos de fix (GSM8K deduplicado, tareas procedurales de profundidad de modo y codigo, trazas medicas). No se especifica si hubo RLHF o DPO.
+El modelo es un derivado de LiquidAI/LFM2.5-1.2B-Thinking, afinado por WithinUsAI en dos fases. La fase 2 se entrenó con 10.708 ejemplos y 670 pasos de optimizador, con 2.742.808 tokens de pérdida acumulada, reduciendo la pérdida en validación de 2,699889 a 1,995967. Posteriormente, una fase de corrección (fix2) partió del modelo fix1 y se entrenó con 6800 ejemplos (de un conjunto de 6900, con 100 reservados) durante 425 pasos, con 1.039.004 tokens de pérdida y una caída de la pérdida en validación de 2,0475 a 0,1602. Los datasets empleados incluyen trazas de razonamiento y agentes de terceros (TeichAI, armand0e, greghavens, lordx64, AlinCiocan, drkylj, atmike), entre ellos `claude-sonnet-4.5-high-reasoning-250x`, `claude-4.5-opus-high-reasoning-250x`, `Claude-Opus-4.6-Reasoning-887x`, `Claude-Sonnet-4.6-Reasoning-1100x`, `lordx64-claude-opus-4.7-max-cleaned`, `claude-opus-4.8-pi-traces`, `fable-5-coding-and-debugging-traces`, `agentic-distill-fable-5-sft`, `Fable-5-Chat`, `fable-5-claude-code-traces`, `prophet-claude-traces` y `fable-5.1-premium`. Además, el autor indica que el modelo incorpora entrenamiento de comportamiento de razonamiento "autonomous adaptive meta-learning" (400 ejemplos: monitorizar, detectar una ruta bloqueada o incorrecta, cambiar de estrategia, autocorregirse, extraer una regla reutilizable y aplicarla a un caso nuevo), y aclara explícitamente que se trata de entrenamiento de comportamiento y no de meta-aprendizaje con actualización de pesos en línea.
 
-Innovaciones destacables: modo de pensamiento permanente activado (no existe modo "off"; la plantilla de chat siempre inyecta la instruccion de pensamiento y abre la etiqueta think), con cuatro niveles de esfuerzo (`med`, `high` por defecto, `xhigh`, `xhyper`) seleccionables mediante el kwarg `reasoning_effort` de la plantilla. La plantilla no emite `bos_token`; el runtime anade BOS una sola vez (`tokenizer.ggml.add_bos_token=true`) para evitar el doble BOS.
+Una innovación destacable es el modo de razonamiento permanente: la plantilla de chat siempre inyecta la instrucción de thinking y el prompt de generación siempre abre con la etiqueta think. El usuario selecciona la profundidad mediante el argumento `reasoning_effort` de la plantilla (`med`, `high`, `xhigh`, `xhyper`); los valores inválidos, incluido `"off"`, lanzan un error por diseño. Los runtimes que no permiten pasar argumentos a la plantilla usan el modo `high` por defecto.
 
 ## Capacidades
 
-- Generacion de texto conversacional con razonamiento paso a paso activado de forma permanente.
-- Razonamiento matematico con formato de respuesta exacto `#### number` (reparado en fix1).
-- Generacion de codigo y depuracion, entrenado sobre trazas de codigo y debugging de Claude Code.
-- Modo de pensamiento configurable en cuatro niveles de profundidad (med, high, xhigh, xhyper) que escalan el numero de palabras de razonamiento.
-- Razonamiento multi-paso y agentico, con datos de entrenamiento de trazas agenticas (lordx64/agentic-distill-fable-5-sft).
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidad de vision o audio: no disponible; el modelo es solo de texto.
+- Generación de texto conversacional con razonamiento encadenado permanente (etiquetas think siempre presentes).
+- Cuatro niveles de profundidad de razonamiento seleccionables: `med` (razonamiento breve y directo), `high` (predeterminado, razonamiento paso a paso con comprobación del resultado), `xhigh` (alternativas exhaustivas, casos límite y autocrítica) y `xhyper` (razonamiento multi-pasada de máxima profundidad).
+- Comportamiento de razonamiento adaptativo entrenado: detección de caminos bloqueados o incorrectos, cambio de estrategia, autocorrección y extracción de reglas reutilizables.
+- Generación orientada a agentes y trazas de herramientas, según los datasets de agentes y trazas de código empleados en el entrenamiento.
+- Generación de código y depuración, según los datasets de código y depuración presentes en el conjunto de entrenamiento.
+- Capacidades multilingües: no disponible (la model card no especifica idiomas).
+- Soporte de tool calling / function calling: no disponible (no se documenta en la model card).
+- Capacidades de visión o audio: no disponibles.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible` en las etiquetas).
 
 ## Casos de uso
 
-- Razonamiento matematico en entornos con recursos limitados: el modelo resuelve problemas aritmeticos con formato de respuesta exacto `#### number` y puede desplegarse en CPU o GPU de consumo, adecuado para tutoria automatica o generacion de problemas resueltos.
-- Generacion y depuracion de codigo en local: entrenado sobre trazas de codigo y debugging, puede integrarse en IDEs o pipelines de revision de codigo que se ejecutan en hardware modesto sin depender de APIs externas.
-- Agentes de razonamiento multi-paso en entornos embebidos: sus trazas agenticas de entrenamiento y su tamano de ~1,2 B lo hacen apto para prototipos de agentes que necesitan razonamiento encadenado con presupuesto de computo reducido.
-- Evaluacion de tecnicas de razonamiento destilado: los cuatro niveles de esfuerzo (med a xhyper) permiten estudiar el compromiso entre profundidad de razonamiento y consumo de tokens en un modelo pequeno.
-- Clasificacion y analisis de texto con justificacion: el modo thinking permanente obliga al modelo a razonar antes de responder, util para tareas donde se requiere trazabilidad del razonamiento (por ejemplo, moderacion o analisis de casos).
-- Prototipado rapido de asistentes conversacionales en local: con llama.cpp y cuantizacion Q8_0, el modelo cabe en una maquina de escritorio y sirve para validar flujos conversacionales antes de escalar a modelos mayores.
-- Investigacion sobre plantillas de chat y control de esfuerzo de razonamiento: el mecanismo `reasoning_effort` con errores por diseno ante valores invalidos (incluido "off") es un caso de estudio de diseno de plantillas para modelos thinking.
+- Asistente de razonamiento local en estación de trabajo: con un GGUF Q8_0 de 1,25 GB, el modelo puede ejecutarse en un portátil o un equipo sin GPU dedicada mediante llama.cpp. El modo `high` permite obtener razonamientos paso a paso en tareas de análisis o explicación sin depender de servicios en la nube.
+- Generación y revisión de código en pipelines locales: los datasets de trazas de código y depuración empleados en el entrenamiento permiten usar el modelo para proponer funciones, detectar errores en fragmentos y explicar correcciones, con la opción `xhigh` para casos complejos donde interesa explorar alternativas.
+- Construcción de agentes de razonamiento con razonamiento visible: la plantilla siempre emite etiquetas think, lo que facilita registrar y auditar el proceso de razonamiento del agente en el log del sistema, útil para depurar decision trees en prototipos de agentes.
+- Prototipado de ajuste de profundidad de razonamiento: el parámetro `reasoning_effort` permite medir coste frente a calidad con un mismo modelo, ajustando `med` o `high` para tareas de baja latencia y `xhigh` o `xhyper` para tareas críticas.
+- Educación y explicaciones paso a paso: el modo `med` o `high` produce razonamiento compacto y verificable, adecuado para generar explicaciones de problemas matemáticos o lógicos mostrando el proceso intermedio.
+- Procesado por lotes con requisitos de privacidad: al ser desplegable localmente y con una licencia que permite el uso comercial por debajo del umbral de 10 M USD de ingresos anuales, el modelo encaja en entornos donde los datos no pueden salir de la infraestructura (análisis de documentos internos con razonamiento).
+- Experimentación académica con modelos pequeños de razonamiento: el modelo base LFM2.5-1.2B-Thinking y sus derivados son útiles para estudiar comportamiento de razonamiento forzado y entrenamiento con trazas, con un coste de cómputo bajo.
 
 ## Benchmarks y rendimiento
 
-Resultados de smoke benchmarks verificados el 2026-12-20 sobre el GGUF corregido (SHA-256 `3d8d4a3e...`), con llama.cpp (llama-cpp-python 0.3.38) en CPU de Kaggle, greedy (temperature 0), render de BOS unico. Suite autoria del autor: 20 tareas de codigo estilo HumanEval ejecutadas y 20 problemas de palabras estilo GSM8K con respuesta exacta `####`. Senal de smoke, no reclamacion de leaderboard; los datos de entrenamiento son trazas destiladas, por lo que aplican caveats de contaminacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas en validación (held-out loss) y pruebas de humo internas (12/12 en smoke y EOS para la versión fix2), y advierte explícitamente de que la pérdida en validación no constituye una afirmación de rendimiento de benchmark.
 
-| Prueba | Resultado (GGUF fix) | Resultado (GGUF pre-fix) |
+| Metrica | Valor reportado | Comentario |
 |---|---|---|
-| Codigo (20 tareas HumanEval-style, ejecutadas) | 11/20 pass | 11/20 pass |
-| Razonamiento (20 problemas GSM8K-style, respuesta exacta `####`) | 18/20 | 0/20 (limitado por formato) |
-| Formato thinking: apertura y cierre de etiqueta think | 12/12 | 11/12 |
-| Parada limpia con EOS | 10/12 | no disponible |
-
-Palabras de razonamiento por modo med/high/xhigh/xhyper: codigo 41/140/234/417; general 57/109/203/365; matematicas 36 en todos los modos (escalado plano en matematicas). Los modos high/coding y xhyper/coding alcanzaron el limite de 512 tokens.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval oficial, GSM8K oficial) en la informacion disponible.
+| Held-out loss (fase 2) | 2,699889 -> 1,995967 | Conjuntos de validación distintos por fase, no comparables entre fases |
+| Held-out loss (fix2) | 2,0475 -> 0,1602 | 6800 ejemplos, 425 pasos, 1.039.004 tokens de pérdida |
+| Pruebas de humo | 12/12 (smoke y EOS) | Pruebas internas del autor, no benchmarks públicos |
+| MMLU, HumanEval, GSM8K, etc. | no disponible | No publicados |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q8_0 pesa 1.246.262.720 bytes (~1,16 GiB); con overhead de runtime, aproximadamente 1,5-2 GB de memoria. Las cuantizaciones comunitarias Q2_K-f16 (version pre-fix) reducen aun mas el requisito.
-- GPU recomendadas: no disponible de forma especifica; por tamano, cabe en cualquier GPU de consumo con 2 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.) y en A100/H100 sin problema.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con al menos 2 GB de VRAM; tambien se verifico ejecucion en CPU (Kaggle CPU) con llama-cpp-python.
-- Opciones de despliegue: llama.cpp (requiere build con soporte de arquitectura `lfm2`; builds antiguas sin soporte rechazan cargar el modelo), llama-cpp-python 0.3.38, y cualquier runtime GGUF que implemente `lfm2`. No se mencionan vLLM, Ollama ni TGI como soportados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. Se verifico generacion greedy en CPU de Kaggle con limite de 512 tokens; se recomienda fijar un max-token limit especialmente en modo xhyper.
+- VRAM estimada para el GGUF Q8_0: aproximadamente 1,25 GB de pesos, por lo que cabe en prácticamente cualquier GPU con 2 GB o más de memoria; con KV cache y contexto extendido conviene disponer de 2 a 4 GB según longitud de contexto (la longitud de contexto no está documentada).
+- Cabe en GPU de consumo: sí, en cualquier GPU reciente con 4 GB o más (GTX 1650, RTX 3060, RTX 4090, etc.), así como en CPU vía llama.cpp.
+- GPU recomendadas por escenario: RTX 4090 o A100 no son necesarias para el tamaño de pesos, pero proporcionan mayor throughput y contexto; para despliegues en servidor se recomienda una L4 o A10 con holgura de VRAM si se busca concurrencia.
+- Opciones de despliegue: llama.cpp (requiere una compilación con soporte de arquitectura `lfm2`; las versiones anteriores sin soporte lfm2 rechazan el archivo), o cualquier runtime GGUF que implemente `lfm2`; no se documenta compatibilidad oficial con vLLM, TGI, Ollama u otros.
+- Consideración de configuración: el chat template no emite `bos_token`, por lo que el runtime debe añadirlo una sola vez (`tokenizer.ggml.add_bos_token=true`).
+- Latencia y throughput estimados: no disponibles. El modo de razonamiento permanente incrementa el número de tokens generados frente a modelos sin thinking, especialmente en `xhigh` y `xhyper`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Razonamiento / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Liquid.Claude5.Thinking.1B-GGUF | ~1,17 B | no disponible | Smoke: 11/20 codigo, 18/20 razonamiento (suite propia) | LFM Open License v1.0 | GGUF Q8_0 en HF; cuantizaciones comunitarias pre-fix |
-| LiquidAI/LFM2.5-1.2B-Thinking (modelo base) | ~1,2 B | no disponible | no disponible | LFM Open License v1.0 | HF |
-| WithinUsAI/Liquid.Claude5.Thinking.1B (bf16) | ~1,17 B | no disponible | Mismo modelo en bf16, sin cuantizar | LFM Open License v1.0 | HF (safetensors) |
+| WithinUsAI/Liquid.Claude5.Thinking.1B-GGUF (este modelo) | 1.170.340.608 | no disponible | Thinking permanente con 4 niveles de `reasoning_effort`; GGUF Q8_0 | LFM Open License v1.0 (uso comercial bajo umbral de 10 M USD) | Hugging Face, 317 descargas, 2 likes |
+| LiquidAI/LFM2.5-1.2B-Thinking | aproximadamente 1,2 B | no disponible en esta ficha | Thinking (modelo base del fine-tune) | LFM Open License v1.0 | Hugging Face (repo oficial de Liquid AI) |
+| WithinUsAI/Liquid.Claude5.Thinking.1B (bf16) | 1.170.340.608 | no disponible | Thinking permanente con 4 niveles; safetensors bf16 | LFM Open License v1.0 | Hugging Face (modelo base del GGUF) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+Las dos alternativas son el modelo base oficial y la versión bf16 del mismo fine-tune; no se dispone de datos públicos de benchmarks para comparar rendimiento frente a otros modelos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles de forma explicita; el entrenamiento sobre trazas destiladas de modelos Claude puede heredar sesgos de esos modelos.
-- Riesgo de alucinacion: presente como en cualquier modelo de ~1,2 B; los benchmarks son de smoke y autoria del autor, no una medida robusta de fiabilidad.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la informacion proporcionada; el modelo se entreno sobre datos mayoritariamente en ingles (trazas de Claude), por lo que el rendimiento en castellano no esta verificado.
-- Restricciones de licencia: LFM Open License v1.0 con atribucion obligatoria y uso comercial condicionado a un umbral de 10 millones de USD de ingresos anuales. Ademas, el dataset `lordx64/agentic-distill-fable-5-sft` es AGPL-3.0, lo que puede afectar a la distribucion de derivados; las licencias de los datasets son las de sus repositorios de origen.
-- Caveat de contaminacion: los datos de entrenamiento son trazas destiladas de modelos Claude, por lo que los benchmarks propios pueden estar contaminados y no deben interpretarse como resultados de leaderboard.
-- Cuantizaciones de terceros: las cuantizaciones comunitarias (por ejemplo, de mradermacher, Q2_K-f16) se hicieron a partir de los pesos bf16 pre-fix y no contienen la correccion fix1 ni la plantilla de BOS unico; este repositorio es el GGUF oficial corregido.
-- Modo thinking permanente: no existe modo "off"; los valores invalidos de `reasoning_effort` (incluido "off") lanzan error por diseno en la plantilla. Los runtimes que no pasan kwargs de plantilla usan el modo `high` por defecto.
-- Limite de tokens: en los modos high/coding y xhyper/coding se alcanzo el limite de 512 tokens; conviene fijar un max-token limit, especialmente en xhyper.
-- Compatibilidad de runtime: requiere un build de llama.cpp con soporte de arquitectura `lfm2`; builds antiguas rechazan cargar el modelo.
+- No existen benchmarks públicos publicados; el autor solo reporta pérdidas en validación y pruebas de humo, y advierte de que la pérdida en validación no es una afirmación de rendimiento. Cualquier decisión de uso en producción debe basarse en evaluación propia.
+- El modo thinking es permanente: no existe modo desactivado y pasar `"off"` u otro valor inválido a `reasoning_effort` lanza un error por diseño. Esto aumenta la latencia y el consumo de tokens frente a modelos con razonamiento opcional.
+- Riesgo de alucinación: no se ha evaluado ni documentado; un modelo de 1 B con razonamiento forzado puede producir cadenas de razonamiento plausibles pero incorrectas. Requiere validación en el caso de uso.
+- Licencia LFM Open License v1.0: el uso comercial está condicionado al umbral de 10 M USD de ingresos anuales; la redistribución exige atribución. La licencia del dataset `lordx64/agentic-distill-fable-5-sft` es AGPL-3.0, lo que el propio autor señala como advertencia, y las licencias de los datasets de origen siguen aplicando.
+- Idiomas soportados no documentados; no hay garantía de calidad en castellano ni en idiomas distintos del inglés.
+- Compatibilidad de runtime limitada: solo funciona en compilaciones de llama.cpp (u otro runtime GGUF) con soporte de arquitectura `lfm2`. Las compilaciones anteriores rechazan el archivo.
+- Requiere añadir el BOS correctamente (`tokenizer.ggml.add_bos_token=true`); la plantilla de chat no lo emite.
+- El repositorio fue actualizado el 28 de diciembre de 2026 reemplazando el archivo fix1 por el fix2 bajo el mismo nombre de fichero; verificar el SHA-256 (`b8e2841f0ddf592d89d80d67deec32327ba311992f25b77defd8283c42da1aec`) al descargar.
+- El "meta-learning adaptativo" mencionado por el autor es entrenamiento de comportamiento de razonamiento con 400 ejemplos y no actualización de pesos en línea; no debe interpretarse como capacidad de aprendizaje continuo.
+- Repositorio con pocas descargas (317) y 2 likes en el momento de la ficha; no hay evaluación independiente de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (este repo GGUF): https://huggingface.co/WithinUsAI/Liquid.Claude5.Thinking.1B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/WithinUsAI/Liquid.Claude5.Thinking.1B-GGUF
 - Modelo base bf16: https://huggingface.co/WithinUsAI/Liquid.Claude5.Thinking.1B
-- Modelo origen de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
-- Cuantizaciones comunitarias pre-fix (mradermacher): https://huggingface.co/mradermacher/Liquid.Claude5.Thinking.1B-GGUF
-- Script de conversion y publicacion incluido en el repo: `LiquidClaude5_GGUF_Publish_Kaggle_Cell.py`
-- Plantilla de chat incluida en el repo: `chat_template.jinja`
+- Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
+- Licencia LFM Open License v1.0: disponible en el fichero `LICENSE` del repositorio
+- Script de conversión y publicación incluido: `LiquidClaude5_GGUF_Publish_Kaggle_Cell.py`
+- Plantilla de chat: `chat_template.jinja` en el repositorio
+- Fichero GGUF: `Liquid.Christ.Thinking.1B-Q8_0.gguf` (denominación exacta: `Liquid.Claude5.Thinking.1B-Q8_0.gguf`)
+- Papers, blogs o demos adicionales: no disponibles

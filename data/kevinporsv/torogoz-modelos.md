@@ -1,109 +1,97 @@
 # kevinporsv/torogoz-modelos
 
 ## Resumen
+Torogoz · Modelos es un repositorio de modelos ONNX empaquetados para las aplicaciones de Torogoz Studio (como Documenta), desarrollado por el autor de Hugging Face `kevinporsv`. No es un modelo de lenguaje generativo: es un catálogo de modelos de vision y OCR pensados para ejecutarse en el dispositivo (On-device), descargados bajo demanda por la app y verificados con SHA-256.
 
-Torogoz · Modelos es un repositorio de modelos de visión por computador en formato ONNX destinado a las aplicaciones móviles (Android) de Torogoz Studio, como Documenta. No contiene un modelo único de lenguaje, sino un conjunto de seis utilidades de procesamiento de imagen: segmentación (BiRefNet, SAM 2.1), inpainting (MI-GAN, LaMa) y corrección de perspectiva documental (UVDoc), empaquetadas como archivos ONNX que las apps descargan bajo demanda y verifican por SHA-256.
+El repositorio agrupa diez modelos especializados: segmentación de primer plano (BiRefNet en 768 y 1024 px), inpainting rápido y de alta calidad (MIGAN y LaMa), segmentación interactiva (SAM 2.1 tiny), superresolución (Real-ESRGAN y Swin2SR), detección de esquinas de documentos (DocAligner), aplanamiento de hojas (UVDoc) y OCR de dos etapas con PP-OCRv6 de PaddleOCR. El tamaño total del repositorio es de aproximadamente 1,0 GB y todos los pesos se distribuyen en formato ONNX.
 
-El repositorio actúa como catálogo de distribución: cada app lee un `modelos.json` con clave, archivo, tamaño, huella SHA-256, versión y licencia, y descarga el binario la primera vez que se necesita. El tamaño total del repo es de aproximadamente 0,7 GB y el autor es la cuenta de usuario `kevinporsv`. La versión en Hugging Face se sincroniza automáticamente desde la rama `main` del proyecto, entregando cada modelo en un único archivo sin particiones.
+Su relevancia reside en el patrón de despliegue: las apps no incluyen los modelos en el APK, sino que los descargan desde Hugging Face la primera vez que se usan, verifican su huella SHA-256 y los almacenan localmente, lo que reduce el tamaño de instalación sin renunciar a funcionalidades de visión en el móvil.
 
-Es relevante para desarrolladores móviles que necesiten inferencia local en Android de segmentación de objetos, eliminación de fondo, inpainting y rectificación de documentos, con licencias permisivas (MIT y Apache 2.0 en los modelos individuales) y sin dependencia de servicios en la nube, ya que todo el cómputo ocurre en el dispositivo con ONNX Runtime 1.26 o superior.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conjunto de modelos ONNX de visión: BiRefNet lite (segmentación saliente), MI-GAN (inpainting), LaMa (inpainting), SAM 2.1 tiny encoder/decoder (selección por toque), UVDoc (rectificación documental) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelos de visión, no son modelos de lenguaje) |
-| Tipos de cuantizacion | no disponible; los archivos se distribuyen en ONNX tal cual, sin variantes cuantizadas documentadas |
-| Idiomas soportados | no disponible (no aplica; modelos de imagen) |
-| Licencia | Mixta por modelo: `birefnet` MIT, `birefnet1024` MIT, `migan` MIT, `lama` Apache 2.0, `sam2enc` + `sam2dec` Apache 2.0, `uvdoc` MIT |
-| Formato de pesos | ONNX (con partes `.part0`, `.part1`, etc. en el repo original; una sola pieza en Hugging Face) |
+| Arquitectura | Varias: CNN y transformer de visión según el modelo (BiRefNet, SAM 2.1, Swin2SR, Real-ESRGAN, UVDoc, PP-OCRv6, entre otros) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelos de visión, sin ventana de texto) |
+| Tipos de cuantización | no disponible (exportación directa a ONNX) |
+| Idiomas soportados | Solo letras latinas en OCR (PP-OCRv6) |
+| Licencia | Mixta por submodelo: MIT, Apache 2.0 y BSD-3 |
+| Formato de pesos | ONNX (Oracle ONNX Runtime 1.26+ para BiRefNet) |
 
-Tamaño de cada componente según la model card:
+Detalle por submodelo:
 
-| Clave | Función | Tamaño |
-|---|---|---|
-| `birefnet` | Quitar fondo a 768 px | 173 MB |
-| `birefnet1024` | Quitar fondo a 1024 px | 173 MB |
-| `migan` | Borrador mágico rápido | 28 MB |
-| `lama` | Borrador mágico de máxima calidad | 208 MB |
-| `sam2enc` + `sam2dec` | Selección por toque (SAM 2.1 tiny) | 53 + 21 MB |
-| `uvdoc` | Alisar hojas onduladas | 31 MB |
+| Clave | Función | Tamaño | Licencia |
+|---|---|---|---|
+| `birefnet` | Recorte de fondo a 768 px | 173 MB | MIT |
+| `birefnet1024` | Recorte de fondo a 1024 px | 173 MB | MIT |
+| `migan` | Inpainting rápido | 28 MB | MIT |
+| `lama` | Inpainting de alta calidad | 208 MB | Apache 2.0 |
+| `sam2enc` + `sam2dec` | Segmentación táctil (SAM 2.1 tiny) | 53 + 21 MB | Apache 2.0 |
+| `esrgan` | Superresolución (Real-ESRGAN) | 5 MB | BSD-3 |
+| `swin2sr` | Superresolución (Swin2SR) | 54 MB | Apache 2.0 |
+| `docaligner` | Detección de 4 esquinas de documento | 83 MB | Apache 2.0 |
+| `uvdoc` | Malla de aplanado de hojas | 31 MB | MIT |
+| `textodet` + `textorec` | Detección y reconocimiento de texto (PP-OCRv6) | 5 + 31 MB | Apache 2.0 |
 
 ## Arquitectura y entrenamiento
+Cada submodelo proviene de un proyecto de investigación independiente y se ha exportado a ONNX para ejecución local en Android. BiRefNet y UVDoc incluyen scripts de exportación propios (`birefnet/export_birefnet.py` y `uvdoc/export_uvdoc.py`), PP-OCRv6 se prepara con `ppocrv6/preparar.py` y SAM 2.1 se divide en codificador y decodificador. No se documentan detalles sobre datasets de entrenamiento, número de tokens ni técnicas de alineación como RLHF o DPO, ya que los pesos originales corresponden a terceros y el repositorio solo los reempaqueta.
 
-No es un modelo entrenado por el autor, sino un conjunto de modelos de terceros reempaquetados y exportados a ONNX para su uso en Android. BiRefNet proviene del proyecto BiRefNet de ZhengPeng7 (variante lite, exportada a 768 px con `birefnet/export_birefnet.py`); SAM 2.1 tiny se usa en la clásica separación encoder/decoder; MI-GAN y LaMa son modelos conocidos de inpainting; y UVDoc, del proyecto de TangyMagne, produce una malla de aplanado que se aplica posteriormente sobre la foto a resolución completa.
-
-No hay detalles en la model card sobre datasets, número de tokens, RLHF/DPO, tokenizadores o innovaciones propias de entrenamiento. El valor técnico diferencial está en el pipeline de distribución: exportación a ONNX, verificación por SHA-256 antes de la carga, descarga por partes para modelos grandes (`birefnet` y `lama`) y control de versión para invalidar caché en el dispositivo. Los modelos requieren ONNX Runtime 1.26 o superior.
+La innovación operativa del repositorio está en la capa de distribución: el catálogo `modelos.json` describe archivo, tamaño, SHA-256, versión y licencia, y la librería `android/ModelStore.kt` gestiona la descarga, la verificación de integridad, el almacenamiento y el borrado. Algunos modelos se parten en varios ficheros (`.part0`, `.part1`) que se descargan y se unen; sin embargo, cada cambio en `main` se publica en Hugging Face como un único archivo por modelo con la misma huella SHA-256, y las apps descargan de esa copia.
 
 ## Capacidades
-
-- Eliminación de fondo de máxima calidad (pelo, mallas, bordes finos) con `birefnet` (768 px) y `birefnet1024` (1024 px).
-- Inpainting / borrador mágico: modo rápido para objetos pequeños (`migan`) y modo de máxima calidad para zonas grandes (`lama`).
-- Segmentación interactiva por toque: SAM 2.1 tiny con encoder y decoder separados (`sam2enc` + `sam2dec`).
-- Rectificación de perspectiva de documentos: `uvdoc` genera una malla de aplanado aplicable a la fotografía original a resolución completa.
-- Ejecución 100 % local en dispositivo con ONNX Runtime 1.26+; sin inferencia en servidor.
-- Integración con el patrón `ModelStore.kt` para Android: descarga, verificación SHA-256, caché local y borrado.
-- Distribución fragmentada (`birefnet`, `lama`) para modelos de mayor tamaño.
-- Catálogo `modelos.json` con versión, tamaño, huella y licencia para control de actualizaciones.
-- No soporta texto, tool calling, agentes ni capacidades multilingües.
+- Eliminación de fondo de alta calidad con detalle en pelo, mallas y bordes finos mediante BiRefNet.
+- Inpainting y borrado de objetos con dos niveles de calidad (MIGAN para trazos rápidos y LaMa para zonas grandes).
+- Segmentación interactiva por toque con SAM 2.1 tiny.
+- Superresolución de fotografías con Real-ESRGAN (rápido y nítido) y Swin2SR (resultado natural en ampliaciones de imágenes pequeñas).
+- Detección automática de las cuatro esquinas de un documento en fotografías complejas.
+- Aplanado geométrico de hojas onduladas o arrugadas mediante estimación de malla.
+- OCR completo en dos etapas: detección de renglones y reconocimiento de texto, únicamente con alfabeto latino.
+- Descarga verificada por SHA-256 con control de versiones en el cliente Android.
+- Gestión local de modelos en almacenamiento privado de la aplicación (`ModelStore.kt`).
 
 ## Casos de uso
-
-- Edición de fotos en apps Android: eliminación de fondo en retratos y productos con `birefnet` o `birefnet1024`, manteniendo matices de pelo y bordes finos sin salir del dispositivo.
-- Limpieza de imágenes en galería o edición rápida: retirada de objetos pequeños con `migan` (28 MB, baja latencia) y de zonas extensas o de alta exigencia con `lama` (208 MB).
-- Escaneo de documentos: uso de `uvdoc` para corregir hojas onduladas, arrugadas o curvas antes de aplicar OCR o exportación a PDF en apps tipo Documenta.
-- Selección interactiva en interfaz de usuario: `sam2enc` + `sam2dec` permiten al usuario tocar un objeto para obtener una máscara precisa, útil en herramientas de recorte y edición manual.
-- Recorte de producto para comercio electrónico: combinación de `birefnet1024` para el recorte y `lama` para rellenar huecos o sombras residuales en la imagen resultante.
-- Preprocesado de imágenes para OCR en Android: rectificación del folio con `uvdoc` seguida de procesamiento OCR, todo con descarga inicial de unos pocos MB y sin subir el documento a la nube.
-- Aplicaciones de accesibilidad o vision asistida: segmentación local de objetos con SAM 2.1 tiny para detectar regiones de interés mediante toques del usuario.
-- Reducción de tamaño de APK: distribución bajo demanda vía Hugging Face (un archivo por modelo, sin particiones) evita empaquetar 0,7 GB en cada aplicación.
+- Escaneo de documentos con móvil: DocAligner detecta las esquinas, UVDoc aplana las hojas y `textodet`/`textorec` extraen el texto, formando un pipeline completo de digitalización sin conexión.
+- Edición fotográfica de retratos y productos: BiRefNet separa el sujeto del fondo con precisión en bordes finos, útil para fondos de producto o retratos.
+- Borrado de objetos no deseados: MIGAN se usa para borrados rápidos pequeños y LaMa para rellenos de zonas grandes en aplicaciones de retoque.
+- Selección de objetos por toque en apps de diseño: SAM 2.1 tiny permite segmentar una región con un solo toque, sin menús ni ajustes manuales.
+- Mejora de fotos antiguas o de baja resolución: Swin2SR amplía imágenes pequeñas con resultado natural; Real-ESRGAN ofrece ampliación rápida y nítida.
+- OCR en aplicaciones documentales: PP-OCRv6 lee texto borroso, gastado o manuscrito en latín, adecuado para recibos, formularios o documentos escaneados.
+- Reducción del tamaño de instalación: las apps descargan solo los modelos de las funciones que el usuario activa, verificando SHA-256 y la versión del catálogo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- Inferencia en dispositivo: los modelos están pensados para ejecutarse en Android con ONNX Runtime 1.26+, presumiblemente en CPU, GPU o NPU del teléfono; el autor no indica aceleración concreta.
-- VRAM/RAM estimada: no disponible de forma explícita; como referencia, los tamaños de archivo son 28 MB (`migan`), 31 MB (`uvdoc`), 53 + 21 MB (`sam2`), 173 MB (`birefnet` / `birefnet1024`) y 208 MB (`lama`). Se debe sumar el pico de memoria de activaciones durante la inferencia, sensiblemente superior al peso del archivo.
-- `birefnet1024` consume, según la model card, aproximadamente el doble de tiempo y memoria que `birefnet` a 768 px.
-- GPU de escritorio recomendadas: no disponible; los modelos son pequeños y caben en GPUs consumer (por ejemplo, RTX 3050 o superiores) si se desea ejecutarlos en servidor con ONNX Runtime.
-- Despliegue: ONNX Runtime (Android, Windows, Linux), con exportaciones para CPU/GPU. No se indica soporte nativo de vLLM, llama.cpp, Ollama o TGI, ya que no son modelos de lenguaje.
-- Latencia y throughput: no disponibles en la model card. Como orientación, el autor indica que `birefnet1024` tarda el doble que `birefnet`.
+- Inferencia local en dispositivos Android mediante ONNX Runtime; BiRefNet requiere ONNX Runtime 1.26 o superior.
+- Huella de memoria y VRAM específicas no disponibles en la documentación.
+- Submodelos individuales ligeros (desde 5 MB en Real-ESRGAN hasta 208 MB en LaMa) compatibles con hardware de gama media; BiRefNet 768 px y 1024 px son los más costosos (173 MB cada uno, con el doble de tiempo y memoria en 1024 px).
+- Opciones de despliegue: ONNX Runtime en Android (patrón diseñado por el proyecto); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, al tratarse de modelos de visión y no de generación de texto.
+- Latencia y throughput no disponibles; la model card solo indica que `birefnet1024` tarda el doble que `birefnet`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoría | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Torogoz · Modelos | Suite ONNX de visión para Android | 0,7 GB total; 28-208 MB por componente | no aplica | no documentado | MIXTA (MIT y Apache 2.0) | Hugging Face (kevinporsv/torogoz-modelos) |
-| BiRefNet original | Segmentación saliente | no disponible en la información | no aplica | no disponible en la información | MIT | GitHub ZhengPeng7/BiRefNet |
-| SAM 2.1 | Segmentación interactiva | variantes tiny / pequeño / etc. | no aplica | no disponible en la información | Apache 2.0 | GitHub facebookresearch/sam2 |
-| UVDoc | Rectificación documental | no disponible en la información | no aplica | no disponible en la información | MIT | GitHub tangymagne/UVDoc |
-| MI-GAN | Inpainting | no disponible en la información | no aplica | no disponible en la información | MIT | GitHub/PyTorch (MI-GAN) |
-| LaMa | Inpainting | no disponible en la información | no aplica | no disponible en la información | Apache 2.0 | GitHub/Sberbank AI |
+| Modelo | Tipo | Contexto / resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Torogoz · Modelos | Suite ONNX de visión y OCR | Resolución hasta 1024 px en BiRefNet | Mixta (MIT, Apache 2.0, BSD-3) por submodelo | Hugging Face, descarga bajo demanda |
+| Segment Anything 2.1 (Meta) | Segmentación interactiva | No disponible | Apache 2.0 | Público (repositorio original) |
+| PaddleOCR PP-OCRv6 | OCR detección + reconocimiento | No disponible | Apache 2.0 | Público (repo oficial) |
+| Real-ESRGAN | Superresolución | No disponible | BSD-3 | Público (repo oficial) |
 
-La comparativa directa más relevante es con los proyectos originales de los que proviene cada componente; Torogoz no introduce nuevos pesos, sino que exporta y empaqueta estas utilidades a ONNX para uso móvil.
+Torogoz · Modelos se distingue por agrupar en un solo catálogo y con un solo protocolo de descarga verificada soluciones que normalmente se consumen por separado, empaquetadas en ONNX para móvil y orientadas a un flujo de producto concreto (Documenta y futuras apps de Torogoz Studio).
 
 ## Limitaciones y advertencias
-
-- Repositorio con 0 descargas y 0 likes en Hugging Face en el momento de la ficha; sin evidencia pública de pruebas comunitarias.
-- No hay model card de los modelos base incluida en este repositorio; la información de rendimiento y entrenamiento debe consultarse en los proyectos originales.
-- La licencia global del repo no está declarada; las licencias individuales son MIT y Apache 2.0, por lo que el uso comercial está permitido siempre que se respeten los avisos de cada modelo (incluidos los archivos `LICENSE.txt` de `birefnet` y `uvdoc`).
-- Requiere ONNX Runtime 1.26 o superior; versiones antiguas no funcionarán.
-- Los modelos `birefnet` y `lama` están partidos en varios archivos en el repo original; es necesario descargar y unir todas las partes y verificar el SHA-256 antes de ejecutarlos.
-- Es un catálogo de modelos de visión; no es un modelo de lenguaje ni soporta tareas generativas de texto.
-- No se documentan sesgos concretos, pero los modelos heredados (BiRefNet, SAM, MI-GAN, LaMa, UVDoc) pueden presentar los sesgos propios de sus datasets de entrenamiento.
-- Riesgo de fallos en imágenes fuera de distribución (iluminación extrema, documentos muy dañados) no cuantificado.
-- El tamaño del repositorio es 0,7 GB; las apps deben gestionar la descarga y la caché local, ya que Android no permite compartir archivos privados entre aplicaciones.
+- El repositorio no contiene modelos de lenguaje ni de propósito general; es una colección de modelos de visión y OCR.
+- El OCR de PP-OCRv6 en esta distribución soporta solo alfabeto latino; no cubre otros sistemas de escritura.
+- La licencia global aparece como "no disponible" en los metadatos; cada submodelo tiene su propia licencia (MIT, Apache 2.0, BSD-3) y hay que revisar el archivo `LICENSE.txt` correspondiente antes de su uso comercial.
+- `birefnet` requiere ONNX Runtime 1.26+, lo que puede excluir versiones anteriores del runtime en algunos dispositivos.
+- El proyecto es reciente (creado el 26 de diciembre de 2026) y sin descargas ni "likes" registrados; el soporte y la madurez de la comunidad son limitados.
+- La versión del catálogo controla las redescargas: si sube, la app vuelve a bajar el modelo, con el coste de tráfico y espacio que conlleva.
+- No hay información sobre sesgos, tasas de error ni evaluación cuantitativa de calidad de los modelos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/kevinporsv/torogoz-modelos
-- BiRefNet (proyecto original): https://github.com/ZhengPeng7/BiRefNet
-- SAM 2 (Meta, no enlazado en la model card pero referenciado por `sam2enc` / `sam2dec`): https://github.com/facebookresearch/sam2
-- UVDoc (proyecto original): https://github.com/tanguymagne/UVDoc
-- MI-GAN: no se incluye enlace explícito en la model card; se recomienda consultar el proyecto original citado en el README.
-- LaMa: no se incluye enlace explícito en la model card; se recomienda consultar el proyecto original citado en el README.
+- Repositorio en Hugging Face: https://huggingface.co/kevinporsv/torogoz-modelos
+- BiRefNet (GitHub): https://github.com/ZhengPeng7/BiRefNet
+- UVDoc (GitHub): https://github.com/tanguymagne/UVDoc
+- PaddleOCR (GitHub): https://github.com/PaddlePaddle/PaddleOCR

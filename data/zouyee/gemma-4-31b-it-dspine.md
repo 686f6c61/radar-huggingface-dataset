@@ -2,100 +2,93 @@
 
 ## Resumen
 
-`zouyee/gemma-4-31B-it-DSpine` es un modelo borrador (draft model) de decodificacion especulativa de tipo bloque paralelo adyacente-causal, destilado a partir de `google/gemma-4-31B-it`. Lo publica el usuario zouyee y esta pensado para el runtime `dmlx`, con soporte nativo Metal (`is_dspine=1`), y mantiene compatibilidad con el contrato de checkpoint DSpine de Tencent (`dspine_mlx` / `sglang_dspine`).
+`zouyee/gemma-4-31B-it-DSpine` es un modelo borrador (*draft model*) de decodificacion especulativa, destilado a partir de `google/gemma-4-31B-it`, que no genera respuestas por si mismo: su funcion es proponer bloques de tokens en paralelo para que el modelo objetivo de 31B los verifique, acelerando la inferencia. Lo publica el autor `zouyee` en diciembre de 2026 bajo licencia Apache 2.0 y con un total de 2.851.080.192 parametros almacenados en pesos safetensors (tamano del repo: 11,4 GB).
 
-El modelo no es un asistente generalista: se usa como borrador para acelerar la inferencia del modelo objetivo Gemma 4 de 31B mediante decodificacion especulativa. La idea es proponer bloques de tokens en paralelo y validarlos contra el modelo objetivo, reduciendo el coste por token generado en hardware Apple Silicon. El backbone borrador tiene 5 capas causales GQA con dimension oculta 5376 y 2.851.080.192 parametros segun metadatos del Hub.
+Sigue la arquitectura DSpine (*adjacent-causal block-parallel*), descrita en arXiv:2609.36173, con un backbone de 5 capas causales GQA de dimension oculta 5376, 32 cabezas y 16 cabezas KV, mas un puente de codigo (*code bridge*) de 1024 entradas que condiciona la propuesta del borrador con la salida del modelo objetivo. Esta pensado para el runtime `dmlx` nativo sobre Metal en Apple Silicon (`is_dspine=1`) y es compatible con el contrato de checkpoint del DSpine de Tencent (`dspine_mlx` / `sglang_dspine`).
 
-Su relevancia actual es practica: permite aprovechar Gemma 4 31B en Mac con GPU integrada, un escenario donde la decodificacion autoregresiva es el cuello de botella. El repo ocupa 5.7 GB en formato safetensors/MLX y se publica bajo licencia Apache 2.0.
+Es relevante porque la decodificacion especulativa es una de las pocas tecnicas que reduce la latencia de decodificacion sin cambiar la distribucion final de salida: el modelo objetivo verifica los tokens propuestos y solo se aceptan los que coinciden. Un borrador destilado de 2,85B de pesos frente a un objetivo de 31B ofrece una ratio de compresion de aproximadamente 10,9x en parametros, lo que puede permitir aceleraciones notables en equipos Apple Silicon donde un modelo de 31B a 4 bits ya ocupa una fraccion importante de la memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal GQA (modelo borrador de decodificacion especulativa por bloque paralelo adyacente-causal) |
-| Parametros totales | 2.851.080.192 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors para MLX; no se detallan variantes cuantizadas) |
-| Idiomas soportados | No disponible |
+| Arquitectura | DSpine (*adjacent-causal block-parallel speculative draft*): backbone de 5 capas causales GQA + puente de codigo condicionado por el objetivo |
+| Parametros totales | 2.851.080.192 (pesos completos segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; la card solo menciona la integracion con `dmlx` y `sglang_dspine`) |
+| Idiomas soportados | no disponible (depende del modelo objetivo `google/gemma-4-31B-it`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria MLX) |
-
-Especificaciones adicionales de la arquitectura del borrador:
-
-| Parametro | Valor |
-|---|---|
-| Modelo objetivo | `google/gemma-4-31B-it` |
-| Capas objetivo (`target_layer_ids`) | `[1, 17, 29, 47, 59]` |
-| Capas del borrador | 5 capas causales GQA |
-| Dimension oculta (`H`) | 5376 |
-| Dimension intermedia (`I`) | 21504 |
-| Cabezas de atencion (`nh`) / KV (`nkv`) | 32 / 16 |
-| Dimension de cabeza (`hd`) | 256 |
-| Puente de codigo (`code_size`, `rank`, `head_topk`, `block_size`) | 1024, 512, 16, 8 |
+| Modelo objetivo | `google/gemma-4-31B-it` (`target_layer_ids = [1, 17, 29, 47, 59]`) |
+| Dimensiones del borrador | `H=5376`, `I=21504`, `nh=32`, `nkv=16`, `hd=256` |
+| Puente de codigo | `code_size=1024`, `rank=512`, `head_topk=16`, `block_size=8` |
+| Tamano del repositorio | 11,4 GB |
+| Libreria / runtime | `mlx` (Metal nativo via `dmlx`, flag `is_dspine=1`) |
+| Descargas / likes | 46 / 0 |
+| Fecha de creacion | 2026-12-26 |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El borrador emplea un backbone de 5 capas causales GQA con atencion agrupada por consultas (32 cabezas de consulta, 16 de clave-valor, dimension de cabeza 256 y dimension oculta 5376). Sobre ese backbone se anade un puente de codigo (`code_size=1024`, `rank=512`, `head_topk=16`, `block_size=8`) que conecta el modelo objetivo con el borrador para la decodificacion especulativa por bloque paralelo adyacente-causal: el borrador propone bloques de hasta 8 tokens que se validan contra el modelo Gemma 4 31B.
+El modelo implementa una propuesta especulativa por bloques de tamano 8 (`block_size=8`) usando causalidad adyacente en lugar de causalidad estricta, de modo que las 5 capas del borrador pueden calcular en paralelo la propuesta de un bloque entero. El backbone GQA de 5 capas (dimension oculta 5376, 32 cabezas de atencion, 16 cabezas KV, dimension de cabeza 256, dimension intermedia FFN 21504) se refina mediante un puente de rango 512 sobre un espacio de codigo de 1024 entradas y una seleccion top-16 de cabezas del modelo objetivo.
 
-El entrenamiento se realiza por destilacion en dos pasadas: una primera pasada de entropia cruzada causal paralela y una segunda pasada de refinamiento con ultima escritura exacta y teacher forcing (`exact-sender teacher-forced last-write refinement CE`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre etapas de RLHF o DPO. El autor atribuye el pipeline de destilacion y el runtime de inferencia Metal al repositorio `zouyee/dmlx`, y la arquitectura DSpine al articulo arXiv:2609.36173.
+Las caracteristicas del modelo objetivo se extraen de las capas `[1, 17, 29, 47, 59]` de `google/gemma-4-31B-it`, que actuan como entrada condicionante del borrador. El entrenamiento es 100% on-policy sobre autogeneracion con la plantilla de chat y emplea una destilacion en dos pasadas: una pasada 1 con entropia cruzada causal paralela y una pasada 2 con entropia cruzada de refinamiento *last-write* con profesor forzado (teacher forcing) exacto del emisor. El pipeline de destilacion y el runtime Metal asociado se publican en el repositorio `dmlx`.
 
 ## Capacidades
 
-- No genera respuestas de usuario por si mismo: es un borrador para decodificacion especulativa del modelo objetivo `google/gemma-4-31B-it`.
-- Propuesta de bloques de tokens en paralelo (`block_size=8`) para acelerar la decodificacion del modelo objetivo.
-- Integracion nativa con Metal en Apple Silicon mediante `dmlx` (`is_dspine=1`).
-- Compatibilidad de checkpoint con los runtimes de Tencent DSpine (`dspine_mlx` y `sglang_dspine`).
-- Hereda conceptualmente las capacidades del modelo objetivo Gemma 4 31B (generacion de texto, codigo, razonamiento, tool calling), pero no se listan capacidades propias verificadas en la informacion disponible.
-- Soporte multilingue: no disponible en la informacion del borrador (depende del modelo objetivo).
+- Generacion de propuestas de tokens en paralelo (bloques de 8) para decodificacion especulativa con el modelo objetivo `google/gemma-4-31B-it`.
+- No es un modelo de chat autonomo: su salida no debe usarse como respuesta final sin verificacion del modelo objetivo.
+- Verificacion de hipotesis por bloque: el objetivo valida los tokens propuestos y acepta o descarta el sufijo inconsistente.
+- Compatible con el contrato de checkpoint DSpine de Tencent (`dspine_mlx` / `sglang_dspine`) y con el runtime Metal `dmlx` con `is_dspine=1`.
+- Capacidades multilingues, vision, tool calling y razonamiento: no disponibles para el borrador; dependen del modelo objetivo.
+- Ejecucion optimizada para Apple Silicon mediante MLX y Metal.
 
 ## Casos de uso
 
-- Aceleracion de Gemma 4 31B en Mac con Apple Silicon: desplegar el borrador junto al modelo objetivo en `dmlx` con Metal para reducir la latencia por token en generacion autoregresiva, aprovechando los bloques paralelos de 8 tokens.
-- Servidores de inferencia con SGLang: reutilizar el contrato de checkpoint DSpine (`sglang_dspine`) para integrar el borrador en un servidor de inferencia que sirva `google/gemma-4-31B-it` con decodificacion especulativa.
-- Asistentes de codigo locales en portatiles Mac: mantener el modelo objetivo de 31B para tareas de generacion de codigo y usar el borrador para reducir el tiempo de respuesta percibido en entornos sin GPU dedicada.
-- Investigacion sobre decodificacion especulativa: servir como implementacion de referencia de un borrador destilado con backbone de 5 capas GQA para experimentar con `target_layer_ids`, `block_size` y el esquema de destilacion en dos pasadas.
-- Evaluacion comparativa de runtimes: medir ganancias de throughput entre decodificacion autoregresiva estandar y decodificacion especulativa con bloque paralelo en `dmlx` frente a otros backends compatibles.
-- Generacion de texto de largo recorrido en local: tareas como resumen de documentos o traduccion en lotes donde la latencia acumulada domina, aprovechando que el borrador no anade carga de memoria significativa en relacion con el modelo objetivo de 31B.
+- Aceleracion de inferencia local de `gemma-4-31B-it` en Apple Silicon: el borrador propone bloques de 8 tokens, el modelo de 31B los verifica y el resultado final es identico al de la decodificacion autoregresiva. Es el caso de uso principal dado que el checkpoint esta disenado para el runtime `dmlx` con Metal nativo.
+- Servidores de desarrollo con `sglang_dspine`: al ser compatible con el contrato de checkpoint de Tencent DSpine, se puede integrar en un motor SGLang que soporte el formato `dspine_mlx` para servir el modelo objetivo con latencia reducida.
+- Evaluacion de tecnicas de decodificacion especulativa: sirve como punto de referencia reproducible con un checkpoint destilado frente a un borrador generico, con puente de codigo y seleccion top-16.
+- Inferencia interactiva en portatiles con memoria unificada: al sumar solo 2,85B de pesos al objetivo, el coste de memoria del borrador es una fraccion pequena del total y permite mantener tiempos de respuesta aceptables en chats multi-turno.
+- Sistemas de generacion de codigo asistida en local: sobre el objetivo (que soporta razonamiento y codigo), el borrador acelera la produccion de completados largos, donde la decodificacion especulativa tiene mayores ganancias al ser mas aceptable el prefijo propuesto.
+- Investigacion en destilacion on-policy: la receta de dos pasadas (CE paralela + refinamiento *last-write*) puede replicarse sobre otros modelos base de tamano similar para obtener borradores especificos de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de precisión de aceptación, speedup, MMLU, HumanEval ni GSM8K en la model card ni en los metadatos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de aceptacion (*acceptance rate*), aceleraciones (*speedup*) ni comparativas con otros borradores.
 
 ## Requisitos de hardware
 
-- El borrador esta disenado para Apple Silicon con Metal mediante `dmlx`; no se detalla soporte CUDA en la informacion disponible.
-- Repo de 5.7 GB en safetensors; los pesos ponderados ocupan 2.851.080.192 parametros. El consumo de memoria real dependeria del modelo objetivo Gemma 4 31B, que se ejecuta en paralelo durante la decodificacion especulativa.
-- VRAM/unified memory estimada para el borrador: no disponible. Para el modelo objetivo de 31B conviene disponer de memoria unificada suficiente para cargar el modelo (los pesos completos en precision alta rondarian decenas de GB; no se confirma en la informacion).
-- GPU recomendadas: no disponible. Por diseno, Apple Silicon (familia M) con soporte Metal; no se indican modelos concretos como A100, H100, RTX 4090 u otros.
-- Opciones de despliegue: `dmlx` (Metal nativo, `is_dspine=1`), `dspine_mlx` y `sglang_dspine`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. No se publican cifras de speedup ni de tasa de aceptacion.
+- El checkpoint es un modelo borrador de 2,85B parametros con 11,4 GB en safetensors (pesos completos en precision de entrenamiento). Ademas del borrador, hay que cargar el modelo objetivo `gemma-4-31B-it`, cuyo requisito de memoria no se detalla en la informacion disponible.
+- Plataforma objetivo: Apple Silicon con Metal, mediante la libreria `mlx` y el runtime `dmlx` (`is_dspine=1`). No hay indicacion de soporte para CUDA en esta ficha.
+- Opciones de despliegue: `dmlx` (nativo Metal) y `sglang_dspine` / `dspine_mlx` por compatibilidad de contrato de checkpoint. No se mencionan GGUF, llama.cpp, Ollama, vLLM ni TGI.
+- VRAM estimada: no disponible. La memoria total dependera del modelo objetivo cargado y de la cuantizacion que aplique el runtime, no solo del borrador.
+- Latencia y throughput: no disponibles; la card no publica tasas de aceptacion ni aceleraciones medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Rol | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zouyee/gemma-4-31B-it-DSpine | Borrador especulativo para Gemma 4 31B | 2.851.080.192 | No disponible | Apache 2.0 | Hugging Face, MLX/Metal, SGLang DSpine |
-| google/gemma-4-31B-it | Modelo objetivo asistente | No disponible en la ficha | No disponible | No disponible | Hugging Face (modelo base referenciado) |
-| Borradores EAGLE/Medusa para Gemma | Borrador especulativo alternativo | No disponible | No disponible | No disponible | No disponible |
-| Alternativas DSpine de Tencent | Borradores con contrato `dspine_mlx` | No disponible | No disponible | No disponible | Repositorio y runtimes de Tencent (referidos en la model card) |
+| `zouyee/gemma-4-31B-it-DSpine` | 2.851.080.192 | no disponible | Borrador especulativo DSpine para `gemma-4-31B-it` | Apache 2.0 | Hugging Face, 46 descargas |
+| Borradores especulativos genericos (p. ej. variantes de tamano ~1-3B) | ~1-3B | no disponible | Borrador de uso general | variable | no disponible en esta busqueda |
+| `google/gemma-4-31B-it` | ~31B (no disponible exacto) | no disponible | Modelo objetivo, uso generativo general | no disponible | Hugging Face (referenciado como base) |
 
-No hay datos de rendimiento comparativo publicados en la informacion disponible; la comparativa se limita a rol, licencia y disponibilidad de despliegue.
+No se dispone de datos suficientes en la informacion proporcionada para comparar tasas de aceptacion o aceleracion frente a otros borradores.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: solo tiene sentido emparejado con `google/gemma-4-31B-it` y con un runtime que implemente decodificacion especulativa DSpine.
-- La informacion sobre contexto, idiomas, cuantizaciones y uso comercial del modelo base no esta disponible; la licencia Apache 2.0 del repo debe verificarse frente a las condiciones del modelo objetivo Gemma.
-- Al ser un modelo recien creado (26 de diciembre de 2026), con 0 descargas y 0 likes, no hay evidencia comunitaria de estabilidad, tasa de aceptacion ni calidad en produccion.
-- El repo ocupa 5.7 GB; no se describen variantes cuantizadas que reduzcan el pie de memoria.
-- Dependencia de hardware: el soporte declarado es Metal/Apple Silicon via `dmlx`; no se garantiza funcionamiento en CUDA u otros backends.
-- Riesgo de degradacion de calidad si el modelo objetivo o los `target_layer_ids` configurados difieren de `[1, 17, 29, 47, 59]`.
-- Riesgo de alucinacion y sesgos: no evaluables a partir de la informacion disponible del borrador, ya que hereda el comportamiento del modelo objetivo.
-- Los metadatos incluyen la etiqueta `qwen3`, que no coincide con el modelo base declarado `google/gemma-4-31B-it`; conviene comprobar la procedencia de esa etiqueta antes de reutilizar el checkpoint.
+- El modelo no es utilizable como generador autonomo: solo produce propuestas que el modelo objetivo debe verificar. Usarlo sin el objetivo introduce riesgo de alucinacion y salida incorrecta.
+- No hay datos publicados sobre sesgos, cobertura idiomatica ni limitaciones de contexto del borrador; hereda indirectamente las del modelo objetivo en cuanto a calidad de la salida final.
+- La licencia Apache 2.0 aplica al propio checkpoint, pero `google/gemma-4-31B-it` tiene su propia licencia (no detallada en esta ficha). Es obligatorio revisar los terminos del modelo base antes de uso comercial conjunto.
+- Fuerte dependencia del runtime: el checkpoint quedo destilado para `dmlx` (Metal) y para el contrato `dspine_mlx` / `sglang_dspine`. Su uso fuera de esas rutas puede degradar la tasa de aceptacion o ser incompatible.
+- `target_layer_ids` y la configuracion del puente de codigo estan ajustados a `gemma-4-31B-it`; usar el borrador con otro modelo objetivo o con otra version del mismo invalida la destilacion.
+- Repositorio con 0 likes y 46 descargas en el momento de la consulta: no hay evidencia de comunidad ni de pruebas independientes.
+- La etiqueta `qwen3` aparece en los tags del Hub sin explicacion en la model card; conviene no asumir arquitectura Qwen.
+- No hay informacion sobre cuantizaciones soportadas, ni sobre comportamiento con contexto largo, ni sobre estabilidad numerica en Metal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zouyee/gemma-4-31B-it-DSpine
+- Repositorio del pipeline de destilacion y runtime Metal (`dmlx`): https://github.com/zouyee/dmlx
+- Articulo de la arquitectura DSpine (arXiv:2609.36173): https://arxiv.org/abs/2609.36173
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Runtime y pipeline de destilacion: https://github.com/zouyee/dmlx
-- Articulo DSpine: https://arxiv.org/abs/2609.36173

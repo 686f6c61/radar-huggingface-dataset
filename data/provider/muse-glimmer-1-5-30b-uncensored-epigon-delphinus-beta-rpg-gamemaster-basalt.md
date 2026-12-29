@@ -2,108 +2,96 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-Basalt es un paquete de pesos cuantizados en formato `.basalt` (v2) del modelo Muse-Glimmer-1.5 30B, publicado por el usuario Provider dentro de su serie "Epigon Delphinus Constellation". El modelo base es un fine-tuning de 30.000 millones de parámetros orientado a rol (roleplay), escritura creativa y dirección de partidas de rol de mesa (TTRPG), con soporte nativo de tool calling para Open Game Master y SillyTavern.
+Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-Basalt es un paquete de cuantización en formato `.basalt` (`v2`) de un modelo de 30.000 millones de parámetros ajustado para juegos de rol de mesa, escritura creativa y narración interactiva, con vision y tool calling nativo. Lo publica el usuario Provider dentro de la serie Epigon Delphinus y deriva del modelo base `Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster` (relación de cuantización).
 
-Esta variante concreta, etiquetada como "Basalt", no es un fine-tuning adicional sino una cuantización a NVFP4 (tipo 45, `NVFP4_PLANES`) de los pesos BF16 de la versión Beta v3.3, pensada para GPUs NVIDIA Blackwell (`sm_120`/`sm_121`). Incluye la torre de visión sin modificar y un drafter DFlash 2 para decodificación especulativa por bloques de 16 tokens, lo que según el autor multiplica el rendimiento frente a llama.cpp Q8_0.
+El objetivo del ajuste es reducir las negativas a peticiones y el "slop" típico de los LLM (clichés repetitivos y sermones moralizantes) manteniendo la coherencia de personaje en aventuras de múltiples turnos, y emitir llamadas a herramientas estructuradas (acciones de combate, tiradas de habilidad y generación de imágenes) sin filtrar respuestas falsas de herramienta dentro de la prosa. Está diseñado para integrarse en Open Game Master y SillyTavern.
 
-Su relevancia radica en que demuestra un flujo de cuantización de precisión muy baja (FP4) con decodificación especulativa integrada para modelos de 30B en una sola GPU de estación de trabajo, algo poco habitual en el ecosistema de pesos abiertos.
+Es relevante porque ofrece tres variantes de cuantización pensadas para GPUs NVIDIA Blackwell de consumo: una NVFP4 para 24 GB o más, y dos variantes STQ-Trellis (PAIR1) de 13,93 GiB y 12,46 GiB que caben en tarjetas de 16 GB y 12 GB con visión y DFlash 2 incluidos. La licencia declarada es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla si denso o MoE; el nombre "30B" y la ausencia de parámetros activos sugieren denso) |
-| Parametros totales | 30B (según nombre del modelo; no se detalla desglose) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (`E2M1` con escalas `UE4M3` por bloque de 16, `weight_scale_2` FP32 compartido); normas en BF16; torre de visión en MXFP8/NVFP4 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | No disponible (modelo base de 52 capas según el detalle de proyecciones cuantizadas; tipo transformer no confirmado) |
+| Parámetros totales | 30B (según el nombre del modelo) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | 128K texto / 64K visión en la variante STQ de 16 GB; no disponible en el resto |
+| Tipos de cuantización | NVFP4_PLANES (4,0 bpw); STQ-Trellis PAIR1 3,50–3,75 bpw en atención / 3,00–3,25 bpw en MLP; STQ-Trellis PAIR1 3,00–3,25 bpw en atención / 2,50–2,75 bpw en MLP |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt v2 (`.basalt`, 17,98 GiB / 19.307.680.000 bytes); existen también BF16, GGUF y LoRA en la serie |
-| Libreria | Basalt v0.9.0+ (verificado en v0.10.0) |
-| Hardware objetivo | NVIDIA Blackwell (`sm_120`/`sm_121`) |
-| Decodificacion especulativa | DFlash 2, bloques de 16 tokens (`--spec 16`), 1,74 GiB |
+| Formato de pesos | `.basalt` (v2, librería Basalt); existen variantes BF16, GGUF y LoRA del modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Muse-Glimmer-1.5 30B, sobre el que se aplicó un fine-tuning "Uncensored Epigon-Delphinus Beta v3.3" orientado a rol, escritura creativa y Game Master de TTRPG, con reducción de rechazos y de "slop" (clichés y sermonización). Las etiquetas de la model card mencionan DPO, "deslopped" y "uncensored" como técnicas de ajuste, así como tool calling y function calling nativos, pero no se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset ni la metodología exacta de DPO.
+El paquete `Basalt` contiene tres archivos cuantizados del modelo base: `NVFP4` (17,98 GiB de archivo, 16,33 GiB de pesos en GPU, 18,07 GiB con DFlash 2), `STQ-3.00bpw-Attn3.50` (13,93 GiB de archivo, 12,26 GiB en GPU, 14,00 GiB con DFlash 2) y `STQ-2.50bpw-Attn3.00` (12,46 GiB de archivo, 10,80 GiB en GPU, 12,54 GiB con DFlash 2). Las dos variantes STQ cuantizan 260 proyecciones de texto densas (52 capas × `attn_qgkv`, `attn_output`, `ffn_gate`, `ffn_up`, `ffn_down`) directamente desde el BF16 de la versión `v3.3` del modelo base, usando calibración Hessian Block-LDLQ con 65.000 tokens, procesado incoherente Hadamard-128 y codificación de trellis PAIR1 Viterbi de cola mordida de 16 bits (esquema `pair1-w16-v1`, con verificación de paso del 100 % según la model card).
 
-La innovación técnica de esta variante Basalt está en la cuantización: 262 matrices (embeddings, `lm_head`, atención `q/gate/k/v/o` y MLP `gate/up/down`) convertidas en GPU a códigos `E2M1` con escalas `UE4M3` en bloques de 16 y búsqueda de escalas por mínimo error cuadrático, más un `weight_scale_2` FP32 compartido por matriz apilada. Las normas centradas se conservan en BF16 byte a byte y los escalares estáticos `input_scale` del MLP se preservan de la release NVFP4 de Meta para la ruta W4A4. La torre de visión y el drafter DFlash 2 se toman sin modificar de los repositorios NVFP4 de Meta. El paquete se verificó con 7/7 secciones `sha256 ok` y 1.673 tensores alineados a 2 MiB.
+Todas las variantes incluyen intactos de las publicaciones originales el codificador de visión `ViT-G/14` y DFlash 2 (1,74 GiB, `--spec 16`), que actúa como módulo de decodificación especulativa. El modelo base incorpora DPO según las etiquetas de la ficha, pero no se detalla la composición del dataset de entrenamiento ni el número de tokens.
 
 ## Capacidades
 
-- Generación de texto creativo y narrativo: rol, escritura de historias y dirección de partidas de TTRPG (D&D y similares).
-- Tool calling y function calling nativos, con salida estructurada limpia (por ejemplo, llamadas XML a herramientas como `pc_attack` con parámetros JSON) sin filtrar respuestas falsas de herramientas al texto.
-- Soporte de agentes y razonamiento multi-paso para mecánicas de juego: acciones de combate, tiradas de habilidad y generación de imágenes.
-- Capacidad de visión (torre de visión incluida, tomada de la release NVFP4 de Meta).
-- Modo de razonamiento configurable (`reasoning_effort="low"` en las pruebas del autor).
-- Multilingüe: no disponible (no se especifican idiomas).
-- Integración específica con Open Game Master y SillyTavern.
-- Orientado a "uncensored": menos rechazos en contenido de ficción y rol.
+- Generación de texto creativo y narración de rol de mesa (TTRPG, D&D) con coherencia de personaje en conversaciones multi-turno.
+- Escritura de historias y ficción creativa con reducción declarada de clichés y de tono sermoneador.
+- Comprensión de imágenes (pipeline `image-text-to-text`) mediante el codificador de visión ViT-G/14.
+- Tool calling y function calling nativos orientados a acciones de combate, tiradas de habilidad y generación de imágenes.
+- Emisión de llamadas a herramientas estructuradas sin inyectar respuestas falsas de herramienta en el texto narrativo.
+- Modo sin censura ("uncensored") con menos negativas a peticiones.
+- Compatibilidad con Open Game Master y SillyTavern.
+- Etiquetas de razonamiento: no disponibles.
 
 ## Casos de uso
 
-- Dirección de partidas de rol de mesa (Game Master): el modelo mantiene el personaje y la coherencia narrativa a lo largo de aventuras multi-turno, emite llamadas estructuradas a herramientas para combate y tiradas de habilidad, y evita sermonizar o repetir clichés, lo que encaja con el flujo de Open Game Master.
-- Rol conversacional en SillyTavern: pensado para sesiones largas de roleplay con personajes persistentes, con reducción de rechazos y de "slop" para mantener el tono de ficción.
-- Escritura creativa asistida: generación de narrativa, diálogos y descripciones con menor tendencia a fórmulas repetitivas, útil para borradores de novelas o guiones.
-- Generación de imágenes dentro de la partida: el tool calling permite invocar herramientas de generación de imágenes desde la propia narración, con llamadas limpias separadas de la prosa.
-- Prototipado de agentes con herramientas: su salida XML estructurada y la baja tasa de fugas de respuestas falsas lo hacen adecuado para pipelines de agentes que requieren parsing fiable de llamadas.
-- Inferencia de alto rendimiento en una sola GPU Blackwell: con 17,98 GiB de pesos y decodificación especulativa, permite servir el modelo a velocidades de 233-615 tk/s en una RTX PRO 6000, útil para demos interactivas y entornos de investigación.
-- Evaluación de cuantización FP4: como referencia reproducible de un pipeline NVFP4 con verificación de integridad, útil para investigadores que comparan precisión y velocidad frente a Q8_0.
+- Partidas de rol en línea con un director de juego automatizado: el modelo mantiene personajes y trama a lo largo de turnos largos y emite llamadas a herramientas para tiradas y acciones de combate, lo que encaja con la integración declarada en Open Game Master.
+- Frontends de chat de personajes en SillyTavern: la cuantización STQ de 16 GB permite ejecutar el modelo en una sola GPU de consumo con 128K de contexto para sesiones extensas.
+- Narrativa interactiva con generación de imágenes por turno: el tool calling de generación de imágenes y el codificador ViT-G/14 permiten alternar texto e ilustraciones en la misma sesión.
+- Edición y escritura creativa de larga duración: el contexto largo y la reducción declarada de "slop" son adecuados para borradores de novelas o guiones por capítulos.
+- Prototipado de agentes de juego con acciones estructuradas: el modelo puede servir como núcleo de un entorno de simulación que consume tool calls verificables.
+- Investigación sobre alineación permisiva: el autor publica datasets asociados (Permissive Superalignment y Provider Universe Book) para evaluar el comportamiento con menos restricciones.
+- Despliegue en estaciones de trabajo modestas: la variante STQ de 12,46 GiB permite inferencia en GPUs de 12 GB renunciando al DFlash 2 (`--spec 0`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica mediciones de velocidad en una RTX PRO 6000 Blackwell Workstation Edition (96 GB VRAM, driver 617.42, cuBLAS 13.8.0):
-
-| Prueba | Resultado |
-|---|---|
-| Integridad de secciones | 7/7 `sha256 ok`, 1.673 tensores, alineación 2 MiB |
-| Velocidad vs. llama.cpp Q8_0 (46,5 tk/s) | 233 tk/s en RP (~5,0×) · 368-615 tk/s en tool calls (~7,9-13,2×) |
-| The Butler RP (`reasoning_effort="low"`, `--spec 16`) | 233 tk/s (768 tok en 3,296 s; 555/3360 borradores DFlash 2 aceptados = 3,48 tok/ventana) |
-| OGM `pc_attack` (`--spec 16`) | 368 tk/s (512 tok en 1,391 s; 421/1350 borradores = 5,68 tok/ventana; pico de 615 tk/s y 10,25 tok/ventana en los primeros 160 tok) |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,98 GiB de pesos más la torre de visión y el drafter DFlash 2 (1,74 GiB), por lo que se necesita holgadamente más de 20 GB para inferencia con contexto; el autor lo probó en 96 GB.
-- GPU recomendadas: NVIDIA Blackwell con `sm_120`/`sm_121` (por ejemplo, RTX PRO 6000 Blackwell Workstation Edition). El formato `.basalt` está ligado a estas arquitecturas.
-- ¿Cabe en GPU de consumo? No hay datos sobre RTX 4090/5090; el requisito de Blackwell y el tamaño de 17,98 GiB sugieren que una GPU de consumo Blackwell de 24-32 GB podría ser candidata, pero no está verificado en la información disponible.
-- Opciones de despliegue: Basalt v0.9.0+ (verificado en v0.10.0) con `--spec 16` para decodificación especulativa. Existen variantes GGUF y BF16 de la serie para otros runtimes, pero no se detalla su compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 233 tk/s en RP y 368-615 tk/s en tool calls según las pruebas del autor en RTX PRO 6000.
+- GPU NVIDIA Blackwell (`sm_120` / `sm_121`) con Basalt v0.9.0+ para NVFP4 y v0.11.0+ para STQ.
+- Variante NVFP4: 16,33 GiB de pesos en GPU, 18,07 GiB con DFlash 2; orientada a GPUs de 24 GB o más.
+- Variante STQ 3,00/3,50: 12,26 GiB de pesos en GPU, 14,00 GiB con DFlash 2; recomendada para 16 GB de VRAM (128K texto / 64K visión).
+- Variante STQ 2,50/3,00: 10,80 GiB de pesos en GPU, 12,54 GiB con DFlash 2; para 16 GB con contexto máximo y visión, o para 12 GB sin decodificación especulativa (`--spec 0`).
+- El repositorio ocupa 47,6 GB, lo que refleja que contiene los tres paquetes.
+- Opciones de despliegue: Basalt (librería nativa del formato); existen variantes BF16, GGUF y LoRA del modelo base para otros runtimes, pero no se detallan en esta ficha.
+- Latencia y throughput estimados: no disponibles. La decodificación especulativa DFlash 2 (`--spec 16`) se menciona como aceleración, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-Basalt (este) | 30B | No disponible | 233-615 tk/s en RTX PRO 6000 (autor) | Apache 2.0 | Basalt v2 (`.basalt`) |
-| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster (BF16) | 30B | No disponible | No disponible | Apache 2.0 | BF16 en Hugging Face |
-| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF | 30B | No disponible | 46,5 tk/s en Q8_0 (referencia del autor) | Apache 2.0 | GGUF |
-| NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster (Alpha, misma serie) | 95B totales, 7B activos (MoE) | No disponible | No disponible | Apache 2.0 | GGUF MXFP4, Basalt MXFP4+MTP+Vision, LoRA |
-| Gemma-4 12B / E4B / E2B Uncensored-Epigon-Delphinus (Gamma, Delta, Epsilon, misma serie) | 12B / 4B / 2B | No disponible | No disponible | Apache 2.0 | BF16, GGUF, LoRA |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B Epigon-Delphinus Beta Basalt (este) | 30B | 128K texto / 64K visión (STQ 16 GB) | Apache 2.0 | Basalt, 2.817 descargas |
+| NemoChonk-Nano 95B-A7B Epigon-Delphinus Alpha (Basalt) | 95B totales / A7B activos | No disponible | No disponible | Basalt, GGUF, LoRA |
+| Gemma-4 12B Epigon-Delphinus Gamma | 12B | No disponible | No disponible | BF16, GGUF, LoRA |
+| Modelo base BF16 de este ajuste | 30B | No disponible | Apache 2.0 | BF16, GGUF, LoRA |
 
-La comparativa se limita a las variantes de la propia serie; no se dispone de datos de modelos externos comparables en la información proporcionada.
+El resto de modelos comparables de la misma categoría (juegos de rol y escritura creativa sin censura a tamaño 30B) no está identificado en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan, pero el ajuste "uncensored" implica una reducción deliberada de rechazos que puede aumentar la probabilidad de contenido sensible o inapropiado.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual; el modelo está optimizado para ficción y rol, no para precisión factual.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide garantizar un rendimiento multilingüe o de contexto largo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los datasets asociados de la serie están bajo CC-BY-ND-4.0, lo que puede afectar a la redistribución de datos derivados.
-- Dependencia de hardware: el formato `.basalt` requiere Basalt v0.9.0+ y GPUs NVIDIA Blackwell (`sm_120`/`sm_121`); no es portable a otras arquitecturas sin reconvertir.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado el 2026-12-22; no hay evidencia de uso comunitario ni de validación independiente.
-- Verificación: las pruebas de velocidad e integridad son del propio autor en una única GPU; no hay réplica independiente.
-- El nombre incluye "Uncensored" y "RPG-GameMaster": el modelo no está orientado a tareas generales de asistencia ni a entornos donde se requieran salvaguardas estrictas.
+- Modelo "uncensored": es previsible que el filtrado de contenido sensible sea mínimo, lo que exige controles propios en aplicaciones de producción.
+- Riesgo de alucinación no cuantificado: no hay benchmarks que permitan estimar precisión factual o de razonamiento.
+- Idiomas soportados no especificados: no se puede garantizar calidad en castellano ni en otros idiomas distintos del inglés documentado.
+- Las cuantizaciones STQ a 2,50–3,75 bpw reducen el contexto efectivo o exigir desactivar DFlash 2 en GPUs de 12 GB.
+- Requiere GPUs Blackwell (`sm_120`/`sm_121`); no funciona en generaciones anteriores como Ampere o Ada salvo usando las variantes BF16 o GGUF del modelo base.
+- Los datos de rendimiento y longitud de contexto del modelo base no se han verificado en esta ficha.
+- Los datasets asociados se publican bajo CC-BY-ND-4.0, con restricción de obras derivadas.
+- La compatibilidad del formato `.basalt` está limitada a la librería Basalt, con versiones mínimas distintas por variante.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-Basalt
-- Modelo base BF16: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster
+- Modelo base: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster
 - Variante GGUF: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF
 - Variante LoRA: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Open Game Master: https://opengamemaster.com · https://github.com/Lebbitheplow/open-game-master
-- SillyTavern: https://sillytavern.app · https://github.com/SillyTavern/SillyTavern
-- Release NVFP4 de Meta (torre de visión): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Release NVFP4 assistant de Meta (DFlash 2): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+- Open Game Master: https://opengamemaster.com — https://github.com/Lebbitheplow/open-game-master
+- SillyTavern: https://sillytavern.app — https://github.com/SillyTavern/SillyTavern
+- Basalt: https://github.com/jesdga95/basalt
 - Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
 - Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset
-- Variantes de la serie Epigon Delphinus (Alpha, Gamma, Delta, Epsilon): enlaces en la tabla de la model card del repositorio principal.

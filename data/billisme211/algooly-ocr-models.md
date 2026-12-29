@@ -2,51 +2,64 @@
 
 ## Resumen
 
-Algooly Local OCR Models es un repositorio de distribucion en Hugging Face que agrupa los pesos y configuraciones en formato ONNX de la cadena de procesamiento OCR offline de Algooly, una aplicacion orientada a reconocimiento de texto en competiciones de programacion. El repositorio, publicado por BillIsMe211, no contiene un unico modelo sino un conjunto de ocho ficheros que cubren deteccion de texto, reconocimiento de texto, OCR en vietnamita, analisis de layout documental, reconocimiento de tablas y configuracion para reconocimiento de formulas.
+Algooly Local OCR Models es un repositorio de distribucion en Hugging Face Hub que agrupa los pesos ONNX y ficheros de configuracion del pipeline de OCR offline de Algooly, una aplicacion que procesa enunciados de programacion competitiva. El repositorio lo mantiene el usuario BillIsMe211 y actua como canal independiente de las releases de la aplicacion (canal B), de modo que los modelos pueden actualizarse sin publicar una nueva version del IDE. No es un modelo unico, sino una coleccion de siete paquetes que cubren deteccion de texto, reconocimiento de texto, OCR en vietnamita, analisis de layout de documentos, reconocimiento de tablas y reconocimiento de formulas.
 
-La version de la cadena OCR es la 4.2.7 y la huella total de los modelos es de 61,81 MB repartidos en ocho ficheros, lo que indica un diseno claramente orientado a inferencia local en dispositivos con recursos limitados. El paquete de deteccion y el de reconocimiento emplean los modelos PP-OCRv5 mobile en formato ONNX, mientras que el reconocimiento especifico de vietnamita usa `viesvtr_v7.onnx` (29,26 MB), el mayor componente del repositorio.
+El conjunto ocupa 95,51 MB repartidos en 9 ficheros, todos en formato ONNX, lo que permite inferencia local sin GPU dedicada y con requisitos de memoria bajos. El pipeline declarado es la version 4.2.7. La relevancia principal estriba en el caso de uso: leer enunciados de problemas con formulas matematicas y tablas en un entorno sin conexion, combinando modelos ligeros (PP-OCRv5 mobile, PP-DocLayout-S, SLANet Plus) con un reconocedor especifico de formulas (FormulaNet).
 
-Es relevante ahora porque muestra un patron de distribucion de modelos OCR empaquetados como "canal B" independiente de las versiones de la aplicacion, con actualizacion delta mediante manifiesto y verificacion por SHA-256, un esquema util para desplegar modelos en productos de escritorio sin atar la actualizacion de pesos al ciclo de releases de la aplicacion.
+La informacion disponible es exclusivamente la model card y los metadatos del repositorio: no hay datos de parametros, contexto, idiomas soportados ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelos ONNX; componentes PP-OCRv5 mobile, PP-DocLayout-S, SLANet-Plus y un modelo vietnamita no especificado) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelos de vision/OCR, no modelos de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuyen directamente en ONNX) |
-| Idiomas soportados | no disponible; el repositorio incluye un paquete especifico de vietnamita (`viesvtr_v7.onnx`) y un diccionario PP-OCRv5 |
+| Arquitectura | No disponible (pesos ONNX; el autor no describe la arquitectura interna de cada submodelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (los modelos son de vision y OCR, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (los ficheros se distribuyen ya en ONNX, presumiblemente comprimidos por el exportador, sin tabla de cuantizaciones publicada) |
+| Idiomas soportados | No disponibles en metadatos; la model card indica un paquete especifico para vietnamita (`vietnamese-ocr`) y el resto usa diccionarios PP-OCRv5 |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`.onnx`) y ficheros auxiliares JSON/TXT (`calibration.json`, `ppocrv5_dict.txt`, `formulanet_config.json`) |
+| Formato de pesos | ONNX (`.onnx`) acompanado de JSON de calibracion y configuracion, y diccionario de caracteres en texto plano |
+| Version del pipeline OCR | 4.2.7 |
+| Fecha de publicacion del repositorio | 2026-12-26 |
+| Tamano del repositorio | 0,1 GB (95,51 MB de huella unica en 9 ficheros) |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna de los modelos ni sobre los datos de entrenamiento, el numero de tokens o imagenes, la composicion de los datasets o si se aplicaron tecnicas de ajuste como RLHF o DPO. Por los nombres de fichero, el repositorio combina componentes de la familia PP-OCRv5 en variante mobile (`PP-OCRv5_mobile_det_infer.onnx` de 4,60 MB para deteccion y `PP-OCRv5_mobile_rec_infer.onnx` de 15,77 MB para reconocimiento, acompanados de `ppocrv5_dict.txt` de 0,07 MB y `calibration.json`), un modelo de layout documental `pp_doclayout_s.onnx` de 4,69 MB, un modelo de reconocimiento de tablas `slanet_plus.onnx` de 7,40 MB, un modelo vietnamita `viesvtr_v7.onnx` de 29,26 MB y un fichero de configuracion `formulanet_config.json` de 0,02 MB compartido por los paquetes de reconocimiento de formulas y de enunciados completos.
+La model card no documenta arquitectura ni proceso de entrenamiento de los modelos. Lo que si describe es la composicion del paquete, que corresponde a un pipeline OCR clasico de dos etapas mas modulos auxiliares:
 
-El principal rasgo tecnico documentado no es de arquitectura sino de distribucion: el repositorio publica un manifiesto `ocr-models-manifest.json` que Algooly consulta para comparar el SHA-256 de cada fichero instalado localmente, descargar solo los ficheros modificados (actualizacion delta) e instalarlos en un directorio de superposicion escribible `<userData>/models` con intercambio atomico y rollback si se detecta una discrepancia de integridad. El repositorio tambien documenta las sumas SHA-256 (prefijos) de los ocho ficheros, lo que permite verificar la procedencia de los pesos. No se indica si los modelos se entrenaron especificamente para el dominio de competiciones de programacion o si simplemente se reutilizan modelos OCR generales.
+- `text-detection` (`PP-OCRv5_mobile_det_infer.onnx`, 4,60 MB): deteccion de cajas de texto.
+- `text-recognition` (`PP-OCRv5_mobile_rec_infer.onnx`, 15,77 MB, mas `calibration.json` y `ppocrv5_dict.txt`): reconocimiento de caracteres.
+- `vietnamese-ocr` (`viesvtr_v7.onnx`, 29,26 MB): reconocedor especifico para vietnamita.
+- `document-layout` (`pp_doclayout_s.onnx`, 4,69 MB): clasificacion de regiones del documento.
+- `table-recognition` (`slanet_plus.onnx`, 7,40 MB): extraccion de estructura de tablas.
+- `formula-recognition` y `full-statement-ocr` (`formulanet.onnx`, 33,71 MB, mas `formulanet_config.json`): reconocimiento de formulas matematicas.
+
+La innovacion operativa destacable no esta en el entrenamiento sino en el mecanismo de distribucion: la aplicacion descarga `ocr-models-manifest.json`, compara el SHA-256 local de cada fichero con el del manifiesto y baja solo los ficheros cambiados (actualizaciones delta) en un directorio de superposicion escribible (`<userData>/models`), con intercambio atomico y rollback si el hash no coincide. Los checksums SHA-256 de los nueve ficheros se publican en la propia model card.
 
 ## Capacidades
 
-- Deteccion de regiones de texto en imagenes mediante `PP-OCRv5_mobile_det_infer.onnx`.
-- Reconocimiento de texto a partir de las regiones detectadas con `PP-OCRv5_mobile_rec_infer.onnx` y el diccionario `ppocrv5_dict.txt`.
-- Reconocimiento de texto en vietnamita mediante el paquete `vietnamese-ocr` (`viesvtr_v7.onnx`).
-- Analisis de layout documental (segmentacion de bloques, parrafos y elementos de pagina) con `pp_doclayout_s.onnx`.
-- Reconocimiento de estructuras de tabla con `slanet_plus.onnx`.
-- Paquetes declarados para reconocimiento de formulas y de enunciados completos, aunque en el repositorio solo se distribuye su fichero de configuracion `formulanet_config.json`.
-- Actualizacion incremental y verificacion de integridad mediante manifiesto y SHA-256.
-- No se documentan capacidades de generacion de texto, razonamiento general, tool calling, agentes, vision generativa ni audio.
+- Deteccion de texto en imagenes y escaneos.
+- Reconocimiento de texto impreso mediante diccionario PP-OCRv5.
+- OCR de documentos en vietnamita con un modelo dedicado.
+- Segmentacion y clasificacion de layout de documentos (bloques de texto, titulos, etc.).
+- Reconocimiento de la estructura de tablas.
+- Reconocimiento de formulas matematicas (FormulaNet).
+- Procesamiento completo de enunciados ("full-statement-ocr") combinando los modulos anteriores.
+- Ejecucion 100 % local y offline en formato ONNX.
+- Actualizacion incremental por hash SHA-256 con rollback.
+- Soporte de tool calling, agentes o reasoning multi-paso: no disponible.
+- Capacidades multimodales de lenguaje natural: no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de enunciados de problemas de programacion: la combinacion de deteccion, reconocimiento y analisis de layout permite extraer texto estructurado de capturas o PDFs de problemas y convertirlo en entrada procesable por la aplicacion.
-- Extraccion de codigo y fragmentos de texto en imagenes: el paquete `text-recognition` con su diccionario PP-OCRv5 permite recuperar el contenido textual de capturas de editores o consolas.
-- Procesamiento de documentos en vietnamita: el paquete `vietnamese-ocr` cubre el reconocimiento de texto en ese idioma, algo que los modelos PP-OCRv5 por defecto podrian no resolver con precision.
-- Extraccion de tablas en documentacion tecnica: `slanet_plus.onnx` permite reconstruir tablas de especificaciones o resultados en formato estructurado.
-- Segmentacion de paginas complejas antes de OCR: `pp_doclayout_s.onnx` permite ordenar bloques (titulos, parrafos, tablas) y mejorar la calidad del reconocimiento en documentos de varias columnas.
-- Reconocimiento offline en escritorio sin conexion: el repositorio esta pensado para inferencia local con modelos ONNX de entre 4 y 30 MB, adecuado para instalaciones en equipos con recursos limitados y sin acceso a red.
-- Distribucion y mantenimiento de modelos en aplicaciones de escritorio: el mecanismo de manifiesto con actualizacion delta por SHA-256 sirve como ejemplo de despliegue de pesos independiente del ciclo de releases de la aplicacion.
+- Ingesta de enunciados de programacion competitiva desde capturas o PDF: el pipeline encadena deteccion, reconocimiento, layout y reconocimiento de formulas para convertir el enunciado completo en texto estructurado, que es exactamente el proposito declarado por los tags `competitive-programming` y `algooly`.
+- Extraccion de formulas matematicas en material docente: `formulanet.onnx` (33,71 MB) procesa expresiones que los reconocedores de texto generico degradan.
+- Digitalizacion de tablas en informes tecnicos: `slanet_plus.onnx` recupera la rejilla fila-columna, util para volcar a CSV o JSON.
+- OCR en vietnamita para documentacion administrativa o formularios: el paquete `vietnamese-ocr` cubre un idioma con diacriticos abundantes que el modelo base PP-OCRv5 mobile puede fallar.
+- Preprocesado de documentos para busqueda local: combinando `document-layout` con reconocimiento se puede trocear un PDF escaneado en secciones indexables sin salir del equipo.
+- Aplicaciones de escritorio con despliegue offline: el modelo completo pesa menos de 100 MB en ONNX, por lo que se puede empaquetar en un instalador o descargar en la primera ejecucion sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +67,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el peso conjunto de los modelos es de 61,81 MB, por lo que la huella en memoria de los modelos ONNX cargados simultaneamente sera del orden de decenas de megabytes, a lo que se suma la memoria de las activaciones, no documentada.
-- GPU recomendadas: no se especifican; por el tamano de los modelos, la inferencia es viable en CPU y en GPU de gama baja.
-- Compatibilidad con GPU de consumo: los tamanos (4,60 MB a 29,26 MB por modelo) sugieren que caben en practicamente cualquier GPU de consumo, aunque el autor no publica requisitos.
-- Opciones de despliegue: el formato es ONNX, por lo que resulta compatible con ONNX Runtime, que es el entorno implicito del proyecto; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos OCR).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; al tratarse de modelos ONNX de entre 4,6 y 33,7 MB, la inferencia es viable en CPU y en GPUs integradas. La suma de todos los pesos es inferior a 100 MB.
+- GPU recomendadas: no hay requisitos publicados. Cualquier GPU consumer sirve como aceleracion opcional (el pull original de PP-OCRv5 mobile suele ejecutarse en CPU); no se mencionan A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, con amplio margen, dado el tamano total del pipeline.
+- Opciones de despliegue: ONNX Runtime (el formato publicado); compatible con proveedores de ejecucion CPU y CUDA de ONNX Runtime. No se documentan exportaciones a GGUF, vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Algooly Local OCR Models (`BillIsMe211/algooly-ocr-models`) | no disponible (61,81 MB en 8 ficheros) | no aplica | sin benchmarks publicados | MIT | Hugging Face, 0 descargas, 0 likes |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tamano | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| Algooly Local OCR Models | 95,51 MB (7 paquetes, 9 ficheros) | ONNX | MIT | Pipeline completo con formulas, tablas y vietnamita |
+| PP-OCRv5 mobile (componentes) | ~20 MB entre det y rec | ONNX | Apache 2.0 | Modelo base del que derivan `PP-OCRv5_mobile_det/rec`; el repositorio de Algooly lo redistribuye |
+| Tesseract OCR | Variable (~15-50 MB por idioma) | Múltiples | Apache 2.0 | OCR clasico sin modulo de formulas ni layout |
+| Nougat / Donut | Cientos de MB a varios GB | Safetensors | MIT / Apache 2.0 | Transformers documento-a-markdown; mayor tamano y requisito de GPU |
+| Textract / Document AI (servicios) | No aplica | API | Propietaria | Dependencia de red; no funciona offline |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con otros modelos OCR de la misma categoria.
+En la informacion disponible no hay resultados de benchmarks que permitan comparar rendimiento numerico frente a estos alternativas.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados, por lo que no se puede evaluar la precision en deteccion, reconocimiento, tablas o layout.
-- No se detalla la arquitectura, el numero de parametros ni los datos de entrenamiento de ninguno de los modelos.
-- Los idiomas soportados no estan documentados de forma sistematica; solo se confirma un paquete especifico de vietnamita, y se desconoce que idiomas cubre `PP-OCRv5_mobile_rec_infer.onnx` con su diccionario.
-- Los paquetes `formula-recognition` y `full-statement-ocr` solo incluyen `formulanet_config.json` (0,02 MB), sin pesos asociados en el repositorio, por lo que su funcionamiento completo no esta garantizado solo con este canal de descarga.
-- Riesgo de alucinacion o de errores de reconocimiento: no hay datos; en OCR, la calidad depende de la resolucion de la imagen, la orientacion y el idioma, factores no documentados.
-- Sesgos conocidos: no disponibles.
-- La licencia MIT permite uso comercial y modificacion, siempre que se conserve el aviso de copyright y la licencia; conviene verificar el aviso exacto en el repositorio.
-- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el 2026-12-26, por lo que no existe validacion externa de la comunidad.
-- La ruta `billisme211/algooly-ocr-models` parece ser un canal de distribucion de una aplicacion concreta (Algooly); su uso fuera de ese ecosistema requeriria revisar los modelos individuales y sus licencias originales.
+- La model card no especifica parametros, arquitectura ni datos de entrenamiento: cualquier evaluacion tecnica adicional exige inspeccionar los ficheros ONNX.
+- Idiomas no documentados en los metadatos del repositorio; salvo el paquete de vietnamita, se desconoce la cobertura real del diccionario PP-OCRv5 incluido.
+- Riesgo de alucinacion de texto en OCR con imagenes degradadas o baja resolucion; no hay metricas publicadas de precision ni de tasa de error por caracter.
+- El repositorio es un canal de distribucion, no un artefacto autonomo: esta pensado para ser consumido por el cliente Algooly, con su manifiesto y politica de rollback. Un uso aislado requiere integrar manualmente los ficheros de calibracion y el diccionario.
+- Se desconoce la procedencia y los terminos de los submodelos PP-OCRv5, PP-DocLayout-S, SLANet Plus y FormulaNet redistribuidos; aunque la licencia declarada del repositorio es MIT, las licencias upstream de los componentes podrian imponer condiciones adicionales.
+- El autor es un perfil individual sin historial de descargas ni likes en el momento de la consulta; no hay garantia de mantenimiento ni de soporte.
+- No se publican requisitos de hardware ni cotas de latencia, por lo que las cifras de despliegue deben medirse en cada entorno.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BillIsMe211/algooly-ocr-models
-- URL del modelo (alternativa): https://huggingface.co/BillIsMe211/algooly-ocr-models
-- Manifiesto de modelos: `ocr-models-manifest.json` dentro del repositorio
-- Ficheros de pesos: `models/PP-OCRv5_mobile_det_infer.onnx`, `models/PP-OCRv5_mobile_rec_infer.onnx`, `models/pp_doclayout_s.onnx`, `models/slanet_plus.onnx`, `models/viesvtr_v7.onnx`
-- Ficheros auxiliares: `models/calibration.json`, `models/ppocrv5_dict.txt`, `models/formulanet_config.json`
-- Papers, blogs, repos y demos adicionales: no disponibles en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/BillIsMe211/algooly-ocr-models

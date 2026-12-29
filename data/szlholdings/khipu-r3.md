@@ -2,98 +2,114 @@
 
 ## Resumen
 
-khipu-r3 es un adaptador LoRA (formato PEFT) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, orientado a generacion de texto conversacional. El repositorio incluye, ademas del adaptador, un checkpoint fusionado en precision completa (`model.safetensors` + `config.json`) generado mediante una fusion en CPU del adaptador con su base declarada, segun consta en `merge_receipt.json`. La licencia declarada es Apache 2.0, heredada del modelo base.
+khipu-r3 es un adaptador LoRA (librería `peft`) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, orientado a generación de texto y conversación. El repositorio incluye, además del adaptador, un checkpoint fusionado a precisión completa en la raíz (`model.safetensors` + `config.json`) generado mediante una fusión en CPU documentada en `merge_receipt.json`. La licencia declarada es Apache 2.0 tanto para la tarjeta como para el modelo base.
 
-El proyecto se presenta como parte de la familia "Amawta · linea C" y se describe como una iteracion hermana o anterior de un modelo llamado Khipu que, segun la propia model card, permanece "gated" y sin promocionar mientras no se resuelva una condicion de abstencion restringida. La evidencia publicada es deliberadamente incompleta: la model card declara que los benchmarks estandar no se han ejecutado (`NOT RUN`) y que la evaluacion held-out figura como fallida (`FAIL`), con un unico resultado declarado de 1 acierto sobre 5 en una puerta canonica propia del autor.
+El proyecto se presenta como una iteración de la familia "Amawta · línea C" (nombre en quechua de exhibición, solo cosmético) y su relevancia es limitada: el propio autor marca el estado de la evidencia como parcial, con benchmarks estándar sin ejecutar (NOT_RUN), verificación de firma ausente (GAP) y una prueba held-out fallida (FAIL). El único resultado numérico declarado es un 20 % de acierto (1 de 5) en una puerta de evaluación propia denominada "SZL canonical held-out gate", no verificada.
 
-Su relevancia practica es limitada pero clara para quien evalua modelos: sirve como ejemplo de adaptador pequeno sobre un modelo base de 0.8B, con trazabilidad documental (recibos de entrenamiento, fusion y evaluacion) pero sin validacion independiente ni firmas criptograficas verificadas. No hay datos publicados de idiomas soportados ni de rendimiento en tareas estandar, por lo que cualquier uso en produccion exigiria evaluacion propia.
+Los datos de arquitectura, entrenamiento y rendimiento son casi inexistentes en la información disponible. Por tanto, esta ficha refleja lo que se puede verificar y marca explícitamente todo lo demás como no disponible, sin extrapolar del tamaño del repo ni del nombre.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el transformer Qwen/Qwen3.5-0.8B; el repo incluye tambien checkpoint fusionado en precision completa |
-| Parametros totales | No disponible (el recuento de parametros del Hub no esta verificado; la model card marca la escala como UNKNOWN) |
-| Parametros activos | No disponible (no es un modelo MoE) |
+| Arquitectura | Transformer, adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-0.8B; tipo de arquitectura del base: no disponible (tag `qwen3_5_text`) |
+| Parámetros totales | No disponible (el recuento del hub no está verificado; no se infiere del tamaño del repo) |
+| Parámetros activos | No aplica (no consta que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones publicadas) |
+| Tipos de cuantización | No disponible (el repo contiene safetensors en precisión completa fusionada y pesos de adaptador) |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT y checkpoint fusionado `model.safetensors` + `config.json`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT + checkpoint fusionado en la raíz del repo) |
+
+Datos adicionales del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID | SZLHOLDINGS/khipu-r3 |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Pipeline | text-generation |
+| Librería | peft |
+| Tamaño del repo | 6,1 GB |
+| Descargas | 162 |
+| Likes | 0 |
+| Creado | 2026-08-29 |
+| Actualizado | 2026-12-28 |
+| Revisión citada | b584c62c6844d1dcd9097e780221939115d755b6 |
+| Estado de la tarjeta | borrador no fusionado en el Hub (HUB_PR_UNMERGED) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto de registro es un adaptador LoRA entrenado sobre Qwen/Qwen3.5-0.8B, un modelo de la familia Qwen 3.5 de 0.8B parametros. El repositorio incluye ademas una fusion completa del adaptador en su base, realizada en CPU y documentada en `merge_receipt.json`, cargable directamente con `transformers`. La model card aclara que todas las cifras declaradas corresponden al adaptador y que los bytes fusionados no anaden ninguna afirmacion ni recibo held-out propio.
+Se trata de un adaptador LoRA entrenado sobre Qwen/Qwen3.5-0.8B, un modelo de texto del que la información disponible solo indica el identificador y el tag `qwen3_5_text`; no se detallan número de capas, dimensiones, mecanismo de atención ni longitud de contexto del base. El repositorio contiene además un checkpoint fusionado a precisión completa obtenido mediante una fusión en CPU del adaptador con su base declarado, documentada en `merge_receipt.json` (sha256 `602c7430454a2e54…`). El autor aclara que el adaptador es el artefacto de referencia para todas las cifras de la tarjeta y que los bytes fusionados no aportan ninguna afirmación adicional.
 
-Sobre el entrenamiento solo se publica un recibo (`training_receipt.laptop-blackwell.json`), lo que sugiere que se ejecuto en una GPU de portatil de arquitectura Blackwell; no se detallan numero de tokens, composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. Tampoco se documenta ninguna innovacion tecnica especifica (decodificacion especulativa, atencion lineal, modo de razonamiento, etc.). La model card indica que el codigo fuente procede de un repositorio GitHub (`szl-holdings/szl-forge`) sin commit fijado, y que el estado del borrador es `HUB_PR_UNMERGED`.
+No hay información sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas. Existe un `training_receipt.laptop-blackwell.json` (sha256 `ae73cddccdc3aedc…`) que sugiere un entrenamiento realizado en un portátil con GPU Blackwell, pero el contenido del recibo no está incluido en la información proporcionada. La tarjeta declara un estado de evidencia con LICENSE, BASE, TRAIN y EVAL presentes; SIGNED y GITHUB como huecos (GAP), HELD-OUT como fallido (FAIL) y STD BENCH como no ejecutado (NOT_RUN). El código fuente se atribuye al repositorio `szl-holdings/szl-forge` con la marca REPO_NAMED_NO_COMMIT, es decir, sin commit fijado.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline declarado (`text-generation`, tarea `conversational`).
-- Herencia potencial de las capacidades del modelo base Qwen3.5-0.8B; no se documentan capacidades especificas del adaptador.
+- Generación de texto en modo conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Herencia potencial de las capacidades de Qwen/Qwen3.5-0.8B, pero no documentadas en la información disponible.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas del Hub figura como no disponible).
-- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas del Hub figura como no disponible).
+- Modo "thinking" o etiquetas think: no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores LoRA de bajo coste: el repositorio permite estudiar el flujo completo de adaptador mas fusion en CPU sobre un base de 0.8B, util como plantilla para experimentos de ajuste fino en hardware modesto.
-- Prototipado conversacional en local: al partir de un modelo de 0.8B, puede ejecutarse en equipos sin GPU dedicada para pruebas de concepto de chat, siempre que se acepte la ausencia de benchmarks estandar.
-- Investigacion sobre trazabilidad de artefactos: los recibos de fusion, entrenamiento y evaluacion con hashes sha256 permiten auditar la cadena de custodia de un modelo, un caso de uso metodologico mas que de rendimiento.
-- Comparacion de tecnicas de fusion de adaptadores: el par adaptador + checkpoint fusionado en el mismo repo facilita medir diferencias de comportamiento entre cargar el LoRA sobre la base y cargar los pesos fusionados.
-- Generacion de texto de baja latencia en entornos embebidos: un base de 0.8B con pesos safetensors es viable en CPU o GPU consumer para tareas de completado corto, aunque el rendimiento real de este adaptador no esta medido.
-- Banco de pruebas de evaluacion propia: dado que los benchmarks estandar figuran como `NOT RUN`, el modelo es adecuado como sujeto para construir pipelines de evaluacion held-out antes de considerar cualquier despliegue.
+Debido a la ausencia de benchmarks estándar, de una prueba held-out superada y de documentación sobre el entrenamiento, los casos de uso son hipótesis condicionadas a una validación propia previa:
+
+- Evaluación experimental de adaptadores LoRA sobre modelos de 0,8 B: el repositorio permite estudiar cómo se comporta un adaptador fusionado frente al adaptador original en tareas de generación de texto de baja latencia, siempre que se reproduzcan antes las métricas internas.
+- Prototipado de asistentes conversacionales en local: al partir de un modelo base de 0,8 B, encaja en equipos sin GPU dedicada para pruebas de concepto, aunque no hay datos de calidad que lo respalden.
+- Investigación sobre trazabilidad y reproducibilidad de artefactos: el repo incluye recibos con sha256 (fusión, entrenamiento y evaluación de bytes exactos del 2026-11-07), útil como caso de estudio de documentación de procedencia en modelos abiertos.
+- Pipeline de pruebas de regresión de modelos: puede integrarse en un banco de pruebas que compare adaptadores de la misma familia (línea C, iteraciones r1 a r3) sobre un conjunto fijo de prompts.
+- Generación de texto en entornos con restricciones de memoria: un base de 0,8 B con adaptador LoRA permite desplegar en CPU o en GPU de gama de entrada, sujeto a medir la calidad real en la tarea objetivo.
+- Docencia y formación en PEFT: el repositorio es un ejemplo completo de estructura de repositorio con adaptador, checkpoint fusionado, recibos de fusión y tarjeta con matriz de evidencia.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son los unicos declarados por el autor en el `model-index` de la model card:
+Único resultado declarado por el autor (no verificado):
 
-| Benchmark / suite | Resultado | Verificado | Notas |
-|---|---|---|---|
-| SZL canonical held-out gate (n=5) | pass_rate 0.2 (1/5) | No | Dataset propio del autor (`szl-canonical-held-out-gate`); recibo enlazado en el Hub |
-| MMLU-Pro | NOT RUN | No | Sin recibo |
-| Resto de benchmarks estandar (HumanEval, GSM8K, etc.) | NOT RUN | No | La model card indica `standard_benchmarks: NOT_RUN` |
+| Benchmark / suite | Métrica | Resultado | Verificado | Procedencia |
+|---|---|---|---|---|
+| SZL canonical held-out gate (n=5) | pass_rate | 0,2 (1/5) | No | SZL receipt, revisión b584c62c6844 |
 
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de la puerta canonica propia del autor, con muestra de 5 casos y sin verificacion independiente. La evidencia held-out figura explicitamente como `FAIL` en la lattice de la model card.
+El resto de benchmarks estándar (MMLU-Pro y otros) figura como NOT_RUN en la tarjeta. No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parametros del Hub no esta verificado y la model card marca la escala como UNKNOWN; no deben inferirse tamanos de pesos ni VRAM a partir de el.
-- El modelo base declarado es Qwen/Qwen3.5-0.8B, de 0.8B parametros, lo que en principio situa la inferencia del base en el rango de consumer GPU, pero el adaptador y el checkpoint fusionado no tienen mediciones publicadas.
-- GPU recomendadas: no disponible.
-- Cabe en consumer GPU: no disponible con datos verificados; el entrenamiento se documento en una GPU de portatil Blackwell segun `training_receipt.laptop-blackwell.json`.
-- Opciones de despliegue: carga con `transformers` (checkpoint fusionado) y con `peft` (adaptador). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Tamano del repositorio: 6.1 GB, lo que incluye adaptador, checkpoint fusionado y activos de la model card.
+- VRAM estimada para inferencia: no disponible de forma fiable. El recuento de parámetros no está verificado y no se debe inferir del tamaño del repo (6,1 GB), que incluye tanto el adaptador como un checkpoint fusionado a precisión completa.
+- GPU recomendadas: no disponibles. El recibo de entrenamiento menciona un portátil con GPU Blackwell, sin más detalles.
+- Encaje en GPU de consumo: no verificable con los datos disponibles; el modelo base declarado es de 0,8 B, lo que en principio situaría la inferencia en el rango de GPU de entrada, pero es una inferencia no confirmada por el autor.
+- Opciones de despliegue: el adaptador es compatible con `peft` + `transformers`; el checkpoint fusionado de la raíz es cargable con `transformers`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, ni existen pesos GGUF en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| khipu-r3 | No disponible (adaptador sobre base de 0.8B) | No disponible | 1/5 en puerta canonica propia; benchmarks estandar NOT RUN | apache-2.0 | Publico en Hugging Face (280 descargas) |
-| Qwen/Qwen3.5-0.8B (base) | 0.8B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | apache-2.0 | Publico en Hugging Face |
-| Otros adaptadores LoRA sobre bases de menos de 1B | No disponible | No disponible | No disponible | Variable | No disponible |
+| Modelo | Relación | Parámetros | Contexto | Benchmarks estándar | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SZLHOLDINGS/khipu-r3 | Adaptador LoRA + checkpoint fusionado | No disponible | No disponible | NOT_RUN | Apache 2.0 | Público en el Hub, tarjeta en estado de borrador no fusionado |
+| Qwen/Qwen3.5-0.8B | Modelo base declarado | No disponible en la información | No disponible | No disponible en la información | Apache 2.0 (según la tarjeta) | Público en el Hub |
+| Otras alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria; la unica referencia solida es el propio modelo base declarado.
+No se dispone de datos suficientes para comparar khipu-r3 con modelos equivalentes de otros autores; la única comparación posible es con su propio modelo base, del que tampoco se aportan métricas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks estandar: MMLU-Pro y el resto de suites figuran como `NOT RUN`; el unico resultado es 1 acierto sobre 5 en una prueba propia del autor, sin verificacion independiente.
-- La evidencia held-out figura como `FAIL` en la lattice de la model card, y la firma criptografica de los recibos aparece como `GAP`.
-- La model card indica que Khipu permanece "gated" y sin promocionar mientras no se resuelva una condicion de abstencion restringida; khipu-r3 se describe como iteracion hermana o anterior.
-- Estado del borrador: `HUB_PR_UNMERGED`; el codigo fuente en GitHub figura como `REPO_NAMED_NO_COMMIT`, sin commits fijados.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados; al ser un adaptador sobre un base de 0.8B, cabe esperar las limitaciones tipicas de modelos de ese tamano, aunque no estan documentadas.
-- Licencia Apache 2.0 declarada tanto para el base como para la tarjeta, sin obligaciones NOTICE detectadas; aun asi, la ausencia de evaluacion impide recomendarlo para produccion sin pruebas propias.
-- El checkpoint fusionado no tiene recibo held-out separado y no anade ninguna garantia sobre el adaptador.
-- El nombre en quechua "Amawta r3" es solo de visualizacion, propuesto en un registro de nombres; el identificador real del modelo es el del repositorio.
+- Estado de publicación: la tarjeta indica `draft_state: HUB_PR_UNMERGED`; el repositorio está en el Hub como borrador no fusionado y la familia Khipu se describe como "GATED" y no promocionada mientras no se resuelva una condición de abstención restringida.
+- Evidencia incompleta: la matriz de evidencia marca SIGNED como GAP, GITHUB como GAP (repositorio nombrado sin commit), HELD-OUT como FAIL y STD BENCH como NOT_RUN. No hay firmas que verifiquen los recibos.
+- Rendimiento no acreditado: el único dato numérico es un 20 % (1 de 5) en una puerta propia, con `verified: false`; no hay evidencia de calidad en MMLU-Pro ni en otros benchmarks estándar.
+- Riesgo de alucinación: no evaluado. Un modelo base de 0,8 B con un adaptador sin evaluación estándar presenta un riesgo desconocido que debe medirse antes de cualquier uso en producción.
+- Idiomas: no disponibles; no hay constancia de que el adaptador preserve el multilingüismo del base.
+- Sesgos: no documentados; no hay análisis de sesgo en la tarjeta.
+- Licencia: Apache 2.0 en tarjeta y en el base declarado, sin obligaciones NOTICE detectadas; el uso comercial está permitido por la licencia, pero la ausencia de benchmarks y de firmas desaconseja su uso en producción sin una evaluación independiente.
+- Precisión de los datos: el recuento de parámetros del Hub no está verificado; no debe usarse para dimensionar VRAM.
+- El nombre en quechua "Amawta r3" es solo de exhibición desde un registro de nombres propuesto y no implica ninguna promoción ni estado oficial del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/khipu-r3
-- Revision fijada en la model card: https://huggingface.co/SZLHOLDINGS/khipu-r3/tree/b584c62c6844d1dcd9097e780221939115d755b6
-- Recibo de fusion: https://huggingface.co/SZLHOLDINGS/khipu-r3/blob/b584c62c6844d1dcd9097e780221939115d755b6/merge_receipt.json
-- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/khipu-r3/blob/b584c62c6844d1dcd9097e780221939115d755b6/receipts/eval/khipu-r3-exact-bytes-eval-20261107.json
+- Revisión citada: https://huggingface.co/SZLHOLDINGS/khipu-r3/tree/b584c62c6844d1dcd9097e780221939115d755b6
+- Recibo de fusión: https://huggingface.co/SZLHOLDINGS/khipu-r3/blob/b584c62c6844d1dcd9097e780221939115d755b6/merge_receipt.json
+- Recibo de evaluación de bytes exactos: https://huggingface.co/SZLHOLDINGS/khipu-r3/blob/b584c62c6844d1dcd9097e780221939115d755b6/receipts/eval/khipu-r3-exact-bytes-eval-20261107.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/khipu-r3/blob/b584c62c6844d1dcd9097e780221939115d755b6/training_receipt.laptop-blackwell.json
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio GitHub citado (sin commit fijado): szl-holdings/szl-forge (no se proporciona URL directa en la informacion disponible)
+- Origen de código declarado: `szl-holdings/szl-forge` (sin URL ni commit verificables en la información disponible)

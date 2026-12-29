@@ -5,7 +5,7 @@
   "author": "aidevgen",
   "url": "https://huggingface.co/aidevgen/Lime-Qwen4-35B-A3B-GGUF",
   "created_at": "2026-12-15T13:03:04.000Z",
-  "updated_at": "2026-12-28T06:10:52.000Z",
+  "updated_at": "2026-12-29T04:52:54.000Z",
   "license": "aidevgen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3621,
+  "downloads_30d": 3626,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Kuih TTS 2MB · Yazir v0.1 es un modelo de síntesis de voz (text-to-speech) en formato ONNX desarrollado por Suarify. Genera audio mono a 24 kHz a partir de texto en inglés, malayo y mandarín, con soporte explícito para code-switching entre esos idiomas y variantes locales como Singlish y Manglish. Responde al problema de desplegar TTS multilingüe y con mezcla de idiomas en entornos con recursos muy limitados: el archivo de pesos ONNX ocupa exactamente 1.998.413 bytes, un 78,4 % menos que la versión original Yazir v1 de 9 MB.
+Kuih TTS 2MB · Yazir v0.1 es un modelo de sintesis de voz (text-to-speech, TTS) en formato ONNX desarrollado por Suarify. Genera audio mono a 24 kHz en Singlish, Manglish, malayo, mandarin y situaciones de alternancia de codigo (code-switching) entre esos idiomas. El modelo esta pensado para despliegue ligero: el fichero ONNX ocupa 1.998.413 bytes (aproximadamente 2 MB), un 78,4 % menos que la version original Yazir v1, segun la model card.
 
-El modelo se presenta como una versión compacta de Yazir v1 en la que se conservan los bloques de decoder con pesos de baja precisión calibrados, junto con un predictor compacto entrenado con 740 prompts para aprender timing, tono y energía. El frontend en Python realiza el preprocesado del texto antes de la inferencia y aplica ecualización después de la síntesis. Es relevante ahora porque demuestra que es posible mantener la temporada temporal de una voz TTS (diferencia media absoluta de duración del 2,41 % frente al original) con un peso inferior a 2 MB, lo que abre el despliegue en dispositivos embebidos, navegador o entornos de CI sin acceso a GPU dedicada.
+Su relevancia esta en el tamano extremadamente reducido del predictor compacto, que aprende timing, tono y energia a partir de 740 prompts y conserva los bloques de decodificador con pesos de baja precision calibrados. Esto lo hace adecuado para entornos con recursos muy limitados o para inferencia local en navegador mediante ONNX, aunque el frontend en Python y las dependencias (spaCy, diccionarios de pronunciacion) no entran en esos 2 MB.
 
-El repositorio está publicado en Hugging Face con licencia Apache-2.0 y no requiere token ni autenticación para descargar o ejecutar el modelo.
+La model card reporta una validacion de forma: los 60 inputs de validacion produjeron audio finito y no silencioso, con una diferencia media absoluta de duracion del 2,41 % frente al modelo original. No se proporcionan datos de precision, naturalidad percibida ni benchmarks reconocidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS en formato ONNX con bloques de decoder y predictor compacto de timing, tono y energía) |
-| Parametros totales | No disponible (el peso ONNX ocupa 1.998.413 bytes) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos de baja precisión calibrados (low-bit); no se especifica el esquema exacto |
-| Idiomas soportados | Inglés (en), malayo (ms), mandarín (zh); variantes Singlish y Manglish; code-switching entre ellos |
-| Licencia | Apache-2.0 (con excepciones de licencias upstream declaradas: CC BY-SA 4.0 para léxicos Wiktionary/Hokkien, CC BY 4.0 para fuentes cantonés) |
-| Formato de pesos | ONNX (kuih-tts-2m-yazir-0.1.onnx) |
+| Arquitectura | no disponible (predictor compacto con bloques de decodificador de baja precision, segun la model card) |
+| Parametros totales | no disponible (pesos ONNX de 1.998.413 bytes) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos de baja precision calibrados, segun la model card) |
+| Idiomas soportados | ingles (incl. Singlish), malayo (incl. Manglish), mandarin, con alternancia de codigo |
+| Licencia | Apache-2.0 (con excepciones declaradas para fuentes upstream como CC BY-SA 4.0 y CC BY 4.0) |
+| Formato de pesos | ONNX (fichero `kuih-tts-2m-yazir-0.1.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de indicar que el modelo conserva los bloques de decoder con pesos de baja precisión calibrados y que incorpora un predictor compacto entrenado con 740 prompts para modelar timing, pitch y energía. El pipeline es de text-to-speech: un frontend en Python procesa el texto (incluida la separación de idiomas en casos de code-switching) y un runtime ONNX ejecuta la inferencia; tras la síntesis se aplica una etapa de ecualización configurable (modos match, bright y off).
+La model card describe un predictor compacto que aprendio timing, tono y energia a partir de 740 prompts, y que conserva los bloques de decodificador con pesos de baja precision calibrados. El modelo produce audio mono a 24 kHz. No se detallan el tipo exacto de arquitectura (transformer, difusion, etc.), el numero de capas, la dimension de los estados o la composicion del dataset de entrenamiento.
 
-No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La validación publicada se limita a comprobar que las 60 entradas de validación produjeron audio finito y no silencioso, con una diferencia media absoluta de duración del 2,41 % respecto al original Yazir v1. La propia model card advierte de que esta comprobación de timing no mide pronunciación ni naturalidad.
+El frontend en Python procesa el texto antes de la inferencia (incluida la descarga de `en_core_web_sm` de spaCy) y aplica ecualizacion (EQ) despues de la sintesis. La validacion reportada compara la duracion del audio generado con el modelo original: 60 inputs de validacion, todos con audio finito y no silencioso, y una diferencia media absoluta de duracion del 2,41 %. La propia model card advierte de que esta comprobacion no mide pronunciacion ni naturalidad.
 
 ## Capacidades
 
-- Síntesis de voz mono a 24 kHz a partir de texto.
-- Soporte multilingüe para inglés, malayo y mandarín.
-- Code-switching dentro de una misma frase entre inglés, malayo y mandarín, con variantes Singlish y Manglish.
-- Control de prosodia en tiempo de síntesis: pitch en semitonos (`--pitch`), variación de pitch (`--range`), velocidad (`--speed`) y ecualización (`--eq` con opciones match, bright y off).
-- Ejecución local mediante ONNX Runtime con un frontend en Python y dependencias declaradas en `requirements.txt` (incluye spaCy con `en_core_web_sm`).
-- Pesos compactos que permiten despliegue en entornos con memoria muy restringida.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Sintesis de voz (texto a audio) a 24 kHz en mono.
+- Soporte de Singlish y Manglish, asi como de malayo y mandarin.
+- Generacion de habla con alternancia de codigo entre ingles, malayo y mandarin.
+- Control de prosodia basico: tono en semitonos (`--pitch`), variacion de tono (`--range`) y velocidad (`--speed`).
+- Opciones de ecualizacion posterior: `match`, `bright` y `off`.
+- Inferencia mediante ONNX, compatible con despliegue local y en navegador.
+- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Avisos y locuciones en dispositivos embebidos: el peso ONNX de menos de 2 MB permite integrar la voz en firmware o sistemas con memoria limitada para mensajes cortos en malayo, inglés o mandarín sin depender de servicios en la nube.
-- Atención al cliente en Singapur y Malasia: el soporte de code-switching (Singlish y Manglish) permite leer respuestas que mezclan inglés, malayo y mandarín tal como se escriben habitualmente en esos mercados, evitando reescrituras del texto.
-- Anuncios de transporte público: frases como "Kalau hujan nanti, saya ambil awak dekat stesen" o "明天早上十点，我们在楼下见，可以吗？" corresponden a los ejemplos de validación del propio modelo, lo que lo hace apto para mensajes de megafonía estacionales o de andén.
-- Generación de audio para aplicaciones web en el navegador: al ser un modelo ONNX pequeño, puede cargarse en un cliente web o en una función serverless para leer notificaciones sin enviar texto a terceros.
-- Pruebas automatizadas y CI: el repositorio incluye un script `synth.py` con parámetros de pitch, range, speed y EQ, lo que facilita generar clips de referencia en pipelines de integración para comprobar que un cambio en el frontend no rompe la síntesis.
-- Prototipado de asistentes de voz multilingües: permite validar flujos de conversación con mezcla de idiomas antes de invertir en un modelo TTS de mayor tamaño, gracias a la diferencia de duración del 2,41 % frente a la versión de 9 MB.
-- Accesibilidad y lectura de contenido en aplicaciones locales: lectura de notificaciones o fragmentos de texto en inglés, malayo y mandarín con control de velocidad y tono, útil en entornos de escritorio o móvil con poca VRAM.
+- Asistentes de voz para audiencias de Singapur y Malasia: el modelo gestiona frases mezcladas en ingles, malayo y mandarin, habituales en conversaciones reales de la region.
+- Atencion al cliente automatizada en banca o telecomunicaciones: respuestas habladas con alternancia de codigo para reducir la barrera idiomatica en llamadas.
+- Sistemas de anuncios en transporte publico: grabacion de avisos breves en varios idiomas y mezclas con un peso de ONNX de 2 MB, facil de desplegar en dispositivos de borde.
+- Aplicaciones web o moviles con TTS embebido: el formato ONNX permite integrar sintesis en navegador o en el dispositivo sin depender de servicios en la nube.
+- Prototipado de interfaces conversacionales: generacion rapida de locuciones de prueba para demos y validacion de experiencia de usuario.
+- Locucion automatizada de contenido en redes sociales o podcasts: produccion de clips de voz a partir de guiones con opciones de tono y velocidad ajustables.
+- Sistemas de lectura de informacion en tiempo real (clima, noticias, estado de servicios): el tamano reducido permite ejecutar sintesis en entornos con memoria escasa.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La única métrica de rendimiento publicada es la validación temporal interna: 60 entradas de validación, todas con audio finito y no silencioso, y una diferencia media absoluta de duración del 2,41 % respecto al modelo original Yazir v1. La model card advierte explícitamente de que esta métrica no mide pronunciación ni naturalidad.
+La model card solo aporta un dato de validacion interna: de los 60 inputs de validacion, todos generaron audio finito y no silencioso, con una diferencia media absoluta de duracion del 2,41 % frente al modelo original. Este dato no mide calidad subjetiva de la voz ni precision fonetica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El peso ONNX ocupa 1.998.413 bytes (≈2 MB), a lo que hay que sumar la memoria del runtime ONNX y de las dependencias Python, que la model card no cuantifica.
-- GPU recomendadas: no disponibles. Al ser un modelo ONNX de menos de 2 MB, es ejecutable en CPU sin GPU dedicada.
-- Cabe en GPU de consumo: sí, con margen amplio; no se especifican modelos concretos porque el tamaño no lo exige.
-- Opciones de despliegue: ONNX Runtime con el script `synth.py` del repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo TTS ONNX de este tipo).
+- VRAM estimada para inferencia: no disponible por falta de datos sobre el numero de parametros y el consumo del runtime; el fichero ONNX ocupa aproximadamente 2 MB.
+- GPU recomendadas: no disponible; el tamano indica que la inferencia puede ejecutarse en CPU.
+- Click para ejecutar en GPU consumer: no aplica; el despliegue previsto es ONNX en CPU o entorno de navegador.
+- Opciones de despliegue: ONNX Runtime (inferencia local y en navegador) y el script Python `synth.py` del repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
+- Dependencias: Python, `requirements.txt` y `en_core_web_sm` de spaCy para el frontend; los diccionarios de pronunciacion y las dependencias de Python no estan incluidos en el tamano del ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / peso | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tamano | Idiomas | Alternancia de codigo | Formato | Licencia |
 |---|---|---|---|---|---|
-| Kuih TTS 2MB · Yazir v0.1 | Peso ONNX de 1.998.413 bytes | No disponible | en, ms, zh (Singlish, Manglish, code-switching) | Apache-2.0 (con excepciones upstream) | Hugging Face, acceso público sin token |
-| Kuih TTS Yazir v1 (9 MB) | ≈9 MB (original) | No disponible | en, ms, zh | Apache-2.0 | Hugging Face: Suarify/kuih-tts-yazir-rojak-9mb-v0.1 |
-| Otras alternativas TTS multilingües | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Kuih TTS 2MB · Yazir v0.1 | ONNX de 1.998.413 bytes | en, ms, zh | Si (Singlish, Manglish) | ONNX | Apache-2.0 |
+| Kuih TTS Yazir v1 (9 MB) | 9 MB (referencia de la model card) | en, ms, zh | Si | ONNX | Apache-2.0 |
+| Otros modelos TTS de codigo abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es con la propia versión original Yazir v1 de 9 MB, de la que esta versión es un 78,4 % más pequeña y respecto a la cual mantiene una diferencia media absoluta de duración del 2,41 %.
+El propio autor sitúa la version Yazir v1 (9 MB) como referencia: la v0.1 de 2 MB es un 78,4 % mas pequena y conserva una duracion media de audio un 2,41 % diferente en la validacion. No se dispone de comparativas con modelos TTS generalistas.
 
 ## Limitaciones y advertencias
 
-- La validación publicada comprueba únicamente que el audio es finito, no silencioso y de duración similar al original; no mide pronunciación ni naturalidad, por lo que la calidad perceptual no está acreditada con métricas objetivas (MOS, WER, etc.).
-- El tamaño de 2 MB excluye diccionarios de pronunciación, dependencias Python y memoria del runtime, de modo que el consumo real de memoria en producción será mayor que el peso del archivo.
-- Licencia Apache-2.0 con excepciones upstream declaradas: partes de los léxicos empleados proceden de fuentes CC BY-SA 4.0 (Wiktionary, léxicos Hokkien) y CC BY 4.0 (fuentes cantonés), cuyos términos y créditos deben revisarse en `LICENSE` y `NOTICE` del repositorio de GitHub antes de un uso comercial.
-- No hay información sobre sesgos, comportamiento en idiomas no soportados ni riesgo de alucinación en síntesis (el modelo no genera texto, solo audio), pero tampoco hay evaluación de errores de pronunciación en nombres propios o términos fuera del dominio.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación externa de la comunidad.
-- No se especifican requisitos de versión de ONNX Runtime, Python ni plataformas soportadas; la reproducibilidad depende de `requirements.txt` y de descargar el modelo `en_core_web_sm` de spaCy.
+- La validacion reportada mide duracion y ausencia de silencio, no pronunciacion ni naturalidad; no hay evaluacion MOS ni comparativa perceptual.
+- El modelo esta orientado a ingles, malayo y mandarin; el rendimiento fuera de esos idiomas y de sus variantes regionales no esta documentado.
+- La alternancia de codigo se presenta como capacidad destacada, pero no se cuantifica su precision en mezclas de tres o mas lenguas.
+- Ambiguedad de licencia: el modelo se declara Apache-2.0, pero la model card indica excepciones por fuentes upstream (CC BY-SA 4.0 de Wiktionary y lexicos de hokkien, CC BY 4.0 de fuentes cantonesas). Hay que revisar `LICENSE` y `NOTICE` en el repositorio de GitHub antes de uso comercial.
+- Se distribuye sin garantia ("AS IS") y Suarify no asume responsabilidad por su uso.
+- Riesgo de alucinacion en el sentido de errores de pronunciacion o prosodia: no se documenta.
+- El frontend y los diccionarios de pronunciacion no estan incluidos en el peso ONNX; el despliegue completo requiere dependencias adicionales.
+- No se documentan sesgos conocidos del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1
-- Peso ONNX: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1/blob/main/kuih-tts-2m-yazir-0.1.onnx
-- Muestra Yazir 2M: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1/resolve/main/samples/Yazir_2M.wav
-- Comparativa Yazir AB: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1/resolve/main/samples/Yazir_AB.wav
-- Resultados de validación: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1/blob/main/validation.json
-- Versión original Yazir v1 (9 MB): https://huggingface.co/Suarify/kuih-tts-yazir-rojak-9mb-v0.1
+- Modelo original Yazir v1: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-9mb-v0.1
 - Repositorio GitHub: https://github.com/suarify/kuih-tts
+- Muestra de voz compacta: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1/resolve/main/samples/Yazir_2M.wav
+- Comparativa A/B: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1/resolve/main/samples/Yazir_AB.wav
+- Revision de codigo, sumas de comprobacion y validacion: https://huggingface.co/Suarify/kuih-tts-yazir-rojak-2mb-v0.1/blob/main/validation.json

@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Qwen-AgentWorld-35B-A3B es un «modelo del mundo» de lenguaje (language world model) desarrollado por Qwen (Alibaba) cuyo objetivo es simular entornos de agentes: dado un historial de interacción y una acción propuesta, predice la siguiente respuesta del entorno (un terminal, una herramienta, una web, una app de Android o un sistema operativo). Es el primer modelo que cubre siete dominios de interacción agéntica en un único modelo, con arquitectura MoE de 35.000 millones de parámetros totales y 3.000 millones activos por token.
+Qwen-AgentWorld-35B-A3B es un modelo de lenguaje causal de tipo "world model" nativo, desarrollado por Qwen (Alibaba) y publicado en Hugging Face. Su objetivo es simular entornos de agentes: dado un historial de interaccion y una accion, predice la respuesta que devolveria una herramienta, terminal, sitio web o aplicacion. Es el primer modelo de lenguaje que cubre siete dominios de interaccion de agentes (MCP, busqueda, terminal, SWE, Android, Web y OS) en un unico modelo.
 
-La variante que nos ocupa, Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF, es una cuantización en formato GGUF producida por Xylolabs y publicada el 23 de diciembre de 2026, pensada para su uso con llama.cpp en hardware con memoria limitada. El repositorio se actualizó por última vez el 26 de diciembre de 2026 y acumula 1.543 descargas.
+El modelo base tiene 35.000 millones de parametros totales con 3.000 millones activos por token (arquitectura MoE), y deriva de Qwen3.5-35B-A3B-Base. Esta ficha corresponde a la cuantizacion GGUF publicada por Xylolabs (repositorio con 135,4 GB de peso total), pensada para ejecucion local con llama.cpp en formato solo texto, igual que el original.
 
-Su relevancia radica en que permite ejecutar un simulador de entornos agéntico (no solo texto conversacional) en equipos locales: con Q4_K_M ocupa 22,12 GB y mantiene un 96,37 % de acuerdo top-1 con el modelo BF16 original, lo que lo hace viable en GPUs consumer de gama alta.
+Su relevancia actual radica en que el modelado de entorno es el objetivo de entrenamiento desde la fase de preentrenamiento continuado (CPT), no una adaptacion posterior sobre un LLM generico. Esto permite generalizacion zero-shot a entornos fuera de dominio y un calentamiento RL que transfiere a tareas agenticas multi-turno con tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con mezcla de expertos (MoE); 40 capas, dimension oculta 2048 |
+| Arquitectura | Causal Language Model (Language World Model), Mixture of Experts (MoE) |
 | Parametros totales | 35B (34.660.610.688 segun metadatos del Hub) |
 | Parametros activos | 3B por token |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 32768`) |
-| Tipos de cuantizacion | Q8_0, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_XXS (imatrix) |
-| Idiomas soportados | no disponible (los evaluadores de cuantizacion incluyen texto en coreano y codigo) |
+| Longitud de contexto | Hasta 256K segun cuantizacion (64K con IQ3_XXS, 32K con Q4_K_M, 128K con Q5_K_M, 256K con Q8_0) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_XXS (con imatrix) |
+| Idiomas soportados | No disponibles en los metadatos; la evaluacion de cuantizacion incluye texto en ingles, coreano y codigo |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
-
-Otros datos del repositorio: tamano total de 135,0 GB, biblioteca `gguf`, pipeline `text-generation`, modelo base `Qwen/Qwen-AgentWorld-35B-A3B` (relacion `quantized`), embedding de tokens 248.320 (padded).
+| Formato de pesos | GGUF (safetensors en el modelo base Qwen/Qwen-AgentWorld-35B-A3B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal con arquitectura de mezcla de expertos: 35B de parámetros totales, 3B activos por token, 40 capas y dimensión oculta de 2048. Culmina un entrenamiento en tres etapas: preentrenamiento continuo (CPT) para inyectar conocimiento específico de entornos, ajuste supervisado (SFT) para activar el razonamiento de predicción del siguiente estado, y aprendizaje por refuerzo con GSPO para afinar la fidelidad de la simulación. El punto distintivo es que la modelización del entorno es el objetivo de entrenamiento desde la etapa CPT, no una adaptación a posteriori sobre un LLM generalista.
+El modelo es un Language World Model nativo con arquitectura MoE de 35B parametros totales y 3B activos por token, derivado de Qwen3.5-35B-A3B-Base. La dimension oculta indicada en la model card es 204 (dato truncado en la informacion disponible). El entrenamiento sigue una pipeline de tres etapas: CPT (Continual Pre-Training) que inyecta conocimiento de entornos, SFT (Supervised Fine-Tuning) que activa el razonamiento de prediccion del siguiente estado, y RL con GSPO (Grouped Sequence Policy Optimization) para afinar la fidelidad de simulacion.
 
-El desarrollo parte de Qwen3.5-35B-A3B-Base y aporta un bucle de pensamiento extenso antes de responder (etiquetas think), lo que el autor advierte que puede consumir varios miles de tokens de contexto. El repositorio de Qwen en GitHub publica una plantilla de prompt de sistema por cada uno de los siete tipos de entorno. No se detalla en la información disponible el volumen exacto de tokens de entrenamiento ni la composición del dataset.
+La innovacion tecnica principal es que el modelado de entorno es el objetivo de entrenamiento desde la estapa CPT, no un post-entrenamiento anadido. El modelo razona mediante cadena de pensamiento larga (etiquetas think) antes de responder, pudiendo generar varios miles de tokens de razonamiento. Esto lo convierte en un simulador generalizable, escalable y controlable, con generalizacion zero-shot a entornos fuera de dominio (por ejemplo, OpenClaw) y construccion de mundos ficticios. El calentamiento RL sobre trayectorias de un solo turno y no agenticas transfiere a tareas multi-turno con tool calling en siete benchmarks, incluidos tres completamente fuera de dominio.
 
 ## Capacidades
 
-- Simulación de las respuestas de entornos: terminal, herramientas (MCP / tool calling), búsqueda, ingeniería de software (SWE), Android, web y sistema operativo.
-- Predicción del siguiente estado del entorno a partir del historial y de la acción del agente.
-- Razonamiento de cadena larga (puede pensar varios miles de tokens antes de responder).
-- Generalización zero-shot a entornos fuera de dominio (por ejemplo, OpenClaw).
-- Perturbaciones controlables y construcción de entornos ficticios.
-- Capacidad de agente base: la warm-up de RL sobre trayectorias de un turno y no agénticas transfiere a tareas agénticas multi-turno con tool calling en 7 benchmarks.
-- Generación de texto, coreano y código (usados en la evaluación de las cuantizaciones).
-- No es un modelo multimodal: el repositorio GGUF es solo texto, como el original.
+- Simulacion de entornos de agentes en siete dominios unificados: MCP (tool calling), busqueda, terminal, SWE (ingenieria de software), Android, Web y OS.
+- Prediccion del siguiente estado de entorno dado un historial y una accion.
+- Razonamiento con cadena de pensamiento larga (etiquetas think), con varios miles de tokens antes de responder.
+- Soporte de tool calling y function calling via dominio MCP.
+- Interaccion con entornos textuales y de interfaz grafica (GUI), segun los dominios cubiertos.
+- Capacidad de perturbacion controlada y construccion de mundos ficticios.
+- Generacion de texto multimodal en el sentido de texto y codigo; el repositorio es solo texto, como el original.
+- Capacidades multilingues: no disponibles de forma detallada; la evaluacion incluye coreano y codigo.
 
 ## Casos de uso
 
-- Entrenamiento por RL de agentes sin entorno real: el modelo actúa como simulador de terminal o de web y genera recompensas o transiciones en lugar de ejecutar código en un sandbox, reduciendo coste y riesgo de ejecución.
-- Evaluación de agentes en CI/CD: Se pueden probar trayectorias multi-turno de tool calling contra respuestas simuladas reproducibles antes de desplegar contra APIs reales.
-- Desarrollo de asistentes de programación: simula la salida de comandos de terminal y de herramientas de sistema para testear flujos de agentes de edición de código sin riesgo de dañar máquinas reales.
-- Simulación de interacciones web y Android: genera respuestas plausibles de apps y sitios (clics, formularios, navegación) para validar agentes de automatización de UI antes de conectar los dispositivos o navegadores reales.
-- Generación de datos sintéticos de trayectorias agénticas: el modelo puede producir historiales de interacción para alimentar el entrenamiento de otros agentes.
-- Simulación de entornos fuera de dominio: la generalización zero-shot permite aproximar herramientas o servicios nuevos que no aparecían en el entrenamiento.
-- Investigación en modelización del mundo de lenguaje: banco de pruebas para estudiar la fidelidad de simuladores de entorno, con perturbaciones controlables y entornos ficticios.
+- Simulacion de entornos para entrenamiento de agentes: el modelo predice la respuesta de una herramienta o terminal, permitiendo generar trayectorias sinteticas de bajo coste para entrenar o evaluar agentes sin depender de entornos reales.
+- Desarrollo y depuracion de agentes de codigo: al simular respuestas de terminal y de repositorio SWE, permite probar bucles de razonamiento multi-turno antes de conectar el agente a un entorno real de CI/CD.
+- Pruebas de herramientas MCP sin backend: dado el historial y las llamadas a funciones, predice las respuestas para validar la logica de orquestacion de tool calling.
+- Simulacion de navegacion web y Android: permite generar observaciones de paginas y pantallas para evaluar politicas de agentes de interfaz grafica en entornos controlados.
+- Generacion de datos sinteticos para fine-tuning: la construccion de mundos ficticios y perturbaciones controladas permite crear datasets de trayectorias fuera de dominio sin coste de ejecucion real.
+- Evaluacion de robustez de agentes: introduciendo perturbaciones controladas en las acciones, se puede medir la estabilidad del agente ante respuestas de entorno inconsistentes.
+- Formacion y experimentacion en investigacion de world models: con contexto de hasta 256K y razonamiento largo, sirve para estudiar transferencia de razonamiento de un turno a tareas multi-turno.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantización publica métricas de fidelidad con respecto al BF16 sobre WikiText-2, chat en formato propio del modelo y texto en coreano y código no visto. La columna «Answers» cuenta aciertos a siete preguntas cortas, dos en coreano (BF16 = 7/7).
+La model card no publica resultados de MMLU, HumanEval, GSM8K ni similares en la informacion disponible. Los unicos datos de rendimiento publicados son las metricas de fidelidad de cuantizacion frente al modelo BF16 sobre WikiText-2, chat en formato del propio modelo y texto en coreano y codigo reservados (llama.cpp sobre NVIDIA H200, todas las capas en GPU):
 
-| Cuantizacion | Tamano | Mean KL | Top-1 | Answers |
-|---|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 36,85 GB | 0,0020 | 98,40 % | 7/7 |
-| Xylolabs Q5_K_M | 26,46 GB | 0,0046 | 97,53 % | 7/7 |
-| Xylolabs Q4_K_M | 22,12 GB | 0,0088 | 96,37 % | 7/7 |
-| Xylolabs IQ4_XS | 19,54 GB | 0,0126 | 95,69 % | 7/7 |
-| Xylolabs Q3_K_M | 16,84 GB | 0,0278 | 93,64 % | 7/7 |
-| Xylolabs IQ3_XXS | 13,21 GB | 0,0684 | 90,20 % | 7/7 |
+| Cuantizacion | Tamano | Mean KL | Top-1 |
+|---|---:|---:|---:|
+| Xylolabs Q8_0 | 36,85 GB | 0,0020 | 98,40% |
+| Xylolabs Q5_K_M | 26,46 GB | 0,0046 | 97,53% |
+| Xylolabs Q4_K_M | 22,12 GB | 0,0088 | 96,37% |
+| Xylolabs IQ4_XS | 19,54 GB | 0,0126 | 95,69% |
+| Xylolabs Q3_K_M | 16,84 GB | 0,0278 | 93,64% |
+| Xylolabs IQ3_XXS | 13,21 GB | 0,0684 | 90,20% |
 
-El autor indica que, con un batch size distinto, el BF16 obtiene un mean KL de alrededor de 0,001, por lo que las cuantizaciones dentro de esa franja son equivalentes. Las pruebas se ejecutaron con llama.cpp sobre una NVIDIA H200, con todas las capas en GPU.
-
-El modelo base cita múltiples benchmarks (no detallados aquí). Por dominio, no hay cifras publicadas en la información disponible.
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 ~37 GB, Q5_K_M ~26,5 GB, Q4_K_M ~22 GB, IQ4_XS ~19,5 GB, Q3_K_M ~17 GB, IQ3_XXS ~13,2 GB. La medición de referencia se hizo en H200 con todas las capas en GPU.
-- GPU recomendadas: H200, H100 o A100 (40 GB o más) para Q8_0 y Q5_K_M; RTX 4090 o equivalentes de 24 GB para Q4_K_M e IQ4_XS; tarjetas de 16 GB o 24 GB con offload parcial para Q3_K_M / IQ3_XXS.
-- Consumo consumer: sí cabe, en RTX 4090 / 5090 con Q4_K_M (22 GB), o en GPUs de 16-24 GB con cuantizaciones de 3 bits sacrificando calidad (top-1 90-94 %).
-- Opciones de despliegue: llama.cpp (b13263 o posterior), `llama-server` (ejemplo con `-hf Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF:Q4_K_M -c 32768 --temp 0.6 --top-p 0.95 --top-k 20`). El modelo base es compatible con Transformers, vLLM y SGLang.
-- Latencia y throughput: no disponible, más allá de la ejecución en H200 reportada.
+- La model card propone una asignacion por memoria para cada cuantizacion (el archivo con menor KL que cabe junto a su KV cache y 1 GB de buffers):
+  - 16 GB de memoria: IQ3_XXS (13,2 GB), contexto 64K.
+  - 24 GB de memoria: Q4_K_M (22,1 GB), contexto 32K.
+  - 32 GB de memoria: Q5_K_M (26,5 GB), contexto 128K.
+  - 48 GB o mas: Q8_0 (36,8 GB), contexto 256K.
+- Cabe en GPU de consumo con al menos 16 GB para IQ3_XXS (por ejemplo, RTX 4080/4090 o A6000 de 24 GB con Q4_K_M). No hay datos especificos de VRAM para A100, H100 o RTX 4090 en la informacion disponible, aunque los datos de evaluacion mencionan NVIDIA H200 con todas las capas en GPU.
+- Opciones de despliegue: llama.cpp con llama-server (compatible con b13263 y posteriores), segun la model card. El modelo base soporta Hugging Face Transformers, vLLM y SGLang.
+- Compatibilidad con endpoints del Hub indicada en los tags (endpoints_compatible).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de métricas comparativas contra otros simuladores de entorno agéntico en la información proporcionada.
+No se han publicado modelos comparables directos en la informacion proporcionada (no hay otro language world model con cobertura de siete dominios de agentes en los datos disponibles). Se puede comparar con el modelo base y las alternativas de cuantizacion:
 
-| Modelo | Parametros | Contexto | Fidelidad | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen-AgentWorld-35B-A3B (base) | 35B / 3B activos | no disponible | BF16 = 7/7 | Apache-2.0 | safetensors |
-| Xylolabs Q4_K_M (esta ficha) | mismo | no disponible | top-1 96,37 % vs BF16 | Apache-2.0 | GGUF |
-| Xylolabs Q3_K_M | mismo | no disponible | top-1 93,64 % vs BF16 | Apache-2.0 | GGUF |
-
-No se identifican en la información disponible modelos comparables de otros fabricantes en la misma tarea.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen-AgentWorld-35B-A3B (BF16, base) | 35B totales / 3B activos | Hasta 256K (segun configuracion) | Apache-2.0 | Hugging Face, ModelScope, Transformers, vLLM, SGLang |
+| Xylolabs Q4_K_M (esta ficha) | 35B totales / 3B activos | 32K | Apache-2.0 | GGUF en Hugging Face, llama.cpp |
+| Xylolabs Q8_0 | 35B totales / 3B activos | 256K | Apache-2.0 | GGUF en Hugging Face, llama.cpp |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: al ser un modelo de lenguaje que simula entornos, puede producir respuestas plausibles pero incorrectas. La fidelidad baja notablemente en cuantizaciones por debajo de 4 bits (IQ3_XXS: 90,2 % top-1 frente a 98,4 % en Q8_0).
-- Pensamiento de longitud variable: el modelo puede razonar varios miles de tokens antes de responder; si se le da un contexto justo, puede devolver respuestas incompletas o no terminar de pensar.
-- Idiomas: la información disponible no detalla la cobertura multilingüe; se ha evaluado con coreano y código.
-- Licencia Apache-2.0, igual que el original; el autor sólo advierte de consultar el archivo NOTICE para avisos adicionales.
-- Requiere llama.cpp b13263 o superior.
-- Ajustes de muestreo recomendados: temperatura 0,6, top-p 0,95, top-k 20 (los de Qwen).
-- El GGUF es solo texto, como el modelo original; no hay soporte multimodal en esta cuantización.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: como world model, predice un siguiente estado plausible, no garantizado; las respuestas simuladas pueden divergir del entorno real. No hay metricas de alucinacion publicadas.
+- Limitaciones de contexto: el contexto efectivo depende de la cuantizacion elegida (32K con Q4_K_M, 64K con IQ3_XXS, 128K con Q5_K_M, 256K con Q8_0). El modelo puede razonar varios miles de tokens, por lo que hay que reservar margen en el contexto.
+- Las cuantizaciones Q3_K_M e IQ3_XXS estan por debajo de 4,5 bpw y pierden fidelidad (KL 0,0278 y 0,0684; Top-1 93,64% y 90,20%), recomendadas solo para entornos con memoria limitada.
+- El repositorio GGUF es solo texto, igual que el original; no incluye capacidad de vision.
+- La licencia Apache-2.0 permite uso comercial, pero debe revisarse el archivo NOTICE del repositorio antes de producir.
+- Requiere un prompt de sistema especifico para cada uno de los siete tipos de entorno, disponible en el repositorio GitHub de Qwen-AgentWorld; no usar el prompt de sistema adecuado puede degradar la simulacion.
+- Los ajustes de muestreo recomendados son los de Qwen: temperatura 0,6, top-p 0,95, top-k 20.
+- En los metadatos del Hub no constan los idiomas soportados de forma explicita.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B
-- Modelo base Qwen3.5-35B-A3B-Base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
-- Informe técnico (arXiv): http://arxiv.org/abs/2606.24597
+- Hugging Face (esta cuantizacion): https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B
+- Informe tecnico: https://arxiv.org/abs/2606.24597
 - Blog de Qwen: https://qwen.ai/blog?id=qwen-agentworld
-- Demo interactiva: https://qwen.ai/blog?id=qwen-agentworld#interactive-demo-interactive-demo
-- Repositorio Qwen-AgentWorld (prompts por entorno): https://github.com/QwenLM/Qwen-AgentWorld
-- Prompts: https://github.com/QwenLM/Qwen-AgentWorld/tree/master/prompts
-- Coleccion Hugging Face: https://huggingface.co/collections/Qwen/qwen-agentworld
+- Demostracion interactiva: https://qwen.ai/blog?id=qwen-agentworld#interactive-demo-interactive-demo
+- Coleccion en Hugging Face: https://huggingface.co/collections/Qwen/qwen-agentworld
 - ModelScope: https://modelscope.cn/collections/Qwen/Qwen-AgentWorld
-- Archivo BENCHMARKS.md del repo GGUF: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF/blob/main/BENCHMARKS.md
-- Datos de precision por tamano: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF/blob/main/accuracy-by-size.csv
-- Licencia: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF/blob/main/LICENSE
-- Avisos: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF/blob/main/NOTICE
+- GitHub de Qwen-AgentWorld (prompts de sistema por dominio): https://github.com/QwenLM/Qwen-AgentWorld
+- Prompts por dominio: https://github.com/QwenLM/Qwen-AgentWorld/tree/master/prompts
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Guia de ejecucion de Xylolabs Model Zoo: https://modelzoo.xylolabs.com/m/qwen-agentworld-35b-a3b-gguf/
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen-AgentWorld-35B-A3B-GGUF/blob/main/accuracy-by-size.csv

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "hyunw3/aunet-1b",
+  "slug": "hyunw3-aunet-1b",
+  "author": "hyunw3",
+  "url": "https://huggingface.co/hyunw3/aunet-1b",
+  "created_at": "2026-12-29T06:28:19.000Z",
+  "updated_at": "2026-12-29T06:28:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "byte-level",
+    "tokenization",
+    "research",
+    "en",
+    "dataset:mlfoundations/dclm-baseline-1.0",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1324203008,
+  "parameters_human": "1.32B",
+  "storage_bytes": 5296844080,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

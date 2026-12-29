@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 4659865088,
   "parameters_human": "4.66B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "santa-paws/zils-mini-mica-4b",
+  "renamed_at": "2026-12-29T09:39:48.466Z",
   "benchmarks": [],
   "sources": []
 }

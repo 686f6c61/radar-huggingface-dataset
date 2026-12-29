@@ -2,92 +2,81 @@
 
 ## Resumen
 
-Solstice Pokémon LoRA es un adaptador LoRA de bajo rango (rank 16) para el modelo de generación de imágenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su propósito es incorporar doce identidades de personajes tipo Pokémon al modelo base para generar sprites de pixel art de 32×32 píxeles RGBA. El adaptador añade 2,41 millones de parámetros entrenables sobre un modelo base de 62 millones, y se activa mediante doce nombres concretos en el prompt: Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Gengar, Snorlax, Jigglypuff, Mewtwo, Charizard, Psyduck y Magikarp.
+Solstice Pokémon LoRA es un adaptador de bajo rango (LoRA) desarrollado por ThalisAI para el modelo de generación de imágenes Solstice 62M, especializado en la síntesis de sprites pixel-art de 32×32 de criaturas tipo Pokémon. El adaptador permite invocar a doce personajes concretos mediante disparadores textuales por nombre —Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Gengar, Snorlax, Jigglypuff, Mewtwo, Charizard, Psyduck y Magikarp— modificando pose, encuadre y vestimenta a partir del prompt.
 
-El LoRA fue entrenado sobre 348 sprites sintéticos de 32×32 generados localmente con Krea 2 Turbo y el LoRA de pixel art del mismo autor, sin usar sprites de videojuegos, capturas ni imágenes de terceros. Es relevante porque demuestra un flujo completo de personalización de un modelo de difusión pequeño (62M) mediante adaptadores de bajo coste, con cuantización en fp32 y bf16, integración en ComfyUI y despliegue en menos de 1,5 GB de VRAM. La versión publicada es d62-1211 (14 de diciembre de 2026) y solo es compatible con los pesos d62-1211 del modelo base.
+El modelo base es un text-to-image de 62 millones de parámetros con estética pixel-art, sobre el que se añade un LoRA de rango 6 con aproximadamente 0,9 millones de parámetros en fp32. La relevancia radica en que permite controlar personajes con nombre propio sin reentrenar el modelo completo, usando un fichero `pokemon.safetensors` de tamaño reducido y licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión text-to-image Solstice 62M |
-| Parametros totales | 2,41 M (adaptador); modelo base: 62 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image, no de lenguaje) |
-| Tipos de cuantizacion | fp32 y bf16 (dos ficheros: `pokemon.safetensors` y `pokemon.bf16.safetensors`) |
-| Idiomas soportados | no disponible (prompts en inglés según los ejemplos de la model card) |
-| Licencia | Apache 2.0 para los pesos; derechos de los personajes sujetos a la sección "Sources and rights" |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo text-to-image Solstice 62M; arquitectura base no detallada |
+| Parámetros totales | Aproximadamente 0,9 millones (rango 6) en el adaptador |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible; los pesos del adaptador están en fp32 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`pokemon.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con 2,41 millones de parámetros en fp32, con una variante equivalente en bf16 de la mitad de tamaño. Se aplica sobre el modelo base Solstice 62M (release d62-1211, variante Regular) y también funciona sobre las variantes Turbo, donde el efecto puede ser más intenso y conviene reducir la fuerza. El adaptador solo encaja con los pesos d62-1211.
+El adaptador es un LoRA de rango 6 que se inyecta sobre el modelo base Solstice 62M pixel-art, versión d62-1224 (1.0), en sus variantes Regular y Turbo. El adaptador añade aproximadamente 0,9 millones de parámetros en precisión fp32, un coste despreciable frente a los 62 millones del modelo base. Según la model card, el entrenamiento se realizó sobre sprites sintéticos, lo que explica la capacidad de generar los doce personajes en poses y encuadres (front, rear, bust, etc.) consistentes.
 
-Los datos de entrenamiento son 372 sprites RGBA de 32×32 generados localmente con Krea 2 Turbo y el LoRA de pixel art de ThalisAI, a partir únicamente de prompts de texto: 32 sprites por nombre (cuatro grupos de pose en ocho direcciones) y 20 para Magikarp. Se reservaron 24 sprites para validación (dos por nombre), dejando 348 sprites de entrenamiento. Cada caption comienza con el nombre y describe pose, encuadre y dirección visibles; el aspecto de la criatura se delega al nombre, sin trigger global. Los sprites se revisaron visualmente contra sus captions, y Magikarp se volvió a dibujar con prompts de vista lateral tras los primeros renders. No se usaron sprites de juegos, capturas, imágenes en línea, imágenes privadas ni LoRAs de personajes de terceros.
+No se dispone de información sobre el número de tokens, la composición del dataset ni sobre el uso de RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo base (transformer, difusión u otra), por lo que ese dato queda como no disponible.
 
 ## Capacidades
 
-- Generación de sprites de pixel art de 32×32 píxeles RGBA a partir de prompts de texto.
-- Doce identidades de personaje activables por nombre: Pikachu, Bulbasaur, Charmander, Squirtle, Eevee, Gengar, Snorlax, Jigglypuff, Mewtwo, Charizard, Psyduck y Magikarp.
-- Control de pose, encuadre y dirección mediante el texto del prompt (vistas frontal, tres cuartos, lateral y trasera).
-- Poses entrenadas por personaje: de pie, primer plano de cabeza y dos poses adicionales según la criatura (Charizard volando y rugiendo, Snorlax durmiendo y sentado, Jigglypuff cantando y saltando).
-- Añadidos pequeños no vistos en entrenamiento, como una bufanda roja en Eevee o un paraguas azul en Squirtle, que se dibujan sobre la criatura correcta.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un adaptador text-to-image.
-- Los nombres fuera de los doce no están aprendidos y producen lo que el modelo base genere a partir de esa palabra.
+- Generación de sprites pixel-art de 32×32 de doce criaturas concretas invocadas por nombre en el prompt.
+- Control de pose, encuadre y punto de vista mediante palabras de framing (`portrait`, `bust`, `waist-up`, `full body`).
+- Aplicación de vestimenta y accesorios mediante texto (gorras, bufandas, gafas, sombreros, etc.).
+- Funcionamiento a fuerza 1.0; en los modelos Turbo el efecto puede ser más intenso y requiere reducir la fuerza.
+- Text-to-image con composición de hasta tres personajes por imagen según la documentación de ejemplo.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades multilingües documentadas.
 
 ## Casos de uso
 
-- Generación de sprites para prototipos de videojuegos: el LoRA produce sprites de 32×32 con vistas frontal, tres cuartos, lateral y trasera, adecuados para hojas de sprites de personajes en un prototipo jugable sin trabajo de arte manual.
-- Creación de assets para juegos indie en itch.io o Game Jams: con 348 sprites de entrenamiento y despliegue en menos de 1,5 GB de VRAM, un equipo pequeño puede generar variantes de pose y dirección de forma local sin depender de servicios en la nube.
-- Personalización de prompts en pipelines de arte pixelado: el LoRA se integra en ComfyUI mediante el nodo LoRA de Pixel Art Nodes, lo que permite encadenarlo con otros nodos de postproceso o upscaling.
-- Generación de iconos y avatares retro: los sprites de 32×32 con fondo transparente (RGBA) sirven como avatares de perfil, iconos de aplicaciones o elementos de interfaz con estética de 8/16 bits.
-- Investigación sobre adaptadores de bajo rango en modelos de difusión pequeños: el caso permite estudiar cómo un LoRA de rango 16 con 2,41M de parámetros aprende doce identidades distintas y cuantificar el drift sobre prompts no activados (7,5% de aumento de loss en 256 sprites retenidos).
-- Evaluación de drift y fidelidad de personajes: los sprites de validación y las pruebas con semillas fijas (seeds 0 y 1) permiten comparar el comportamiento del modelo base frente al LoRA y medir la degradación en prompts genéricos.
-- Demostraciones educativas de entrenamiento sintético: el flujo completo (generación de datos con Krea 2 Turbo, revisión manual de captions, entrenamiento del LoRA y publicación en el LoRA Atlas) sirve como caso práctico reproducible.
+- Generación de sprites de juego retro: producción de assets 32×32 de criaturas concretas para prototipos de videojuegos con estética pixel-art, aprovechando los disparadores por nombre.
+- Creación de hojas de personaje (character sheets): generación de vistas front, rear y bust del mismo personaje con distintas combinaciones de vestimenta para documentación de un catalogo.
+- Diseño de variantes temáticas: aplicación de accesorios mediante prompts (por ejemplo, gafas de sol o bufandas) para campañas estacionales o ediciones especiales.
+- Prototipado rápido de avatares: generación de bustos y retratos de criaturas para iconos, tarjetas o perfiles en demos y proyectos de fans.
+- Ilustración editorial y merchandising de fans: obtención de sprites en poses concretas para stickers, camisetas o material promocional de proyectos independientes.
+- Integración en pipelines de texto-a-imagen: carga del fichero `pokemon.safetensors` sobre Solstice 62M en un pipeline de difusión o generación local para producción por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una métrica interna: en 256 sprites ordinarios retenidos, el LoRA incrementa la loss del modelo base un 7,5% cuando no se usa ninguno de los doce nombres, frente a aproximadamente un 4,5%–5% en los LoRAs de personajes más pequeños del mismo autor.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de GPU usando el text encoder Solstice Prism 60M (`--text-encoder prism-60m`); el text encoder por defecto es de acceso restringido (gated).
-- GPU recomendadas: no disponible de forma explícita; por el rango de memoria (1,0–1,4 GB) cabe en cualquier GPU consumer moderna, incluidas GTX 1060 6 GB, RTX 3060, RTX 4090, así como A100 y H100.
-- Cabe en GPU consumer: sí, con el text encoder Prism 60M.
-- Opciones de despliegue: script `generate.py` del repositorio base Solstice 62M; ComfyUI mediante el nodo LoRA de Pixel Art Nodes; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: al tratarse de un adaptador de aproximadamente 0,9 millones de parámetros en fp32 sobre un modelo base de 62 millones, la huella de memoria es reducida y cabe en GPUs consumer.
+- GPU recomendadas: no se especifican en la documentación; por el tamaño del modelo, cualquier GPU con suficiente VRAM para el base 62M es adecuada.
+- Opciones de despliegue: el formato safetensors del LoRA es compatible con pipelines que carguen el modelo base Solstice 62M; no se documentan opciones específicas como vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Pokémon LoRA (este) | LoRA sobre difusión text-to-image | 2,41 M de adaptador; base 62 M | no aplica | Apache 2.0 (pesos) | Hugging Face, ComfyUI |
-| LoRAs de personajes de Solstice 62M (mismo autor) | LoRA sobre el mismo modelo base | no disponible (menores que 2,41 M según la model card) | no aplica | Apache 2.0 | Hugging Face (colección de LoRAs) |
-| Krea 2 Pixel Art LoRAs | LoRA de pixel art sobre Krea 2 Turbo | no disponible | no aplica | no disponible | Hugging Face |
-| Solstice 62M (modelo base) | Difusión text-to-image | 62 M | no aplica | no disponible | Hugging Face |
+| Solstice Pokémon LoRA | LoRA sobre text-to-image 62M | ~0,9 M (rango 6) | No disponible | Apache 2.0 | Hugging Face |
+| Solstice 62M pixel-art | Text-to-image base | 62 M | No disponible | No disponible | Hugging Face |
+| No disponible | — | — | — | — | — |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
+No se han identificado en la información proporcionada otros adaptadores LoRA de sprites Pokémon comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento usa datos sintéticos generados por IA, lo que puede introducir sesgos del generador Krea 2 Turbo.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí hay variabilidad por semilla; dirección y pose se siguen "la mayoría de las veces, no siempre".
-- Limitaciones de contexto o idioma: el adaptador solo reconoce doce nombres; cualquier otro nombre de Pokémon no está aprendido y produce la salida genérica del modelo base. Los prompts de ejemplo están en inglés.
-- Restricciones de licencia: los pesos son Apache 2.0, pero los derechos sobre los personajes Pokémon quedan sujetos a la sección "Sources and rights" de la model card; el uso comercial de personajes de terceros puede estar restringido por los titulares de las marcas.
-- Drift en prompts no activados: el LoRA eleva la loss del modelo base un 7,5% en 256 sprites retenidos sin nombre; conviene descargar el LoRA cuando se quiera la salida exacta del modelo base.
-- Compatibilidad: el LoRA solo encaja con los pesos d62-1211 del modelo base; en las variantes Turbo el efecto puede ser más fuerte y requiere bajar la fuerza.
-- Fuerza recomendada: usar strength 1.0; a 0.5 varios personajes salen a medio formar (Snorlax oscuro, Mewtwo gris).
-- Magikarp es el personaje más limitado: entrenado solo con vistas frontal y lateral y con menos sprites que el resto.
-- El text encoder por defecto es de acceso restringido; hay que usar `--text-encoder prism-60m` para evitar la descarga gated.
+- Solo cubre doce personajes concretos; el prompt con otros nombres no está garantizado por el entrenamiento.
+- El LoRA se entrenó sobre sprites sintéticos, lo que puede introducir artefactos o sesgos de estilo frente a sprites canónicos.
+- En los modelos Turbo el efecto puede sobrepasar la intensidad deseada; se recomienda reducir la fuerza.
+- La arquitectura y los datos de entrenamiento del modelo base no están documentados en la información disponible.
+- Licencia Apache 2.0 en el adaptador; el uso comercial está permitido en principio, pero debe verificarse la licencia del modelo base Solstice 62M.
+- No se dispone de información sobre idiomas, longitud de contexto ni benchmarks, por lo que la evaluación de calidad debe hacerse empíricamente.
 
 ## Enlaces
 
-- Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-pokemon-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Colección de todos los LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-pokemon-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=pokemon
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor en GitHub: https://github.com/thalismind
+- Autor (GitHub): https://github.com/thalismind

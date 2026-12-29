@@ -5,7 +5,7 @@
   "author": "Tomoali",
   "url": "https://huggingface.co/Tomoali/MOSS-Image-SFT-4-steps-ryzen-ai-npu",
   "created_at": "2026-11-08T17:46:21.000Z",
-  "updated_at": "2026-12-12T20:01:28.000Z",
+  "updated_at": "2026-12-27T07:50:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",

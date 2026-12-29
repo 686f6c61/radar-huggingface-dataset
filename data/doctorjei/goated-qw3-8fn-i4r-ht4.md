@@ -1,119 +1,106 @@
 # doctorjei/Goated-Qw3.8FN-I4R-HT4
 
 ## Resumen
+Goated-Qw3.8FN-I4R-HT4 es una cuantización GGUF del modelo Qwen/Qwen3.8-Flash-Next realizada por el autor doctorjei para su runtime personalizado Goated (derivado de Gufo). El proyecto ofrece pesos de 4,38 bits por peso de media dirigidos a equipos con memoria limitada, empleando un esquema híbrido que aplica cuantización de 4 bits a los expertos enrutados (Goat), códigos trellis de 5 bits EXL3 a la atención y a los expertos compartidos, y Q8_0/Q6_K al resto del tronco. La arquitectura del modelo base corresponde a un transformer con mezcla de expertos (MoE) y atención lineal, con 51.200.245.760 parámetros totales según los metadatos del Hub y una ventana de contexto de 131.000 posiciones (estimada a partir de la propia model card, que menciona ventanas de 8K en la evaluación y un prompt de sistema de 50K tokens).
 
-Goated Qw3.8FN I4R-HT4 es una cuantizacion agresiva en formato GGUF del modelo Qwen3.8-Flash-Next, publicada por el usuario doctorjei. No es un modelo entrenado desde cero, sino una redistribucion de pesos del modelo base de Qwen en un formato propietario disenado para el runtime Goated, con expertos enrutados de 4 bits (I4R) almacenados en slabs alineados de 4 KiB para permitir streaming desde disco, y un tronco denso tambien en 4 bits (HT4). El objetivo es ejecutar un modelo de aproximadamente 51.200 millones de parametros totales en hardware con memoria limitada, como un AMD Strix Halo (gfx1151), manteniendo una calidad cercana a la de una tabla de embeddings de 8 bits.
-
-La relevancia de esta publicacion reside en su enfoque de ingenieria de inferencia: separa los expertos enrutados en archivos con diseno de acceso por experto, incluye una tabla n-gram cuantizada en IQ4_NL que se lee de disco bajo demanda, y anade borradores de decodificacion especulativa (DFlash2 y MTP) para acelerar la generacion. El modelo conserva la modalidad image-text-to-text del modelo base, con un proyector de imagen en BF16.
-
-El repositorio ocupa 171,5 GB y acumula 2.938 descargas. La licencia declarada es qwen-community-1.0, con el borrador DFlash2 bajo Apache 2.0.
+El problema que aborda es la ejecución de modelos MoE grandes en hardware sin capacidad para mantenerlos íntegros en memoria: el formato permite streaming de expertos desde disco con una caché configurable, y se acompaña de un borrador especulativo DFlash2 (más un head MTP opcional para modelos MTP) y de una tabla de n-grams en un archivo separado leída bajo demanda. El repo ocupa 241,8 GB, de los cuales los dos shards principales suman 68,8 GB, la tabla de n-grams 28,8 GB, el borrador DFlash2 0,36 GB, el proyector de imagen 0,91 GB y el archivo MTP 1,55 GB. Es relevante porque documenta un pipeline de cuantización MoE de nueva generación (Goat/EXL3) y una mejora medible respecto a la versión 0.2, pasando de una divergencia KL ponderada de 56,78 a 37,13 en textos de prosa y código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion lineal y expertos enrutados (MoE), segun los metadatos del modelo base; no disponible el detalle completo |
-| Parametros totales | 51.200.245.760 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; las pruebas de velocidad alcanzan 971K tokens de contexto |
-| Tipos de cuantizacion | I4R (expertos enrutados, 4.125 bits por peso, rotacion de 128 puntos), HT4 (proyecciones densas), Q6_K (cabeza de salida), BF16 (normas y tensores pequenos), IQ4_NL (tabla n-gram), Q4_K_M (borrador DFlash2) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiqueta "other"); borrador DFlash2 bajo Apache 2.0 |
-| Formato de pesos | GGUF (shards multiples, libreria gguf) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y atencion lineal (linaje Qwen3.8-Flash-Next; inferido a partir de las menciones a expertos enrutados, expertos compartidos y atencion lineal presente en la model card) |
+| Parametros totales | 51.200.245.760 |
+| Parametros activos | No disponible |
+| Longitud de contexto | 131.000 posiciones (inferido de la evaluacion; el modelo usa ventanas de 8K en el calculo de KL y admite system prompts de 50K tokens) |
+| Tipos de cuantizacion | Mixta: Goat4s6 (4 bits) para expertos enrutados, Goat3s6 (3 bits) en gate y up de las cuatro primeras capas, EXL3-5b (5 bits, codigos trellis) para atencion (QKV y gate), atencion output, expertos compartidos y claves de n-gram; Q8_0 para atencion lineal output, Q/K/V de atencion, indexer, up projections de los mixers, embedding y valores de n-gram; Q6_K para output head y down projections de los mixers; tensores pequenos en BF16 o F32; tabla de n-grams en IQ4_NL (archivo aparte); borrador DFlash2 en Q4_K_M |
+| Idiomas soportados | No disponible |
+| Licencia | Qwen Community License 1.0 (campo license_name; el borrador DFlash2 se incluye bajo Apache 2.0) |
+| Formato de pesos | GGUF (sharded en dos ficheros, mas ficheros auxiliares de n-gram table, mmproj, drafter y MTP) |
 
 ## Arquitectura y entrenamiento
+El modelo base, Qwen/Qwen3.8-Flash-Next, es un MoE con 51.200.245.760 parámetros totales según los metadatos de Hugging Face Hub, con bloques de mezcla de expertos junto a una atención de tipo lineal; la model card describe explícitamente la existencia de expertos enrutados, expertos compartidos, un indexer y mixers con proyecciones up y down, lo que confirma una arquitectura híbrida de atención clásica y lineal con MoE. El autor no documenta datos de preentrenamiento, número de tokens, composición del dataset ni el uso de RLHF o DPO; todos esos datos deben consultarse en la model card del modelo base.
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura de transformer con atencion lineal y expertos enrutados, segun se deduce de las referencias de la model card a "routed experts", "shared experts", "attention" y "linear attention". No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
-
-La innovacion de esta publicacion es exclusivamente de formato y runtime. Los expertos enrutados se cuantizan a 4 bits con una rotacion fija de 128 puntos (I4R), lo que da 4.125 bits por peso, y cada experto se empaqueta en un slab alineado a 4 KiB (layout I4R7S) de modo que una sola lectura carga un experto completo. Las proyecciones densas (atencion, atencion lineal y expertos compartidos) usan HT4, y la cabeza de salida usa Q6_K. La tabla n-gram por capa se cuantiza en IQ4_NL y se lee de disco segun se necesita, sin residir en memoria. El peso medio en runtime es de 4,27 bits por peso.
-
-El runtime Goated (doctorjei/goated-halo, tag goated-0.2.20261220 o posterior) implementa streaming de expertos con cache en dispositivo configurable mediante `--stream-experts` y `--expert-cache-bytes N`, decodificacion especulativa con el borrador DFlash2 de incoai (Q4_K_M) y, opcionalmente, MTP. Los pesos no son cargables con llama.cpp ni con Gufo estandar, aunque el autor indica que esta enviando pull requests a Gufo upstream.
+La contribución del autor es la cuantización. Los expertos enrutados se almacenan con 4 bits y una escala por grupo de 64 valores (esquema Goat4s6), salvo gate y up de las cuatro primeras capas que se reducen a 3 bits (Goat3s6); cada experto se guarda como una única slab para poder ser cargado por streaming desde disco. La atención QKV, el gate, la atención output, los expertos compartidos y las claves de n-gram usan códigos trellis EXL3 de 5 bits. El resto de capas sensibles (atención lineal output, Q/K/V, indexer, up projections de los mixers, embedding, valores de n-gram) permanece en Q8_0, y el output head y las down projections de los mixers se comprimen en Q6_K. La media global es de 4,38 bits por peso (4,27 en expertos enrutados, 7,08 en el resto). La generación especulativa se sirve mediante el borrador DFlash2 de incoai en Q4_K_M (adaptación que la model card describe como "drafting"), más un archivo MTP opcional que es el último release con head MTP. La tabla de n-grams se guarda aparte en IQ4_NL y se lee de disco según sea necesario, lo que reduce el coste de memoria residente. Todas las innovaciones son de formato y runtime, no de entrenamiento del modelo base.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento de proposito general, heredados del modelo base Qwen3.8-Flash-Next.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj en BF16.
-- Conversaciones multi-turno de contexto muy largo: las pruebas del autor alcanzan 971K tokens de contexto con reutilizacion de cache.
-- Decodificacion especulativa con borrador DFlash2 (por defecto) y MTP opcional, con tasas de aceptacion del 73,5% al 82,3% en las pruebas publicadas.
-- Streaming de expertos desde disco para ejecucion con memoria limitada, con respuestas identicas a las obtenidas con todos los expertos en memoria.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generacion de texto: modelo multimodal de tipo image-text-to-text con pipeline image-text-to-text.
+- Razonamiento y codigo: las pruebas mostradas en la model card cubren ejercicios de programacion en C, C++, Rust y Python con un limite de 32K tokens de pensamiento; la cuantizacion aprobo 23 de 24 tareas selectas.
+- Capacidad matematica y de resolucion de problemas: no disponible.
+- Soporte de tool calling y function calling: no disponible en la model card (depende del modelo base Qwen3.8-Flash-Next).
+- Agentes y razonamiento multi-paso: no disponible de forma explicita; la evaluacion usa respuestas largas y ventanas de 8K tokens, lo que sugiere un contexto amplio adecuado para tareas multi-turno.
+- Capacidades multilingues: no disponible (el campo de idiomas del Hub aparece vacio).
+- Vision: si; el repo incluye mmproj-BF16.gguf (0,91 GB) procedente de unsloth/Qwen3.8-Flash-Next-GGUF para entrada de imagen.
+- Modo thinking: no disponible (no hay referencia al etiquetado think).
+- Generacion especulativa: drafting con DFlash2 (aceptacion del 65,0% en la medicion del autor) y head MTP opcional.
+- Streaming de expertos: el runtime puede mantener los expertos enrutados en disco y servir las generaciones desde una cache dimensionada a la memoria disponible.
 
 ## Casos de uso
-
-- Ejecucion local de un modelo de 51.200 millones de parametros en hardware con memoria unificada limitada, como un AMD Strix Halo: el streaming de expertos permite mantener los pesos en disco y cargar solo los expertos activos en una cache dimensionada a la memoria disponible. Con una cache de 22 GiB se cachean 9.224 de 24.576 expertos con un 79,9% de aciertos de ruta, y con 44 GiB se alcanza el 93,5%.
-- Conversaciones de agente de contexto muy largo: el modelo mantiene sesiones de hasta 971K tokens reutilizando la cache de conversacion y prefilando solo los tokens nuevos de cada turno, con un coste de prefill de 0,845 a 1,032 ms por token nuevo en las pruebas del autor.
-- Asistentes multimodales de imagen y texto en local: el proyector mmproj-BF16 permite procesar imagenes junto con texto sin depender de servicios en la nube, siempre que el runtime Goated este instalado.
-- Evaluacion de tecnicas de cuantizacion extrema: el repositorio publica curvas de NLL frente a una tabla FP8G de referencia, lo que lo convierte en un banco de pruebas para estudiar el impacto de cuantizar tablas de embeddings y expertos a 4 bits.
-- Investigacion en decodificacion especulativa: la combinacion de DFlash2 y MTP con tasas de aceptacion medidas (73,5% a 82,3%) sirve para validar estrategias de borrador en modelos MoE grandes.
-- Despliegue en entornos sin GPU de gran formato: el formato GGUF con streaming de expertos permite servir el modelo desde almacenamiento NVMe en equipos con 22-44 GiB de memoria, a costa de un ancho de banda de lectura de 51,9 a 155,8 MiB por token segun el tamano de cache.
-- Pruebas de integracion de runtimes alternativos: dado que los pesos requieren Goated y no cargan en llama.cpp, son utiles para desarrolladores que evaluan la portabilidad de formatos GGUF personalizados.
+- Inferencia local de un MoE grande en Strix Halo: el formato esta disenado para ejecutarse en un APU Strix Halo (gfx1151) con el runtime goated-halo; el autor mide 17,17 ms por token en decodificacion con prompt de sistema de 50K tokens, lo que permite usar el modelo como asistente local interactivo.
+- Asistente de programacion en C, C++, Rust y Python: las pruebas de Exercism con limite de 32K tokens de pensamiento muestran 23 de 24 aciertos en seis tareas dificiles, por lo que sirve para resolver ejercicios o generar parches con tests automatizados.
+- Analisis de imagen y documento escaneado: la inclusion de mmproj-BF16.gguf habilita entrada multimodal para tareas de descripcion de imagen y lectura de capturas o diagramas, siempre que el runtime soporte el proyector.
+- Servicio de chat multi-turno con contexto largo: con 131K posiciones de contexto (inferidas) puede mantener conversaciones largas con system prompts de 50K tokens, algo util en RAG sobre documentos extensos o en revisiones de codigo de repositorios grandes.
+- Despliegue con presupuesto de memoria restringido: el streaming de expertos permite servir el modelo en equipos donde los 68,8 GB de los shards principales no caben en RAM/VRAM, manteniendo resultados identicos al modo todo-en-memoria (verificado con la version 0.2).
+- Evaluacion y experimentacion de tecnicas de cuantizacion MoE: la model card reporta KL divergencias y aceptacion de drafting, lo que convierte este repo en un banco de pruebas para investigar formatos Goat y EXL3 frente al modelo BF16.
+- Generacion acelerada por drafting especulativo: el borrador DFlash2 (0,36 GB, Q4_K_M) permite reducir el coste de decodificacion alli donde el throughput sea el cuello de botella (aceptacion del 65%).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo incluye medidas de calidad en forma de NLL (nats por token, menor es mejor) comparando la tabla IQ4_NL de esta version con una tabla FP8G de 8 bits en la misma compilacion:
+Divergencia KL media de las distribuciones del siguiente token frente al modelo BF16 (multiplicada por 1000, menor es mejor), ventanas de 8K tokens, dos textos de prosa y dos de codigo, unos 131.000 posiciones, ponderacion 62,5% codigo y 37,5% prosa, medido con la misma build de Goated del 27 de diciembre:
 
-| Texto | Tokens | Tabla FP8G | Tabla IQ4_NL (esta version) | Diferencia |
+| Release | Tamano de ficheros principales | Prosa | Codigo | Ponderado |
 |---|---:|---:|---:|---:|
-| Prosa (wikitext-2 test) | 56.728 | 1,058562 | 1,062492 | +0,37% (+0,09% a +0,63%) |
-| Codigo y documentacion (Gufo, 2026) | 58.142 | 1,883539 | 1,880029 | -0,19% (-0,29% a -0,08%) |
-| Tesis (2020, tecnica mixta) | 52.166 | 1,733578 | 1,733338 | -0,01% (-0,05% a +0,03%) |
+| 0.2 | 62,6 GiB | 58,64 | 55,66 | 56,78 |
+| 0.3 (esta release) | 64,1 GiB | 36,38 | 37,57 | 37,13 |
 
-En tres novelas la tabla IQ4_NL empata con FP8G (diferencias entre -0,01% y +0,03%). Los intervalos son del 95% por bootstrap sobre bloques de 512 tokens.
+Rendimiento medido en Goated runtime 0.3.20261228 sobre Strix Halo (gfx1151), una sesion, DFlash2 drafting, temperatura 0, KV cache q8_0, conversacion de siete turnos desde un system prompt de 50K tokens con hasta 1024 tokens por respuesta (dos ejecuciones):
 
-Rendimiento medido en la version 0.1 (mismos valores de pesos en layout I4R128), Strix Halo (gfx1151), una sesion, contexto de 1M de tokens, cache KV q8_0, MTP y temperatura 0:
+| Medida | Valor |
+|---|---:|
+| Decodificacion | 17,17 ms por token |
+| Prefill primer turno | 0,56 ms por token |
+| Prefill en turnos con cache | 0,60 ms por token nuevo |
+| Aceptacion del draft | 65,0% |
 
-| Contexto | Turnos | Prefill (ms por token nuevo) | Decode (ms por token) | Aceptacion MTP |
-|---|---:|---:|---:|---:|
-| 46K, arranque en frio | 1 | 0,845 | - | - |
-| hasta 128K | 9 | 0,930 | 14,64 | 73,5% |
-| 128K a 256K | 12 | 0,954 | 12,83 | 79,9% |
-| 256K a 404K | 14 | 1,032 | 12,31 | 82,3% |
-
-En una ejecucion diurna con sesion de escritorio abierta, de 91 turnos y hasta 971K tokens de contexto, las respuestas fueron identicas byte a byte hasta el turno 33 y entre un 5% y un 11% mas lentas por condiciones de ejecucion.
-
-Streaming de expertos (runtime 0.2, gfx1151, 20 de diciembre):
-
-| Cache de expertos | Expertos cacheados | Aciertos de ruta | Lectura por token |
-|---:|---:|---:|---:|
-| 44 GiB | 18.545 de 24.576 | 93,5% | 51,9 MiB |
-| 22 GiB | 9.224 de 24.576 | 79,9% | 155,8 MiB |
-
-La velocidad con streaming no se ha medido todavia.
+Pruebas de programacion: en seis tareas de Exercism (C, C++, Rust y Python, con sus tests, 32K tokens de pensamiento) en las que builds anteriores discrepaban, cuatro semillas cada una, esta release aprobo 23 de 24. El autor indica que hay una comparativa completa de 520 respuestas en ejecucion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria estimada: el peso medio en runtime es de 4,27 bits por peso sobre 51.200 millones de parametros, lo que da aproximadamente 27 GB solo para pesos; el repositorio completo ocupa 171,5 GB. Con streaming de expertos el modelo puede ejecutarse con cache de 22 GiB (9.224 expertos) o 44 GiB (18.545 expertos), segun las pruebas del autor.
-- GPU recomendadas: las pruebas publicadas se realizaron en AMD Strix Halo (gfx1151) con memoria unificada. No hay datos para A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: no hay datos publicados; el requisito de memoria (22-44 GiB de cache mas cache KV q8_0 para contextos de hasta 1M de tokens) excluye las GPU de consumo habituales salvo configuraciones con memoria unificada grande.
-- Opciones de despliegue: exclusivamente el runtime Goated (doctorjei/goated-halo, tag goated-0.2.20261220 o posterior). llama.cpp y Gufo estandar no pueden cargar estos pesos actualmente.
-- Latencia y throughput: en Strix Halo, decode de 12,31 a 14,64 ms por token (68 a 81 tokens por segundo) con MTP y contextos de 46K a 404K; prefill de 0,845 a 1,032 ms por token nuevo. Con streaming de expertos la velocidad no esta medida; la lectura por token es de 51,9 MiB con cache de 44 GiB y 155,8 MiB con cache de 22 GiB.
+- VRAM/RAM para inferencia: los shards principales suman 68,8 GB; con la tabla de n-grams aparte (28,8 GB sobre disco) y los ficheros auxiliares (mmproj 0,91 GB, DFlash2 0,36 GB, MTP 1,55 GB), la carga completa exige aproximadamente 70-100 GB dependiendo de si se mantienen residentes tabla y drafter.
+- GPU recomendadas: el autor solo ha publicado mediciones sobre APU Strix Halo (gfx1151). No hay datos para A100, H100, RTX 4090 u otras GPU; el runtime Goated se publica para Linux y Windows.
+- Cabe en GPU de consumo: no de forma completa; 68,8 GB de pesos exceden cualquier GPU consumer actual. El streaming de expertos permite ejecutarlo en un unico host con memoria inferior, a costa de lectura desde disco.
+- Opciones de despliegue: requiere el runtime Goated (doctorjei/goated-halo, tag goated-0.3.20261228 o posterior); llama.cpp y Gufo en su version upstream no pueden cargar todavia estos formatos (el autor indica que esta enviando PR para integrarlos). El servidor se lanza con `gufo serve llm --model Goated-Qw3.8-FN-4.38bpw-00001-of-00002.gguf` y acepta `--mtp-model`, `--speculative off`, `--stream-experts` y `--expert-cache-bytes N`.
+- Latencia y throughput estimados: decodificacion de 17,17 ms por token, prefill de 0,56 ms por token en primer turno y 0,60 ms por token nuevo en turnos con cache, con drafting DFlash2 y KV cache q8_0. Traducido, alrededor de 58 tokens por segundo en decodificacion en esa configuracion.
+- El streaming se midio con los ficheros de la version 0.2 (resultados identicos al modo todo-en-memoria); no hay todavia mediciones de streaming con esta release.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar este modelo con alternativas de la misma categoria, ya que no hay benchmarks de tareas publicados ni informacion sobre los modelos competidores en la documentacion proporcionada. La unica referencia interna es la comparacion de la tabla IQ4_NL frente a la tabla FP8G de 8 bits del mismo modelo, descrita en la seccion de benchmarks.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Goated Qw3.8FN I4R-HT4 | 51.200 millones | no disponible (probado hasta 971K) | qwen-community-1.0 | GGUF, solo runtime Goated |
-| Qwen3.8-Flash-Next (base) | no disponible | no disponible | qwen-community-1.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Goated-Qw3.8FN-I4R-HT4 (esta ficha) | 51.200.245.760 (total; activos no disponibles) | 131.000 (inferido) | KL ponderada 37,13; 23/24 en Exercism; 17,17 ms/token en Strix Halo | Qwen Community License 1.0 (borrador DFlash2 Apache 2.0) | Repo GGUF en HF; requiere runtime goated-halo |
+| Goated 0.2 (I4R7S/HT4) | 51.200.245.760 (mismo base) | No disponible | KL ponderada 56,78; streaming verificado | Qwen Community License 1.0 | Historial del mismo repo |
+| Qwen/Qwen3.8-Flash-Next (BF16, modelo base) | 51.200.245.760 (total; activos no disponibles) | No disponible | Referencia para las mediciones de KL | Qwen Community License 1.0 | Disponible en HF como modelo base |
+| unsloth/Qwen3.8-Flash-Next-GGUF | No disponible | No disponible | No disponible (solo se reutiliza su mmproj-BF16.gguf) | No disponible en la informacion | Disponible en HF |
+| incoai/Qwen3.8-Flash-Next-DFlash2-GGUF | No disponible (borrador de generacion especulativa) | No disponible | Aceptacion 65,0% como drafter en esta ficha | Apache 2.0 | Disponible en HF |
 
 ## Limitaciones y advertencias
-
-- Dependencia exclusiva del runtime Goated: los pesos no cargan en llama.cpp ni en Gufo estandar. El autor indica que esta enviando pull requests a Gufo, pero no hay garantia de soporte futuro.
-- La velocidad con streaming de expertos no se ha medido; solo se conocen los aciertos de ruta y la lectura por token, que con cache de 22 GiB alcanza 155,8 MiB por token.
-- La cuantizacion de la tabla n-gram a IQ4_NL introduce un coste de calidad medible en prosa (wikitext-2: +0,37% de NLL, con intervalo de +0,09% a +0,63%), aunque en codigo y documentacion mejora ligeramente (-0,19%).
-- Los datos de rendimiento corresponden a la version 0.1 (mismos valores de pesos, layout I4R128) y a un unico hardware (Strix Halo, gfx1151); no hay mediciones para GPU de NVIDIA ni para otros aceleradores.
-- La model card no documenta idiomas soportados, sesgos, riesgo de alucinacion ni capacidades de tool calling o agentes; no se puede asumir su disponibilidad en produccion.
-- La licencia qwen-community-1.0 puede imponer restricciones de uso comercial que deben revisarse en el archivo LICENSE antes de desplegar el modelo en produccion.
-- La version 0.2 cambia la organizacion de archivos (dos shards principales en lugar de cuatro); es necesario descargar de nuevo los pesos y el archivo MTP y eliminar los shards antiguos.
-- Los archivos deben mantenerse en una misma carpeta: el primer shard referencia la tabla n-gram y el runtime localiza los demas shards y el proyector de imagen junto a el.
+- Compatibilidad de runtime: los pesos no se pueden cargar en llama.cpp ni en Gufo upstream; solo funcionan con Goated (doctorjei/goated-halo, tag goated-0.3.20261228 o superior). La integracion en Gufo upstream solo ha sido anunciada como PR pendiente.
+- Restricciones de licencia: el modelo hereda Qwen Community License 1.0, que no equivale a Apache 2.0 ni MIT; debe revisarse antes de uso comercial. El borrador DFlash2 se distribuye aparte con licencia Apache 2.0 y no impone condiciones sobre el modelo principal.
+- Discrepancia de nomenclatura: el ID del repo es Goated-Qw3.8FN-I4R-HT4 pero los ficheros de esta release se renombran a Goated-Qw3.8-FN-4.38bpw; la tabla de n-grams debe renombrarse o redescargarse si se actualiza desde 0.2, y los ficheros antiguos (0.1, 0.2) permanecen en el historial y exigen runtimes antiguos.
+- Riesgo de alucinacion: como cuantizacion de un modelo base, hereda el riesgo del modelo original; la cuantizacion no se evalua frente a MMLU u otros benchmarks publicos en la model card, solo frente a KL y pruebas de codigo.
+- Sesgos: no hay informacion sobre sesgos del modelo base ni sobre los idiomas efectivamente soportados (el campo de idiomas del Hub aparece vacio).
+- Evaluacion sesgada hacia codigo: el informe de calidad pondera un 62,5% codigo, por lo que las cifras de prosa son menos representativas; la medicion de ketering KL se ha hecho solo con cuatro textos.
+- Limitacion de contexto e idioma: la ventana de 131K se infiere de la evaluacion y del tamanio de los prompts de prueba; no hay confirmacion oficial en la model card. El rendimiento en idiomas distintos del ingles no esta documentado.
+- Rendimiento dependiente de hardware: todos los numeros de velocidad son de una unica maquina (Strix Halo) y de una build concreta; no hay datos para GPUs de servidor.
+- Streaming no medido: las cifras de streaming de expertos proceden de la version 0.2 y no se han repetido con esta release; el modo `--speculative off` no tiene medicion publicada.
+- Mantenimiento: la model card indica que las futuras releases solo incluirani el drafter DFlash2 y que el archivo MTP es el ultimo con head MTP; todo lugar que dependa de MTP debera adaptarse.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/doctorjei/Goated-Qw3.8FN-I4R-HT4
-- Runtime Goated: https://github.com/doctorjei/goated-halo
-- Borrador DFlash2 (incoai): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2-GGUF
+- Hugging Face: https://huggingface.co/doctorjei/Goated-Qw3.8FN-I4R-HT4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Proyector de imagen (mmproj-BF16.gguf): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Borrador DFlash2: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2-GGUF
+- Repositorio del runtime Goated: https://github.com/doctorjei/goated-halo
+- Release del runtime goated-0.3.20261228: https://github.com/doctorjei/goated-halo/releases/tag/goated-0.3.20261228
+- Fichero de licencia (referenciado en la model card): LICENSE
+- Fichero de checksums (referenciado en la model card): SHA256SUMS
+- Licencia Apache 2.0 del borrador (referenciada en la model card): LICENSE-Apache-2.0

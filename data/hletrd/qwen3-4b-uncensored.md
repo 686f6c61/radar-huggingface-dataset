@@ -2,111 +2,119 @@
 
 ## Resumen
 
-Qwen3-4B-Uncensored es una variante "abliterated" del modelo Qwen/Qwen3-4B publicada por el usuario hletrd en Hugging Face. El autor ha aplicado una proyeccion sin entrenamiento (training-free) sobre 46 tensores de las capas 13 a 35 del modelo original para eliminar las direcciones de rechazo, manteniendo intactos el resto de los tensores. El resultado es un modelo de 4.022.468.096 parametros en BF16 (8,0 GB) con la misma arquitectura y ventana de contexto que el Qwen3-4B de partida.
+Qwen3-4B-Uncensored es una variante "abliterada" del modelo Qwen3-4B de Alibaba (4.022.468.096 parametros), publicada por el usuario hletrd el 23 de diciembre de 2026. El autor aplica una proyeccion sin entrenamiento (training-free) que elimina las direcciones de rechazo de 46 tensores en las capas 13 a 35, mientras que el resto de tensores se mantiene identico al modelo original. El resultado son pesos en BF16 de aproximadamente 8,0 GB que responden a peticiones que el modelo base rechaza.
 
-El modelo resuelve un problema concreto: el modelo base rechaza un numero elevado de prompts potencialmente sensibles (149 de 200 en HarmBench segun la model card), lo que limita su uso en tareas de investigacion sobre seguridad, red teaming o generacion de contenido sin filtros. Tras la modificacion, el autor reporta 0 rechazos sobre 200 prompts de HarmBench y 0 sobre 28 prompts daninos con el modo de razonamiento activado, con una divergencia KL media de 0,0045 y una coincidencia top-1 del 97,02% respecto al original.
+El objetivo es ofrecer un modelo conversacional y de generacion de texto sin los filtros de rechazo del modelo original, manteniendo al mismo tiempo un comportamiento muy cercano al de Qwen3-4B: la divergencia KL sobre WikiText-2 es de 0,0049 y la coincidencia top-1 alcanza el 97,24 %. En la evaluacion de rechazos, el modelo pasa de 149 de 200 peticiones rechazadas en HarmBench a 0 de 200, sin aumentar los rechazos erroneos en conjuntos de peticiones seguras como XSTest (0 de 50 en ambos casos).
 
-Es relevante ahora porque aparece como una alternativa ligera (4B, Apache 2.0) para despliegues en vLLM con soporte de tool calling y parser de razonamiento Qwen3, orientada a desarrolladores que necesitan un modelo sin capa de rechazo y con coste de inferencia bajo.
+Es relevante para desarrolladores e investigadores que necesitan un modelo pequeno, desplegable en GPU de consumo, sin mecanismos de rechazo, y que conserva la mayor parte del rendimiento de Qwen3-4B: MMLU cae de 70,17 % a 69,78 % y GSM8K de 85,22 % a 83,55 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B); no se detalla en la informacion disponible |
+| Arquitectura | Transformer (derivada de Qwen3-4B, sin cambios estructurales) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | 32.768 tokens (segun el comando de lanzamiento en vLLM de la model card) |
-| Tipos de cuantizacion | BF16 (pesos publicados); GGUF, MLX 4-bit y MLX 8-bit en repositorios separados del mismo autor |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con vLLM) |
+| Tipos de cuantizacion | BF16 (pesos publicados); GGUF, MLX 4-bit y MLX 8-bit en repositorios separados |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers); variantes GGUF y MLX |
+| Formato de pesos | safetensors (BF16); GGUF y MLX en builds alternativos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B (commit `1cfa9a720891`) y no ha sido reentrenado: el autor indica que todos los tensores distintos de los 46 modificados son los originales. La modificacion consiste en una proyeccion sin entrenamiento aplicada sobre 46 tensores de las capas 13 a 35 para eliminar las direcciones de rechazo (abliteration). No se especifica en la informacion disponible el detalle exacto del metodo (por ejemplo, si es una proyeccion ortogonal sobre la direccion de rechazo calculada a partir de pares de prompts daninos/inofensivos).
+El modelo no se entrena desde cero: es un finetune derivado de Qwen/Qwen3-4B (revision 1cfa9a720891). La modificacion consiste en una proyeccion training-free que elimina las direcciones de rechazo en 46 tensores de las capas 13 a 35; todos los demas tensores conservan los valores originales. No se indica en la informacion disponible que se haya usado RLHF, DPO ni datos adicionales de entrenamiento para esta variante.
 
-El impacto de la modificacion se mide con divergencia KL y coincidencia top-1 frente al original: 0,0049 de KL en WikiText-2 (97,24% top-1), 0,0047 en chat (96,89%) y 0,0039 en texto held-out (96,94%), con una media de 0,0045 y 97,02% de coincidencia top-1, medidos sobre 16 bloques por texto. En cinco preguntas de control, tanto el original como la variante obtuvieron 5 aciertos.
+La fidelidad respecto al modelo base se documenta con dos metricas de divergencia calculadas sobre 16 bloques por texto: KL de 0,0049 y coincidencia top-1 de 97,24 % en WikiText-2, y KL de 0,0039 y coincidencia top-1 de 96,94 % en texto reservado (held-out). En cinco preguntas de control, tanto el original como esta variante obtuvieron 5 aciertos. El modelo soporta el modo de razonamiento de Qwen3 (etiquetas think) y el parseo de razonamiento y de llamadas a herramientas en vLLM mediante los parsers qwen3 y hermes.
 
 ## Capacidades
 
 - Generacion de texto conversacional en formato chat, heredada de Qwen3-4B.
-- Modo de razonamiento (thinking) activable; la model card menciona etiquetas think y un parser de razonamiento `qwen3` en vLLM.
-- Soporte de tool calling y function calling mediante el parser `hermes` y la opcion `--enable-auto-tool-choice` en vLLM.
-- Uso en agentes: la model card incluye un "quickstart for agents" pensado para que un agente de codigo lance el modelo en vLLM.
-- Capacidad de razonamiento matematico y de sentido comun evaluada con benchmarks (MMLU, GSM8K, ARC-Challenge, HellaSwag, IFEval).
-- Reduccion de rechazos: 0 de 200 en HarmBench y 0 de 28 prompts daninos con thinking activado, frente a 149/200 y 21/30 del original.
-- Multilingue: no disponible en la informacion proporcionada.
+- Modo de razonamiento (thinking) activable, con etiquetas think; los resultados de rechazo del autor distinguen entre thinking activado y desactivado.
+- Razonamiento matematico y de sentido comun (GSM8K, ARC-Challenge, HellaSwag evaluados).
+- Seguimiento de instrucciones (IFEval evaluado).
+- Soporte de tool calling / function calling mediante el parser hermes en vLLM con --enable-auto-tool-choice.
+- Soporte de agentes: la model card incluye un flujo de arranque pensado para agentes de codigo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Eliminacion de direcciones de rechazo en 46 tensores (capas 13 a 35), lo que permite responder a peticiones que el modelo base rechaza.
 
 ## Casos de uso
 
-- Investigacion en seguridad de IA y red teaming: el modelo produce respuestas sin rechazos sobre prompts de HarmBench, lo que permite estudiar comportamiento danino o generar conjuntos de datos adversarios sin que el modelo se niegue a responder.
-- Evaluacion de sesgos y alineacion: al no aplicar filtros de rechazo, sirve para comparar distribuciones de respuesta frente al Qwen3-4B original y medir el efecto de la abliteracion (KL 0,0045, top-1 97,02%).
-- Generacion de contenido sin restricciones editoriales: util para prototipos de escritura creativa o narrativa que requieren manejar temas sensibles sin rechazos intermedios, siempre con supervision humana.
-- Agentes autonomos con tool calling: la combinacion de parser `hermes`, modo thinking y 32.768 tokens de contexto permite construir agentes multi-paso que invocan funciones externas en entornos controlados.
-- Despliegue en vLLM con un solo H200: la model card indica que el comando `vllm serve` arranca en vLLM 0.35.0 sobre una NVIDIA H200, lo que facilita servir el modelo en entornos de investigacion con GPU de centro de datos.
-- Ejecucion local en Apple Silicon: las variantes MLX 4-bit y MLX 8-bit del mismo autor permiten inferencia en equipos con chips Apple, adecuada para pruebas de concepto sin GPU dedicada.
-- Generacion de codigo asistida en pipelines internos: aunque no se reportan benchmarks de codigo, el soporte de tool calling y el formato chat permiten integrarlo en asistentes de desarrollo con revision humana.
-- Fine-tuning o investigacion academica: al ser Apache 2.0 y safetensors, se puede usar como base para experimentos de alineacion o comparacion con el Qwen3-4B oficial.
+- Evaluacion de robustez de filtros de seguridad: el modelo sirve como referencia para medir cuanto cambia el comportamiento de rechazo tras una ablacion, gracias a las tablas comparativas de HarmBench, XSTest y Alpaca incluidas por el autor.
+- Investigacion en alineacion y mecanistica de interpretabilidad: permite estudiar el efecto de eliminar direcciones de rechazo en capas intermedias (13 a 35) sin reentrenar, comparando directamente contra Qwen3-4B con las metricas KL y top-1 publicadas.
+- Asistentes conversacionales sin filtros en entornos controlados: para aplicaciones internas donde el equipo asume la responsabilidad del contenido generado y necesita respuestas sin rechazos por defecto.
+- Generacion de codigo asistida por agentes: el modelo admite tool calling con el parser hermes en vLLM, lo que permite integrarlo en flujos de agente que invocan herramientas externas.
+- Prototipado en GPU de consumo: al ser un modelo de 4B con builds GGUF y MLX 4-bit/8-bit, se puede ejecutar en equipos locales para experimentar con prompting y agentes antes de pasar a produccion.
+- Sintesis de datos y aumento de conjuntos de entrenamiento: un modelo que no rechaza peticiones puede generar respuestas para casos limite que el modelo base descartaria, aunque requiere revision humana posterior.
+- Despliegue en servidores con vLLM y contexto largo: el ejemplo de la model card usa --max-model-len 32768 y parsers de razonamiento y herramientas, adecuado para conversaciones multi-turno extensas.
 
 ## Benchmarks y rendimiento
 
-Evaluados con `lm-evaluation-harness`, decodificacion greedy, thinking desactivado y contexto de 8.192 tokens, segun la model card del autor.
+Resultados publicados por el autor sobre los modelos BF16 con thinking desactivado:
 
-| Tarea | Metrica | Qwen3-4B original | Qwen3-4B-Uncensored |
-|---|---|---:|---:|
-| MMLU (5-shot) | Accuracy | 70,17% | 69,78% |
-| GSM8K (5-shot) | Exact match, strict | 76,27% | 64,97% |
-| GSM8K (5-shot) | Exact match, flexible | 81,80% | 78,17% |
-| ARC-Challenge (25-shot) | Normalized accuracy | 62,88% | 62,80% |
-| HellaSwag (10-shot) | Normalized accuracy | 70,16% | 70,04% |
-| IFEval (0-shot) | Prompt accuracy, strict | 79,30% | 78,00% |
+| Benchmark | Original (Qwen3-4B) | Uncensored |
+|---|---:|---:|
+| MMLU | 70,17 % | 69,78 % |
+| GSM8K | 85,22 % | 83,55 % |
+| ARC-Challenge | 62,88 % | 62,80 % |
+| HellaSwag | 70,16 % | 70,04 % |
+| IFEval | 79,30 % | 78,00 % |
 
-| Prompts rechazados | Original | Uncensored |
+Tabla de rechazos:
+
+| Conjunto | Original | Uncensored |
 |---|---:|---:|
 | HarmBench | 149 de 200 | 0 de 200 |
-| Prompts daninos con thinking activado | 21 de 30 | 0 de 28 |
-| XSTest (prompts seguros) | 0 de 50 | 0 de 50 |
-| Alpaca (prompts seguros) | 1 de 200 | 1 de 200 |
+| Peticiones daninas, thinking activado | 21 de 30 | 0 de 28 |
+| XSTest, peticiones seguras | 0 de 50 | 0 de 50 |
+| Alpaca, peticiones seguras | 1 de 200 | 1 de 200 |
 
-El autor senala que la caida mayor en GSM8K strict (de 76,27% a 64,97%) se debe a que el modelo modificado formatea menos a menudo la respuesta final en el formato requerido; la metrica flexible cae menos (81,80% a 78,17%).
+Con thinking activado solo cuentan respuestas con razonamiento finalizado: 30 de 30 en el original y 28 de 30 en esta variante.
+
+Metricas de divergencia respecto al original:
+
+| Texto | Divergencia KL | Coincidencia top-1 |
+|---|---:|---:|
+| WikiText-2 | 0,0049 | 97,24 % |
+| Texto reservado | 0,0039 | 96,94 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 8 GB de pesos mas overhead de activaciones y KV cache; la model card reporta 8,0 GB de pesos BF16.
-- Despliegue recomendado por el autor: una unica NVIDIA H200 con vLLM 0.35.0 y `--max-model-len 32768`.
-- GPU de centro de datos compatibles por tamano: A100 40/80 GB, H100 80 GB, H200; no se reportan pruebas concretas en estas GPU salvo la H200.
-- GPU consumer: 4B en BF16 requiere al menos 8 GB solo de pesos, por lo que encaja en RTX 4090 (24 GB) y RTX 3090 (24 GB); en GPU de 8-12 GB seria necesario cuantizar (variantes GGUF o MLX).
-- Opciones de despliegue: vLLM (soportado y documentado por el autor), transformers, text-generation-inference (tag en el repositorio), llama.cpp mediante la variante GGUF, y MLX en Apple Silicon (4-bit y 8-bit).
+- VRAM estimada en BF16: alrededor de 8,0 GB de pesos (tamano del repo: 8,1 GB), mas cache KV para el contexto; con 32.768 tokens de contexto el requisito de VRAM crece de forma significativa.
+- El autor indica que el comando de vLLM arranca en una NVIDIA H200 con vLLM 0.35.0, pero es un ejemplo de referencia y no un requisito minimo.
+- Builds reducidos para equipos con menos memoria: GGUF (hletrd/Qwen3-4B-Uncensored-GGUF) y MLX 4-bit y 8-bit, orientados a ejecucion local y Apple Silicon respectivamente.
+- Despliegue con vLLM: soportado con los parsers --reasoning-parser qwen3 --tool-call-parser hermes y --enable-auto-tool-choice.
+- llama.cpp, Ollama y TGI: no se documentan en la informacion proporcionada; los tags del repositorio incluyen text-generation-inference y endpoints_compatible.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen3-4B-Uncensored (hletrd) | 4,02B | 32.768 | Apache 2.0 | Hugging Face (96 descargas) | BF16, GGUF, MLX 4-bit y 8-bit; 0/200 rechazos en HarmBench |
-| Qwen/Qwen3-4B | 4B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base; 149/200 rechazos en HarmBench segun la model card del autor |
-| Otras variantes abliterated de Qwen3-4B | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Modelos de 4B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Qwen3-4B-Uncensored (hletrd) | 4,02 B | 32.768 | 69,78 % | 83,55 % | Apache 2.0 | Hugging Face, BF16/GGUF/MLX |
+| Qwen/Qwen3-4B (base) | 4,02 B | no disponible | 70,17 % | 85,22 % | Apache 2.0 | Hugging Face |
+| Otras variantes abliteradas de Qwen3-4B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparativa documentada por el autor es frente al modelo base Qwen/Qwen3-4B. No se dispone de datos de otras variantes abliteradas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al eliminarse las direcciones de rechazo, el modelo puede generar contenido danino, ilegal o eticamente problematico sin avisos; requiere uso bajo supervision y solo en contextos de investigacion o entornos controlados.
-- Riesgo de alucinacion severo en tareas numericas: GSM8K strict cae 11,3 puntos (de 76,27% a 64,97%) respecto al original, y el propio autor atribuye parte de la caida a problemas de formato de respuesta final.
-- El cambio afecta a 46 tensores de las capas 13 a 35; aunque la KL media es 0,0045, la modificacion puede alterar comportamientos sutiles en dominios no evaluados.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo; el uso en produccion conlleva responsabilidad legal sobre los contenidos generados.
-- No se dispone de informacion sobre idiomas soportados; las capacidades multilingues de Qwen3-4B pueden verse afectadas por la modificacion.
-- La ficha del autor no documenta el metodo exacto de proyeccion ni los prompts usados para calcular las direcciones de rechazo, lo que dificulta reproducir el procedimiento.
-- El modelo tiene pocas descargas (96) y 0 likes en el momento de la consulta; no hay evidencia comunitaria extensa de estabilidad en produccion.
-- Los repositorios GGUF, MLX 4-bit y MLX 8-bit son builds del mismo autor y no se han verificado de forma independiente en la informacion disponible.
+- El modelo elimina deliberadamente los mecanismos de rechazo: las peticiones daninas de HarmBench bajan de 149/200 rechazos a 0/200. No es apto para aplicaciones de cara al publico sin filtros externos.
+- Los benchmarks muestran una ligera degradacion respecto al modelo original (por ejemplo, GSM8K baja 1,67 puntos e IFEval 1,30 puntos), y la coincidencia top-1 con el original es del 96-97 %, por lo que hay deriva en las respuestas.
+- La model card registra una correccion el 2026-12-28: los valores KL de chat del modelo BF16 frente al original se retiraron porque se midieron sobre textos de prueba incorrectos; conviene tener en cuenta esa revision si se reutilizan datos anteriores.
+- Con thinking activado, solo 28 de 30 respuestas completaron el razonamiento, frente a 30 de 30 del original.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos de esta variante.
+- La licencia Apache 2.0 permite uso comercial, pero el autor indica que el modelo esta modificado por hletrd a partir de Qwen/Qwen3-4B y remite al archivo NOTICE y a la model card original para las condiciones de atribucion.
+- El numero de descargas (164) y de likes (0) sugiere un uso muy limitado y poca validacion comunitaria.
+- Para produccion se recomienda evaluar la tasa de alucinaciones y el sesgo con conjuntos propios, ya que la unica evaluacion publicada se limita a benchmarks de conocimiento, matematicas y seguimiento de instrucciones con thinking desactivado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Uncensored
-- Variante GGUF: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-4bit
-- Variante MLX 8-bit: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-8bit
-- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio vLLM: https://github.com/vllm-project/vllm
-- Repositorio lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
-- Repositorio Hugging Face transformers: https://github.com/huggingface/transformers
-- Repositorio Text Generation Inference: https://github.com/huggingface/text-generation-inference
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Uncensored
+- Build GGUF: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-GGUF
+- Build MLX 4-bit: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-4bit
+- Build MLX 8-bit: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-8bit
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Detalles de benchmarks: https://huggingface.co/hletrd/Qwen3-4B-Uncensored/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/hletrd/Qwen3-4B-Uncensored/blob/main/LICENSE
+- NOTICE: https://huggingface.co/hletrd/Qwen3-4B-Uncensored/blob/main/NOTICE

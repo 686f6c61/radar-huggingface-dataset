@@ -5,7 +5,7 @@
   "author": "kash8080",
   "url": "https://huggingface.co/kash8080/Inkling-2-Mini-sheet-repair",
   "created_at": "2026-12-13T14:38:54.000Z",
-  "updated_at": "2026-12-13T14:46:04.000Z",
+  "updated_at": "2026-12-23T10:46:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",

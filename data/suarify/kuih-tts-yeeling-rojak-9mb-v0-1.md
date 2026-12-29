@@ -2,92 +2,78 @@
 
 ## Resumen
 
-kuih-tts-yeeling-rojak-9mb-v0.1 es un modelo de sintesis de voz (text-to-speech) publicado por Suarify en Hugging Face. Se trata de un estudiante de 8 millones de parametros (Paredee-8M) destilado a partir de Kokoro-82M-v1.1-zh, ajustado sobre una voz concreta denominada Crystal (teacher-02) y sometido a una etapa adicional de decodificador adversarial de 1.500 pasos. El resultado se exporta como pesos ONNX int8 (con la matriz MatMul_41 mantenida en fp16) con un tamano aproximado de 9,27 MB.
+kuih-tts-yeeling-rojak-9mb-v0.1 es un modelo de síntesis de voz (TTS) en formato ONNX cuantizado en int8, con un tamaño de 9,27 MB, desarrollado por Suarify. Se trata de un modelo de estudiante destilado a partir de un profesor v1.1 ajustado sobre la voz de referencia "yeeling", seguido de una segunda etapa de entrenamiento. El modelo genera audio mono a 24 kHz y está orientado a texto en rojak, un registro que mezcla inglés (EN), bahasa Melayu (BM) y chino (ZH).
 
-El modelo esta orientado a la sintesis de voz multilingue en registro "rojak", es decir, mezcla de ingles, malayo (BM) y chino (ZH) dentro de una misma frase, y genera audio mono a 24 kHz a partir de `input_ids` (vocabulario de Kokoro v1.1) y un parametro escalar de velocidad. Su relevancia practica reside en el despliegue extremadamente ligero: aproximadamente 19-24 veces tiempo real sobre un unico hilo de CPU, lo que permite inferencia local sin GPU.
-
-El autor califica explicitamente la version como v0.1 y "still fuzzy/buzzy": es un checkpoint aceptado por el propietario, no una version de calidad final. El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha (actualizado el 26 de diciembre de 2026).
+La relevancia del modelo radica en su tamaño extremadamente reducido y su capacidad de ejecutarse en una sola hebra de CPU a aproximadamente 19-24 veces el tiempo real, lo que lo hace apto para despliegues en entornos con recursos muy limitados. La versión v0.1 se publica como punto de control aceptado por el autor, no como calidad final, y el propio autor advierte de que la salida todavía presenta artefactos de tipo "fuzzy/buzzy".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Estudiante destilado de tipo Kokoro (arquitectura con decodificador adversarial); detalles completos no disponibles |
-| Parametros totales | Aproximadamente 8 millones (Paradee-8M) |
+| Arquitectura | No disponible (modelo de síntesis de voz en ONNX; estudiante destilado de un profesor v1.1) |
+| Parametros totales | No disponible (tamaño del fichero ONNX int8: 9,27 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No distribuida por tokens; ventana de entrada `input_ids` [1, T], longitud maxima no disponible |
-| Tipos de cuantizacion | int8 (con MatMul_41 en fp16); exportacion ONNX |
-| Idiomas soportados | Ingles, malayo (BM) y chino (ZH) en registro mixto (rojak); no disponible como lista formal de idiomas |
-| Licencia | Apache-2.0 (salvo fuentes upstream declaradas: CC BY-SA 4.0, CC BY 4.0, entre otras) |
-| Formato de pesos | ONNX (9,27 MB, int8) |
-| Frecuencia de salida | 24 kHz mono |
-| Entrada | `input_ids` int64 [1, T] (vocabulario Kokoro v1.1) y `speed` float32 [1] |
-| Tamano del repositorio | 0,0 GB (en el momento de la consulta) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 ONNX, con MatMul_41 mantenido en fp16 |
+| Idiomas soportados | Rojak (mezcla de inglés, bahasa Melayu y chino); idiomas individuales no detallados |
+| Licencia | Apache-2.0 (con posibles licencias upstream declaradas en el repositorio) |
+| Formato de pesos | ONNX (int8, 9,27 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estudiante Paradee-8M destilado de Kokoro-82M-v1.1-zh, es decir, una reduccion sustancial de parametros (8 M frente a 82 M) manteniendo el vocabulario y la interfaz de entrada del modelo profesor. Sobre esa base se aplico un ajuste fino con la voz Crystal (teacher-02) y, posteriormente, una etapa de decodificador adversarial de 1.500 pasos. La exportacion final es un grafo ONNX en int8, con excepcion de MatMul_41, que se conserva en fp16 para preservar calidad numerica en esa operacion.
+El modelo es un estudiante destilado a partir de un profesor v1.1 ajustado sobre la voz de referencia (la propia voz "yeeling"), seguido de una segunda etapa de entrenamiento. Los pesos se exportan a ONNX en int8, a excepción de la operación MatMul_41, que se conserva en fp16. La entrada del modelo consiste en `input_ids` de tipo int64 con forma [1, T] (vocabulario de la versión v1.1, tras la capa local) y un parámetro `speed` de tipo float32 con forma [1]; la salida es audio mono a 24 kHz. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO.
 
-No se detalla en la informacion disponible el numero de tokens del dataset de entrenamiento, la composicion exacta del corpus, ni si hubo etapas de RLHF o DPO. Tampoco se especifican innovaciones como decodificacion especulativa o atencion lineal. El unico informe tecnico citado es `export_report.json`, que contiene las comprobaciones de exportacion y no un benchmark de calidad percibida.
+La principal innovación técnica destacable es la compresión extrema del modelo: 9,27 MB en int8 con capacidad de síntesis a 19-24 veces el tiempo real en una sola hebra de CPU, lo que permite su ejecución en dispositivos sin GPU.
 
 ## Capacidades
 
-- Sintesis de voz (TTS) a partir de texto tokenizado con el vocabulario de Kokoro v1.1.
-- Generacion de audio mono a 24 kHz con control escalar de velocidad (`speed`).
-- Conmutacion de codigo (code-switching) en registro rojak: mezcla de ingles, malayo y chino en una misma frase, con ejemplo en la model card: "我帮你check一下，kalau boleh, I call you back later lah."
-- Destilacion de una voz concreta ("Crystal voice"), con 10 muestras de prueba proporcionadas en `samples/`.
-- Inferencia en CPU muy eficiente: aproximadamente 19-24x tiempo real sobre un unico hilo.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento (thinking mode), por tratarse de un modelo TTS.
+- Síntesis de voz (text-to-speech) a partir de texto en rojak (inglés, bahasa Melayu y chino mezclados).
+- Generación de audio mono a 24 kHz.
+- Control de velocidad mediante el parámetro `speed` de entrada.
+- Ejecución en CPU con una sola hebra a aproximadamente 19-24 veces el tiempo real.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales distintas del audio de salida.
+- No se ha documentado capacidad multilingüe más allá del rojak EN/BM/ZH.
 
 ## Casos de uso
 
-- **Sintesis de voz local en dispositivos sin GPU**: el modelo corre en ONNX Runtime con un unico hilo de CPU a 19-24x tiempo real, lo que permite integrar TTS en aplicaciones de escritorio o embebidas con una huella de 9,27 MB.
-- **Atencion al cliente en entornos multilingues de Malasia/Singapur**: maneja frases mixtas en ingles, malayo y chino (rojak), util en respuestas de soporte que reflejan el habla real de estos mercados.
-- **Prototipado rapido de interfaces de voz**: instalacion ligera (`onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4`, `jieba`, `pypinyin`) y script `synth.py` para validar ideas de producto en minutos.
-- **Generacion de avisos y mensajes cortos predefinidos**: gracias al control de velocidad y a la baja latencia en CPU, es viable pre-renderizar o sintetizar bajo demanda locuciones de sistemas de navegacion, notificaciones o accesibilidad.
-- **Evaluacion de destilacion de modelos TTS**: util como referencia academica o industrial para estudiar la perdida de calidad al reducir de 82 M a 8 M parametros con cuantizacion int8.
-- **Doblaje o previsualizacion de contenido en multiplos idiomas**: al soportar conmutacion de codigo, sirve para borradores de audio de videos o presentaciones orientadas a audiencias bilingues.
-- **Investigacion en decodificadores adversariales**: el checkpoint expone una etapa concreta de 1.500 pasos, util para comparar con la etapa previa en estudios de destilacion.
+- **Aplicaciones de accesibilidad en dispositivos de bajos recursos**: el modelo puede generar voz a 24 kHz en una sola hebra de CPU, lo que permite integrarlo en lectores de pantalla o asistentes locales sin GPU ni conexión a la nube.
+- **Locución de contenido multilingüe en malayo-inglés-chino**: adecuado para generar avisos, menús o anuncios en entornos donde se mezclan inglés, bahasa Melayu y chino (por ejemplo, comercio en Malasia o Singapur), gracias a su entrenamiento específico en rojak.
+- **Prototipado rápido de interfaces de voz**: al ocupar 9,27 MB y ejecutarse vía ONNX Runtime, permite iterar en prototipos de asistentes conversacionales en portátiles o Raspberry Pi sin infraestructura de GPU.
+- **Generación de audio para pruebas automatizadas**: el parámetro `speed` y la salida determinista en formato WAV permiten crear clips de prueba en pipelines de CI para validar integraciones de audio.
+- **Integración en aplicaciones embebidas o de escritorio**: el tamaño reducido y la licencia Apache-2.0 facilitan su inclusión en aplicaciones distribuidas con requisitos estrictos de espacio y sin dependencia de servicios externos.
+- **Evaluación de calidad de voces sintéticas**: los 10 ficheros de muestra incluidos en `samples/` permiten comparar la calidad de la voz "yeeling" frente a otras alternativas antes de adoptarla en producción.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El unico metric de rendimiento documentado es la velocidad de inferencia: aproximadamente 19-24x tiempo real en un hilo de CPU. El archivo `export_report.json` recoge comprobaciones de exportacion, pero no se describen en la ficha valores numericos de MOS, WER, CER ni comparativas objetivas con otros modelos TTS.
+El único dato de rendimiento proporcionado es la velocidad de inferencia: aproximadamente 19-24 veces el tiempo real en una sola hebra de CPU.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no aplica en despliegue estandar; el modelo esta pensado para CPU con ONNX Runtime y pesa 9,27 MB en int8. Consumo de memoria RAM adicional determinado por el runtime y las librerias (`onnxruntime`, `misaki`, `jieba`, `pypinyin`), no cuantificado en la ficha.
-- **GPU recomendadas**: ninguna requerida ni recomendada especificamente. Cualquier GPU compatible con ONNX Runtime (CUDA, ROCm, DirectML) podria ejecutarlo, pero no se aportan datos de rendimiento en GPU.
-- **Consumer GPU**: cabe con holgura en cualquier GPU consumer, incluida una GTX 1050 o superior, aunque no es necesario su uso.
-- **Opciones de despliegue**: ONNX Runtime (opciones de ejecucion en CPU y GPU segun build); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. El autor distribuye script `synth.py` y dependencias del ecosistema Kokoro (`misaki==0.9.4`).
-- **Latencia y throughput**: aproximadamente 19-24x tiempo real generado por cada segundo de procesamiento en un unico hilo de CPU, con salida a 24 kHz mono.
+- **VRAM estimada**: no aplica para CPU; en GPU, el modelo int8 de 9,27 MB ocupa menos de 10 MB de memoria de pesos, por lo que la VRAM necesaria es mínima (no disponible un dato exacto).
+- **GPU recomendadas**: no se especifican; cualquier GPU capaz de ejecutar ONNX Runtime es suficiente. El modelo está diseñado para CPU.
+- **Consumer GPU**: sí, cabe en cualquier GPU de consumo e incluso en CPU sin GPU.
+- **Opciones de despliegue**: ONNX Runtime (`onnxruntime`), con dependencias `soundfile`, `numpy` y `misaki==0.9.4` más herramientas de segmentación y fonemas para mandarín. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS ONNX).
+- **Latencia y throughput**: aproximadamente 19-24 veces el tiempo real en una sola hebra de CPU; no se proporcionan latencias absolutas en milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Salida | Formato | Licencia | Calidad documentada | Disponibilidad |
-|---|---|---|---|---|---|---|
-| kuih-tts-yeeling-rojak-9mb-v0.1 | ~8 M (int8) | 24 kHz mono | ONNX | Apache-2.0 (con fuentes upstream CC BY / CC BY-SA) | v0.1, "fuzzy/buzzy"; sin benchmarks | Publico en Hugging Face |
-| Kokoro-82M-v1.1-zh | 82 M | 24 kHz (familia Kokoro) | No confirmado en esta ficha | Apache-2.0 (familia Kokoro) | Ampliamente usado en comunidad | Publico en Hugging Face |
-| Otros TTS multilingues ligeros | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparativa objetiva solo puede establecer que kuih-tts es un estudiante de 8 M derivado de Kokoro-82M-v1.1-zh, con cuantizacion int8 y una huella aproximadamente diez veces menor, a cambio de calidad declarada como provisional por el propio autor. No se han encontrado otros modelos TTS ligeros directamente comparables en la informacion proporcionada.
+No se han proporcionado modelos comparables en la información disponible. No disponible.
 
 ## Limitaciones y advertencias
 
-- **Calidad provisional**: el autor describe explicitamente la version como v0.1 y "still fuzzy/buzzy", y aclara que es un checkpoint aceptado, no una version final. No se recomienda para produccion sin evaluacion previa.
-- **Riesgo de alucinacion**: como modelo TTS puede generar artefactos acusticos, omisiones o distorsiones en fonemas, aunque no se documenta una evaluacion especifica.
-- **Sesgos conocidos**: no disponibles.
-- **Restricciones de licencia**: el modelo esta bajo Apache-2.0, pero la propia licencia excluye fuentes upstream declaradas en NOTICE y LICENSE del repositorio GitHub, con ejemplos citados como CC BY-SA 4.0 (Wiktionary o lexicos de hokkien) y CC BY 4.0 (fuentes en cantonés). Es imprescindible revisar el `NOTICE` del repositorio antes de un uso comercial.
-- **Idiomas**: cubre ingles, malayo y chino en registro rojak. No se ha verificado el soporte de otros idiomas, y la calidad en cada uno puede variar sin datos publicados.
-- **Contexto de entrada**: no se ha publicado una longitud maxima de frase ni comportamiento en entradas largas.
-- **Modelo sin popularidad verificada**: 0 descargas y 0 likes en el momento de la consulta; sin validacion externa de la comunidad.
-- **Dependencias especificas**: requiere una version concreta de `misaki` (0.9.4) y librerias adicionales (`jieba`, `pypinyin`, `soundfile`, `numpy`), lo que puede complicar el despliegue en entornos controlados.
-- **Audicion**: el modelo fue ajustado a una voz concreta (Crystal), por lo que la variedad de timbres esta limitada a la muestra de 10 audios del directorio `samples/`.
+- La versión v0.1 presenta artefactos de calidad: el autor la describe como "fuzzy/buzzy" y la acepta como punto de control, no como calidad final.
+- No se han documentado sesgos específicos del modelo.
+- Riesgo de alucinación no aplica en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de pronunciación incorrecta o artefactos en la síntesis.
+- La cobertura lingüística se limita al rojak EN/BM/ZH; no se detallan idiomas individuales ni su calidad.
+- La licencia Apache-2.0 permite uso comercial y no comercial, pero el autor advierte de posibles licencias upstream (por ejemplo, CC BY-SA 4.0 de Wiktionary o léxicos de hokkien, o CC BY 4.0 de fuentes cantonés) cuyos términos completos están en el repositorio de GitHub (`LICENSE` y `NOTICE`).
+- El modelo se distribuye "AS IS", sin garantía de ningún tipo ni responsabilidad por parte de Suarify.
+- El repositorio figura con tamaño 0.0 GB y 0 descargas, lo que sugiere un estado muy incipiente de publicación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yeeling-rojak-9mb-v0.1
-- Repositorio GitHub del proyecto: https://github.com/suarify/kuih-tts
-- Archivo de comprobaciones de exportacion: `export_report.json` dentro del repositorio de Hugging Face
-- Directorio de muestras de audio: `samples/` dentro del repositorio de Hugging Face
+- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yeeling-rojak-9mb-v0.1
+- Repositorio GitHub: https://github.com/suarify/kuih-tts
+- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yeeling-rojak-9mb-v0.1/resolve/main/samples/L1_v2.wav (y resto de ficheros en `samples/`)
+- Informe de exportación: `export_report.json` en el repositorio de Hugging Face

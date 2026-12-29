@@ -1,91 +1,83 @@
 # multimolecule/esm2-15b
 
 ## Resumen
+ESM-2-15B es la variante más grande del modelo de lenguaje de proteínas ESM-2, un encoder de tipo transformer entrenado con objetivo de modelado de lenguaje enmascarado (MLM) sobre secuencias de aminoácidos. El modelo original fue desarrollado por el equipo de Meta (Facebook Research) y publicado en el artículo *Evolutionary-scale prediction of atomic-level protein structure with a language model* (Science, 2022). Esta ficha corresponde a la implementación no oficial de la comunidad MultiMolecule, que ha portado los pesos al formato safetensors para su uso con la librería `multimolecule`. Según la model card, el equipo de MultiMolecule ha confirmado que las representaciones intermedias producidas coinciden con las de la implementación original.
 
-ESM-2 es un modelo de lenguaje de proteinas de tipo encoder-only, disenado por Meta AI (Facebook Research) y entrenado de forma auto-supervisada sobre millones de secuencias de proteinas mediante un objetivo de modelado de lenguaje enmascarado (MLM). Esta ficha documenta la implementacion no oficial de la variante de 15.000 millones de parametros publicada por el equipo MultiMolecule en Hugging Face, con pesos en formato safetensors y libreria `multimolecule`.
+Con 15.129.120.742 parámetros según los metadatos del Hub y un repositorio de 60,5 GB, ESM-2-15B es uno de los modelos de proteínas de mayor tamaño disponibles. Su propósito principal es aprender representaciones contextuales de secuencias proteicas que capturan información evolutiva y estructural: predicción de residuos enmascarados, extracción de embeddings para clasificación de proteínas, estimación de efectos de mutaciones y apoyo a tareas de anotación funcional. Es relevante para investigadores que necesitan representaciones de alta calidad en tareas de biología computacional donde modelos más pequeños (35M, 150M, 650M, 3B) no alcanzan el rendimiento deseado.
 
-El modelo resuelve el problema de obtener representaciones vectoriales densas de secuencias de aminoacidos que capturan informacion evolutiva y estructural util para tareas de biologia computacional: prediccion de estructura, anotacion funcional, diseno de proteinas y clasificacion de variantes. Su relevancia radica en que es una de las escalas mas grandes disponibles de ESM-2 (15B), lo que permite extraer representaciones de mayor calidad que las variantes de 650M o 3B, a costa de un coste computacional muy elevado.
-
-La model card advierte explicitamente de que MultiMolecule no puede confirmar que las representaciones intermedias producidas coincidan con las de la implementacion oficial de `facebookresearch/esm`, por lo que conviene validar los resultados frente al repositorio original antes de usarlo en produccion.
+La longitud de contexto del modelo no está indicada en la información proporcionada. La licencia es AGPL-3.0, una licencia copyleft con obligaciones importantes para uso comercial y distribución, lo que condiciona su adopción en entornos de producción cerrados.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (familia ESM-2) |
-| Parametros totales | 15.129.120.742 (15B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (la model card no especifica el maximo de tokens) |
-| Tipos de cuantizacion | no disponible (repositorio en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no aplica: modelo de secuencias de aminoacidos, no de lenguaje natural |
+| Arquitectura | Transformer encoder-only |
+| Parametros totales | 15.129.120.742 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors; sin GGUF documentado) |
+| Idiomas soportados | no aplica / no disponibles (secuencias de proteínas) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (PyTorch) |
+| Formato de pesos | safetensors (PyTorch); repositorio de 60,5 GB |
 
 ## Arquitectura y entrenamiento
+ESM-2 es un transformer encoder-only que procesa secuencias de aminoácidos como tokens, con un token de máscara especial (`<mask>`) para la tarea de fill-mask. El modelo aprende representaciones al predecir aminoácidos ocultos a partir del contexto restante, de manera autosupervisada. Esta variante de 15B corresponde a la especificación más grande de la familia ESM-2, que incluye también variantes de 3B, 650M, 150M, 35M y 8M.
 
-Arquitectura transformer de tipo encoder-only entrenada con objetivo de modelado de lenguaje enmascarado sobre secuencias de proteinas: el modelo predice el token de aminoacido enmascarado (`<mask>`) a partir del contexto de la secuencia. La model card no detalla el numero de capas, dimension oculta, cabezas de atencion ni el numero total de tokens de entrenamiento de esta variante concreta; la tabla de especificacion por variante aparece truncada en la informacion disponible.
-
-El entrenamiento se realizo de forma auto-supervisada sobre el conjunto `multimolecule/uniref` (UniRef), segun los metadatos de la model card. Segun el articulo original de ESM-2 (Lin et al., *Science*, 2023), el modelo aprende representaciones de proteinas a escala evolutiva que permiten prediccion de estructura atomica. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni tecnicas de decodificacion especulativa, que no aplican a un encoder MLM. El modelo emplea el token de mascara `<mask>` y la libreria `multimolecule` para su carga e inferencia.
+El entrenamiento original se realizada sobre millones de secuencias de proteínas, y la model card de esta implementación cita el dataset `multimolecule/uniref` como fuente de datos. La información detallada sobre el número exacto de tokens de entrenamiento, la composición del dataset y si hubo fases de ajuste fino (RLHF/DPO no aplica típicamente a modelos MLM de proteínas) no está disponible en la información proporcionada. El artículo original de Science describe el uso de escala evolutiva para predecir estructura atómica; no obstante, esta ficha no incluye detalles adicionales de implementación más allá de lo citado.
 
 ## Capacidades
-
-- Relleno de mascaras (fill-mask) en secuencias de proteinas: dado un contexto de aminoacidos con un residuo enmascarado, devuelve distribuciones de probabilidad sobre los aminoacidos posibles.
-- Extraccion de representaciones (embeddings) de secuencias de proteinas para tareas posteriores de biologia computacional.
-- Modelado de lenguaje enmascarado sobre secuencias de aminoacidos con token de mascara `<mask>`.
-- Prediccion de residuos probables segun contexto evolutivo, util para anotacion y analisis de mutaciones.
-- Capacidad multilingue: no aplica; el dominio es exclusivamente secuencias de proteinas.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (no son capacidades propias de un encoder MLM de proteinas).
-- Capacidades multimodales (vision, audio): no disponible.
+- Predicción de residuos enmascarados (fill-mask) en secuencias de proteínas, con ejemplos en la model card sobre proteína prión, interleucina 10, ébola, SARS-CoV, insulina, CDKN2A y HPV-16 E6.
+- Extracción de representaciones contextuales (embeddings) de secuencias proteicas para tareas downstream.
+- Inferencia sobre secuencias largas de aminoácidos (la longitud máxima no está documentada en la información disponible).
+- Soporte de tool calling / function calling: no disponible (no aplica a un modelo MLM).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo de texto general).
+- Capacidades multilingües: no aplica; el modelo opera sobre alfabeto de aminoácidos, no sobre lenguaje natural.
+- Capacidad especial: token de máscara `<mask>` para la tarea de fill-mask, típica de los modelos ESM-2.
 
 ## Casos de uso
-
-- Prediccion de estructura de proteinas: usar las representaciones del modelo como entrada a cabezas de prediccion estructural afines a ESMFold, aprovechando que la variante de 15B captura senales evolutivas de mayor fidelidad que los modelos de 650M o 3B.
-- Anotacion funcional de proteinas: extraer embeddings de secuencias y entrenar clasificadores ligeros para asignar familias o funciones a proteinas no caracterizadas.
-- Analisis de variantes y mutaciones: enmascarar un residuo concreto y consultar la distribucion de probabilidad para estimar si una mutacion es probable segun el contexto evolutivo de la secuencia.
-- Diseno computacional de proteinas: puntuar secuencias candidatas generadas por metodos de diseno mediante la probabilidad del modelo bajo MLM.
-- Investigacion en biologia estructural: generar representaciones para clustering de secuencias homologas y analisis de relaciones evolutivas a gran escala.
-- Filtrado de secuencias en pipelines metagenomicos: usar las probabilidades del modelo para descartar secuencias atipicas o mal anotadas antes de fases posteriores de analisis.
-- Base para modelos afinados aguas abajo: servir de punto de partida para fine-tuning en tareas especificas de laboratorio cuando no se dispone de datos suficientes para entrenar desde cero.
+- Predicción de variantes puntuales en proteínas: dado un residuo enmascarado, el modelo devuelve una distribución de probabilidad sobre aminoácidos, útil para priorizar mutaciones candidatas en estudios de ingeniería de proteínas.
+- Anotación funcional de proteínas: extraer embeddings de la capa oculta y entrenar clasificadores ligeros para familias enzimáticas, localización subcelular o unión a ligandos, aprovechando la información evolutiva capturada por el preentrenamiento.
+- Detección de residuos conservados: usar las puntuaciones de fill-mask para identificar posiciones críticas en alineamientos, donde la sustitución por otros aminoácidos tiene baja probabilidad.
+- Búsqueda de proteínas homólogas remotas: los embeddings del modelo sirven para calcular similitud semántica entre secuencias y detectar relaciones evolutivas más allá de la identidad de secuencia.
+- Apoyo a modelado de estructura y función: las representaciones de ESM-2 se han empleado en pipelines de predicción de contacto y estructura; esta variante de 15B aporta mayor capacidad representacional que las de menor tamaño.
+- Priorización de variantes en genómica clínica: evaluar el efecto probable de una mutación missense comparando la probabilidad del aminoácido original frente al mutante en el contexto local.
+- Uso en investigación académica y pipelines de bioinformática: integración con la librería `multimolecule` y exportación de representaciones para análisis exploratorios de proteomas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos cualitativos de fill-mask (por ejemplo, proteina prion con puntuacion de 0.865 para el aminoacido A en la mascara, o insulina con 0.979 para A), pero no tablas comparativas con metricas como MMLU, HumanEval o GSM8K, que no aplican a un modelo de proteinas. Tampoco se proporcionan resultados de benchmarks estandar de biologia computacional (por ejemplo, pLDDT en prediccion estructural) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 60,5 GB solo de pesos (tamano del repositorio documentado), mas activaciones, por lo que se recomiendan GPU con al menos 80 GB como A100 80GB o H100.
-- En fp16 o bf16: alrededor de 30 GB de pesos, exploitable en A100 40GB/80GB, H100 o L40S; puede requerir tecnicas de offload de CPU si se dispone de menos VRAM.
-- Cuantizacion a 8 bits: aproximadamente 15 GB de pesos; cuantizacion a 4 bits: en torno a 7,5-8 GB, lo que permitiria teoricamente ejecucion en GPU consumer de 16-24 GB como RTX 4090, aunque no se documentan pesos cuantizados oficiales en el repositorio.
-- En consumer GPU: con fp16 no cabe en RTX 4090 (24 GB) sin offload ni cuantizacion; una GPU de 24 GB puede resultar insuficiente para la variante de 15B en precision media. Las variantes 650M, 150M, 35M y 8M de la misma familia son las opciones adecuadas para GPU consumer.
-- Opciones de despliegue: libreria `multimolecule` (documentada en la model card) y PyTorch; no se documentan despliegues especificos con vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Dado el tamano de 15B y la necesidad de atencion cuadratica sobre secuencias largas, se esperan tiempos de inferencia elevados en comparacion con las variantes menores.
+- VRAM estimada para inferencia: con pesos completos en fp32 se requieren aproximadamente 60,5 GB (coincide con el tamaño del repositorio); en fp16/bf16 se estiman unos 30 GB; no hay cuantizaciones documentadas oficialmente.
+- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para fp32; una sola A100 80GB o H100 en fp16 podría ser suficiente, condicionado al tamaño real de activaciones y longitud de secuencia.
+- ¿Cabe en consumer GPU? No con pesos completos; en fp16 sigue siendo inviable en RTX 4090 (24 GB). Se requeriría cuantización agresiva no documentada.
+- Opciones de despliegue: inferencia con PyTorch y la librería `multimolecule`; no se detalla soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| multimolecule/esm2-15b | 15,1B | no disponible | AGPL-3.0 | Hugging Face, safetensors |
+| multimolecule/esm2-3b | 3B (según model card) | no disponible | AGPL-3.0 (misma familia) | Hugging Face |
+| multimolecule/esm2-650m | 650M (según model card) | no disponible | AGPL-3.0 (misma familia) | Hugging Face |
+| multimolecule/esm2-150m | 150M (según model card) | no disponible | AGPL-3.0 (misma familia) | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| multimolecule/esm2-15b | 15B | no disponible | AGPL-3.0 | Hugging Face (repo de 60,5 GB) | Implementacion no oficial de ESM-2 |
-| multimolecule/esm2-3b | 3B | no disponible | no disponible en la info | Hugging Face | Misma familia, menor escala |
-| multimolecule/esm2-650m | 650M | no disponible | no disponible en la info | Hugging Face | Version mas extendida de ESM-2 |
-| facebookresearch/esm (oficial) | incluye variantes hasta 15B | no disponible | no disponible en la info | GitHub oficial | Repositorio de referencia de Meta AI |
-
-La comparativa se limita a variantes de la misma familia; no se dispone en la informacion proporcionada de modelos comparables de otros autores (por ejemplo, ProtBert o ProGen) con datos que permitan una comparacion rigurosa. No se detallan metricas de rendimiento para ninguna de las variantes.
+Las variantes más pequeñas de la misma familia permiten reducir requisitos de hardware y facilitar despliegue, a costa de capacidad representacional. No se dispone de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Implementacion no oficial: la propia model card advierte de que el equipo MultiMolecule no puede confirmar que las representaciones intermedias coincidan con las de la implementacion oficial de `facebookresearch/esm`; conviene validar frente al repositorio original.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte, relevantes si el modelo se integra en software distribuido o en servicios en red; puede no ser adecuada para uso comercial cerrado sin revision legal.
-- Sesgos conocidos: el modelo se entrena sobre UniRef, por lo que su rendimiento puede estar sesgado hacia secuencias y organismos sobrerrepresentados en esa base de datos.
-- Riesgo de alucinacion: en el contexto de fill-mask, el modelo puede asignar probabilidades altas a aminoacidos plausibles pero incorrectos en contextos poco representados o con dominios proteicos raros.
-- Limitaciones de contexto: la longitud maxima de secuencia no esta documentada en la informacion disponible; los ejemplos de la model card muestran secuencias de hasta varios centenares de residuos, pero no se especifica el limite oficial.
-- No apto para lenguaje natural: las capacidades de texto, codigo, tool calling o agentes no aplican a este modelo.
-- Coste computacional elevado: 15B parametros y un repositorio de 60,5 GB hacen inviable el despliegue en infraestructura consumer sin cuantizacion ni offload, y la cuantizacion no esta documentada oficialmente.
-- Sin datos de benchmarks: no hay metricas publicadas en la informacion disponible para estimar su mejora frente a variantes como 3B o 650M en tareas concretas.
+- Licencia AGPL-3.0: impone obligaciones copyleft; el uso en productos comerciales cerrados puede requerir consulta legal, y la distribución de derivados puede obligar a liberar el código.
+- Implementación no oficial: la model card advierte explícitamente de que es una implementación no oficial de MultiMolecule, no escrita por el equipo original de ESM-2.
+- Riesgo de alucinación: aunque es un modelo MLM y no generativo en sentido amplio, las predicciones de fill-mask son probabilísticas y pueden asignar alta probabilidad a aminoácidos incorrectos en contextos atípicos.
+- Contexto: la longitud máxima de secuencia no está documentada; secuencias muy largas pueden requerir truncar o segmentar.
+- Idiomas: no aplica a texto natural; no debe usarse para tareas de lenguaje convencionales.
+- Datos de entrenamiento: no se detalla composición del dataset ni sesgos potenciales derivados del sesgo en UniRef hacia organismos modelo.
+- Producción: el tamaño de 15B parámetros y 60,5 GB requiere infraestructura de GPU de gama alta; no hay cuantizaciones oficiales que faciliten despliegue en hardware limitado.
+- Benchmarks: la ausencia de resultados publicados en la información disponible impide verificar rendimiento frente a alternativas.
 
 ## Enlaces
-
-- Repositorio del modelo en Hugging Face: https://huggingface.co/multimolecule/esm2-15b
-- Variantes de la familia ESM-2 en MultiMolecule: https://huggingface.co/multimolecule/esm2-3b, https://huggingface.co/multimolecule/esm2-650m, https://huggingface.co/multimolecule/esm2-150m, https://huggingface.co/multimolecule/esm2-35m, https://huggingface.co/multimolecule/esm2-8m
-- Repositorio oficial de ESM-2 (Meta AI): https://github.com/facebookresearch/esm
-- Articulo original de ESM-2 (Lin et al., *Science*, 2023): https://doi.org/10.1126/science.ade2574
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/multimolecule/uniref
+- Hugging Face: https://huggingface.co/multimolecule/esm2-15b
+- Paper original: https://doi.org/10.1126/science.ade2574
+- Repositorio oficial ESM-2: https://github.com/facebookresearch/esm
+- Variante esm2-3b: https://huggingface.co/multimolecule/esm2-3b
+- Variante esm2-650m: https://huggingface.co/multimolecule/esm2-650m
+- Variante esm2-150m: https://huggingface.co/multimolecule/esm2-150m
+- Variante esm2-35m: https://huggingface.co/multimolecule/esm2-35m
+- Variante esm2-8m: https://huggingface.co/multimolecule/esm2-8m

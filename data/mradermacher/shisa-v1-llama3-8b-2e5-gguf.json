@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/shisa-v1-llama3-8b.2e5-GGUF",
+  "slug": "mradermacher-shisa-v1-llama3-8b-2e5-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/shisa-v1-llama3-8b.2e5-GGUF",
+  "created_at": "2025-01-19T09:27:52.000Z",
+  "updated_at": "2026-12-29T05:29:53.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "ja",
+    "en",
+    "dataset:augmxnt/ultra-orca-boros-en-ja-v1",
+    "base_model:shisa-ai/shisa-v1-llama3-8b.2e5",
+    "base_model:quantized:shisa-ai/shisa-v1-llama3-8b.2e5",
+    "license:llama3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 104,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820236160,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "shisa-ai/shisa-v1-llama3-8b.2e5",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

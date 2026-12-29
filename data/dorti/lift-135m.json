@@ -5,7 +5,7 @@
   "author": "dorti",
   "url": "https://huggingface.co/dorti/LIFT-135M",
   "created_at": "2026-12-26T13:12:27.000Z",
-  "updated_at": "2026-12-27T03:27:34.000Z",
+  "updated_at": "2026-12-28T12:51:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 107,
+  "downloads_30d": 134,
   "trending_score": 0,
   "parameters": 248548352,
   "parameters_human": "248.5M",

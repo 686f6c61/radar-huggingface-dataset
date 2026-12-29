@@ -2,46 +2,47 @@
 
 ## Resumen
 
-`SZLHOLDINGS/szl-block-kv` no es un modelo de lenguajes: es un repositorio puntero de Hugging Face que redirige a un kernel de computacion publicado en la organizacion `kernels` de Hugging Face. La model card, auditada el 2026-12-21, indica explicitamente que el repositorio no contiene pesos ni codigo fuente ejecutable: solo 12 archivos (model card, licencia, avisos, recursos graficos y recibos) que suman 633.662 bytes (0,0 GB).
+SZLHOLDINGS/szl-block-kv es un repositorio de Hugging Face que, segun su propia model card auditada el 21 de diciembre de 2026, no contiene pesos de modelo ni codigo fuente de kernel, sino unicamente documentacion, licencia, avisos y ficheros auxiliares (12 ficheros, 633.662 bytes, 0,0 GB). El nombre hace referencia a un kernel relacionado con block KV (gestion de cache de clave-valor por bloques), pero el artefacto ejecutable no reside en este repositorio.
 
-El nombre hace referencia a un kernel de gestion de bloques de clave-valor (block KV), presumiblemente orientado a optimizar la cache KV en inferencia de transformers, pero el artefacto cargable no reside aqui. Segun la propia model card, la biblioteca `kernels` (version 0.16 y posteriores) solo carga kernels desde el repositorio de kernels, y el codigo fuente de referencia vive en GitHub en `szl-holdings/szl-block-kv`.
+Segun el propio autor, el kernel se ha trasladado al repositorio de kernels de Hugging Face e instalado mediante la libreria `kernels` (version 0.16 o superior), que solo carga kernels desde el repositorio dedicado. La fuente de verdad es el repositorio GitHub `szl-holdings/szl-block-kv`, cuyo flujo `hf-kernel-publish` compila, verifica mediante `get_kernel` y actualiza este puntero.
 
-Su relevancia practica es limitada para evaluacion de modelos: no hay parametros, contexto, pesos ni benchmarks que analizar. Resulta util unicamente como puntero de trazabilidad hacia el kernel real y como ejemplo de repositorio de metadatos con auditoria explicita.
+Es relevante para desarrolladores e investigadores porque advierte de un falso positivo habitual: el repositorio aparece indexado como modelo (libreria `kernels`), pero no es cargable ni ejecutable. Cualquier intento de `from_pretrained` fallara por ausencia de ficheros de peso, y no se trata de un error de instalacion. No hay modelo, arquitectura ni datos de entrenamiento disponibles para evaluar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de kernel, no de modelo) |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (repositorio sin pesos ni modelo) |
+| Parametros totales | no disponible (0,0 GB en el repositorio) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (sin pesos en el repositorio) |
+| Formato de pesos | no disponible (no hay pesos; solo documentacion, licencia, avisos y recibos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado ni informacion sobre arquitectura de red, datos de entrenamiento, tokens procesados, composicion del dataset o tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica disponible es que se trata de un puntero a un kernel denominado `szl-block-kv`, cargable mediante `kernels.get_kernel("SZLHOLDINGS/szl-block-kv", version=1, trust_remote_code=True)` con `kernels>=0.17.2`.
+No se dispone de informacion sobre arquitectura, datos de entrenamiento, proceso de RLHF/DPO ni innovaciones tecnicas del modelo. El repositorio no contiene pesos ni codigo ejecutable: su listado consta de 12 ficheros y 633.662 bytes dedicados a model card, licencia, avisos, activos graficos y recibos de auditoria.
 
-El flujo de publicacion descrito en la model card indica que el workflow `hf-kernel-publish` del repositorio GitHub construye el kernel, lo verifica a traves de `get_kernel` y actualiza este puntero. Los commits de este repositorio de modelo no corresponden a revisiones del kernel.
+La unica referencia tecnica es nominal: el nombre "block-kv" sugiere un kernel de gestion de cache KV por bloques, pero el propio autor indica que el kernel se publica en `kernels/SZLHOLDINGS/szl-block-kv` y que la fuente de verdad es el repositorio GitHub `szl-holdings/szl-block-kv`. Este repositorio actua como puntero, no como artefacto.
 
 ## Capacidades
 
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision, al no contener pesos de modelo.
-- No soporta tool calling, function calling ni comportamiento de agente.
-- No tiene capacidades multilingues declaradas (idiomas: no disponibles).
-- Como artefacto de infraestructura, apunta a un kernel de cache KV que podria integrarse en pipelines de inferencia mediante la biblioteca `kernels`, pero esa funcionalidad reside en el repositorio `kernels/SZLHOLDINGS/szl-block-kv`, no aqui.
+- No disponible: el repositorio no contiene pesos cargables ni codigo ejecutable.
+- No se puede invocar `get_kernel("SZLHOLDINGS/szl-block-kv", version=1, trust_remote_code=True)` desde este repositorio; la llamada debe resolverse contra el repositorio de kernels.
+- Capacidad funcional del kernel (si existe en el repositorio dedicado): no disponible en la informacion proporcionada.
+- No hay soporte documentado de generacion de texto, razonamiento, codigo, tool calling, agentes, vision ni audio en este repositorio.
 
 ## Casos de uso
 
-- Trazabilidad de artefactos: consultar este repositorio para localizar la ubicacion canonica del kernel `szl-block-kv` y su version (`version=1`) antes de integrarlo en un entorno de inferencia.
-- Auditoria de cadena de suministro: verificar mediante la model card y el informe `SZLHOLDINGS/wave-logs` (ruta `mesh/2026-12-21/org-model-audit/`) que el repositorio no contiene codigo ejecutable ni pesos, util en revisiones de seguridad de dependencias.
-- Documentacion interna de equipos: enlazar este puntero en guias de despliegue para evitar que desarrolladores intenten cargar el repositorio como modelo con `AutoModel.from_pretrained`.
-- Integracion controlada de kernels: usar el snippet de `get_kernel` con `trust_remote_code=True` en entornos donde ya se haya revisado el codigo fuente en GitHub, como paso previo a la carga.
-- Formacion y governance: emplear el caso como referencia de buenas practicas de auditoria de repositorios de modelos en organizaciones con cientos de artefactos publicados.
-- Gestion de licencias: consultar la licencia Apache 2.0 y los avisos de marca (SZL Orbit, CC BY 4.0 para el material grafico) al redistribuir documentacion asociada.
+- Auditoria de modelos: usar el aviso de la model card y el informe de auditoria (`SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-21/org-model-audit/`) para verificar que un repositorio etiquetado como modelo no contiene pesos servibles.
+- Control de calidad en pipelines de Hugging Face: detectar repositorios con tag `szl-kind:card-only` y excluirlos de catalogos o despliegues automaticos antes de intentar cargarlos.
+- Instalacion del kernel real: seguir el ejemplo oficial con `pip install "kernels>=0.17.2" torch` y `from kernels import get_kernel` apuntando al repositorio `kernels/SZLHOLDINGS/szl-block-kv`, no a este espacio de nombres.
+- Trazabilidad de publicaciones: consultar el flujo `hf-kernel-publish` del repositorio GitHub para verificar que compila el kernel, lo valida mediante `get_kernel` y actualiza este puntero.
+- Gestion de incidencias: abrir un issue en este repositorio o consultar repositorios hermanos de la organizacion SZLHOLDINGS para localizar artefactos reales.
+- Uso de activos graficos: los logos SZL Orbit pueden reutilizarse bajo CC BY 4.0 y la marca segun el aviso de trademark del repositorio `szl-holdings/szl-brand`, nunca como sustituto de un modelo.
+- Documentacion de cumplimiento: reutilizar la fecha de auditoria (2026-12-21) y el recuento de ficheros como parte de una ficha de inventario interno.
 
 ## Benchmarks y rendimiento
 
@@ -49,30 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible; el repositorio no contiene pesos de modelo.
-- GPU recomendadas: no disponibles; el kernel apunta a operaciones de cache KV, pero no se especifican requisitos de computo en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga via biblioteca `kernels` (`kernels>=0.17.2`) con `torch`; no aplica vLLM, llama.cpp, Ollama ni TGI al no haber modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no existen pesos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con consumer GPU: no disponible.
+- Opciones de despliegue: no aplica; el repositorio no es cargable con vLLM, llama.cpp, Ollama ni TGI. La unica via documentada es `get_kernel` de la libreria `kernels`, apuntando al repositorio `kernels/SZLHOLDINGS/szl-block-kv`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo de lenguajes, por lo que no existe una categoria de modelos comparables en terminos de parametros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| SZLHOLDINGS/szl-block-kv | no disponible | no disponible | Apache 2.0 | Repositorio puntero sin pesos (12 ficheros, 633.662 bytes) |
+| kernels/SZLHOLDINGS/szl-block-kv | no disponible | no disponible | no disponible en la informacion | Repositorio de kernels referenciado por el autor |
+| Alternativas comparables | no disponible | no disponible | no disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni codigo ejecutable; intentar cargarlo como modelo fallara.
-- La carga del kernel real requiere `trust_remote_code=True`, lo que implica ejecutar codigo de terceros; conviene revisar el codigo fuente en GitHub antes de usarlo.
-- Los commits de este repositorio de modelo no equivalen a revisiones del kernel; la fuente de verdad es `szl-holdings/szl-block-kv` en GitHub.
-- La licencia Apache 2.0 cubre el repositorio, pero el material grafico (SZL Orbit) tiene licencia CC BY 4.0 y avisos de marca adicionales que deben respetarse.
-- No hay informacion sobre sesgos, alucinacion, idiomas ni rendimiento porque no existe un modelo subyacente en este artefacto.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere adopcion nula o muy temprana.
+- El repositorio es un placeholder `card-only`: no contiene pesos ni codigo ejecutable. No debe citarse como modelo ejecutable.
+- `from_pretrained` fallara por ausencia de ficheros de peso; el autor advierte de que no es un problema de instalacion.
+- Los commits de este repositorio no corresponden a revisiones del kernel; el seguimiento debe hacerse en GitHub y en el repositorio de kernels.
+- No hay informacion sobre sesgos, alucinacion, idiomas o capacidades, por lo que no puede evaluarse su idoneidad para produccion.
+- La licencia Apache 2.0 cubre los ficheros presentes; los activos graficos se distribuyen bajo CC BY 4.0 y con aviso de marca.
+- Riesgo de confusion en catalogos: cualquier indice que trate este repositorio como modelo cargable producira errores de despliegue.
 
 ## Enlaces
 
-- Repositorio de modelo (puntero): https://huggingface.co/SZLHOLDINGS/szl-block-kv
-- Repositorio de kernel en Hugging Face: https://huggingface.co/kernels/SZLHOLDINGS/szl-block-kv
-- Codigo fuente del kernel en GitHub: https://github.com/szl-holdings/szl-block-kv
-- Informe de auditoria de organizacion: https://huggingface.co/SZLHOLDINGS/wave-logs (ruta `mesh/2026-12-21/org-model-audit/`)
-- Recursos de marca y licencia grafica: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-block-kv
+- Repositorio de kernels: https://huggingface.co/kernels/SZLHOLDINGS/szl-block-kv
+- GitHub fuente: https://github.com/szl-holdings/szl-block-kv
+- Auditoria de la organizacion: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`
+- Marca SZL Orbit: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
 - Aviso de marca: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/NOTICE
+- Articulos academicos, blogs y demos: no disponible.

@@ -5,7 +5,7 @@
   "author": "experimentalmachines",
   "url": "https://huggingface.co/experimentalmachines/LFM2.5-2.6B-q8kv-ExecuTorch",
   "created_at": "2026-12-28T07:49:24.000Z",
-  "updated_at": "2026-12-28T08:07:21.000Z",
+  "updated_at": "2026-12-28T14:21:59.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

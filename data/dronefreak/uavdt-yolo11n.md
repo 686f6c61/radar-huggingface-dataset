@@ -2,133 +2,127 @@
 
 ## Resumen
 
-uavdt-yolo11n es un detector de objetos de la familia YOLO11, en su variante más pequena (n), afinado por dronefreak sobre el conjunto de datos UAVDT (imágenes aéreas tomadas desde drones) mediante el framework interno DetectionBench. Su tarea es la detección de vehículos (car, truck y bus) en imágenes aéreas de tráfico captadas por UAV, un escenario caracterizado por objetos muy pequenos (la caja mediana ocupa apenas el 0,14 % del area de la imagen) y una fuerte desproporcion de clases.
+`dronefreak/uavdt-yolo11n` es un modelo de deteccion de objetos derivado de Ultralytics YOLO11n (la variante nano de la familia YOLO11) y ajustado mediante fine-tuning sobre el conjunto de datos UAVDT (Unmanned Aerial Vehicle Detection and Tracking), un benchmark de vision aerea con imagenes captadas desde drones. Lo publica el usuario `dronefreak` como parte de un zoo de modelos comparados bajo una receta unica denominada DetectionBench, con el objetivo de ofrecer una referencia reproducible para deteccion de vehiculos (coche, camion, autobus) en imagenes aereas de vigilancia de trafico.
 
-El modelo parte de Ultralytics/YOLO11 como base y se entrena con 30 epocas (detenido en la 21 con paciencia 8) a 1024 px, optimizador AdamW con lr 0,0005 y semilla 0. Publicado bajo licencia AGPL-3.0, pesa unos 2,6 millones de parametros y declara 16,9 GFLOPs a 1024 px.
+El modelo cuenta con 2.605.801 parametros y consume 16,9 GFLOPs a una resolucion de entrada de 1024 px. Su interes practico radica en el regimen de objetos extremadamente pequenos: la caja mediana ocupa solo un 0,14 % del area de la imagen, lo que convierte a UAVDT en un escenario dificil donde los valores absolutos de mAP son bajos y la utilidad principal es la comparacion relativa entre arquitecturas. Con 0,89 ms de latencia por imagen en TensorRT bf16 sobre una RTX 4070 SUPER, es el modelo mas rapido del zoo publicado, lo que lo hace candidato a pipelines de inferencia en tiempo real sobre video aereo.
 
-Es relevante como referencia reproducible (misma receta y misma evaluacion para toda una familia de detectores) y como opcion de muy baja latencia: 0,89 ms por imagen (1120 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER, sin contabilizar NMS. Sus numeros absolutos son bajos y deben leerse como comparativa relativa entre arquitecturas, no como un detector listo para produccion.
+La relevancia actual del modelo es doble: por un lado, sirve como linea base ligera dentro de una comparativa amplia de detectores (YOLO26, RF-DETR, YOLOv9, YOLOv10, YOLOv8) evaluados con la misma receta; por otro, ilustra las limitaciones reales de los detectores de objetos pequenos en imagenes de drone, con metricas desglosadas por clase y advertencias explicitas del autor sobre desequilibrio de clases y correlacion entre fotogramas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n (Ultralytics), red convolucional de deteccion de una etapa |
+| Arquitectura | YOLO11n (detector de objetos de una etapa, familia Ultralytics YOLO11) |
 | Parametros totales | 2.605.801 (2,6 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision; entrada de imagen a 1024 px en evaluacion) |
-| Tipos de cuantizacion | No disponible explicitamente; se reportan pesos safetensors y ejecucion en TensorRT bf16 |
-| Idiomas soportados | No disponibles (modelo de vision, sin procesamiento de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (evaluado en PyTorch fp y TensorRT bf16 segun el autor) |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors; el ejemplo de uso descarga best.pt (PyTorch) |
-| Libreria | ultralytics |
-| Pipeline | object-detection |
+| Formato de pesos | safetensors (repo Hub) y `best.pt` para Ultralytics; metadatos de libreria: ultralytics / pytorch |
+| Resolucion de evaluacion | 1024 px |
+| Carga computacional | 16,9 GFLOPs a 1024 px |
 | Modelo base | Ultralytics/YOLO11 |
-| Dataset de entrenamiento | dronefreak/UAVDT |
-| FLOPs | 16,9 GFLOPs a 1024 px |
-| Latencia declarada | 0,89 ms (1120 FPS), TensorRT bf16, batch 1, RTX 4070 SUPER, solo red |
+| Dataset de entrenamiento | dronefreak/UAVDT (UAVDT) |
+| Pipeline | object-detection |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un fine-tuning de YOLO11 en su variante nano: una red de deteccion de una etapa con backbone y cuello convolucionales y cabeza de prediccion densa, de 2,6 M de parametros. El entrenamiento se realizo con la receta de DetectionBench sobre UAVDT: 30 epocas configuradas, parada temprana en la epoca 21 con paciencia 8, batch automatico, resolucion de 1024 px, AdamW con learning rate 0,0005 y semilla 0.
+El modelo es un fine-tuning de YOLO11n, la variante nano de la familia YOLO11 de Ultralytics, un detector de objetos de una etapa basado en una red troncal CNN con modulos de agregacion de caracteristicas y cabezas de deteccion sin post-procesado NMS en las variantes mas recientes. La informacion proporcionada no detalla la composicion interna de capas ni los bloques especificos de YOLO11n, por lo que esos detalles quedan como no disponibles.
 
-El conjunto UAVDT etiquetado comprende unas 40,7 k imagenes derivadas de 50 secuencias de video, con tres clases (car, truck, bus) y una fuerte correlacion entre fotogramas consecutivos. Las 50 secuencias de solo seguimiento (tracking) se excluyen por carecer de etiquetas de deteccion. La particion de validacion se separa por secuencia, no por fotograma, para evitar fuga de datos, aunque la diversidad efectiva es mucho menor de lo que sugiere el numero de imagenes. No se menciona RLHF ni tecnicas de refuerzo: es un modelo puramente supervisado de vision.
+El entrenamiento se realizo con la receta DetectionBench sobre el conjunto UAVDT: 30 epocas planificadas con parada temprana en la epoca 21 (paciencia 8), batch automatico, resolucion de 1024 px, optimizador AdamW con learning rate 0,0005 y semilla 0. La evaluacion se hizo con la funcion `val` de Ultralytics a 1024 px con confianza 0,001 e IoU 0,7; las cifras de precision y recall corresponden al mejor F1. No se documenta en la informacion disponible el uso de tecnicas de aumento de datos, destilacion, RLHF/DPO (no aplica a vision) ni decodificacion especulativa.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes aereas: tres clases anotadas (car, truck y bus).
-- Deteccion de objetos muy pequenos: regimen de cajas con area mediana del 0,14 % de la imagen (media 0,26 %).
-- Inferencia ultrarrápida: 1120 FPS a nivel de red en TensorRT bf16 sobre RTX 4070 SUPER.
-- Integracion con el ecosistema Ultralytics: prediccion, validacion y exportacion a formatos como TensorRT.
-- Flujo de trabajo reproducible con DetectionBench, con misma receta y misma evaluacion que el resto del zoo de modelos.
-- No dispone de capacidades de lenguaje, tool calling, agentes, vision-lenguaje, audio ni modo de razonamiento; es exclusivamente un detector visual.
+- Deteccion de objetos en imagenes aereas captadas desde drones (UAV), con las clases `car`, `truck` y `bus`.
+- Deteccion de objetos muy pequenos: la caja mediana del dataset ocupa el 0,14 % del area de la imagen.
+- Inferencia de alta velocidad: 0,89 ms por imagen (1120 FPS) en TensorRT bf16, batch 1, red neuronal sin NMS.
+- Integracion directa con Ultralytics YOLO y el Hub de Hugging Face mediante `hf_hub_download` y `YOLO(...).predict(...)`.
+- Exportacion a TensorRT bf16 documentada por el autor.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling ni agentes; es exclusivamente un detector de objetos.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Vigilancia de trafico con drones: el modelo detecta vehiculos en fotogramas aereos a 1024 px y su latencia sub-milisegundo permite procesar video en tiempo real en una GPU de gama media, sirviendo como base para conteo o seguimiento posterior.
-- Linea base de investigacion en deteccion de objetos pequenos: al compartir receta y evaluacion con el resto del zoo de DetectionBench, permite comparar arquitecturas (YOLO, RF-DETR) en igualdad de condiciones antes de escalar a modelos mayores.
-- Analisis de congestion en entornos urbanos con captura aerea: las detecciones de la clase car (mAP@50 de 72,03) son utilizables para estimar densidad de trafico en imagenes diurnas de carretera.
-- Prototipado rapido en borde (edge): con 2,6 M de parametros y 16,9 GFLOPs a 1024 px, cabe en placas embarcadas con GPU integrada o en Jetson para pilotos de deteccion embarcada.
-- Filtro de primera etapa en pipelines de vision: por su coste computacional minimo, puede actuar como etapote previo que descarte fotogramas vacios antes de invocar un detector mas pesado.
-- Evaluacion de la generalizacion a clases minoritarias: util para medir el impacto de la desproporcion de clases (car 94,6 %, truck 3,1 %, bus 2,3 %) en modelos ligeros antes de disenar estrategias de reequilibrado.
+- Vigilancia de trafico aereo en tiempo real: el modelo puede procesar flujos de video de drones a 1120 FPS en red sobre una RTX 4070 SUPER, lo que permite analizar varios flujos simultaneamente con margen para el post-procesado y el NMS.
+- Deteccion de vehiculos en imagenes de satelite o dron de baja altitud: util como primera etapa en pipelines de conteo de coches en carreteras o parkings, aprovechando que la clase `car` alcanza 72,03 de mAP@50.
+- Linea base para investigacion en deteccion de objetos pequenos: su bajo coste computacional (16,9 GFLOPs a 1024 px) y su receta publica permiten reproducir y comparar nuevos metodos contra un punto de referencia bien documentado.
+- Sistemas embebidos y Edge AI: con 2,6 M de parametros y 0,89 ms de latencia, el modelo puede desplegarse en dispositivos con recursos limitados (Jetson, GPUs de consumo) para procesamiento a bordo de drones.
+- Filtrado previo en pipelines de analitica de video: usar el detector nano para descartar fotogramas sin vehiculos antes de pasar a modelos mas grandes o a etapas de reconocimiento (OCR de matricula, re-identificacion).
+- Estudio comparativo de arquitecturas: el zoo publicado por el autor incluye 26 modelos evaluados con la misma receta, por lo que este modelo sirve para analizar el compromiso velocidad/precision dentro de la familia YOLO11 frente a YOLO26 y RF-DETR.
+- Prototipado rapido en entornos de investigacion con UAVDT: la carga directa desde Hughes Face y la compatibilidad con Ultralytics permiten tener un detector funcional en pocas lineas de codigo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test de UAVDT a 1024 px, con `val` de Ultralytics (conf 0,001, IoU 0,7); precision y recall al mejor F1 (no verificados de forma independiente).
+Resultados declarados por el autor (model-index de la model card, sin verificacion externa) sobre el split de test de UAVDT a 1024 px:
 
 | Metrica | Valor |
-|---|---|
-| mAP@50 | 28,56 % |
-| mAP@50-95 | 16,30 % |
-| Precision | 38,04 % |
-| Recall | 32,26 % |
-| Parametros | 2,6 M |
-| FLOPs | 16,9 GFLOPs a 1024 px |
-| Latencia | 0,89 ms (1120 FPS), TensorRT bf16, RTX 4070 SUPER, solo red |
+|---|---:|
+| mAP@50 | 28,56 |
+| mAP@50-95 | 16,3 |
+| Precision | 38,04 |
+| Recall | 32,26 |
 
 Resultados por clase:
 
 | Clase | mAP@50 | mAP@50-95 |
-|---|---|---|
+|---|---:|---:|
 | car | 72,03 | 39,23 |
 | truck | 5,89 | 3,86 |
 | bus | 7,78 | 5,81 |
 
-Comparativa dentro del zoo UAVDT del autor (misma receta, misma evaluacion, split de test):
+Comparativa dentro del zoo UAVDT del autor (misma receta DetectionBench, latencia en TensorRT bf16 sobre RTX 4070 SUPER, red sin NMS):
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
 |---|---:|---:|---:|---:|---:|
 | YOLO26m | 33,43 | 19,56 | 38,14 | 39,84 | 4,03 |
 | RF-DETR Medium | 33,28 | 20,54 | 73,03 | 70,03 | 2,43 |
 | YOLO26s | 32,98 | 19,61 | 43,86 | 40,38 | 1,79 |
-| RF-DETR Nano | 32,78 | 20,31 | 73,60 | 66,98 | 2,31 |
-| YOLOv9s | 31,82 | 18,71 | 39,83 | 38,12 | 2,35 |
-| YOLO11m | 30,47 | 17,71 | 37,70 | 37,01 | 3,95 |
-| YOLO11s | 29,10 | 17,16 | 34,32 | 37,31 | 1,69 |
-| YOLO26n | 28,88 | 16,79 | 33,14 | 35,66 | 0,98 |
-| **YOLO11n (este modelo)** | **28,56** | **16,30** | **38,04** | **32,26** | **0,89** |
-| YOLOv8n | 27,80 | 15,34 | 35,42 | 33,61 | 0,83 |
-| YOLOv10n | 27,17 | 15,16 | 33,30 | 31,21 | no medido |
+| RF-DETR Nano | 32,78 | 20,31 | 73,6 | 66,98 | 2,31 |
+| YOLO11s | 29,1 | 17,16 | 34,32 | 37,31 | 1,69 |
+| YOLO11n (este modelo) | 28,56 | 16,3 | 38,04 | 32,26 | 0,89 |
+| YOLOv8n | 27,8 | 15,34 | 35,42 | 33,61 | 0,83 |
 
-Las latencias del zoo son TensorRT bf16, batch 1, RTX 4070 SUPER, solo red; YOLO a 1024 px y RF-DETR a 640 px; el NMS de YOLOv8, YOLOv9 y YOLO11 no esta incluido. La precision del modelo se midio en PyTorch, no sobre el motor bf16.
+Nota del autor: la latencia del zoo se mide para YOLO a 1024 px y para RF-DETR a 640 px; el NMS de YOLOv8, YOLOv9, YOLO11 y YOLO26 no esta incluido. La precision se midio en PyTorch, no sobre el motor bf16.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma explicita. Con 2,6 M de parametros y 16,9 GFLOPs a 1024 px, la huella es minima (del orden de centenares de MB en PyTorch con batch moderado), aunque el autor no publica cifras de memoria.
-- GPU recomendadas: el autor reporta latencias en una RTX 4070 SUPER (consumo). Por tamano, cabe con holgura en cualquier GPU consumer moderna (RTX 3060, RTX 4070, RTX 4090) y en GPU de centro de datos (A100, H100) sin necesidad de ellas.
-- GPU consumer: si, es el escenario natural de este modelo; 1120 FPS de red en RTX 4070 SUPER.
-- Despliegue: Ultralytics (`YOLO(...).predict`), exportacion a TensorRT (formato usado en la medicion de latencia) y, como opcion practica para un YOLO estandar, conversion a ONNX o a otros formatos soportados por Ultralytics. No se menciona soporte especifico de vLLM, llama.cpp u Ollama (no aplican a un detector).
-- Latencia y throughput: 0,89 ms por imagen, 1120 FPS, batch 1, TensorRT bf16, RTX 4070 SUPER, sin NMS.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 2,6 M de parametros y 16,9 GFLOPs a 1024 px, el modelo es muy ligero y cabe en cualquier GPU de consumo actual.
+- GPU recomendadas: la medicion oficial usa una RTX 4070 SUPER (TensorRT bf16, batch 1). Por su tamano, funciona en cualquier GPU NVIDIA moderna (RTX 3060 en adelante); GPUs de datacenter (A100, H100) solo tendrian sentido para procesar muchos flujos en paralelo.
+- Cabe en consumer GPU: si; tambien en dispositivos embebidos tipo Jetson, aunque la informacion no aporta mediciones especificas.
+- Opciones de despliegue: Ultralytics (PyTorch) y TensorRT bf16 (documentado por el autor). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
+- Latencia y throughput: 0,89 ms por imagen (1120 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, red neuronal sin incluir NMS.
 
 ## Comparativa con modelos similares
 
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| uavdt-yolo11n (este) | 28,56 | 16,30 | 38,04 | 32,26 | 0,89 | AGPL-3.0 |
-| YOLO26n | 28,88 | 16,79 | 33,14 | 35,66 | 0,98 | no disponible en la informacion |
-| YOLOv8n | 27,80 | 15,34 | 35,42 | 33,61 | 0,83 | no disponible en la informacion |
-| YOLOv10n | 27,17 | 15,16 | 33,30 | 31,21 | no medido | no disponible en la informacion |
-| RF-DETR Nano | 32,78 | 20,31 | 73,60 | 66,98 | 2,31 | no disponible en la informacion |
+Modelos del mismo zoo UAVDT (misma receta, mismo split de test):
 
-Dentro de la gama nano, este modelo queda ligeramente por debajo de YOLO26n en mAP y por encima de YOLOv8n y YOLOv10n, con la mayor precision de los cuatro (38,04 %) y el menor recall (32,26 %), a cambio de la latencia de red mas baja (0,89 ms). RF-DETR Nano obtiene bastante mas mAP y muelles precision/recall muy superiores, pero a 640 px y con 2,31 ms. Nota: las latencias no son estrictamente comparables entre familias porque cambian la resolucion de entrada y la inclusion de NMS.
+| Modelo | mAP@50 | mAP@50-95 | Latencia (ms) | Parametros | Licencia |
+|---|---:|---:|---:|---:|---|
+| YOLO11n (este modelo) | 28,56 | 16,3 | 0,89 | 2,6 M | AGPL-3.0 |
+| YOLO11s | 29,1 | 17,16 | 1,69 | no disponible | AGPL-3.0 |
+| YOLO26n | 28,88 | 16,79 | 0,98 | no disponible | no disponible |
+| YOLOv8n | 27,8 | 15,34 | 0,83 | no disponible | no disponible |
+| RF-DETR Nano | 32,78 | 20,31 | 2,31 | no disponible | no disponible |
+
+La informacion proporcionada no incluye parametros, licencias ni contextos de los modelos comparados fuera de los del zoo, por lo que la comparativa se limita a las metricas y latencias declaradas por el autor.
 
 ## Limitaciones y advertencias
 
-- Fuerte desproporcion de clases: car supone el 94,6 % de las cajas, mientras que truck (3,1 %) y bus (2,3 %) son raros; el rendimiento en clases minoritarias es muy bajo (truck 5,89 mAP@50, bus 7,78) y se mide sobre muy pocos ejemplos.
-- Objetos extremadamente pequenos: la caja mediana cubre el 0,14 % del area (media 0,26 %), por lo que los valores absolutos de mAP son bajos en todas las arquitecturas; los numeros sirven como comparativa relativa, no como garantia de calidad en produccion.
-- Fotogramas fuertemente correlacionados: las unas 40,7 k imagenes provienen de 50 secuencias de video, con fotogramas casi duplicados; la diversidad efectiva es muy inferior al numero de imagenes. La validacion se separa por secuencia, pero sigue existiendo riesgo de sobreajuste a las condiciones de esas 50 capturas.
-- Densidad desigual entre splits: 15,7 instancias por imagen en train, 28,0 en validacion y 22,7 en test, al contener secuencias distintas; las metricas de validacion no predicen directamente las de test.
-- Licencia AGPL-3.0: obliga a liberar el codigo derivado si se distribuye el modelo o un servicio que lo use; conviene revisar las implicaciones antes de un uso comercial cerrado.
-- Datos solo para investigacion: UAVDT se distribuye "for research purpose only" sin concesion de redistribucion, por lo que el dataset no se replica; debe obtenerse de la fuente oficial y consultar sus condiciones.
-- Metricas autoinformadas: los resultados del model-index estan marcados como no verificados (`verified: false`) y la precision se midio en PyTorch, no sobre el motor bf16 usado para medir latencia.
-- Riesgo de falsos positivos/negativos en clases minoritarias y en condiciones de vuelo distintas a las de UAVDT (iluminacion, altitud, fondo urbano); no hay datos sobre sesgo geografico o demografico, aunque procede asumir el sesgo del dataset fuente.
+- Desequilibrio severo de clases: `car` concentra el 94,6 % de las cajas anotadas, mientras que `truck` (3,1 %) y `bus` (2,3 %) son minoritarias. El rendimiento en estas dos clases es muy bajo (5,89 y 7,78 de mAP@50) y se mide sobre muy pocos ejemplos.
+- Objetos extremadamente pequenos: la caja mediana ocupa solo el 0,14 % del area de la imagen (media 0,26 %). Los valores absolutos de mAP son bajos para todas las arquitecturas y deben leerse como comparacion relativa, no como calidad de produccion.
+- Correlacion entre fotogramas: las ~40,7k imagenes etiquetadas provienen de 50 secuencias de video, por lo que hay fotogramas casi duplicados. Las 50 secuencias solo de tracking de UAVDT no tienen etiquetas de deteccion y quedan excluidas. El split de validacion se separa por secuencia para evitar fuga de datos, pero la diversidad efectiva es muy inferior al numero de imagenes.
+- Densidad distinta por split: 15,7 instancias/imagen en train, 28,0 en validacion y 22,7 en test, porque los splits contienen secuencias diferentes. Las metricas de validacion no predicen directamente las de test.
+- Uso de los datos solo para investigacion: UAVDT se distribuye "for research purpose only" sin permiso de redistribucion, por lo que el dataset no se replica en el Hub y debe obtenerse de la fuente oficial.
+- Riesgo de alucinacion: no aplica como tal en un detector, pero si existe riesgo de falsos positivos y falsos negativos, reflejado en la precision (38,04 %) y el recall (32,26 %) en test.
+- Licencia AGPL-3.0: impone obligaciones de copyleft en red para usos de produccion; hay que revisar el cumplimiento antes de integrarlo en productos comerciales.
+- Restricciones de datos: el uso del modelo esta ligado a las condiciones del dataset UAVDT, que prohiben la redistribucion y limitan el uso a investigacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/uavdt-yolo11n
 - Dataset UAVDT: https://huggingface.co/datasets/dronefreak/UAVDT
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Modelo base YOLO11 (Ultralytics): https://huggingface.co/Ultralytics/YOLO11
-- Referencia arXiv asociada a las etiquetas: https://arxiv.org/abs/2410.17725
-- Demo banner (poster): https://huggingface.co/dronefreak/uavdt-yolo11n/resolve/main/assets/demo_banner_poster.jpg
-- Demo banner (video): https://huggingface.co/dronefreak/uavdt-yolo11n/resolve/main/assets/demo_banner.mp4
-- Matriz de confusion normalizada: https://huggingface.co/dronefreak/uavdt-yolo11n/resolve/main/confusion_matrix_normalized.png
+- Modelo base YOLO11: https://huggingface.co/Ultralytics/YOLO11
+- Paper referenciado (arXiv 2410.17725): https://arxiv.org/abs/2410.17725
+- Demo (video): https://huggingface.co/dronefreak/uavdt-yolo11n/resolve/main/assets/demo_banner.mp4

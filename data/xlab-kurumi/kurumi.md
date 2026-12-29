@@ -2,93 +2,100 @@
 
 ## Resumen
 
-Kurumi es un modelo de decisiones de propósito general orientado al dominio financiero, desarrollado por Xlab-Kurumi. Su objetivo declarado es la investigación en comprensión financiera, análisis especializado, transferencia entre tareas y toma de decisiones integrada. La versión actual, G0, es una línea base densa unificada construida sobre el backbone Gemma 4 31B-it de Google DeepMind, con un módulo Readout independiente y configuración de decisión propia.
+Kurumi es un modelo de decisión orientado al dominio financiero desarrollado por Xlab-Kurumi, presentado como un proyecto de investigación sobre comprensión financiera, análisis especializado, transferencia entre tareas y decisión integrada. El modelo parte de un backbone de la familia Gemma 4 (etiqueta `gemma4` en el repositorio) y se distribuye en pesos `safetensors` bajo licencia Apache 2.0, con un tamaño de repositorio de 125,1 GB.
 
-El modelo se distribuye en formato safetensors con licencia Apache 2.0 y un total de 31.273.088.876 parámetros, lo que lo sitúa en la categoría de 31B densos. La model card está redactada en chino y remite a un repositorio de GitHub para el código y el diseño de investigación, así como a un dataset separado (Kurumi-Data) con los datos de entrenamiento organizados por módulos.
+La versión activa, denominada G1, actúa como base compartida para entrenamientos posteriores y desarrollo de módulos. Según la model card, G1 actualiza en una sola pasada los 30.697.345.280 parámetros de texto del modelo sobre un corpus financiero seleccionado, con 99.999.508 objetivos efectivos y 2.846 pasos de entrenamiento; los pesos de visión, el tokenizador y el módulo Readout independiente se heredan de G0. La entropía cruzada en validación independiente es de 1,447216.
 
-Su relevancia radica en ser un ejemplo de adaptación vertical de un modelo generalista de última generación a un dominio regulado y técnicamente exigente como el financiero, manteniendo trazabilidad de linaje (Gemma 4 31B-it → Karpo-decision-31B → Kurumi G0) y una licencia permisiva.
+El interés actual del modelo reside en su enfoque de especialización vertical: en lugar de un asistente generalista, propone un backbone financiero reutilizable con herencia de checkpoints entre versiones (G0 → G1) y contratos de datos explícitos. No obstante, el propio autor indica que la evaluación de decisión financiera downstream, la transferencia entre expertos y la compatibilidad con módulos antiguos está pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dense, basada en el backbone Gemma 4 31B-it con modulo Readout independiente |
-| Parametros totales | 31.273.088.876 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con textos de licencia Gemma 4 incluidos para componentes derivados) |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer derivado de Gemma 4 (etiqueta `gemma4`); detalles internos no disponibles |
+| Parametros totales | 30.697.345.280 parámetros de texto (según model card); el recuento del Hub no está verificado |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos `safetensors`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (con NOTICE y texto de licencia Gemma 4 incluidos) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Kurumi G0 es un modelo denso que hereda el backbone de Gemma 4 31B-it a través de Karpo-decision-31B (MachinePulse). Sobre ese backbone se añade un módulo Readout independiente y una configuración de decisión específica del proyecto. La versión G0 corresponde a la fusión de los pesos M3-7500, presentada como línea base de desarrollo unificada.
+Kurumi se construye sobre un backbone de tipo transformer de la familia Gemma 4, heredado de Karpo-decision-31B de MachinePulse, cuyo upstream es Gemma 4 31B-it de Google DeepMind. El modelo incorpora además un componente de visión y un módulo Readout independiente, ambos heredados de la generación G0 y no actualizados en G1.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card indica que los datos de entrenamiento se almacenan por módulos en el dataset Kurumi-Data y que existe un contrato de datos documentado en el repositorio de GitHub, pero los detalles cuantitativos no están incluidos en la información proporcionada.
+El entrenamiento de G1 consistió en una pasada única sobre un corpus financiero seleccionado, actualizando la totalidad de los 30.697.345.280 parámetros de texto durante 2.846 pasos, con 99.999.508 objetivos efectivos. El autor reporta una entropía cruzada de 1,447216 en un conjunto de validación independiente y confirma la exportación y recarga de pesos. No se detallan en la información disponible la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Los datos de entrenamiento se organizan por módulos en el repositorio Kurumi-Data y se rigen por un contrato de datos publicado en el repositorio de código.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados del backbone Gemma 4 31B-it.
-- Comprensión y análisis en el dominio financiero, según el objetivo declarado del proyecto.
-- Transferencia entre tareas y toma de decisiones integrada mediante el módulo Readout y la configuración de decisión.
-- Capacidades multilingües: no disponibles en la información proporcionada (la model card está en chino, pero no se especifican idiomas soportados).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto y análisis en el dominio financiero, según el objetivo declarado del proyecto.
+- Comprensión financiera y análisis especializado, con foco en decisión integrada y transferencia entre tareas.
+- Componente de visión heredado de G0 (pesos de visión presentes en el repositorio).
+- Módulo Readout independiente para la salida de decisión.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis financiero asistido: el modelo puede emplearse para resumir informes trimestrales, extraer métricas clave y generar comentarios analíticos sobre estados financieros, aprovechando su especialización declarada en comprensión financiera.
-- Investigación en toma de decisiones: al estar diseñado como modelo de decisiones con módulo Readout, es adecuado como banco de pruebas académico para estudiar transferencia entre tareas y evaluación de decisiones en entornos financieros.
-- Clasificación y enrutado de documentos financieros: integrado en pipelines de procesamiento documental para categorizar contratos, facturas o informes según su tipo y riesgo.
-- Generación de borradores de informes regulatorios: el modelo puede redactar borradores estructurados a partir de datos tabulares, que luego revisa un analista humano, gracias a su ventana de contexto (no especificada) y su enfoque financiero.
-- Evaluación comparativa de modelos verticales: sirve como referencia en estudios que comparan adaptaciones de Gemma 4 frente a otros modelos financieros, dado su linaje documentado y licencia permisiva.
-- Prototipado de asistentes de análisis de inversión: con licencia Apache 2.0, puede desplegarse en entornos de investigación y prototipos comerciales sin restricciones copyleft, siempre que se respeten los avisos de licencia de los componentes Gemma 4.
+- Análisis financiero asistido: el modelo puede emplearse como base para tareas de comprensión de documentos financieros (informes, estados contables) gracias a su entrenamiento específico sobre corpus financiero seleccionado.
+- Investigación en decisión financiera: sirve como punto de partida reproducible para experimentos de decisión integrada, fijando `revision="G1"` para replicar resultados y `G0` para experimentos anteriores.
+- Desarrollo de módulos especializados: al ser un backbone compartido con herencia de checkpoints, permite entrenar cabezas o módulos downstream (clasificación de riesgo, scoring, extracción de entidades financieras) sin reentrenar el modelo completo.
+- Evaluación de transferencia entre tareas: el diseño por módulos y el contrato de datos facilitan medir cómo generaliza el backbone entre tareas financieras distintas.
+- Procesamiento de documentos con componente visual: los pesos de visión heredados permiten abordar tareas que combinen texto e imagen, como la lectura de tablas o gráficos financieros, aunque su rendimiento no está evaluado.
+- Base para fine-tuning vertical: con licencia Apache 2.0 y pesos `safetensors`, es apto para ajuste supervisado en nichos financieros concretos (cumplimiento normativo, análisis de crédito) partiendo de un modelo ya expuesto a vocabulario y estructuras del dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo reportado es la entropía cruzada de validación de G1 (1,447216); el autor indica explícitamente que la evaluación downstream de decisión financiera, la transferencia entre expertos y la compatibilidad con módulos antiguos está pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 31,27B parámetros en precisión completa (bf16/fp16) se requieren aproximadamente 62,5 GB de VRAM solo para pesos; en cuantización de 8 bits, en torno a 31-35 GB; en 4 bits, aproximadamente 16-20 GB (estimaciones basadas en el tamaño de parámetros, no en datos publicados).
-- GPU recomendadas: para precisión completa, A100 80 GB, H100 80 GB o configuraciones multi-GPU; para cuantización 8 bits, A100 40 GB o L40S; para cuantización 4 bits, RTX 4090 (24 GB) o RTX A6000 (48 GB).
-- Cabe en GPU de consumo: sí, en cuantizaciones de 4 bits en tarjetas con 24 GB o más (RTX 4090, RTX 3090).
-- Opciones de despliegue: no se especifican en la información disponible; por formato safetensors y arquitectura basada en Gemma, serían aplicables frameworks estándar como vLLM, TGI o llama.cpp tras conversión a GGUF, aunque esto no está confirmado por el autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 30.697.345.280 parámetros de texto, una estimación orientativa en FP16 rondaría los 61 GB de pesos, pero no se confirma el tamaño real de los pesos ni la precisión de almacenamiento.
+- GPU recomendadas: no disponible. Por el orden de magnitud de parámetros, serían necesarias GPU de centro de datos (A100 80 GB, H100) o configuraciones multi-GPU; no se confirma.
+- Cabe en GPU de consumo: no disponible; con ese número de parámetros no cabría en una RTX 4090 (24 GB) sin cuantización, y no se publican pesos cuantizados.
+- Opciones de despliegue: no se documentan en la información disponible (no hay GGUF ni referencias a vLLM, llama.cpp, Ollama o TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Kurumi G0 | 31,27B (denso) | No disponible | Apache 2.0 | Adaptación financiera sobre Gemma 4 31B-it con modulo Readout |
-| Gemma 4 31B-it | ~31B (denso) | No disponible | Gemma License | Modelo base generalista de Google DeepMind |
-| Karpo-decision-31B | ~31B (denso) | No disponible | No disponible | Modelo intermedio de MachinePulse del que deriva Kurumi |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kurumi (G1) | 30.697.345.280 (texto) | no disponible | Entropía cruzada de validación 1,447216; benchmarks no disponibles | Apache 2.0 | Hugging Face (Xlab-Kurumi/Kurumi) |
+| Karpo-decision-31B (MachinePulse) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Gemma 4 31B-it (Google DeepMind) | no disponible | no disponible | no disponible | Licencia Gemma 4 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita a la cadena de ascendencia declarada por el autor; no hay datos públicos en la información proporcionada para contrastar parámetros, contexto o rendimiento frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles explícitamente; al derivar de Gemma 4 y de un dataset financiero propio, puede heredar sesgos del backbone y del corpus de entrenamiento, no documentados.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni tasas de alucinación; en dominio financiero, cualquier salida debe validarse por un profesional.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están especificados en la información disponible.
-- Restricciones de licencia: el repositorio declara Apache 2.0, pero incluye textos de licencia Gemma 4 y NOTICE de terceros; es necesario revisar y cumplir las obligaciones de los componentes derivados antes de uso comercial.
-- Caveats para producción: el modelo tiene 12 descargas y 0 likes en el Hub, lo que indica un proyecto en fase temprana de investigación; la model card remite a revisiones fijadas (G0 o commit concreto) para reproducibilidad, y `main` puede cambiar. No hay benchmarks publicados que respalden su rendimiento en producción.
+- Evaluación incompleta: el autor reconoce que la decisión financiera downstream, la transferencia entre expertos y la compatibilidad con módulos antiguos aún no se han evaluado.
+- Riesgo de alucinación: no hay benchmarks ni evaluaciones de fiabilidad publicadas; en un dominio financiero, los errores factuales tienen consecuencias relevantes.
+- Sesgos conocidos: no disponibles; no se documenta la composición del corpus financiero ni su cobertura geográfica o temporal.
+- Idiomas: no se especifican los idiomas soportados; la model card está en chino y el backbone procede de Gemma 4, pero no se confirma el rendimiento multilingüe.
+- Licencia: Apache 2.0 en el repositorio, pero se incluyen NOTICE y el texto de la licencia Gemma 4, por lo que pueden aplicar restricciones adicionales derivadas del modelo upstream; conviene revisar ambos documentos antes de uso comercial.
+- Tamaño del repositorio: 125,1 GB, lo que implica requisitos de almacenamiento y descarga considerables; además contiene pesos de visión y módulos heredados que pueden no ser necesarios para todos los usos.
+- Madurez: el proyecto se presenta como investigación en curso (versiones G0/G1, 52 descargas, 0 likes), sin pipeline declarado en el Hub ni guía de inferencia publicada.
+- Reproducibilidad: se recomienda fijar `revision="G1"`; usar la rama principal puede devolver pesos distintos a los descritos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xlab-Kurumi/Kurumi
-- Revisión G0: https://huggingface.co/Xlab-Kurumi/Kurumi/tree/G0
-- Commit fijado: https://huggingface.co/Xlab-Kurumi/Kurumi/commit/2dded11e340c27fd9b43454209c170a133e3bed1
-- Repositorio GitHub del proyecto: https://github.com/sjyinzju/Kurumi
-- Manifiesto de la versión G0: https://github.com/sjyinzju/Kurumi/blob/main/releases/G0.yaml
+- Rama G1: https://huggingface.co/Xlab-Kurumi/Kurumi/tree/G1
+- Repositorio de código: https://github.com/sjyinzju/Kurumi
+- Lista de versiones G1: https://github.com/sjyinzju/Kurumi/blob/main/releases/G1.yaml
+- Configuración de entrenamiento G1: https://github.com/sjyinzju/Kurumi/blob/9c2a8c32d80b08bd94ac9ab738c0e03e0d4512a6/src/kurumi/backbone/g1.json
+- Commit de entrega experimental: https://huggingface.co/Xlab-Kurumi/Kurumi/commit/2262f3bb12ade2a6ac2febb8df48eef36d82d49a
+- Manifiesto de pesos: https://huggingface.co/Xlab-Kurumi/Kurumi/blob/main/manifest.json
+- Registro de validación: https://huggingface.co/Xlab-Kurumi/Kurumi/blob/main/metrics.json
 - Guía de colaboración del modelo: https://huggingface.co/Xlab-Kurumi/Kurumi/blob/main/CONTRIBUTING.md
 - Guía de colaboración del código: https://github.com/sjyinzju/Kurumi/blob/main/CONTRIBUTING.md
 - Dataset Kurumi-Data: https://huggingface.co/datasets/Xlab-Kurumi/Kurumi-Data
 - Contrato de datos: https://github.com/sjyinzju/Kurumi/blob/main/docs/data-contract.md
-- Modelo base Karpo-decision-31B: https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- Modelo upstream Gemma 4 31B-it: https://huggingface.co/google/gemma-4-31B-it
 - Licencia Apache 2.0: https://huggingface.co/Xlab-Kurumi/Kurumi/blob/main/LICENSE
 - NOTICE: https://huggingface.co/Xlab-Kurumi/Kurumi/blob/main/NOTICE
 - Licencia Gemma 4: https://huggingface.co/Xlab-Kurumi/Kurumi/blob/main/licenses/Gemma-4-LICENSE
+- Modelo upstream Karpo-decision-31B: https://huggingface.co/MachinePulseAI/karpo-decision-31B
+- Modelo upstream Gemma 4 31B-it: https://huggingface.co/google/gemma-4-31B-it

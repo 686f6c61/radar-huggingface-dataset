@@ -5,7 +5,7 @@
   "author": "Sentovara",
   "url": "https://huggingface.co/Sentovara/Sentinel-214M-RGLL-Clean-Instruct",
   "created_at": "2026-12-28T03:27:39.000Z",
-  "updated_at": "2026-12-28T03:33:32.000Z",
+  "updated_at": "2026-12-28T06:27:07.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 213945344,
   "parameters_human": "213.9M",

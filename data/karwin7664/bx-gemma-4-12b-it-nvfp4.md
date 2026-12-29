@@ -2,97 +2,97 @@
 
 ## Resumen
 
-BX-Gemma-4-12B-it-NVFP4 es una cuantizacion nativa en formato NVFP4 de Gemma 4 12B IT, el modelo instructivo de 12B parametros de Google. La publica el usuario karwin7664 dentro del ecosistema BlackwellXceed-Dense (`bxd`), un runtime CUDA orientado a GPUs Blackwell (RTX 50, RTX PRO 6000 y DGX Spark), y se distribuye en archivos GGUF listos para inferencia con ese motor.
+BX-Gemma-4-12B-it-NVFP4 es una cuantizacion nativa en NVFP4 de google/gemma-4-12B-it publicada por el usuario karwin7664 (ecosistema BlackwellXceed). El artefacto empaqueta los pesos del modelo base en formato GGUF con precision FP4 (E2M1) y micro-escalas FP8 (E4M3), pensado para ejecutarse con el motor propietario `bxd` (BlackwellXceed-Dense) sobre GPU Blackwell y arquitecturas compatibles mediante puentes NVFP4 a FP8.
 
-El problema que resuelve es la ejecucion de Gemma 4 12B IT con precision FP4 nativa (esquema FP4 E2M1 con microescalas FP8 E4M3) y decodificacion especulativa mediante un drafter DFlash incluido en el repositorio, de modo que el modelo completo mas el drafter caben en GPUs de consumo de 12-16 GB (RTX 5060 Ti 16GB, 5070 12GB, 5080, 5090). Es relevante porque reduce el peso de un modelo de 11.907.350.649 parametros a 6,25 GiB de pesos principales, con un repo total de 7,1 GB.
+Incluye, ademas del modelo principal de 6,25 GiB, un borrador de decodificacion especulativa (z-lab/gemma4-12B-it-DFlash, 5 capas, bloque de 16 tokens) de 390 MiB, con el que el autor reporta una eficiencia especulativa E[tau] de 8,50 en codigo y 10,20 en tareas estructuradas. El modelo base tiene 11.907.350.649 parametros segun los metadatos del Hub, es de arquitectura densa y se distribuye bajo licencia Gemma. Su relevancia actual reside en que reduce el peso a 6,25 GiB para caber integro en VRAM de GPU consumer de 12-16 GB sin recurrir a offloading.
 
-La arquitectura subyacente es el transformer denso de Gemma 4 12B IT; la model card usa la ventana de 32.768 tokens en el ejemplo de arranque del servidor. El repositorio esta etiquetado como compatible con endpoints, pero el pipeline no esta disponible en los metadatos.
+La cuantizacion se restringe al ecosistema CUDAXceed: no es un GGUF estandar de llama.cpp y requiere compilaciones especificas por arquitectura (Blackwell, Ada, Hopper) o el hub unificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base: google/gemma-4-12B-it; runtime blackwellxceed-dense) |
+| Arquitectura | Transformer densa (BlackwellXceed-Dense `bxd`); etiqueta del repo: dense |
 | Parametros totales | 11.907.350.649 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de la model card; no se indica este como limite maximo oficial) |
-| Tipos de cuantizacion | NVFP4 nativo: FP4 E2M1 con microescalas FP8 E4M3; drafter tambien en NVFP4 |
-| Idiomas soportados | No disponibles (la model card menciona verificacion de generacion coherente en ingles y coreano) |
-| Licencia | Gemma (licencia de Google) |
-| Formato de pesos | GGUF (gemma4_12b_it_nvfp4.gguf de 6,25 GiB y gemma4_12b_it_dflash_nvfp4.gguf de 390 MiB) |
+| Longitud de contexto | No disponible (el ejemplo de ejecucion usa `--ctx 32768`) |
+| Tipos de cuantizacion | NVFP4 nativo: FP4 E2M1 con micro-escalas FP8 E4M3; puente NVFP4->FP8 (QMMA) en Ada y W4A8-FP8 (WGMMA) en Hopper |
+| Idiomas soportados | No disponibles en metadatos; la model card solo verifica generacion en ingles y coreano |
+| Licencia | Gemma |
+| Formato de pesos | GGUF (cuantizado; 6,25 GiB principal + 390 MiB borrador DFlash) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion directa de google/gemma-4-12B-it, un transformer denso de 11.907.350.649 parametros. Los pesos se recuantizan al esquema NVFP4 (FP4 E2M1 con microescalas en FP8 E4M3), que es el formato de precision reducida nativo de la generacion Blackwell (sm_120a/121a). La model card no documenta detalles de entrenamiento adicionales del modelo base: no hay datos sobre numero de tokens, composicion del dataset ni uso de RLHF o DPO.
+El modelo base, google/gemma-4-12B-it, es un transformer denso de 11,9 mil millones de parametros con ajuste de instrucciones (sufijo IT). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del corpus ni el uso de RLHF o DPO, porque la informacion proporcionada no los incluye. Esta variante no reentrena el modelo: convierte los pesos oficiales a NVFP4.
 
-La innovacion destacada del repositorio es el paquete de decodificacion especulativa: incluye un drafter DFlash de 5 capas con bloque de 16 (5L Block-16) cuantizado tambien en NVFP4, que se ejecuta junto al modelo objetivo. La model card afirma integridad verificada extremo a extremo en GPU fisica, con generacion coherente en ingles y coreano y verificacion especulativa sin perdida, respaldada por un archivo SHA256SUMS.txt. Los motores compatibles se enumeran por arquitectura: BlackwellXceed-Dense y CUDAXceed como builds nativos principales; AdaXceed-Dense y BlackwellXceed como compatibles.
+Los elementos tecnicos destacables son la cuantizacion FP4 nativa con micro-escalas FP8 y la decodificacion especulativa con un borrador DFlash de 5 capas y bloque de 16 tokens (z-lab/gemma4-12B-it-DFlash), empaquetado en el mismo repo. Los repositorios del ecosistema indican rutas de ejecucion por arquitectura: `sm_120a` nativo para RTX 50 y B200/B300; FP8 QMMA en Ada Lovelace (`sm_89`); y W4A8-FP8 WGMMA en Hopper (`sm_90a`). El autor afirma verificacion en GPU fisica de generacion coherente en ingles y coreano y de verificacion especulativa sin perdida, con sumas de comprobacion en `SHA256SUMS.txt`.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en modo IT (instruction-tuned) heredadas de Gemma 4 12B IT.
-- Decodificacion especulativa con drafter DFlash incluido, con factor de aceptacion reportado E[tau] de 8,50 en codigo y 10,20 en estructuradas (verificado en GPU V100 segun la model card).
-- Ejecucion con contexto de 32.768 tokens en el ejemplo oficial de servidor (`bxd serve --ctx 32768`).
-- Generacion coherente verificada en ingles y coreano.
-- Compatibilidad declarada con endpoints (tag endpoints_compatible del Hub).
-- RAZONAMIENTO Y TOOL CALLING: no disponibles en la informacion proporcionada (no se documentan explicitamente en esta model card).
+- Generacion de texto y ajuste de instrucciones heredados de gemma-4-12B-it.
+- Razonamiento y respuesta conversacional multi-turno, con contexto configurable (el ejemplo usa 32.768 tokens).
+- Generacion de codigo y de salida estructurada: el autor reporta velocidad especulativa elevada en ambos escenarios.
+- Decodificacion especulativa sin perdida con el borrador DFlash incluido.
+- Ejecucion con endpoints compatibles segun la etiqueta `endpoints_compatible`.
+- Capacidades de *function calling*, uso de agentes o vision: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat en local con GPU de consumo: arrancando el servidor `bxd serve` con el modelo y el drafter, caben 6,25 GiB de pesos mas 390 MiB de drafter en una RTX 5070 de 12GB, lo que permite atender conversaciones multi-turno de hasta 32.768 tokens sin depender de la nube.
-- Aceleracion de inferencia en codigo: el drafter DFlash reporta E[tau] de 8,50 en prompts de codigo, por lo que resulta adecuado para asistencia de programacion en local donde importa el throughput por token aceptado por paso especulativo.
-- Generacion de salidas estructuradas (JSON, campos normalizados): el E[tau] de 10,20 en suites estructuradas sugiere buen aprovechamiento de la decodificacion especulativa en tareas de extraccion y formateo.
-- Despliegue en equipos Blackwell de escritorio o estacion de trabajo: el runtime `bxd` ataca explicitamente sm_120a/121a, por lo que encaja en entornos con RTX 50, RTX PRO 6000 o DGX Spark.
-- Prototipado de pipelines que exigen integridad reproducible: el repo incluye SHA256SUMS.txt y la model card documenta verificacion E2E en GPU fisica, lo que facilita la fijacion de versiones en entornos de I+D.
-- Evaluacion comparativa de cuantizacion FP4: sirve como punto de referencia para medir la calidad de NVFP4 frente a pesos en FP8 o BF16 del mismo modelo base en tareas en ingles y coreano.
+- Inferencia local en estaciones de trabajo de desarrollador: con 6,25 GiB de pesos cabe completo en una RTX 5070 de 12 GB o una RTX 5060 Ti de 16 GB, lo que permite servir el modelo en local sin cuantizacion adicional.
+- Asistentes de codigo en GPU consumer: el borrador DFlash, verificado con E[tau] de 8,50 en codigo, eleva el throughput de generacion en tareas de autocompletado y explicacion de codigo dentro de IDE.
+- Extraccion y generacion de JSON o tablas: el escenario estructurado reporta E[tau] de 10,20, adecuado para pipelines que transforman texto libre en campos tipados.
+- Servicio tras API local: `bxd serve --port 8080` expone un endpoint compat con clientes HTTP para prototipos de back-end y pruebas de integracion.
+- Evaluacion de despliegue FP4 en Blackwell: util para equipos que quieren medir el rendimiento real de NVFP4 frente a FP8/INT8 antes de migrar cargas de produccion.
+- Pruebas de decodificacion especulativa: el par modelo+borrador sirve de referencia reproducible para validar implementaciones de speculative decoding en CUDA.
+- Entornos multilingues EN-KO: la verificacion oficial cubre ingles y coreano, lo que lo hace apto para aplicaciones en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica cifras de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Solo incluye una tabla de rendimiento verificado en silicio con el parametro de aceptacion del drafter:
-
 | Configuracion | Suite | Temp | Throughput (tok/s) | Notas |
-|---|---|---|---|---|
-| Blackwell sm_120a (NVFP4 nativo + DFlash) | Full-VRAM 6,25 GiB + 391 MiB DFlash | 0,0 / 0,7 | No se reporta cifra numerica | E[tau] objetivo 8,50 (codigo) y 10,20 (estructurado), verificado en V100 |
+|---|---|---:|---|---|
+| Blackwell sm_120a, NVFP4 nativo + DFlash | sparkDash EN y sparkDash-KO, best-of-3 | 0,0 / 0,7 | No disponible | Full-VRAM 6,25 GiB + 391 MiB DFlash; E[tau] = 8,50 (codigo) y 10,20 (estructurado), verificado en V100 |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el autor solo reporta metricas de velocidad especulativa y verificacion de coherencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,25 GiB para el modelo en NVFP4 y 390 MiB adicionales del drafter DFlash; con contexto de 32.768 tokens hay que sumar la KV cache (no cuantificada en la informacion).
-- GPU objetivo nativas: Blackwell sm_120a/121a, es decir RTX 5060 Ti 16GB, RTX 5070 12GB, RTX 5080, RTX 5090, RTX PRO 6000 y DGX Spark.
-- Compatibilidad extendida: Ada Lovelace (sm_89, RTX 40, L40S, RTX 6000 Ada) mediante el puente NVFP4 a FP8 QMMA de AdaXceed-Dense.
-- Cabe en GPU de consumo: si, en RTX 5060 Ti 16GB y RTX 5070 12GB segun la model card, con el modelo en VRAM completa y el drafter incluido.
-- Opciones de despliegue: servidor `bxd` (BlackwellXceed-Dense) y, mediante los forks declarados, CUDAXceed, AdaXceed-Dense, BlackwellXceed y AdaXceed. No se documenta soporte en llama.cpp, Ollama, vLLM ni TGI, a pesar de la etiqueta GGUF.
-- Latencia y throughput: la model card no publica tok/s numericos; solo ratios de aceptacion del drafter y la recomendacion de usar las GPUs indicadas.
+- VRAM principal: 6,25 GiB para los pesos NVFP4; anadir 390 MiB del borrador DFlash si se usa decodificacion especulativa.
+- VRAM efectiva con contexto: no disponible; el ejemplo usa 32.768 tokens, que suma memoria de cache KV no cuantificada.
+- GPU recomendadas: Blackwell nativo (B200, B300 Ultra, RTX PRO 6000, DGX Spark, sm_100a/103a/120a/121a); Hopper (H100 SXM5/PCIe/NVL, H200, GH200, sm_90a) via W4A8-FP8; Ada Lovelace (RTX 40, L40S, RTX 6000 Ada, sm_89) via puente NVFP4->FP8 QMMA.
+- GPU consumer: si cabe integro en una RTX 5060 Ti de 16 GB, RTX 5070 de 12 GB, RTX 5080 y RTX 5090. En RTX 40 solo mediante la ruta FP8 del fork AdaXceed-Dense.
+- Despliegue: `bxd` (BlackwellXceed-Dense) o los forks CUDAXceed/AdaXceed/HopperXceed; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput absolutos en tok/s: no disponibles; solo se publica la eficiencia especulativa E[tau].
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / precision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BX-Gemma-4-12B-it-NVFP4 | 11.907.350.649 | 32.768 (ejemplo de la card) | GGUF NVFP4 + drafter DFlash | Gemma | Hub, requieren runtime bxd / forks Xceed |
-| google/gemma-4-12B-it (original) | No disponible en esta ficha | No disponible | Pesos originales de Google | Gemma | Hub oficial de Google |
-| z-lab/gemma4-12B-it-DFlash (drafter) | No disponible (5 capas, bloque de 16) | No aplica | NVFP4, 390 MiB | No disponible | Hub (z-lab) |
+| Modelo | Parametros | Formato | Contexto | Licencia | Observaciones |
+|---|---|---:|---|---|---|
+| BX-Gemma-4-12B-it-NVFP4 | 11,9 B | GGUF NVFP4 (6,25 GiB) | No disponible (ejemplo 32.768) | Gemma | Requiere motores CUDAXceed; borrador DFlash incluido |
+| google/gemma-4-12B-it | No disponible | Safetensors oficial | No disponible | Gemma | Modelo base sin cuantizar; sin borrador especulativo |
+| z-lab/gemma4-12B-it-DFlash | Borrador de 5 capas | NVFP4 (390 MiB) | No disponible | No disponible | Componente auxiliar, no un modelo completo |
 
-No hay datos de rendimiento comparativo entre estas variantes en la informacion disponible.
+No se dispone de informacion sobre alternativas cuantizadas en NVFP4 de la misma categoria para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- El uso esta sujeto a la licencia Gemma, que incluye condiciones y obligaciones especificas para uso comercial; no es una licencia permisiva tipo Apache o MIT.
-- La cuantizacion NVFP4 introduce perdida de precision frente a los pesos originales de Google; la model card no publica evaluaciones de degradacion de calidad mas alla de comprobaciones de coherencia en ingles y coreano.
-- El repositorio depende de un ecosistema de runtimes especifico (BlackwellXceed-Dense y sus forks); no se documenta que funcione en llama.cpp, Ollama o vLLM, por lo que la portabilidad es limitada.
-- Aunque la etiqueta es GGUF, el formato NVFP4 con microescalas FP8 no es un GGUF estandar; herramientas genericas no podran cargarlo sin el soporte especifico del runtime.
-- La tabla de benchmarks de la model card presenta una fila incompleta: la columna de throughput contiene texto de recomendacion de GPU en lugar de tok/s, y la verificacion de E[tau] se hizo en V100, no en Blackwell, por lo que la cifra de rendimiento en hardware objetivo no esta respaldada numericamente.
-- Riesgo de alucinacion inherente a un modelo de 12B en tareas generativas; no hay datos publicados que cuantifiquen este riesgo.
-- La lista de idiomas no esta oficialmente declarada en los metadatos; la evidencia de idiomas se limita a verificaciones en ingles y coreano.
-- El modelo base tiene solo 32.768 tokens de contexto en el ejemplo de arranque, lo cual es reducido frente a modelos con ventanas de 128k o mayores.
+- Compatibilidad restringida: el GGUF usa cuantizacion NVFP4 propietaria del ecosistema Xceed; no se garantiza carga en llama.cpp, Ollama o vLLM sin la ruta FP8/FP4 de los forks especificos.
+- Dependencia de arquitectura CUDA: en Hopper y Ada el rendimiento dependera de los puentes QMMA/WGMMA y de que el build de CUDA soporte `sm_89`/`sm_90a`.
+- La model card documenta verificacion de coherencia solo en ingles y coreano; el comportamiento en castellano no esta contrastado.
+- La decodificacion especulativa aqui reportada se verifico en V100, no en todas las GPU Blackwell listadas como destino.
+- Riesgo de alucinacion propio del modelo base, no cuantificado por el autor.
+- Licencia Gemma: revisar las condiciones de uso comercial y los terminos de redistribucion antes de producción.
+- Ausencia de benchmarks de calidad y de datos de entrenamiento: no es posible evaluar degradacion por cuantizacion frente al modelo oficial.
+- Repositorio de autor individual con 0 likes y 2007 descargas; nuevo (creado el 21 de diciembre de 2026), sin historial de mantenimiento amplio.
+- La licencia del borrador z-lab/gemma4-12B-it-DFlash no se indica en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/karwin7664/BX-Gemma-4-12B-it-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/karwin7664/BX-Gemma-4-12B-it-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Drafter DFlash: https://huggingface.co/z-lab/gemma4-12B-it-DFlash
-- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
-- BlackwellXceed-Dense (fork nativo): https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Configurador interactivo de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Borrador especulativo: https://huggingface.co/z-lab/gemma4-12B-it-DFlash
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Simulador y guia de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Cuenta de X del proyecto: https://x.com/CudaXceed
-- Patrocinio del proyecto: https://github.com/sponsors/wjsghk7664
+- X (Twitter): https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664

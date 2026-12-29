@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 403397928944,
   "parameters_human": "403.40B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "intel-ai/Qwen3.5-397B-A17B-NVFP4-E5M3-AutoRound",
-  "renamed_at": "2026-11-12T05:55:03.900Z",
+  "renamed_to": "intel-ai/Qwen3.5-397B-A17B-NVFP4-E5M3-AutoRound-old",
+  "renamed_at": "2026-12-29T11:47:42.111Z",
   "benchmarks": [],
   "sources": []
 }

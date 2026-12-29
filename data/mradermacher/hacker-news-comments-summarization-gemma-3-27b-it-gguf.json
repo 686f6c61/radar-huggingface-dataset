@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Hacker-News-Comments-Summarization-gemma-3-27b-it-GGUF",
+  "slug": "mradermacher-hacker-news-comments-summarization-gemma-3-27b-it-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Hacker-News-Comments-Summarization-gemma-3-27b-it-GGUF",
+  "created_at": "2025-04-10T20:12:27.000Z",
+  "updated_at": "2026-12-29T05:29:25.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "summarization",
+    "hacker-news",
+    "hn-companion",
+    "en",
+    "dataset:georgeck/hacker-news-discussion-summarization-large",
+    "base_model:georgeck/Hacker-News-Comments-Summarization-gemma-3-27b-it",
+    "base_model:quantized:georgeck/Hacker-News-Comments-Summarization-gemma-3-27b-it",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 518,
+  "trending_score": 0,
+  "parameters": 27009346304,
+  "parameters_human": "27.01B",
+  "storage_bytes": 188130696480,
+  "storage_human": "188.1 GB",
+  "context_length": 131072,
+  "base_model": "georgeck/Hacker-News-Comments-Summarization-gemma-3-27b-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ray Reardon: The world-beating cueman who swapped coal mine for ...",
+      "url": "https://uk.sports.yahoo.com/news/ray-reardon-world-beating-cueman-114214601.html",
+      "snippet": "Jul 20, 2024 · Ben and Ray Reardon found work at the Florence Colliery in 1956 and in the following year disaster almost struck. The …"
+    }
+  ]
+}

@@ -2,68 +2,63 @@
 
 ## Resumen
 
-`tdm-baselines-feedforward-mappo` es un conjunto de diez políticas entrenadas con Feedforward MAPPO (Multi-Agent PPO) para el banco de pruebas MARL-BattleGrounds (MARL-BGs), un entorno competitivo de Team Deathmatch implementado en JAX donde dos equipos de cinco agentes heterogéneos (Mage, Warrior, Hunter, Rogue y Priest) se enfrentan. Lo publica el grupo MARL-BattleGrounds (Universidad de Edimburgo, según la afiliación del contacto) como línea base de referencia para comparar métodos de aprendizaje por refuerzo multiagente.
+`tdm-baselines-feedforward-mappo` es el repositorio de pesos de los diez equipos de referencia entrenados con Feedforward MAPPO (FF-MAPPO) para la modalidad Team Deathmatch de MARL-BattleGrounds (MARL-BGs), un benchmark de aprendizaje por refuerzo multiagente implementado en JAX en el que compiten dos equipos de cinco agentes con roles Mage, Warrior, Hunter, Rogue y Priest. Lo publica la organización MARL-BattleGrounds y corresponde a las diez ejecuciones de entrenamiento (semillas 20261201 a 20261210) de la temporada 1.
 
-Cada política se ejecuta de forma descentralizada: el modelo decide la acción de cada agente por separado y sin mensajes entre compañeros de equipo. Se entrenaron diez semillas (20261201 a 20261210) durante 250.675.200 pasos de entorno cada una, y el repositorio incluye 528 checkpoints (el elegido por cada run, el último y uno aproximadamente cada 5 millones de pasos). El checkpoint elegido de cada semilla se seleccionó por margen de puntos en mapas de validación (42 a 46) y se evalúa contra los seis modelos de la temporada 0 del benchmark.
+El repositorio contiene 528 checkpoints, desde el paso 0 hasta el paso 250.675.200, guardados aproximadamente cada 5 millones de pasos, además de `saves.csv`, `runs.csv` y `config.json`. El propósito es servir de línea base reproducible: cada checkpoint puede cargarse como oponente, como compañero de equipo, como inicialización de nuevos entrenamientos o para evaluarse en el entorno `tdm-alpha-v2`.
 
-No es un modelo de lenguaje: es un artefacto de pesos de política para RL multiagente, con licencia Apache-2.0 y un tamaño de repositorio de 1,4 GB. Su relevancia radica en que fija una línea base reproducible y con diez semillas para un benchmark nuevo, algo poco habitual en la literatura MARL.
+Es relevante porque fija la referencia de MAPPO clásico (sin comunicación entre compañeros y con ejecución descentralizada) frente a la que medir métodos con mensajes entre agentes u otras arquitecturas de política en el benchmark. El tamaño del repositorio es de 1,4 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política feedforward (red neuronal sin memoria recurrente) entrenada con MAPPO; implementación en JAX |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: política de RL por tick, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Checkpoints del paquete `marl-battlegrounds`, organizados en carpetas `seed-<seed>/step-<step>/`; `saves.csv` incluye un digest de los pesos |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Método | Feedforward MAPPO (`ff_mappo`) |
-| Ejecución | Descentralizada, sin mensajes entre compañeros |
-| Semillas | 10 (20261201 a 20261210) |
-| Pasos de entrenamiento por run | 250.675.200 |
-| Checkpoints incluidos | 528 |
-| Tamaño del repositorio | 1,4 GB |
-| Librería | `marl-battlegrounds` |
-| Pipeline | `reinforcement-learning` |
+| Arquitectura | Políticas feedforward entrenadas con MAPPO (actor-crítico multiagente descentralizado), implementadas en JAX |
+| Parametros totales | No disponible de forma explícita; el repositorio ocupa 1,4 GB e incluye pesos de diez ejecuciones (528 checkpoints) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre observaciones del entorno de juego) |
+| Tipos de cuantizacion | No disponible (no se publican versiones cuantizadas) |
+| Idiomas soportados | No disponible (no es un modelo de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Carpetas por checkpoint (`seed-<seed>/step-<step>/`) con pesos y descripción cargables mediante `marl_battlegrounds.training.load_system`; no se especifica el formato interno (probablemente arrays de JAX/Orbax) |
+| Metodo | Feedforward MAPPO (`ff_mappo`) |
+| Ejecucion | Descentralizada: cada agente decide por separado |
+| Mensajes entre companeros | Ninguno |
+| Semillas de entrenamiento | 20261201 a 20261210 (una ejecucion por semilla) |
+| Saves | 528, de paso 0 a 250.675.200, aproximadamente cada 5 millones de pasos |
+| Codigo de aprendizaje | Adaptado de Mava, con ValueNorm del codigo oficial de MAPPO |
+| Libreria | `marl-battlegrounds` (>=1.1.0 con extra `training`) |
 
 ## Arquitectura y entrenamiento
 
-La política es feedforward, es decir, no mantiene estado recurrente entre ticks del entorno: cada agente recibe su observación y emite su acción de forma independiente, sin canal de comunicación con el resto del equipo. El algoritmo de aprendizaje es MAPPO (PPO para múltiples agentes con crítico centralizado durante el entrenamiento), adaptado del código de Mava e incorporando ValueNorm del repositorio oficial de MAPPO (`marlbenchmark/on-policy`). El documento `method_sources.md` del proyecto detalla los commits exactos, licencias y modificaciones realizadas.
+Se trata de un método de aprendizaje por refuerzo multiagente con MAPPO (Multi-Agent PPO) sobre políticas feedforward. El algoritmo sigue el esquema actor-crítico: el código del learner está adaptado de Mava (InstaDeep) e incorpora ValueNorm, tomado del repositorio oficial de MAPPO (`marlbenchmark/on-policy`). El entorno es un Team Deathmatch 5v5 con cinco clases de agente (Mage, Warrior, Hunter, Rogue, Priest), ejecutado en JAX.
 
-El entrenamiento cubre diez semillas con 250.675.200 transiciones de entorno cada una, donde un paso equivale a un tick de partida. Tras el entrenamiento, los dos mejores checkpoints de cada run y el último se evaluaron en 480 partidas adicionales sobre los mapas de validación 42 a 46; el checkpoint elegido es el de mayor margen de puntos en esa validación. El repositorio no incluye el optimizador ni el crítico, solo los pesos de la política desplegada. No se detalla en la información disponible la composición del dataset (no aplica: es RL sobre el simulador), ni hiperparámetros de PPO, ni detalles de la red más allá de ser feedforward.
+Cada una de las diez ejecuciones entrenó 250 millones de pasos del entorno (un paso equivale a un tick de juego). Según la model card, el entrenamiento es auto-juego contra sí mismo y contra sus propios guardados anteriores, sin selección de mejor checkpoint durante el entrenamiento salvo que se defina `validation_opponents` en `tuned_config`. Los ficheros de lanzamiento del artículo añaden la validación y los oponentes de las diez ejecuciones: 36 guardados de los seis modelos de la temporada 0, cargados por nombre, y los tres equipos scriptados anteriores. Tras entrenar, los dos mejores guardados de cada ejecución y el último jugaron 480 partidas adicionales en los mapas de validación 42 a 46 contra los seis modelos de temporada 0; se eligió como guardado de temporada 1 el de mayor margen de puntos. La model card muestra los resultados del método con BOM/termómetro.
 
 ## Capacidades
 
-- Control descentralizado de un equipo de cinco agentes heterogéneos (Mage, Warrior, Hunter, Rogue, Priest) en Team Deathmatch.
-- Toma de decisiones por agente sin comunicación entre compañeros (modo "no messages").
-- Generalización a mapas de validación no vistos durante el entrenamiento (mapas 42 a 46).
-- Evaluación frente a equipos guionizados integrados, como TDM-Alpha, y frente a los seis modelos de la temporada 0 del benchmark.
-- Integración con el paquete `marl-battlegrounds` para carga de sistemas y evaluación mediante `training.load_system` y `marl_bgs.evaluate`.
-- No dispone de generación de texto, razonamiento simbólico, visión, tool calling ni capacidades multilingües: es una política de RL numérica.
+- Jugar Team Deathmatch 5v5 en MARL-BattleGrounds con control descentralizado de los cinco roles.
+- Actuar como oponente en evaluación y torneos, y como compañero de equipo en entrenamiento.
+- Servir como inicialización de pesos para nuevos entrenamientos con `training.tuned_config("ff_mappo", seed=..., initial_actor=...)`.
+- Reproducir la línea base de temporada 1 con las semillas 20261201 a 20261210.
+- Evaluación directa con `marl_bgs.evaluate(system, "tdm-alpha-v2", num_episodes=20)`.
+- No emplea mensajes entre compañeros, por lo que no cubre escenarios que requieran coordinación explícita por comunicación.
+- No es un modelo de lenguaje: no genera texto ni código ni soporta tool calling.
 
 ## Casos de uso
 
-- Línea base para investigación en MARL: sirve como referencia reproducible (diez semillas, checkpoints intermedios y métricas de validación) contra la que comparar métodos nuevos en MARL-BattleGrounds.
-- Estudio de la varianza entre semillas: al incluir diez runs con curvas de checkpoints cada ~5 millones de pasos, permite analizar estabilidad del entrenamiento y sensibilidad a la inicialización.
-- Evaluación de agentes guionizados o heurísticos: el modelo puede usarse como oponente en `marl_bgs.evaluate(system, "tdm-alpha", num_episodes=20)` para medir el rendimiento de equipos scripted.
-- Ablación de comunicación entre agentes: al ser la variante "sin mensajes", es el punto de partida natural para comparar frente a variantes con mensajería o con memoria recurrente en el mismo benchmark.
-- Análisis de coordinación emergente en equipos heterogéneos: los registros de partidas permiten estudiar roles (tanque, daño, soporte) y su reparto entre las cinco clases.
-- Reproducción de resultados del paper: los pesos permiten verificar las cifras de margen de puntos, kills y deaths publicadas en la model card sin reentrenar.
-- Selección de checkpoints para despliegue en torneos del benchmark: `saves.csv` y `runs.csv` facilitan escoger el checkpoint con mejor margen validado.
+- Línea base de comparación: evaluar políticas con mensajes entre agentes u otras arquitecturas contra estos diez equipos FF-MAPPO en el entorno `tdm-alpha-v2`, para medir si la comunicación aporta ventaja frente a una política feedforward descentralizada sin mensajes.
+- Oponente fijo en validación: usar los guardados de temporada 1 (por ejemplo `seed-20261210/step-240_156_672`) como rivales recurrentes en los mapas 42 a 46 para comparar ejecuciones de entrenamiento con la misma referencia.
+- Inicialización de nuevos entrenamientos: partir de un guardado publicado (`initial_actor`) y reiniciar el crítico, el mezclador y el estado del optimizador, para acelerar experimentos de investigación con un punto de partida conocido.
+- Investigación en auto-juego y currículum: cargar los 528 checkpoints (0 a 250.675.200 pasos) para analizar la evolución de políticas y construir currículos de oponentes a lo largo del entrenamiento.
+- Reproducibilidad de resultados: repetir las diez ejecuciones con `training.tuned_config("ff_mappo", seed=1)` y los ficheros de lanzamiento de `scripts/paper_experiments/tdm_baselines` para comprobar la variabilidad entre semillas.
+- Integración en torneos: cargar los equipos por ruta de carpeta como participantes en torneos del benchmark, con evaluación automatizada sobre los entornos publicados.
+- Docencia y prototipado en MARL: disponer de un sistema 5v5 en JAX con guardados intermedios listos para estudiar dinámicas de coordinación, asignación de roles y equilibrio de clases.
 
 ## Benchmarks y rendimiento
 
-Resultados de los checkpoints elegidos en 480 partidas de validación (mapas 42 a 46), promediados sobre mapas y oponentes, contra los seis modelos de la temporada 0. Un kill vale 1 punto, o 2 si el enemigo cae en la Zona Roja junto a su punto de aparición.
+No se han publicado resultados de benchmarks de la temporada 1 en la información disponible: la model card indica que se publicarán el 1 de enero de 2027. Los únicos datos numéricos son los de validación por ejecución (480 partidas en los mapas 42 a 46 contra los seis modelos de temporada 0), expresados por partida:
 
-| Semilla | Paso elegido | Margen de puntos | Kills | Deaths |
+| Semilla | Guardado temporada 1 (paso) | Margen de puntos | Bajas | Muertes |
 |---|---:|---:|---:|---:|
 | 20261201 | 240.156.672 | 3,09 | 17,1 | 14,5 |
 | 20261202 | 250.675.200 | 3,98 | 17,7 | 14,3 |
@@ -76,48 +71,48 @@ Resultados de los checkpoints elegidos en 480 partidas de validación (mapas 42 
 | 20261209 | 240.156.672 | 3,58 | 17,1 | 13,7 |
 | 20261210 | 240.156.672 | 4,16 | 16,5 | 13,3 |
 
-El margen de puntos oscila entre 2,89 y 4,16; las kills entre 16,2 y 17,7; y las deaths entre 13,1 y 14,5. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros): no aplican a este artefacto.
+No hay, por tanto, cifras publicadas de MMLU, HumanEval, GSM8K ni equivalentes, ya que no se trata de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (1,4 GB) corresponde a 528 checkpoints, no a un único modelo cargado.
-- GPU recomendadas: no disponible. El paquete ofrece la extra `marl-battlegrounds[training,cuda13]` para GPU NVIDIA; la ejecución en JAX también puede realizarse en CPU.
-- Cabe en GPU de consumo: no disponible; no se especifica el tamaño de la red ni el consumo de memoria por checkpoint.
-- Opciones de despliegue: únicamente el paquete `marl-battlegrounds` (`pip install "marl-battlegrounds[training]"`), con carga vía `training.load_system` y evaluación vía `marl_bgs.evaluate`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- VRAM estimada para inferencia: no disponible en la model card; el repositorio completo ocupa 1,4 GB, pero la memoria necesaria depende del checkpoint y del entorno, y no se documenta.
+- GPU recomendadas: NVIDIA con CUDA 13 mediante el extra `marl-battlegrounds[training,cuda13]`; también funciona sin esa dependencia en CPU/otros aceleradores JAX, aunque no se dan cifras.
+- Cabe en GPU de consumo: no se especifica; el requisito práctico es el del entrenamiento, donde la model card indica explícitamente "use a GPU" para una ejecución completa de 250 millones de pasos.
+- Opciones de despliegue: biblioteca `marl-battlegrounds` (>=1.1.0) con extra `training`; CLI `python -m marl_battlegrounds.experiments.train` con Hydra (`training,hydra`); descarga con `huggingface_hub.snapshot_download`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de texto.
 - Latencia y throughput: no disponible.
-- Nota operativa: la descarga debe hacerse checkpoint a checkpoint con `allow_patterns`, ya que el repositorio contiene miles de archivos pequeños y Hugging Face limita el número de peticiones en cinco minutos.
+- Nota operativa: descargar un guardado cada vez con `allow_patterns`; el repositorio tiene miles de ficheros pequeños y Hugging Face limita el número de peticiones en cinco minutos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos numéricos de las otras siete familias de métodos del benchmark (solo se indica que se entrenaron ocho métodos, diez semillas cada uno, y que cada método tiene su propio repositorio). Comparativa cualitativa con alternativas del mismo benchmark:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Comparativa |
+|---|---|---|---|---|---|
+| MARL-BattleGrounds/tdm-baselines-feedforward-mappo | No disponible | No aplica | Apache 2.0 | Hugging Face, 1,4 GB, 528 checkpoints | Línea base FF-MAPPO, sin mensajes, descentralizada |
+| Modelos de temporada 0 de MARL-BattleGrounds (seis) | No disponible | No aplica | No disponible | Repositorio del proyecto | Oponentes de validación y torneos; citados en la model card |
+| Equipos scriptados anteriores (tres) | No disponible | No aplica | No disponible | Repositorio del proyecto | Oponentes clásicos del benchmark |
+| Otros modelos del benchmark con comunicación entre compañeros | No disponible | No aplica | No disponible | No disponible | No hay datos publicados en la información disponible |
 
-| Modelo | Método | Ejecución | Mensajes | Semillas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| tdm-baselines-feedforward-mappo | Feedforward MAPPO | Descentralizada | No | 10 | Apache-2.0 | Hugging Face (este repo) |
-| Otros métodos del benchmark (7 familias) | no disponible | no disponible | no disponible | 10 | no disponible | Repositorios separados en Hugging Face |
-| Modelos temporada 0 (6 modelos) | no disponible | no disponible | no disponible | no disponible | no disponible | Listados en `docs/released_models.md` del proyecto |
-
-No se conocen modelos comparables fuera del benchmark en la información proporcionada.
+No se dispone de cifras comparativas de parámetros ni de rendimiento de las alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Política feedforward sin memoria: no puede recordar el estado de la partida más allá de la observación actual, lo que limita la coordinación a largo plazo y las estrategias que dependen de historial.
-- Sin comunicación entre compañeros: no puede negociar roles ni compartir información en tiempo real; los equipos con mensajería deberían superarla en escenarios que la requieran.
-- Varianza entre semillas: el margen de puntos varía entre 2,89 y 4,16 según la semilla, y el paso elegido varía entre 113,8 y 250,7 millones, lo que indica sensibilidad al entrenamiento y a la selección de checkpoint.
-- Sesgo de selección: los checkpoints elegidos se escogieron por margen en los mapas de validación 42 a 46, por lo que las métricas reportadas están optimizadas sobre esa misma validación y pueden sobreestimar el rendimiento en mapas nuevos.
-- Solo se incluyen pesos de política: sin optimizador ni crítico, no es posible reanudar el entrenamiento desde estos checkpoints.
-- Específica del simulador: no tiene ninguna aplicación fuera de MARL-BattleGrounds ni capacidades de lenguaje, visión o razonamiento general.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución; no se indican restricciones adicionales.
-- La fecha de creación (2026-12-22) y el arXiv 2610.14883 son los datos declarados por el autor; conviene verificar la disponibilidad del paper antes de citarlo.
+- No es un modelo de lenguaje: no admite entrada de texto, generación, tool calling ni capacidades multilingües, pese a la estructura general de la ficha.
+- No incluye mensajes entre compañeros; cualquier tarea que requiera coordinación explícita por comunicación queda fuera del alcance de esta línea base.
+- No se publica el estado de entrenamiento (crítico, mezclador, optimizador): no es posible reanudar una ejecución original, solo iniciar una nueva desde un checkpoint.
+- Los guardados se cargan por ruta de carpeta, no por nombre; no usar el nombre del repositorio como identificador directo.
+- La model card advierte de que el repositorio contiene miles de ficheros pequeños y de los límites de peticiones de Hugging Face; conviene descargar un guardado por vez.
+- Los resultados de temporada 1 no estarán publicados hasta el 1 de enero de 2027; las cifras disponibles son de validación y pueden no reflejar el rendimiento en torneo.
+- El repositorio muestra 0 descargas y 0 likes y se creó el 22 de diciembre de 2026: es un artefacto muy reciente y poco contrastado.
+- La licencia Apache 2.0 permite uso comercial de los pesos, pero el código adaptado de Mava debe revisarse en `method_sources.md` para cumplir sus licencias y atribuciones.
+- No inventar datos: campos como parámetros totales, cuantización, idiomas o rendimiento detallado no están documentados en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-baselines-feedforward-mappo
-- Repositorio del benchmark: https://github.com/arm-2-lab/MARL-BattleGrounds
-- Fuentes de métodos: https://github.com/arm-2-lab/MARL-BattleGrounds/blob/main/docs/method_sources.md
-- Modelos publicados: https://github.com/arm-2-lab/MARL-BattleGrounds/blob/main/docs/released_models.md
-- Reglas del leaderboard: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
-- Paper: https://arxiv.org/abs/2610.14883
-- Mava (base del código de aprendizaje): https://github.com/instadeepai/Mava
-- MAPPO oficial (ValueNorm): https://github.com/marlbenchmark/on-policy
-- Contacto: t.hawili@sms.ed.ac.uk
+- Repositorio MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
+- Docs de modelos publicados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
+- Fuentes de métodos: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
+- Scripts del artículo (tdm_baselines): https://github.com/Ulixes-8/MARL-BattleGrounds/tree/main/scripts/paper_experiments/tdm_baselines
+- Mava (InstaDeep): https://github.com/instadeepai/Mava
+- MAPPO original: https://github.com/marlbenchmark/on-policy
+- Leaderboard y reglas: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
+- Publicación arXiv: 2610.14883

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Raghava484/edge-scout-1.1",
+  "slug": "raghava484-edge-scout-1-1",
+  "author": "Raghava484",
+  "url": "https://huggingface.co/Raghava484/edge-scout-1.1",
+  "created_at": "2026-12-25T20:01:07.000Z",
+  "updated_at": "2026-12-29T06:24:59.000Z",
+  "license": "llama4",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama4_text",
+    "text-generation",
+    "conversational",
+    "base_model:meta-llama/Llama-4-Scout-17B-16E-Instruct",
+    "base_model:finetune:meta-llama/Llama-4-Scout-17B-16E-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 12,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11129164800,
+  "parameters_human": "11.13B",
+  "storage_bytes": 22286330602,
+  "storage_human": "22.3 GB",
+  "context_length": null,
+  "base_model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Childproof Fireplace Hearth | Safety Tips That Work",
+      "url": "https://baby-bangs.com/how-to-childproof-fireplace-hearth/",
+      "snippet": "A fireplace hearth can be made safer for babies by covering sharp edges with padded bumpers, restricting access with a gate or …"
+    }
+  ]
+}

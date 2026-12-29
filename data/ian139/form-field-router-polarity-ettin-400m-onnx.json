@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "memorized/form-field-router-polarity-ettin-400m-onnx",
+  "renamed_at": "2026-12-29T11:39:06.123Z",
   "benchmarks": [],
   "sources": []
 }

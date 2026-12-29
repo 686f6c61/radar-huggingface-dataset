@@ -2,103 +2,104 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix-BFP4 es una exportación cuantizada en block-floating-point del modelo base nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16, publicada por el autor Xylolabs y orientada específicamente al silicio Tenstorrent Tensix. El modelo está pensado para ejecutarse sobre aceleradores Tenstorrent Blackhole mediante la pila de software tt-metal, ttnn y el runner propio tensix-runner, no sobre GPUs convencionales de NVIDIA o AMD.
+NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix-BFP4 es una exportación cuantizada del modelo nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16, publicada por Xylolabs para su ejecución sobre aceleradores Tenstorrent Tensix (arquitectura Blackhole). El modelo base es un transformer híbrido MoE de NVIDIA con 30B parámetros totales y 3B activos por token, orientado a generación de texto y razonamiento en inglés, español, francés, alemán, japonés e italiano.
 
-El objetivo es doble: reducir el peso del checkpoint en disco hasta aproximadamente 19 GB en su carpeta bfp4-packed/ manteniendo una degradación de calidad controlada (KL medio de 0,0524 frente a la referencia BF16) y ofrecer una alternativa de inferencia energéticamente eficiente. En el hardware Blackhole p300c, el modelo alcanza alrededor de 132,84 tok/s en decodificación con un chip (61,8 W) y hasta 185,60 tok/s con dos chips en tensor paralelo (111,1 W).
+La aportación de esta variante es el formato de pesos en block-floating-point (BFP4/BFP8): los módulos Mamba-2 de entrada, los expertos enrutados y compartidos (up/down) se almacenan en `bfloat4_b`, mientras que la atención y la salida de Mamba-2 usan `bfloat8_b`, y el resto permanece en `bf16`/`fp32`. El repositorio empaquetado ocupa 19,006 GB y reporta una divergencia KL media de 0,0524 frente al modelo BF16 de referencia sobre 8.188 posiciones de texto plano en inglés y coreano.
 
-El interés actual radica en el soporte de cuantización bfloat4_b y bfloat8_b sobre la arquitectura Tensix, la verificación de fidelidad frente a BF16 (PCC por capa de 0,999989 y paridad greedy en 31 de 32 casos) y su posición como proyecto comunitario independiente. El proyecto no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.
+Es relevante porque demuestra la viabilidad de inferir un MoE de 30B en hardware Tenstorrent con un consumo medido de 61,8 W y 132,84 tok/s en decodificación (batch 1, un chip Blackhole p300c), lo que abre una alternativa de bajo consumo frente a GPU convencionales para despliegues de texto en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la información proporcionada (modelo base NVIDIA Nemotron-3 Nano, con módulos Mamba-2 y expertos enrutados según la model card) |
-| Parámetros totales | no disponible (la model card no verifica el recuento; no se infiere del tamaño del repo) |
-| Parámetros activos | no disponible (la nomenclatura A3B y la presencia de expertos enrutados y compartidos sugiere un MoE, pero no se confirma en la información disponible) |
+| Arquitectura | Transformer híbrido con capas Mamba-2 y atención, MoE (modelo base NVIDIA Nemotron-3-Nano-30B-A3B) |
+| Parametros totales | 30B (según nomenclatura del modelo base; recuento no verificado en esta ficha) |
+| Parametros activos | 3B (MoE, nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bfloat4_b (Mamba-2 de entrada, expertos enrutados y compartidos, proyecciones up/down); bfloat8_b (atención y Mamba-2 de salida); bf16/fp32 en el resto |
+| Tipos de cuantizacion | BFP4/BFP8 block-floating-point: `bfloat4_b` en Mamba-2 in, expertos enrutados y compartidos up/down; `bfloat8_b` en atención y Mamba-2 out; resto en `bf16`/`fp32` |
 | Idiomas soportados | en, es, fr, de, ja, it |
-| Licencia | NVIDIA Nemotron Open Model License (license_name: nvidia-nemotron-open-model-license) |
-| Formato de pesos | safetensors en la carpeta bfp4-packed/ (block-floating-point empaquetado) |
+| Licencia | nvidia-nemotron-open-model-license (cambios documentados en NOTICE; scripts auxiliares bajo Apache 2.0) |
+| Formato de pesos | safetensors empaquetados en `bfp4-packed/`, formato específico para Tenstorrent Tensix (`tt-metal`, `ttnn`, `tt-forge`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe una exportación cuantizada, no un entrenamiento propio. El modelo deriva de nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 y se redistribuye con una rejilla de cuantización mixta: bfloat4_b para la entrada del bloque Mamba-2 y para las proyecciones up/down de los expertos enrutados y compartidos, bfloat8_b para la atención y la salida del bloque Mamba-2, y bf16/fp32 para el resto de tensores. La presencia explícita de bloques Mamba-2 y de expertos enrutados y compartidos indica una arquitectura híbrida con componentes SSM y MoE, aunque los detalles de número de capas, dimensión oculta y número de expertos no están disponibles en la información proporcionada.
+El modelo base es un transformer híbrido que combina capas Mamba-2 (state space model) con mecanismos de atención y una mezcla de expertos (MoE) de 30B parámetros totales con 3B activos. La variante de Xylolabs no reentrena el modelo: aplica una cuantización block-floating-point selectiva por módulo, manteniendo en `bfloat8_b` las partes más sensibles (atención y salida de Mamba-2) y en `bfloat4_b` las proyecciones de entrada de Mamba-2 y los expertos enrutados y compartidos. El resto de tensores permanece en `bf16`/`fp32`.
 
-El proceso de cuantización se evalúa mediante BLOCK-FLOATING-POINT con KL medio de 0,0524 sobre 8.188 posiciones de texto plano en inglés y coreano (WikiText-2 y Wikipedia en coreano). Una medición anterior publicada antes del 22 de diciembre de 2026 arrojaba 0,0543, pero se calculó frente a una referencia BF16 con un paso de tiempo mínimo de Mamba-2 de 0,001 que el modelo oficial no utiliza; esa discrepancia se documenta como corrección metodológica. Los detalles de entrenamiento del modelo base (tokens, composición del dataset, RLHF o DPO) no están disponibles.
+Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La model card reporta una divergencia KL media de 0,0524 medida sobre 8.188 posiciones de texto plano en inglés y coreano (WikiText-2 y Wikipedia en coreano), con una nota de changelog del 22 de diciembre de 2026 indicando que las puntuaciones KL se recalcularon porque las anteriores usaban una referencia BF16 con un paso temporal de Mamba incorrecto. En hardware Blackhole p300c se reporta una PCC por capa de 0,999989 y una paridad greedy de 31/32.
 
 ## Capacidades
 
-- Generación de texto en seis idiomas: inglés, español, francés, alemán, japonés e italiano.
-- Utilización de bloques Mamba-2 y expertos enrutados para modelar secuencias largas (la arquitectura del modelo base lo sugiere, sin métricas de contexto publicadas).
-- Inferencia de precisión mixta con bfloat4_b y bfloat8_b sobre Tensix.
-- Integración con la pila Tenstorrent tt-metal y ttnn mediante tensix-runner.
-- Ejecución en modo decodificación trazada (`--kernels`) con soporte para tensor paralelo TP2 y TP4.
-- Compatibilidad declarada con la librería transformers en los metadatos (pipeline: text-generation).
-- Soporte de thinking mode, tool calling, agentes, razonamiento multi-paso o visión: no disponible en la información proporcionada.
+- Generación de texto en seis idiomas (inglés, español, francés, alemán, japonés e italiano).
+- Razonamiento y matemáticas: capacidades heredadas del modelo base Nemotron-3-Nano, si bien no se detallan en la información disponible.
+- Generación de código: no confirmada explícitamente en la model card; depende del modelo base.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: confirmadas para los seis idiomas listados.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Ejecución nativa en aceleradores Tenstorrent Tensix mediante `tt-metal`, `ttnn` y `tt-forge`.
 
 ## Casos de uso
 
-- Inferencia en servidores Tenstorrent Blackhole: despliegue en TT-QuietBox 2 con un chip para una única instancia con ~132,84 tok/s en decodificación y un consumo de 61,8 W, adecuado para entornos con restricciones energéticas.
-- Escalado horizontal en tensor paralelo TP2: con dos chips se obtiene hasta 185,60 tok/s (d0) y 182,76 tok/s (d4096), útil para despliegue de alto rendimiento dentro del mismo sistema TT-QuietBox 2 con un coste de 111,1 W.
-- Evaluación de la calidad de cuantización: usar la carpeta bfp4-packed/ junto con BENCHMARKS.md para reproducir el KL medio de 0,0524 y la PCC por capa de 0,999989 frente a la referencia BF16.
-- Investigación y docencia sobre formatos block-floating-point: sirve como ejemplo práctico de cuantización a bfloat4_b y bfloat8_b en aceleradores Tensix.
-- Generación de texto multilingüe (en/es/fr/de/ja/it) con modelos de código abierto y licencia de uso restringido, para prototipos o productos internos que cumplan la NVIDIA Nemotron Open Model License.
-- Integración en pipelines de prueba y validación: comparar la paridad greedy (31 de 32 casos) frente a la versión BF16 antes de fijar una versión de modelo en producción.
-- Benchmarking comparativo de plataformas: usar el runner y las métricas de pp512 (365 tok/s con un chip) para medir latencia y throughput en diferentes configuraciones de hardware.
+- Inferencia de bajo consumo en edge y servidores Tenstorrent: el modelo se ejecuta en un chip Blackhole p300c con 61,8 W y 132,84 tok/s en decodificación (batch 1), lo que permite desplegar un MoE de 30B en entornos con restricciones energéticas.
+- Servicio de generación de texto multilingüe en producción: cubre inglés, español, francés, alemán, japonés e italiano, adecuado para atención al cliente o resúmenes en organizaciones europeas.
+- Chat multi-turno en aplicaciones de asistencia: el formato MoE con 3B parámetros activos reduce el coste por token frente a un modelo denso de 30B, manteniendo calidad de un modelo grande.
+- Evaluación de cuantización BFP4/BFP8 en pipelines de investigación: el repositorio incluye métricas KL y paridad greedy frente al BF16 de referencia, útil para validar técnicas de cuantización block-floating-point.
+- Despliegue en clústeres Tenstorrent con tensor parallelism: la model card reporta rendimiento con TP2 (185,60 tok/s, 111,1 W) y TP4 (127,17 tok/s, 177,8 W), lo que permite escalar throughput según el número de chips disponibles.
+- Integración en agentes de código mediante `tensix-runner`: el flujo de arranque rápido está pensado para que un agente de programación ejecute el modelo con un único prompt y los kernels `tensix-kernels` v0.4.0.
+- Prototipado de asistentes técnicos en dominios regulados: al ser una licencia abierta de NVIDIA con cambios documentados en NOTICE, facilita auditoría de modificaciones en entornos con requisitos de trazabilidad.
 
 ## Benchmarks y rendimiento
 
-La model card publica mediciones en Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificación simple, `--kernels` trazado, ttnn 0.83.0; PCC por capa de 0,999989, paridad greedy 31/32). Las filas de la tabla corresponden a la rejilla previa al empaquetado con valores idénticos a los de `bfp4-packed/`.
+Rendimiento medido en Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificación simple, kernels trazados, `ttnn 0.83.0`):
 
-| Configuración | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | Consumo (W) | Energía (J/tok) |
+| Configuración | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | Potencia (W) | Energía (J/tok) |
 |---|---:|---:|---:|---:|---:|---:|
-| 1 chip | 1 | 365 | 132,84 | 130,04 | 61,8 | 0,459 |
-| TP2 | 2 | no disponible | 185,60 | 182,76 | 111,1 | 0,599 |
-| TP4 | 4 | no disponible | 127,17 | 127,11 | 177,8 | 1,398 |
+| BFP4 empaquetado | 1 | 365 | 132,84 | 130,04 | 61,8 | 0,459 |
+| BFP4 empaquetado (TP2) | 2 | no disponible | 185,60 | 182,76 | 111,1 | 0,599 |
+| BFP4 empaquetado (TP4) | 4 | no disponible | 127,17 | 127,11 | 177,8 | 1,398 |
 
-Métricas de calidad publicadas: KL medio de 0,0524 sobre 8.188 posiciones de texto plano en inglés y coreano (WikiText-2 y Wikipedia en coreano), comparado con la referencia BF16.
-
-No se han publicado resultados de benchmarks de tareas estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Calidad de cuantización: KL media de 0,0524 sobre 8.188 posiciones de texto plano en inglés y coreano (WikiText-2 y Wikipedia en coreano); PCC por capa de 0,999989 y paridad greedy de 31/32 frente al BF16 de referencia. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Ejecución orientada a aceleradores Tenstorrent Tensix; la model card solo documenta pruebas en Blackhole p300c dentro de un TT-QuietBox 2.
-- Tamaño del repositorio: 19,0 GB; el corpus de pesos `bfp4-packed/` ocupa 19,006 GB empaquetados.
-- Configuración de un chip: 61,8 W y 132,84 tok/s en tg128 d0.
-- Configuración de dos chips (TP2): 111,1 W y hasta 185,60 tok/s.
-- Configuración de cuatro chips (TP4): 177,8 W y hasta 127,17 tok/s.
-- Software: tt-metal, ttnn 0.83.0 y el runner XylolabsInc/tensix-runner; el modelo también declara compatibilidad con transformers en el metadato de librería, pero no se especifican requisitos ni resultados de inferencia en GPU.
-- VRAM estimada para inferencia en GPU, GPUs recomendadas (A100, H100, RTX 4090), compatibilidad con GPU de consumo y opciones de despliegue vLLM, llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
-- La model card no publica latencias por token ni throughput para configuraciones distintas de las de Blackhole p300c.
+- VRAM: no aplica; el modelo está diseñado para aceleradores Tenstorrent Tensix, no para GPU con memoria unificada. El repositorio empaquetado ocupa 19,006 GB en disco.
+- GPU recomendadas: no disponibles; el formato `bfp4-packed/` es específico de Tenstorrent (`tt-metal`, `ttnn`, `tt-forge`) y no se indica compatibilidad con CUDA.
+- Hardware objetivo: Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP); la model card reporta medidas en configuraciones de 1, 2 y 4 chips con tensor parallelism.
+- Cabe en GPU consumer: no disponible; no se documenta soporte para RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: `tensix-runner` (v0.4.0 o superior) con `tensix-kernels` v0.4.0; descarga mediante `hf download` del directorio `bfp4-packed/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 132,84 tok/s en tg128 d0 con un chip (61,8 W, 0,459 J/tok); 185,60 tok/s con TP2 (111,1 W); 127,17 tok/s con TP4 (177,8 W). La primera ejecución compila los kernels y tarda más.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix-BFP4 | Exportación cuantizada block-floating-point para Tenstorrent Tensix | 19,0 GB en disco; parámetros no disponibles | no disponible | 132,84 tok/s (1 chip, Blackhole p300c); 185,60 tok/s (TP2) | NVIDIA Nemotron Open Model License | Hugging Face (Xylolabs) |
-| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | Modelo base en BF16 | no disponible | no disponible | Referencia de calidad (KL = 0 como blanco de comparación); sin throughput en la información disponible | NVIDIA Nemotron Open Model License | Hugging Face (nvidia) |
-| Alternativas generalistas de ~30B en formato GGUF/AWQ/GPTQ | Cuantizaciones para GPU | no disponible | no disponible | no disponible | variable según autor | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix-BFP4 (este) | 30B totales / 3B activos | no disponible | nvidia-nemotron-open-model-license | Hugging Face, ejecución en Tenstorrent |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 (modelo base) | 30B totales / 3B activos | no disponible | nvidia-nemotron-open-model-license | Hugging Face, formato BF16 |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa detallada frente a terceros modelos en cuantización bfloat4 u otras plataformas no está disponible en la información proporcionada. La diferencia clave de esta ficha es el soporte nativo de Tenstorrent Tensix, no documentado para el modelo base nvidia.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: no se han publicado evaluaciones específicas (por ejemplo, TruthfulQA o HaluEval); la cuantización a bfloat4_b introduce una degradación medida por KL, y el modelo base conserva el riesgo típico de los LLM en generación libre.
-- Idiomas: la cobertura declarada se limita a en, es, fr, de, ja, it; no hay soporte documentado para otros idiomas.
-- Contexto: la longitud de contexto no está publicada en la información proporcionada; las pruebas tg128 d4096 confirman decodificación con el contexto lleno a 4.096 posiciones en hardware, sin garantizar generalización a secuencias más largas.
-- Hardware: el modelo está pensado para Tensix; los resultados de rendimiento solo están validados en Blackhole p300c. No se documenta despliegue en GPUs NVIDIA, AMD ni Apple.
-- Licencia: la NVIDIA Nemotron Open Model License no es Apache 2.0 ni MIT. Las modificaciones deben documentarse (el archivo NOTICE lo hace); los scripts auxiliares son Apache 2.0 (`CODE_LICENSE`). Hay que revisar los términos antes de uso comercial.
-- Escalado: el TP4 empeora el rendimiento (127,17 tok/s y 1,398 J/tok frente a 132,84 tok/s y 0,459 J/tok de un chip), por lo que el despliegue de 4 chips no resulta ventajoso según los datos publicados.
-- Estado del proyecto: es un proyecto comunitario independiente, no afiliado, respaldado ni patrocinado por Tenstorrent Inc. Los derechos sobre las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Nomenclatura: la nomenclatura "30B-A3B" indica parámetros totales y activos según el autor del modelo base, pero el recuento de parámetros en esta ficha está marcado como no verificado en la información disponible y no debe usarse para dimensionar memoria.
-- Compatibilidad de herramientas: no se informa de soporte de tool calling, function calling, técnicas de razonamiento o capacidades de agentes; los pipelines que dependan de estas funciones requieren validación adicional.
+- La cuantización BFP4/BFP8 introduce una divergencia KL media de 0,0524 frente al BF16 de referencia; no es una réplica exacta del modelo base.
+- La paridad greedy reportada es de 31/32, lo que implica que en aproximadamente 1 de cada 32 tokens la salida puede diferir del modelo BF16.
+- El formato `bfp4-packed/` es específico de Tenstorrent Tensix; no se documenta compatibilidad con GPU NVIDIA, AMD u otros backends, lo que limita su portabilidad.
+- La licencia nvidia-nemotron-open-model-license no es Apache 2.0 ni MIT; es necesario revisar sus términos antes de uso comercial. Los cambios respecto al modelo base están documentados en NOTICE y los scripts auxiliares van bajo Apache 2.0.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- No se documentan capacidades de tool calling, agentes, visión ni audio; no deben asumirse en producción sin validación previa.
+- El contexto máximo no está disponible en la información proporcionada, por lo que no se puede garantizar el comportamiento en conversaciones largas.
+- Riesgo de alucinación y sesgos: no documentados en la model card; deben evaluarse en el caso de uso concreto.
+- El recuento de parámetros no está verificado en esta ficha; el tamaño del repositorio (19,0 GB) no debe usarse para inferir el número de parámetros ni los requisitos de memoria.
 
 ## Enlaces
 
-- Página de Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix-BFP4
+- Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Guía de ejecución en el Model Zoo: https://modelzoo.xylolabs.com/m/nvidia-nemotron-3-nano-30b-a3b-tenstorrent-tensix/
-- Runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio de cuantización: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg (y siguientes recursos del mismo repositorio)
-- Benchmarks: BENCHMARKS.md (incluido en el repositorio del modelo)
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/nvidia-nemotron-3-nano-30b-a3b-tenstorrent-tensix/
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels (v0.4.0): https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Tabla completa de benchmarks: BENCHMARKS.md (incluido en el repositorio de Hugging Face)
+- Licencia: LICENSE (incluido en el repositorio de Hugging Face)
+- Cambios respecto al modelo base: NOTICE (incluido en el repositorio de Hugging Face)
+- Licencia de scripts auxiliares: CODE_LICENSE (Apache 2.0, incluido en el repositorio de Hugging Face)

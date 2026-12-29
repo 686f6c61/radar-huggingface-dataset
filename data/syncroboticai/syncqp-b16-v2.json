@@ -1,0 +1,133 @@
+{
+  "schema": 2,
+  "id": "SyncRoboticai/SyncQP-B16-v2",
+  "slug": "syncroboticai-syncqp-b16-v2",
+  "author": "SyncRoboticai",
+  "url": "https://huggingface.co/SyncRoboticai/SyncQP-B16-v2",
+  "created_at": "2026-12-29T07:57:09.000Z",
+  "updated_at": "2026-12-29T07:57:43.000Z",
+  "license": "syncqp-b16-v2-research-only",
+  "license_family": "unknown",
+  "pipeline_tag": "object-detection",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "robotics",
+    "non-commercial",
+    "quadruped",
+    "legged-robot",
+    "robot-perception",
+    "computer-vision",
+    "multi-task-learning",
+    "object-detection",
+    "keypoint-detection",
+    "human-pose-estimation",
+    "semantic-segmentation",
+    "depth-estimation",
+    "monocular-depth-estimation",
+    "metric-depth",
+    "3d-object-detection",
+    "person-reidentification",
+    "vision-transformer",
+    "rf-detr",
+    "safetensors",
+    "en",
+    "base_model:Roboflow/rf-detr-medium",
+    "base_model:finetune:Roboflow/rf-detr-medium",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 172099589,
+  "storage_human": "172 MB",
+  "context_length": null,
+  "base_model": "Roboflow/rf-detr-medium",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object detection",
+      "dataset": "COCO 2017",
+      "metric": "box AP",
+      "value": 50.9
+    },
+    {
+      "task": "Object detection",
+      "dataset": "COCO 2017",
+      "metric": "box AP50",
+      "value": 69.8
+    },
+    {
+      "task": "Human keypoint detection",
+      "dataset": "COCO 2017 keypoints",
+      "metric": "keypoint AP",
+      "value": 68.5
+    },
+    {
+      "task": "Human keypoint detection",
+      "dataset": "COCO 2017 keypoints",
+      "metric": "keypoint AP50",
+      "value": 86.7
+    },
+    {
+      "task": "Semantic segmentation",
+      "dataset": "ADE20K (merged into 22 classes)",
+      "metric": "mIoU",
+      "value": 69.9
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "NYU Depth v2",
+      "metric": "AbsRel",
+      "value": 0.097
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "NYU Depth v2",
+      "metric": "delta1",
+      "value": 0.918
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "iBims-1",
+      "metric": "AbsRel",
+      "value": 0.13
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "iBims-1",
+      "metric": "delta1",
+      "value": 0.832
+    },
+    {
+      "task": "Person re-identification",
+      "dataset": "MEVID",
+      "metric": "mAP",
+      "value": 17.2
+    },
+    {
+      "task": "Person re-identification",
+      "dataset": "MEVID",
+      "metric": "Rank-1",
+      "value": 33.9
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "OpenMed",
   "url": "https://huggingface.co/OpenMed/EmbeddingGemma2-BiomedicalEvidence-270M-v2",
   "created_at": "2026-10-23T10:28:38.000Z",
-  "updated_at": "2026-12-28T21:02:08.000Z",
+  "updated_at": "2026-12-28T21:25:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

@@ -2,98 +2,114 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-STQ-Basalt es una cuantización de tercera generación del modelo multimodal DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek), empaquetada por el usuario florian862-art en formato `.basalt` v2 para el motor de inferencia Basalt. La arquitectura del modelo base es un transformer de mezcla de expertos (MoE) multimodal con 40 capas MoE y 15.360 expertos enrutados, entrenado para tareas de imagen-texto a texto. Esta versión aplica cuantización estructurada de trellis (STQ `PAIR1` v8) con asignación de precisión mixta por experto, una técnica que opera cerca del límite de compresión de Shannon y permite reducir el uso de memoria activa a 122–217 GiB de RAM+VRAM.
+DeepSeek-V4.1-Flash-1214-STQ-Basalt es una cuantización de terceros del modelo multimodal de arquitectura MoE `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario `florian862-art` bajo el formato propietario `.basalt` (v2) del motor de inferencia Basalt. El pack preserva el backbone nativo MXFP8/BF16 de 1214 miles de millones de parámetros, el proyector de visión en BF16, un drafter especulativo DSpark en Q8_0 y una tabla Engram en Q6_K, cuantizando las 40 capas MoE (15.360 expertos enrutados) mediante la técnica STQ `PAIR1` v8 con asignación de bitrate mixto por experto.
 
-El problema que resuelve esta ficha es concreto: ejecutar un modelo MoE multimodal de gran escala en estaciones de trabajo con GPU consumer o semi-profesional (patrones de memoria DDR5/PCIe) que de otro modo no podrían cargar el modelo en BF16/MXFP8. La cuantización STQ reduce el peso en disco a 279–374 GiB (con flujos Engram de 150,2 GiB que se leen directamente desde NVMe sin ocupar RAM) y mantiene en memoria solo lo necesario para la decodificación.
+El objetivo es permitir la ejecución de un modelo de este tamaño en estaciones de trabajo con GPU NVIDIA o PC de gama alta: el pack declara un consumo activo de entre 122 y 217 GiB de RAM y VRAM, con la tabla Engram (150 GiB) transmitida directamente desde NVMe sin ocupar RAM. El repositorio ocupa 1704,3 GB y presenta más de 2 millones de descargas.
 
-Es relevante ahora porque el 22 de diciembre de 2026 se publicó la revisión `1.750bpw-v2`, que mejora un 3,9% el KLD multi-dominio, añade 0,68 pp en WikiText-2 Top-1 y reduce los bucles de generación, con el mismo presupuesto de 122 GiB de RAM activa. El modelo base fue creado el 16 de diciembre de 2026 y ha acumulado 1.154.556 descargas y 34 likes.
+Por su pipeline `image-text-to-text` y sus etiquetas (moe, multimodal, quantized, stq, trellis), se orienta a despliegues de inferencia de texto e imagen en inglés y chino, con soporte de decodificación especulativa. La relevancia actual reside en que demuestra una vía práctica para servir modelos MoE de escala superior al billón de parámetros con requisitos de memoria reducidos frente al modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (imagen-texto-a-texto); 40 capas MoE, 15.360 expertos enrutados más expertos compartidos |
-| Parámetros totales | No disponible (el modelo base es MoE; los parámetros activos por token no se indican en la model card) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | STQ `PAIR1` v8 (trellis estructurado sobre bloques rotados por Hadamard, precisión mixta por experto, tasa `1.750bpw-v2`); backbone nativo `1214` MXFP8/BF16; proyector de visión BF16; drafter especulativo DSpark Q8_0; tabla Engram en Q6_K (cos > 0,9997 respecto a MXFP8) |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | MoE (40 capas MoE, 15.360 expertos enrutados) con backbone MXFP8/BF16 y proyector de vision BF16; id `deepseek_v41` |
+| Parametros totales | 1214 (indicado en el nombre y en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | STQ `PAIR1` v8 (trellis, bitrate mixto por experto), tiers `1.750bpw` (`v1` y `v2`); backbone MXFP8/BF16; drafter DSpark Q8_0; Engram Q6_K |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` v2 (archivo único autocontenido); requiere Basalt v0.8.0+ |
+| Formato de pesos | `.basalt` v2 (archivo unico autocontenido del motor Basalt) |
+| Modelo base | `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
+| Tamano del repositorio | 1704,3 GB |
+| Libreria | basalt |
+| Pipeline | image-text-to-text |
+| Fecha de creacion | 2026-12-16 |
+| Ultima actualizacion | 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) multimodal con 40 capas MoE y 15.360 expertos enrutados. La cuantización STQ `PAIR1` v8 se aplica exclusivamente a los expertos enrutados, que se cuantizan desde los pesos oficiales de `deepseek-ai/DeepSeek-V4.1-Flash-1214` mediante un pipeline de calibración propietario y asignación de precisión mixta por experto: los expertos de mayor impacto reciben mayor precisión y los expertos "fríos" se compactan. Se conservan en formato nativo `1214` MXFP8/BF16 la atención, los expertos compartidos, los embeddings y el `lm_head`; el proyector de visión se mantiene en BF16 y un drafter especulativo DSpark Q8_0 se incluye para decodificación especulativa.
+El modelo es una cuantización directa (clean-room) de los pesos oficiales de `deepseek-ai/DeepSeek-V4.1-Flash-1214`. La arquitectura base es MoE con 40 capas y 15.360 expertos enrutados; el pack conserva sin modificar las capas de atención, los expertos compartidos, los embeddings y el `lm_head` en su formato nativo MXFP8/BF16 del backbone, así como el proyector de visión en BF16. La cuantización se aplica exclusivamente a los expertos enrutados mediante STQ `PAIR1`, que emplea codificación trellis estructurada sobre tiles de pesos rotados con Hadamard, asignación de bitrate mixto por experto y compensación de error consciente de la activación.
 
-La innovación técnica principal es la compresión por trellis estructurado sobre bloques de pesos rotados por Hadamard, con compensación de error sensible a las activaciones. Según la model card, el cuello de botella en estos modelos MoE es el ancho de banda de memoria (DDR5/PCIe), no el cómputo, por lo que reducir el tamaño de los expertos permite mantener más expertos residentes en VRAM y evita el desbordamiento a SSD (0,0% de spill declarado en sistemas con 192 GiB de RAM). El motor Basalt incluye kernels de decodificación ancha optimizados manualmente para CUDA y AVX2, y un modo `--ple-io direct` que lee los flujos Engram Q6_K de 150,2 GiB directamente desde NVMe sin ocupar RAM.
-
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base.
+El pack incluye además un drafter especulativo DSpark en Q8_0 y una tabla Engram convertida a Q6_K (con similitud coseno > 0,9997 frente a MXFP8, según la model card), que se transmite desde NVMe mediante `--ple-io direct`. La cuantización se realizó desde los pesos oficiales sin usar GGUF de terceros ni pesos de expertos republicados. No se dispone de información sobre datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) porque este repositorio es una cuantización, no un entrenamiento desde cero.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (pipeline `image-text-to-text`).
-- Procesamiento multimodal de imagen y texto; el proyector de visión BF16 se carga con `--vision dynamic`.
-- Decodificación especulativa mediante el drafter DSpark Q8_0, que acelera la generación y reduce la latencia.
-- Soporte multilingüe limitado a inglés y chino.
-- Capacidad de ejecución en múltiples GPU con `--gpu-mode peer` y slots de peer compactos.
-- Streaming de capas Engram desde NVMe con `--ple-io direct`, lo que permite operar con 0 GiB de RAM dedicados a esa tabla.
-- No se documenta en la información disponible soporte de tool calling, function calling, agentes ni modo de razonamiento extendido.
+- Generación de texto e imagen (pipeline image-text-to-text), con soporte de entrada de imagen mediante el proyector de visión BF16.
+- Razonamiento y generación de código, según las capacidades heredadas del base `DeepSeek-V4.1-Flash-1214`.
+- Decodificación especulativa integrada mediante el drafter DSpark en Q8_0.
+- Gestión de contexto largo y memoria extendida mediante la tabla Engram transmitida por NVMe.
+- Capacidades multilingües limitadas a inglés y chino según la model card.
+- Ejecución en multi-GPU con modo `peer` y slots compactos (según los PRs del autor en Basalt).
+- Soporte de cuantización mixta con tiers de bitrate (`1.750bpw` v1/v2) seleccionables.
+- Tool calling, function calling y modo agente: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal en estación de trabajo con RAM limitada: el pack `1.750bpw-v2` reduce la huella activa a 122 GiB de RAM+VRAM y evita el swap a SSD, lo que permite ejecutar el modelo en máquinas con 192 GiB de RAM sin degradación por paginación.
-- Despliegue de un MoE multimodal en infraestructura con GPU consumer o semi-profesional: al mantener los expertos compactados y usar kernels AVX2/CUDA, se puede servir generación de texto e imagen-texto con presupuesto de memoria inferior al de un modelo cuantizado convencional.
-- Evaluación de calidad de cuantizaciones MoE: el pack está pensado para comparar métricas end-to-end multi-dominio (KLD, Top-1 en codificación, estabilidad de bucles) frente a otros `bpw`, útil en investigación de compresión de modelos.
-- Análisis de documentos en inglés y chino con contexto de imagen: el pipeline `image-text-to-text` admite entrada de imagen y texto, lo que sirve para extracción de información de capturas y documentos.
-- Servicio de generación de chat con decodificación especulativa: el drafter DSpark Q8_0 reduce la latencia por token en escenarios de streaming, adecuado para interfaces interactivas.
-- Investigación de arquitecturas de cuantización trellis: el repositorio documenta el detalle de la calibración y la asignación mixta por experto, lo que lo convierte en una referencia reproducible para estudiar códecs de pesos.
+- Inferencia de gran escala en estaciones de trabajo: ejecutar un modelo MoE de 1214 mil millones de parámetros con 122–217 GiB de RAM+VRAM activos, aprovechando la transmisión de Engram desde NVMe para evitar requerir 300–400 GiB de RAM.
+- Servicios multimodal de imagen y texto: el pipeline `image-text-to-text` permite clasificación, descripción y razonamiento sobre imágenes en inglés y chino.
+- Despliegue con decodificación especulativa: el drafter DSpark Q8_0 reduce la latencia de decodificación en entornos interactivos donde la generación token a token es crítica.
+- Entornos multi-GPU de gama alta: el modo `peer` de Basalt y los slots compactos permiten repartir expertos entre varias GPU NVIDIA para mantenerlos residentes en VRAM y evitar el spill a SSD.
+- Investigación sobre cuantización trellis en MoE: el pack sirve para evaluar empíricamente STQ `PAIR1` mediante KLD multi-dominio, Top-1 en WikiText-2 y estabilidad de bucle, comparando tiers `bpw` (v1 frente a v2).
+- Evaluación de motores de inferencia alternativos: al ser un archivo `.basalt` autocontenido, sirve para validar la integración de Basalt v0.8.0+ y de kernels AVX2/CUDA wide-decode frente a otras stacks (vLLM, llama.cpp) en hardware de PC.
+- Pruebas de memoria ilimitada en disco: entornos con SSD NVMe rápido y RAM moderada pueden experimentar con el streaming de Engram (`--ple-io direct`) para modelos de más de un billón de parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. La model card reporta únicamente métricas de compresión: la revisión `1.750bpw-v2` mejora un 3,9% el KLD multi-dominio en 6 de 6 grupos de dominio, añade 0,68 pp en WikiText-2 Top-1, una mayor tasa de aceptación del drafter DSpark y 0 bucles; la tabla Engram Q6_K alcanza una similitud coseno > 0,9997 respecto a MXFP8 con un ahorro de 38,6 GiB en disco.
+La model card reporta mejoras relativas del tier `1.750bpw-v2` frente a `v1`: −3,9 % de KLD multi-dominio en 6/6 grupos de dominio, +0,68 pp de Top-1 en WikiText-2, mayor aceptación de DSpark y 0 bucles. No se publican valores absolutos de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+
+| Metrica | Resultado |
+|---|---|
+| KLD multi-dominio (v2 vs v1) | −3,9 % (6/6 grupos) |
+| WikiText-2 Top-1 (v2 vs v1) | +0,68 pp |
+| Aceptación DSpark (v2) | mayor que v1 (sin valor numérico) |
+| Estabilidad de bucle | 0 bucles reportados |
+| RAM+VRAM activa | 122–217 GiB segun tier |
+| Spill SSD (192 GiB RAM) | 0,0 % |
+| Engram footprint en RAM | 0 GiB (`--ple-io direct`) |
+
+No se han publicado resultados de benchmarks de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- RAM+VRAM activa: 122–217 GiB según configuración y tier de cuantización; los flujos Engram de 150,2 GiB se leen desde NVMe con `--ple-io direct` (0 GiB de RAM).
-- Tamaño en disco: 279–374 GiB por pack; el repositorio completo ocupa 1704,3 GB.
-- Spill a SSD: 0,0% declarado en sistemas con 192 GiB de RAM.
-- GPU: la model card menciona GPU NVIDIA y estaciones de trabajo PC, pero no detalla modelos concretos (A100, H100, RTX 4090) ni cifras de VRAM por GPU.
-- Ejecución multi-GPU con `--gpu-mode peer`.
-- Motor: Basalt v0.8.0+ obligatorio, con soporte nativo de DeepSeek-V4.1-Flash-1214 y STQ `PAIR1` v8.
-- Latencia y throughput: no disponibles; la model card indica que la decodificación se acelera con kernels AVX2/CUDA optimizados y decodificación especulativa, sin cifras publicadas.
+- VRAM/RAM activa: 122–217 GiB según el tier seleccionado (`1.750bpw` y superiores en la tabla de la model card).
+- Tabla Engram: 150,2 GiB en disco, 0 GiB en RAM con `--ple-io direct` desde NVMe.
+- GPU recomendadas: no disponibles de forma explícita; el autor menciona estaciones de trabajo NVIDIA y soporte multi-GPU con `--gpu-mode peer`.
+- Consumer GPU: el pack no cabe en GPUs de consumo individuales; requiere múltiples GPU o configuración híbrida GPU/CPU.
+- Opciones de despliegue: Basalt v0.8.0+ (nativo), con kernels AVX2 y CUDA wide-decode, control adaptativo de bus y enrutado por tier de VRAM. Otros motores (vLLM, llama.cpp, Ollama, TGI) no están soportados para el formato `.basalt`.
+- Latencia y throughput: no disponibles; la decodificación especulativa con DSpark Q8_0 y los kernels optimizados están orientados a reducir la latencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad | Relación con esta ficha |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| `deepseek-ai/DeepSeek-V4.1-Flash-1214` (base, sin cuantizar) | MoE multimodal, 40 capas MoE, 15.360 expertos | No disponible | No disponible en esta información | Hugging Face | Modelo base en MXFP8/BF16; mayor huella de memoria que esta cuantización STQ |
-| `florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt` (esta ficha) | MoE multimodal cuantizado STQ `PAIR1` v8 | No disponible | MIT | Hugging Face, 1.154.556 descargas | Versión cuantizada con 122–217 GiB activos y decodificación especulativa |
-| Otros cuantizadores (GGUF/repacks) | No disponible | No disponible | No disponible | No disponible | La model card indica que no se usaron pesos GGUF ni repacks de terceros, pero no identifica alternativas concretas |
+| DeepSeek-V4.1-Flash-1214 (base) | MoE multimodal | 1214 | no disponible | MIT (según pack) | safetensors/MXFP8-BF16 |
+| DeepSeek-V4.1-Flash-1214-STQ-Basalt | MoE multimodal cuantizado | 1214 | no disponible | MIT | `.basalt` v2 |
+| Otros packs del mismo autor (tiers v1/v2) | MoE multimodal cuantizado | 1214 | no disponible | MIT | `.basalt` v2 |
 
-No hay modelos comparables con datos cuantitativos suficientes en la información proporcionada.
+No se dispone de benchmarks homogéneos para comparar rendimiento con otras alternativas (como Llama o modelos MoE de tamaño equivalente) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card.
-- Riesgo de alucinación: no cuantificado; la revisión `1.750bpw-v2` reporta 0 bucles y mejoras de aceptación del drafter, pero no incluye evaluaciones de veracidad.
-- Idiomas: soporte declarado solo para inglés y chino; el rendimiento en castellano u otros idiomas no está garantizado.
-- Licencia MIT, por lo que no hay restricciones de uso comercial en la ficha del pack; la licencia del modelo base no se indica en esta información y debe verificarse en su repositorio antes de uso comercial.
-- Requiere Basalt v0.8.0+ y soporte específico de PRs upstream; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- El campo de cuantización `1.750bpw` es un objetivo de tasa de bits por peso; la model card advierte de que el mismo `bpw` no garantiza la misma calidad y recomienda medir KLD, Top-1 y estabilidad de bucles en lugar de fijarse solo en la etiqueta.
-- La descarga es masiva (279–374 GiB por pack; 1704,3 GB de repositorio), lo que exige planificación de almacenamiento y ancho de banda de NVMe.
-- La model card indica explícitamente que si ya se dispone de la versión `v1`, no es necesario volver a descargar 280 GiB para `v2`.
+- Formato propietario `.basalt` v2: no es compatible con motores estándar como vLLM, llama.cpp u Ollama; requiere Basalt v0.8.0+.
+- Tamaño del repositorio de 1704,3 GB: la descarga y el almacenamiento requieren infraestructura de gran capacidad.
+- Idiomas limitados a inglés y chino: no hay soporte declarado de español u otros idiomas.
+- Capacidades de tool calling, función y modo agente no documentadas en la model card.
+- Benchmarking limitado: solo se reportan métricas relativas del tier v2 frente a v1, sin valores absolutos en benchmarks estándar.
+- La cuantización STQ puede degradar la calidad frente al modelo base; el autor recomienda comparar KLD, Top-1 y estabilidad de bucle en lugar de solo el `bpw`.
+- El CLAUDE/avisos del autor indican que no hace falta redescargar 280 GiB si ya se tiene `v1`; las métricas de v2 son mejoras modestas.
+- Al ser una cuantización de terceros, la verificación de integridad de pesos y de la calibración no está respaldada por documentación independiente en la información disponible.
+- La licencia MIT se declara en la model card y en el repositorio; conviene verificar el archivo LICENSE del repo para el uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt
-- Autor en Hugging Face: https://huggingface.co/florian862-art
+- Modelo en Hugging Face: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt
+- Perfil del autor: https://huggingface.co/florian862-art
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Pull requests del autor en Basalt: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
+- PR STQ PAIR1 / v8: https://github.com/jesdga95/basalt/pull/1793 y https://github.com/jesdga95/basalt/pull/1887
+- PR multi-GPU peer: https://github.com/jesdga95/basalt/pull/2215
+- PR kernels AVX2 y enrutado VRAM: https://github.com/jesdga95/basalt/pull/2422
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Motor Basalt: https://github.com/jesdga95/basalt
-- PR #2694 (soporte nativo DeepSeek-V4.1-Flash-1214): https://github.com/jesdga95/basalt/pull/2694
-- PR #1793 (STQ PAIR1 v8 / expertos v8): https://github.com/jesdga95/basalt/pull/1793
-- PR #1887 (motor STQ): https://github.com/jesdga95/basalt/pull/1887
-- PR #2215 (modo peer multi-GPU): https://github.com/jesdga95/basalt/pull/2215
-- PR #2422 (kernels AVX2 y enrutado de VRAM): https://github.com/jesdga95/basalt/pull/2422
-- Contribuciones del autor en Basalt: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
-- Licencia del pack: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt/blob/main/LICENSE
+- Licencia en el repositorio: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1214-STQ-Basalt/blob/main/LICENSE
 - Ko-fi del autor: https://ko-fi.com/florian862art

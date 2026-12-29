@@ -2,83 +2,101 @@
 
 ## Resumen
 
-`fideus-labs/fidopt-registration` no es un modelo de lenguaje, sino un repositorio de aplicaciones de registro de imagen médica y 2D empaquetadas para KonfAI. Recoge los baselines de registro del proyecto FidOpt (elastix, ANTs, NiftyReg, deeds, Greedy, Demons, ConvexAdam, uniGradICON/multiGradICON, BrainMorph, SynthMorph, CorrField, Anatomix y emparejadores de características como RoMa, LoFTR, DISK, ALIKED, SIFT y XFeat), cada uno en su propia carpeta con su código y su configuración de referencia (`Prediction.yml`).
+FidOpt registration es un repositorio de aplicaciones KonfAI que empaqueta las líneas base de registro (registration) de imágenes médicas del benchmark FidOpt, desarrollado por fideus-labs. No es un único modelo de red neuronal, sino una colección de aplicaciones (una carpeta por método) que incluye tanto métodos clásicos de registro deformable —elastix, ANTs SyN, NiftyReg, Demons, Greedy, Deeds— como métodos basados en aprendizaje como SynthMorph, uniGradICON/MultiGradICON, BrainMorph, ConvexAdam y enfoques de correspondencia de características (SIFT, ALIKED, DISK, LoFTR, RoMa, XFeat) combinados con LightGlue.
 
-El problema que resuelve es la reproducibilidad de benchmarks de registro deformable: cada app ejecuta el código original de sus autores en una versión fijada (descargado en el primer uso) o un port a KonfAI que reproduce los mismos resultados, verificado contra la línea de referencia del benchmark antes de publicarse. La interfaz es homogénea: recibe imagen fija y móvil ya alineadas (solo etapa deformable), máscaras opcionales, y devuelve el campo de desplazamiento en la rejilla fija, en milímetros y ejes del mundo (ITK, LPS).
+El propósito es reproducir de forma verificable las ejecuciones del benchmark FidOpt: cada app ejecuta el código de sus autores en una versión fijada, descargada en el primer uso, con los ajustes escritos en su `Prediction.yml`, o es un port KonfAI que produce los mismos resultados. Cada aplicación se validó contra la línea del benchmark antes de publicarse. Las apps de segmentación y síntesis residen en repositorios separados.
 
-Es relevante para equipos de imagen médica que necesitan comparar métodos de registro de forma consistente, ejecutando tanto métodos clásicos en CPU (ANTs, NiftyReg, Elastix, Deeds, Greedy, Demons) como métodos aprendidos en GPU (uniGradICON, ConvexAdam, BrainMorph, SynthMorph, CorrField). El repositorio ocupa 2,0 GB y se distribuye bajo Apache-2.0, aunque cada app declara en su `app.json` la licencia del código que ejecuta.
+Es relevante ahora porque ofrece un punto de entrada reproducible y unificado (vía `konfai-apps`) para evaluar y ejecutar más de veinte métodos de registro de imágenes médicas sin gestionar manualmente entornos, dependencias y configuraciones dispares. El repositorio ocupa 3,7 GB e incluye pesos, código y previsualizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo único: colección de aplicaciones de registro (métodos clásicos basados en optimización y métodos aprendidos con redes neuronales) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (registro de imagen, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
-| Licencia | Apache-2.0 para el repositorio; cada app declara la licencia del código que ejecuta en `app.json` |
-| Formato de pesos | Pesos y binarios de los autores descargados en caché (`$BASELINES_KONFAI_CACHE`, por defecto `~/.cache/baselines-konfai`); código Python en `model.py` y `baselines.py` |
+| Arquitectura | Colección heterogénea de apps de registro (no una única red): métodos clásicos (elastix, ANTs SyN, NiftyReg, Demons, Greedy, Deeds), redes (SynthMorph, uniGradICON/MultiGradICON, BrainMorph, ConvexAdam) y emparejadores de características (SIFT/ALIKED/DISK/LoFTR/RoMa/XFeat con LightGlue) |
+| Parametros totales | no disponible (varía por app) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; las entradas son imágenes 2D/3D con rejilla fija) |
+| Tipos de cuantizacion | no disponible; formato de inferencia ONNX para las apps que lo usan |
+| Idiomas soportados | no disponible (no aplica a modelos de texto) |
+| Licencia | per-app (propiedad del autor de cada método; el código escrito por fidopt es Apache-2.0); licencias por app en `app.json` y en fidopt.io/methods |
+| Formato de pesos | ONNX; ejecución vía librería konfai; código/binaros/entornos descargados a `$KONFAI_TOOLS_CACHE` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa métodos heterogéneos. Por un lado, métodos clásicos de registro deformable basados en optimización: ANTs SyN 2.6.5, NiftyReg (`reg_f3d`), Elastix B-spline (información mutua, energía de flexión, 4 resoluciones, rejilla de 10 mm), Deeds (`deedsBCV`), Greedy (NCC 2x2x2, 100x50x10) y Demons (fast symmetric forces de ITK/SimpleITK). Por otro, métodos aprendidos: uniGradICON y multiGradICON (50 pasos de optimización por instancia, con protocolo pulmonar de los autores si se activa `--set masks=true`), ConvexAdam con MIND de itk-impact (C++, sin etapa lineal), Anatomix_ConvexAdam (ConvexAdam sobre características de anatomix y MIND), BrainMorph (512 keypoints, modelo H, thin-plate splines), SynthMorph (redes afín y deformable conjuntas, port a KonfAI que incluye la etapa afín) y CorrField (rejilla de 1 mm, para pulmones). Además incluye emparejadores 2D de vismatch 1.4.0 (RoMa, LoFTR, DISK_LightGlue, ALIKED_LightGlue, SIFT_LightGlue, XFeat) seguidos de una homografía mediante MAGSAC de OpenCV.
+No se trata de un modelo con un entrenamiento único. El repositorio agrupa las líneas base de registro de FidOpt como aplicaciones KonfAI. Cada app contiene su código (`model.py` y módulos adyacentes) o es un preset de un motor de registro, como `ConvexAdam_MIND`, `Elastix_BSpline` y `FireANTs_Greedy`, que corresponden a presets de itk-impact (port nativo de los autores para el primero). Algunas apps requieren herramientas de host: `BrainMorph` necesita `uv`; `NiftyReg` y `Deeds` requieren compilador de C++ con cmake y make.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens ni procesos de RLHF/DPO, ya que no se trata de un modelo de lenguaje. La innovación técnica del repositorio es de ingeniería y reproducibilidad: cada app fija la versión del código de los autores, escribe en `Prediction.yml` los ajustes exactos con los que se ejecutó en el benchmark y se valida contra la línea de referencia antes de publicarse. Las apps que comparten lógica usan `baselines.py`, copiado en cada carpeta mediante `build.py`.
+Arquitectónicamente conviven enfoques muy distintos: optimización diferencial clásica (BSpline de elastix, SyN de ANTs, NiftyReg), registro denso iterativo (Demons, Deeds), registro deformable con métricas de información mutua o MIND (ConvexAdam), registro basado en aprendizaje con redes (SynthMorph, uniGradICON/MultiGradICON, BrainMorph) y pipelines de correspondencia de puntos clave y emparejamiento (SIFT/ALIKED/DISK/LOFTR/RoMa/XFeat + LightGlue). Las apps toman una imagen fija y una móvil ya alineadas (la etapa deformable se ejecuta sola; SynthMorph alinea también con su etapa afín en el campo) y escriben el campo de desplazamiento sobre la rejilla fija, en milímetros a lo largo de los ejes del mundo (ITK, LPS): `x` en la fija corresponde a `x + u(x)` en la móvil. No se proporcionan datos sobre número de tokens, composición de datasets de entrenamiento ni uso de RLHF/DPO, dado que la mayoría de métodos no son modelos de lenguaje.
 
 ## Capacidades
 
-- Registro deformable de pares de imágenes médicas (TC, RM, PET-TC, CBCT torácico) y de imágenes 2D.
-- Salida homogénea: campo de desplazamiento en la rejilla fija, en milímetros y ejes del mundo (ITK, LPS), con la convención `x` en la imagen fija corresponde a `x + u(x)` en la móvil.
-- Soporte de máscaras opcionales para restringir el registro.
-- Ejecución en CPU para ANTs, NiftyReg, Deeds, Greedy y Demons; en GPU (o CPU en algunos casos) para FireANTs_Greedy, CorrField, ConvexAdam_MIND, UniGradICON, MultiGradICON, Anatomix_ConvexAdam, BrainMorph, SynthMorph y los emparejadores 2D.
-- Registro mono-modal y multi-modal según la app (Greedy y Demons están indicados para una sola modalidad; Elastix B-spline usa información mutua).
-- Registro afín incluido en SynthMorph (el par no necesita alineación previa); el resto de apps asumen imágenes ya alineadas y ejecutan solo la etapa deformable.
-- Estimación de homografía en 2D para los emparejadores de vismatch mediante MAGSAC de OpenCV.
-- Instalación y ejecución mediante CLI: `pip install konfai-apps` y `konfai-apps infer fideus-labs/fidopt-registration:<App> -i fixed.nii.gz -i moving.nii.gz -o out`.
+- Registro deformable de imágenes médicas 2D/3D y campos de desplazamiento densos sobre la rejilla fija en milímetros (convención ITK, LPS).
+- Acepta máscaras opcionales cuando el método las soporta; `CorrField` requiere la máscara de la imagen fija.
+- Ejecución de un único método por app mediante la CLI `konfai-apps infer <app> -i fixed -i moving -o out`.
+- Conjunto amplio de métodos: clásicos (elastix BSpline, ANTs SyN, NiftyReg, Demons, Greedy, Deeds), aprendizaje (SynthMorph, uniGradICON/MultiGradICON, BrainMorph, ConvexAdam) y correspondencia de características (SIFT/ALIKED/DISK/LOFTR/RoMa/XFeat con LightGlue).
+- Reproducibilidad verificada contra las líneas del benchmark FidOpt.
+- No dispone de capacidades de texto, tool calling, agentes, visión natural ni multilingüismo; son herramientas de imagen.
 
 ## Casos de uso
 
-- Evaluación reproducible de baselines de registro: un equipo que prepara un benchmark puede ejecutar cualquiera de las apps con los ajustes exactos del benchmark original, evitando reimplementar configuraciones y facilitando la comparación entre métodos clásicos y aprendidos.
-- Registro torácico en TC para seguimiento de nódulos pulmonares: usar `CorrField` (rejilla de 1 mm, GPU) o `ConvexAdam_MIND` sobre pares de TC de tórax, obteniendo el campo de desplazamiento en mm para propagar contornos o medidas de volumen.
-- Registro cerebral en RM: `SynthMorph` incluye la etapa afín y no requiere prealineación, lo que simplifica pipelines de RM cerebral; `BrainMorph` ofrece registro basado en 512 keypoints con thin-plate splines para el mismo dominio.
-- Registro multimodal PET-TC: `Elastix_BSpline` con información mutua y `Deeds` (usado en el caso de seguimiento PSMA-PET-CT del corpus fidopt) permiten alinear imágenes de distinta modalidad sin preprocesado específico de intensidades.
-- Registro 2D para imágenes aéreas o de dron: los emparejadores `DISK_LightGlue`, `ALIKED_LightGlue` o `XFeat` seguidos de homografía MAGSAC permiten estimar la transformación entre pares de fotogramas en CPU o GPU.
-- Integración en pipelines de investigación clínica: al devolver siempre el campo de desplazamiento en la rejilla fija y en coordenadas ITK LPS, la salida se puede encadenar directamente con herramientas de segmentación o dosimetría sin conversiones por método.
-- Comparación de métodos en un mismo corpus: el repositorio incluye vistas previas (`preview.webp` y `preview_input.webp`) generadas sobre casos del corpus fidopt con licencias documentadas, útiles para validar cualitativamente la ejecución antes de lanzar experimentos completos.
+- Registro de imágenes médicas en investigación reproducible: usar una app para obtener el campo de deformación a partir de imágenes fijas y móviles y comparar métodos bajo ajustes fijados por el benchmark FidOpt, gracias a la validación de cada app contra la línea del benchmark.
+- Registro atlas-a-sujeto en neuroimagen: apps como `ANTs_SyN` o `BrainMorph` sobre resonancias T1, aplicables a cohortes de cerebro (por ejemplo, casos IXI o AFIDs mostrados en el repositorio).
+- Registro torácico 4D-TC para seguimiento de movimiento respiratorio: apps como `Anatomix_ConvexAdam`, `CorrField` o `MultiGradICON` sobre conjuntos tipo ThoraxCBCT (Learn2Reg).
+- Registro longitudinal de seguimiento oncológico: apps como `NiftyReg`, `Deeds` o `Elastix_BSpline` sobre estudios PSMA-PET-CT o UCSD-BMETS-Longitudinal para seguir cambios entre visitas.
+- Registro multimodal (CT-TC o PET-CT): métodos con métricas adecuadas para modalidades cruzadas (ConvexAdam con MIND, Demons, elastix) para alinear imágenes de distinta modalidad del mismo paciente.
+- Registro de imagen aérea/remota con emparejamiento de puntos: pipelines con `DISK_LightGlue`, `ALIKED_LightGlue` o `LoFTR` para alinear pares de imágenes (por ejemplo, drones, CRASAR-U-DROIDs, FIMD).
+- Integración en pipelines de evaluación de modelos: invocar las apps desde scripts para generar campos de deformación y alimentar métricas estándar de registro, con entornos fijados y descargados a `$KONFAI_TOOLS_CACHE`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que cada app se comprobó contra la línea de referencia del benchmark antes de publicarse, pero no incluye cifras de métricas (Dice, TRE, etc.) en el contenido proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma que cada app se validó contra la línea del benchmark FidOpt, pero no se incluyen cifras numéricas (Dice, TRE, negativa Jacobiana, etc.) en la información proporcionada; los resultados por app se enlazan externamente en fidopt.io/methods.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 2,0 GB (incluye código y, presumiblemente, recursos de las apps; los pesos y binarios de los autores se descargan en el primer uso).
-- VRAM estimada: no disponible de forma explícita; depende de la app. Las apps de GPU (CorrField, ConvexAdam_MIND, UniGradICON, MultiGradICON, Anatomix_ConvexAdam, BrainMorph, SynthMorph, FireANTs_Greedy y emparejadores 2D) requieren GPU; no se especifican cifras de memoria.
-- GPU recomendadas: no disponible. `BrainMorph` indica GPU hasta arquitectura Ada y, en caso contrario, CPU.
-- Apps que funcionan solo en CPU: `ANTs_SyN`, `NiftyReg`, `Elastix_BSpline`, `Deeds`, `Greedy`, `Demons`.
-- Apps que funcionan en GPU o CPU: `FireANTs_Greedy`, `SynthMorph` y los emparejadores 2D (`RoMa`, `LoFTR`, `DISK_LightGlue`, `ALIKED_LightGlue`, `SIFT_LightGlue`, `XFeat`).
-- Dependencias del sistema: `BrainMorph` necesita `uv` en el host; `NiftyReg` y `Deeds` necesitan compilador de C++ con cmake y make.
-- Opciones de despliegue: paquete `konfai-apps` con CLI `konfai-apps infer`; caché configurable mediante `$BASELINES_KONFAI_CACHE` (por defecto `~/.cache/baselines-konfai`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; varía por app y por modalidad/tamaño de imagen. El repositorio ocupa 3,7 GB con pesos y código; varias apps (clásicas) son CPU-first y no requieren GPU.
+- GPU recomendadas: no disponibles; el dispositivo por app se documenta en fidopt.io/methods.
+- Cabe en GPU de consumo: no se especifica; los métodos de emparejamiento de características y algunas redes suelen ejecutarse en GPU modestas, pero no se dan requisitos numéricos.
+- Opciones de despliegue: `konfai-apps` (librería konfai). Requisitos adicionales por app: `uv` en el host para `BrainMorph`; compilador C++ con cmake y make para `NiftyReg` y `Deeds`; las apps basadas en ONNX usan el runtime de konfai. Los recursos de autores se descargan a `$KONFAI_TOOLS_CACHE` (por defecto `~/.cache/konfai/tools`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo único y la información proporcionada no incluye comparativas con otros paquetes de registro.
+| Aspecto | FidOpt registration | elastix (clásico) | ANTs SyN (clásico) | uniGradICON / MultiGradICON |
+|---|---|---|---|---|
+| Tipo | Colección de apps de registro | Motor de registro clásico | Herramienta clínica de registro | Redes de registro deformable |
+| Parámetros | Varía por app | no aplica | no aplica | no disponible |
+| Contexto de entrada | Imágenes 2D/3D; rejilla fija | Imágenes 2D/3D | Imágenes 2D/3D | Imágenes 2D/3D |
+| Licencia | Per-app (con licencias de terceros) | Licencia upstream | Licencia upstream | Licencia upstream |
+| Disponibilidad | Paquete unificado vía konfai-apps | Incluido como app de esta colección | Incluido como app de esta colección | Incluido como app de esta colección |
+
+La comparativa directa de rendimiento entre métodos no está disponible en la información; el benchmark FidOpt proporciona métricas por app, pero no se incluyen en el repositorio suministrado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni de propósito general: solo realiza registro de imagen; no genera texto, código ni razonamiento.
-- La mayoría de apps asumen que las imágenes fija y móvil ya están alineadas y ejecutan únicamente la etapa deformable; solo `SynthMorph` incluye etapa afín.
-- Restricciones de dominio: `CorrField` está indicado para pulmones; `BrainMorph` y `SynthMorph` para RM cerebral; `Greedy` y `Demons` para una sola modalidad; los emparejadores de vismatch son para imágenes 2D mono-modales.
-- La licencia del repositorio es Apache-2.0, pero cada app ejecuta código de terceros con su propia licencia declarada en `app.json`; es necesario revisar cada una antes de uso comercial.
-- Algunas apps descargan código, binarios, pesos y entornos de los autores en el primer uso, lo que implica dependencia de red y de la disponibilidad de esos recursos externos.
-- Requisitos de entorno: `BrainMorph` necesita `uv`; `NiftyReg` y `Deeds` requieren cmake, make y compilador de C++.
-- No se dispone de datos de precisión, tiempos de ejecución ni consumo de memoria, por lo que la planificación de producción debe basarse en pruebas propias.
-- El repositorio tiene 0 likes y no se indica pipeline; la información sobre idiomas y licencia a nivel de repositorio en la ficha de Hugging Face figura como no disponible, aunque la model card declara Apache-2.0.
+- Licencia per-app: cada app conserva el código y los pesos de sus autores bajo su propia licencia, nombrada en `app.json` y en la página del sitio; el código escrito por fidopt es Apache-2.0. Es obligatorio verificar la licencia específica de cada método antes de uso comercial.
+- Dependencias de entorno en el host: `BrainMorph` requiere `uv`; `NiftyReg` y `Deeds` requieren C++ con cmake/make; el primer uso descarga código, binarios y pesos a `$KONFAI_TOOLS_CACHE`, lo que implica requisitos de red y espacio en disco.
+- Formato de campos de desplazamiento restringido: siempre sobre la rejilla fija, en milímetros a lo largo de los ejes del mundo (ITK/LPS); cualquier integración debe respetar esa convención.
+- Las apps de registro esperan imágenes fijas y móviles ya alineadas (salvo `SynthMorph`); no realizan una etapa afín global por defecto.
+- No es un modelo de texto ni de lenguaje: no ofrece capacidades generativas lingüísticas, tool calling ni agentes; usarlo fuera de registro de imágenes carece de sentido.
+- La información no incluye tiempo de ejecución, precisión ni requisitos de memoria detallados; los resultados de benchmarks deben consultarse en fidopt.io/methods.
+- Riesgos habituales de registro médico: fallos en imágenes de bajo contraste, artefactos metálicos o anatomías anómalas pueden producir deformaciones no plausibles; conviene validar con métricas y revisión de campos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fideus-labs/fidopt-registration
-- Proyecto FidOpt en GitHub: https://github.com/fideus-labs/fidopt
+- Hugging Face: https://huggingface.co/fideus-labs/fidopt-registration
+- Sitio FidOpt (métodos, licencias y resultados por app): https://fidopt.io/methods/
+- Licencia general del proyecto: https://fidopt.io/methods/
+- HPatches (dataset empleado en previsualizaciones): https://github.com/hpatches/hpatches-dataset
+- IXI / TransMorph: https://github.com/junyuchen245/TransMorph_Transformer_for_Medical_Image_Registration/blob/main/IXI/TransMorph_on_IXI.md
+- ThoraxCBCT (Learn2Reg 2023): https://learn2reg.grand-challenge.org/
+- AFIDs (OpenNeuro ds004470): https://openneuro.org/datasets/ds004470
+- CT Colonography (ACRIN 6664): https://www.cancerimagingarchive.net/collection/ct-colonography/
+- CRASAR-U-DROIDs: https://huggingface.co/datasets/CRASAR/CRASAR-U-DROIDs/tree/c3f5421e1167bb7e88a765e3afa38bebd9898479
+- PSMA-PET-CT-Lesions: https://www.cancerimagingarchive.net/collection/psma-pet-ct-lesions/
+- RIDER Lung CT: https://www.cancerimagingarchive.net/collection/rider-lung-ct/
+- NLST (Learn2Reg 2022-23): https://learn2reg.grand-challenge.org/
+- Abdominal-DIR-QA: https://zenodo.org/records/14362785
+- FIMD: https://data.mendeley.com/datasets/jkzsh6pcv4
+- UCSD-BMETS-Longitudinal: https://www.cancerimagingarchive.net/collection/ucsd-bmets-longitudinal/
+- COph100: https://doi.org/10.6084/m9.figshare.27061084
+- Pediatric T1 MRI (OpenNeuro ds002424): https://openneuro.org/datasets/ds002424/versions/1.2.0
+- AIND SmartSPIM (AWS Open Data): https://registry.opendata.aws/allen-nd-open-data/

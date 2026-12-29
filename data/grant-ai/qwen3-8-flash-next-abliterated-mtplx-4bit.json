@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 463,
+  "downloads_30d": 454,
   "trending_score": 0,
   "parameters": 126192584851,
   "parameters_human": "126.19B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "grantoverton/Qwen3.8-Flash-Next-Abliterated-MTPLX-4bit",
+  "renamed_at": "2026-12-29T11:12:52.850Z",
   "benchmarks": [],
   "sources": [
     {

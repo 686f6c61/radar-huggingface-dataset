@@ -2,93 +2,106 @@
 
 ## Resumen
 
-FidOpt segmentation es una coleccion de 20 aplicaciones de segmentacion de imagen medica empaquetadas como apps de KonfAI dentro de un unico repositorio de Hugging Face (fideus-labs/fidopt-segmentation). Lo publica fideus-labs y forma parte del proyecto fidopt, un marco de evaluacion de segmentacion medica. Cada app reproduces una linea base de fidopt (Cellpose, CT-FM, FastSurfer, TotalSegmentator, MONAI, SynthSeg, lungmask, StarDist, InstanSeg, LungMask, FCBFormer, MedicalSAM3, etc.) reescrita en los terminos de KonfAI: la red en model.py, los pesos convertidos desde la publicacion original mediante convert.py y los ajustes del autor como valores por defecto de Prediction.yml.
+fidopt-segmentation es un repositorio de aplicaciones KonfAI que empaqueta las líneas base de segmentación de fidopt, un benchmark de imagen médica que abarca registro, segmentación y síntesis. Desarrollado por fideus-labs, el repositorio reúne en carpetas independientes cada método de segmentación (CT, MR, rayos X y microscopía), reescrito en los términos de KonfAI: la red en `model.py` o en el catálogo de KonfAI, los pesos convertidos desde la publicación original de los autores mediante `convert.py` y validados por SHA-256, y cada etapa previa y posterior como transformadas de KonfAI con los ajustes originales como valores por defecto de `Prediction.yml`.
 
-El paquete cubre modalidades muy distintas: CT, resonancia magnetica, radiografia, microscopia, histologia y ultrasonido, con tareas que van desde la segmentacion corporal completa (117 estructuras de TotalSegmentator v2 en CTFM_WholeBody; 104 estructuras de TotalSegmentator v1 en MONAI_WholeBody) hasta la segmentacion de nucleos celulares en imagenes 2D, vasos retinianos, lobulos pulmonares, polipos de colonoscopia o parcellation cortical cerebral. No es un modelo unico de linguistica sino un conjunto de redes de segmentacion especializadas por tarea, de las que no se detalla el numero de parametros en la model card.
+El paquete cubre modalidades y tareas muy diversas: segmentación de cuerpo completo en TC (CTFM_WholeBody, MONAI_WholeBody, MONAI_WholeBody_Lowres), núcleos en histopatología (Cellpose_cyto3, StarDist_HE, InstanSeg, Otsu_Nuclei), vasos retinianos (LWNet), cerebro neonatal y adulto (FastSurferVINN, MONAI_BraTS, SynthSeg, SynthSeg_v1), pólipos en colonoscopia (FCBFormer), pulmón (Lungmask), lesiones hepáticas (LesionLocator), y modelos promptables como SAM2, SAMMed3D, MedSAM2, MedicalSAM3 y SegVol, además de TXV_PSPNet para radiografía de tórax.
 
-Su relevancia actual reside en la estandarizacion de la inferencia y evaluacion: las apps admiten ensembles, test-time augmentation, evaluacion (Evaluation.yml), estimacion de incertidumbre (Uncertainty.yml), fine-tuning (Config.yml) y ajustes por linea de comandos (--set), ademas de ejecucion por ventanas para procesar volumenes de cualquier tamano con GPUs limitadas. El repo ocupa 43,3 GB y esta bajo licencia Apache-2.0 (aunque cada app hereda la licencia de los pesos originales).
+Su relevancia actual radica en que ofrece líneas base reproducibles y comparables dentro de un mismo marco de ejecución (KonfAI), con soporte de ensambles, copias test-time, evaluación (`Evaluation.yml`), incertidumbre (`Uncertainty.yml`) y ajuste fino (`Config.yml`). El repositorio ocupa 44,3 GB y acumula 25.299 descargas. No se dispone de datos sobre arquitectura única, número de parámetros ni longitud de contexto, ya que cada aplicación incluye su propia red.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible a nivel global; cada app usa la red de su linea base original (redes CNN 2D/3D, U-Nets, Vision Transformers, ensambles Keras, etc.) ejecutadas por KonfAI |
+| Arquitectura | No disponible (una red por aplicacion; cada app define la suya en `model.py` o usa el catalogo de KonfAI) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que el conjunto sea MoE) |
-| Longitud de contexto | No disponible (modelos de vision por segmentacion; procesamiento por ventanas nativo) |
+| Parametros activos | No aplica (no consta que sea MoE) |
+| Longitud de contexto | No disponible (modelos de segmentacion de imagen, no de texto) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 (repositorio); licencias por app: Apache-2.0, BSD-3-Clause, MIT, LicenseRef-SAM-License y FreeSurfer Software License Agreement (pesos de SynthSeg) |
-| Formato de pesos | Pesos convertidos para KonfAI (formato no especificado; el repo pesa 43,3 GB y las tags incluyen onnx) |
+| Licencia | per-app (cada app mantiene la licencia de sus autores; lo escrito por fidopt es Apache-2.0; algunos pesos son solo para uso no comercial o investigacion) |
+| Formato de pesos | ONNX y pesos KonfAI convertidos desde la publicacion original de los autores (verificados por SHA-256) |
 
 ## Arquitectura y entrenamiento
 
-FidOpt segmentation no entrena modelos nuevos: es un port de lineas base existentes. Cada app se define por tres componentes: model.py (la red original reescrita en KonfAI), convert.py (conversion de pesos originales, descargados por URL y verificados con SHA-256 contra la red del autor) y Prediction.yml (las preprocesos y postprocesos como transforms de KonfAI con los ajustes por defecto del autor). Las arquitecturas concretas son las de las publicaciones de origen: das U-Nets Keras para SynthSeg, redes especificas para FastSurferVINN, FCBFormer, LWNet, StarDist 0.9.2, InstanSeg 0.1.2, Cellpose 3.1.1.2, TotalSegmentator, MONAI brats_mri_segmentation y wholeBody_ct_segmentation, Medical SAM3, etc. La model card no aporta detalles de training (tokens, dataset, RLHF/DPO), ya que cada port valida su rendimiento frente al caso del autor original, documentado en un REPORT.md individual.
+No hay una arquitectura única: el repositorio agrupa múltiples aplicaciones de segmentación, cada una con la red de su método original portada a KonfAI. Entre las arquitecturas representadas se encuentran redes convolucionales y transformers de segmentación (por ejemplo FCBFormer, TXV_PSPNet, LWNet), modelos promptables tipo SAM (SAM2, SAMMed3D, MedSAM2, MedicalSAM3), modelos de segmentación cerebral (SynthSeg, FastSurferVINN, MONAI_BraTS) y modelos de cuerpo completo en TC (CTFM_WholeBody, MONAI_WholeBody). Cada aplicación expone su red en `model.py` o recurre al catálogo de KonfAI.
 
-Lo destacable en terminos de ingenieria es el estratificado de inferencia: las apps que ejecutan la red por ventanas procesan volumenes de cualquier tamano en una GPU de cualquier tamano; las que compilan todas las etapas pueden ejecutarse en KonfAI Edge. Las apps producen un mapa de etiquetas en la rejilla de la imagen, con ids propios, y app.json define la terminologia (terminology) que el benchmark usa para mapear contra el vocabulario de estructuras de cada dataset (por nombre, nunca por id). Adicionalmente soportan ensembles, test-time copies, evaluacion, incertidumbre y fine-tuning de forma nativa.
+El entrenamiento no se realiza en este repositorio: los pesos proceden de las publicaciones originales de los autores y se convierten mediante `convert.py`, con verificación por SHA-256 y comparación frente a la red original de los autores. Cada aplicación se valida frente al caso de prueba de sus autores y su `REPORT.md` documenta las cifras, lo que el port omite y las diferencias residuales. No se dispone de datos sobre número de tokens, composición del dataset ni uso de RLHF/DPO, ya que se trata de modelos de imagen médica preentrenados por terceros.
 
 ## Capacidades
 
-- Segmentacion de imagenes medicas 2D y 3D en CT, RM, radiografia, histologia, microscopia y ultrasonido.
-- Segmentacion automatica por linea base: cuerpo completo, lobulos pulmonares, ventriculos y parcellation cortical, nucleos celulares, vasos retinianos, polipos, tumores cerebrales, quistes renales, vasos hepaticos y estructuras craneofaciales.
-- Segmentacion con prompt en MedicalSAM3 (solo texto) para cabeza fetal o nodulo tiroideo en ultrasonido.
-- Inferencia sobre volumenes de cualquier tamano mediante ejecucion por ventanas.
-- Ensembles y test-time augmentation para robustez.
-- Estimacion de incertidumbre (Uncertainty.yml).
-- Evaluacion reproducible (Evaluation.yml).
-- Fine-tuning por app (Config.yml).
-- Configuracion por linea de comandos (--set).
-- Output con terminologia estandarizada via app.json para evaluacion contra vocabularios de estructuras.
-- No soporta generacion de texto ni otras capacidades de lenguaje: no es un modelo multimodal de texto; los idiomas de la ficha no aplican.
+- Segmentación de imágenes médicas en TC, RM, rayos X y microscopía, con una aplicación por método.
+- Segmentación automática y promptable (SAM2, SAMMed3D, MedSAM2, MedicalSAM3, SegVol).
+- Segmentación de cuerpo completo en TC y de órganos pediátricos.
+- Segmentación de núcleos en histopatología (Cellpose_cyto3, StarDist_HE, InstanSeg, Otsu_Nuclei).
+- Segmentación de vasos retinianos (LWNet), pólipos en colonoscopia (FCBFormer), pulmón (Lungmask) y lesiones hepáticas (LesionLocator).
+- Segmentación cerebral neonatal y adulta, y glioma (FastSurferVINN, MONAI_BraTS, SynthSeg, SynthSeg_v1).
+- Soporte de ensambles y copias test-time.
+- Evaluación integrada (`Evaluation.yml`) y estimación de incertidumbre (`Uncertainty.yml`).
+- Ajuste fino (`Config.yml`) y configuración por línea de comandos (`--set`).
+- Procesamiento por ventanas para casos de cualquier tamaño en GPU de cualquier tamaño; algunas apps compilan por completo y pueden ejecutarse en KonfAI Edge.
+- Salida de mapa de etiquetas sobre la rejilla de la imagen de entrada, con identificadores propios nombrados en `app.json` (`terminology`).
+- No se dispone de datos sobre capacidades de texto, tool calling, agentes o multilingüismo (no aplica a este tipo de modelo).
 
 ## Casos de uso
 
-- Radiologia de cuerpo entero en CT: usar CTFM_WholeBody para segmentar 117 estructuras a su resolucion nativa o MONAI_WholeBody para 104 estructuras; el procesamiento por ventanas permite procesar volumenes grandes con una GPU modesta.
-- Neuroimagen en RM T1: usar FastSurferVINN para obtener 95 estructuras (aseg y 62 regiones corticales DKT) o SynthSeg/SynthSeg_v1 para parcellation robusta a contraste y resolucion, util en estudios de segmentacion cerebral automatica.
-- Neumologia: segmentacion de los dos pulmones y de los cinco lobulos con Lungmask y Lungmask_Lobes sobre CT toracico.
-- Oncologia cerebral: MONAI_BraTS para extraer nucleo tumoral no realzado, edema y tumor realzado en glioma multimodal (T1, T1c, T2, FLAIR).
-- Patologia digital y microscopia: StarDist_HE o InstanSeg para segmentar nucleos en imagenes H&E o fluorescence, Cellpose_cyto3 para objetos celulares generalistas y Otsu_Nuclei como umbral clasico rapido.
-- Cardiologia abdominal/renal: TotalSegmentator_kidney_cysts para quistes renales y TotalSegmentator_liver_vessels para vasos hepaticos y tumores.
-- Oftalmologia: LWNet para segmentar vasos retinianos en fotografias de fondo de ojo (DRIVE).
-- Gastroenterologia: FCBFormer sobre fotogramas de colonoscopia para segmentar polipos.
-- Ultrasonido con prompt: MedicalSAM3 para cabeza fetal o nodulo tiroideo mediante prompt textual.
-- Evaluacion de modelos: usar las apps como lineas base reproducibles con Evaluation.yml y Uncertainty.yml, con comparacion de terminologias por app.json.
+- Segmentación de cuerpo completo en TC clínica: usar CTFM_WholeBody o MONAI_WholeBody para obtener mapas de órganos sobre la rejilla de la imagen, con procesamiento por ventanas que permite casos de cualquier tamaño en GPU limitada.
+- Segmentación promptable de lesiones: emplear SAM2, MedSAM2, SAMMed3D o SegVol con indicaciones del usuario para delimitar estructuras o lesiones en TC y RM, útil en flujos de anotación asistida.
+- Análisis histopatológico: aplicar Cellpose_cyto3, StarDist_HE o InstanSeg para contar y delimitar núcleos en imágenes H&E, integrándolo en pipelines de investigación cuantitativa.
+- Oftalmología: usar LWNet para segmentar vasos retinianos en imágenes de fondo de ojo y derivar métricas vasculares.
+- Oncología digestiva: emplear FCBFormer para segmentar pólipos en colonoscopia y apoyar la revisión de vídeo endoscópico.
+- Neuroimagen: aplicar SynthSeg, FastSurferVINN o MONAI_BraTS para parcellation cerebral y segmentación de glioma, con segmentación en RM neonatal o adulta.
+- Planificación radioterápica: usar Lungmask para delimitar órganos de riesgo torácicos en TC y alimentar el contorno de planificación.
+- Evaluación y comparación de métodos: ejecutar `Evaluation.yml` y `Uncertainty.yml` sobre el corpus de fidopt para comparar apps con métricas e incertidumbre homogéneas.
+- Ajuste fino en datos propios: emplear `Config.yml` para adaptar cada app a un conjunto local, manteniendo la configuración original como punto de partida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los REPORT.md de cada app, que recogen las cifras del caso del autor original, pero no se detallan dichos numeros en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. Cada aplicación incluye un `REPORT.md` con las cifras de su caso de prueba frente a la publicación original de los autores, pero esos datos no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; el repo pesa 43,3 GB, por lo que la VRAM por app depende de la red concreta (TotalSegmentator y CTFM_WholeBody requieren mas memoria que las apps 2D como Cellpose, StarDist o Otsu).
-- GPU recomendadas: no especificadas; cualquiera compatible con CUDA, con ejecucion por ventanas que permite usar GPUs de menor capacidad para volumenes grandes.
-- Opciones de despliegue: KonfAI (pip install konfai-apps; konfai-apps infer fideus-labs/fidopt-segmentation:CTFM_WholeBody -i ct.nii.gz -o out), y KonfAI Edge para apps cuyas etapas todas compilan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el repositorio ocupa 44,3 GB en total, pero el tamaño de cada app individual no se detalla).
+- GPU recomendadas: no disponible; las apps que procesan por ventanas pueden ejecutarse en una GPU de cualquier tamaño.
+- Cabe en GPU de consumo: no disponible de forma explícita; la ejecución en CPU es posible sin `--gpu`, y las apps que compilan por completo pueden correr en KonfAI Edge.
+- Opciones de despliegue: KonfAI (`pip install konfai-apps`), inferencia vía `konfai-apps infer`, ejecución en KonfAI Edge para las apps compilables; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cobertura | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FidOpt segmentation (este repo) | Suite de apps KonfAI con lineas base | 20 tareas en CT, RM, microscopia, US, radiografia | Apache-2.0 en repo; cada app conserva licencia original | Hugging Face, 43,3 GB, 19.541 descargas |
-| TotalSegmentator | Modelo autocontenido de cuerpo entero en CT | 117 estructuras (v2) y tareas especializadas | Apache-2.0 (single models) | Paquete Python independiente |
-| MONAI bundles | Suites de segmentacion medica | wholeBody, brats, etc. | Apache-2.0 | MONAI Model Zoo |
-| SynthSeg | Segmentacion cerebral robusta | 30-31 estructuras + parcellation | FreeSurfer / Apache-2.0 en versiones | FreeSurfer y Keras |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fidopt-segmentation | No disponible (una red por app) | No disponible | No disponible (cada app remite a su `REPORT.md`) | per-app; algunos pesos solo investigacion/no comercial | Hugging Face (konfai-apps) |
+| MONAI WholeBody | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion |
+| TotalSegmentator | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion |
+| SynthSeg | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion |
 
-Nota: estas alternativas son, en la mayoria de los casos, los propios modelos originales que el repo de fideus-labs porta a KonfAI; no se dispone de comparativas de rendimiento cuantitativas en la informacion proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas fuera del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- La licencia Apache-2.0 del repositorio no cubre todos los pesos; cada app tiene su propia licencia (BSD-3-Clause, MIT, LicenseRef-SAM-License y FreeSurfer Software License Agreement), con implicaciones distintas para uso comercial.
-- Las apps de SynthSeg tienen pesos bajo FreeSurfer Software License Agreement: revisar restricciones antes de uso comercial.
-- MedicalSAM3 esta bajo LicenseRef-SAM-License: verificar terminos.
-- No es un modelo generativo ni de lenguaje; no aplica a tareas de texto, razonamiento o codigo. Los "idiomas" del repo no estan disponibles.
-- La segmentacion medica puede fallar en casos fuera de distribucion (contrastes, resoluciones, modalidades distintas a las de entrenamiento) y las apps solo reproducen el caso del autor; hay que revisar cada REPORT.md para conocer que se omite y donde difiere el port.
-- Riesgo de que las apps no alcancen exactamente el rendimiento del original: la model card indica que cada una se valida "caso a caso" y que el port puede dejar fuera etapas.
-- El repo tiene 43,3 GB; la descarga completa es costosa y conviene bajar solo la app concreta.
-- Al ser un port, el mantenimiento depende de las versiones de KonfAI y de los pesos originales descargados por URL con SHA-256.
+- Licencia `per-app`: cada aplicación conserva la licencia de sus autores y algunos pesos son solo para uso no comercial o investigación; es obligatorio revisar la licencia de cada app en `app.json` y en fidopt.io/methods antes de uso comercial.
+- Riesgo de alucinación o segmentación errónea en imágenes fuera de distribución; cada port omite etapas respecto al original y su `REPORT.md` documenta las diferencias residuales, que conviene revisar.
+- No hay datos publicados sobre sesgos, idiomas ni contexto en la información proporcionada.
+- La salida usa los identificadores de etiqueta propios de cada app; el benchmark los empareja por nombres a través de su vocabulario de estructuras y nunca por identificadores, por lo que integrar resultados requiere mapear terminología.
+- La calidad de la segmentación clínica no está garantizada por el repositorio; debe validarse contra casos locales y no usar como dispositivo médico sin las certificaciones correspondientes.
+- Algunas apps solo se ejecutan en KonfAI Edge si todas sus etapas compilan; el resto depende de GPU o CPU.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fideus-labs/fidopt-segmentation
-- Proyecto fidopt: https://github.com/fideus-labs/fidopt
-- Libreria KonfAI (pip install konfai-apps)
+- [Hugging Face: fideus-labs/fidopt-segmentation](https://huggingface.co/fideus-labs/fidopt-segmentation)
+- [fidopt.io](https://fidopt.io)
+- [Metodos y licencias de las apps](https://fidopt.io/methods/)
+- [TotalSegmentator CT (Zenodo)](https://zenodo.org/records/10047292)
+- [NuInsSeg (Zenodo)](https://zenodo.org/records/10518968)
+- [Kvasir-SEG (OSF)](https://osf.io/mh9sj/)
+- [M-CRIB neonatal brain (OSF)](https://osf.io/4vthr/)
+- [Data Science Bowl 2018 (BBBC038)](https://bbbc.broadinstitute.org/BBBC038)
+- [FIVES retinal vessels (figshare)](https://figshare.com/articles/figure/FIVES_A_Fundus_Image_Dataset_for_AI-based_Vessel_Segmentation/19688169)
+- [Medical Segmentation Decathlon](http://medicaldecathlon.com/)
+- [LCTSC (TCIA)](https://www.cancerimagingarchive.net/collection/lctsc/)
+- [UTSW-Glioma (TCIA)](https://www.cancerimagingarchive.net/collection/utsw-glioma/)
+- [Pediatric-CT-SEG (TCIA)](https://www.cancerimagingarchive.net/collection/pediatric-ct-seg/)
+- [HC18 (Zenodo)](https://zenodo.org/records/1327317)
+- [AFIDs (OpenNeuro)](https://openneuro.org/datasets/ds004470)
+- [Pediatric T1 MRI ADHD (OpenNeuro)](https://openneuro.org/datasets/ds002424/versions/1.2.0)
+- [Chest Xray PA (Wikimedia Commons)](https://commons.wikimedia.org/wiki/F)

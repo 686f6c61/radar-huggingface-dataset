@@ -2,111 +2,109 @@
 
 ## Resumen
 
-LFM3-1.7B-opencode-GGUF es una coleccion de ficheros GGUF cuantizados del modelo caentzminger/LFM3-1.7B-opencode, que a su vez parte de LiquidAI/LFM3-1.7B con el adaptador LoRA de harness-hub/LFM3-1.7B-opencode fusionado en los pesos. Lo publica el usuario caentzminger y su proposito es ofrecer versiones listas para ejecutar en llama.cpp con el formato de chat Jinja, orientadas al uso como agente de programacion dentro del ecosistema opencode.
+LFM3-1.7B-opencode-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo caentzminger/LFM3-1.7B-opencode, a su vez derivado de LiquidAI/LFM3-1.7B con el adaptador LoRA harness-hub/LFM3-1.7B-opencode fusionado en los pesos base. El modelo tiene 1.728.801.600 parametros (aproximadamente 1,7B) y esta pensado para generacion de texto en el dominio de sesiones de codigo y agentes tipo opencode. Lo publica el usuario caentzminger en Hugging Face con la licencia LFM Open License v1.0.
 
-El modelo de partida es un modelo de lenguaje de 1.728.801.600 parametros con licencia LFM Open License v1.0, especializado mediante el adaptador en trazas y flujos de trabajo de opencode. La ficha presente se centra en la distribucion GGUF, con cuantizaciones desde BF16 (3,47 GB) hasta Q4_0 (1,05 GB) y una recomendacion explicita del autor de usar Q8_0 como opcion por defecto para tareas de agente.
+La relevancia de esta publicacion es practica: ofrece ficheros GGUF listos para llama.cpp con seis niveles de cuantizacion (BF16 a Q4_0), con matrices de importancia (importance matrix) calculadas sobre trazas publicas de opencode, y con puntuaciones de divergencia KL frente a F32 documentadas para cada fichero. Esto permite elegir un compromiso entre tamano (de 1,05 GB a 3,47 GB) y fidelidad de la distribucion de siguiente token sin reentrenar nada.
 
-Su relevancia es practica: permite desplegar un modelo de 1,7 B en hardware modesto con llama-server, soporte de contexto declarado de 32768 tokens en el ejemplo de ejecucion y cuantizaciones validadas mediante divergencia KL frente al merge en FP32 sobre trazas reales de opencode.
+No se trata de un modelo nuevo entrenado desde cero, sino de una conversion post-entrenamiento. La model card indica explicitamente que no se realizo entrenamiento, fine-tuning ni quantizacion con reconocimiento de cuantizacion (QAT) durante este proceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no detallada en la model card; el modelo base es de la familia LiquidAI LFM3) |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base LiquidAI/LFM3-1.7B) |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32768 tokens (valor usado en el ejemplo de ejecucion de la model card) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 32.768 tokens segun el comando de ejemplo de la model card (`-c 32768`) |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0 |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF (generado con llama.cpp b13709 desde el merge en FP32) |
+| Idiomas soportados | No disponible |
+| Licencia | LFM Open License v1.0 (`lfm1.0`) |
+| Formato de pesos | GGUF (generado con llama.cpp `b13709`) |
 
-Tamano de los ficheros publicados:
+Tabla de ficheros publicados con tamanos y divergencia KL frente a F32:
 
-| Fichero | Tamano | Mean KL frente a F32 (menor es mejor) |
-|---|---|---|
-| LFM3-1.7B-opencode-BF16.gguf | 3,47 GB | 0,0040 |
-| LFM3-1.7B-opencode-Q8_0.gguf | 1,85 GB | 0,0272 |
-| LFM3-1.7B-opencode-Q6_K.gguf | 1,43 GB | 0,0800 |
-| LFM3-1.7B-opencode-Q5_K_M.gguf | 1,26 GB | 0,1547 |
-| LFM3-1.7B-opencode-Q4_K_M.gguf | 1,10 GB | 0,3126 |
-| LFM3-1.7B-opencode-Q4_0.gguf | 1,05 GB | 0,4735 |
+| Fichero | Tamano | Importance matrix | KL medio vs F32 (menor es mejor) |
+|---|---|---|---|
+| `LFM3-1.7B-opencode-BF16.gguf` | 3,47 GB | no | 0,0040 |
+| `LFM3-1.7B-opencode-Q8_0.gguf` | 1,85 GB | no | 0,0272 |
+| `LFM3-1.7B-opencode-Q6_K.gguf` | 1,43 GB | si | 0,0800 |
+| `LFM3-1.7B-opencode-Q5_K_M.gguf` | 1,26 GB | si | 0,1547 |
+| `LFM3-1.7B-opencode-Q4_K_M.gguf` | 1,10 GB | si | 0,3126 |
+| `LFM3-1.7B-opencode-Q4_0.gguf` | 1,05 GB | si | 0,4735 |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna del modelo base (numero de capas, tipo de atencion, dimensiones de embeddings ni composicion del dataset de preentrenamiento). Lo que si se documenta es el procedimiento de construccion de esta distribucion: se parte de LiquidAI/LFM3-1.7B, se fusiona el adaptador LoRA de harness-hub/LFM3-1.7B-opencode en los pesos, se obtiene un merge en FP32 y se convierte a GGUF con llama.cpp b13709.
+La arquitectura concreta no se detalla en la informacion proporcionada; el modelo base es LiquidAI/LFM3-1.7B, al que se le ha fusionado el adaptador LoRA harness-hub/LFM3-1.7B-opencode mediante la formula `W + (alpha / r) * B @ A`, almacenando el resultado en FP32. Posteriormente se convirtio a GGUF con `convert_hf_to_gguf.py --outtype f32` de llama.cpp `b13709`, aplicando un renombrado de clave del tokenizador (`extra_special_tokens` a `additional_special_tokens`) sobre una copia temporal.
 
-Las cuantizaciones Q6_K y por debajo se generaron con una importance matrix calibrada sobre trazas publicas de opencode (dacorvo/transformers-coding-session-opencode-traces y dacorvo/hf-hub-session-opencode-traces) junto con texto de WikiText. Los valores de KL se midieron sobre 53.030 tokens de trazas de opencode reservados respecto a la calibracion, puntuando los marcadores de chat como texto plano. El autor advierte que esos numeros solo son comparables entre cuantizaciones de este mismo modelo, no entre los distintos modelos "harness". Q4_0 es una cuantizacion simple, no la build con quantization-aware training (QAD) de Liquid.
+La matriz de importancia se genero con `llama-imatrix -c 2048 -b 2048 --parse-special` sobre 503.404 tokens de trazas publicas de opencode (dacorvo/transformers-coding-session-opencode-traces) mas 450.000 caracteres de WikiText-2. Las trazas se barajaron con una semilla fija, se renderizaron con la plantilla de chat del modelo y se recortaron a 6.000 tokens por conversacion. La cuantizacion se hizo con `llama-quantize` usando los tipos por tensor por defecto; Q6_K, Q5_K_M, Q4_K_M y Q4_0 emplearon `--imatrix`, mientras que BF16 y Q8_0 no. Q4_0 es una cuantizacion estandar, no la version con QAT de Liquid. En pruebas no publicadas sobre el modelo pi, Q4_K_M sin matriz de importancia puntuo 0,118 frente a 0,097 con ella; mantener los embeddings de token a 8 bits cambio poco (Q4_K_M 0,096, Q4_0 0,152) y aumento el tamano entre un 4 % y un 6 %.
 
-El autor publica tambien una receta experimental de decodificacion especulativa usando los drafters DSpark y DFlash2 de LiquidAI, cargables junto a estos GGUF, pero avisa de que en sus pruebas con CUDA alteraban las salidas greedy, en ocasiones en situaciones donde el modelo no estaba cerca de un empate; el mismo fenomeno se observo con el GGUF base de Liquid, y la causa esta aun indeterminada.
+No hubo entrenamiento, fine-tuning ni QAT en este proceso. No se documenta si el adaptador de origen se entreno con RLHF, DPO u otro metodo.
 
 ## Capacidades
 
-- Generacion de texto conversacional (`pipeline_tag: text-generation`, etiqueta `conversational`).
-- Uso como agente de programacion en el entorno opencode, para el que fue adaptado mediante LoRA.
-- Integracion con plantillas de chat Jinja (`--jinja` en llama-server), lo que habilita el formateo de turnos de conversacion y de mensajes de herramienta.
-- Ejecucion en llama.cpp y servidores compatibles con su API de chat.
-- Contexto de 32768 tokens en la configuracion recomendada.
-- Soporte experimental de decodificacion especulativa con los drafters DSpark y DFlash2 de LiquidAI.
-- Soporte de tool calling y de razonamiento en varios pasos: no se documenta en la informacion disponible.
-- Capacidades multilingues: no disponibles (el Hub no declara lista de idiomas).
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional, con plantilla de chat compatible mediante `--jinja`.
+- Orientado a sesiones de programacion y agentes de codigo (la cuantizacion se calibra con trazas de opencode).
+- Uso como modelo base en llama.cpp y servidores compatibles con la API de llama-server.
+- Compatible con decodificacion especulativa mediante borradores DSpark y DFlash2 de Liquid (experimental; ver limitaciones).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio, tool calling o razonamiento multi-paso: no documentados de forma especifica en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de edicion de codigo en local: con Q8_0 (1,85 GB) y las plantillas Jinja activadas, el modelo cabe en una GPU de consumo y puede atender tareas de generacion y edicion de codigo dentro de opencode sin salida a servicios externos.
-- Agentes de programacion en pipeline con contexto largo: los 32768 tokens de ventana permiten mantener el historial de varios ficheros y la salida de herramientas en una misma sesion, lo que reduce la necesidad de reenviar contexto resumido.
-- Iteracion con bucles de herramienta: la plantilla de chat Jinja y el formato GGUF convierten al modelo en candidato para entornos que alternan mensajes del usuario, del asistente y de herramientas dentro de un mismo bucle, siempre que se valide el soporte real de tool calling del modelo base.
-- Prototipado rapido en portatiles sin GPU dedicada: con Q4_K_M (1,10 GB) o Q4_0 (1,05 GB) el modelo se puede ejecutar en CPU con llama.cpp para pruebas de concepto y validacion de prompts antes de pasar a una cuantizacion mayor.
-- Servidor interno de bajo coste: `llama-server` expone una API HTTP compatible con la especificacion de chat, lo que permite desplegar el modelo en una maquina interior modesta para tareas de autocompletado y explicacion de codigo de un equipo pequeno.
-- Comparacion de cuantizaciones en entornos de investigacion: los valores de KL frente a F32 publicados sobre 53.030 tokens de trazas de opencode permiten elegir el punto de la curva tamano/calidad para un perfil de hardware concreto, y repetir el experimento sobre un corpus propio.
-- Evaluacion de decodificacion especulativa: los drafters DSpark y DFlash2 de LiquidAI pueden probarse sobre estos GGUF para medir aceleracion, siempre con la cautela documentada sobre cambios en salidas greedy.
+- Asistente de programacion integrado en el editor o terminal: el modelo se carga con `llama-server` y se invoca por HTTP; su ventana de 32.768 tokens permite mantener el contexto de una sesion de opencode con varios ficheros y mensajes previos sin reenviar todo manualmente.
+- Autocompletado y edicion de codigo local en portatiles con GPU integrada o CPU: los ficheros Q4_K_M (1,10 GB) y Q8_0 (1,85 GB) caben con holgura en hardware modesto, lo que hace viable un bucle de edicion interactivo sin dependencia de la nube.
+- Evaluacion de la calidad del adaptador opencode antes de desplegarlo: comparando las salidas de Q8_0 y BF16 frente a F32 mediante la divergencia KL documentada, se puede decidir cuanta perdida de fidelidad es aceptable en produccion.
+- Pipelines de CI/CD para generar pruebas o parches a partir de issues: el modelo se puede ejecutar en un runner con llama-server y una temperatura baja (la card sugiere `--temp 0.1 --top-k 50 --repeat-penalty 1.1`) para reducir variabilidad en las salidas.
+- Servicio de chat multi-turno sobre documentacion interna: con 32.768 tokens de contexto y un fichero Q8_0 de 1,85 GB, se puede servir en GPU de consumo con varias peticiones concurrentes moderadas.
+- Aceleracion de generacion en entornos con borradores especulativos: con `--spec-type draft-dflash2 --spec-draft-n-max 7` se puede probar el uso de borradores DFlash2, si bien el autor advierte de cambios en las salidas greedy.
+- Catalogacion o clasificacion de trazas de codigo: el ajuste sobre trazas opencode lo hace adecuado para etiquetar conversaciones tecnicas, siempre que se valide el rendimiento con un conjunto propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor tampoco reevaluo el rendimiento de la tarea tras la fusion del LoRA ni tras la cuantizacion, y remite a la ficha del adaptador para los resultados y limitaciones del mismo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que ninguna cuantizacion ha sido evaluada en tareas y que un piloto de 10 tareas solo verifico que el entorno de pruebas funcionaba.
 
-Los unicos datos numericos publicados son las metricas de fidelidad de la cuantizacion (Mean KL frente a F32), recogidas en la tabla de especificaciones tecnicas.
+La unica metrica cuantitativa publicada es la divergencia KL frente a F32, medida con `llama-perplexity --kl-divergence` a contexto 2048 sobre 53.030 tokens de trazas de opencode reservadas para el calculo (no usadas en calibracion), con los marcadores de chat puntuados como texto plano. Los valores aparecen en la tabla de especificaciones. El autor aclara que la KL mide la deriva de probabilidades del siguiente token y no es una puntuacion de tarea, y que solo es comparable entre cuantizaciones de este mismo modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,05 GB en Q4_0, 1,10 GB en Q4_K_M, 1,26 GB en Q5_K_M, 1,43 GB en Q6_K, 1,85 GB en Q8_0 y 3,47 GB en BF16 para los pesos; a eso hay que sumar la cache KV, cuyo tamano depende de la longitud de contexto configurada y no se detalla en la informacion disponible.
-- El modelo cabe holgadamente en cualquier GPU de consumo con al menos 4 GB de VRAM (por ejemplo, series RTX 3050, RTX 3060, RTX 4060, RTX 4090) para Q8_0 y cuantizaciones menores; BF16 cabe en GPUs de 6 GB o mas.
-- Tambien es ejecutable en CPU con llama.cpp gracias al tamano reducido de los ficheros Q4 y Q5.
-- GPU recomendadas para un 1,7 B: no hay recomendaciones explicitas del autor; por tamano, un A100 o H100 estaria sobredimensionado y solo tendria sentido por concurrencia o para el drafter de decodificacion especulativa.
-- Opciones de despliegue: llama-server (`llama-server -hf caentzminger/LFM3-1.7B-opencode-GGUF:Q8_0 --jinja -c 32768 --temp 0.1 --top-k 50 --repeat-penalty 1.1`), cualquier runtime compatible con GGUF, y los endpoints del Hub marcados como compatibles (`endpoints_compatible`). vLLM, Ollama o TGI no se mencionan en la documentacion del modelo.
-- Latencia y throughput estimados: no disponibles. La model card no publica mediciones de tokens por segundo ni de latencia, y tampoco cuantifica la aceleracion de la decodificacion especulativa.
+- VRAM estimada para inferencia (peso de pesos mas overhead de contexto): Q4_0 ~1,05 GB, Q4_K_M ~1,10 GB, Q5_K_M ~1,26 GB, Q6_K ~1,43 GB, Q8_0 ~1,85 GB, BF16 ~3,47 GB. A esto se anade la cache KV para hasta 32.768 tokens, cuyo tamano exacto no se detalla.
+- GPU recomendadas: no se especifican en la informacion proporcionada. Por tamano, Q8_0 y Q6_K encajan en GPU de consumo con 4-8 GB de VRAM; BF16 requiere al menos 8 GB contando contexto.
+- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas para Q4_0/Q4_K_M y con 8 GB o mas para BF16 con contexto amplio (estimacion basada en el tamano de los ficheros, no confirmada por el autor).
+- Opciones de despliegue: llama.cpp (`llama-server`), con integracion compatible con endpoints por la etiqueta `endpoints_compatible`. Otras herramientas no se mencionan.
+- Comando de referencia de la model card: `llama-server -hf caentzminger/LFM3-1.7B-opencode-GGUF:Q8_0 --jinja -c 32768 --temp 0.1 --top-k 50 --repeat-penalty 1.1`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Decodificacion especulativa: compatible con DSpark y DFlash2 de Liquid, pero el autor recomienda no usarla si se necesita comportamiento reproducible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizaciones | Licencia | Notas |
 |---|---|---|---|---|---|
-| caentzminger/LFM3-1.7B-opencode-GGUF (este) | 1,73 B | 32768 (ejemplo de ejecucion) | GGUF (BF16 a Q4_0) | LFM Open License v1.0 | Merge de LoRA de opencode; cuantizaciones con importance matrix de trazas de opencode |
-| caentzminger/LFM3-1.7B-opencode | 1,73 B | no disponible | pesos originales (no GGUF) | LFM Open License v1.0 | Modelo del que se derivan estos GGUF |
-| LiquidAI/LFM3-1.7B | 1,73 B | no disponible | no disponible | LFM Open License v1.0 | Modelo base sin el adaptador de opencode |
-| harness-hub/LFM3-1.7B-opencode | no disponible | no disponible | adaptador LoRA | no disponible | Ficha del adaptador con los resultados y limitaciones de la tarea |
+| caentzminger/LFM3-1.7B-opencode-GGUF | 1,728B | 32.768 tokens (segun comando de ejemplo) | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0 | LFM Open License v1.0 | Adaptador opencode fusionado, matriz de importancia sobre trazas opencode |
+| caentzminger/LFM3-1.7B-opencode | 1,728B (mismo modelo base) | no disponible | no disponible (pesos sin cuantizar, FP32 en la fusion) | LFM Open License v1.0 | Modelo fusionado del que derivan estos GGUF |
+| harness-hub/LFM3-1.7B-opencode | no disponible | no disponible | no disponible | no disponible | Adaptador LoRA original |
+| LiquidAI/LFM3-1.7B | no disponible | no disponible | no disponible | LFM Open License v1.0 | Modelo base sin adaptador |
 
-No se dispone de datos de benchmarks ni de contexto de modelos alternativos de otros fabricantes en la informacion proporcionada, por lo que la comparativa queda limitada a la familia LFM3-opencode.
+No se dispone de datos de rendimiento comparativo entre estas variantes. La model card advierte que las puntuaciones KL de otros modelos de harness se calcularon sobre texto distinto y no son comparables con las de este repositorio.
 
 ## Limitaciones y advertencias
 
-- El autor indica que el rendimiento de la tarea no se reevaluo tras la fusion del LoRA ni tras la cuantizacion; los resultados del adaptador deben consultarse en su ficha y no estan garantizados para estos GGUF.
-- Los valores de KL solo son comparables entre cuantizaciones de este mismo modelo; no deben compararse con las de otros modelos "harness", medidos sobre textos distintos.
-- Q4_0 es una cuantizacion simple y no la build con quantization-aware training (QAD) de Liquid; presenta la divergencia KL mas alta de la coleccion (0,4735).
-- La decodificacion especulativa con los drafters DSpark y DFlash2 es experimental: en pruebas con CUDA modifica las salidas greedy, incluso en casos donde el modelo no estaba cerca de un empate. Si se necesita comportamiento reproducible, hay que ejecutar sin drafter.
-- La licencia es la LFM Open License v1.0 (etiquetada como "other" en el Hub). No se detallan en la informacion disponible las restricciones concretas para uso comercial; los ficheros son modificados respecto al modelo base y hay que revisar el `LICENSE` adjunto.
-- No se han declarado idiomas soportados ni se han documentado sesgos, riesgo de alucinacion o limites de idioma; al tratarse de un modelo de 1,7 B adaptado a codigo, la generalizacion fuera de ese dominio no esta verificada.
-- Para produccion deben validarse de forma explicita el soporte real de tool calling y la calidad de las llamadas a herramientas, ya que la model card no lo documenta y la plantilla de chat no garantiza su comportamiento.
-- El repositorio ocupa 10,2 GB por el conjunto de cuantizaciones; conviene descargar solo el fichero necesario.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que la validacion por parte de la comunidad es inexistente.
+- Ninguna cuantizacion ha sido evaluada en tareas; el piloto de 10 tareas solo comprobo el entorno de pruebas y es demasiado pequeno para reportarlo como resultado.
+- La divergencia KL no es una puntuacion de calidad de tarea; los valores mas altos (Q4_K_M 0,3126, Q4_0 0,4735) implican mayor deriva de la distribucion de siguiente token.
+- Las trazas usadas para calibracion son publicas y elegidas por su parecido con sesiones de opencode; no se comprobo si se solapan con los datos de entrenamiento del adaptador.
+- La decodificacion especulativa con borradores DSpark y DFlash2 cambio las salidas greedy en pruebas sobre CUDA, incluso donde el modelo no estaba cerca de un empate. El mismo comportamiento ocurrio con el GGUF base de Liquid, por lo que la causa no se conoce. Si se necesita reproducibilidad, hay que ejecutar sin borrador.
+- Q4_0 aqui es una cuantizacion estandar y no la construccion con QAT de Liquid.
+- La LLM card no documenta sesgos, idiomas soportados ni riesgos de alucinacion; se recomienda consultar la tarjeta del adaptador (harness-hub/LFM3-1.7B-opencode) para sus resultados y limitaciones.
+- Licencia LFM Open License v1.0: los ficheros estan modificados respecto al modelo base y se rigen por el fichero `LICENSE`; las condiciones comerciales concretas no se detallan en la informacion proporcionada y deben revisarse antes de produccion.
+- Compatibilidad de conectores: el tag `endpoints_compatible` esta presente, pero no se documenta con que servidores ni en que condiciones.
+- El repositorio ocupa 10,2 GB en total, aunque un fichero individual Q8_0 es de 1,85 GB.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/caentzminger/LFM3-1.7B-opencode-GGUF
-- Modelo base del merge: https://huggingface.co/caentzminger/LFM3-1.7B-opencode
-- Modelo base de LiquidAI: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Adaptador LoRA: https://huggingface.co/harness-hub/LFM3-1.7B-opencode
-- Drafter DSpark (GGUF): https://huggingface.co/LiquidAI/LFM3-1.7B-DSpark-GGUF
-- Drafter DFlash2 (GGUF): https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF
-- Dataset de trazas abiertas de opencode: https://huggingface.co/datasets/dacorvo/transformers-coding-session-opencode-traces
-- Dataset de trazas de opencode para el Hub: https://huggingface.co/datasets/dacorvo/hf-hub-session-opencode-traces
+- Hugging Face (repositorio analizado): https://huggingface.co/caentzminger/LFM3-1.7B-opencode-GGUF
+- Modelo fusionado del que derivan los GGUF: https://huggingface.co/caentzminger/LFM3-1.7B-opencode
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Adaptador LoRA original: https://huggingface.co/harness-hub/LFM3-1.7B-opencode
+- Borrador DSpark para decodificacion especulativa: https://huggingface.co/LiquidAI/LFM3-1.7B-DSpark-GGUF
+- Borrador DFlash2 para decodificacion especulativa: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF
+- Datos de calibracion (trazas opencode): https://huggingface.co/datasets/dacorvo/transformers-coding-session-opencode-traces
+- Datos de calibracion (WikiText-2): https://huggingface.co/datasets/Salesforce/wikitext

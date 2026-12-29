@@ -35,8 +35,8 @@
   "trending_score": 0,
   "parameters": 140643461,
   "parameters_human": "140.6M",
-  "storage_bytes": 1159539463,
-  "storage_human": "1.2 GB",
+  "storage_bytes": 596951451,
+  "storage_human": "597 MB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-small",
   "formats": [

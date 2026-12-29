@@ -2,105 +2,96 @@
 
 ## Resumen
 
-Solstice Yae Miko LoRA es un adaptador LoRA de bajo rango entrenado sobre el modelo de generacion texto-a-imagen ThalisAI/solstice-62m-pixel-art (62 millones de parametros), orientado a la generacion de sprites y retratos en pixel art de 32x32 del personaje Yae Miko (Genshin Impact) en cinco conjuntos de ropa distintos. Lo publica el usuario ThalisAI el 16 de diciembre de 2026 y se distribuye en formato safetensors con licencia Apache 2.0 para los pesos del adaptador.
+Solstice Yae Miko LoRA v2 es un adaptador LoRA de tipo text-to-image para el modelo base ThalisAI/solstice-62m-pixel-art, un difusor de 62 millones de parametros orientado a sprites y retratos en pixel art a 32×32. Lo desarrolla ThalisAI y se distribuye en Hugging Face bajo licencia Apache 2.0, con un tamaño de repositorio de 0,1 GB.
 
-El adaptador resuelve un problema muy acotado: fijar la identidad visual de un personaje concreto en una salida de pixel art pequena y controlada, sin reentrenar el modelo base de 62M. Al ser un LoRA de rango 16 y ~0.0 GB de repositorio, la sobrecarga de almacenamiento e inferencia es despreciable frente al modelo base. Es relevante como ejemplo de cadena de herramientas completa (modelo base diminuto + LoRA + nodo de ComfyUI + atlas de pesos) para prototipado de assets 2D de videojuego en local.
+El adaptador introduce el personaje Yae Miko en cinco conjuntos de ropa distintos (ropa de santuario, kimono lila, blazer negro, vestido de gala burdeos y traje de santuario en bikini) y los genera en varias vistas: cuerpo completo de juego, cuerpo completo cinematografico, vistas frontales y traseras, y retratos. Su relevancia practica radica en que permite controlar consistencia de personaje sobre un modelo base muy ligero de 62M de parametros, apto para pipelines de generacion de sprites en consumer GPU.
 
-La ficha documenta exclusivamente los datos presentes en la informacion proporcionada; los campos no publicados se marcan como "no disponible".
+El entrenamiento se realizo con sprites sinteticos de Krea 2, un rango de LoRA de 16 reducido a 6, preservacion previa del 50 % y una deriva medida del +0,0 % sobre sprites ordinarios sin el disparador. La documentacion no publica datos sobre idiomas ni resultados de benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto-a-imagen base de 62M (ThalisAI/solstice-62m-pixel-art); rank y alpha 16, aplicado a capas de atencion y MLP |
-| Parametros totales | No disponible de forma aislada; el adaptador es de rango 16 y el repositorio ocupa 0.0 GB. El modelo base tiene 62M parametros |
+| Arquitectura | Adaptador LoRA sobre un modelo base text-to-image (ThalisAI/solstice-62m-pixel-art) |
+| Parametros totales | No disponible; el modelo base tiene 62M de parametros y el adaptador es un LoRA reducido a rank 6 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica / no disponible (modelo de generacion de imagen) |
-| Tipos de cuantizacion | Pesos del adaptador en fp32 (yae-miko.safetensors) y bf16 (yae-miko.bf16.safetensors); el base admite modo Regular y modo Turbo segun la model card |
-| Idiomas soportados | No disponible (las indicas en la ficha de Hugging Face figuran como no disponibles; las prompts de ejemplo estan en ingles) |
-| Licencia | Apache 2.0 para los pesos del adaptador (el personaje Yae Miko pertenece a HoYoverse y no queda cubierto por la licencia) |
-| Formato de pesos | safetensors (fp32 y bf16) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; se distribuyen pesos en fp32 y bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`yae-miko.safetensors` en fp32 y `yae-miko.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 16 y alpha 16 aplicado sobre las capas de atencion y MLP del modelo base ThalisAI/solstice-62m-pixel-art. El repositorio incluye el archivo de configuracion de entrenamiento (train-config.json), aunque en la informacion disponible no se detallan los hiperparametros completos. El entrenamiento empleo un 50% de preservacion previa (prior preservation) para reducir el olvido del modelo base.
+El adaptador es un LoRA que se aplica sobre el modelo base Solstice 62M, un generador text-to-image de 62 millones de parametros especializado en pixel art. El LoRA afecta a las capas de atencion y MLP del modelo base. Se entreno a rank y alpha 16 y posteriormente se redujo a rank 6 mediante el comando `reduce` del entrenador de la version de publicacion; las hojas de muestra a semilla fija coinciden visualmente con el archivo de rank 16.
 
-El conjunto de datos consta de 246 sprites sinteticos generados con Krea 2, de los cuales 218 se usaron para entrenamiento (incluidos 68 retratos) y 28 quedaron reservados como validacion. Se completo el paso 2.000 de 2.000; la perdida de validacion descendio de 0.1666 a 0.0937. Sobre 256 sprites ordinarios sin el nombre del personaje, la perdida cambio un +3.73% respecto al modelo base, metrica que la propia model card califica como medida de deriva y no de fidelidad al personaje. No se mencionan etapas de RLHF ni DPO.
+El conjunto de datos consistia en sprites sinteticos de Krea 2, con aproximadamente un octavo reservado para validacion. El entrenamiento se realizo con AdamW a 2e-4 (100 pasos de calentamiento y tasa constante), batch de 16, espejado y preservacion previa del 50 % (es decir, la mitad de cada lote contenía sprites ordinarios generados por el modelo base sin el nombre del personaje). Se publico el paso 5.000 de 5.000, seleccionado visualmente sobre hojas de semilla fija. La perdida de validacion paso de 0,1509 en el modelo base a 0,0878 con el guardado publicado (minimo de 0,0849 al paso 4.500), y la deriva sin disparador sobre 156 sprites ordinarios del modelo base fue del +0,0 %. Existe tambien una version beta (d62-1211) de 2.000 pasos.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 del personaje Yae Miko en vistas de cuerpo completo y retratos.
-- Cinco conjuntos de ropa predefinidos: túnica de miko blanca y carmesi, kimono lila con obi morado, blazer negro con blusa blanca, vestido de noche granate con collar dorado y top de bikini miko rosa y blanco.
-- Control de proporciones mediante palabras clave: "game proportions" (cabeza mas grande, cuerpo mas corto), "film proportions" (figura mas alta) o ninguna de las dos para retratos.
-- Control de encuadre y pose: cuerpo completo, retrato de cabeza y hombros, vistas de frente, traseras y tres cuartos.
-- Convivencia con los modos Regular (normal) y Turbo del modelo base.
-- Soporte de prompts en ingles con el nombre del personaje al inicio.
-- Integracion con el nodo LoRA de ComfyUI (Pixel Art Nodes) y con el script generate.py del modelo base.
-- No dispone de tool calling, razonamiento multi-paso, vision de entrada, audio ni agentes: es un generador de imagen puro.
+- Generacion text-to-image de sprites pixel art a 32×32 y retratos del personaje Yae Miko.
+- Cinco conjuntos de ropa definidos: ropa de santuario blanca y carmesi, kimono floral lila, blazer negro, vestido de gala burdeos y traje de santuario en bikini.
+- Control de proporciones mediante indicaciones de texto (`game proportions`, `film proportions` y retratos sin proporciones).
+- Multiples vistas: cuerpo completo frontal y trasero, vistas de juego y de cine, y retrato de cabeza y hombros en tres cuartos.
+- Funciona con las variantes Regular y Turbo del modelo base, con intensidad recomendada de 1.0.
+- Disparador de personaje mediante el texto `Yae Miko`, que debe colocarse al principio del prompt.
+- Compatible con el nodo LoRA de Pixel Art Nodes en ComfyUI.
+- Sin capacidades documentadas de razonamiento, codigo, tool calling, agentes, vision o audio; es un adaptador solo de generacion de imagenes.
 
 ## Casos de uso
 
-- Generacion de sprites para prototipado de videojuego 2D: el LoRA produce sprites de 32x32 de un personaje consistente en cinco atuendos, util para montar hojas de personaje de prueba antes de encargar pixel art manual.
-- Creacion de retratos y dialogos de personaje: los prompts de retrato (cabeza y hombros, tres cuartos) generan avatares pequenos que encajan en cuadros de dialogo de resolucion reducida.
-- Produccion de assets para mods o proyectos fan: la combinacion de cinco outfits permite poblar menus de seleccion de traje sin reentrenar nada, siempre respetando la titularidad del personaje.
-- Linea base de comparacion en investigacion de LoRA: el repositorio documenta perdida de validacion, deriva (+3.73%) y comparativas base vs adaptador, por lo que sirve como caso de estudio reproducible de control de deriva con prior preservation.
-- Evaluacion de flux de trabajo local en ComfyUI: al combinarse con Pixel Art Nodes y un modelo base de 62M, permite validar pipelines de generacion de imagen en hardware muy modesto.
-- Generacion de variantes de vestuario para documentacion o merchandising interno: las cinco plantillas de prompt de la model card se pueden adaptar para explorar combinaciones de color sin tocar pesos.
-- Pruebas de cuantizacion y formato: al ofrecer fp32 y bf16 del mismo adaptador, resulta util para medir el efecto del formato de pesos en la fidelidad de generacion.
+- Generacion de hojas de sprites para un juego: el adaptador produce sprites frontales y traseros en proporciones de juego para integrarlos como assets de un personaje consistente en un juego 2D.
+- Retratos para dialogos o interfaz: con el prompt de retrato se obtienen imagenes de cabeza y hombros en vistas de tres cuartos usables como avatares o retratos de RPG.
+- Variaciones de vestuario en un pipeline de assets: los cinco conjuntos de ropa permiten generar un catalogo de apariencias del mismo personaje sin reentrenar.
+- Prototipado rapido de personajes en ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador en flujos visuales de iteracion de sprites.
+- Generacion en consumer GPU: al apoyarse en un modelo base de 62M de parametros con pesos bf16, es viable para prototipado local en GPU de gama de consumo, aunque la VRAM exacta no esta documentada.
+- Preservacion de estilo en prompts relacionados: con el 50 % de preservacion previa y deriva del +0,0 %, el adaptador no degrada sprites ordinarios del modelo base, lo que permite compartir el modelo para otros sprites.
+- Evaluacion de tecnicas de personalizacion: el repositorio documenta configuracion de entrenamiento, metricas de perdida y deriva, por lo que sirve como caso de referencia reproducible para LoRA sobre difusores pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP o similares) en la informacion disponible. Los unicos datos cuantitativos aportados son de entrenamiento y deriva:
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos valores de rendimiento documentados son metricas de entrenamiento:
 
 | Metrica | Valor |
 |---|---|
-| Pasos de entrenamiento | 2.000 de 2.000 |
-| Perdida de validacion (inicio -> final) | 0.1666 -> 0.0937 |
-| Deriva sobre 256 sprites sin nombre | +3.73% frente al modelo base |
-| Sprites de entrenamiento / validacion | 218 (68 retratos) / 28 |
-| Rank / alpha | 16 / 16 |
-| Prior preservation | 50% |
+| Guardado publicado | 5.000 pasos de una ejecucion de 5.000 |
+| Tamano del LoRA | rank 6 (entrenado a rank 16, alpha 16, y reducido) |
+| Tasa de aprendizaje y batch | 2e-4, batch 16 |
+| Imagenes previas | 0,5 de cada lote (sprites ordinarios del mismo modelo base) |
+| Perdida de validacion | 0,1509 en el modelo base y 0,0878 con el guardado publicado (minimo de 0,0849 al paso 4.500) |
+| Deriva sin disparador | +0,0 % sobre 156 sprites ordinarios del modelo base, semilla 1234 |
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa aproximadamente 0.0 GB, por lo que la VRAM depende casi por completo del modelo base de 62M en modo Regular o Turbo; no se publica la VRAM exacta necesaria.
-- Al tratarse de un modelo base de 62M, es esperable que quepa en GPU de consumo (RTX 3060, RTX 4060, RTX 4090) e incluso en equipos con poca memoria, aunque la model card no ofrece cifras oficiales de VRAM ni de latencia.
-- Opciones de despliegue documentadas: script generate.py del modelo base y nodo LoRA de Pixel Art Nodes para ComfyUI.
-- No se documenta soporte de vLLM, Ollama ni TGI (no son aplicables a un modelo de difusion de imagen de este tamano).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; al operar sobre un modelo base de 62M de parametros con pesos bf16 o fp32, las necesidades son reducidas, pero no se han publicado cifras.
+- GPU recomendadas: no disponible; ningun modelo concreto se cita en la documentacion.
+- Encaje en GPU de consumo: previsiblemente si, dado el tamano de 62M de parametros del modelo base, aunque la documentacion no lo confirma.
+- Opciones de despliegue: script `generate.py` del checkout del modelo base con argumento `--lora`, y el nodo LoRA de Pixel Art Nodes en ComfyUI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada. A modo de referencia estructural, los unicos elementos citados son el propio modelo base y otro adaptador del mismo autor:
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Yae Miko LoRA (este) | LoRA sobre difusion 62M | Adaptador rango 16; base 62M | No aplica | Apache 2.0 (personaje no incluido) | Hugging Face, 0 descargas |
-| ThalisAI/solstice-62m-pixel-art | Modelo base texto-a-imagen | 62M | No aplica | No disponible en la informacion | Hugging Face |
-| ThalisAI/Krea-2-Pixel-Art-LoRAs | Adaptadores de pixel art | No disponible | No aplica | No disponible en la informacion | Hugging Face |
-
-Rendimiento comparado (FID, CLIP, fidelidad de personaje): no disponible.
+No disponible. La informacion proporcionada no incluye otros adaptadores LoRA ni modelos comparables de pixel art con los que contrastar parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- El personaje Yae Miko pertenece a HoYoverse. La licencia Apache 2.0 cubre unicamente los pesos del adaptador y no concede derechos sobre el personaje, su nombre ni su imagen; el repositorio declara no estar afiliado ni respaldado por HoYoverse.
-- Para uso comercial hay que revisar adicionalmente las condiciones de Krea 2 y del LoRA de pixel art de ThalisAI/Krea-2-Pixel-Art-LoRAs, que aplican por separado.
-- Resolucion fija de 32x32 y estetica pixel art: no es apto para imagenes de alta resolucion ni fotorrealismo.
-- Las poses de caminar o correr pueden confundirse con estar de pie y algunas vistas de tres cuartos salen de frente; la model card sugiere cambiar la semilla o usar el prompt de retrato.
-- Sin el nombre del personaje en el prompt, utiles parecidos pueden adoptar los colores de la tunica de miko, lo que indica cierta propagacion del concepto.
-- La fidelidad del personaje no esta medida con benchmarks publicos; la cifra del +3.73% mide deriva sobre prompts ajenos, no parecido.
-- El dato de perdida de validacion proviene de sprites sinteticos generados con Krea 2, lo que puede introducir sesgos estilisticos heredados del generador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
-- Idiomas soportados no declarados en la ficha de Hugging Face.
+- Algunas poses pueden fallar: la documentacion advierte de que caminar y correr pueden parecer estar de pie, y que ciertas vistas de tres cuartos se resuelven de frente; recomienda probar otra semilla o usar el prompt de retrato.
+- Sin el nombre `Yae Miko`, una ropa de santuario puede recoger el pelo largo y la forma de orejas de zorro del personaje, en rojo en lugar de rosa.
+- El personaje deriva de Yae Miko, propiedad intelectual de terceros; la licencia Apache 2.0 se aplica segun la model card a los pesos del adaptador, pero no se documenta el estado de los derechos sobre el personaje ni sobre los datos de entrenamiento sintetico.
+- Los datos de entrenamiento son sprites sinteticos generados por Krea 2, no imagenes originales; esto puede introducir sesgos de estilo del generador sintetico.
+- Riesgo de alucinacion: no aplica en el sentido de texto, pero la generacion puede producir siluetas inconsistentes o detalles de ropa incorrectos en prompts fuera de las cinco configuraciones documentadas.
+- Licencia comercial: Apache 2.0 permite uso comercial de los pesos del adaptador; sin embargo, no hay informacion sobre restricciones del modelo base ni sobre el personaje, por lo que conviene revisar ambos antes de un uso en produccion.
+- El repositorio tiene 0 descargas y 6 likes en el momento de la consulta, por lo que no hay evidencia externa de robustez en produccion.
+- Idiomas soportados no documentados: los prompts de ejemplo estan en ingles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-yae-miko-lora
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-yae-miko-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA de pixel art Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Nodos ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=yae-miko
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Licencia dentro del repositorio: LICENSE (Apache 2.0)
-- Configuracion de entrenamiento: train-config.json
-- Prompts de ejemplo: prompts.txt
+- Nodo LoRA para ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Prompts de ejemplo: prompts.txt (en el repositorio del modelo)
+- Configuracion de entrenamiento: train-config.json (en el repositorio del modelo)
+- Version beta: carpeta `d62-1211/` y `d62-1211/train-config.json` (en el repositorio del modelo)
+- Licencia: LICENSE (Apache 2.0, en el repositorio del modelo)

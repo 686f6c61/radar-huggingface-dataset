@@ -2,111 +2,99 @@
 
 ## Resumen
 
-EfficientViT-SAM es un modelo de segmentación de imágenes promptable que sustituye el codificador de imagen ViT-H del Segment Anything Model (SAM) original por una EfficientViT, una arquitectura híbrida de etapas convolucionales y atención lineal con ReLU, destilada del ViT-H. Conserva el codificador de prompts y el decodificador de máscaras de SAM, por lo que acepta puntos, cajas y prompts de texto y devuelve máscaras con puntuaciones de calidad (IoU). Lo desarrolla el MIT Han Lab (Zhang, Cai et al., 2024).
+EfficientViT-SAM (fastforks) es un paquete de definicion para el modelo de segmentacion promptable EfficientViT-SAM, desarrollado originalmente por el MIT Han lab (Zhang, Cai et al., 2024). Sustituye el codificador de imagen ViT-H de Segment Anything (SAM) por una arquitectura EfficientViT (etapas convolucionales mas atencion lineal con ReLU) destilada del propio ViT-H, manteniendo el codificador de prompts y el decodificador de mascaras de SAM, de modo que los prompts de punto, caja y los logits de mascara funcionan igual que en SAM.
 
-El repositorio `fastforks/efficientvit-sam` es una model card de integración: no aloja pesos, sino que describe cómo la librería `fastforks` descarga los pesos originales de `mit-han-lab/efficientvit-sam` y los verifica mediante SHA-256. Ofrece cinco variantes (l0, l1, l2, xl0, xl1) con licencia Apache-2.0 y uso comercial permitido.
+El repositorio `fastforks/efficientvit-sam` no aloja pesos: es unicamente una model card con metadatos, hashes SHA-256 de verificacion y referencias a los pesos originales de `mit-han-lab/efficientvit-sam`. Su relevancia radica en la eficiencia: frente a SAM, el modelo reduce el coste computacional del codificador de imagen y, con los backends `portable` y `kernels`, acelera la inferencia hasta 9,5x respecto al original en configuraciones pequenas.
 
-Su relevancia radica en el rendimiento: frente a la implementación original en fp32, la variante l0 pasa de 26,9 ms a 4,55 ms por llamada (5,8x de aceleración) con el backend `kernels`, manteniendo un consumo de memoria muy bajo (158-236 MiB en l0). Esto lo hace viable para segmentación interactiva en tiempo real en GPUs de consumo.
+Existen cinco variantes (l0, l1, l2, xl0 y xl1) con licencia Apache-2.0 y uso comercial permitido segun la model card. La tarea es `promptable_segmentation` con salida de `pred_masks` y `iou_scores`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientViT (etapas convolucionales + atención lineal ReLU) como codificador de imagen; codificador de prompts y decodificador de máscaras de SAM |
+| Arquitectura | EfficientViT (etapas convolucionales + atencion lineal ReLU) como codificador de imagen, con codificador de prompts y decodificador de mascaras de SAM |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); entrada de imagen redimensionada internamente a 1024x1024 |
-| Tipos de cuantizacion | fp32, fp16 (TensorRT en fp16 salvo indicación); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de visión; los prompts de texto dependen del codificador de texto de SAM) |
-| Licencia | Apache-2.0 (código y pesos); dataset SA-1B bajo licencia de investigación |
-| Formato de pesos | `.pt` (PyTorch); exportación a ONNX y TensorRT documentada |
-| Variantes | efficientvit-sam-l0, l1, l2, xl0, xl1 |
-| Tarea | promptable_segmentation (pipeline: mask-generation) |
-| Salidas | `pred_masks`, `iou_scores` |
-| Backends | `portable`, `kernels` |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (vision; entrada redimensionada a 1024x1024) |
+| Tipos de cuantizacion | no disponible (la tarjeta menciona fp16 y fp32, pero no cuantizacion) |
+| Idiomas soportados | no disponible (modelo de vision; la tarjeta no detalla idiomas) |
+| Licencia | Apache-2.0 (codigo y pesos; dataset SA-1B bajo licencia de investigacion) |
+| Formato de pesos | `.pt` (PyTorch); ONNX y TensorRT mencionados como opciones de despliegue |
 
 ## Arquitectura y entrenamiento
 
-El modelo reemplaza el codificador de imagen ViT-H de SAM por una EfficientViT que combina etapas convolucionales con atención lineal basada en ReLU, lo que reduce drásticamente el coste computacional del codificador. El codificador de prompts y el decodificador de máscaras se mantienen idénticos a SAM, de modo que la interfaz de puntos, cajas y logits de máscara funciona igual que en el modelo original. El módulo portable `module()` corresponde únicamente al codificador de imagen.
+EfficientViT-SAM reemplaza el codificador ViT-H de SAM por una red EfficientViT basada en etapas convolucionales y atencion lineal con ReLU, mas ligera y rapida. El codificador se destila del ViT-H original, mientras que el codificador de prompts y el decodificador de mascaras de SAM se conservan, por lo que la interfaz de segmentacion promptable (puntos, cajas y logits de mascara) es equivalente a la de SAM.
 
-El entrenamiento se realizó en dos fases: primero destilación desde SAM ViT-H y después entrenamiento sobre SA-1B (11 millones de imágenes con licencia y 1100 millones de máscaras generadas automáticamente), según el artículo original. El dataset SA-1B está sujeto a su propia licencia de investigación, independiente de la licencia Apache-2.0 de código y pesos.
+Segun la model card, el modelo se entrena sobre SA-1B (11 millones de imagenes con licencia y 1.100 millones de mascaras generadas automaticamente) tras la destilacion desde SAM ViT-H. El dataset SA-1B esta bajo la licencia de investigacion de SA-1B. No se detalla informacion sobre RLHF, DPO ni otras tecnicas de alineacion, al ser un modelo de vision sin componente generativo de texto.
 
 ## Capacidades
 
-- Segmentación de imágenes promptable: acepta un punto, una caja o un prompt de texto y devuelve máscaras con puntuaciones de calidad (IoU).
-- Generación de máscaras (`mask-generation`) para múltiples objetos.
-- Entrada de imagen de cualquier tamaño H x W >= 1, redimensionada internamente a 1024x1024.
-- Inferencia en CUDA con PyTorch; exportación a ONNX y TensorRT.
-- Backend `kernels` con aceleración de 2,4x a 2,7x frente al backend `portable` y de 2,7x a 5,8x frente a la implementación original fp32.
-- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni modos de pensamiento (es un modelo de visión, no de lenguaje).
+- Segmentacion promptable de imagenes: entrada de una imagen mas un prompt de punto, caja o texto, con salida de mascaras (`pred_masks`) y puntuaciones de calidad (`iou_scores`).
+- Compatibilidad de interfaz con SAM: los prompts y los logits de mascara funcionan igual que en Segment Anything.
+- Variantes de distintos tamanos (l0, l1, l2, xl0, xl1) para ajustar el equilibrio velocidad/precision.
+- Entrada de cualquier resolucion H x W >= 1, redimensionada internamente a 1024x1024.
+- Backends `portable` y `kernels` (kernels CUDA en `fastforks/kernel-libs`), ademas de opciones con `torch.compile`, ONNX y TensorRT.
+- Verificacion de integridad de pesos mediante SHA-256.
+- No se describen capacidades de generacion de texto, codigo, matematicas ni tool calling.
 
 ## Casos de uso
 
-- Segmentación interactiva en herramientas de edición de imagen: el usuario hace clic sobre un objeto y el modelo devuelve la máscara en menos de 5 ms en l0 con backend `kernels`, lo que permite respuesta prácticamente instantánea en interfaces de anotación.
-- Anotación automática de datasets: con 11 ms por imagen en l0 (portable) o 4,55 ms (kernels) a 1024x1024, se pueden procesar grandes lotes de imágenes para generar máscaras iniciales que luego se revisan manualmente.
-- Segmentación en tiempo real en vídeo o cámaras: el bajo consumo de memoria (158-236 MiB en l0) y la latencia de milisegundos permiten integrar el modelo en pipelines de visión por computador sobre GPUs de consumo.
-- Recorte y sustitución de fondos en aplicaciones web: el modelo acepta cajas y puntos como prompt, lo que simplifica la selección de sujetos sin necesidad de modelos generativos pesados.
-- Análisis de imágenes médicas o industriales con prompts por caja: la interfaz de cajas de SAM permite delimitar regiones de interés y obtener máscaras precisas con un modelo ligero desplegable en hardware modesto.
-- Automatización de flujos de inspección visual: combinado con un detector previo que genere cajas candidatas, EfficientViT-SAM refina las máscaras por objeto en milisegundos, apto para líneas de producción con requisitos de latencia estrictos.
-- Despliegue en dispositivos con TensorRT: la exportación a ONNX y la construcción de motores TensorRT documentadas (19,9-22,0 s de preparación) permiten servir el modelo con latencias de 5,56-7,30 ms en fp32 para el codificador de imagen.
+- Segmentacion interactiva en herramientas de edicion de imagen: el usuario hace clic o dibuja una caja y el modelo devuelve la mascara del objeto con una puntuacion de calidad; la latencia de 2,76 ms (l0, backend `kernels`) permite respuesta casi instantanea.
+- Anotacion automatica de datasets de vision: generar pre-mascaras sobre lotes de imagenes para reducirlas a revision humana, aprovechando el bajo consumo de memoria (156 MiB de pico en l0 `portable`).
+- Segmentacion en dispositivos con GPU de consumo: las variantes l0, l1 y l2 caben en GPUs de 16 GB con menos de 0,3 GiB reservado a 1080x1920, lo que facilita despliegue en estaciones de trabajo.
+- Pipelines de segmentacion en produccion con TensorRT u ONNX: exportar el codificador de imagen y ejecutar en entornos de inferencia optimizados (por ejemplo, 5,56 ms en l0 con motor TensorRT fp32).
+- Procesamiento de video o lotes grandes: las variantes pequenas con `kernels` reducen el tiempo por imagen hasta 4,3x frente al backend `portable`, adecuado para flujos de alto rendimiento.
+- Investigacion para comparar codificadores eficientes en tareas de segmentacion: el paquete permite evaluar las cinco variantes con hashes verificados y codigo reproducible.
+- Integracion en herramientas de vision por computador que requieran prompts mixtos (punto, caja, texto) con la misma semantica que SAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mIoU, AP, etc.) en la información disponible. Sí se documentan métricas de velocidad y memoria en entrada sintética de 1024x1024:
+No se han publicado resultados de benchmarks de precision (como mIoU, MMLU o similares) en la informacion disponible. La model card proporciona mediciones de tiempo, memoria y arranque en hardware RTX 5060 Ti 16 GB:
 
-| Modelo | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB, alloc/reserved) | Memoria pico kernels (MiB, alloc/reserved) |
+| Modelo | Tiempo (ms) original fp32 | original | portable | kernels | Aceleracion kernels vs original | Memoria pico (MiB) portable |
 |---|---|---|---|---|---|---|
-| efficientvit-sam-l0 | 26,9 | 11,1 | 4,55 | 5,8x | 158 / 190 | 164 / 236 |
-| efficientvit-sam-l1 | 30,1 | 14,4 | 5,47 | 5,5x | 183 / 234 | 191 / 264 |
-| efficientvit-sam-l2 | 34,4 | 17,8 | 6,54 | 5,3x | 209 / 240 | 219 / 292 |
-| efficientvit-sam-xl0 | 46,9 | 19,0 | 9,75 | 2,9x | 433 / 506 | 401 / 492 |
-| efficientvit-sam-xl1 | 72,6 | 28,9 | 15,3 | 2,7x | 586 / 676 | 569 / 686 |
+| efficientvit-sam-l0 | 26,9 | 26,3 | 11,3 | 2,76 | 9,5x | 156 / 190 |
+| efficientvit-sam-l1 | 30,1 | 29,9 | 14,2 | 3,29 | 9,1x | 180 / 214 |
+| efficientvit-sam-l2 | 34,4 | 34,4 | 17,0 | 3,98 | 8,6x | 206 / 240 |
+| efficientvit-sam-xl0 | 46,9 | 28,2 | 16,8 | 7,98 | 3,5x | 421 / 506 |
+| efficientvit-sam-xl1 | 72,6 | 40,9 | 26,7 | 12,3 | 3,3x | 586 / 656 |
 
-Con `torch.compile` y TensorRT (fp32, solo codificador de imagen) a 1024x1024:
-
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp32 (ms) | Kernels (ms) | Preparación compile (s) | Preparación ONNX + engine (s) |
-|---|---|---|---|---|---|---|
-| efficientvit-sam-l0 | 11,1 | 6,44 | 5,56 | 4,55 | 25,2 | 19,9 |
-| efficientvit-sam-l1 | 14,4 | 11,3 | 7,30 | 5,47 | 24,8 | 22,0 |
+Ademas, con `torch.compile` y TensorRT (l0, 1024x1024): `portable` 11,3 ms, `compile` 6,44 ms, TensorRT 5,56 ms (motor fp32, solo codificador de imagen) y `kernels` 2,76 ms. El tiempo de compilacion en frio es de 25,2 s y la construccion ONNX + motor es de 19,9 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 158 MiB (l0, portable) y 676 MiB (xl1, portable) de memoria pico reservada a 1024x1024; con TensorRT el motor más el runtime de PyTorch ocupan 404-517 MiB en l0/l1.
-- Probado en RTX 5060 Ti de 16 GB en fp16 con imágenes de hasta 1080x1920: l0 y l1 con 0,2 GiB pico asignado; l2 con 0,2-0,3 GiB; xl0 con 0,4-0,5 GiB; xl1 con 0,6-0,7 GiB.
-- Cabe holgadamente en cualquier GPU de consumo con CUDA (RTX 3060, 4060, 4090, etc.); no se documentan requisitos para A100 o H100, aunque son compatibles por ser CUDA.
-- Opciones de despliegue: PyTorch con backend `portable`, backend `kernels` (kernels precompilados en `fastforks/kernels`), `torch.compile`, exportación a ONNX y TensorRT.
-- Latencia: 4,55-15,3 ms por llamada con backend `kernels` a 1024x1024 según variante; primera llamada de 0,23-0,26 s con `kernels` y 0,52-0,74 s con `portable`.
-- Carga del modelo: 0,35-1,06 s en la implementación original; 0,81-3,21 s con `kernels`; 0,86-3,24 s con `portable`.
+- VRAM estimada: segun la model card, entre 0,2 GiB (l0, 1080x1920, fp16) y 0,7 GiB (xl1) de pico reservado en el backend `portable`.
+- GPUs recomendadas: las pruebas se realizaron en una RTX 5060 Ti de 16 GB; las variantes l0, l1 y l2 caben con holgura en GPU de consumo. No se indican recomendaciones para A100 o H100, pero el modelo cabe en cualquier GPU CUDA.
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (kernels CUDA de `fastforks/kernel-libs`), `torch.compile`, ONNX y TensorRT. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia: entre 2,76 ms (l0, `kernels`) y 12,3 ms (xl1, `kernels`) a 1024x1024 en RTX 5060 Ti 16 GB.
+- Arranque: carga entre 0,31 s y 1,06 s (original) o hasta 4,50 s (xl0, `portable`); primera llamada entre 0,03 s y 0,82 s segun variante y backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Codificador | Licencia | Uso comercial | Latencia documentada | Memoria pico |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EfficientViT-SAM l0 (este) | EfficientViT | Apache-2.0 | Sí | 4,55 ms (kernels) | 158-236 MiB |
-| EfficientViT-SAM xl1 (este) | EfficientViT | Apache-2.0 | Sí | 15,3 ms (kernels) | 569-686 MiB |
-| SAM ViT-H original | ViT-H | Apache-2.0 (código); pesos con licencia propia | Según licencia de pesos | No disponible en la información | No disponible en la información |
-| SAM ViT-B / ViT-L | ViT-B / ViT-L | Apache-2.0 (código); pesos con licencia propia | Según licencia de pesos | No disponible en la información | No disponible en la información |
+| efficientvit-sam (l0-xl1) | no disponible | 1024x1024 | 2,76-12,3 ms con `kernels` (RTX 5060 Ti) | Apache-2.0 | Pesos en `mit-han-lab/efficientvit-sam`; tarjeta en `fastforks/efficientvit-sam` |
+| SAM ViT-H (Segment Anything) | no disponible (ViT-H) | 1024x1024 | Mas lento que EfficientViT-SAM segun la model card (9,1-9,5x en variantes pequenas) | Apache-2.0 (segando la model card, con LICENSE-segment-anything) | Disponible |
+| EfficientViT-SAM original (MIT Han lab) | no disponible | 1024x1024 | Mismo modelo base que este paquete | Apache-2.0 | `mit-han-lab/efficientvit-sam` |
 
-La comparación directa con SAM ViT-H solo está documentada en términos de aceleración relativa (2,7x-5,8x con backend `kernels`), no de precisión de segmentación. No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks de precision para establecer una comparativa cuantitativa con SAM ViT-H u otros modelos de segmentacion.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es una model card que apunta a los pesos originales de `mit-han-lab/efficientvit-sam` y verifica su SHA-256; sin acceso a esos pesos el modelo no es utilizable.
-- No se han publicado métricas de precisión (mIoU, AP) en la información disponible, por lo que no se puede evaluar la pérdida de calidad frente a SAM ViT-H.
-- El dataset de entrenamiento SA-1B está bajo licencia de investigación; aunque los pesos y el código son Apache-2.0, conviene revisar las cadenas de licencia originales (`LICENSE`, `LICENSE-segment-anything`) antes de usos distintos de la investigación.
-- La licencia original se describe como "research-use package" en las cadenas de licencia del código original; verificar antes de uso comercial pese a la etiqueta Apache-2.0.
-- El modelo es de visión: no procesa lenguaje natural de forma autónoma; los prompts de texto dependen del codificador de texto de SAM.
-- La entrada se redimensiona internamente a 1024x1024, lo que puede degradar la segmentación de objetos muy pequeños en imágenes de alta resolución.
-- No se documentan sesgos específicos ni tasas de alucinación; al ser un modelo de segmentación, el riesgo principal es la máscara imprecisa en objetos ambiguos o de bajo contraste.
-- El backend `kernels` requiere kernels precompilados específicos (`fastforks/kernels`); el backend `portable` es más lento pero sin dependencias adicionales.
-- La preparación con `torch.compile` (25 s) y TensorRT (20-22 s) añade coste de arranque considerable para despliegues efímeros.
+- El repositorio `fastforks/efficientvit-sam` no contiene pesos: es solo una model card que descarga los pesos de los autores y los verifica con SHA-256. Requiere acceso a los enlaces originales.
+- La licencia Apache-2.0 permite uso comercial segun la model card, pero el dataset SA-1B esta bajo licencia de investigacion; deben revisarse las condiciones antes de usos distintos de la investigacion.
+- No se proporcionan datos de precision (mIoU, calidad de mascaras) ni de sesgos; el rendimiento cualitativo debe validarse en el caso de uso concreto.
+- No se detallan idiomas soportados ni capacidades de texto mas alla de la funcionalidad de prompt; la entrada se redimensiona internamente a 1024x1024, lo que puede perder detalle en imagenes de muy alta resolucion.
+- El modelo es de segmentacion y no genera texto; no aplica tool calling, agentes ni razonamiento multi-paso.
+- Las mediciones de velocidad y memoria corresponden a una RTX 5060 Ti 16 GB; los tiempos pueden variar en otro hardware.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fastforks/efficientvit-sam
+- Hugging Face (tarjeta): https://huggingface.co/fastforks/efficientvit-sam
 - Pesos originales: https://huggingface.co/mit-han-lab/efficientvit-sam
-- Código de la librería fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de EfficientViT: https://github.com/mit-han-lab/efficientvit (commit `de7d7733cc03`)
-- Definición de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/efficientvit_sam/card.toml
-- Evidencia de licencia: https://huggingface.co/mit-han-lab/efficientvit-sam/blob/a2f0c5929196a13ef1ffc9338d3f9e482e1e0e68/README.md
+- Codigo fastforks: https://github.com/kleinicke/fastforks
+- Kernels: https://huggingface.co/fastforks/kernel-libs
+- Codigo original del MIT Han lab: https://github.com/mit-han-lab/efficientvit (commit `de7d7733cc03`)
+- Model card original y evidencia de licencia: https://huggingface.co/mit-han-lab/efficientvit-sam/blob/a2f0c5929196a13ef1ffc9338d3f9e482e1e0e68/README.md
+- Licencia del codigo original: https://github.com/mit-han-lab/efficientvit/blob/de7d7733cc0329f391b33f1f459271562ec27bd5/LICENSE
+- Hashes completos y configuracion de variantes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/efficientvit_sam/card.toml

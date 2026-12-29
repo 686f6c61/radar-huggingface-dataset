@@ -2,57 +2,58 @@
 
 ## Resumen
 
-`slm-125m-bio-base` es un modelo de lenguaje pequeno (SLM) de 125,8 millones de parametros, de arquitectura Llama y entrenado desde cero por el usuario Sunny8804, especializado en texto biomedico y medico en ingles. Resuelve un caso concreto de investigacion en IA open source: demostrar que un modelo base de registro biomedico competitivo puede entrenarse con un presupuesto de computo minimo (19,05 dolares en 8xH100) y vocabulario BPE propio de 16K tokens.
+`slm-125m-bio-base` es un modelo de lenguaje pequeno (SLM) de 125,8 millones de parametros, con arquitectura tipo Llama, entrenado desde cero por el usuario Sunny8804 sobre un corpus biomedical y educativo en ingles. Se distribuye bajo licencia Apache 2.0 y esta pensado como pieza base (modelo de completado de frases) antes de fases posteriores de ajuste supervisado y alineacion.
 
-El modelo emplea la geometria `LlamaForCausalLM` de Hugging Face (12 capas, 768 dimensiones ocultas, 12 cabezas de atencion, SwiGLU con `intermediate_size=3072`, RoPE con theta 10.000 y Pre-RMSNorm). Se entreno sobre 1,63 mil millones de tokens unicos (PubMed Central, PubMed, libros de texto medicos y FineWeb-Edu) durante 2 epocas, con 3,26 mil millones de tokens vistos en total.
+El modelo usa una arquitectura transformer decoder-only compatible con `transformers.LlamaForCausalLM` (12 capas, hidden 768, 12 cabezas MHA, MLP SwiGLU), con embeddings de entrada y salida compartidos y una ventana de contexto de 1.024 tokens. Emplea un tokenizador BPE a nivel de byte propio de 16.384 tokens, entrenado junto al modelo.
 
-Es relevante porque su tokenizer BPE a medida logra 4,89 caracteres por token en benchmarks clinicos frente a los 4,06 de GPT-2, con un vocabulario 3 veces menor, y porque libera el pipeline completo de datos, deduplicacion y decontaminacion de forma reproducible bajo licencia Apache 2.0. No es un asistente conversacional ni una herramienta clinica: es un modelo base para investigacion y para tareas de SFT posterior.
+Su relevancia radica en el enfoque de eficiencia y reproducibilidad: el pretraining completo se ejecuto en 8 GPU H100 durante unos 35,5 minutos de computo, con un coste total declarado de aproximadamente 19,05 USD, sobre 1.630 millones de tokens de entrenamiento (3,26B tokens vistos en 2 epocas). Es un ejemplo de pipeline completo y documentado (limpieza, deduplicacion, descontaminacion de benchmarks y entrenamiento) para dominios biomedicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (`LlamaForCausalLM`) |
-| Parametros totales | 125.847.552 (125,8M; embeddings entrada/salida compartidos) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only tipo Llama (`LlamaForCausalLM`), Pre-RMSNorm, RoPE, SwiGLU, MHA |
+| Parametros totales | 125.848.320 (~125,8M), embeddings de entrada/salida compartidos |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en `bfloat16`) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en bfloat16) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (repo de 0,3 GB) |
+| Formato de pesos | safetensors (libreria `transformers`) |
+
+Detalles adicionales de geometria: 12 capas, hidden size 768, 12 cabezas de atencion con dimension de cabeza 64, `intermediate_size` 3.072, `rms_norm_eps` 1e-5, RoPE con theta 10.000, vocabulario de 16.384 tokens BPE byte-level con tokens especiales `<|bos|>`, `<|eos|>`, `<|pad|>`, `<|unk|>`, `<|user|>`, `<|assistant|>`, `<|system|>`. Precision de publicacion: bfloat16. Tamano del repositorio: 0,3 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura reproduce 1:1 la geometria de `transformers.LlamaForCausalLM`: 12 capas, ancho 768, 12 cabezas de atencion multi-cabeza (head dim 64), MLP SwiGLU (`intermediate_size = 3.072`), Pre-RMSNorm con epsilon 1e-5, RoPE con theta 10.000 y embeddings de entrada/salida atados. El tokenizer es un BPE byte-level propio de 16.384 tokens con tokens especiales `<|bos|>`, `<|eos|>`, `<|pad|>`, `<|unk|>`, `<|user|>`, `<|assistant|>` y `<|system|>`.
+Arquitectura transformer densa tipo Llama con 12 capas, atencion multi-cabeza (no GQA), normalizacion Pre-RMSNorm y MLP SwiGLU. El tokenizador BPE byte-level de 16.384 tokens se entreno desde cero junto al modelo, con un ratio declarado de 4,89 caracteres por token en benchmarks clinicos frente a 4,06 del tokenizador de GPT-2 (50.257 tokens), lo que supone una mejora de compresion del 20,4% con un vocabulario tres veces menor.
 
-El corpus de preentrenamiento suma 1.630.032.896 tokens de entrenamiento y 16.474.112 de validacion, con una mezcla del 76,9 % biomedico y 23,1 % educativo general: `common-pile/pubmed_filtered` (723,1M tokens, 44,36 %), `MedRAG/pubmed` (508,7M, 31,21 %), `MedRAG/textbooks` (22,4M, 1,37 %) y `HuggingFaceFW/fineweb-edu` (376,0M, 23,07 %). Se aplicaron limpieza determinista de XML de PMC, filtrado de repeticion (top-10 4-grams > 50 %), deduplicacion exacta con `blake2b` y deduplicacion cercana con LSH 4x8 por bandas sobre 2.298.005 documentos, y decontaminacion frente a 13-grams de PubMedQA y MedMCQA eliminando 173 documentos contaminados.
+El pretraining se realizo sobre 1.630.032.896 tokens de entrenamiento y 16.474.112 de validacion, extraidos de shards parquet publicos de Hugging Face: PMC completo (`common-pile/pubmed_filtered`, 44,36%), titulos y abstracts de PubMed (`MedRAG/pubmed`, 31,21%), libros de texto medicos (`MedRAG/textbooks`, 1,37%) y web educativa general (`HuggingFaceFW/fineweb-edu`, 23,07%). Se aplicaron filtros deterministicos (limpieza de XML, eliminacion de boilerplate, filtro de repeticion por 4-gramas, deteccion de ingles con fallback a `langdetect`), deduplicacion exacta con `blake2b` (80 documentos eliminados) y casi-duplicados con LSH por bandas vectorizado (1.100 eliminados). Tambien se aplico descontaminacion contra `PubMedQA` y `MedMCQA` (637.381 13-gramas), eliminando 173 documentos contaminados.
 
-El entrenamiento se ejecuto en 8xH100 con DDP (Modal), a ~1,80M tokens/segundo y 26,6 GB de VRAM maxima por GPU. Se uso AdamW (0,9, 0,95), weight decay 0,1, grad clip 1,0, LR coseno de 6e-4 a 6e-5 con warmup de 100M tokens y batch global de 524.288 tokens durante 6.218 pasos (2 epocas, ~26 tokens/parametro). No se aplicaron RLHF ni DPO en esta fase: es un checkpoint base. La perdida de validacion final fue 2,6727 con perplejidad 14,48.
+El entrenamiento se ejecuto con 8 H100 en un solo nodo con DDP (~1,80M tokens/s, 26,6 GB de VRAM pico por GPU), AdamW (0,9/0,95), weight decay 0,1, grad clip 1,0, cosine LR de 6e-4 a 6e-5 con warmup de 100M tokens, batch global de 524.288 tokens, 2 epocas y 6.218 pasos. La loss de validacion final fue 2,6727 (perplejidad 14,48). No se aplicaron fases de RLHF o DPO en esta version base.
 
 ## Capacidades
 
-- Generacion autoregresiva de texto en registro biomedico y cientifico en ingles.
-- Continuacion y finalizacion de frases y parrafos tecnicos (completado de abstracts, descripciones de ensayos clinicos, texto histopatologico).
-- Modelado de lenguaje de dominio: perplejidad baja sobre vocabulario clinico gracias al BPE de 16K.
-- Capacidad multilingue: solo ingles.
-- Capacidad de instrucciones: no entrenado para chat; aunque el tokenizer incluye tokens de rol, no se ha aplicado SFT, por lo que no se espera seguimiento fiable de instrucciones, tool calling ni razonamiento multi-paso.
-- Capacidades especiales: no dispone de modo thinking, vision, audio ni function calling.
+- Generacion autocompletiva de texto en registro biomedico (continuacion de frases y parrafos).
+- Completado de abstracts, descripciones de ensayos clinicos y textos de literatura medica en ingles.
+- Modelado de lenguaje de dominio para tareas de perplexidad y evaluacion tipica de base models.
+- Tokenizador optimizado para terminologia biomedica (4,89 caracteres por token en benchmarks clinicos).
+- Uso con API estandar de `transformers` (`AutoModelForCausalLM` / `AutoTokenizer`), compatible con text-generation-inference.
+- No es un modelo de chat: aunque el tokenizador incluye tokens `<|user|>`, `<|assistant|>`, `<|system|>`, el modelo no ha recibido SFT ni alineacion, por lo que no debe usarse como asistente conversacional.
 
 ## Casos de uso
 
-- Busqueda y recuperacion biomedica: usar las representaciones o la perplejidad del modelo como puntuacion de relevancia para reordenar abstracts y fragmentos de PubMed en un pipeline RAG, aprovechando su familiaridad con el registro clinico.
-- Generacion de abstracts sinteticos para aumento de datos: completar titulos de PubMed con continuaciones plausibles para preentrenar otros modelos en escenarios de pocos datos.
-- Etiquetado de calidad de datos medicos: calcular perplejidad sobre fragmentos de PubMed Central para detectar ruido, duplicados o texto mal extraido antes de entrenamientos mayores.
-- Linea base academica de SLM: servir como referencia reproducible para experimentos de scaling laws o tokenizer design, dado que el coste total de entrenamiento fue de 19,05 dolares.
-- Preentrenamiento de modelos especializados por dominio: punto de partida para SFT con PubMedQA y MedMCQA (asi lo plantea la hoja de ruta del autor) y posterior alineamiento con DPO/GRPO.
-- Analisis de texto histopatologico: el tokenizer logra 7,15 caracteres por token en prosa de histopatologia frente a 4,89 de GPT-2, lo que reduce el coste de procesar informes largos en tareas de clasificacion o extraccion posteriores.
-- Educacion y demostraciones: ejemplo didactico de pipeline completo (limpieza, deduplicacion, decontaminacion, tokenizer propio, entrenamiento DDP) replicable en docencia o tutoriales.
+- Completado de abstracts biomedicos: dado el inicio de un abstract o de una frase metodologica, el modelo genera continuaciones coherentes con la terminologia de PubMed, aprovechando que 75,6% del corpus de entrenamiento procede de fuentes de PubMed y PMC.
+- Aumento de datos sinteticos para dominios biomedicos: generacion de variaciones de frases y parrafos para entrenar clasificadores o modelos de extraccion de informacion en un registro clinico controlado.
+- Punto de partida para fine-tuning de dominio: base de 125,8M parametros apta para SFT sobre tareas especificas (clasificacion, NER, QA extractiva) con coste de adaptacion bajo en una sola GPU.
+- Evaluacion comparativa de tokenizadores en texto clinico: su vocabulario de 16.384 tokens y su ratio de 4,89 caracteres por token sirven para estudiar el impacto de la tokenizacion especializada en corpus biomedicos.
+- Investigacion en eficiencia de entrenamiento: pipeline reproducible con coste aproximado de 19 USD que permite experimentar con recetas de pretraining y data curation a escala pequena.
+- Prototipado en entornos con recursos limitados: al ocupar ~0,25 GB en bfloat16, cabe en GPU de consumo y permite iterar rapidamente sobre prompts y decodificacion antes de escalar a modelos mayores.
+- Generacion de texto educativo en ingles general: el 23,07% del corpus procede de `fineweb-edu`, lo que permite generar explicaciones educativas no especializadas.
+- Generacion de datos de evaluacion de perplejidad: calculo de metricas de lenguaje sobre conjuntos de validacion externos en biomedicina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La unica metrica reportada en la model card es la perdida y perplejidad de validacion a lo largo del entrenamiento:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta curvas de perdida de validacion durante el pretraining:
 
 | Paso | Tokens vistos | Val loss | Perplejidad |
 |---:|---:|---:|---:|
@@ -64,42 +65,49 @@ La unica metrica reportada en la model card es la perdida y perplejidad de valid
 | 5.500 | 2,88B | 2,6772 | 14,54 |
 | 6.218 (epoca 2) | 3,26B | 2,6727 | 14,48 |
 
+No hay resultados de MMLU, HumanEval, GSM8K, PubMedQA ni MedMCQA publicados en la informacion proporcionada.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en `bfloat16`: aproximadamente 0,3-0,5 GB de pesos mas la cache KV (12 capas, 12 cabezas, contexto 1.024, muy reducida). En `float32` seria del orden de 0,5 GB.
-- GPU recomendadas: cabe holgadamente en cualquier GPU consumer moderna (RTX 3060, RTX 4070, RTX 4090) y tambien en A100 o H100 si se escala a lotes grandes.
-- Cabe en CPU y en GPUs integradas con llama.cpp o Ollama, aunque no se han publicado binarios GGUF; el formato publicado es `safetensors`.
-- Opciones de despliegue: `transformers` (uso directo, como en el ejemplo de la model card), Text Generation Inference (la tarjeta lista `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp si se convierte a GGUF.
-- Latencia y throughput: no publicados. Como referencia de entrenamiento el autor reporta ~1,80M tokens/segundo en 8xH100, pero no hay mediciones de inferencia.
+- VRAM estimada para inferencia en bfloat16: ~0,25 GB solo para los pesos (125,8M parametros), mas la memaoria del contexto (1.024 tokens) y buffers de decodificacion; en practica cabe holgadamente en cualquier GPU con >= 1 GB de VRAM.
+- Cuantizacion: no publicada en la informacion disponible; en formatos de 4 bits ocuparia aproximadamente 60-80 MB, aunque no se confirma que existan pesos GGUF o de cuantizacion oficiales.
+- GPU recomendadas: funciona en CPU para cargas baja o batch pequeno; en GPU, cualquier modelo moderno (RTX 3060/4090, A10, A100, H100) sobredimensiona el modelo. La model card reporta 26,6 GB de VRAM pico por GPU durante el entrenamiento en 8xH100, dato de entrenamiento, no de inferencia.
+- Cabe en GPU de consumo: si, ampliamente; incluso cabria en entornos integrados con >= 1 GB de memoria.
+- Opciones de despliegue: `transformers` (API estandar), text-generation-inference (tag `text-generation-inference` presente en el modelo), endpoints compatibles (tag `endpoints_compatible`). No se confirma soporte en llama.cpp, Ollama o vLLM en la informacion disponible.
+- Latencia y throughput estimados: no se han publicado datos de inferencia. Como referencia del entrenamiento, el pipeline alcanzo ~1,80M tokens/s en 8 H100 (DDP), cifra no representativa de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
-|---|---|---|---|---|---|
-| `slm-125m-bio-base` | 125,8M | 1.024 | Biomedico en ingles, from-scratch | Apache 2.0 | Publicado (base) |
-| BioGPT (Microsoft) | 347M | 1.024 | Biomedico en ingles | MIT | Publicado |
-| GPT-2 small | 124M | 1.024 | General en ingles | MIT | Publicado |
-| BioMedLM (Stanford CRFM) | 2,7B | 1.024 | Biomedico en ingles | Apache 2.0 | Publicado |
+No se han publicado comparativas en la informacion proporcionada. A modo de contexto de categoria (SLM de ~125M parametros), se resumen atributos conocidos de alternativas comunes, marcando los datos no verificados como "no disponible":
 
-No se dispone de datos comparativos de benchmarks en la informacion proporcionada; la comparativa se limita a parametros, contexto, enfoque y licencia.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---:|---:|---|---|
+| `slm-125m-bio-base` | 125,8M | 1.024 | Apache 2.0 | Biomedico, entrenado desde cero |
+| GPT-2 small (OpenAI) | 124M | 1.024 | MIT | General, tokenizador de 50.257 tokens |
+| Llama 3.2 1B | 1.236M | 131.072 | Llama 3.2 Community | General, con SFT y alineacion |
+
+Los datos de rendimiento comparado no estan disponibles en la informacion proporcionada; no se ha publicado ninguna evaluacion del modelo frente a estas u otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base (sentence completer), no un asistente conversacional: no sigue instrucciones de forma fiable y no debe usarse como chatbot clinico.
-- Riesgo alto de alucinacion de dosis, mecanismos de accion y hechos clinicos; el autor lo advierte explicitamente ("Not Medical Advice").
-- Contexto limitado a 1.024 tokens, insuficiente para articulos completos o historiales largos.
-- Solo ingles; no tiene capacidades multilingues.
-- Con 125,8M de parametros no alcanza el rendimiento de modelos biomedicos mas grandes en tareas de razonamiento clinico, y no se han publicado evaluaciones estandar (PubMedQA, MedMCQA) para verificar su calidad.
-- Licencia Apache 2.0: permite uso comercial redistribucion y modificacion con atribucion; no obstante, la advertencia medica conviene respetarla en produccion.
-- El tokenizer incluye tokens de rol (`<|user|>`, `<|assistant|>`) pero no hay SFT, por lo que su efecto queda sin valorar.
-- Repositorio muy reciente (diciembre de 2026) con 0 descargas y 0 likes: sin validacion de la comunidad.
+- El autor indica explicitamente que el modelo es una demostracion de investigacion e ingenieria y no debe usarse como consejo medico ni para decisiones clinicas.
+- Puede alucinar hechos, dosis y mecanismos fisiologicos: es un modelo base de 125,8M de parametros, sin alineacion ni verificacion factual.
+- No es un asistente conversacional: no ha recibido SFT, DPO ni RLHF; los tokens de rol del tokenizador no implican capacidad de chat.
+- Ventana de contexto limitada a 1.024 tokens, insuficiente para articulos completos o conversaciones largas.
+- Solo ingles: no hay soporte multilingue, y el corpus de entrenamiento esta en su totalidad en ingles.
+- Sesgos del corpus: procede de PubMed, PMC y `fineweb-edu`, por lo que hereda los sesgos de publicacion y de seleccion de la literatura biomedica.
+- Riesgo de repeticion y degeneracion en generaciones largas: es habitual en modelos base pequenos; el autor recomienda `repetition_penalty` de 1,15, `temperature` 0,8 y `top_p` 0,9.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias sobre la calidad o seguridad del contenido generado.
+- Descontaminacion limitada a `PubMedQA` y `MedMCQA`; puede existir solapamiento residual con otros benchmarks no verificados.
+- No hay pesos cuantizados ni guias de despliegue en llama.cpp/Ollama publicadas en la informacion disponible, lo que puede limitar la adopcion en entornos de bajo nivel tecnico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sunny8804/slm-125m-bio-base
-- Dataset PubMed filtrado: https://huggingface.co/datasets/common-pile/pubmed_filtered
-- Dataset MedRAG PubMed: https://huggingface.co/datasets/MedRAG/pubmed
-- Dataset MedRAG textbooks: https://huggingface.co/datasets/MedRAG/textbooks
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset PubMedQA (decontaminacion): https://huggingface.co/datasets/qiaojin/PubMedQA
-- Dataset MedMCQA (decontaminacion): https://huggingface.co/datasets/openlifescienceai/medmcqa
+- Modelo en Hugging Face: https://huggingface.co/Sunny8804/slm-125m-bio-base
+- Dataset `common-pile/pubmed_filtered`: https://huggingface.co/datasets/common-pile/pubmed_filtered
+- Dataset `MedRAG/pubmed`: https://huggingface.co/datasets/MedRAG/pubmed
+- Dataset `MedRAG/textbooks`: https://huggingface.co/datasets/MedRAG/textbooks
+- Dataset `HuggingFaceFW/fineweb-edu`: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset `qiaojin/PubMedQA`: https://huggingface.co/datasets/qiaojin/PubMedQA
+- Dataset `openlifescienceai/medmcqa`: https://huggingface.co/datasets/openlifescienceai/medmcqa
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

@@ -2,126 +2,111 @@
 
 ## Resumen
 
-`changh95/eo1-base-p150` es un paquete de megakernel persistente modular para el modelo EO-1, una política VLA (vision-language-action) unificada de 3.8B construida sobre Qwen2.5-VL-3B con un cabezal de flow-matching, ejecutada sobre hardware Tenstorrent Blackhole (`p150` y QuietBox 2 `p300c`). Lo publica el usuario `changh95` como derivado de `lerobot/eo1-base`, y no contiene pesos: estos se descargan en tiempo de ejecución desde el Hugging Face Hub.
+eo1-base-p150 es un paquete de megakernel persistente para el modelo EO-1 (lerobot/eo1-base), un VLA (vision-language-action) de 3.800 millones de parametros basado en Qwen2.5-VL-3B con cabezal de flow matching. Lo desarrolla el usuario changh95 y esta orientado a la ejecucion del modelo sobre hardware Tenstorrent Blackhole (chips p150 y QuietBox 2 p300c, con una malla escalable de Tensix de 11x10).
 
-El problema que resuelve es la ejecución eficiente de un VLA de 3.8B en aceleradores Tenstorrent mediante TTNN y tt-metal, evitando la puesta en marcha repetida del kernel entre la fase de visión, el prefijo del modelo de lenguaje y el bucle de denoising. Para ello agrupa las tres etapas en un único megakernel persistente de tres fases (`EO1_VISION`, `EO1_PREFIX`, `EO1_DENOISE_LOOP`) que comparte una arena de backbone de 3.01 GB en `bfp8` y 8 bancos, con una malla escalable de 11 × 10 trabajadores `tensix`.
+El paquete resuelve el problema de ejecutar un VLA completo de forma persistente en aceleradores Blackhole sin recaptura de kernels entre pasos: tres etapas persistentes mediante `ttnn.generic_op` (vision, prefijo y bucle de denoising) comparten una unica arena de backbone de 3,01 GB en bfp8 con 36 capas. Esto permite ejecutar inferencia en bucle cerrado con latencias de 118,90 ms por paso en simulacion y 118,61 ms sobre dataset real, con paridad numerica de PCC 0,999964 frente a FP32.
 
-Su relevancia radica en la paridad medida frente a PyTorch FP32 (5 de 5 observaciones con PCC entre 0.9983 y 0.9997, determinismo bit-exacto con `max_diff = 0.0`) y en la aceleración de 76.9× a 116.5× respecto a CPU FP32, con 118.75 ms de dispositivo y 120.7 ms extremo a extremo para `N=10`. El repositorio complementario `tt-lerobot` ofrece el port completo de LeRobot v0.7.1 a Blackhole y un servidor HTTP `/predict`.
+Es relevante ahora porque demuestra inferencia VLA en bucle cerrado sobre silicio no-GPU con decodificacion de 10 pasos Euler y hasta 16 pasos configurables en tiempo de ejecucion sin recompilacion, y publica resultados medidos tanto en SimplerEnv Bridge WidowX como en BridgeDataV2 con el robot WidowX de 7 grados de libertad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA unificada: Qwen2.5-VL-3B como prefijo vision-language más bucle de denoising por flow-matching; ejecutada como megakernel persistente de 3 etapas sobre TTNN/tt-metal |
-| Parámetros totales | 3.8B (EO-1, según la model card) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Arena de backbone en `bfp8` (8 bancos, 3.01 GB); pesos servidos desde `lerobot/eo1-base`; otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponible |
+| Arquitectura | VLA unificado: backbone Qwen2.5-VL-3B (transformer, 36 capas) + cabezal de flow matching con integracion Euler |
+| Parametros totales | 3.800 millones (3,8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; buckets de prompt compilados de 256, 384 y 512 tokens |
+| Tipos de cuantizacion | bfp8 de 8 bancos en la arena del backbone (3,01 GB); resto no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No se incluyen pesos en este repositorio; se descargan en tiempo de ejecución desde `lerobot/eo1-base`. Formato concreto de los ficheros de pesos: no disponible |
+| Formato de pesos | no disponible (paquete de kernel y pesos referenciados desde lerobot/eo1-base en Hugging Face Hub) |
 
 ## Arquitectura y entrenamiento
 
-La pieza central es un megakernel persistente de tres etapas con arena compartida. `EO1_VISION` procesa la entrada visual, `EO1_PREFIX` ejecuta el prefijo del modelo de lenguaje Qwen2.5-VL-3B y `EO1_DENOISE_LOOP` realiza el bucle de denoising por flow-matching con 36 pasos (`36L`) y `N=1..16` sin recaptura, apoyándose en un búfer de control en DRAM (`ctrl_buf`). Las tres etapas comparten una única arena de backbone de 3.01 GB en `bfp8` con 8 bancos, lo que evita duplicar el peso del modelo entre prefijo y denoising.
+El modelo subyacente es EO-1, un VLA de 3,8B que combina un backbone Qwen2.5-VL-3B con un cabezal de flow matching para generar acciones continuas. Sobre ese modelo, este repositorio aporta la implementacion de inferencia en Tenstorrent Blackhole: tres etapas persistentes de `ttnn.generic_op` (`EO1_VISION`, `EO1_PREFIX` y `EO1_DENOISE_LOOP`) que comparten una unica arena de backbone de 3,01 GB en bfp8, distribuida en 8 bancos y 36 capas. El denoising alcanza 8,47 ms por paso a 355,9 GB/s, con `num_steps` configurable en tiempo de ejecucion entre 1 y 16 pasos Euler mediante `ctrl_buf` en DRAM, sin recaptura de kernels.
 
-Los anillos ELF de 5-RISC están todos por debajo de 128 KiB: `EO1_VISION` ocupa 98.32 KiB, `EO1_PREFIX` 75.48 KiB y `EO1_DENOISE_LOOP` 73.19 KiB. El digest del código fuente del kernel es `5dad4f853b31704d`. El bucle de denoising sostiene 8.47 ms por paso con un ancho de banda efectivo de DRAM de 355.7 GB/s.
-
-No hay información disponible en la model card sobre los datos de entrenamiento del modelo base EO-1, el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Los pesos no se distribuyen en este repositorio: se descargan del Hub en tiempo de ejecución y se referencian desde `lerobot/eo1-base`.
+El paquete se compila para una malla Tensix de 11x10 y tres buckets de prompt (256, 384 y 512). Los anillos ELF de 5 RISC ocupan 98,3, 75,5 y 73,2 KiB, por debajo del limite de 128 KiB, con digest de fuente de kernel `5dad4f853b31704d`. El autor indica que los pesos provienen de lerobot/eo1-base y que el checkpoint de bucle cerrado usado en SimplerEnv es IPEC-COMMUNITY/eo1-qwen25_vl-bridge. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones robóticas por flow-matching a partir de observaciones visuales y de lenguaje (política VLA).
-- Comprensión de entradas vision-language heredada del prefijo Qwen2.5-VL-3B.
-- Ejecución de un bucle de denoising configurable con `N` de 1 a 16 sin recaptura de estado.
-- Inferencia determinista bit a bit (`max_diff = 0.0`) en la implementación Blackhole.
-- Servicio HTTP mediante `/predict` en el servidor incluido en `tt-lerobot`.
-- Compatibilidad con la librería LeRobot v0.7.1 a través del port Blackhole.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Generacion de acciones roboticas continuas en tareas de manipulacion (VLA) a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Inferencia en bucle cerrado en simulador (SimplerEnv Bridge WidowX sobre SAPIEN 2.2) con 13/20 aciertos (65,0%) y 4/4 tareas resueltas.
+- Rollout abierto sobre el dataset real BridgeDataV2 con el robot WidowX de 7 grados de libertad: 148 de 148 frames procesados en Blackhole, MAE XYZ zero-shot de 8,18 mm frente a ground truth.
+- Control de pasos de denoising en tiempo de ejecucion (`num_steps` de 1 a 16, por defecto 10) sin recompilacion.
+- Soporte de tres buckets de prompt precompilados (256, 384, 512) y malla Tensix de 11x10.
+- Servidor HTTP FastAPI con endpoints `/health`, `/info` y `/predict` para integracion externa.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad de texto general en la informacion disponible.
 
 ## Casos de uso
 
-- Control de robots manipuladores en bucle cerrado: el megakernel persistente elimina la puesta en marcha repetida del kernel entre visión, prefijo y denoising, de modo que el bucle de control se ejecuta en 42.50 ms con `N=1` y 118.75 ms con `N=10` en un solo chip Blackhole.
-- Despliegue en QuietBox 2 (`p300c`) y sistemas `p150`: el paquete está específicamente adaptado a la malla `11 × 10` de trabajadores `tensix`, lo que permite integrar la política en equipos de inferencia Tenstorrent sin transcodificar los pesos.
-- Inferencia con presupuesto de latencia variable: los presets `b256`, `b384` y `b512` combinados con `N=1`, `N=5` y `N=10` permiten elegir el equilibrio entre tiempo de cómputo y calidad de la trayectoria generada, desde 42.50 ms hasta 138.91 ms.
-- Servicio remoto de políticas robóticas: el servidor `code/server/app.py` expone `/predict` por HTTP en el puerto indicado, lo que permite desacoplar la política del brazo robótico y consumirla desde un cliente de control.
-- Investigación en robótica con paridad numérica frente a PyTorch: la verificación de 5 de 5 observaciones con PCC 0.9983–0.9997 y determinismo bit-exacto facilita validar implementaciones TTNN frente a la referencia en CPU/GPU.
-- Búsqueda de hiperparámetros de denoising: la ausencia de recaptura entre pasos (`N=1..16` sobre `ctrl_buf`) permite barrer el número de pasos de flow-matching sin reconstruir el contexto visual en cada iteración.
-- Integración con pipelines LeRobot: el port `tt-lerobot` permite reutilizar las convenciones de datos y entrenamiento de LeRobot v0.7.1 manteniendo los pesos de `lerobot/eo1-base`.
+- Evaluacion de politicas VLA en simulacion: ejecutar el checkpoint de bucle cerrado IPEC-COMMUNITY/eo1-qwen25_vl-bridge sobre SimplerEnv Bridge WidowX para medir tasa de exito en tareas como `spoon_on_towel`, `carrot_on_plate`, `stack_cube` y `put_eggplant_in_basket` con latencia de 118,90 ms por paso.
+- Validacion offline sobre datasets reales de robotica: reproducir el rollout abierto sobre `IPEC-COMMUNITY/bridge_orig_lerobot` (WidowX 7-DoF) para comprobar el error XYZ frente a ground truth (8,18 mm MAE) antes de desplegar una politica.
+- Prototipado de control en tiempo real sobre hardware Tenstorrent: usar el servidor HTTP con `/predict` para integrar el modelo en un bucle de control que requiera respuestas por debajo de 120 ms por paso, con la ventaja de no depender de GPU.
+- Benchmarking de paridad numerica: comparar las salidas del kernel bfp8 con la referencia FP32 usando el PCC publicado (0,999964 en simulacion y 0,999988 en dataset real) para validar puertos o cambios de kernel.
+- Investigacion en megakernels persistentes: reutilizar la arquitectura de tres etapas con arena compartida de 3,01 GB como plantilla para portar otros modelos VLA o transformers de tamano similar a Blackhole.
+- Servicio de inferencia robotica en borde: desplegar el paquete en un QuietBox 2 p300c para ejecutar la politica EO-1 en local, sin servidores GPU externos, con la configuracion `b256_n10` por defecto a 118,61-118,75 ms por replay.
+- Ajuste de latencia por caso de uso: seleccionar presets como `b256_n1` (42,50 ms), `b256_n5` (76,34 ms) o `b512_n10` (139,2 ms) segun el presupuesto de tiempo y el tamano de prompt del entorno.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en un único chip Blackhole con malla escalable `11 × 10` `tensix`:
+Resultados publicados en la model card:
 
-| Preset (`11×10` `tensix`) | Mediana de replay | p10 | p90 | Ancho de banda efectivo de DRAM |
+| Benchmark | Modo | Checkpoint / dataset | Resultado | Latencia | Paridad PCC vs FP32 |
+|---|---|---|---|---|---|
+| SimplerEnv Bridge WidowX (SAPIEN 2.2) | Bucle cerrado en simulacion | IPEC-COMMUNITY/eo1-qwen25_vl-bridge | 13/20 (65,0%), 4/4 tareas | 118,90 ms dispositivo (125,81 ms HTTP) | 0,999964 (1,000 fisico) |
+| BridgeDataV2 WidowX (4 tareas reales, 148 frames) | Rollout abierto sobre dataset real | lerobot/eo1-base sobre bridge_orig_lerobot | 8,18 mm MAE XYZ zero-shot | 118,61 ms (68,8x frente a CPU) | 0,999988 (0,32 mm de diferencia) |
+
+Rendimiento por preset en un chip Blackhole con malla 11x10:
+
+| Preset | Mediana de replay | p10 | p90 | Ancho de banda efectivo DRAM |
 |---|---|---|---|---|
-| `b256_n1` | 42.50 ms | 42.44 ms | 42.62 ms | 157.8 GB/s |
-| `b256_n5` | 76.34 ms | 76.28 ms | 76.48 ms | 245.7 GB/s |
-| `b256_n10` | 118.75 ms | 118.67 ms | 118.83 ms | 284.8 GB/s |
-| `b384_n1` | 57.49 ms | 57.45 ms | 57.67 ms | 116.7 GB/s |
-| `b384_n5` | 91.91 ms | 91.81 ms | 92.01 ms | 204.1 GB/s |
-| `b384_n10` | 134.94 ms | 134.87 ms | 135.10 ms | 250.7 GB/s |
-| `b512_n1` | 59.41 ms | 59.29 ms | 59.53 ms | 112.9 GB/s |
-| `b512_n5` | 94.76 ms | 94.65 ms | 94.88 ms | 198.0 GB/s |
-| `b512_n10` | 138.91 ms | 138.75 ms | 139.12 ms | 243.5 GB/s |
+| b256_n1 | 42,50 ms | 42,44 ms | 42,62 ms | 157,8 GB/s |
+| b256_n5 | 76,34 ms | 76,28 ms | 76,48 ms | 245,7 GB/s |
+| b256_n10 (por defecto) | 118,61-118,75 ms | 118,67 ms | 118,83 ms | 284,8 GB/s (355,9 en denoise) |
+| b384_n1 / b384_n10 | 57,49 ms / 134,8 ms | - | - | - |
+| b512_n10 | 139,2 ms | - | - | - |
 
-Otros datos de rendimiento declarados:
-
-| Métrica | Valor |
-|---|---|
-| Paridad frente a PyTorch FP32 | 5 de 5 observaciones PASS; PCC 0.9983–0.9997 |
-| Determinismo | Bit-exacto, `max_diff = 0.0` |
-| Aceleración frente a CPU FP32 | 76.9×–116.5× |
-| Latencia con `N=10` | 118.75 ms en dispositivo; 120.7 ms extremo a extremo |
-| Bucle de denoising | 8.47 ms por paso con 355.7 GB/s efectivos de DRAM |
-| Anillo ELF `EO1_VISION` | 98.32 KiB |
-| Anillo ELF `EO1_PREFIX` | 75.48 KiB |
-| Anillo ELF `EO1_DENOISE_LOOP` | 73.19 KiB |
-| Digest del código fuente del kernel | `5dad4f853b31704d` |
-
-No hay resultados publicados de MMLU, HumanEval, GSM8K u otros benchmarks de lenguaje en la información disponible; las métricas anteriores son exclusivamente de ejecución y paridad numérica.
+Desglose de la tarea SimplerEnv: `spoon_on_towel` 3/5, `carrot_on_plate` 4/5, `stack_cube` 4/5 y `put_eggplant_in_basket` 2/5, con intervalo de confianza de Wilson al 95% de [43,3%, 81,9%].
 
 ## Requisitos de hardware
 
-- Acelerador requerido: un chip Tenstorrent Blackhole, ya sea en tarjeta `p150` o en QuietBox 2 `p300c`.
-- Malla de cómputo: `11 × 10` trabajadores `tensix` escalables.
-- Memoria: la arena de backbone compartida ocupa 3.01 GB en `bfp8` sobre memoria del dispositivo; el requisito total de memoria del sistema no está disponible.
-- VRAM para inferencia: no aplica en el sentido de GPU; no disponible como cifra para GPU.
-- GPU recomendadas: no aplica; el paquete es específico de Tenstorrent Blackhole y no se documenta ejecución en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no disponible; no se describe ruta de ejecución en GPU de consumo.
-- Opciones de despliegue: servidor HTTP `/predict` incluido en `tt-lerobot` (`python code/server/app.py --weights lerobot/eo1-base --port 20000`); vLLM, llama.cpp, Ollama y TGI no están soportados por este paquete.
-- Latencia: entre 42.50 ms (`b256_n1`) y 138.91 ms (`b512_n10`) por inferencia en un chip Blackhole.
-- Throughput: no disponible como cifra de peticiones por segundo; el ancho de banda efectivo de DRAM medido oscila entre 112.9 GB/s y 284.8 GB/s según el preset.
+- Hardware objetivo: chip Tenstorrent Blackhole p150 o QuietBox 2 p300c, con malla Tensix de 11x10. No se ejecuta en GPU ni en CPU como destino principal (la comparativa con CPU se usa solo como referencia de latencia).
+- Memoria: la arena de backbone ocupa 3,01 GB en bfp8 (8 bancos, 36 capas) compartida entre prefijo y bucle de denoising.
+- Compatibilidad con GPU de consumo: no disponible; el paquete esta compilado para el kernel y la malla Tensix de Blackhole.
+- Despliegue: servidor FastAPI incluido en el repositorio `tt-lerobot` (`python code/server/app.py --weights lerobot/eo1-base --port 20000`), con configuracion de entorno mediante `scripts/tt_env.sh 1chip 0`.
+- Latencia: 42,50 ms (b256_n1) a 139,2 ms (b512_n10); 118,61-118,75 ms en la configuracion por defecto b256_n10; 8,47 ms por paso de denoising a 355,9 GB/s.
+- Throughput: no disponible de forma explicita; la latencia por replay y el ancho de banda efectivo son los indicadores publicados.
+- No se documentan requisitos para vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `changh95/eo1-base-p150` | 3.8B | No disponible | 42.50–138.91 ms por inferencia en 1 Blackhole; PCC 0.9983–0.9997 frente a PyTorch FP32 | MIT | Hugging Face + repo `tt-lerobot` |
-| `lerobot/eo1-base` | 3.8B | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face (pesos de referencia) |
-| Alternativas VLA de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| eo1-base-p150 (este) | 3,8B | Buckets 256/384/512 | SimplerEnv 13/20 (65,0%), 118,90 ms; BridgeDataV2 8,18 mm MAE, 118,61 ms | MIT | Hugging Face (repo de 0,0 GB, dependiente de lerobot/eo1-base); port en GitHub |
+| lerobot/eo1-base | 3,8B | no disponible | No disponible en la informacion proporcionada | no disponible | Hugging Face |
+| IPEC-COMMUNITY/eo1-qwen25_vl-bridge | 3,8B (base EO-1) | no disponible | Usado como checkpoint del resultado SimplerEnv 13/20 | no disponible | Hugging Face |
 
-La model card no incluye comparaciones con otros modelos VLA, por lo que no se dispone de datos de rendimiento de terceros para contrastar.
+No se dispone de datos de benchmarks de otros VLA comparables (por ejemplo, modelos basados en Qwen2.5-VL o politicas de BridgeDataV2 de terceros) en la informacion proporcionada, por lo que no se incluye una comparativa numerica adicional.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de hardware: requiere Tenstorrent Blackhole con malla `11 × 10` `tensix`; no hay ruta documentada para GPU NVIDIA, AMD ni CPU.
-- Los pesos no están incluidos en el repositorio y se descargan en tiempo de ejecución desde `lerobot/eo1-base`; la reproducibilidad depende de la disponibilidad y la versión de ese repositorio.
-- No se han publicado métricas de calidad de tarea (tasa de éxito en manipulación, generalización a escenas no vistas), solo métricas de paridad numérica y latencia.
-- No se declaran idiomas soportados ni capacidades multilingües.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento fuera de distribución en robótica.
-- No hay datos sobre el entrenamiento del modelo base, por lo que se desconoce la composición del dataset y sus posibles sesgos.
-- La licencia MIT se aplica a este paquete; deben verificarse por separado las condiciones de los pesos de `lerobot/eo1-base` y de las dependencias (Qwen2.5-VL-3B, TTNN, tt-metal) antes de un uso comercial.
-- El paquete es reciente (creado el 26 de diciembre de 2026) y no registra descargas ni "likes", por lo que carece de validación comunitaria.
-- El digest del código fuente del kernel (`5dad4f853b31704d`) debe comprobarse si se requiere trazabilidad de la compilación.
+- El paquete esta ligado a una arquitectura concreta: chip Blackhole, malla Tensix 11x10 y buckets de prompt fijos (256, 384, 512). Cambiar la malla o el bucket requiere recompilacion.
+- La cuantizacion bfp8 introduce diferencias frente a FP32 (PCC 0,999964 en simulacion, 0,999988 en dataset real, 0,32 mm de diferencia en XYZ); en tareas con tolerancias muy estrictas conviene verificar la paridad.
+- El resultado en SimplerEnv es de 13/20 con un intervalo de confianza amplio [43,3%, 81,9%]; el tamano de muestra es pequeno (5 intentos por tarea) y la tarea `put_eggplant_in_basket` solo logra 2/5.
+- `num_steps` por defecto es 10; reducir pasos acelera la inferencia pero puede degradar la calidad de la trayectoria de accion, y la informacion disponible no cuantifica esa degradacion.
+- No se documentan sesgos, comportamiento multilingue ni riesgos de alucinacion especificos; el modelo es un VLA y no un asistente de texto general, por lo que no debe usarse como tal.
+- La licencia MIT aplica a este paquete; no se especifica en la informacion disponible la licencia de los pesos base lerobot/eo1-base ni del checkpoint bridge, por lo que conviene verificarla antes de uso comercial.
+- Riesgo operativo: el entorno de ejecucion depende de `ttnn`/`tt-metal` y del digest de kernel `5dad4f853b31704d`; cambios de version del stack pueden invalidar los kernels compilados.
+- La cuantizacion en bfp8 y la arena compartida de 3,01 GB implican restricciones de memoria si se intenta anadir etapas adicionales o aumentar el bucket de prompt mas alla de 512.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/changh95/eo1-base-p150
-- Modelo base (pesos): https://huggingface.co/lerobot/eo1-base
-- Port de LeRobot v0.7.1 a Blackhole: https://github.com/changh95/tt-lerobot
-- Documentación de servicio: `SERVING.md` en el repositorio `tt-lerobot`
-- Detalles de presets de rendimiento: `PERF_PRESETS.md` en el repositorio `tt-lerobot`
+- Modelo en Hugging Face: https://huggingface.co/changh95/eo1-base-p150
+- Modelo base: https://huggingface.co/lerobot/eo1-base
+- Checkpoint de bucle cerrado Bridge: https://huggingface.co/IPEC-COMMUNITY/eo1-qwen25_vl-bridge
+- Repositorio del port: https://github.com/changh95/tt-lerobot
+- Dataset BridgeDataV2 en formato LeRobot: https://huggingface.co/datasets/IPEC-COMMUNITY/bridge_orig_lerobot
+- Detalles de la demo SimplerEnv: demo/simplerenv/README.md y demo/simplerenv/manifest.json (en el repositorio del modelo)
+- Detalles de la demo BridgeDataV2: demo/README.md y demo/manifest.json (en el repositorio del modelo)
+- Servicio HTTP y contrato `/predict`: SERVING.md (en el repositorio del modelo)
+- Presets de rendimiento: PERF_PRESETS.md (en el repositorio del modelo)

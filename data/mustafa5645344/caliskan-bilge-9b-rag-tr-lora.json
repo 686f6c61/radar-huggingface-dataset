@@ -5,7 +5,7 @@
   "author": "Mustafa5645344",
   "url": "https://huggingface.co/Mustafa5645344/Caliskan-Bilge-9B-RAG-TR-LoRA",
   "created_at": "2026-12-25T21:39:50.000Z",
-  "updated_at": "2026-12-25T22:18:53.000Z",
+  "updated_at": "2026-12-28T12:35:28.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,68 +2,69 @@
 
 ## Resumen
 
-visdrone-rfdetr-nano es un modelo de deteccion de objetos para imagenes aereas obtenidas con dron, resultado del ajuste fino de Roboflow/rf-detr-nano sobre el conjunto de datos VisDrone-DET. Lo publica el usuario dronefreak en Hugging Face dentro del proyecto DetectionBench, que agrupa una familia de detectores evaluados con una misma receta y protocolo de medicion. La arquitectura es un Detection Transformer (DETR) de la familia RF-DETR, con backbone derivado de DINOv2, y el checkpoint tiene 30,5 millones de parametros.
+visdrone-rfdetr-nano es un modelo de deteccion de objetos para imagen aerea y de dron, resultado del ajuste fino de Roboflow/rf-detr-nano sobre el conjunto VisDrone2019-DET. Lo publica el usuario dronefreak dentro del proyecto DetectionBench, una iniciativa que unifica receta de entrenamiento y evaluacion para comparar familias de detectores sobre el mismo banco de pruebas. El modelo resuelve la deteccion de objetos pequenos y muy densos (vehiculos, peatones, ciclistas) capturados desde altitud, un escenario donde los detectores genericos pierden recall.
 
-El modelo resuelve la deteccion de objetos pequenos y muy densos en escenas capturadas desde altitud: el conjunto de VisDrone-DET contiene de media unas 53 cajas anotadas por imagen, y aproximadamente el 69% de ellas ocupan menos del 0,1% del area de la imagen. Sobre el split de test a 640 px alcanza un mAP@50 de 37,92 y un mAP@50-95 de 20,88, con una latencia de red de 2,31 ms (433 FPS) medida con TensorRT en bf16 sobre una RTX 4070 SUPER.
+La arquitectura es un Detection Transformer (DETR) de la familia RF-DETR, con 30,5 millones de parametros y entrenamiento a 640 px. Sobre el split de test de VisDrone-DET declara 37,92 de mAP@50 y 20,88 de mAP@50-95, con una latencia de 2,31 ms por imagen (433 FPS) medida en TensorRT bf16 sobre una RTX 4070 SUPER. Su relevancia actual radica en que ofrece una alternativa DETR sin NMS, con precision alta (69,02) y un coste computacional bajo frente a detectores YOLO de tamano equivalente.
 
-Su relevancia actual es practica: es una alternativa ligera y Apache 2.0 (en lo relativo a los pesos) frente a detectores YOLO de tamano nano y small en tareas de vision aerea, con la particularidad de que no requiere NMS en la etapa de inferencia. Conviene advertir que la licencia del conjunto de datos de origen, CC BY-NC-SA 3.0, restringe el uso a investigacion no comercial.
+El modelo se distribuye con licencia Apache 2.0, pero el conjunto de datos de entrenamiento (VisDrone) es CC BY-NC-SA 3.0, lo que introduce una restriccion de uso no comercial que conviene evaluar antes de llevarlo a produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detection Transformer (RF-DETR Nano), backbone derivado de DINOv2 |
-| Parametros totales | 30,5 M |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen a 640 px durante el entrenamiento) |
-| Tipos de cuantizacion | no disponible (la model card solo documenta ejecucion en bf16 con TensorRT) |
-| Idiomas soportados | no disponible (modelo de vision sin componente de lenguaje) |
-| Licencia | apache-2.0 (pesos); el dataset de origen VisDrone es CC BY-NC-SA 3.0 |
-| Formato de pesos | checkpoint PyTorch (.pth); repositorio en safetensors segun los metadatos de Hugging Face |
+| Arquitectura | Detection Transformer (RF-DETR, familia DETR) |
+| Parametros totales | 30,5 M (dato declarado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision); resolucion de entrenamiento 640 px |
+| Tipos de cuantizacion | No disponible (se menciona ejecucion en TensorRT bf16 para la medicion de latencia) |
+| Idiomas soportados | No disponible (modelo de vision, sin componente de lenguaje) |
+| Licencia | Apache 2.0 (modelo); el dataset VisDrone es CC BY-NC-SA 3.0 |
+| Formato de pesos | checkpoint_best_total.pth (PyTorch); el repositorio incluye tambien safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Roboflow/rf-detr-nano, un detector de la familia RF-DETR publicada en ICLR 2026, que combina un backbone visual preentrenado tipo DINOv2 con un decoder de transformer para deteccion. Al ser un DETR, la asignacion de objetivos y la prediccion de cajas se resuelven de extremo a extremo, de modo que la inferencia no necesita supresion de no maximos (NMS), tal como indica la model card al medir la latencia.
+El modelo es un detector basado en transformer de la familia RF-DETR (Real-Time Detection Transformer), derivado de Roboflow/rf-detr-nano. Emplea un backbone con representaciones visuales tipo DINOv2, segun las referencias citadas en la model card, y un decodificador DETR que produce las detecciones directamente sin necesidad de supresion de no maximos (NMS). El modelo cuenta con 30,5 M de parametros y opera a una resolucion de 640 px, que es el tamano usado durante el entrenamiento.
 
-El ajuste fino se realizo sobre Voxel51/VisDrone2019-DET con la receta de DetectionBench: 100 epocas configuradas, con parada temprana en la epoca 68 y paciencia de 20, batch de 14, resolucion de 640 px, optimizador AdamW con tasa de aprendizaje 0,0001 y semilla 42. El conjunto de entrenamiento presenta un desequilibrio de clases severo: `car` (42,21%) y `pedestrian` (23,12%) concentran dos tercios de las cajas anotadas, mientras que `awning-tricycle` (0,95%) y `tricycle` (1,40%) son minoritarias, y la clase `others` no tiene ninguna instancia anotada en entrenamiento, por lo que su AP es siempre cero. No se documentan fases de refinamiento adicional ni tecnicas de decodificacion especulativa.
+El ajuste fino se realizo con la receta de DetectionBench: 100 epochs planificados, detenidos en el epoch 69 con paciencia 20, batch de 14 imagenes, resolucion de 640 px, optimizador AdamW con learning rate 0,0001 y semilla 42. El conjunto de datos es VisDrone2019-DET, caracterizado por una densidad extrema de objetos pequenos: aproximadamente 53 cajas anotadas por imagen de media, con cerca del 69 % de las cajas cubriendo menos del 0,1 % del area de la imagen. Existe un desequilibrio severo de clases: `car` (42,21 %) y `pedestrian` (23,12 %) suman dos tercios de las anotaciones, mientras que `awning-tricycle` (0,95 %) y `tricycle` (1,40 %) son clases raras, y `others` no tiene ninguna instancia anotada en el conjunto de entrenamiento.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes aereas y capturas de dron, con las once clases de VisDrone-DET: pedestrian, people, bicycle, car, van, truck, tricycle, awning-tricycle, bus, motor y others.
-- Deteccion de objetos extremadamente pequenos y escenas de alta densidad (unas 53 cajas por imagen de media).
-- Inferencia de red sin NMS, lo que simplifica el postprocesado y reduce la latencia.
-- Integracion directa con la libreria `rfdetr` de Python mediante `RFDETRNano(pretrain_weights=...)` y llamadas `model.predict(...)` con umbral de confianza configurable.
-- Exportacion a TensorRT en bf16 documentada por el autor para despliegue de baja latencia.
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multimodales de lenguaje.
+- Deteccion de objetos en imagen aerea y de dron a 640 px, con 11 clases de VisDrone-DET: pedestrian, people, bicycle, car, van, truck, tricycle, awning-tricycle, bus, motor y others.
+- Deteccion en escenarios de alta densidad de objetos pequenos (cerca de 53 cajas por imagen).
+- Inferencia sin NMS: el decodificador DETR elimina la necesidad de postprocesado con supresion de no maximos.
+- Salida con umbral de confianza configurable en la API de prediccion (`threshold=0.25` en el ejemplo de la model card).
+- Ejecucion en tiempo real: 2,31 ms por imagen (433 FPS) en TensorRT bf16 sobre RTX 4070 SUPER.
+- Integracion con la libreria `rfdetr` y carga de pesos mediante `huggingface_hub`.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo ni procesamiento de lenguaje natural, ni de tool calling o modo agente: es un modelo puramente de vision por ordenador.
 
 ## Casos de uso
 
-- Vigilancia y analisis de trafico aereo urbano: deteccion de vehiculos (car, van, truck, bus) en imagenes de dron; la clase `car` alcanza 74,24 de mAP@50, lo que la hace fiable para conteo y seguimiento de flujo vehicular.
-- Monitorizacion de aglomeraciones de personas: las clases `pedestrian` y `people` permiten estimar densidad de personas en eventos o espacios publicos, siempre con la cautela de su menor precision (30,04 y 23,86 de mAP@50 respectivamente).
-- Inspeccion de infraestructura con dron: deteccion de vehiculos y elementos en imagenes capturadas a altitud, integrada en pipelines de procesamiento por lotes o en tiempo real si se exporta a TensorRT.
-- Analitica de aparcamiento y ocupacion: conteo de vehiculos por imagen en vuelos programados, aprovechando la ventaja de latencia (2,31 ms por imagen en RTX 4070 SUPER) para procesar secuencias de video completas.
-- Investigacion academica en deteccion de objetos pequenos: el modelo sirve como linea base reproducible de la familia RF-DETR en el benchmark VisDrone-DET, con codigo y datos de evaluacion en DetectionBench.
-- Prototipado de sistemas de vision embarcados en dron: con 30,5 M de parametros y un repositorio de 0,4 GB, el modelo es lo bastante ligero para pruebas en plataformas con recursos limitados, aunque la latencia en hardware embarcado no esta documentada.
-- Seguimiento de obras y urbanismo: deteccion de vehiculos y maquinaria en vuelos periodicos para inventariar cambios en una zona, comparando detecciones entre fechas.
+- Videovigilancia urbana con drones: el modelo detecta vehiculos, peatones y ciclistas en imagenes capturadas desde altitud con una latencia de 2,31 ms por fotograma, lo que permite procesar video a tiempo real en un flujo de vigilancia.
+- Analisis de trafico aereo y conteo de vehiculos: la clase `car` alcanza 74,24 de mAP@50, por lo que es adecuada para estimar densidad de trafico y ocupacion viaria a partir de capturas de dron.
+- Busqueda y rescate en entornos abiertos: la deteccion de `people` y `pedestrian` (30,04 y 23,86 de mAP@50) permite localizar personas en imagenes aereas de zonas extensas con objetos pequenos.
+- Inspeccion de infraestructuras y obras: combinada con un pipeline de captura periodica por dron, el modelo puede inventariar vehiculos y maquinaria en obra con una precision del 69,02 %.
+- Sistemas de gestion de flotas de drones: la inferencia sin NMS y el bajo coste (30,5 M de parametros) permiten desplegar el detector en el borde (edge) sobre hardware de bajo consumo para navegacion reactiva.
+- Benchmarking de detectores: el modelo forma parte del zoo de DetectionBench sobre VisDrone-DET, por lo que sirve como referencia comparable frente a las familias YOLO con la misma receta de entrenamiento y evaluacion.
+- Prototipado de deteccion aerea en investigacion: con licencia Apache 2.0 en los pesos y soporte de la libreria `rfdetr`, es util para experimentos academicos sobre objetos pequenos y comparativas de arquitecturas DETR frente a YOLO.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (split de test a 640 px, metrica de Supervision; precision y recall al umbral de confianza que maximiza F1 con IoU 0,5; valores marcados como no verificados en el model-index):
+Resultados declarados por el autor del modelo (no verificados) sobre el split de test de VisDrone-DET, medidos con Supervision mAP a 640 px. La precision y el recall se calculan en la confianza que maximiza F1 con IoU 0,5. La latencia corresponde a TensorRT bf16, batch 1, RTX 4070 SUPER, red solamente (sin NMS). La exactitud se midio en PyTorch, no sobre el motor bf16.
 
 | Metrica | Valor |
-|---|---|
-| mAP@50 | 37,92 |
-| mAP@50-95 | 20,88 |
-| Precision | 69,02 |
-| Recall | 46,21 |
+|---|---:|
+| mAP@50 (%) | 37,92 |
+| mAP@50-95 (%) | 20,88 |
+| Precision (%) | 69,02 |
+| Recall (%) | 46,21 |
 | Parametros | 30,5 M |
-| FLOPs | no disponible |
-| Latencia | 2,31 ms (433 FPS), TensorRT bf16, batch 1, RTX 4070 SUPER, solo red |
+| FLOPs | No disponible |
+| Latencia | 2,31 ms (433 FPS) |
 
-Resultados por clase (mismo split de test):
+Resultados por clase declarados en la model card:
 
 | Clase | mAP@50 | mAP@50-95 |
-|---|---|---|
+|---|---:|---:|
 | pedestrian | 30,04 | 12,08 |
 | people | 23,86 | 8,43 |
 | bicycle | 16,54 | 6,70 |
@@ -76,69 +77,68 @@ Resultados por clase (mismo split de test):
 | motor | 36,35 | 13,84 |
 | others | 0,00 | 0,00 |
 
-Comparativa del zoo VisDrone-DET publicado por el autor con la misma receta:
+Comparativa dentro del zoo VisDrone-DET de DetectionBench (misma receta y evaluacion):
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
-|---|---|---|---|---|---|
+|---|---:|---:|---:|---:|---:|
 | YOLO26m | 49,11 | 29,24 | 60,21 | 49,76 | 6,31 |
 | YOLO11m | 48,03 | 28,56 | 59,34 | 48,30 | 6,14 |
 | YOLOv9m | 47,62 | 28,52 | 59,26 | 48,40 | 7,75 |
-| YOLOv10m | 46,73 | 27,72 | 59,23 | 47,35 | no medido |
+| YOLOv10m | 46,73 | 27,72 | 59,23 | 47,35 | No medido |
 | YOLOv8m | 45,47 | 26,94 | 57,86 | 46,39 | 6,49 |
 | YOLOv9s | 45,38 | 26,95 | 56,95 | 46,19 | 3,31 |
 | YOLO26s | 44,87 | 26,43 | 56,44 | 45,41 | 2,65 |
-| YOLOv10s | 44,51 | 26,28 | 55,97 | 45,61 | no medido |
+| YOLOv10s | 44,51 | 26,28 | 55,97 | 45,61 | No medido |
 | YOLO11s | 43,64 | 25,88 | 54,48 | 45,01 | 2,49 |
 | YOLOv8s | 43,47 | 25,77 | 56,09 | 44,51 | 2,53 |
 | YOLOv9t | 40,67 | 23,73 | 52,84 | 41,78 | 1,95 |
 | YOLO26n | 39,90 | 22,95 | 51,14 | 42,08 | 1,32 |
-| YOLOv10n | 39,80 | 23,08 | 51,22 | 41,50 | no medido |
+| YOLOv10n | 39,80 | 23,08 | 51,22 | 41,50 | No medido |
 | YOLOv8n | 39,69 | 23,03 | 52,02 | 41,36 | 1,18 |
 | RF-DETR Medium | 39,62 | 21,99 | 70,62 | 46,76 | 2,42 |
 | YOLO11n | 39,52 | 23,00 | 51,49 | 41,02 | 1,30 |
 | RF-DETR Small | 39,13 | 21,68 | 64,38 | 49,47 | 2,36 |
-| RF-DETR Nano (este modelo) | 37,92 | 20,88 | 69,02 | 46,21 | 2,31 |
+| RF-DETR Nano | 37,92 | 20,88 | 69,02 | 46,21 | 2,31 |
 
-Nota del autor sobre la comparativa: las latencias se midieron con TensorRT bf16, batch 1, en RTX 4070 SUPER, solo red; los YOLO se evaluaron a 1280 px y los RF-DETR a 640 px, y el NMS de YOLOv8, YOLOv9 y YOLO11 no esta incluido en los tiempos. La exactitud se midio en PyTorch, no sobre el motor bf16.
+Nota: la latencia de YOLO se midio a 1280 px y la de RF-DETR a 640 px; el NMS de YOLOv8, YOLOv9, YOLO11 y YOLO26 no esta incluido en las cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card; el autor no publica cifras de memoria. Con 30,5 M de parametros, el peso en bf16 es del orden de decenas de megabytes, pero el espacio de activaciones a 640 px no esta cuantificado en la informacion proporcionada.
-- GPU recomendadas: RTX 4070 SUPER es la unica GPU documentada en las mediciones del autor (2,31 ms por imagen con TensorRT bf16). No se publican mediciones en A100, H100 ni otras GPU de centro de datos.
-- GPU de consumo: el rendimiento se mide precisamente en una GPU de consumo (RTX 4070 SUPER), por lo que la inferencia en tarjetas de esa gama esta verificada por el autor; el rendimiento en GPUs de gama inferior no esta documentado.
-- Opciones de despliegue: libreria `rfdetr` para PyTorch y exportacion a TensorRT bf16 documentada. No se mencionan soporte de llama.cpp, Ollama ni TGI, logicos por otra parte en un detector de vision.
-- Latencia y throughput: 2,31 ms por imagen (433 FPS) con TensorRT bf16, batch 1, solo red, en RTX 4070 SUPER. El rendimiento en PyTorch no esta cuantificado.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 30,5 M de parametros, el peso en fp32 ronda los 122 MB y en bf16 unos 61 MB, por lo que el consumo de memoria es bajo y el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: la medicion oficial de latencia se realizo sobre una NVIDIA RTX 4070 SUPER con TensorRT bf16. Por su bajo coste, es adecuado tambien para GPUs de gama media y para hardware de borde, aunque no se han publicado mediciones en esos dispositivos.
+- Cabe en GPU consumer: si, dado el reducido numero de parametros y las resoluciones de entrada de 640 px; no se especifican modelos concretos adicionales a la RTX 4070 SUPER.
+- Opciones de despliegue: TensorRT (bf16, usado para la latencia declarada), libreria `rfdetr` en PyTorch para carga e inferencia, y carga de pesos via `huggingface_hub`. No se especifica soporte de llama.cpp, Ollama, vLLM ni TGI (runtimes orientados a modelos de lenguaje).
+- Latencia y throughput estimados: 2,31 ms por imagen y 433 FPS en TensorRT bf16, batch 1, RTX 4070 SUPER, sin NMS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | mAP@50 (VisDrone) | mAP@50-95 | Latencia (ms) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | mAP@50 (VisDrone) | Latencia (ms) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| RF-DETR Nano (este) | 30,5 M | 37,92 | 20,88 | 2,31 | apache-2.0 (pesos); dataset CC BY-NC-SA 3.0 | Hugging Face |
-| RF-DETR Small | no disponible | 39,13 | 21,68 | 2,36 | no disponible en la informacion | Hugging Face |
-| RF-DETR Medium | no disponible | 39,62 | 21,99 | 2,42 | no disponible en la informacion | Hugging Face |
-| YOLOv11n | no disponible | 39,52 | 23,00 | 1,30 | no disponible en la informacion | no disponible |
-| YOLOv8n | no disponible | 39,69 | 23,03 | 1,18 | no disponible en la informacion | no disponible |
-| YOLO26n | no disponible | 39,90 | 22,95 | 1,32 | no disponible en la informacion | no disponible |
+| visdrone-rfdetr-nano | 30,5 M | 640 px | 37,92 | 2,31 (TensorRT bf16, RTX 4070 SUPER) | Apache 2.0 (pesos); dataset CC BY-NC-SA 3.0 | Hugging Face (dronefreak/visdrone-rfdetr-nano) |
+| RF-DETR Small (zoo VisDrone) | No disponible | 640 px | 39,13 | 2,36 | No disponible | Zoo DetectionBench |
+| RF-DETR Medium (zoo VisDrone) | No disponible | 640 px | 39,62 | 2,42 | No disponible | Zoo DetectionBench |
+| YOLO11n (zoo VisDrone) | No disponible | 1280 px | 39,52 | 1,30 (sin NMS) | No disponible | Zoo DetectionBench |
+| YOLO26n (zoo VisDrone) | No disponible | 1280 px | 39,90 | 1,32 (sin NMS) | No disponible | Zoo DetectionBench |
 
-Observaciones: frente a los YOLO nano de la comparativa, este modelo obtiene un mAP@50 ligeramente inferior (37,92 frente a 39,52-39,90) pero una precision notablemente superior (69,02 frente a 51,14-52,02) y una latencia comparable o mejor sin necesidad de NMS. Frente a RF-DETR Small y Medium, el Nano saca 1,2 y 1,7 puntos de mAP@50 respectivamente, a cambio de menor precision que Small (64,38) y menor que Medium (70,62), aunque su latencia es la mas baja de la familia RF-DETR. La comparativa de latencias es aproximada porque los YOLO se evaluaron a 1280 px y los RF-DETR a 640 px.
+Frente a los detectores YOLO de tamano nano, el modelo obtiene un mAP@50 algo inferior (37,92 frente a 39,52 de YOLO11n y 39,90 de YOLO26n), pero presenta una precision notablemente superior (69,02 frente a 51,49 y 51,14) y evita el NMS. Dentro de la propia familia RF-DETR, las variantes Small y Medium mejoran ligeramente el mAP (39,13 y 39,62) a costa de una latencia muy similar.
 
 ## Limitaciones y advertencias
 
-- Desequilibrio de clases severo: `car` y `pedestrian` concentran dos tercios de las anotaciones de entrenamiento; las clases `tricycle` y `awning-tricycle` tienen menos del 1,5% de las cajas y su rendimiento es bajo (25,28 y 21,91 de mAP@50).
-- La clase `others` no tiene instancias anotadas en entrenamiento y su AP es siempre cero; no debe usarse en produccion.
-- Riesgo de falsos positivos y omisiones en objetos muy pequenos: aproximadamente el 69% de las cajas de VisDrone ocupan menos del 0,1% del area de la imagen, un regimen donde la deteccion es intrinsecamente dificil (recall global de 46,21).
-- Restriccion de licencia relevante: aunque los pesos se publican bajo Apache 2.0, el conjunto VisDrone es CC BY-NC-SA 3.0, de investigacion no comercial; el autor advierte de que esta restriccion se aplica a cualquier modelo entrenado con el, no solo a las imagenes.
-- Los resultados de los benchmarks estan marcados como no verificados en el model-index y proceden del propio autor; la exactitud se midio en PyTorch y no sobre el motor TensorRT bf16 utilizado para la latencia.
-- No hay informacion sobre sesgos demograficos ni geograficos mas alla del desequilibrio de clases, ni sobre dominios distintos de las capturas aereas de VisDrone.
-- El entrenamiento se detuvo antes de completar las 100 epocas previstas (parada en la 68), por lo que el margen de mejora con un entrenamiento completo no esta documentado.
-- No se documentan cuantizaciones (INT8, FP16 fuera de bf16, etc.) ni requisitos de memoria, lo que dificulta planificar despliegues fuera de GPUs de gama alta de consumo.
+- Restriccion de licencia por el dataset: aunque los pesos se publican con Apache 2.0, VisDrone se distribuye bajo CC BY-NC-SA 3.0 (uso no comercial, investigacion), y la model card advierte de que esta restriccion aplica a cualquier modelo entrenado con el, no solo a las imagenes originales. Es un caveat critico para uso comercial en produccion.
+- Clase `others` inutilizable: no tiene ninguna instancia anotada en el conjunto de entrenamiento, por lo que su AP es siempre 0 y las detecciones de esa clase no son fiables.
+- Desequilibrio severo de clases: `car` y `pedestrian` concentran dos tercios de las anotaciones, mientras que `awning-tricycle` y `tricycle` son raras; las clases minoritarias (bicycle con 16,54 mAP@50, awning-tricycle con 21,91, tricycle con 25,28) presentan un rendimiento bajo.
+- Objetos pequenos y densidad extrema: cerca del 69 % de las cajas cubren menos del 0,1 % del area de la imagen, lo que limita el recall en escenas aerea muy lejanas (recall global del 46,21 %).
+- Dominio especifico: el modelo esta ajustado a imagenes aereas de dron a 640 px; no hay datos que respalden su rendimiento en imagen natural, terrestre o a otras resoluciones.
+- Metricas no verificadas: los resultados de benchmarks estan declarados por el autor (verified: false) y la exactitud se midio en PyTorch, no sobre el motor TensorRT bf16 usado para la latencia.
+- Riesgo de falsos negativos y positivos: el recall moderado y el umbral de confianza seleccionado implican que, en produccion, debera calibrarse el umbral segun el caso de uso y validarse con datos propios.
+- Ausencia de soporte linguistico o multimodal: no sirve para tareas de texto, agente o tool calling, solo para deteccion de objetos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/visdrone-rfdetr-nano
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
 - Dataset VisDrone2019-DET: https://huggingface.co/datasets/Voxel51/VisDrone2019-DET
-- Paper de VisDrone (Vision meets drones): https://arxiv.org/abs/1804.07437
-- Paper de RF-DETR (ICLR 2026): https://arxiv.org/abs/2511.09554
-- Paper de DINOv2: https://arxiv.org/abs/2304.07193
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-nano
+- Paper VisDrone (arXiv:1804.07437): https://arxiv.org/abs/1804.07437
+- Paper RF-DETR (arXiv:2511.09554): https://arxiv.org/abs/2511.09554
+- Paper DINOv2 (arXiv:2304.07193): https://arxiv.org/abs/2304.07193

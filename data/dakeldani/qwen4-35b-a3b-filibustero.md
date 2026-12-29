@@ -1,89 +1,75 @@
 # dakeldani/Qwen4-35B-A3B-filibustero
 
 ## Resumen
+`dakeldani/Qwen4-35B-A3B-filibustero` es una publicacion de terceros que redistribuye el modelo base `Qwen/Qwen4-35B-A3B` en formato GGUF cuantizado para su uso con `llama.cpp`. El autor del repositorio, `dakeldani`, no es el desarrollador original del modelo: la ficha tecnica del modelo base (arquitectura, entrenamiento, datos y benchmarks) no aparece en la informacion disponible, por lo que solo puede documentarse con precision el envoltorio de cuantizacion y sus metadatos.
 
-`dakeldani/Qwen4-35B-A3B-filibustero` es una redistribución cuantizada del modelo base `Qwen/Qwen4-35B-A3B`, publicada por el usuario dakeldani en Hugging Face. Se trata de una variante de arquitectura MoE (Mixture of Experts) con 35B de parámetros nominales en el nombre y 56.376.690.560 parámetros totales según los metadatos del Hub, orientada a generación de texto y distribuida en formatos compatibles con llama.cpp y GGUF, además de safetensors.
+El repositorio esta etiquetado como arquitectura MoE (`moe`) y `text-generation`, con cuantizacion declarada (`quantized`) y compatibilidad con endpoints de inferencia (`endpoints_compatible`). La nomenclatura del nombre sugiere 35B de parametros totales con 3B activos, pero los metadatos del Hub declaran 56.376.690.560 parametros en los pesos completos, una discrepancia que no se resuelve con la informacion disponible.
 
-El modelo se presenta como una versión cuantizada del Qwen4-35B-A3B original, con licencia Apache 2.0 y acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de la descarga. Su relevancia radica en que permite ejecutar un MoE de gran tamaño en entornos con recursos limitados gracias a las cuantizaciones GGUF, aunque el repositorio ocupa 911,5 GB, lo que sugiere que contiene múltiples variantes de cuantización en lugar de un único archivo.
-
-No se dispone de información detallada sobre el proceso de cuantización, los idiomas soportados ni los datos de entrenamiento en la información proporcionada. La ficha se limita a los datos verificables del Hub y a inferencias claramente marcadas como tales.
+Su relevancia practica es acotada: con 1.030 descargas y 2 likes a fecha de actualizacion (28 de diciembre de 2026), es una variante secundaria pensada para ejecucion local, no una referencia de rendimiento. El repositorio esta en acceso restringido (gated) y ocupa 911,5 GB.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; detalles de capas y expertos no disponibles |
-| Parametros totales | 56.376.690.560 (según metadatos del Hub) |
-| Parametros activos | No disponible (el nombre indica A3B, pero no se confirma en los metadatos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (cuantizado); niveles concretos no disponibles |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Libreria | llama.cpp |
-| Tamano del repo | 911,5 GB |
-| Acceso | Restringido (gated) |
+| Arquitectura | MoE (segun etiqueta `moe` del Hub); detalles de bloques no disponibles |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre indica 35B, discrepancia sin resolver |
+| Parametros activos | no disponible (el nombre sugiere ~3B, sin confirmar) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF cuantizado (niveles concretos no disponibles) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (libreria `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
+La unica informacion estructural disponible es la etiqueta `moe`, que indica un transformer de mezcla de expertos, y el modelo base declarado `Qwen/Qwen4-35B-A3B`. No se dispone de datos sobre numero de capas, dimension de atencion, numero de expertos por capa, mecanismo de enrutamiento ni sobre si emplea atencion completa o variantes de contexto extendido.
 
-La arquitectura es de tipo MoE (Mixture of Experts) según los tags del repositorio (`moe`), con un total de 56.376.690.560 parámetros según los metadatos del Hub. El nombre del modelo sugiere 35B de parámetros totales y 3B activos por token, pero esta información no está confirmada en los metadatos disponibles y debe tratarse como no verificada.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Tampoco se documenta el proceso de cuantización aplicado por el autor para generar los archivos GGUF. El modelo base es `Qwen/Qwen4-35B-A3B`, desarrollado por el equipo Qwen de Alibaba, pero no se incluyen detalles de su entrenamiento en la información proporcionada.
+No hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset, fases de RLHF o DPO, ni sobre tecnicas de decodificacion especulativa o atencion lineal. Tampoco se documenta el proceso de cuantizacion aplicado (metodo, calibracion, nivel de bits, impacto medido en perplejidad). Todo lo relativo al entrenamiento debe consultarse en la ficha del modelo base `Qwen/Qwen4-35B-A3B`, no en este repositorio.
 
 ## Capacidades
-
-- Generación de texto en formato conversacional y de completado, según el pipeline `text-generation`.
-- Compatibilidad con llama.cpp, lo que permite inferencia local en CPU y GPU con cuantizaciones GGUF.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia gestionadas.
-- Capacidades de razonamiento, código, matemáticas, tool calling, agentes o multilingüismo: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto autoregresiva en el modo `text-generation`, unica tarea declarada en el pipeline.
+- Ejecucion local via `llama.cpp` y compatibilidad con servidores compatibles con endpoints.
+- Arquitectura MoE con parametros activos reducidos respecto al total, lo que permite inferencia con menor computo por token si se confirman los valores del modelo base.
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
-
-- Inferencia local en estaciones de trabajo: al estar distribuido en GGUF y ser compatible con llama.cpp, el modelo puede ejecutarse en equipos con GPU de consumo o incluso en CPU, permitiendo prototipado y pruebas sin depender de infraestructura cloud.
-- Despliegue en entornos con requisitos de privacidad: la licencia Apache 2.0 y la posibilidad de ejecución local permiten integrar el modelo en pipelines internos donde los datos no pueden salir de la organización.
-- Evaluación comparativa de cuantizaciones: el repositorio de 911,5 GB sugiere que contiene múltiples variantes GGUF, lo que lo hace útil para medir el impacto de distintas cuantizaciones en calidad y latencia sobre un mismo modelo base.
-- Integración en servidores compatibles con la API de OpenAI: el tag `endpoints_compatible` indica que puede servirse a través de endpoints estándar, facilitando su uso como backend en aplicaciones existentes.
-- Generación de texto en aplicaciones de chat y asistentes: el pipeline `text-generation` y el formato conversacional permiten usarlo como motor de respuestas en asistentes virtuales, siempre que se validen sus capacidades reales mediante pruebas.
-- Experimentación académica con modelos MoE: investigadores pueden estudiar el comportamiento de un MoE de 56B parámetros en entornos con recursos limitados gracias a las cuantizaciones disponibles.
+- Inferencia local en estaciones de trabajo: el formato GGUF permite cargar el modelo con `llama.cpp` en equipos con GPU consumer o CPU, siempre que la cuantizacion elegida y la memoria disponible sean coherentes con el tamano de pesos declarado.
+- Prototipado rapido de aplicaciones de generacion de texto: el tag `endpoints_compatible` facilita exponer el modelo mediante un servidor local con API compatible con los clientes habituales, sin reescribir el codigo de integracion.
+- Pruebas de calidad tras cuantizacion: sirve como artefacto para evaluar cuanto degrada la cuantizacion GGUF respecto al modelo base en tareas concretas del equipo, comparando salidas con el original.
+- Despliegue en entornos sin acceso a nodos GPU grandes: al ser un MoE cuantizado, puede ejecutarse en servidores con memoria limitada, sujeto a la verificacion de los requisitos reales del repositorio.
+- Experimentacion academica con modelos de terceros: util para investigadores que comparan variantes cuantizadas de un mismo modelo base manteniendo licencia apache-2.0.
+- Banco de pruebas de tooling de inferencia: permite validar versiones nuevas de `llama.cpp` o de ponentes GGUF frente a un modelo MoE de tamano medio.
+- Uso como paso intermedio en pipelines de evaluacion automatica: generar respuestas masivamente sin coste de API, con cuota y trazabilidad propias.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma exacta. Como referencia orientativa, un modelo MoE de 56B parámetros totales con ~3B activos requiere cargar todos los pesos en memoria; en cuantización de 4 bits se estiman del orden de 28-32 GB de VRAM, y en 8 bits del orden de 56-60 GB. Estas cifras son estimaciones basadas en el tamaño de parámetros y no están confirmadas por el autor.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, serían necesarias GPU con 40-80 GB de VRAM (A100 40/80 GB, H100) para cuantizaciones altas, o GPUs de consumo (RTX 4090 con 24 GB) solo con cuantizaciones agresivas y posible offload a CPU.
-- Cabe en GPU de consumo: probablemente solo con cuantizaciones de 4 bits o inferiores y offload parcial; no confirmado.
-- Opciones de despliegue: llama.cpp (librería declarada), servidores compatibles con endpoints, y potencialmente Ollama o vLLM si se generan los formatos adecuados; no confirmado para vLLM/TGI.
+- VRAM estimada: no disponible. El repositorio declara 56.376.690.560 parametros en los metadatos del Hub, lo que implicaria del orden de 113 GB en FP16 y aproximadamente 28-32 GB en cuantizaciones de 4 bits, cifras orientativas no confirmadas por el autor.
+- El tamano del repositorio (911,5 GB) es mucho mayor que cualquier variante de inferencia individual, lo que sugiere la coexistencia de multiples ficheros GGUF; no se detalla que cuantizaciones incluye.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU consumer: no disponible; depende de la cuantizacion y, si se confirma el tamano de 35B, no cabria en GPUs de 24 GB en 4 bits.
+- Opciones de despliegue: `llama.cpp` (libreria declarada), servidores compatibles con endpoints; vLLM, Ollama y TGI no estan confirmados en la informacion disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| dakeldani/Qwen4-35B-A3B-filibustero | 56,4B totales (MoE) | No disponible | Apache 2.0 | Gated en HF |
-| Qwen/Qwen4-35B-A3B (base) | 35B nominales (MoE) | No disponible | No disponible | No disponible |
-| Alternativas MoE de tamano similar | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos alternativos de la misma categoría. La única referencia directa es el modelo base `Qwen/Qwen4-35B-A3B`, del que no se incluyen especificaciones detalladas en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| dakeldani/Qwen4-35B-A3B-filibustero | 56,4B declarados en metadatos; nombre indica 35B-A3B | no disponible | apache-2.0 | Gated en Hugging Face | Cuantizacion GGUF de terceros |
+| Qwen/Qwen4-35B-A3B (modelo base) | no disponible | no disponible | no disponible | Referenciado como base | Fuente original; contiene arquitectura y datos de entrenamiento |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables |
 
 ## Limitaciones y advertencias
-
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar el modelo, lo que puede bloquear pipelines automatizados.
-- Tamaño del repositorio de 911,5 GB: la descarga completa es inviable en la mayoría de entornos; conviene descargar solo el archivo GGUF o safetensors necesario.
-- Proceso de cuantización no documentado: no se especifican los niveles de cuantización, el método empleado ni las métricas de degradación de calidad, por lo que la fidelidad respecto al modelo base es incierta.
-- Idiomas soportados no disponibles: no se puede garantizar un buen rendimiento multilingüe sin validación previa.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin confirmar el límite real.
-- Riesgo de alucinación: no cuantificado en la información disponible; debe evaluarse empíricamente antes de uso en producción.
-- Sesgos conocidos: no disponibles; al ser una redistribución de un modelo base, hereda los sesgos de este, que no se documentan.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una redistribución conviene verificar que el modelo base y los archivos derivados cumplen las condiciones de la licencia original.
-- El nombre del modelo ("filibustero") y el autor no aportan garantías de calidad ni de mantenimiento; se recomienda tratar el repositorio como una contribución de la comunidad y validar su comportamiento antes de adoptarlo.
+- Discrepancia de parametros: los metadatos del Hub indican 56.376.690.560 parametros frente a la nomenclatura "35B-A3B" del nombre del repositorio; verificar antes de dimensionar hardware.
+- El repositorio es una cuantizacion de terceros no oficial; no hay garantias de fidelidad, calibracion ni pruebas de regresion frente al modelo base.
+- Riesgo de alucinacion: no evaluado ni documentado por el autor; aplican las limitaciones habituales de un modelo de lenguaje.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; el comportamiento multilingue no esta verificado.
+- Longitud de contexto: no disponible, lo que impide planificar tareas de contexto largo.
+- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que cambia la distribucion y puede condicionar automatizaciones.
+- Licencia apache-2.0 declarada en el repositorio, pero la licencia del modelo base no se indica en la informacion disponible; revisar la ficha del base antes de uso comercial.
+- No hay resultados de benchmarks ni metricas de latencia, por lo que no se recomienda su uso en produccion sin evaluacion propia.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/dakeldani/Qwen4-35B-A3B-filibustero
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Repositorio en Hugging Face: https://huggingface.co/dakeldani/Qwen4-35B-A3B-filibustero
+- Modelo base referenciado: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

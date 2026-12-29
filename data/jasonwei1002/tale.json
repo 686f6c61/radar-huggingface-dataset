@@ -5,7 +5,7 @@
   "author": "jasonwei1002",
   "url": "https://huggingface.co/jasonwei1002/TALE",
   "created_at": "2026-12-06T05:50:16.000Z",
-  "updated_at": "2026-12-06T06:01:58.000Z",
+  "updated_at": "2026-12-28T09:25:51.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -22,7 +22,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

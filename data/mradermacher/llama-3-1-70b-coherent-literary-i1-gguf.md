@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Llama-3.1-70B-Coherent-Literary-i1-GGUF es una coleccion de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base Llama-3.1-70B-Coherent-Literary de sylvestris. Se trata de un modelo derivado de Llama 3.1 70B, afinado para la generacion de texto literario coherente, distribudo en 24 variantes de cuantizacion (desde Q2_K_S hasta Q6_K, pasando por IQ1_S/IQ2/IQ3/IQ4 y Q4_0/Q4_1) con el objetivo de facilitar la inferencia en hardware diverso, desde GPUs de consumo hasta servidores.
+Llama-3.1-70B-Coherent-Literary-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base sylvestris/Llama-3.1-70B-Coherent-Literary, un ajuste fino de Llama 3.1 70B orientado a la generacion de ficcion literaria y narrativa de largo alcance. El modelo original se entrena con tecnicas de unlikelihood training y esta disenado para mantener coherencia narrativa en contextos extensos, una tarea en la que los modelos base suelen degradarse.
 
-La relevancia de este repositorio reside en que ofrece versiones comprimidas con calibracion imatrix (quants ponderados), lo que permite ejecutar un modelo de 70.000 millones de parametros en entornos con memoria limitada sin tener que recurrir a pesos en precision completa. El repositorio ocupa 98,7 GB y los metadatos del Hub indican 70.553.706.560 parametros en el modelo completo.
+El paquete ofrece cuantizaciones con imatrix (calibradas con pesos de importancia) en un rango muy amplio de precisiones, desde IQ1_S (15,4 GB) hasta Q6_K (58,0 GB), lo que permite ejecutar un modelo de 70.553.706.560 parametros en hardware muy diverso, incluido un unico equipo con GPUs de consumo en los formatos de 2 a 4 bits. El repositorio ocupa 753,2 GB y acumula 9.637 descargas desde su publicacion el 26 de diciembre de 2026.
 
-No se dispone de informacion sobre la licencia, los idiomas soportados ni el pipeline en los metadatos del Hub, por lo que estos datos se marcan como no disponibles.
+Su relevancia practica es doble: por un lado, permite experimentar con un modelo de 70B especializado en generacion literaria sin necesidad de infraestructura de datacenter; por otro, es un ejemplo claro de como las cuantizaciones i1 con imatrix de mradermacher facilitan el despliegue local de modelos especializados mediante llama.cpp u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Llama 3.1 70B) |
-| Parametros totales | 70.553.706.560 (pesos completos en metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S (24 variantes) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (convert_type: hf) |
+| Arquitectura | Transformer (Llama 3.1, decodificador denso); detalles de capas y cabezas no disponibles |
+| Parametros totales | 70.553.706.560 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la ficha; el modelo base Llama 3.1 soporta hasta 128.000 tokens y el ajuste esta orientado a long-context |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, ademas de archivo imatrix (0,2 GB) |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base esta en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-Los datos disponibles no describen la arquitectura mas alla de que el modelo deriva de Llama 3.1 70B mediante conversion a GGUF (convert_type: hf) y cuantizacion con calibracion imatrix (quantize_version 2, output_tensor_quantised 1). No se especifica si la cuantizacion emplea decodificacion especulativa, atencion lineal u otras tecnicas de aceleracion; la unica indicacion tecnica es el uso de quants ponderados/imatrix, que ajustan la precision de cada tensor segun su importancia calibrada en lugar de aplicar una cuantizacion uniforme.
+El modelo subyacente es sylvestris/Llama-3.1-70B-Coherent-Literary, derivado de Llama 3.1 70B mediante ajuste fino con entrenamiento de unlikelihood (penalizacion de continuaciones improbables o incoherentes) y el framework `loom` citado en las etiquetas. La arquitectura es la del transformer denso de Llama 3.1: 70.553.706.560 parametros, atencion estandar con RoPE y soporte nativo de contexto largo en la familia Llama 3.1. No se dispone de informacion detallada sobre el corpus de ajuste, el numero de tokens empleados, ni si hubo fases de RLHF o DPO adicionales. El objetivo declarado del ajuste es la ficcion literaria y la generacion narrativa coherente (`literary-fiction`, `long-context`, `narrative-generation`).
 
-No se documentan detalles del dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si se aplico RLHF o DPO. Tampoco se confirma la arquitectura interna (Mixture of Experts, transformer denso o hibrida), por lo que no procede afirmar nada al respecto.
+Las cuantizaciones de mradermacher con prefijo i1 se generan con calibracion por imatrix (archivo incluido en el repo de 0,2 GB), que estima la importancia de cada tensor para preservar mejor la calidad en precisiones bajas. El autor indica que las cuantizaciones IQ suelen ser preferibles a las cuantizaciones no-IQ de tamano similar, y sugiere i1-Q4_K_M (42,6 GB, "fast, recommended") como opcion equilibrada, con i1-Q4_K_S (40,4 GB) como "optimal size/speed/quality" y i1-Q6_K (58,0 GB) como practicamente equivalente a un Q6_K estatico.
 
 ## Capacidades
 
-- Generacion de texto en general, con las capacidades heredadas de Llama 3.1 70B (razonamiento, codigo y matematicas en funcion del afinado), segun la informacion disponible de la base; no hay mediciones especificas publicadas.
-- Afinado especifico para prosa literaria coherente, segun el nombre del modelo base (Coherent-Literary).
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible (depende de la plantilla y del afinado del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no disponibles (no se declaran idiomas en el Hub).
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
-- Compatibilidad con endpoints: el tag endpoints_compatible indica que el repositorio puede servirse a traves de endpoints compatibles de Hugging Face.
+- Generacion de texto en ingles con enfasis en ficcion literaria, narrativa de largo alcance y coherencia de trama y personajes.
+- Manejo de contextos extensos (herencia de Llama 3.1), adecuado para capitulos completos o continuaciones de historia.
+- Modelo base, no instruct: no se documenta entrenamiento de seguir instrucciones ni modo conversacional.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso estructurado.
+- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma de la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento ("thinking").
 
 ## Casos de uso
 
-- Generacion de prosa literaria y narrativa larga: el modelo esta afinado para coherencia literaria y puede usarse en herramientas de escritura asistida, generacion de capitulos, continuacion de relatos y estudios de estilo, aprovechando sus variantes Q4/Q5/Q6 para maximizar calidad de redaccion.
-- Despliegue en GPUs de consumo: las cuantizaciones Q2/IQ2 y IQ3 permiten ejecutar el modelo en equipos con VRAM limitada, lo que habilita prototipos y pruebas locales de redaccion y razonamiento sin infraestructura de servidor.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, idoneo para estudiar el intercambio calidad/tamano entre IQ1/IQ2, Q3, Q4, Q5 y Q6 en tareas de generacion literaria y recuperacion de conocimiento.
-- Servidores de inferencia en produccion con llama.cpp, Ollama o vLLM (formato GGUF): las variantes Q4_K_M y Q5_K_M sirven como punto de partida equilibrado para APIs internas de generacion de texto.
-- Fine-tuning posterior o destilado: las variantes de mayor calidad (Q6_K o pesos HF convertidos) pueden emplearse como base para ajuste especifico de dominio, siempre que la licencia y la disponibilidad de pesos originales lo permitan.
-- Investigacion en cuantizacion imatrix: las quants calibradas con imatrix son utiles para reproducir estudios sobre perdida de calidad y sesgo inducido por cuantizacion en modelos de 70B.
+- Continuacion de novelas y relatos largos: el modelo puede continuar capitulos extensos manteniendo coherencia de estilo y personajes gracias al contexto largo heredado de Llama 3.1 y al ajuste con unlikelihood training.
+- Generacion de ficcion asistida por autor: un escritor puede usar i1-Q4_K_M (42,6 GB) en un servidor local para explorar variantes de escenas, dialogos y descripciones sin depender de APIs.
+- Prototipado creativo en grupos de investigacion: validar tecnicas de ajuste por unlikelihood y su efecto en coherencia narrativa sobre un modelo Llama 3.1 70B.
+- Evaluacion de cuantizaciones: comparar la degradacion de calidad narrativa entre IQ1_S (15,4 GB), IQ2_M (24,2 GB), Q4_K_M (42,6 GB) y Q6_K (58,0 GB) para cuantificar el coste de la cuantizacion en tareas literarias.
+- Investigacion de texto sintetico: generar corpus narrativos en ingles para experimentos de modelado de historias, deteccion de autorias o analisis estilistico.
+- Despliegue local en una estacion de trabajo con una unica RTX 4090: las cuantizaciones de 2 a 3 bits (19,2 a 37,2 GB) permiten cargar el modelo en 24 a 48 GB de VRAM para generacion de texto interactiva.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: variable segun la variante. Para un modelo de 70B, las quants IQ1/IQ2 rondan aproximadamente 20-25 GB, las Q3/IQ3 en torno a 30-35 GB, las Q4 en torno a 40-45 GB, las Q5 en torno a 50 GB y las Q6 en torno a 60 GB (estimaciones orientativas; no hay cifras publicadas en la informacion disponible).
-- GPU recomendadas: para las variantes Q4/Q5/Q6, GPUs de clase servidor (A100 80 GB, H100 80 GB) o configuraciones multi-GPU; para variantes Q2/IQ2/IQ3, GPUs de consumo con 24 GB (RTX 4090, RTX 3090) pueden ser suficientes, aunque el rendimiento y la calidad se degradan.
-- Cabe en GPU de consumo: si con las variantes mas comprimidas, a costa de perdida de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM y servidores GGUF compatibles; el tag endpoints_compatible sugiere uso mediante endpoints de Hugging Face.
+- VRAM para inferencia segun cuantizacion: aproximadamente igual al tamano del archivo mas margen para el contexto KV. Ejemplos: i1-IQ1_S (15,4 GB), i1-IQ2_M (24,2 GB), i1-Q3_K_M (34,4 GB), i1-Q4_K_M (42,6 GB), i1-Q5_K_M (50,0 GB), i1-Q6_K (58,0 GB). Para long-context, anadir almacenamiento de KV cache proporcional a la longitud activa.
+- GPU recomendadas: dos A100 40 GB o una H100 80 GB para Q4_K_M a Q6_K; dos RTX 4090 (48 GB en total) para IQ3_M a Q4_K_M; una RTX 4090 (24 GB) solo admite cuantizaciones IQ1 o IQ2 con contexto limitado; GPU de 16 GB no son suficientes para este modelo.
+- Cabe en GPU de consumo: si, pero solo en configuraciones multi-GPU o en las cuantizaciones mas agresivas (IQ1/IQ2) de una unica GPU de 24 GB, con calidad reducida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores GGUF compatibles. No es un formato adecuado para vLLM o TGI (el repo no incluye pesos safetensors; el modelo base sylvestris/Llama-3.1-70B-Coherent-Literary si esta en transformers).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| mradermacher/Llama-3.1-70B-Coherent-Literary-i1-GGUF | 70.553.706.560 | no disponible | no disponible | no disponible | GGUF (24 variantes), 98,7 GB |
-| sylvestris/Llama-3.1-70B-Coherent-Literary (base) | 70.553.706.560 | no disponible | no disponible | no disponible | pesos HF |
-| Llama 3.1 70B (original) | ~70B | 128K (segun documentacion publica de Meta; no verificado en la informacion disponible) | no disponible en la informacion disponible | no disponible en la informacion disponible | pesos HF originales |
-
-No se dispone de datos de rendimiento para comparar cuantitativamente; la principal diferencia entre alternativas es el formato (GGUF cuantizado frente a pesos completos) y la calibracion imatrix.
+| mradermacher/Llama-3.1-70B-Coherent-Literary-i1-GGUF (analizado) | 70,5 B | Hasta 128K en la familia (no confirmado en la ficha) | llama3.1 | GGUF i1 con imatrix | Hugging Face, 9.637 descargas |
+| sylvestris/Llama-3.1-70B-Coherent-Literary | 70,5 B | No disponible | llama3.1 | Safetensors (transformers) | Hugging Face (base del analizado) |
+| mradermacher/Llama-3.1-70B-Coherent-Literary-GGUF (quants estaticos) | 70,5 B | No disponible | llama3.1 | GGUF estatico | Hugging Face (mismo autor) |
+| Meta Llama 3.1 70B | 70,5 B | 128K | llama3.1 (con condiciones) | Safetensors y multiples GGUF | Amplia disponibilidad |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada en el Hub: es imprescindible verificar la licencia del modelo base (Llama 3.1 70B) y del afinado de sylvestris antes de cualquier uso comercial.
-- Riesgo de alucinacion: inherente a modelos de 70B; no hay evaluaciones publicadas de fidelidad factual de este afinado.
-- Perdida de calidad por cuantizacion: las variantes IQ1/IQ2 y Q2_K introducen degradacion notable en tareas de razonamiento y matematicas; usar Q4_K_M o superior para produccion.
-- Idiomas no verificados: no se declaran idiomas en el Hub; no hay garantia de calidad multilingue mas alla del ingles.
-- Longitud de contexto no documentada para este repositorio ni para el afinado base.
-- El modelo esta orientado a prosa literaria; su desempeno en tareas tecnicas (codigo, matematicas, extraccion estructurada) no esta validado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso ni validacion independiente.
-- La cuantizacion imatrix depende de un dataset de calibracion no documentado aqui; sesgos de calibracion podrian afectar a dominios no representados.
+- Modelo base: no esta entrenado para seguir instrucciones, por lo que puede no responder correctamente a prompts de tipo "haz X"; requiere formatos de completado de texto.
+- Riesgo de alucinacion en contenidos factologicos; el ajuste prioriza coherencia narrativa sobre precision verificable.
+- Idiomas: solo ingles documentado; no se recomienda su uso en castellano u otros idiomas.
+- Licencia llama3.1: uso comercial permitido bajo la Llama 3.1 Community License, con requisitos de atribucion, politicas de uso aceptable y umbral de usuarios mensuales activos (700 millones) que obliga a solicitar licencia a Meta; revisar el texto completo de la licencia antes de desplegar en produccion.
+- Repositorio pesado: 753,2 GB totales; descargar solo los archivos de la cuantizacion deseada.
+- Las cuantizaciones por debajo de 3 bits (IQ1, IQ2, Q2_K) pueden degradar notablemente la coherencia narrativa; el autor marca IQ1_S como "for the desperate" y Q2_K_S como "very low quality".
+- Modelos GGUF de 70B requieren planificacion cuidadosa de la VRAM y del tamano de contexto para evitar OOM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/Llama-3.1-70B-Coherent-Literary-i1-GGUF
-- Modelo base afinado: https://huggingface.co/sylvestris/Llama-3.1-70B-Coherent-Literary
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Llama-3.1-70B-Coherent-Literary-i1-GGUF
+- Modelo base: https://huggingface.co/sylvestris/Llama-3.1-70B-Coherent-Literary
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/Llama-3.1-70B-Coherent-Literary-GGUF
+- Pagina de resumen de descargas del autor: https://hf.tst.eu/model#Llama-3.1-70B-Coherent-Literary-i1-GGUF
+- Ejemplo de uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones citada en la model card: https://www.nethype.de/huggi

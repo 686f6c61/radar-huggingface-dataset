@@ -2,56 +2,56 @@
 
 ## Resumen
 
-`tdm-baselines-recurrent-ippo` es un paquete de diez politicas entrenadas con Recurrent IPPO (Independent PPO con politica recurrente) para el benchmark MARL-BattleGrounds (MARL-BGs), un entorno de aprendizaje por refuerzo multiagente escrito en JAX donde dos equipos de cinco agentes heterogeneos (Mage, Warrior, Hunter, Rogue y Priest) se enfrentan en partidas de Team Deathmatch. Lo publica el grupo MARL-BattleGrounds, vinculado a la Universidad de Edimburgo, como parte de un conjunto de referencia de ocho metodos MARL entrenados diez veces cada uno.
+Recurrent IPPO (Team Deathmatch, Season 1) es un conjunto de diez equipos entrenados con aprendizaje por refuerzo multiagente (MARL) en MARL-BattleGrounds (MARL-BGs), un entorno de benchmark implementado en JAX donde dos equipos de cinco agentes (Mage, Warrior, Hunter, Rogue y Priest) se enfrentan en partidas de Team Deathmatch. Lo publica la organizacion MARL-BattleGrounds y el repositorio de Hugging Face contiene 527 checkpoints procedentes de diez ejecuciones de entrenamiento independientes (semillas 20261201 a 20261210), de hasta 250.675.200 pasos de entorno.
 
-Cada run se entreno durante 250.675.200 pasos de entorno (un paso equivale a un tick de juego) con semillas 20261201 a 20261210, y el repositorio almacena 527 checkpoints en total: el checkpoint elegido por run, el ultimo y aproximadamente uno cada cinco millones de pasos. La ejecucion es descentralizada (cada agente decide por separado) y sin mensajes entre companeros de equipo.
+El metodo es Recurrent IPPO (Independent Proximal Policy Optimization con politica recurrente), con ejecucion descentralizada: cada agente decide de forma independiente y sin mensajes entre companeros de equipo. El codigo del learner deriva de Mava, con ValueNorm tomado del codigo oficial de MAPPO. Es relevante ahora porque proporciona una linea base reproducible y de pesos abiertos para investigacion en MARL, con saves intermedios cada aproximadamente 5 millones de pasos que permiten usarlos como oponente, companero o inicializacion de nuevos entrenamientos.
 
-El interes practico del repositorio es doble: sirve como linea base reproducible para comparar algoritmos MARL en un entorno competitivo heterogeneo, y permite evaluar directamente agentes entrenados contra equipos scripted integrados en la libreria (como TDM-Alpha) mediante el paquete `marl-battlegrounds`. No es un modelo de lenguaje: es un conjunto de pesos de redes neuronales para control de agentes.
+El repositorio ocupa 1,6 GB repartidos en miles de ficheros pequenos. Los resultados de la temporada 1 se publican el 1 de enero de 2027; el modelo no es un modelo de lenguaje ni tiene capacidades de generacion de texto, vision o tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica recurrente (Recurrent IPPO) sobre redes neuronales implementadas en JAX; arquitectura exacta de la red no disponible |
-| Parametros totales | No disponible (pesos de 10 politicas, repositorio de 1,6 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (observaciones por tick de entorno; longitud de secuencia recurrente no disponible) |
-| Tipos de cuantizacion | No disponible (pesos en formato nativo de la libreria `marl-battlegrounds`) |
-| Idiomas soportados | No aplica (modelo de control de agentes, no de lenguaje) |
+| Arquitectura | Politica recurrente de aprendizaje por refuerzo (Recurrent IPPO), implementada en JAX; 5 agentes por equipo con roles Mage, Warrior, Hunter, Rogue y Priest |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos de RL en el formato nativo de la libreria marl-battlegrounds) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Formato nativo de `marl-battlegrounds` (carpetas `seed-<seed>/step-<step>/` con pesos y descripcion; no safetensors ni GGUF) |
+| Formato de pesos | Formato nativo de la libreria `marl-battlegrounds` (carpetas `seed-<seed>/step-<step>/` con pesos y descripcion); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El metodo es Recurrent IPPO: PPO independiente por agente con una politica recurrente que mantiene estado interno a lo largo de los ticks de la partida. El codigo del learner esta adaptado de Mava (InstaDeep) e incorpora ValueNorm procedente del codigo oficial de MAPPO (marlbenchmark/on-policy); el repositorio de MARL-BattleGrounds documenta los commits exactos, licencias y cambios realizados. La ejecucion es descentralizada y sin comunicacion entre companeros de equipo, lo que convierte a esta linea base en una referencia de un regimen de coordinacion minimo.
+Se trata de un metodo de policy gradient on-policy descentralizado (IPPO) con funcion de valor con normalizacion (ValueNorm) y politica recurrente. Cada uno de los cinco agentes del equipo actua de forma independiente y no intercambia mensajes con sus companeros, segun las reglas de ejecucion del leaderboard de MARL-BattleGrounds. El learner se adapta de Mava y de la implementacion oficial de MAPPO; los commits, licencias y cambios exactos estan documentados en `docs/method_sources.md` del repositorio GitHub.
 
-Se entrenaron diez runs con semillas 20261201 a 20261210, cada uno de 250.675.200 pasos de entorno. Tras el entrenamiento, los dos mejores checkpoints de cada run y el ultimo jugaron 480 partidas adicionales en los mapas de validacion 42 a 46 frente a los seis modelos de la temporada 0; el checkpoint elegido es el de mayor margen de puntos en esa validacion. El repositorio incluye `saves.csv` (una fila por checkpoint con semilla, paso, carpeta, si es el elegido y un digest de los pesos) y `runs.csv` (resultados agregados por run). No se incluyen el optimizador ni el critico.
+El entrenamiento se realizo con diez semillas (20261201 a 20261210), una ejecucion por semilla, de hasta 250.675.200 pasos de entorno (un paso equivale a un tick de una partida). Se generaron 527 saves, aproximadamente uno cada 5 millones de pasos. Cada ejecucion se entrena contra si misma y contra sus propios saves pasados, con 36 saves de los seis modelos de la temporada 0 y tres equipos scripted anteriores como oponentes en los ficheros de lanzamiento del paper. La seleccion del save de temporada 1 se hace por validacion: los dos mejores saves y el ultimo de cada ejecucion juegan 480 partidas adicionales en los mapas de validacion 42 a 46 contra los seis modelos de temporada 0, y se elige el de mayor margen de puntos (`validation_point_margin`). No se libera el estado de entrenamiento (critico, mezclador, optimizador), por lo que no es posible reanudar las ejecuciones originales.
 
 ## Capacidades
 
-- Control descentralizado de equipos de cinco agentes heterogeneos (Mage, Warrior, Hunter, Rogue y Priest) en Team Deathmatch.
-- Politica recurrente: integra informacion temporal a lo largo de los ticks sin necesidad de historial explicito.
-- Ejecucion sin mensajes entre companeros: cada agente actua solo con su observacion y su estado recurrente.
-- Evaluacion directa contra equipos scripted integrados (por ejemplo, TDM-Alpha) y contra los seis modelos de la temporada 0.
-- Carga e inferencia mediante la libreria `marl-battlegrounds` con `training.load_system` y `marl_bgs.evaluate`.
-- Soporte de GPU NVIDIA mediante el extra `cuda13` de la libreria; ejecucion en CPU no documentada.
-- No dispone de capacidades de generacion de texto, codigo, vision, audio ni tool calling.
+- Control de politicas multiagente en el entorno Team Deathmatch de MARL-BattleGrounds: cada agente decide su accion de forma descentralizada.
+- Coordinacion implicita de equipo sin mensajes entre companeros (restriccion del metodo, no una capacidad de comunicacion).
+- Uso como oponente o companero de entrenamiento en configuraciones de MARL y torneos del entorno.
+- Inicializacion de nuevos entrenamientos mediante `initial_actor` en `training.tuned_config`, cargando los pesos de un save concreto.
+- Evaluacion mediante `marl_bgs.evaluate(system, "tdm-alpha-v2", num_episodes=N)`.
+- Reproduccion completa del entrenamiento con `training.tuned_config("ippo", seed=...)` y `training.train(...)`, o via Hydra: `python -m marl_battlegrounds.experiments.train method=ippo seed=1 output_dir=runs/ippo`.
+- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, vision, audio, tool calling ni capacidades multilingues.
 
 ## Casos de uso
 
-- Linea base reproducible para investigacion MARL: cargar cualquiera de los diez checkpoints y comparar un metodo nuevo contra el en el mismo entorno, mapas y numero de partidas, usando `marl_bgs.evaluate` con `num_episodes` configurable.
-- Estudio de coordinacion sin comunicacion: estos equipos sirven como referencia de rendimiento cuando no hay mensajes entre companeros, lo que permite medir la ganancia aportada por metodos con comunicacion.
-- Analisis de robustez entre semillas: los diez runs permiten cuantificar la varianza del algoritmo (margen de puntos entre 2,54 y 4,95 en validacion) y estudiar sensibilidad a la inicializacion.
-- Evaluacion de curricula y checkpoints intermedios: con 527 checkpoints espaciados cada cinco millones de pasos se pueden trazar curvas de aprendizaje y detectar regresiones tardias.
-- Desarrollo de agentes scripted o heuristicos: TDM-Alpha y los modelos de la temporada 0 actuan como rivales fijos para validar nuevas heuristicas antes de entrenar.
-- Benchmarking de infraestructura de entrenamiento en JAX: el coste de 250 millones de pasos por run en diez semillas sirve para medir throughput de hardware y comparar configuraciones de aceleracion.
-- Docencia en aprendizaje por refuerzo multiagente: entorno con roles heterogeneos y recompensas por equipo, con codigo de learner abierto y resultados de referencia publicados.
+- Linea base de referencia en investigacion MARL: ejecutar `marl_bgs.evaluate` sobre los saves de temporada 1 y comparar margen de puntos, kills y deaths frente a metodos propios en los mismos mapas de validacion.
+- Entrenamiento por self-play con oponentes fijos: usar los 36 saves de temporada 0 y los tres equipos scripted, o los saves de este repositorio como `validation_opponents`, para medir progreso de forma consistente entre experimentos.
+- Inicializacion de nuevos experimentos: cargar un save concreto con `initial_actor=f"{folder}/{save}"` para estudiar ajuste fino de politicas recurrentes desde un punto intermedio de entrenamiento en lugar de desde cero.
+- Reproduccion academica del paper (arXiv:2610.14883): relanzar las diez semillas con los ficheros de lanzamiento de `scripts/paper_experiments/tdm_baselines` y verificar las tablas de `runs.csv`.
+- Estudio de robustez y generalizacion: evaluar saves de distintos pasos (de 0 a 250.675.200) sobre los mapas 42 a 46 para analizar como evoluciona el rendimiento y la estabilidad entre semillas.
+- Comparacion de metodos de agregacion de equipo: confrontar IPPO descentralizado sin mensajes con metodos con comunicacion o con ejecucion centralizada bajo las reglas del leaderboard.
+- Torneos y competiciones internas: cargar el directorio del save como participante en torneos de MARL-BattleGrounds para evaluar politicas frente a otros equipos publicados.
 
 ## Benchmarks y rendimiento
 
-Resultados de los checkpoints elegidos en 480 partidas de validacion (mapas 42 a 46) contra los seis modelos de la temporada 0. Las cifras son por partida, promediadas sobre mapas y rivales; una baja otorga 1 punto, o 2 si el enemigo cae en la Red Zone junto a su borde de aparicion.
+Los unicos datos de rendimiento disponibles son los resultados de validacion por ejecucion recogidos en `runs.csv`, promediados sobre mapas y oponentes (480 partidas por save, mapas 42 a 46, contra los seis modelos de temporada 0):
 
-| Semilla | Paso elegido | Margen de puntos | Bajas | Muertes |
+| Semilla | Save de temporada 1 | Margen de puntos | Kills | Deaths |
 |---|---:|---:|---:|---:|
 | 20261201 | 250.675.200 | 3,96 | 17,2 | 14,0 |
 | 20261202 | 240.156.672 | 4,11 | 16,8 | 13,8 |
@@ -64,47 +64,47 @@ Resultados de los checkpoints elegidos en 480 partidas de validacion (mapas 42 a
 | 20261209 | 219.103.232 | 3,92 | 17,1 | 14,0 |
 | 20261210 | 219.103.232 | 3,89 | 17,3 | 13,5 |
 
-No se han publicado en la informacion disponible resultados de benchmarks frente a los otros siete metodos del estudio; la comparativa completa figura en el paper arXiv:2610.14883 y en la tabla de clasificacion de marlbattlegrounds.com.
+El margen de puntos es la diferencia de puntos del equipo frente a su oponente por partida; una baja otorga 1 punto. Los resultados oficiales de la temporada 1 se publican el 1 de enero de 2027. No hay datos de MMLU, HumanEval ni GSM8K: no son aplicables a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 1,6 GB, pero corresponde a 527 checkpoints de diez politicas; el tamano de un checkpoint individual no se indica.
-- GPU recomendadas: no disponible. La libreria ofrece un extra `cuda13` para GPU NVIDIA, sin lista de modelos soportados.
-- Ejecucion en GPU de consumo: no confirmada en la documentacion; el entorno es JAX-nativo y las politicas son pequenas en comparacion con modelos de lenguaje, pero no hay cifras publicadas.
-- Opciones de despliegue: paquete `marl-battlegrounds[training]` (o `[training,cuda13]` para NVIDIA) con `training.load_system` y `marl_bgs.evaluate`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. Se documenta el coste de entrenamiento (250.675.200 pasos de entorno por run, diez runs) pero no el rendimiento de inferencia.
-- Nota operativa: descargar un equipo cada vez con `allow_patterns`; el repositorio contiene miles de ficheros pequenos y Hugging Face limita el numero de peticiones en cinco minutos.
+- Inferencia y evaluacion: la model card no indica VRAM concreta. Las politicas recurrentes de cinco agentes tienen pocos parametros en comparacion con un LLM; el cuello de botella es la simulacion del entorno en JAX, no el tamano de los pesos.
+- GPU recomendadas: la documentacion recomienda GPU para entrenar; existe extra de CUDA 13 (`pip install "marl-battlegrounds[training,cuda13]>=1.1.0"`). No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Entrenamiento completo: 250 millones de pasos de entorno por ejecucion; la model card indica explicitamente "use a GPU".
+- Despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI. El despliegue se hace con la libreria `marl-battlegrounds[training]>=1.1.0` mediante `training.load_system`, y los equipos se cargan desde una carpeta, no por nombre.
+- Descarga: el repositorio pesa 1,6 GB en miles de ficheros pequenos; se recomienda descargar un solo save cada vez con `snapshot_download` y `allow_patterns`, ya que Hugging Face limita el numero de peticiones por ventana de cinco minutos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos en la informacion proporcionada sobre los otros siete metodos MARL entrenados en el mismo estudio (sus repositorios existen, uno por metodo, pero no se detallan nombres, resultados ni tamanos). Como referencia interna de la misma categoria, los seis modelos de la temporada 0 actuan como rivales en la validacion, pero no se publican sus cifras en esta ficha.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Metodo | Ejecucion | Comunicacion | Saves liberados | Licencia |
 |---|---|---|---|---|---|
-| tdm-baselines-recurrent-ippo | No disponible | No aplica | Margen 2,54-4,95 en 480 partidas | Apache-2.0 | Hugging Face, repo 1,6 GB |
-| Otros metodos del estudio (7) | No disponible | No disponible | No disponible | No disponible | Repositorios separados, no detallados |
-| Modelos temporada 0 (6) | No disponible | No disponible | No disponible (usados como rivales) | No disponible | Listados en docs/released_models.md |
+| Recurrent IPPO (este repositorio) | IPPO recurrente | Descentralizada | Sin mensajes | 527 (10 semillas) | Apache-2.0 |
+| Modelos de temporada 0 de MARL-BattleGrounds | No disponible en la informacion | No disponible | No disponible | 36 saves (6 modelos) | No disponible en la informacion |
+| Equipos scripted de MARL-BattleGrounds | Guiones | No disponible | No disponible | 3 equipos | No disponible en la informacion |
+
+Los modelos de temporada 0 y los equipos scripted se usan como oponentes de referencia en los lanzamientos de este repositorio, pero sus especificaciones detalladas no estan en la informacion proporcionada. No se dispone de otros modelos MARL comparables en el material consultado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa texto, no genera codigo y no admite instrucciones en lenguaje natural. Cualquier uso fuera del entorno MARL-BattleGrounds requiere reentrenamiento.
-- Los pesos son especificos del benchmark: las observaciones, acciones y recompensas estan ligadas a MARL-BGs y a las reglas de Team Deathmatch (incluida la Red Zone).
-- Ejecucion descentralizada y sin mensajes entre companeros: el rendimiento depende de la coordinacion implicita aprendida y no de comunicacion explicita.
-- Varianza entre semillas apreciable: el margen de puntos en validacion oscila entre 2,54 y 4,95, y el checkpoint elegido varia entre 198.033.408 y 250.675.200 pasos.
-- Los checkpoints se seleccionan maximizando el margen en los mapas 42 a 46, por lo que pueden estar sobreajustados a esos mapas de validacion.
-- El repositorio no incluye optimizador ni critico: no permite reanudar el entrenamiento, solo inferencia y evaluacion.
-- La licencia Apache-2.0 permite uso comercial y modificacion, pero el codigo del learner deriva de Mava y del codigo oficial de MAPPO, cuyas condiciones se documentan en method_sources.md y conviene revisar antes de redistribuir.
-- No hay informacion sobre sesgos, alucinacion ni limitaciones de idioma porque no son aplicables a un modelo de control; el riesgo relevante es el rendimiento fuera de la distribucion de mapas y rivales de entrenamiento.
-- Descarga operativamente fragil: miles de ficheros pequenos y limites de peticiones de Hugging Face obligan a descargar checkpoint a checkpoint.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas conversacionales; cualquier expectativa de ese tipo es incorrecta.
+- Dominio restringido: solo funciona en el entorno Team Deathmatch de MARL-BattleGrounds (`tdm-alpha-v2` y mapas de validacion 42 a 46); no hay evidencia de transferencia a otros entornos o juegos.
+- Ejecucion descentralizada sin mensajes: los agentes no se comunican, lo que limita la coordinacion explicita de equipo frente a metodos con comunicacion.
+- Sin estado de entrenamiento: no se liberan critico, mezclador ni optimizador, por lo que no se puede reanudar una ejecucion; solo iniciar una nueva desde un save.
+- Variabilidad entre semillas: el margen de puntos de validacion oscila entre 2,54 (semilla 20261206) y 4,95 (semilla 20261204); no asumir un rendimiento uniforme entre saves.
+- Carga desde carpeta: `load_system` requiere una ruta local, no el nombre del repositorio; usar el nombre directamente produce error.
+- Riesgo de saturacion de descargas: el repositorio tiene miles de ficheros pequenos y Hugging Face limita las peticiones en cinco minutos; descargar un save cada vez.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; el codigo del learner adapta Mava y MAPPO, cuyas licencias y commits exactos figuran en `docs/method_sources.md` y deben revisarse antes de redistribuir.
+- Los resultados de la temporada 1 no se publican hasta el 1 de enero de 2027; las cifras de `runs.csv` son validacion interna sobre mapas 42 a 46, no resultados de torneo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-baselines-recurrent-ippo
+- Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-baselines-recurrent-ippo
+- Repositorio GitHub de MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
 - Paper (arXiv): https://arxiv.org/abs/2610.14883
-- Codigo del benchmark MARL-BattleGrounds: https://github.com/arm-2-lab/MARL-BattleGrounds
-- Clasificacion y reglas de ejecucion: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
-- Fuentes de los metodos (commits, licencias, cambios): https://github.com/arm-2-lab/MARL-BattleGrounds/blob/main/docs/method_sources.md
-- Modelos de la temporada 0: https://github.com/arm-2-lab/MARL-BattleGrounds/blob/main/docs/released_models.md
-- Mava (InstaDeep): https://github.com/instadeepai/Mava
+- Guia de modelos liberados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
+- Fuentes de los metodos: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
+- Ficheros de lanzamiento del paper: https://github.com/Ulixes-8/MARL-BattleGrounds/tree/main/scripts/paper_experiments/tdm_baselines
+- Leaderboard y reglas: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
+- Mava: https://github.com/instadeepai/Mava
 - Codigo oficial de MAPPO: https://github.com/marlbenchmark/on-policy
-- Contacto: t.hawili@sms.ed.ac.uk

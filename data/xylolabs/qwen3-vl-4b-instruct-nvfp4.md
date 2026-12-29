@@ -2,112 +2,111 @@
 
 ## Resumen
 
-Xylolabs/Qwen3-VL-4B-Instruct-NVFP4 es una cuantizacion en formato NVFP4 (W4A16, `compressed-tensors`, empaquetado `nvfp4-pack-quantized`) del modelo multimodal Qwen/Qwen3-VL-4B-Instruct, publicada por Xylolabs. El modelo base es un vision-language de 4.000 millones de parametros aproximadamente que procesa imagen y texto y genera texto conversacional, con arquitectura Qwen3-VL y una torre visual (`model.visual.*`) que en esta cuantizacion se mantiene en BF16.
+Xylolabs/Qwen3-VL-4B-Instruct-NVFP4 es una cuantización W4A16 en formato NVFP4 del modelo Qwen/Qwen3-VL-4B-Instruct, un modelo de visión y lenguaje (image-text-to-text) de alrededor de 4.000 millones de parámetros. Lo publica Xylolabs como proyecto comunitario independiente, sin afiliación con Tenstorrent, y está pensado para servirse directamente desde vLLM con el backend `compressed-tensors`.
 
-La relevancia de esta release es practica: reduce el peso de los pesos a 3,653 GB en un unico shard, lo que permite servir el modelo en GPUs con memoria compartida o modesta (el autor lo valida en una NVIDIA DGX Spark con `--gpu-memory-utilization 0.8`, y en vLLM 0.35.0rc1.dev499 con longitud de contexto de 32.768 tokens). La cuantizacion se aplica con OBS/GPTQ sobre las 36 capas del decoder, dejando embeddings, normas y `lm_head` en BF16 para preservar la fidelidad numerica.
+El problema que resuelve es el de llevar un modelo de visión y lenguaje de 4B a un espacio de memoria reducido: los pesos ocupan 3,65 GB (3,7 GB en el repositorio), frente a los alrededor de 8 GB de una versión BF16 equivalente. Las capas vision, embeddings, normas y LM head se mantienen en BF16, de modo que solo los pesos lineales del decoder se cuantizan. La licencia heredada es Apache 2.0, lo que facilita su uso comercial.
 
-El autor publica metricas de divergencia KL y concordancia top-1 frente a BF16, asi como variantes hermanas en GGUF, MLX (8/6/4/3 bits) y Tenstorrent Tensix, lo que convierte a esta ficha en una opcion concreta para despliegues de bajo footprint sin salir del ecosistema vLLM.
+Es relevante por la combinación de tamaño y ventana de contexto: soporta hasta 32.768 tokens según la guía de despliegue, con una caché de 4,8 GB para ese contexto y un objetivo de GPU de 12 GB. La cuantización reporta una divergencia KL media de 0,03268 y una concordancia top-1 del 93,03 % frente a BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL (vision-language transformer; cuantizacion W4A16 sobre 36 capas del decoder) |
-| Parametros totales | 4B (segun el identificador del modelo base; dato no verificado por el autor) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en el script de `vllm serve`; contexto nativo del modelo base no disponible en la informacion proporcionada) |
-| Tipos de cuantizacion | NVFP4 W4A16 (`compressed-tensors`, `nvfp4-pack-quantized`, OBS/GPTQ); torre visual, embeddings, normas y `lm_head` en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen3-VL-4B-Instruct) |
-| Formato de pesos | safetensors (1 shard, 3,653 GB) |
+| Arquitectura | Qwen3-VL (vision-language transformer) con cuantizacion NVFP4 en pesos lineales y capas vision, embeddings, norms y LM head en BF16 |
+| Parametros totales | Aproximadamente 4.000 millones (denominacion 4B del modelo base; recuento no verificado en el repositorio) |
+| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | 32.768 tokens (segun el comando `vllm serve --max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 W4A16 con `compressed-tensors`; tambien existen versiones GGUF, MLX y para Tenstorrent Tensix de la misma familia |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3-VL-4B-Instruct) |
+| Formato de pesos | `safetensors` (repositorio de 3,7 GB; 3,65 GB de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-VL-Instruct en su variante de 4B, una arquitectura multimodal que combina un codificador visual con un backbone de lenguaje tipo transformer y atiende a entradas de imagen y texto para producir respuestas conversacionales. De la informacion disponible se desprende que el decodificador tiene 36 capas y que la torre visual se identifica como `model.visual.*`.
+El modelo es una cuantización del checkpoint Qwen/Qwen3-VL-4B-Instruct (revision `ebb281ec70b0`), no un entrenamiento nuevo. La arquitectura es la de un vision-language model de tipo transformer: un codificador de visión que produce tokens de imagen junto con un decoder de lenguaje, y la inferencia se expone como pipeline `image-text-to-text`. El proceso de cuantización de Xylolabs aplica NVFP4 en formato W4A16 a los pesos lineales, manteniendo en BF16 las capas de visión, los embeddings, las normas y la cabeza de salida (LM head). Según la model card, las capas que vLLM fusiona comparten una única escala, detalle relevante para la exactitud del checkpoint y que obligó a reemplazar `model.safetensors` el 23 de diciembre de 2026.
 
-Lo especifico de esta publicacion es el proceso de cuantizacion, no el entrenamiento. Xylolabs aplica cuantizacion OBS/GPTQ (optimizacion basada en observacion con escalares de peso) a todas las 36 capas del decodificador, con un esquema NVFP4 W4A16 empaquetado mediante `compressed-tensors`. Los pesos de vision, los embeddings, las normas y la cabeza de salida (`lm_head`) permanecen en BF16, lo que evita degradar la entrada visual y la proyeccion final de logits. La revision de pesos actual (2026-12-23) unifica los escalares de las capas que vLLM fusiona. No se detallan datos de entrenamiento (tokens, composicion, RLHF/DPO) en la informacion proporcionada.
+No se dispone de datos sobre corpus de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO del modelo base en la información proporcionada. Sí hay una evaluación de fidelidad frente a BF16: divergencia KL y concordancia top-1 medidas sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas reservadas, de 512 tokens cada una, usando las escalas de peso que aplica vLLM. Los resultados fueron una KL media de 0,03268 y un top-1 del 93,03 %, y la perplejidad en WikiText-2 pasó de 16,0 (BF16) a 16,6 (NVFP4) en una NVIDIA DGX Spark. La ejecución de referencia empleó vLLM `0.35.0rc1.dev499`.
 
 ## Capacidades
 
-- Generacion de texto conversacional a partir de entradas de imagen y texto (`image-text-to-text`).
-- Comprension de imagenes combinada con razonamiento textual; el pipeline declarado es vision-language.
-- Soporte de conversacion multi-turno con plantilla de chat propia del modelo base.
-- Contexto de trabajo de hasta 32.768 tokens segun la configuracion de `vllm serve` proporcionada por el autor.
-- Capacidades de codigo, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada para esta cuantizacion.
-- Idiomas: no disponible.
+- Generación de texto conversacional a partir de entradas de imagen y texto (pipeline `image-text-to-text`).
+- Comprensión de imágenes combinada con instrucciones en lenguaje natural, propia de la familia Qwen3-VL.
+- Razonamiento multimodal con ventana de hasta 32.768 tokens, lo que permite introducir várias imágenes y contexto largo en una misma petición.
+- Cuantización NVFP4 con capas sensibles preservadas en BF16 (visión, embeddings, normas y LM head) para minimizar la pérdida de calidad.
+- Compatibilidad con servidores de inferencia que soportan `compressed-tensors`, en particular vLLM.
+- Disponibilidad de variantes hermanas en GGUF, MLX y Tenstorrent Tensix para otros entornos de ejecución.
+- No se ha documentado en la información disponible soporte de tool calling, function calling ni modos de razonamiento específicos.
 
 ## Casos de uso
 
-- Atencion al cliente con soporte visual: el modelo admite entradas de imagen y texto en el mismo turno, por lo que puede atender consultas en las que el usuario envia capturas, facturas o fotos de producto, con contexto amplio de hasta 32.768 tokens.
-- Extraccion de informacion de documentos escaneados: al procesar imagen y texto, sirve para transcribir o resumir recibos, formularios y etiquetas en un pipeline con `vllm serve` y peticiones `image-text-to-text`.
-- Asistente de accesibilidad: descripcion de imagenes y respuestas conversacionales sobre contenido visual, desplegado en entornos con GPUs de memoria compartida como DGX Spark.
-- Moderacion o etiquetado multimodal: clasificacion y anotacion de imagenes acompanadas de instrucciones de texto dentro de un flujo de procesamiento por lotes en vLLM.
-- Despliegue en el borde o en estaciones de trabajo: con 3,653 GB de pesos en un unico shard, es adecuado para entornos donde no cabe un modelo multimodal en BF16 (por ejemplo, una GPU con memoria compartida CPU/GPU o una unica GPU de gama media).
-- Evaluacion rapida de calidad de cuantizacion: el autor publica divergencia KL, concordancia top-1 y perplejidad frente a BF16, por lo que el modelo sirve como referencia reproducible para medir el coste de cuantizar un VLM a NVFP4.
-- Integracion en pipelines de investigacion: la variante NVFP4 permite comparar el impacto de W4A16 frente a las variantes GGUF y MLX publicadas por el mismo autor con el mismo modelo base.
+- Procesamiento de documentos escaneados: el modelo recibe la imagen de una página junto con una instrucción de extracción y devuelve el texto o los campos estructurados. La ventana de 32K permite encadenar varias páginas en una sola petición.
+- Asistencia visual en aplicaciones de escritorio: con pesos de 3,65 GB y un objetivo de GPU de 12 GB, se puede levantar en estaciones con una tarjeta consumer y ofrecer descripción de capturas o de elementos de interfaz.
+- Moderación de contenido visual: clasifica imágenes acompañadas de texto en flujos de revisión, donde la cuantización reduce el coste por instancia frente a BF16.
+- Búsqueda y etiquetado de catálogos de productos: se generan descripciones, atributos y palabras clave a partir de fotos y de un breve prompt, usando el modelo servido en vLLM para procesar lotes.
+- Punto de entrada para despliegues en hardware de memoria limitada: la combinación de NVFP4 con capas en BF16 permite servir el modelo en GPUs de 12 GB o en equipos como la NVIDIA DGX Spark citada en la evaluación, sin cambiar el pipeline de aplicación.
+- Prototipado de asistentes accesibles: un asistente que describe el entorno a partir de la cámara y responde preguntas del usuario, con la ventaja de que la licencia Apache 2.0 permita distribución comercial.
+- Comparación de calidad de cuantizaciones: los ficheros `BENCHMARKS.md` y `accuracy-by-size.csv` permiten usar este checkpoint como referencia para decidir entre NVFP4, GGUF o MLX según el presupuesto de memoria.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad frente a BF16 publicados por el autor (80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas held-out de 512 tokens, aplicando los escalares que utiliza vLLM):
+Los únicos datos disponibles son de fidelidad frente a BF16 y de perplejidad. No hay resultados publicados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información proporcionada.
 
-| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL held-out | KL medio | Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 3,65 GB | 0,02969 | 0,03583 | 0,03251 | 0,03268 | 93,03 % | 6/7 (BF16: 6/7) |
+| Metrica (frente a BF16) | Xylolabs NVFP4 (W4A16) |
+|---|---|
+| Tamano de pesos | 3,65 GB |
+| KL WikiText-2 (80 ventanas de 512 tokens) | 0,02969 |
+| KL chat (39 ventanas de 512 tokens) | 0,03583 |
+| KL reservado (40 ventanas de 512 tokens) | 0,03251 |
+| KL media | 0,03268 |
+| Concordancia top-1 | 93,03 % |
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+| Servido en vLLM (NVIDIA DGX Spark) | Modo | Perplejidad WikiText-2 | Perplejidad reservada |
 |---|---|---:|---:|
-| Xylolabs NVFP4, NVIDIA DGX Spark | weights only | 16,6 | 13,2 |
-| BF16, NVIDIA DGX Spark | - | 16,0 | 12,9 |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para esta cuantizacion.
+| Xylolabs NVFP4 | solo pesos (weights only) | 16,6 | 13,2 |
+| BF16 | - | 16,0 | 12,9 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan 3,653 GB en un unico shard; con la torre visual, las normas, `lm_head` y embeddings en BF16, el modelo requiere un margen adicional sobre esos 3,65 GB. El autor recomienda `--gpu-memory-utilization 0.8` en DGX Spark, dejando parte de la memoria compartida con la CPU.
-- GPU recomendadas: NVIDIA DGX Spark (entorno validado por el autor con vLLM 0.35.0rc1.dev499). No se enumeran otras GPU compatibles con NVFP4 en la informacion proporcionada.
-- GPU de consumo: no disponible. La informacion no confirma compatibilidad con RTX 4090 u otras tarjetas consumer para el formato NVFP4.
-- Opciones de despliegue: vLLM con `--quantization compressed-tensors` y `--max-model-len 32768`. Para alternativas en otros formatos, el autor publica variantes GGUF, MLX (8/6/4/3 bits) y Tenstorrent Tensix.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-
-Comando de referencia del autor:
-
-```bash
-vllm serve Xylolabs/Qwen3-VL-4B-Instruct-NVFP4 --quantization compressed-tensors --max-model-len 32768 --gpu-memory-utilization 0.8
-```
+- Pesos: 3,7 GB en disco/repositorio (3,65 GB de pesos NVFP4).
+- Caché KV: 4,8 GB para un contexto de 32K tokens, según la model card.
+- VRAM recomendada: alrededor de 12 GB de GPU, sumando pesos, caché y los búferes propios de vLLM.
+- Cabe en GPUs consumer de 12 GB o superiores; con cuantizaciones GGUF o menores podría reducirse más, pero esos datos no figuran en la información disponible.
+- Hardware de referencia empleado por el autor: NVIDIA DGX Spark con vLLM `0.35.0rc1.dev499`.
+- Opciones de despliegue documentadas: vLLM (`vllm serve Xylolabs/Qwen3-VL-4B-Instruct-NVFP4 --quantization compressed-tensors --max-model-len 32768 --gpu-memory-utilization 0.8`). Para otros motores existen lanzamientos hermanos GGUF y MLX, aunque no se detalla aquí su compatibilidad con llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| Xylolabs/Qwen3-VL-4B-Instruct-NVFP4 | 4B | 32.768 tokens (configuracion vLLM) | NVFP4 W4A16, safetensors, 3,653 GB | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-VL-4B-Instruct (BF16) | 4B | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Xylolabs/Qwen3-VL-4B-Instruct-GGUF | 4B | no disponible | GGUF | Apache-2.0 | Hugging Face |
-| Xylolabs/Qwen3-VL-4B-Instruct-MLX (8/6/4/3 bits) | 4B | no disponible | MLX cuantizado | Apache-2.0 | Hugging Face |
-| Xylolabs/Qwen3-VL-4B-Instruct-Tenstorrent-Tensix | 4B | no disponible | formato Tensix | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Calidad declarada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/Qwen3-VL-4B-Instruct-NVFP4 | ~4B | 32K | NVFP4 W4A16, safetensors (3,65 GB) | KL media 0,03268, top-1 93,03 % vs BF16 | Apache 2.0 | Hugging Face, vLLM |
+| Qwen/Qwen3-VL-4B-Instruct (BF16) | ~4B | No disponible en esta informacion | BF16, safetensors (~8 GB en BF16) | Referencia | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen3-VL-4B-Instruct-GGUF | ~4B | No disponible en esta informacion | GGUF (cuantizaciones no detalladas) | No disponible | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen3-VL-4B-Instruct-MLX | No disponible | No disponible en esta informacion | MLX | No disponible | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen3-VL-4B-Instruct-Tenstorrent-Tensix | No disponible | No disponible en esta informacion | Formato Tensix | No disponible | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a las variantes del mismo modelo base listadas por el autor; no se dispone de datos de otros modelos de la categoria en la informacion proporcionada.
+No se dispone de benchmarks comparativos con modelos de otros proveedores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alucinacion: como cualquier modelo generativo, puede producir respuestas incorrectas; la cuantizacion introduce una divergencia media de KL de 0,03268 y un 93,03 % de concordancia top-1 frente a BF16, lo que implica diferencias frente al modelo de referencia.
-- La cuantizacion W4A16 solo aplica al decodificador; la calidad visual depende de la torre visual en BF16 y del codificador, por lo que el perfil de error en tareas de imagen puede diferir del de generacion de texto.
-- Idiomas soportados no documentados en esta ficha; la model card no especifica cobertura linguistica.
-- Compatibilidad de hardware limitada al formato NVFP4: no se confirma funcionamiento en GPU consumer ni en aceleradores distintos de los validados por el autor.
-- Licencia Apache-2.0 heredada del modelo base: permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repositorio.
-- Aviso del autor: proyecto comunitario independiente, sin afiliacion, respaldo ni patrocinio de Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Longitud de contexto: los 32.768 tokens corresponden a la configuracion del script de despliegue, no a un limite verificado del modelo base en esta ficha.
-- El recuento de parametros no esta verificado segun la metadata de Hugging Face; no deben inferirse tamanos de VRAM a partir de ese dato.
+- Es una cuantización de un modelo base, por lo que hereda las limitaciones de Qwen/Qwen3-VL-4B-Instruct, no documentadas en esta ficha.
+- La cuantización introduce una pérdida medible: KL media de 0,03268 y top-1 del 93,03 %; en tareas sensibles conviene validar frente a BF16.
+- El reparto W4A16 con visión, embeddings, normas y LM head en BF16 implica que la memoria mínima no baja solo a los 3,65 GB de pesos; hay que contar con la caché de 4,8 GB a 32K y los búferes de vLLM.
+- El soporte está documentado únicamente para vLLM con `compressed-tensors`; otros motores no están probados en la model card.
+- El 23 de diciembre de 2026 se reemplazó `model.safetensors` porque las capas que vLLM fusiona ahora comparten escala: las descargas anteriores producen resultados inconsistentes.
+- No consta información sobre idiomas soportados ni sobre sesgos conocidos.
+- Licencia Apache 2.0 con NOTICE; al redistribuir conviene conservar ambos ficheros.
+- Es un proyecto comunitario independiente; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc. y el proyecto no está afiliado a esa empresa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-vl-4b-instruct-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio del toolchain de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Variante GGUF: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-GGUF
-- Variante MLX 8 bits: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-8bit
-- Variante MLX 6 bits: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-6bit
-- Variante MLX 4 bits: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-4bit
-- Variante MLX 3 bits: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-3bit
-- Variante Tenstorrent Tensix: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-Tenstorrent-Tensix
+- Variantes MLX: https://huggingface.co/models?author=Xylolabs&search=Qwen3-VL-4B-Instruct-MLX
+- Variante Tensix: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-Tenstorrent-Tensix
 - Benchmarks detallados: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-NVFP4/blob/main/BENCHMARKS.md
-- CSV de exactitud por tamano: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-NVFP4/blob/main/accuracy-by-size.csv
-- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Datos de exactitud por tamano: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-NVFP4/blob/main/accuracy-by-size.csv

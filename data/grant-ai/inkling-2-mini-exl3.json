@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 31,
-  "downloads_30d": 1791,
+  "downloads_30d": 1795,
   "trending_score": 13,
   "parameters": 5488730176,
   "parameters_human": "5.49B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "grantoverton/Inkling-2-Mini-EXL3",
+  "renamed_at": "2026-12-29T11:12:46.674Z",
   "benchmarks": [],
   "sources": []
 }

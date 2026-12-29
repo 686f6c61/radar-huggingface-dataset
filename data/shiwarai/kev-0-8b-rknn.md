@@ -1,114 +1,101 @@
 # ShiWarai/kev-0.8b-rknn
 
 ## Resumen
+kev-0.8b-rknn es un modelo de decisión (decision-model) derivado de Qwen3.5-0.8B-Base y del adaptador Kev 0.8B, empaquetado en formato RKLLM para su despliegue sobre la NPU del SoC Rockchip RK3588. Su autor, ShiWarai, publica una versión cuantizada w8a8 en la que el backbone lingüístico se ejecuta en la NPU y una cabeza de puntero fp32 (mapas lineales de 1024 a 256 para query y key) puntúa opciones mediante el producto escalar (k(h_opt) · q(h_decide)) / sqrt(256).
 
-kev-0.8b-rknn es un modelo de clasificación de texto y toma de decisiones binaria/múltiple, derivado de Qwen/Qwen3.5-0.8B-Base con el adaptador LoRA de jaredpalmer/kev-0.8b fusionado, y convertido a formato RKLLM para su ejecución en la NPU del SoC Rockchip RK3588. No genera texto: en una única pasada forward lee el estado oculto de la última capa de cada token y puntúa opciones mediante una cabeza de punteros (pointer head) con dos proyecciones lineales de 1024 a 256 dimensiones, ejecutadas en CPU en fp32.
+La novedad relevante frente a los RKNN convencionales es que el fichero `.rkllm` expone el estado oculto de la última capa de cada token (`RKLLM_INFER_GET_LAST_HIDDEN_LAYER`) en lugar de generar texto: es un modelo de clasificación/selección de opciones con una sola pasada de forward. Se apoya en Qwen3.5-0.8B-Base y su arquitectura Gated DeltaNet, con LoRA fusionada mediante PEFT (`merge_and_unload`), y se orienta a inferencia local en placas RK3588 con la librería raíz en `rlib` `librkllmrt` 2.0.0.
 
-El modelo está cuantizado en w8a8 con RKLLM-Toolkit 1.3.1 y compilado para tres núcleos NPU. La versión actual del archivo soporta una longitud de contexto de 16384 tokens, aunque existe una compilación heredada de 320 tokens conservada por compatibilidad. El prefill escala con los tokens reales de la fila de entrada, a unos 5,7 ms por token en RK3588.
-
-Su relevancia radica en que demuestra un flujo completo de despliegue de un modelo de decisión sobre hardware embebido de bajo consumo, con cuantización w8a8 y ejecución en NPU, algo poco habitual en modelos derivados de arquitecturas híbridas con Gated DeltaNet. Está pensado para escenarios de clasificación y selección de opciones en el borde, no para generación de texto libre.
+Con 0,8B parámetros, 42 descargas y licencia Apache-2.0, es una propuesta de bajo consumo para decidir entre opciones (rúbricas, etiquetado, selección de acciones) sin coste de decodificación autoregresiva. El propio autor advierte de que el modelo no genera texto y de que la longitud de contexto se fija en tiempo de ejecución en la build 2.0.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con Gated DeltaNet (base Qwen3.5-0.8B) más cabeza de punteros lineal |
-| Parametros totales | Aproximadamente 0,8 mil millones (modelo base Qwen3.5-0.8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16384 tokens (archivo actual); 320 tokens (archivo heredado ctx320) |
-| Tipos de cuantizacion | w8a8 (pesos y activaciones a 8 bits); cabeza de punteros en fp32 |
-| Idiomas soportados | Inglés y multilingüe (según etiquetas del repositorio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | RKLLM (.rkllm), más tokenizer.json y pesos de la cabeza en .npy |
-| Tamano del repositorio | 2,6 GB |
-| Pipeline | text-classification |
-| Libreria | rkllm |
-| Modelo base | jaredpalmer/kev-0.8b y Qwen/Qwen3.5-0.8B-Base |
+| Arquitectura | Transformer con componente Gated DeltaNet (base Qwen3.5-0.8B-Base) y cabeza de puntero de dos mapas lineales 1024 a 256 |
+| Parametros totales | 0,8B (según nombre del modelo; dato exacto no disponible) |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | Configurable en runtime en la build 2.0.0 (`RKLLMParam.max_context_len`); 16384 en la build 1.3.1 `ctx16384` |
+| Tipos de cuantizacion | w8a8 (pesos y activaciones 8 bits, algoritmo `normal`, `optimization_level=0`); cabeza de puntero en fp32 |
+| Idiomas soportados | en, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | RKLLM (`.rkllm`) para NPU RK3588; cabeza de puntero en NumPy (`.npy`); `tokenizer.json` de Qwen3.5-0.8B-Base |
+| Modelo base | jaredpalmer/kev-0.8b sobre Qwen/Qwen3.5-0.8B-Base |
+| Libreria | rkllm (RKLLM-Toolkit 2.0.0) |
+| Tamano del repo | 5,2 GB |
+| Runtime requerido | librkllmrt 2.0.0 (aarch64) para el fichero 2.0.0; librkllmrt 1.3.1 o superior para la build `ctx16384` |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3.5-0.8B-Base, cuyo bloque de atención usa Gated DeltaNet (atención lineal recurrente sin máscara de atención estándar), y le fusiona el adaptador LoRA de jaredpalmer/kev-0.8b mediante `merge_and_unload` de PEFT, exportándose como `Qwen3_5ForCausalLM`. No hay RLHF ni DPO en la documentación disponible; el proceso descrito es una fusión del adaptador, cuantización w8a8 con RKLLM-Toolkit 2.0.0 y una refit de temperatura empírica sobre el conjunto de calibración.
 
-El modelo parte de Qwen/Qwen3.5-0.8B-Base, una arquitectura transformer híbrida que incorpora Gated DeltaNet, un mecanismo de recurrencia lineal que sustituye parte de la atención tradicional y no utiliza máscara de atención. Sobre este base se aplicó el adaptador LoRA de jaredpalmer/kev-0.8b, fusionado mediante PEFT `merge_and_unload` y guardado como `Qwen3_5ForCausalLM`. La conversión a RKLLM se realizó con RKLLM-Toolkit 1.3.1 en modo w8a8, con `quantized_algorithm=normal`, `optimization_level=0`, `num_npu_core=3`, `hybrid_rate=0` y `max_context=16384`.
-
-La innovación principal es la cabeza de punteros: en lugar de generar texto, el modelo lee el estado oculto de la última capa de cada token y calcula la puntuación de cada opción como `(k(h_opt) · q(h_decide)) / sqrt(256)`, donde `q` y `k` son dos mapas `Linear(1024 → 256)` almacenados en archivos `.npy` en fp32 y ejecutados en CPU. La temperatura configurada es 2,351. El entrenamiento del adaptador original no se detalla en la información disponible; no se especifican número de tokens, composición del dataset ni si hubo RLHF o DPO. La calibración para la cuantización usó 24 filas JSON de tipo `{request, target}`: la versión ctx320 empleó 24 respuestas de un Kev `/v1/systemone` en ejecución, y la reconstrucción ctx16384 usó 24 filas generadas de una sola pregunta (choice/noul/score, ruso e inglés, estados cortos y medios).
+La innovación técnica está en el mecanismo de decisión: en lugar de autogenerar texto, se lee el estado oculto de la última capa de cada token en una única pasada y se calcula una puntuación coseno escalada entre la representación de cada opción y la de la decisión, con dos matrices `(256, 1024)` en fp32. El cálculo de la cabeza de puntero corre en CPU (NumPy); el backbone corre en la NPU usando las tres cores disponibles. Los tokens especiales que el modelo espera son `<|fim_prefix|>`, `<|fim_middle|>`, `<|box_start|>`, `<|box_end|>` y `<|fim_suffix|>`.
 
 ## Capacidades
-
-- Clasificación de texto y selección de opciones: puntúa cada opción candidata mediante la cabeza de punteros y devuelve la de mayor puntuación (argmax).
-- Toma de decisiones discretas: diseñado para rúbricas de comandos o elecciones cerradas, como la rúbrica de 14 comandos de panda usada en la verificación.
-- Procesamiento multilingüe: soporta inglés y otros idiomas, con ejemplos de verificación en ruso (`Панда, дай лапу`).
-- No genera texto: no dispone de decodificación autoregresiva de tokens; `max_new_tokens=0` y `keep_history=0` son la configuración prevista.
-- Ejecución en NPU: aprovecha la NPU del RK3588 con tres núcleos compilados.
-- Lectura de estados ocultos por token: expone `RKLLM_INFER_GET_LAST_HIDDEN_LAYER` para obtener el estado de la última capa de cada token.
-- Soporte de tokens especiales: `<|fim_prefix|>`, `<|fim_middle|>`, `<|box_start|>`, `<|box_end|>`, `<|fim_suffix|>`.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Selección de opciones y clasificación de texto mediante puntuación de opciones candidatas (no generación libre).
+- Decisión tipo rúbrica con etiquetas predefinidas: el autor muestra una rúbrica de 14 comandos para "panda" y argmax sobre `give_paw`.
+- Extracción de representaciones por token vía `RKLLM_INFER_GET_LAST_HIDDEN_LAYER`.
+- Procesamiento multilingüe (consta `en` y `multilingual`).
+- Limpieza de tokens y trabajo con tokens especiales propios (FIM, box).
+- No soporta, según la documentación: generación de texto autoregresivo, tool calling, uso como agente o razonamiento multi-paso.
+- No es un modelo de visión ni de audio.
+- No se documentan capacidades de modo "thinking"; las etiquetas think no aparecen mencionadas en la model card.
 
 ## Casos de uso
-
-- Clasificación de intenciones en dispositivos embebidos: el modelo puede recibir una pregunta y un conjunto de opciones y devolver la más probable, con contexto de hasta 16384 tokens, adecuado para asistentes locales en hardware RK3588.
-- Selección de comandos en robótica o domótica: la rúbrica de 14 comandos de panda demuestra su uso para mapear lenguaje natural a acciones discretas predefinidas, con latencia de prefill de aproximadamente 1,7 s para 292 tokens.
-- Enrutamiento de consultas en pipelines de NLP: dado un texto y varias categorías, el modelo puntúa cada categoría y permite dirigir la consulta al módulo correspondiente sin generación de texto.
-- Filtrado y moderación de contenido en el borde: clasificación binaria o múltiple de textos cortos o medios en inglés y otros idiomas, ejecutada íntegramente en NPU sin conexión a la nube.
-- Verificación de respuestas en sistemas de QA: comparar una respuesta candidata contra opciones de referencia y elegir la mejor según la puntuación de la cabeza de punteros.
-- Procesamiento de formularios o encuestas: asignar etiquetas a campos de texto libre mediante opciones predefinidas, con contexto suficiente para incluir instrucciones largas y ejemplos.
-- Análisis de sentimiento o intención en tiempo real: al no generar texto, el coste computacional se limita al prefill, lo que permite alta frecuencia de inferencia en el dispositivo.
-- Selección de herramientas en un agente local: aunque no se documenta tool calling nativo, la cabeza de punteros puede usarse para elegir entre un conjunto cerrado de herramientas o acciones.
+- Evaluación rúbrica en robótica y control simbólico: en un RK3588 embebido, dada una instrucción del usuario y un conjunto de comandos candidatos (por ejemplo, 14 acciones del panda), el modelo puntúa cada opción con una única pasada y devuelve la acción más probable en unos cientos de milisegundos.
+- Enrutamiento de intenciones en asistentes embebidos: se envía la frase del usuario junto a las etiquetas del sistema y se selecciona la intención sin coste de decodificación, lo que reduce latencia frente a un LLM generativo.
+- Clasificación de seguridad de prompts: el modelo puntúa cada opción de riesgo (permitir, revisar, bloquear) en una pasada, integrable en un filtro previo a un LLM mayor en el mismo dispositivo.
+- Etiquetado de conjuntos de datos offline: ejecución sobre placas RK3588 para asignar categorías a textos cortos con una pasada por ejemplo, liberando GPU y evitando generación de texto.
+- Selección de acciones en automatización de calidad: decidir entre alternativas (aprobar, rechazar, escalar) a partir de una descripción textual, con la cabeza de decisión haciendo visible la probabilidad relativa de cada opción.
+- Verificación semántica en pipelines de recuperación: puntuar pasajes candidatos frente a una consulta, usando las puntuaciones de la cabeza como re-ranking ligero en el propio SoC.
+- Demostración y evaluación en investigación: como caso de estudio de un LLM convertido a decision-model con cabeza externa, permitiendo reproducir la fusión LoRA, calibración y cuantización con los scripts del repo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la verificación del autor con la compilación ctx320, no de benchmarks estándar como MMLU o HumanEval.
-
 | Metrica | Valor |
 |---|---|
-| Prompt de verificacion | `Панда, дай лапу` con rubrica de 14 comandos |
-| Tokens de entrada | 292 |
-| Argmax | `give_paw` |
-| Similitud coseno frente a logits fp32 en CPU | 0,983 (temperatura 1, una pregunta) |
-| Prefill en NPU | 1674 ms en RK3588, runtime 1.3.1, tres nucleos |
-| Misma pasada en CPU (PyTorch de referencia) | 11,2 s |
-| Referencia de Rockchip para Qwen3.5-0.8B w8a8 | 588 ms time-to-first-token a 128 tokens en RK3588; extrapolado a 292 tokens, aproximadamente 1,3 s |
-| optimization_level=1 (no incluido en el repo) | Aproximadamente 1770 ms, mas lento que level 0 |
+| Acierto en conjunto etiquetado de 24 preguntas (2.0.0, RK3588) | 19/24 (referencia fp32 CPU: 18/24) |
+| Coincidencia de argmax con referencia fp32 | 23/24 |
+| Prefill en RK3588, fila de 292 tokens, build 2.0.0 en pod | alrededor de 400 ms (~5,5x más rápido que 2.372 ms de la build 1.3.1 en la misma petición) |
+| Prefill en RK3588, 292 tokens, runtime 1.3.1, tres cores | 1.674 ms |
+| Coste de prefill por token | alrededor de 5,7 ms/token en RK3588 (292 tokens ≈ 1,7 s; 16384 tokens ≈ 90 s) |
+| Similitud coseno de logits frente a fp32 CPU (una pregunta, temperatura 1) | 0,983 |
+| Referencia PyTorch en CPU sin kernels flash-linear-attention (misma pasada) | 11,2 s |
+| Comparativa interna del propio autor con la tabla oficial de Rockchip Qwen3.5-0.8B w8a8 | 588 ms TTFT a 128 tokens (extrapolado ~1,3 s a 292 tokens) |
+| Temperatura de la cabeza de puntero | 1,350 en la refit NLL de la placa (publicada en `pointer.json`: 2,351; no cambia ningún argmax; NLL baja de 0,48 a 0,46) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La similitud coseno indicada es una comparación de logits en un único elemento, no una precisión de clasificación.
+No hay resultados publicados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: SoC Rockchip RK3588 con NPU, tres núcleos compilados.
-- VRAM/RAM: no se especifica consumo de memoria; el repositorio ocupa 2,6 GB y el buffer de la cabeza de punteros crece con el número real de tokens (hidden 1024, fp32, aproximadamente 4 KB por token).
-- GPU: no aplica; el modelo está compilado para NPU RK3588, no para GPU convencional. No se documenta ejecución en A100, H100 o RTX 4090.
-- Cabeza de punteros: se ejecuta en CPU en fp32.
-- Runtime: requiere `librkllmrt.so` versión 1.3.1 o superior, compilación aarch64, disponible en airockchip/rknn-llm. La versión 1.3.0 rechaza este archivo.
-- Despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato RKLLM es específico del ecosistema Rockchip.
-- Latencia: prefill de aproximadamente 5,7 ms por token en RK3588; una fila completa de 16384 tokens tarda del orden de 90 s. Para 292 tokens, 1674 ms medidos.
-- Nota: los relojes de NPU, CPU y DDR estaban al máximo durante la medición; el prefill no está limitado por la NPU durante todo el tiempo.
+- Despliegue objetivo: SoC Rockchip RK3588 con NPU (tres cores usadas por la build) y librería `librkllmrt` 2.0.0 aarch64; la build 2.0.0 no carga con el runtime 1.3.1.
+- Cabeza de puntero en CPU con NumPy; memoria del buffer de la cabeza: alrededor de 4 KB por token en fp32 (oculta de 1024).
+- Repo de 5,2 GB por los ficheros `.rkllm` incluidos; el fichero `kev-0.8b-w8a8-200.rkllm` es el principal.
+- No se documenta VRAM para GPU estándar: no disponible. Este modelo no está empaquetado para llama.cpp, Ollama ni vLLM, y el formato `.rkllm` es específico de RKLLM.
+- Latencia observada: alrededor de 400 ms en fila de 212 tokens en el pod de pruebas con la build 2.0.0; 1.674 ms de prefill en 292 tokens con runtime 1.3.1.
+- Los relojes de NPU, CPU y DDR estaban al máximo durante las medidas; el prefill no es solo limitado por NPU.
+- No se documentan estimaciones de throughput en otros modelos de placas ni en GPUs de consumo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con otros modelos de decisión o clasificación en formato RKLLM dentro de la información proporcionada. La referencia más cercana es el propio Qwen3.5-0.8B w8a8 de Rockchip, con 588 ms de time-to-first-token a 128 tokens en RK3588, frente a los 1674 ms a 292 tokens de este build (aproximadamente 1,3 s extrapolados a 292 tokens). No se han publicado comparativas con alternativas como modelos de clasificación BERT o cabezas de decisión sobre otros transformers.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kev-0.8b-rknn | ~0,8B | 16384 | RKLLM | Apache 2.0 | Cabeza de punteros, NPU RK3588 |
-| Qwen3.5-0.8B w8a8 (Rockchip) | ~0,8B | No disponible | RKLLM | No disponible | Referencia de velocidad: 588 ms a 128 tokens |
-| jaredpalmer/kev-0.8b | ~0,8B | No disponible | PyTorch | No disponible | Adaptador original, sin conversión RKNN |
+| kev-0.8b-rknn (este) | 0,8B | configurable en runtime en 2.0.0; 16384 en 1.3.1 | 19/24 en conjunto de 24 preguntas; coseno 0,983 frente a fp32 | apache-2.0 | Hugging Face, formato RKLLM |
+| jaredpalmer/kev-0.8b | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face, adaptador y cabeza de puntero |
+| Qwen/Qwen3.5-0.8B-Base | 0,8B | no disponible | no disponible salvo tabla oficial de Rockchip (588 ms TTFT a 128 tokens en RK3588 w8a8) | no disponible en la informacion | Hugging Face |
+| Qwen3.5-0.8B w8a8 de Rockchip (según tabla citada) | 0,8B | no disponible | 588 ms TTFT a 128 tokens en RK3588 | no disponible en la informacion | Referenciado en la model card |
 
 ## Limitaciones y advertencias
-
-- No genera texto: cualquier uso que requiera generación autoregresiva es inviable con este modelo.
-- Contexto limitado por archivo: la compilación actual soporta 16384 tokens; la heredada solo 320. Una fila más larga que el `max_context` del archivo no cabe.
-- Empaquetado de preguntas: la codificación de Kev usa una única fila causal de estado más la pregunta; empaquetar varias preguntas en esa fila permite que preguntas posteriores contaminen el estado recurrente de las anteriores. El archivo se verificó con una sola pregunta.
-- Plantilla de chat: debe pasarse con plantilla vacía y `max_new_tokens=0`, `keep_history=0`; el runtime no debe envolver los tokens en un prompt de chat.
-- Desplazamiento de índices: si el runtime antepone tokens, hay que desplazar los índices de `<decide>` y `</opt>` por `num_tokens - len(ids)`.
-- Runtime específico: requiere `librkllmrt.so` 1.3.1 o superior; la versión 1.3.0 falla. No debe sustituirse la copia que sirve a otro modelo RKLLM.
-- Exportación ONNX no viable: el grafo RKNN de DeltaNet desplegado tiene unos 140 000 nodos y `rknn.load_onnx` con toolkit 2.3.2 agotó 27 GB de RAM antes de `rknn.build`.
-- Sesgos y alucinación: no se documentan sesgos específicos ni tasas de alucinación; al ser un modelo de clasificación, el riesgo se manifiesta como puntuaciones erróneas en las opciones, no como texto inventado.
-- Idiomas: aunque se etiqueta como multilingüe, la verificación solo cubre ruso e inglés; el rendimiento en otros idiomas no está medido.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen y el adaptador original pueden tener condiciones propias que conviene revisar.
-- Rendimiento: el build no logró bajar de 1 s en el prefill de 292 tokens; `optimization_level=1` fue más lento (aproximadamente 1770 ms).
-- Medición limitada: la similitud coseno de 0,983 corresponde a un único elemento, no a una precisión de clasificación agregada.
+- No genera texto: cualquier uso que espere decodificación autoregresiva es inadecuado; el modelo solo puntúa opciones.
+- La arquitectura Gated DeltaNet no usa máscara de atención; según el autor, empaquetar varias preguntas en la misma fila de estado hace que las posteriores contaminen el estado recurrente de las anteriores, por lo que hay que enviar una única pregunta por pasada.
+- Se deben pasar los token ids con plantilla de chat vacía, `max_new_tokens=0` y `keep_history=0`; si el runtime antepone tokens, hay que desplazar los índices de `<decide>` y `</opt>`.
+- El runtime debe ser exactamente `librkllmrt` 2.0.0 para el fichero 2.0.0; mezclar con otras copias de la librería puede impedir la carga.
+- La build 1.3.1 tiene una ventana fija de 16384 tokens; las filas más largas no caben. En la build 2.0.0 la ventana se fija en tiempo de ejecución, pero el prefill escala con los tokens y puede acercarse a 90 s en ventanas maximas.
+- Riesgo de alucinación y sesgos: no se proporcionan análisis de sesgo ni de robustez; la verificación se limita a un conjunto de 24 preguntas y a una prueba de 292 tokens.
+- La refit de temperatura de la placa (1.350) no está aplicada en `pointer.json` publicado (2.351), aunque según el autor no altera los argmax.
+- Licencia Apache-2.0, por lo que el uso comercial está permitido en los términos de la licencia; no se detallan restricciones adicionales.
+- Los datos de idiomas son `en` y `multilingual`, sin garantías detalladas por idioma.
+- El repo pesa 5,2 GB y no incluye `librkllmrt.so`, que hay que obtener aparte desde `airockchip/rknn-llm`.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/ShiWarai/kev-0.8b-rknn
+- Modelo en Hugging Face: https://huggingface.co/ShiWarai/kev-0.8b-rknn
 - Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Adaptador original Kev: https://huggingface.co/jaredpalmer/kev-0.8b
-- Runtime RKLLM de Rockchip: https://github.com/airockchip/rknn-llm
+- Adaptador Kev: https://huggingface.co/jaredpalmer/kev-0.8b
+- Repositorio RKNN-LLM de Rockchip: https://github.com/airockchip/rknn-llm

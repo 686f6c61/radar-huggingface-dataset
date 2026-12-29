@@ -1,87 +1,79 @@
 # Nanthasit/sakthai-coder-browser-gguf
 
 ## Resumen
+SakThai Coder Browser GGUF es una cuantizacion en formato GGUF del modelo Nanthasit/sakthai-coder-browser, orientado a generacion de texto con enfasis en automatizacion de navegador y codigo. Lo publica el usuario de Hugging Face Nanthasit, autor de la coleccion "SakThai Model Family", y deriva de la familia Qwen 2.5 segun las etiquetas del repositorio.
 
-SakThai Coder Browser GGUF es la versión cuantizada en formato GGUF del modelo Nanthasit/sakthai-coder-browser, un modelo de generación de texto de aproximadamente 1.777 millones de parámetros construido sobre la arquitectura Qwen2.5 y orientado a automatización de navegador y tareas de programación. Lo publica el autor Nanthasit bajo licencia Apache 2.0 y se distribuye únicamente en inglés.
+El modelo es relevante sobre todo por su estado documentado: el propio autor lo marca explicitamente como "broken" (roto) y desaconseja su uso, ya que en todas las pruebas realizadas el 31 de julio de 2026 devolvio respuestas vacias o en blanco y ninguna llamada a herramienta valida. La model card indica que la causa es desconocida y corrige una explicacion anterior sobre valores de sesgo (bias) en las capas de atencion, que resulto ser erronea.
 
-El modelo está marcado explícitamente por su autor como roto ("broken"): en todas las pruebas realizadas devolvió respuestas vacías o en blanco y ninguna llamada a herramientas válida. La causa del fallo no está identificada; la model card corrige una explicación anterior que atribuía el problema a valores `bias` no nulos en las capas de atención. El repositorio ocupa 7,1 GB e incluye un único archivo GGUF etiquetado como F16 cuyo tamaño corresponde en realidad a pesos de 32 bits.
+Con 1.777 millones de parametros segun los metadatos del Hub y un unico fichero de 7,1 GB (etiquetado como F16 pese a que el tamano corresponde a pesos de 32 bits), el modelo no es apto para produccion. Se incluye esta ficha por rigor y como referencia del ecosistema, no como recomendacion de despliegue.
 
-Su relevancia actual es limitada precisamente por ese estado: sirve como caso documentado de fallo en la cadena de cuantización desde un modelo base ya problemático, y como advertencia práctica para quienes evalúan modelos derivados de Qwen2.5 para agentes de navegador.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen2.5 (heredada del modelo base; detalles de capas no disponibles) |
-| Parametros totales | 1.777.088.000 |
-| Parametros activos | no disponible (no es MoE según los datos disponibles) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF, archivo único etiquetado F16 (el tamaño de 7,1 GB corresponde a pesos de 32 bits); no se publican versiones más pequeñas |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer de la familia Qwen 2.5 (derivada de las etiquetas del repo); detalles de capas y atencion no disponibles |
+| Parametros totales | 1.777.088.000 (1,78 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Unico fichero GGUF etiquetado como F16, aunque su tamano (7,1 GB) corresponde a pesos de 32 bits; el autor advierte de esta discrepancia |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `sakthai-coder-browser-f16.gguf`, 7,1 GB) |
+| Formato de pesos | GGUF (sakthai-coder-browser-f16.gguf); incluye Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion detallada sobre la arquitectura interna, el dataset de entrenamiento, el numero de tokens procesados ni el uso de tecnicas de alineamiento (RLHF, DPO). Las etiquetas del repositorio lo clasifican como Qwen 2.5 y con especializacion en automatizacion de navegador (browser-automation), lo que apunta a un fine-tuning de un modelo Qwen 2.5 de aproximadamente 1,8 mil millones de parametros, pero no hay documentacion publicada que confirme la receta.
 
-El modelo deriva de Nanthasit/sakthai-coder-browser (relación `quantized`), que a su vez se apoya en la familia Qwen2.5 según las etiquetas del repositorio. Los metadatos del Hub indican 1.777.088.000 parámetros en los pesos completos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo fases de RLHF o DPO.
-
-El único proceso documentado es la conversión a GGUF del modelo base. La model card señala que el archivo etiquetado como F16 tiene un tamaño compatible con pesos de 32 bits, lo que sugiere que la cuantización no se aplicó como indica la nomenclatura. El autor advierte además que una explicación previa del fallo (valores `bias` no nulos en atención) era incorrecta y que ponerlos a cero dañaría un modelo sano. No se documentan innovaciones técnicas adicionales.
+La unica innovacion tecnica documentada por el autor es negativa: la model card corrige una version anterior que atribuia los fallos a valores de bias no nulos en las capas de atencion, indicando que esa explicacion era incorrecta y que ponerlos a cero danaria un modelo sano. No se describe ninguna tecnica de decodificacion especulativa, atencion lineal ni entrenamiento diferencial.
 
 ## Capacidades
-
-- Generación de texto en inglés, según el pipeline declarado (`text-generation`).
-- Orientación declarada a automatización de navegador y a tareas de programación (tags `browser-automation`, `sakthai`).
-- Soporte de llamadas a herramientas (tool calling) previsto por el propósito del modelo, pero **no funcional**: el autor informa de que no se obtuvo ninguna llamada a herramientas válida en las pruebas.
-- Capacidades multilingües: limitadas al inglés.
-- En las pruebas realizadas por el autor, el modelo devuelve respuestas vacías o en blanco; no se ha podido verificar ninguna capacidad efectiva.
+- Generacion de texto en ingles (capacidad nominal; en las pruebas documentadas no produce salida util).
+- Llamada a herramientas (tool calling) prevista para automatizacion de navegador, aunque el autor confirma que no genera llamadas validas.
+- Especializacion declarada en tareas de programacion y control de navegador (codigo y browser automation).
+- Multilingue: no, solo ingles segun los metadatos.
+- Modelo de solo texto; sin capacidades de vision, audio ni modo de pensamiento documentadas.
 
 ## Casos de uso
-
-Dado el estado del modelo, no es apto para producción. Los escenarios siguientes se enumeran únicamente como referencia de lo que el proyecto pretendía cubrir y de cómo evaluar alternativas:
-
-- Automatización de navegador con agentes: el modelo se diseñó para emitir llamadas a herramientas que accionen un navegador; al no producir tool calls válidas, este uso está descartado con esta versión.
-- Asistente de código en local con Ollama: se incluye un `Modelfile`, pero las respuestas vacías impiden cualquier integración útil.
-- Reproducción de fallos de cuantización: útil como caso de estudio para investigadores que analicen por qué una conversión GGUF de un modelo Qwen2.5 de 1,7 B produce salidas en blanco.
-- Comparación de pipelines de cuantización: sirve para contrastar el tamaño real de un archivo etiquetado F16 (7,1 GB) frente a uno genuinamente de 16 bits (aproximadamente la mitad), como verificación de metadatos.
-- Evaluación de modelos derivados de Qwen2.5 para agentes: puede emplearse como referencia negativa frente a modelos funcionales de tamaño similar.
-- Despliegue de modelos de respaldo en portátil: el autor remite a SakThai 3B v8.1 (archivos de 1,9 GB y 2,5 GB) como alternativa operativa, no a este repositorio.
+- Evaluacion de cuantizaciones GGUF defectuosas: sirve como caso de estudio para comprobar como se detectan artefactos de cuantizacion mediante generacion de prueba y validacion de esquemas de tool calling.
+- Reproduccion de fallos en entornos Ollama: el Modelfile incluido permite cargar el modelo y observar los sintomas de salida vacia descritos por el autor.
+- Analisis de diferencias entre el modelo base y su version cuantizada, comparando metadatos de pesos y comportamiento en el repositorio base.
+- Documentacion de incidencias en cadenas de herramientas de IA generativa: puede citarse como ejemplo de un artefacto retirado del uso recomendado.
+- Investigacion sobre tamano de fichero y precision nominal: el caso ilustra la inconsistencia entre la etiqueta F16 y un fichero de 7,1 GB compatible con pesos de 32 bits.
+- Referencia para decidir alternativas: la model card enlaza a SakThai 3B v8.1 como sustituto operativo para portatiles. En ningun escenario de produccion se recomienda este modelo, dado que el propio autor indica que no debe usarse.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye la etiqueta `eval-results`, pero no se aportan cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación. El único resultado documentado es cualitativo: respuestas vacías o en blanco y ausencia de llamadas a herramientas válidas en todas las pruebas (31 de julio de 2026).
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion descrita por el autor concluye que, a 31 de julio de 2026, el modelo devolvia respuestas vacias o en blanco y ninguna llamada a herramienta valida en todos los casos probados.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma fiable; con el archivo de 7,1 GB publicado se necesitarían aproximadamente 8-9 GB de VRAM o memoria unificada solo para cargar los pesos, sin contar el contexto.
-- GPU recomendadas: no disponibles; el tamaño del archivo lo sitúa fuera de la mayoría de GPU de consumo con 8 GB si se carga completo sin optimizaciones.
-- Cabe en GPU de consumo: solo en tarjetas con 12 GB o más (por ejemplo, RTX 3060 de 12 GB, RTX 4070 o superiores) si se mantiene el archivo tal cual; no hay versiones cuantizadas más pequeñas publicadas.
-- Opciones de despliegue: GGUF es compatible con llama.cpp y Ollama (el repositorio incluye un `Modelfile`); vLLM y TGI no son la vía natural para este formato. No obstante, el modelo no produce salidas utilizables en ninguna de ellas.
-- Latencia y throughput estimados: no disponibles.
+- Tamano del repositorio: 7,1 GB, con un unico fichero GGUF de ese mismo tamano.
+- VRAM estimada para inferencia: aproximadamente 7-8 GB para cargar el fichero con la precision declarada y margen para contexto; no es posible dar una estimacion por cuantizacion porque no se publican variantes de 4 o 8 bits.
+- GPU recomendadas: ninguna recomendacion por parte del autor, que desaconseja su uso; tecnicamente el fichero cabe en tarjetas con 8 GB o mas de VRAM, como una RTX 3070/4060 o superiores.
+- GPU de consumo: si cabe en tarjetas de 8 GB en adelante; el autor recomienda usar SakThai 3B v8.1 (ficheros de 1,9 GB y 2,5 GB) si se busca un modelo ejecutable en portatil.
+- Opciones de despliegue: Ollama (se incluye Modelfile); el formato GGUF es compatible en principio con llama.cpp y por extension con interfaces que lo usan. No se indica soporte verificado en vLLM o TGI.
+- Latencia y throughput: no disponibles; el fallo documentado de salidas vacias invalida cualquier medicion de utilidad practica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SakThai Coder Browser GGUF | 1.777 millones | no disponible | Roto: respuestas vacías y sin tool calls válidas (autor) | Apache 2.0 | GGUF, 7,1 GB, en Hugging Face |
-| Nanthasit/sakthai-coder-browser (base) | No disponible | No disponible | Presenta el mismo problema según el autor | Apache 2.0 | Hugging Face |
-| SakThai 3B v8.1 | No disponible | No disponible | No disponible; señalado por el autor como modelo funcional para portátil | No disponible | GGUF de 1,9 GB y 2,5 GB en Hugging Face |
-| Qwen2.5 (familia original) | No disponible | No disponible | No disponible en esta información | No disponible | Hugging Face |
+| Nanthasit/sakthai-coder-browser-gguf | 1,78 mil millones | No disponible | Roto (no usar) | Apache 2.0 | Hugging Face |
+| Nanthasit/sakthai-coder-browser | No disponible | No disponible | Con el mismo problema segun el autor | Apache 2.0 | Hugging Face |
+| Nanthasit/sakthai-context-3b-merged-v8.1 | No disponible (3 mil millones segun el nombre) | No disponible | Funcional segun el autor | No disponible en la informacion | Hugging Face, ficheros de 1,9 GB y 2,5 GB |
+
+Otras alternativas de la misma categoria (modelos de ~1,8 mil millones de parametros en GGUF, como la serie Qwen 2.5) no tienen datos comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Modelo roto: el autor desaconseja su uso de forma explícita; en todas las pruebas devolvió respuestas vacías o en blanco y ninguna llamada a herramientas válida.
-- Causa del fallo desconocida; la explicación sobre valores `bias` en atención fue retirada el 25 de diciembre de 2026 por ser incorrecta y potencialmente dañina si se aplicara.
-- El archivo etiquetado como F16 pesa 7,1 GB, lo que corresponde a pesos de 32 bits; los metadatos del archivo no son fiables.
-- Sin versiones cuantizadas más pequeñas publicadas, lo que limita su carga en hardware modesto.
-- Solo inglés; no se documentan capacidades multilingües.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de rendimiento.
-- Licencia Apache 2.0: permite uso comercial, pero el estado funcional del modelo invalida cualquier despliegue en producción.
-- Riesgo de alucinación: no evaluable, ya que el modelo no produce texto.
-- Sesgos conocidos: no disponibles.
-- La model card incluye un mensaje de contexto del autor (construido con presupuesto cero desde Cork, Irlanda) que no constituye una garantía técnica.
+- El autor declara el modelo explicitamente roto y pide que no se use: en todas las pruebas genero salidas vacias o en blanco sin llamadas a herramientas validas.
+- La causa del fallo es desconocida; la hipotesis anterior sobre valores de bias fue retirada por el propio autor el 25 de diciembre de 2026.
+- La model card advierte de que modificar a mano valores de bias del modelo base Qwen danaria un modelo sano, por lo que no debe intentarse como parche.
+- El fichero se etiqueta como F16 pero su tamano de 7,1 GB concuerda con pesos de 32 bits; hay una inconsistencia de precision que afecta a la estimacion de recursos.
+- Solo se soporta ingles; no hay capacidades multilingues.
+- No hay variantes mas pequenas ni datos de benchmarks; tampoco se detalla el contexto maximo.
+- Licencia Apache 2.0, permisiva para uso comercial en teoria, pero el estado roto del artefacto lo invalida para cualquier despliegue real.
+- Las frases de la model card sobre construccion con presupuesto cero desde Cork no afectan a la evaluacion tecnica ni modifican las limitaciones anteriores.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Nanthasit/sakthai-coder-browser-gguf
+- Hugging Face (modelo): https://huggingface.co/Nanthasit/sakthai-coder-browser-gguf
 - Modelo base: https://huggingface.co/Nanthasit/sakthai-coder-browser
 - Alternativa recomendada por el autor: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard

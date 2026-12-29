@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/zeroshot-policy-guard-tiny-en",
   "created_at": "2026-11-23T04:17:23.000Z",
-  "updated_at": "2026-12-24T10:48:41.000Z",
+  "updated_at": "2026-12-28T07:10:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -21,22 +21,20 @@
     "text-classification",
     "zero-shot-classification",
     "nli",
-    "guardrails",
-    "llm-guard",
-    "ban-topics",
-    "policy-enforcement",
+    "policy-guardrails",
+    "ai-security",
     "ettin",
-    "transformers.js",
     "tamarillo",
     "en",
-    "dataset:Tamarillo/multilingual-zeroshot-policy-2026",
     "dataset:MoritzLaurer/synthetic_zeroshot_mixtral_v0.1",
-    "dataset:alisawuffles/WANLI",
     "dataset:nyu-mll/multi_nli",
+    "dataset:alisawuffles/WANLI",
+    "dataset:lytang/C2D-and-D2C-MiniCheck",
     "dataset:mteb/amazon_massive_intent",
     "dataset:mteb/amazon_massive_scenario",
     "dataset:ToxicityPrompts/PolyGuardMix",
-    "dataset:nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
+    "dataset:Tamarillo/multilingual-zeroshot-policy-2026",
+    "dataset:Tamarillo/multilingual-nli-clause-entailment-2026",
     "base_model:jhu-clsp/ettin-encoder-32m",
     "base_model:quantized:jhu-clsp/ettin-encoder-32m",
     "license:apache-2.0",
@@ -45,12 +43,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 135,
+  "downloads_30d": 141,
   "trending_score": 0,
   "parameters": 32031746,
   "parameters_human": "32.0M",
-  "storage_bytes": 712188391,
-  "storage_human": "712 MB",
+  "storage_bytes": 1032958268,
+  "storage_human": "1.0 GB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -67,46 +65,46 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
-      "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
-      "metric": "OOD SIB-200 EN Macro F1",
-      "value": 0.751
-    },
-    {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
-      "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
-      "metric": "OOD CLINC150 10-Way Acc",
-      "value": 0.78
-    },
-    {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
-      "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
-      "metric": "OOD XNLI EN ROC-AUC",
-      "value": 0.875
-    },
-    {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
-      "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
-      "metric": "OOD AG News Macro F1",
+      "task": "Zero-Shot Policy & NLI Classification — Strictly Zero-Shot OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD CLINC-150 + OOD Banking77 + OOD AG News + OOD SIB-200 + OOD XNLI-15 + OOD ContractNLI",
+      "metric": "OOD CLINC-150 10-Way Intent Accuracy (n=400)",
       "value": 0.73
     },
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
-      "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
-      "metric": "OOD Banking77 10-Way Acc",
-      "value": 0.687
+      "task": "Zero-Shot Policy & NLI Classification — Strictly Zero-Shot OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD CLINC-150 + OOD Banking77 + OOD AG News + OOD SIB-200 + OOD XNLI-15 + OOD ContractNLI",
+      "metric": "OOD Banking77 Intent Accuracy (n=300)",
+      "value": 0.6467
     },
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
-      "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
-      "metric": "OOD ContractNLI ROC-AUC",
-      "value": 0.669
+      "task": "Zero-Shot Policy & NLI Classification — Strictly Zero-Shot OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD CLINC-150 + OOD Banking77 + OOD AG News + OOD SIB-200 + OOD XNLI-15 + OOD ContractNLI",
+      "metric": "OOD AG News Topic Accuracy (n=400)",
+      "value": 0.665
+    },
+    {
+      "task": "Zero-Shot Policy & NLI Classification — Strictly Zero-Shot OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD CLINC-150 + OOD Banking77 + OOD AG News + OOD SIB-200 + OOD XNLI-15 + OOD ContractNLI",
+      "metric": "OOD SIB-200 15-Lang Topic Accuracy (n=900)",
+      "value": 0.3011
+    },
+    {
+      "task": "Zero-Shot Policy & NLI Classification — Strictly Zero-Shot OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD CLINC-150 + OOD Banking77 + OOD AG News + OOD SIB-200 + OOD XNLI-15 + OOD ContractNLI",
+      "metric": "OOD XNLI 15-Lang Macro ROC-AUC (n=1,800, EN=0.9187)",
+      "value": 0.6793
+    },
+    {
+      "task": "Zero-Shot Policy & NLI Classification — Strictly Zero-Shot OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD CLINC-150 + OOD Banking77 + OOD AG News + OOD SIB-200 + OOD XNLI-15 + OOD ContractNLI",
+      "metric": "OOD ContractNLI ROC-AUC (n=400, Ent F1=0.0947)",
+      "value": 0.6624
     }
   ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "url": "https://fr.m.wikipedia.org/wiki/Tamarillo",
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
@@ -126,7 +124,7 @@
     },
     {
       "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "url": "https://en.m.wikipedia.org/wiki/Tamarillo",
       "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
     }
   ]

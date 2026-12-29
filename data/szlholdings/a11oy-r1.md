@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Llamk'aq r1 (repo `SZLHOLDINGS/a11oy-r1`) es un adaptador PEFT de tipo LoRA publicado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`, un transformer de 0,8 mil millones de parametros. El adaptador esta pensado para generacion de texto conversacional y se distribuye bajo licencia Apache 2.0. El nombre de visualizacion, Llamk'aq, proviene del quechua y significa "trabajador"; segun la model card es solo una etiqueta de presentacion propuesta en el registro de nombres de Chakana, sin efecto sobre el identificador del repositorio.
+Llamk'aq r1 (identificador de repositorio `SZLHOLDINGS/a11oy-r1`) es un adaptador PEFT LoRA publicado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`, orientado a generación de texto conversacional. No es un modelo completo, sino un conjunto de pesos de adaptador que debe cargarse junto al modelo base para funcionar. El repositorio ocupa 0.0 GB, lo que confirma que se distribuyen únicamente los pesos diferenciales del adaptador.
 
-El modelo no aporta una arquitectura nueva: hereda por completo la del base Qwen3.5-0.8B y anade un conjunto de pesos de adaptacion entrenados mediante SFT sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft`. Segun las recepciones de entrenamiento incluidas en el repositorio, el ajuste se realizo durante 120 pasos sobre 73 filas, con una perdida de entrenamiento final de 0,9317. Se trata, por tanto, de un ajuste muy pequeno orientado a un dominio concreto ("doctrine") mas que a un modelo generalista.
+El entrenamiento registrado en los recibos del autor indica un ajuste supervisado (SFT) sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft`, con 73 filas, 120 pasos y una pérdida de entrenamiento de 0,9317. Se trata, por tanto, de un ajuste ligero y de alcance muy limitado, más cercano a una prueba de concepto o a un adaptador de nicho que a un modelo de propósito general.
 
-Su relevancia practica es limitada pero acotada: sirve como ejemplo de adaptador ligero desplegable sobre un modelo de menos de mil millones de parametros, apto para entornos con recursos muy restringidos y como base para experimentos de fine-tuning reproducible. El repositorio incluye recibos de entrenamiento y una evaluacion de humo (`smoke-eval-r1.json`) que, segun la propia model card, no declara puntuaciones.
+Su relevancia es reducida: 125 descargas, 0 likes en el momento de la consulta y una posición muy baja dentro del catálogo de la organización. Resulta útil como ejemplo de publicación reproducible con recibos verificables (hashes SHA-256 y esquemas de metadatos), pero no hay evidencia publicada de rendimiento que lo haga competitivo frente a alternativas de 0,8B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-0.8B) con adaptador PEFT/LoRA |
-| Parametros totales | 0,8B (modelo base); numero de parametros del adaptador no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere cargar el base `unsloth/Qwen3.5-0.8B` |
+| Arquitectura | Adaptador PEFT (LoRA) sobre `unsloth/Qwen3.5-0.8B`, arquitectura transformer del modelo base |
+| Parametros totales | No disponible (el adaptador no declara número de parámetros); el modelo base es de 0,8B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información del repositorio |
+| Tipos de cuantizacion | No disponible (solo pesos PEFT en safetensors; la cuantización dependerá del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT (LoRA) acoplado a `unsloth/Qwen3.5-0.8B`, un transformer decoder-only de 0,8B de parametros. No se introduce ninguna innovacion arquitectonica propia: la atencion, la tokenizacion y la ventana de contexto son las del modelo base. El repositorio no detalla el rango, el alpha ni los modulos objetivo del adaptador.
+El modelo es un adaptador PEFT cargado sobre `unsloth/Qwen3.5-0.8B` (revisión del modelo base `2fc06364715b967f1860aea9cf38778875588b17` según el recibo de entrenamiento). El recibo `adapter-unsloth/training_receipt.json` (esquema `szl.training_receipt.v2`, estado MEASURED) documenta 73 filas de dataset, 120 pasos de optimización y una pérdida final de 0,9317 sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` (revisión `091bf9a5df693649d129974e20af2014e78a4e1e`). No se documenta el rango del adaptador, el número de parámetros entrenados, la composición del dataset ni si hubo fases de RLHF o DPO posteriores.
 
-El entrenamiento se documento mediante recibos verificables en el propio repo (`adapter-unsloth/training_receipt.json`, schema `szl.training_receipt.v2`). Los datos registrados son: modelo base `Qwen/Qwen3.5-0.8B` en la revision `2fc06364715b967f1860aea9cf38778875588b17`, dataset `SZLHOLDINGS/szl-1-doctrine-sft` en la revision `091bf9a5df693649d129974e20af2014e78a4e1e`, 73 filas, 120 pasos y una perdida de entrenamiento de 0,9317. No se indica el numero de tokens procesados, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detalla la tecnica de ajuste (Unsloth aparece en el nombre del recibo, lo que sugiere uso de esa libreria, pero no se confirma en el texto).
+No se han publicado detalles sobre innovaciones técnicas: no hay mención a decodificación especulativa, atención lineal, modos de pensamiento ni técnicas de destilación. El repositorio incluye recibos de auditoría con hashes SHA-256 y una evaluación de humo (`evaluations/smoke-eval-r1.json`) que, según el propio autor, declara "salidas medidas, sin puntuaciones reclamadas", es decir, sin métricas de calidad.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del base Qwen3.5-0.8B.
-- Ajuste de dominio orientado a la "doctrina" del dataset `szl-1-doctrine-sft`, cuyo contenido no se describe.
-- Razonamiento, codigo y matematicas: capacidades del base, no verificadas para el adaptador.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas del repo esta vacio).
-- Modo thinking: no disponible.
-- Vision y audio: no disponibles.
+- Generación de texto conversacional en el pipeline `text-generation`, heredada del modelo base Qwen3.5-0.8B.
+- Ajuste específico sobre el dataset de doctrina de SZL Holdings (73 filas), orientado presumiblemente a respuestas alineadas con esa doctrina interna.
+- Capacidades multilingües: no disponibles (el repositorio no declara idiomas).
+- Soporte de tool calling o function calling: no disponible en la información del repositorio.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el nombre del modelo ("a11oy") sugiere orientación a agentes, pero no hay documentación técnica que lo respalde.
+- Modo de razonamiento con etiquetas think: el modelo base podría heredarlo, pero no se documenta en este adaptador.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en entornos con VRAM muy limitada: al apoyarse en un base de 0,8B, el adaptador puede cargarse en GPU consumer de gama baja o incluso en CPU, lo que permite iterar sobre respuestas conversacionales sin infraestructura dedicada.
-- Experimentos reproducibles de fine-tuning: el repositorio incluye recibos de entrenamiento con revisiones de modelo y dataset, lo que facilita replicar el ajuste y auditar que datos se usaron, algo util en investigacion sobre trazabilidad de adaptadores.
-- Aplicaciones de dominio cerrado basadas en la "doctrina" de SZL: el adaptador fue entrenado sobre un dataset especifico de 73 filas, por lo que su uso natural es responder consultas dentro de ese corpus acotado, no como modelo generalista.
-- Despliegue en edge o dispositivos con poca memoria: el adaptador en safetensors pesa muy poco y puede combinarse con el base cuantizado (por ejemplo, en GGUF de 4 bits) para inferencia local en portatiles.
-- Evaluacion comparativa de adaptadores PEFT: sirve como caso de estudio para medir el efecto de 120 pasos de SFT sobre un base pequeno frente al modelo sin ajustar.
-- Integracion en pipelines de generacion de texto con `transformers` y `peft`: al seguir la interfaz estandar de PEFT, puede cargarse con `PeftModel.from_pretrained` sobre el base y usarse en scripts de generacion por lotes.
+- Prototipado de asistentes conversacionales de dominio: el adaptador puede cargarse sobre Qwen3.5-0.8B para generar respuestas ajustadas a un corpus doctrinal concreto; al ocupar muy poco disco, es viable en entornos de experimentación con recursos reducidos.
+- Evaluación de pipelines PEFT: sirve como caso de prueba para validar la carga de adaptadores safetensors con `peft` o `transformers` antes de pasar a adaptadores de mayor tamaño.
+- Reproducibilidad y auditoría: los recibos con hashes SHA-256 permiten verificar la procedencia de los pesos y del dataset en cadenas de custodia internas.
+- Ajuste fino incremental sobre modelos pequeños: como punto de partida para seguir entrenando con datos propios sobre la misma base de 0,8B en una única GPU de consumo.
+- Filtrado o clasificación rápida de texto: con 0,8B parámetros, el modelo resultante puede ejecutarse en CPU o GPU modesta para tareas de etiquetado de baja latencia.
+- Demostraciones educativas de LoRA/SFT: el repositorio documenta pasos, filas y pérdida, lo que lo hace útil para explicar el ciclo completo de entrenamiento y publicación reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `evaluations/smoke-eval-r1.json`, descrito en la model card como "MEASURED outputs, no scores claimed", es decir, salidas de una evaluacion de humo sin puntuaciones declaradas. No hay datos de MMLU, HumanEval, GSM8K ni de ningun otro benchmark.
+No se han publicado resultados de benchmarks en la información disponible. El único artefacto de evaluación es `evaluations/smoke-eval-r1.json`, que el autor describe como salidas medidas sin puntuaciones reclamadas; no incluye MMLU, HumanEval, GSM8K ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un base de 0,8B, en fp16 rondaria 1,6 GB de pesos mas overhead de activaciones; en cuantizacion de 4 bits podria bajar de 1 GB. El adaptador en si ocupa unos pocos MB. Estas cifras son estimaciones basadas en el tamano del base, no datos publicados en la ficha.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien cabe en GPUs integradas o en CPU con llama.cpp.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM, y en CPU con cuantizacion.
-- Opciones de despliegue: `transformers` + `peft` (ruta nativa del adaptador); para cuantizacion, fusionar el adaptador con el base y exportar a GGUF para llama.cpp u Ollama. vLLM y TGI no estan documentados para este adaptador en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita. Al ser un adaptador sobre un modelo base de 0,8B, la inferencia en fp16 requiere del orden de 2 GB de VRAM para pesos, más overhead de contexto y activaciones; la cifra exacta no está publicada.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo base en fp16; no hay recomendaciones del autor.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3050, RTX 3060, RTX 4060 o superiores, así como en Apple Silicon con memoria unificada.
+- Opciones de despliegue: `peft` y `transformers` son las vías naturales para cargar el adaptador; llama.cpp, Ollama, vLLM o TGI requerirían fusionar primero el adaptador con el modelo base y, en su caso, convertir a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SZLHOLDINGS/a11oy-r1 (Llamk'aq r1) | 0,8B base + adaptador PEFT | no disponible | Apache 2.0 | Adaptador SFT sobre Qwen3.5-0.8B, 73 filas, 120 pasos |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | Apache 2.0 (segun el base) | Modelo generalista sin el ajuste de dominio |
-| unsloth/Qwen3.5-0.8B | 0,8B | no disponible | Apache 2.0 (segun el base) | Version del base distribuida por Unsloth, usada como referencia en el repo |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SZLHOLDINGS/a11oy-r1 (adaptador sobre Qwen3.5-0.8B) | Adaptador sobre base de 0,8B | No disponible | Sin benchmarks | apache-2.0 | Hugging Face |
+| unsloth/Qwen3.5-0.8B | 0,8B | No disponible en la información | No disponible en la información | No disponible en la información | Hugging Face |
+| Otros adaptadores PEFT de 0,8B | Variable | No disponible | No disponible | Variable | No disponible |
 
-La comparativa se limita al propio base y a su variante de Unsloth, ya que no se dispone de datos de rendimiento del adaptador frente a otros modelos de la misma categoria. No hay benchmarks publicados que permitan establecer diferencias cuantitativas.
+La comparación cuantitativa con alternativas no es posible con la información disponible: no se han publicado métricas de este adaptador ni datos suficientes del modelo base en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el dataset de ajuste tiene solo 73 filas y su composicion no se documenta, lo que impide evaluar sesgos.
-- Riesgo de alucinacion: alto en un modelo de 0,8B sin evaluacion publicada; el ajuste de 120 pasos no corrige las limitaciones factuales del base.
-- Limitaciones de contexto o idioma: el campo de idiomas del repositorio esta vacio y la longitud de contexto no se indica; no hay garantia de soporte multilingue mas alla del base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del base `unsloth/Qwen3.5-0.8B`, cuyos terminos deben verificarse por separado antes de produccion.
-- Caveats para produccion: el modelo es un adaptador PEFT, no un modelo autonomo; requiere cargar el base. La evaluacion incluida es una prueba de humo sin puntuaciones. El repositorio tiene 258 descargas y 0 likes, y la propia model card lo situa en el puesto 55 de 57 modelos de la organizacion por descargas, lo que sugiere un uso muy limitado y poca validacion externa.
-- El nombre de visualizacion "Llamk'aq" es solo una etiqueta propuesta en un registro de nombres y no implica ninguna certificacion ni estado de publicacion (la propia card marca `publication_eligible: UNKNOWN`).
+- Alcance de entrenamiento mínimo: 73 filas y 120 pasos de SFT configuran una señal de ajuste muy limitada; el adaptador puede degradar capacidades generales del modelo base.
+- Riesgo de alucinación: sin benchmarks ni evaluaciones de calidad, no es posible acotar la tasa de alucinación; el ajuste sobre una doctrina interna puede reforzar respuestas no verificables.
+- Sesgos conocidos: no se documenta el origen ni la composición del dataset `szl-1-doctrine-sft`, por lo que no se puede evaluar sesgo lingüístico, ideológico o de dominio.
+- Idiomas: no se declara soporte multilingüe; el comportamiento en castellano u otros idiomas distintos del corpus de entrenamiento es incierto.
+- Uso comercial: la licencia apache-2.0 del adaptador permite uso comercial, pero las condiciones del modelo base y del dataset deben verificarse por separado.
+- Verificación: el repositorio incluye recibos con hashes, pero las métricas de rendimiento no existen; cualquier despliegue en producción requiere evaluación propia.
+- Mantenimiento: el proyecto tiene escaso interés de la comunidad (0 likes, 125 descargas) y una jerarquía de autoría inusual, lo que aumenta el riesgo de abandono.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/a11oy-r1
-- Organizacion SZLHOLDINGS: https://huggingface.co/SZLHOLDINGS
-- GitHub de SZL Holdings: https://github.com/szl-holdings
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/a11oy-r1
+- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- GitHub de la organización: https://github.com/szl-holdings
+- Evaluación de humo: https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/evaluations/smoke-eval-r1.json
+- Recibo de entrenamiento (unsloth): https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/training_receipt.unsloth.json
+- Recibo de entrenamiento del adaptador: https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/adapter-unsloth/training_receipt.json
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/adapter-unsloth/training_receipt.json
-- Evaluacion de humo: https://huggingface.co/SZLHOLDINGS/a11oy-r1/blob/main/evaluations/smoke-eval-r1.json
-- Dataset de ajuste: https://huggingface.co/SZLHOLDINGS/szl-1-doctrine-sft

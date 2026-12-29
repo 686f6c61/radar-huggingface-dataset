@@ -1,106 +1,98 @@
 # heart666888/OmniRUA-27B
 
 ## Resumen
+OmniRUA-27B es un punto de control unificado de 27.356 millones de parámetros desarrollado por el usuario heart666888 para la familia de modelos OmniRUA, orientada a agentes robóticos en tiempo real y full-dúplex. Se construye mediante fine-tuning sobre Qwen/Qwen3.5-27B y resuelve un problema concreto: permitir que un agente robótico procese simultáneamente vídeo, audio nativo (EN/ZH) y texto en entornos conversacionales ruidosos, sin depender de un ASR externo en cascada.
 
-OmniRUA-27B es un checkpoint de 27.356.728.560 parametros (unos 27,36 B) publicado por el usuario heart666888, y es la variante de 27B del modelo unificado OmniRUA, orientado a agentes roboticos en tiempo real y en modo full-duplex. Deriva del modelo base Qwen/Qwen3.5-27B mediante fine-tuning y combina un backbone VLM hibrido con audio nativo: incorpora un codificador de audio en streaming de 648 M de parametros (16 kHz) dentro de `audio_tower/`, un puente `CTCAudioBridge`, un `AudioExpertLoRA` de rango 32 activado por tokens y una cabeza de activacion acustica de 2 capas.
+El modelo combina la backbone VLM híbrida Gated DeltaNet + atención completa de Qwen3.5, un codificador de audio en streaming de 648M parámetros incluido en el repositorio, y mecanismos de salida temprana (Fast Exit L32/64) con monitorización visual espacial Top-8. La licencia Apache-2.0 y su tamaño (59,3 GB en el repositorio) lo hacen desplegable tanto en una RTX 5090 con cuantización NF4 como en GPUs de 80 GB o más en BF16 nativo.
 
-Su relevancia practica esta en el pipeline de inferencia de baja latencia: usa salida temprana (`L32/64`, 22,5 Hz), monitorizacion visual espacial Top-8, backfill perezoso de KV cache (5,75x de aceleracion en 8K con 100 % de recall), rollback de KV tras interrupcion (0,0 % de alucinacion posterior) y un estado activo plano de solo 227,75 MB a lo largo de 600 frames. La activacion por voz a 16 kHz se situa en 8,66 ms en GPU y 9,63 ms extremo a extremo, 4,4x mas rapida que Whisper-large-v3-turbo, con 0/100 de falsos positivos en ruido.
-
-El checkpoint se distribuye en safetensors (56,9 GB de repositorio) con licencia Apache 2.0 y soporte para ingles y chino. La model card reporta cifras de control bilingue (F1 de 93,18 % en ingles limpio y 94,16 % con 10 dB de ruido; F1 de 95,0 % con 0,0 % de FPR en chino a 10 dB) y de deteccion visual (FPR cero-shot de 0/1.050, es decir, 0,00 %).
+Es relevante ahora porque propone un enfoque unificado para agentes embodied con audio nativo, wakeup acústico y control en tiempo real, con métricas verificadas de ASR bilingüe, robustez frente a ruido de motores y cero deriva visual (bit-exact) respecto al backbone original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM hibrido Gated DeltaNet + atencion completa (familia Qwen3.5-27B), con salida temprana, puente CTC de audio, LoRA experto de audio (r=32) y cabeza de wakeup acustica de 2 capas; codificador de audio en streaming de 648 M integrado |
-| Parametros totales | 27.356.728.560 (27,36 B) |
-| Parametros activos | No es MoE; no disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit NF4 (indicado en la model card; ~19,95 GB de VRAM en 1x RTX 5090); BF16 para multi-GPU, tamano exacto no disponible |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria `transformers`; repo de 56,9 GB) |
+| Arquitectura | VLM híbrida Gated DeltaNet + Full-Attention (familia Qwen3.5-27B) con codificador de audio en streaming de 648M parámetros |
+| Parametros totales | 27.356.728.560 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NF4 (1x RTX 5090), BF16 nativo (80 GB+) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.5-27B, una backbone VLM híbrida que combina capas Gated DeltaNet con capas de atención completa. Sobre ese backbone se añaden varios módulos de audio y control: un `CTCAudioBridge` con retención suave de frames no vacíos (`tau_keep=0.15`, `dedup_conf=0.70`), un `AudioExpertLoRA` con `r=64` y `alpha=128` activado por token, cabezas acústicas de wakeup/salida temprana (`ee16_loop_heads.pt`, sha256[:8]=`d288df56`), y un mecanismo de Fast Exit (`L32/64`) con monitorización visual Top-8. El backbone VLM se mantiene congelado para preservar la salida visual original de forma bit-exact.
 
-El backbone es un VLM de 27,36 B de la familia Qwen3.5-27B, con arquitectura hibrida de Gated DeltaNet y atencion completa, sobre el que se anaden componentes propios de OmniRUA: salida temprana en la capa `L32/64`, monitorizacion visual espacial Top-8, un puente `CTCAudioBridge`, un adaptador `AudioExpertLoRA` de rango 32 activado por tokens y una cabeza de activacion acustica de 2 capas (`ee16_loop_heads.pt`, con `sha256[:8] = c4d94fdd`). El codificador de audio que se incluye en `audio_tower/` trabaja en streaming a 16 kHz con 648 M de parametros, lo que permite prescindir de un ASR externo en el despliegue.
-
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; esos datos figuran como no disponibles. Las innovaciones tecnicas documentadas son de sistema mas que de entrenamiento: salida temprana a 22,5 Hz, backfill perezoso de KV cache (5,75x de aceleracion a 8K, 100 % de recall), rollback de KV tras interrupcion (0,0 % de alucinacion post-interrupcion) y un estado activo plano O(1) de 227,75 MB a 600 frames, con 21,8x de compresion total y 60,2x de compresion de KV.
+El codificador de audio incluido (`audio_tower/`, 648M parámetros, streaming 16 kHz) fue ajustado con las 8 capas superiores sobre aproximadamente 2.078 horas de habla conversacional y ruidosa bilingüe en inglés y chino, compuesta por LibriSpeech 960h, WenetSpeech L_fixed, AISHELL-1, ruido MUSAN, reverb sintético de sala y replay embodied. La model card no detalla el número total de tokens de entrenamiento del backbone VLM ni si hubo RLHF o DPO sobre el modelo base.
 
 ## Capacidades
-
-- Entrada conjunta de imagen y texto (`image-text-to-text`) gestionada como VLM.
-- Audio nativo en streaming a 16 kHz con activacion por voz sin ASR externo: 8,66 ms en GPU y 9,63 ms extremo a extremo.
-- Control full-duplex con deteccion de barge-in e interrupciones, incluido rollback de KV.
-- Razonamiento multi-paso y planificacion propios de un agente robotico ("robot-use agent").
-- Salida temprana a 22,5 Hz para ciclos de control en tiempo real.
-- Monitorizacion visual espacial Top-8 (seguimiento de regiones relevantes sin deriva visual: diferencia maxima de logits 0.000000 en entradas no auditivas).
-- Bilingue en ingles y chino; las cifras de control bilingue se reportan con umbral tau=0,50.
-- Capacidades de generacion de texto, razonamiento y codigo disponibles en la medida que lo permita el base model Qwen3.5-27B; no se publican evaluaciones especificas en la model card.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision: si (pipeline image-text-to-text).
+- Generación de texto, razonamiento, código y matemáticas heredadas del backbone Qwen3.5-27B.
+- Comprensión de imagen (image-text-to-text) con preservación bit-exact verificada de la salida visual no-audio (0.000000 de diferencia máxima de logits).
+- Audio nativo en streaming a 16 kHz con reconocimiento ASR bilingüe EN+ZH sin monitor externo.
+- Modo full-dúplex conversacional: el modelo puede procesar audio entrante y generar respuesta simultáneamente.
+- Wakeup acústico y salida temprana (early-exit) para agentes robóticos de baja latencia.
+- Soporte de tool calling / function calling heredado del backbone (no detallado explícitamente en la model card).
+- Capacidad de control robótico embodied con comandos de voz ruidosos.
+- Detección de palabras clave y control de falsos positivos (0,0 % FPR reportado en conjuntos de prueba).
+- Capacidades multilingües limitadas a inglés y chino.
+- No se menciona soporte de vídeo, visión en tiempo real más allá de la monitorización espacial Top-8, ni capacidades de audio generativo (solo comprensión/ASR).
 
 ## Casos de uso
-
-- Teleoperacion y control de robots manipuladores: el modelo consume video y audio en streaming y emite decisiones a 22,5 Hz gracias a la salida temprana (`L32/64`), lo que permite cerrar el bucle de control en el propio modelo sin un ASR ni un planificador externos.
-- Interaccion natural en robotica de servicio: la activacion acustica de 8,66 ms y el barge-in con 100 % de precision en RoboDojo-42 permiten que un usuario interrumpa al robot a mitad de tarea y que el modelo reaccione sin esperar al fin de la locucion.
-- Atencion al cliente con interfaz de voz: el puente CTC nativo y el LoRA experto de audio permiten atender dialogos bilingues (ingles/chino) con 93,18 % de F1 en ingles limpio y 94,16 % con 10 dB de ruido, sin desplegar un pipeline ASR+TTS separado.
-- Supervision de espacios y seguridad industrial: la monitorizacion visual Top-8 y el FPR cero-shot de 0/1.050 (0,00 %) en el conjunto RoboDojo-42 reducen las alertas falsas en deteccion de eventos visuales estaticos.
-- Robots moviles con autonomia extendida: el estado activo plano O(1) de 227,75 MB a 600 frames (21,8x de compresion total y 60,2x de KV) permite mantener sesiones largas sin crecimiento de memoria, algo critico en plataformas embebidas.
-- Conduccion asistida o vehiculos guiados por voz: el control bilingue con 95,0 % de F1 y 0,0 % de FPR en chino a 10 dB, junto con el backfill perezoso de KV cache (5,75x a 8K con 100 % de recall), encaja en escenarios de cabina con ruido y contextos largos.
-- Evaluacion e investigacion en agentes full-duplex: la combinacion de salida temprana, rollback de KV y activacion acustica lo convierte en una plataforma de referencia para medir latencia e interrupciones en tareas de robot-use.
-- Despliegue en una unica RTX 5090 en 4-bit NF4 (~19,95 GB de VRAM) para prototipado rapido con `uniduplex.server`, sin dependencias de ASR externo.
+- Atención al cliente por voz bilingüe: el modelo integra ASR y generación en un único paso, con modo full-dúplex para conversaciones multi-turno sin cortar al usuario.
+- Agente robótico controlado por voz: los comandos de voz en entornos ruidosos (motores, ventiladores, ruido de sala) se interpretan con wakeup acústico y 0 % de falsos positivos reportados, integrándose en el bucle de control del robot vía `uniduplex.server`.
+- Automatización embodied en laboratorio: supervisión de tareas manipulativas usando la monitorización visual Top-8 y Fast Exit para decidir cuándo continuar o ceder el control al siguiente paso.
+- Reconocimiento ASR de producción para idiomas EN/ZH: con WER de 6,88 % en LibriSpeech test-clean y CER de 4,20 % en AISHELL-1, es adecuado para transcripción en streaming a 16 kHz en sistemas con GPU única.
+- Detección de palabras clave y activación por voz: las cabezas acústicas y la salida temprana permiten implementar wakewords con latencia reducida en dispositivos embebidos con GPU consumer.
+- Evaluación rápida de robustez acústica en pipelines de IA: el modelo sirve como referencia concreta para comparar contra cascadas Whisper + LLM en condiciones de 10 dB SNR.
+- Investigación en modelos unificados omnimodales: útil como checkpoint de partida para experimentos con LoRA sobre audio, early-exit o agentes embodied, dada su licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Detalle |
-|---|---|---|
-| Deriva visual | 0.000000 de diferencia maxima de logits | Entradas no auditivas |
-| FPR estatico cero-shot | 0/1.050 (0,00 %) | Conjunto RoboDojo-42 |
-| Precision de barge-in y chat | 100,0 % | Conjunto RoboDojo-42 |
-| Wakeup de voz a 16 kHz | 8,66 ms GPU / 9,63 ms extremo a extremo | 4,4x mas rapido que Whisper-large-v3-turbo; 0/100 de FPR en ruido |
-| Control bilingue EN (tau=0,50) | F1 de 93,18 % limpio / 94,16 % a 10 dB | +21,56 pp sobre Whisper-large-v3-turbo -> 27B |
-| Control bilingue ZH (tau=0,50) | F1 de 95,0 % a 10 dB | FPR de 0,0 % |
-| Frecuencia de salida temprana | 22,5 Hz | `L32/64` |
-| Backfill perezoso de KV a 8K | 5,75x de aceleracion | 100 % de recall |
-| Alucinacion post-interrupcion | 0,0 % | Rollback de KV |
-| Estado activo total | 227,75 MB | Plano O(1) sobre 600 frames; 21,8x de compresion total, 60,2x de KV |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Benchmark | Resultado |
+|---|---|
+| LibriSpeech test-clean (EN, N=256) WER | 6,88 % (8,17 % @ 10 dB) |
+| LibriSpeech test-other (EN, N=256) WER | 11,82 % (15,21 % @ 10 dB) |
+| AISHELL-1 (ZH, N=256) CER | 4,20 % clean / 4,28 % @ 10 dB (caída de 0,08 pp) |
+| WenetSpeech TEST_NET (ZH) CER | 8,09 % |
+| WenetSpeech TEST_MEETING (ZH) CER | 14,23 % |
+| Robot EN (N=26) F1 | 100,00 % clean / 100,00 % @ 10 dB |
+| Whisper-large-v3-turbo → 27B (referencia cascada, EN Robot) F1 | 72,60 % |
+| Robot ZH (N=20/10) | 100,0 % recall / 95,0 % keyword / 0,0 % FPR (clean y 10 dB) |
+| Xiangqi ZH (N=32/16) | 100,0 % recall / 100,0 % keyword / 0,0 % FPR (clean y 10 dB) |
+| Preempción falsa por ruido de motor/hum/blanco | 0 / 100 (0,0 %) |
+| Deriva visual (inputs no-audio) | 0,000000 max logit diff (bit-exact) |
 
 ## Requisitos de hardware
-
-- VRAM estimada: ~19,95 GB con cuantizacion 4-bit NF4, sin ASR externo, en una unica RTX 5090; la variante BF16 se plantea para multi-GPU y su huella exacta no esta publicada.
-- GPU recomendadas: multi-GPU con BF16 para el checkpoint completo; una RTX 5090 para la cuantizacion NF4. No se publican mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en una RTX 5090 en 4-bit NF4; el codificador de audio de 648 M va incluido en el mismo repositorio.
-- Opciones de despliegue: servidor `uniduplex.server` incluido en el repositorio `boss-server-ops/OmniRUA` (`pip install -e ".[fast,quant]"`, `--quant nf4`, `--real-robot-preset`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 22,5 Hz de salida temprana, 8,66 ms de activacion de voz en GPU y 9,63 ms extremo a extremo; throughput de generacion de texto no disponible.
+- VRAM para inferencia: BF16 nativo requiere 80 GB o más (el propio autor indica "80 GB+ GPUs"). En NF4 cabe en 1x RTX 5090 (24 GB) con cuantización de los pesos del backbone.
+- GPU recomendadas: H100/A100 80 GB para BF16; RTX 5090 para NF4; el checkpoint hermano OmniRUA-9B está pensado para GPU única en BF16 (tarea distinta al 27B).
+- Cabe en GPU consumer: sí, en RTX 5090 con NF4 según la model card. No se indica compatibilidad con GPUs de 16 GB en cuantizaciones más agresivas.
+- Opciones de despliegue: servidor propio `uniduplex.server` del repositorio OmniRUA (puerto por defecto 7065), integración vía `transformers` (pipeline image-text-to-text). No se menciona soporte oficial de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card solo menciona capacidades de full-dúplex y early-exit para tiempo real sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Estado |
 |---|---|---|---|---|---|
-| OmniRUA-27B | 27,36 B | No disponible | 22,5 Hz de salida temprana; F1 de 93,18 % EN limpio; 95,0 % ZH a 10 dB; wakeup de 8,66 ms | Apache 2.0 | Hugging Face (`heart666888/OmniRUA-27B`) |
-| OmniRUA-9B | 9 B (no confirmado con precision) | No disponible | Checkpoint por defecto a 1x RTX 5090 en BF16; metricas especificas no disponibles | Apache 2.0 | Hugging Face (`heart666888/OmniRUA-9B`) |
-| Qwen/Qwen3.5-27B | 27 B (base) | No disponible | Base sin los modulos de audio y salida temprana de OmniRUA | No disponible en la informacion | Hugging Face (`Qwen/Qwen3.5-27B`) |
-| Whisper-large-v3-turbo | No disponible | No disponible | 4,4x mas lento en activacion de voz; -21,56 pp en F1 EN a 10 dB frente a OmniRUA-27B | No disponible en la informacion | No disponible en la informacion |
+| OmniRUA-27B | 27,356 B | no disponible | Imagen + audio nativo + texto (estr. EN/ZH) | Apache-2.0 | Disponible (36 descargas, 0 likes) |
+| Qwen/Qwen3.5-27B | 27 B | no disponible | VLM texto+imagen | No especificada en la información | Modelo base; sin audio nativo |
+| OmniRUA-9B (heart666888) | 9 B | no disponible | Imagen + audio nativo + texto | Apache-2.0 (por tag del repo) | Checkpoint hermano en BF16 para GPU única |
+| Whisper-large-v3-turbo + LLM 27B | Cascada (Whisper ~809M + LLM 27B) | depende del LLM | ASR + LLM en dos pasos | MIT/varía | Referencia usada por el propio autor; F1 72,60 % en Robot EN frente a 100 % de OmniRUA-27B |
 
 ## Limitaciones y advertencias
-
-- Cobertura idiomatica limitada a ingles y chino; no hay soporte declarado de castellano ni de otros idiomas.
-- El checkpoint NO es un modelo de proposito general validado: las metricas publicadas son de un subconjunto robotico y de audio (RoboDojo-42 y conjunto de activacion acustica de 100 muestras), sin evaluaciones estandar tipo MMLU, HumanEval o GSM8K.
-- La longitud de contexto no esta documentada; el backfill de KV se reporta a 8K pero no se especifica el maximo soportado.
-- Riesgo de alucinacion: la model card solo cuantifica la alucinacion tras interrupcion (0,0 % con rollback de KV); no hay datos de alucinacion en generacion de texto libre.
-- El LoRA experto de audio se activa por tokens y solo funciona dentro del pipeline `uniduplex`; usar los pesos con una integracion alternativa de `transformers` puede degradar el comportamiento de audio.
-- El repositorio tiene 0 descargas y 0 likes y fue creado tres dias antes de esta ficha (23 de diciembre de 2026), por lo que no existe validacion independiente de la comunidad.
-- La licencia Apache 2.0 se declara en los metadatos; conviene verificar que los terminos del modelo base Qwen3.5-27B y los datos de audio/video empleados sean compatibles antes de uso comercial.
-- El despliegue recomendado depende de un servidor propio (`uniduplex.server`) y de un preset de robot (`--real-robot-preset`); no hay integracion documentada con servidores de inferencia estandar.
-- El hardware minimo documentado (RTX 5090 en NF4) es un requisito alto para GPU de consumo; no se ofrecen cuantizaciones GGUF ni rutas de CPU.
+- Idiomas limitados a inglés y chino; no se documenta soporte para otros idiomas.
+- La longitud de contexto no se indica; imposible planificar ventanas largas (docs extensos, sesiones largas) sin consultar el repo.
+- Tamaño del repositorio de 59,3 GB: no es viable en entornos con disco o VRAM modestos sin cuantización NF4 y sistemas decentes de almacenamiento.
+- El modelo base (Qwen3.5-27B) se mantiene congelado: cualquier conocimiento o sesgo del VLM original se hereda íntegramente.
+- Riesgo de alucinación en ASR y diálogo: WER/CER no son cero (por ejemplo 14,23 % CER en WenetSpeech TEST_MEETING); no debe usarse como único ASR en contextos críticos sin verificación.
+- Licencia Apache-2.0 permite uso comercial, pero el proyecto base no detalla patentes ni condiciones adicionales del backbone Qwen; conviene verificar la licencia de Qwen3.5-27B por separado.
+- La model card no detalla el número de tokens de entrenamiento del backbone ni si hubo RLHF/DPO; no se puede auditar la alineación del modelo.
+- Repositorio con muy poca tracción pública (36 descargas, 0 likes, creado el 23-12-2026): sin comunidad que valide el mantenimiento ni la reproducibilidad.
+- Las métricas con 0 % FPR y 100 % F1 corresponden a conjuntos pequeños (N=20 a 32); no extrapolables a producción sin evaluación propia.
+- No hay soporte oficial documentado para vLLM, llama.cpp, Ollama ni TGI; el único camino de despliegue explícito es `uniduplex.server` del repositorio OmniRUA.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/heart666888/OmniRUA-27B
-- Checkpoint de 9B: https://huggingface.co/heart666888/OmniRUA-9B
-- Pagina del proyecto (6 demos de robot real, 1.0x sin cortes): https://boss-server-ops.github.io/OmniRUA-Page/
-- Codigo y despliegue en robot real: https://github.com/boss-server-ops/OmniRUA
+- Hugging Face: https://huggingface.co/heart666888/OmniRUA-27B
+- Proyecto (página con 6 demos sin cortes a velocidad real 1.0x): https://boss-server-ops.github.io/OmniRUA-Page/
+- Repositorio de código y despliegue en robot real: https://github.com/boss-server-ops/OmniRUA
+- Checkpoint 9B hermano: https://huggingface.co/heart666888/OmniRUA-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B

@@ -1,93 +1,94 @@
 # ramachandrajoshi/Agent-Venus-35BA3B-FP8
 
 ## Resumen
+Agent-Venus-35BA3B-FP8 es una cuantizacion no oficial en FP8 de inclusionAI/Agent-Venus-35BA3B, un modelo multimodal de tipo MoE disenado para tareas de agente, razonamiento, uso de herramientas y control de ordenador. La conversion ha sido realizada por la comunidad (ramachandrajoshi) siguiendo la receta y el diseno de ficheros de Qwen/Qwen4-35B-A3B-FP8, la version FP8 oficial del modelo base sobre el que se afinio Agent-Venus. El resultado reduce el peso de 114 GB a 60 GB, manteniendo sin cuantizar la atencion, los routers, los expertos compartidos, el tower de vision y las embeddings.
 
-Agent-Venus-35BA3B-FP8 es una cuantizacion en FP8 del modelo multimodal y agentico Agent-Venus-35BA3B, desarrollado por el equipo Venus de inclusionAI. Esta version concreta es una conversion no oficial de la comunidad (autor ramachandrajoshi) que reduce el peso del checkpoint base de 114 GB a 60 GB manteniendo los tensores criticos en su precision original. El modelo resuelve tareas de razonamiento multimodal con uso de herramientas, function calling y computer use, en un rango de 35B parametros activos sobre una arquitectura MoE de 56.800 millones de parametros totales.
-
-La relevancia de este lanzamiento ahora es practica: permite servir el modelo en configuraciones de dos GPUs de 48 GB (por ejemplo 2x L40S) con un consumo de pesos de aproximadamente 18,6 GiB por GPU en tensor parallel x2, y eleva la capacidad de cache KV hasta casi un millon de tokens con cache nvfp4. La receta de cuantizacion replica la del lanzamiento oficial FP8 del modelo base sobre el que se afinó Agent-Venus, Qwen4-35B-A3B, lo que facilita la compatibilidad con las herramientas de vLLM ya existentes para esa familia.
-
-El checkpoint no ha sido re-evaluado en benchmarks: las metricas publicadas corresponden al modelo base sin cuantizar. Esta ficha documenta por tanto la utilidad de la conversion, sus requisitos de despliegue y las limitaciones derivadas de ser una cuantizacion comunitaria.
+El checkpoint publica 56.823.261.843 parametros de pesos completos en el Hub, con una ventana de contexto y una arquitectura cuyos valores concretos no aparecen en la informacion proporcionada (el nombre comercial indica 35B totales y A3B de activacion). La actualizacion del 26 de diciembre de 2026 sustituye la cabeza de prediccion multi-token (MTP) por la de Qwen/Qwen4-35B-A3B-FP8, lo que mejora la tasa de aceptacion en decodificacion especulativa y eleva el rendimiento de 206 a 288 tokens/s en codigo/JSON y de 149 a 188 tokens/s en chat. El modelo esta bajo licencia Apache-2.0 y soporta ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal tipo qwen4_moe (transformers), con torre de vision y capa MTP |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | ~35B (según nomenclatura 35BA3B; no se detalla el numero exacto en la informacion disponible) |
-| Longitud de contexto | Maximo probado en el checkpoint FP8: 16.384 tokens; el modelo base no especifica el limite nativo en la informacion disponible |
-| Tipos de cuantizacion | FP8 E4M3 con escalas de bloque 128x128 (expertos MoE y capa MTP), FP8 E4M3 con escala global (tabla de embeddings N-gram/PLE); resto de componentes en precision original; cache KV opcional FP8 o NVFP4 en vLLM |
+| Arquitectura | MoE transformer multimodal (tipo qwen4_moe), con atencion y atencion lineal, tower de vision y cabeza MTP para decodificacion especulativa |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); el nombre indica 35B |
+| Parametros activos | No disponible de forma numerica; el nombre indica A3B (aproximadamente 3B activos) |
+| Longitud de contexto | No disponible en la informacion proporcionada (las pruebas de servicio usan 16K como longitud maxima configurada) |
+| Tipos de cuantizacion | FP8 E4M3 con escalas de bloque 128x128 en expertos MoE; FP8 E4M3 con escala global en la tabla de embeddings N-gram (PLE); resto de componentes sin cuantizar; activaciones cuantizadas dinamicamente |
 | Idiomas soportados | Ingles y chino (en, zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers), compatible con vLLM |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers; compatible con vLLM) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE multimodal orientado a agentes, con 40 capas de expertos, atencion estandar combinada con atencion lineal, tower de vision, routers y expertos compartidos. La cuantizacion FP8 aplicada en esta conversion afecta exclusivamente a los expertos MoE de las 40 capas (FP8 E4M3, escalas de bloque 128x128) y a la tabla de embeddings N-gram PLE (FP8 E4M3 con una escala global); la atencion, la atencion lineal, los routers, los expertos compartidos, el tower de vision, las embeddings, el `lm_head` y las normas permanecen sin cuantizar respecto al modelo fuente. Las activaciones se cuantizan dinamicamente, por lo que no se empleo dataset de calibracion.
 
-Diez líneas. Se trata de un transformer con mezcla de expertos (MoE) denominado qwen4_moe en los metadatos, afinado a partir del modelo Qwen4-35B-A3B y posteriormente especializado en capacidades agenticas por el equipo Venus en el trabajo "Agent-Venus: Advancing the Capability–Safety Frontier in Efficient Agentic Intelligence" (arXiv:2612.39625). Incluye torre de vision para entrada image-text-to-text, una tabla de embeddings N-gram (denominada PLE) y una capa MTP (multi-token prediction). El checkpoint que nos ocupa aplica cuantizacion FP8 E4M3 a los expertos MoE de todas las capas y a la capa MTP con escalas por bloque de 128x128, y a la tabla de embeddings N-gram con una unica escala global; la atencion, la atencion lineal, los routers, los expertos compartidos, la torre de vision, los embeddings convencionales, el lm_head y las normalizaciones se mantienen sin cuantizar. Las activaciones se cuantizan dinamicamente, sin datos de calibracion.
-
-La validacion de la conversion comprueba los 64.361 tensores frente al modelo fuente: los tensores no cuantizados son identicos y el error relativo maximo observado en cualquier tensor cuantizado es del 2,7%. No se dispone en la informacion proporcionada de detalles sobre composicion del dataset, numero de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO al modelo base.
+La cabeza MTP, que propone tokens para decodificacion especulativa, fue reemplazada por la de Qwen/Qwen4-35B-A3B-FP8 (revision `96ea0a8`): los 1.565 tensores `mtp.*` son identicos byte a byte a los de esa version, mientras que los otros 62.796 tensores, la configuracion y el tokenizer no cambian. La cabeza solo propone tokens y el modelo principal verifica cada uno, por lo que el cambio afecta a la velocidad y no a las respuestas; se recomienda `num_speculative_tokens` igual a 3. No se proporcionan detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de RLHF o DPO del modelo base.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multimodal (entrada de imagen y texto).
-- Razonamiento extendido con esfuerzo configurable: por defecto `reasoning_effort` es `xhigh`, y puede reducirse a `low` mediante `chat_template_kwargs` para respuestas mas breves.
-- Soporte de tool calling y function calling, con parsers especificos en vLLM (`qwen4`).
-- Comportamiento agentico y computer use, orientado a tareas multi-paso con uso de herramientas.
-- Capacidad multilingue limitada a ingles y chino.
-- Decodificacion especulativa/MTP por la capa multi-token prediction incluida en la arquitectura.
-- Integracion directa con endpoints compatibles y vLLM (`--enable-auto-tool-choice`, `--reasoning-parser qwen4`).
+- Generacion de texto multimodal (pipeline image-text-to-text): entrada de imagen y texto.
+- Razonamiento con modo de pensamiento (las etiquetas think aparecen referenciadas en la informacion del modelo base).
+- Uso de herramientas y function calling.
+- Control de ordenador (computer-use) y comportamiento de agente.
+- Razonamiento multi-paso para tareas de agente.
+- Generacion de codigo y de JSON estructurado.
+- Decodificacion especulativa mediante cabeza MTP (rendimiento medido en vLLM con 2x L40S).
+- Capacidades multilingues limitadas a ingles y chino.
 
 ## Casos de uso
-
-- Agentes que operan interfaces graficas: el modelo soporta computer use y descripciones visuales, lo que permite automatizar clics y navegacion web a partir de capturas de pantalla, encadenando pasos mediante tool calling.
-- Atencion al cliente multimodal: gestion de conversaciones que incluyen imagenes (capturas de error, fotos de producto) y respuestas con longitud controlada ajustando `reasoning_effort`.
-- Automatizacion de flujos RPA con razonamiento: integracion en pipelines que deciden que herramienta llamar en cada paso, aprovechando los parsers `qwen4` de vLLM para parsear invocaciones de funciones.
-- Asistentes de codificacion con llamadas a herramientas: el checkpoint permite function calling sobre APIs de compilacion o busqueda, y admite despliegue en entornos con solo 2x L40S.
-- Extraccion de informacion de documentos escaneados en ingles y chino: la torre de vision permite procesar imagenes y devolver texto estructurado con contexto extendido.
-- Evaluacion y prototipado de agentes en investigacion: el bajo coste de servir el checkpoint (18,6 GiB por GPU en TP2) y la disponibilidad de cache KV de hasta casi un millon de tokens con nvfp4 facilitan experimentos con trazas largas.
-- Analisis de imagenes con razonamiento matematico o factual: el modelo combina vision con razonamiento multi-paso, adecuado para preguntas verificables sobre diagramas o tablas.
+- Agente de atencion al cliente multimodal: el modelo combina entendimiento de imagenes y texto y soporta function calling, lo que permite resolver consultas con capturas o documentos adjuntos e invocar APIs internas en una misma conversacion.
+- Automatizacion de navegador y control de ordenador: las etiquetas computer-use y agent indican que el modelo puede generar acciones sobre interfaces, adecuado para tareas repetitivas de RPA con verificacion visual.
+- Generacion de codigo y JSON en produccion: con decodificacion especulativa (3 tokens de borrador) se miden 288 tokens/s en una sola peticion y 160 tokens/s en 6 peticiones paralelas sobre 2x L40S, adecuado para pipelines de extraccion estructurada.
+- Asistentes de agente con razonamiento multi-paso: el modo de pensamiento y las capacidades de agente permiten planificar y ejecutar secuencias de llamadas a herramientas en flujos de trabajo automatizados.
+- Analisis de documentos con imagenes: el pipeline image-text-to-text permite responder preguntas sobre capturas, diagramas o formularios en ingles y chino.
+- Despliegue en vLLM como endpoint compatible: el tag `endpoints_compatible` y la receta de Qwen FP8 permiten servirlo con vLLM y cache KV en FP8/NVFP4; con `--kv-cache-dtype nvfp4` y 2x L40S al 70% de memoria se alcanzan 980.005 tokens de capacidad de cache con longitud maxima de 16K.
+- Evaluacion rapida de modelos de agente: el checkpoint reducido a 60 GB frente a 114 GB facilita pruebas en GPUs de gama profesional para comparar recetas de cuantizacion.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; el autor indica explicitamente que los benchmarks de la model card original no se volvieron a ejecutar sobre este checkpoint. Si se publican datos de rendimiento de decodificacion especulativa:
 
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint cuantizado. La model card indica explicitamente que los benchmarks del modelo base no se re-evaluaron tras la cuantizacion; las unicas pruebas realizadas fueron comprobaciones basicas de aritmetica, codigo, chino, hechos, color de imagen y un tool call en vLLM sobre 2x L40S.
+| Metrica | Antes (MTP original) | Despues (MTP actualizado) | Base Qwen4-35B-A3B-FP8 |
+|---|---:|---:|---:|
+| Chat, 1 peticion (tokens/s) | 149 (4 borradores) | 188 (3 borradores, recomendado) | 203 (4 borradores) |
+| Chat, 6 paralelas (tokens/s) | no medido | 98 (3 borradores) | 100 (4 borradores) |
+| Codigo/JSON, 1 peticion (tokens/s) | 206 (4 borradores) | 288 (3 borradores) | 305 (4 borradores) |
+| Codigo/JSON, 6 paralelas (tokens/s) | 113 (4 borradores) | 160 (3 borradores) | 159 (4 borradores) |
+| Aceptacion chat (4 borradores, global) | 28,3% | 35,1% | 42,7% |
+| Aceptacion chat (3 borradores, global) | no aplica | 42,4% (recomendado) | no aplica |
+| Aceptacion codigo/JSON (2 borradores, global) | 78,6% | 91,3% | no aplica |
+| Aceptacion codigo/JSON (3 borradores, global) | no aplica | 85,6% (recomendado) | no aplica |
+
+Medido en 2x L40S con tensor parallel 2, vLLM `0.36.0rc1.dev845+g22b45754a`, cache KV NVFP4, prefix caching y muestreo con `temperature=1.0`, `top_p=0.95`, `top_k=20`, prompts cortos de hasta 700 tokens de salida. El autor advierte que los conjuntos son pequenos y que diferencias de pocos puntos porcentuales son ruido.
 
 ## Requisitos de hardware
-
-- VRAM: los pesos FP8 ocupan aproximadamente 18,6 GiB por GPU con tensor parallel x2 (doce mil millones de parametros FP8 + componentes sin cuantizar), por lo que se necesita un minimo de dos GPUs con al menos 24 GB cada una para TP2 en produccion; con vLLM configurado a `--gpu-memory-utilization 0.7`.
-- GPU recomendadas: 2x L40S (configuracion validada por el autor), tambien 2x A100 40/80GB o 2x H100 como alternativas logicas por capacidad; en una sola GPU habria que reducir precision del resto de componentes o redimensionar.
-- Consumer GPU: no cabe en una unica GPU de consumo tipo RTX 4090 24GB por los 60 GB del checkpoint; seria necesario un reparto multi-GPU o cuantizacion adicional (por ejemplo GGUF) no publicada.
-- Memoria del sistema: vLLM mantiene por defecto la tabla N-gram en memoria del host; prever aproximadamente 20 GB de RAM.
-- Opciones de despliegue: vLLM con imagen `vllm/vllm-openai:qwen4` (validada); compatibilidad con endpoints OpenAI (`endpoints_compatible`); transformers como libreria de referencia. No se menciona soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
-- Cache KV y throughput: con `--gpu-memory-utilization 0.7` y `--max-model-len 16384`, la capacidad de cache KV en 2x L40S es de 520.898 tokens con cache BF16 por defecto, 741.180 con `--kv-cache-dtype fp8` y 980.005 con `--kv-cache-dtype nvfp4`. No se informan datos de latencia o throughput (tokens/s).
+- VRAM estimada: el repositorio ocupa 68,3 GB; los pesos FP8 rondan 60 GB, por lo que la inferencia necesita al menos 2 GPUs de 48 GB en tensor parallel 2 (configuracion usada en las mediciones: 2x L40S). No se proporcionan estimaciones para cuantizaciones de menor precision.
+- GPUs recomendadas: 2x L40S (configuracion de referencia), A100 80GB o H100 para ejecucion en una sola GPU o con mayor margen de cache.
+- GPU de consumo: no cabe en una RTX 4090 de 24 GB con los pesos en FP8 completos; no se han publicado versiones GGUF o de cuantizacion inferior en la informacion disponible.
+- Opciones de despliegue: vLLM (recomendado, con decodificacion especulativa y `num_speculative_tokens=3`); libreria transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- Cache KV y capacidad: con `--gpu-memory-utilization 0.7` y 16K de longitud maxima en 2x L40S, la cache admite 520.898 tokens en BF16, 741.180 en FP8 y 980.005 en NVFP4.
+- Latencia y throughput: 188 tokens/s en chat y 288 tokens/s en codigo/JSON con una peticion; 98 y 160 tokens/s con 6 peticiones paralelas (2x L40S, NVFP4, 3 borradores).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento observado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Agent-Venus-35BA3B-FP8 (este) | 56,8B totales, ~35B activos | 16K max en la validacion | Apache 2.0 | Safetensors FP8 | Especializado en agentes multimodal y computer use; conversion comunitaria |
-| inclusionAI/Agent-Venus-35BA3B | 56,8B totales, ~35B activos | No disponible | Apache 2.0 | Safetensors (BF16) | Modelo fuente sin cuantizar (114 GB); referencia de calidad |
-| Qwen4-35B-A3B-FP8 | 35B totales, ~3B activos (según nomenclatura) | No disponible | Licencia de Qwen (no detallada) | Safetensors FP8 | FP8 oficial del modelo base sobre el que se afinó Agent-Venus; su receta es la referencia |
-| Qwen4-35B-A3B | 35B totales, ~3B activos | No disponible | Licencia de Qwen | Safetensors | Modelo base del que parte Agent-Venus, sin especializacion agentica |
+| Agent-Venus-35BA3B-FP8 (este) | 56,8B segun metadatos (nombre 35B-A3B) | no disponible | 188 tok/s chat, 288 tok/s codigo/JSON (2x L40S) | Apache-2.0 | Hugging Face, 121 descargas |
+| inclusionAI/Agent-Venus-35BA3B | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face (modelo base) |
+| Qwen/Qwen4-35B-A3B-FP8 | no disponible | no disponible | 203 tok/s chat, 305 tok/s codigo/JSON (2x L40S) | no disponible en la informacion | Hugging Face (referencia oficial FP8) |
 
-Los datos comparativos de rendimiento no estan disponibles porque no se han publicado benchmarks del checkpoint cuantizado ni del modelo fuente en la informacion proporcionada.
+La comparativa se limita a estas tres referencias porque la informacion proporcionada no incluye otros modelos comparables con datos verificables.
 
 ## Limitaciones y advertencias
-
-- Conversion no oficial de la comunidad: el autor no es inclusionAI, por lo que no existe garantia de soporte ni actualizaciones.
-- Sin re-evaluacion de calidad tras cuantizar: el error relativo maximo de los tensores cuantizados es del 2,7% frente al original, pero su impacto en tareas de razonamiento o agentes no esta medido.
-- Las pruebas de vLLM son smoke tests (aritmetica, codigo, chino, hechos, color de imagen y un tool call), no una evaluacion sistematica.
-- Requiere `--trust-remote-code`; la model card advierte de revisar el codigo Python del repositorio antes de habilitarlo (copiado sin cambios del modelo original).
-- Contexto probado limitado a 16.384 tokens: no se ha medido el rendimiento con ventanas mayores.
-- Cache KV FP8 en este checkpoint carece de escalas calibradas; el autor recomienda quedarse con la cache BF16 si hay memoria disponible.
-- Idioma: solo ingles y chino; el castellano no esta declarado como idioma soportado.
-- Uso de razonamiento `xhigh` por defecto: incrementa el consumo de tokens y la latencia si no se ajusta `reasoning_effort`.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos de la licencia del modelo base (Qwen4-35B-A3B) si la distribucion final usa pesos derivados.
-- No se dispone de informacion sobre sesgos conocidos ni resultados de seguridad del checkpoint cuantizado.
+- Es una conversion no oficial de la comunidad, no publicada por inclusionAI; el autor no ha reejecutado los benchmarks del modelo base sobre este checkpoint, por lo que no hay evidencia de calidad tras la cuantizacion.
+- La cabeza MTP se ha sustituido por la de Qwen/Qwen4-35B-A3B-FP8; no fue afinada sobre Agent-Venus, aunque solo propone tokens y el modelo principal los verifica. La version con la cabeza original sigue disponible en la revision `e40fdc1`.
+- La validacion de pesos reporta un error relativo maximo del 2,7% en tensores cuantizados y tensores sin cuantizar identicos; las pruebas de servicio son smoke tests (aritmetica, codigo, chino, hechos, color de imagen, una llamada a herramienta), no evaluaciones de precision.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento en contextos largos mas alla de la capacidad de cache medida a 16K.
+- Soporte de idiomas limitado a ingles y chino; el rendimiento en castellano no esta documentado.
+- Licencia Apache-2.0 del checkpoint; las condiciones del modelo base no aparecen detalladas en la informacion proporcionada.
+- La decodificacion especulativa debe configurarse con 3 borradores; otros valores pueden degradar el rendimiento (con 4 borradores la aceptacion global en chat baja al 35,1%).
+- Los datos de velocidad provienen de conjuntos de prompts pequenos; diferencias de pocos puntos porcentuales son ruido segun el autor.
 
 ## Enlaces
-
-- Checkpoint FP8: https://huggingface.co/ramachandrajoshi/Agent-Venus-35BA3B-FP8
-- Modelo base sin cuantizar: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Receta de cuantizacion de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Articulo tecnico: https://arxiv.org/abs/2612.39625
-- Receta de despliegue en vLLM: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/ramachandrajoshi/Agent-Venus-35BA3B-FP8
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Referencia FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Paper referenciado en los tags: arxiv:2612.39625 (sin URL directa en la informacion proporcionada)
+- Revision con la cabeza MTP original: revision `e40fdc1` del repositorio del modelo

@@ -2,84 +2,82 @@
 
 ## Resumen
 
-Silba Touch & Smart Cleanup SLM (CoreML / ANE) es un paquete CoreML precompilado del modelo LFM2.5-350M, empaquetado por el desarrollador avion23 para su uso en la aplicación iOS Silba (`ane-dictate-ios`). No se trata de un modelo entrenado desde cero, sino de una conversión y cuantización de un modelo existente de Liquid AI (la familia LFM2), optimizada específicamente para ejecutarse en el Apple Neural Engine (ANE) de dispositivos iOS.
+`silba-touch-slm-ane` es un repositorio de Hugging Face publicado por el usuario avion23 que contiene un paquete de modelos precompilados en CoreML para su ejecución sobre la Apple Neural Engine (ANE) en dispositivos iOS. Forma parte del proyecto Silba (`ane-dictate-ios`) y se distribuye como directorios `.mlmodelc` ya compilados para evitar que el dispositivo tenga que invocar `ANECompilerService` y compilar grafos grandes en local.
 
-El modelo resuelve el problema de desplegar un modelo de lenguaje pequeño en el dispositivo (on-device) para tareas de dictado y "limpieza inteligente" de texto, evitando la compilación en el dispositivo que provoca picos de memoria (Jetsam) en iOS. Para ello se distribuye el `.mlmodelc` ya compilado, de modo que la aplicación nunca invoca `ANECompilerService` en tiempo de ejecución.
+El repositorio incluye dos artefactos diferenciados: un modelo neuronal de autocorrección táctil 2D (`touch_context`), activo durante la escritura y con una inferencia medida de 1,02 ms p50 en un iPhone 14 Pro Max con A16 e iOS 27.3.1, y un pequeño modelo de lenguaje (`lfm2.5-350m-q4`) opcional para la función "Smart Cleanup", basado en LFM2.5-350M con backbone cuantizado a 4 bits y ventana de estado estática de 192 tokens.
 
-La relevancia actual radica en su enfoque de ingeniería de despliegue: cuantización 4-bit LUT del backbone con cabeza LM y caché KV en FP16, ventana de estado estática de 192 tokens y un tamaño total de descarga de unos 284 MB. Es un artefacto de infraestructura más que un modelo de propósito general, y su utilidad está ligada a la aplicación Silba.
+Su relevancia reside en que ejemplifica el despliegue de modelos de lenguaje y de corrección ortográfica totalmente en el dispositivo, sin conexión y sobre hardware especializado (ANE), con un paquete de apenas 270,83 MiB para el SLM y 3,00 MiB para el modelo táctil. No se dispone de información sobre licencia, idiomas soportados ni benchmarks independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2.5-350M (stateful, empaquetado CoreML) |
-| Parametros totales | 350M (según nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 192 tokens (ventana de estado estática, `seq_len = 192`) |
-| Tipos de cuantizacion | Backbone 4-bit LUT (`q4`); cabeza LM y caché KV en FP16 |
+| Arquitectura | Dos paquetes CoreML: red neuronal táctil 2D (`touch_context`) y LFM2.5-350M stateful (`lfm2.5-350m-q4`) |
+| Parametros totales | LFM2.5-350M: no disponible de forma explícita; por nombre, 350M. Modelo táctil: no disponible (pesos de 2.153.472 bytes) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 192 tokens (ventana estática stateful del SLM) |
+| Tipos de cuantizacion | Backbone 4-bit LUT (`q4`); LM head y KV cache en FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | CoreML (`.mlmodelc` compilado, `weight.bin`); tokenizer en JSON |
+| Formato de pesos | CoreML compilado (`.mlmodelc`, `weight.bin`, `model.mil`, `coremldata.bin`), `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El paquete se basa en LFM2.5-350M, un modelo de la familia LFM2 de Liquid AI, del que no se proporcionan detalles de entrenamiento en la información disponible (número de tokens, composición del dataset, uso de RLHF/DPO). Lo que sí se documenta es el proceso de conversión: un backbone cuantizado a 4-bit con tablas de búsqueda (LUT) y una cabeza LM junto con la caché KV en FP16, todo ello empaquetado como un grafo CoreML con estado (stateful) de ventana estática fija de 192 tokens.
+El paquete `touch_context` implementa una red neuronal de contexto táctil en 2D pensada para autocorrección mientras el usuario escribe. Se distribuye como grafo CoreML compilado (`SilbaTouchSLM_Q4.mlmodelc` para el SLM y `SilbaTouchHot.mlmodelc` para el modelo táctil) junto con un fichero de embeddings (`touch_context_embeddings.bin`, 789.888 bytes) y un vocabulario JSON (`touch_context_vocab.json`, 14.927 bytes). El tamaño total del bundle es de 3.143.609 bytes (3,00 MiB) repartidos en nueve ficheros.
 
-La innovación técnica destacable es el envío del `.mlmodelc` ya compilado. En iOS, compilar un modelo CoreML en el dispositivo puede disparar el consumo de memoria y provocar terminaciones por Jetsam; al distribuir el binario compilado, la aplicación se limita a descargarlo bajo demanda en `Documents/slm/` mediante `SLMDownloader.swift`. El bundle consta de seis ficheros, con el peso principal `weight.bin` de 278.653.120 bytes y un `model.mil` de 594.177 bytes.
+El paquete `lfm2.5-350m-q4` encapsula un LFM2.5 de 350 millones de parámetros en formato CoreML stateful, con backbone cuantizado a 4 bits mediante tablas de consulta (LUT) y cabeza LM y KV cache en FP16. Emplea una ventana de estado estática de `seq_len = 192`. El bundle completo ocupa 283.981.648 bytes (270,83 MiB) en seis ficheros, con pesos de 278.653.120 bytes. No se detalla el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto para tareas de dictado y limpieza ("smart cleanup") de transcripciones.
-- Ejecución on-device en el Apple Neural Engine, sin dependencia de red una vez descargado el bundle.
-- Estado persistente con ventana fija de 192 tokens, adecuada para fragmentos cortos de texto.
-- Integración nativa con CoreML en aplicaciones iOS.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo thinking en la información disponible.
-- Cobertura multilingüe: no disponible.
+- Autocorrección y predicción táctil en tiempo real durante la escritura, con inferencia en 1,02 ms p50 sobre ANE en iPhone 14 Pro Max (A16, iOS 27.3.1).
+- "Smart Cleanup": limpieza o reescritura de texto dictado mediante el SLM LFM2.5-350M, ejecutado de forma stateful con ventana de 192 tokens.
+- Ejecución completamente en el dispositivo sobre Apple Neural Engine, sin necesidad de compilar grafos en local al estar los `.mlmodelc` precompilados.
+- Descarga bajo demanda del SLM por parte de la aplicación (`SLMDownloader.swift`), lo que permite tratar el modelo de limpieza como componente opcional.
+- No se documentan capacidades de tool calling, agentes, multilingüismo ni visión.
 
 ## Casos de uso
 
-- Limpieza de dictado en iOS: el modelo procesa la transcripción de voz y corrige puntuación, muletillas y formato directamente en el dispositivo, aprovechando la ventana de 192 tokens para frases y párrafos cortos.
-- Procesamiento offline de notas: al ejecutarse en el ANE sin llamadas a servidor, permite limpiar texto en modo avión o en entornos sin conectividad.
-- Privacidad de datos sensibles: el texto del usuario nunca sale del dispositivo, lo que resulta adecuado para notas personales, diarios o contenido confidencial.
-- Reducción de costes de infraestructura: al no requerir backend de inferencia, la aplicación evita costes por token y latencia de red en tareas de post-procesado de texto.
-- Integración en pipelines de accesibilidad: puede emplearse para normalizar y estructurar la salida de sistemas de reconocimiento de voz en aplicaciones de accesibilidad.
-- Distribución bajo demanda: el bundle de 284 MB se descarga solo cuando el usuario activa la función, lo que permite mantener pequeña la instalación inicial de la app.
-- Prototipado de SLM en Apple Silicon: sirve como referencia de empaquetado CoreML stateful con backbone 4-bit para otros desarrolladores que quieran replicar el flujo.
+- Autocorrección de escritura en iOS: el bundle `touch_context` se integra en el flujo de entrada del teclado y corrige pulsaciones en tiempo real con latencia sub-2 ms en ANE, lo que hace viable la corrección sin degradar la sensación de escritura.
+- Limpieza de dictado por voz: la función Smart Cleanup emplea LFM2.5-350M (4 bits) para reescribir transcripciones con una ventana de 192 tokens, suficiente para frases y párrafos cortos generados por dictado.
+- Aplicaciones de productividad offline: al ejecutarse íntegramente en el dispositivo, ambos modelos permiten funciones de asistencia textual en avión, zonas sin cobertura o entornos con requisitos de privacidad estrictos.
+- Privacidad y cumplimiento: el procesamiento local evita enviar texto del usuario a servidores externos, lo que resulta adecuado para aplicaciones con datos sensibles (notas médicas, mensajes personales).
+- Distribución de aplicaciones iOS con tamaño controlado: el SLM se descarga bajo demanda (270,83 MiB) y el modelo táctil ocupa solo 3,00 MiB, lo que permite mantener el binario inicial pequeño y ofrecer la mejora como opción.
+- Integración en el proyecto Silba (`ane-dictate-ios`): los bundles están pensados para ser consumidos directamente por dicha aplicación iOS, sirviendo como referencia para otros desarrolladores que quieran empaquetar modelos CoreML para ANE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento es la latencia de inferencia del modelo táctil: 1,02 ms p50 en bucle local sobre ANE en un iPhone 14 Pro Max (A16, iOS 27.3.1).
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el bundle pesa 283.981.648 bytes (unos 284 MB); el peso principal `weight.bin` ocupa 278.653.120 bytes. La inferencia se realiza en el Apple Neural Engine, no en GPU discreta.
-- Hardware objetivo: dispositivos iOS con Apple Neural Engine (iPhone y iPad con chip A-series o M-series compatible con CoreML y ANE).
-- GPU de escritorio: no aplica; el artefacto está compilado para ANE/CoreML y no se distribuye en formatos GGUF o safetensors.
-- Despliegue: CoreML en iOS mediante `SLMDownloader.swift`; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo: Apple Neural Engine en dispositivos iOS; la medición de latencia se realizó en iPhone 14 Pro Max (A16, iOS 27.3.1).
+- El modelo táctil (`touch_context`) ocupa 3,00 MiB, por lo que cabe holgadamente en cualquier dispositivo iOS con ANE.
+- El SLM (`lfm2.5-350m-q4`) ocupa 270,83 MiB en disco, con backbone 4-bit y KV cache FP16 para 192 tokens; la VRAM/unified memory necesaria no está cuantificada en la información disponible.
+- Despliegue: CoreML sobre ANE (formato `.mlmodelc` precompilado); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
+- Throughput del SLM: no disponible. Latencia del modelo táctil: 1,02 ms p50 en el dispositivo citado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Silba Touch SLM (este) | 350M | 192 tokens | CoreML `.mlmodelc` | no disponible | Hugging Face (repo de 0.3 GB) |
-| LFM2.5-350M (original) | 350M | no disponible | no disponible | no disponible | no disponible en la informacion |
-| Otros SLM on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia del propio repositorio, los dos componentes son:
 
-No se dispone de datos de rendimiento ni de especificaciones de alternativas comparables en la información proporcionada.
+| Componente | Tipo | Tamano | Ventana | Formato | Licencia |
+|---|---|---|---|---|---|
+| `touch_context` | Red neuronal táctil 2D | 3,00 MiB | no aplica | CoreML `.mlmodelc` | no disponible |
+| `lfm2.5-350m-q4` | SLM LFM2.5-350M, 4-bit | 270,83 MiB | 192 tokens | CoreML `.mlmodelc` | no disponible |
+| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy reducida (192 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Es un artefacto de despliegue para una aplicación concreta (Silba); no está pensado como modelo de propósito general ni como base para fine-tuning.
-- Licencia no especificada: no se puede confirmar el uso comercial del paquete ni del modelo subyacente; conviene verificar la licencia de LFM2.5-350M de Liquid AI antes de reutilizarlo.
-- Idiomas soportados no documentados; el rendimiento fuera del inglés es incierto.
-- Riesgo de alucinación inherente a un modelo de 350M, especialmente en tareas de reescritura que exijan fidelidad al texto original.
-- Dependencia de la versión de iOS y del soporte de CoreML/ANE; el `.mlmodelc` compilado puede no ser portable entre versiones mayores del sistema.
-- Sin datos de benchmarks, evaluaciones de sesgo ni métricas de calidad publicadas.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación por la comunidad.
+- Licencia no especificada: no se indica la licencia del repositorio ni de los modelos subyacentes (LFM2.5-350M), por lo que el uso comercial no puede confirmarse sin consultar al autor y la licencia original de LFM2.5.
+- Idiomas no documentados: no se indica qué idiomas soporta el SLM ni el modelo táctil, lo que impide asumir cobertura multilingüe.
+- Ventana de contexto muy reducida (192 tokens) en el SLM, lo que limita la limpieza a fragmentos cortos.
+- Riesgo de alucinación: al ser un SLM de 350M cuantizado a 4 bits, puede introducir reescrituras incorrectas en la limpieza de texto; no se documentan mecanismos de mitigación.
+- Sesgos: no se aporta información sobre datos de entrenamiento ni evaluación de sesgos.
+- Alta dependencia de plataforma: los artefactos son CoreML para ANE y no son portables a GPU NVIDIA ni a entornos de servidor.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta, sin pipeline declarado; madurez y soporte comunitario limitados.
+- No se documentan métricas de calidad (WER, precisión de autocorrección, MMLU u otras) que permitan validar el rendimiento más allá de la latencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/avion23/silba-touch-slm-ane
-- Repositorio de la aplicación Silba: https://github.com/avion23/ane-dictate-ios
+- Repositorio Silba (`ane-dictate-ios`): https://github.com/avion23/ane-dictate-ios

@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Speed-2-Decider-Pro-MLX-4bit es una cuantizacion en 4 bits (grupo de 64) para Apple Silicon MLX de Speed-2-Decider-Pro, un modelo de tipo Mixture-of-Experts (MoE) entrenado desde cero por Xylolabs (originalmente sKT-Ai-Labs) para tomar decisiones tipadas: dado un estado en texto y una lista de opciones con etiquetas, selecciona la opcion optima y devuelve probabilidades calibradas sobre todas las alternativas. El build remapea sin perdida el modelo original (`Speed2CausalLM`) a la arquitectura estandar `MixtralForCausalLM` (PCC = 1.000000), lo que permite ejecutarlo con `mlx-lm` sin codigo remoto personalizado.
+Speed-2-Decider-Pro-MLX-4bit es una conversión cuantizada en formato MLX a 4 bits de Speed-2-Decider-Pro, un modelo Mixture-of-Experts (MoE) ligero desarrollado por Xylolabs (a partir del modelo original de sKT-Ai-Labs) entrenado desde cero para emitir decisiones tipadas: dado un estado y un conjunto de opciones etiquetadas, selecciona la opción óptima junto con probabilidades calibradas.
 
-El modelo es relevante porque ocupa un nicho concreto: no es un asistente general, sino un "selector" de bajo coste (el repo cuantizado pesa 0.5 GB) que devuelve distribuciones de probabilidad interpretables sobre opciones predefinidas. Ademas del build MLX-4bit, el autor publica variantes GGUF, NVFP4 y builds MLX de 3, 6 y 8 bits.
+La versión MLX está pensada para ejecutarse en Apple Silicon mediante la librería ml-explore/mlx-lm. La cuantización emplea group_size=64 y un mapeo sin pérdidas desde la arquitectura Speed2CausalLM a la clase estándar MixtralForCausalLM (con correlación PCC=1.000000), manteniendo embeddings atados y atención en 8 bits y los routers MoE en FP16.
 
-El contexto de esta ficha se limita a la informacion publicada en la model card del repositorio y en la Hugging Face API; los datos no disponibles se indican explicitamente.
+Es relevante ahora porque ofrece una alternativa de ~0,5 GB de pesos para automatizar decisiones discretas (enrutado, clasificación con probabilidades normalizadas, políticas de negocio) en hardware de consumo, con una degradación medible y documentada frente a las variantes 6-bit y 8-bit.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal Mixture-of-Experts (MoE), remapeado a `MixtralForCausalLM` |
-| Parametros totales | no disponible (el recuento de parametros de la HF API no esta verificado; no se infiere tamano) |
-| Parametros activos | no disponible (es un modelo MoE, pero no se publica el numero) |
+| Arquitectura | Mixture-of-Experts (MoE) tipo Mixtral; mapeada desde Speed2CausalLM a MixtralForCausalLM |
+| Parámetros totales | no disponible (el recuento de parámetros del repo no está verificado) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit con `group_size=64`; embeddings tied y atencion en 8-bit; routers MoE en FP16 |
+| Tipos de cuantización | MLX 4-bit con group_size=64; embeddings atados y atención en 8-bit; routers MoE en FP16. Variantes disponibles: 3-bit, 4-bit, 6-bit y 8-bit |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria `mlx`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-Speed-2-Decider-Pro es un modelo Mixture-of-Experts entrenado desde cero por Xylolabs/sKT-Ai-Labs para decisiones tipadas. La entrada sigue un formato de prompt con secciones `### User:` y `### Assistant:` donde se describe el estado y una lista `Options:` con pares `etiqueta: descripcion`; la salida es una de las etiquetas, y el modelo permite calcular con `log_softmax` la probabilidad normalizada de cada opcion (la model card incluye una funcion `decide` de referencia que hace exactamente esto). El build MLX-4bit mapea de forma sin perdida el modelo original `Speed2CausalLM` a `MixtralForCausalLM`.
+Speed-2-Decider-Pro es un modelo Mixture-of-Experts entrenado desde cero para decisiones tipadas. El formato de entrada esperado es una instrucción y un estado seguidos de una lista `Options:` con pares etiqueta-descripción, y la salida es la etiqueta de la opción seleccionada. Para obtener probabilidades calibradas, la model card proporciona una función que evalúa la log-verosimilitud de cada etiqueta candidata bajo el mismo prefijo y las normaliza con softmax.
 
-No se publican detalles sobre numero de tokens de entrenamiento, composicion del dataset ni si se empleo RLHF/DPO. La cuantizacion MLX-4bit mantiene embeddings tied y capas de atencion en 8 bits y los routers MoE en FP16, con un coste de 0.491 GB de pesos. El autor reporta fidelidad respecto al modelo en pleno respecto a KL medio y acuerdo top-1 (ver tabla de accuracy en la model card, replicada en la seccion de benchmarks).
+La versión MLX-4bit no es un reentrenamiento, sino una cuantización post-entrenamiento del checkpoint original (commit `e2be3b3df203`) con mapeo sin pérdidas a la implementación estándar de Mixtral de mlx-lm. El proceso de cuantización preserva mayor precisión en componentes sensibles: los embeddings atados y la atención se mantienen en 8 bits y los routers MoE en FP16. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion y seleccion de opciones (decisiones tipadas) con probabilidades calibradas sobre todas las alternativas.
-- Tareas de enrutamiento: asignar mensajes, tickets o solicitudes a un equipo o categoria predefinida.
-- Generacion de texto conversacional acotada al formato de prompt con `### User:` y `### Assistant:`.
-- Razonamiento basado en estado: dado un "estado" textual y opciones, elige la optima.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (el modelo esta pensado para decisiones de un paso).
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: ninguna adicional declarada (sin vision, audio ni modo thinking).
+- Toma de decisiones tipadas: selecciona una opción de una lista etiquetada dado un estado.
+- Probabilidades calibradas por opción mediante normalización de log-verosimilitudes de las etiquetas candidatas.
+- Generación de texto conversacional con etiquetas de rol (`### User:` / `### Assistant:`).
+- Enrutado y clasificación multiclase con etiquetas y descripciones arbitrarias definidas en el prompt.
+- Ejecución nativa en Apple Silicon vía MLX y mlx-lm.
+- No se documentan capacidades de tool calling, agentes multi-paso, matemáticas, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de un ticket y una lista de categorias (`billing`, `shipping`, `technical`), el modelo devuelve la categoria con una distribucion de probabilidad; la model card incluye un ejemplo real de este uso.
-- Aprobacion o rechazo de reembolsos: con un estado de la transaccion y opciones `true`/`false`, devuelve una decision con probabilidad, util para pipelines de decision automatica con umbral.
-- Clasificacion de intenciones en chatbots: en lugar de generar texto libre, el modelo selecciona la intencion entre opciones predefinidas, lo que simplifica el control de flujo aguas abajo.
-- Filtros de moderacion y triaje: dado un mensaje y etiquetas de riesgo, obtener la etiqueta mas probable y su confianza para decidir si pasa a revision humana.
-- Selector de herramienta en agentes: dado un estado y una lista de herramientas etiquetadas, elegir cual invocar a continuacion (siempre que el prompt se ajuste a la lista de opciones).
-- Ejecucion local en Mac: gracias al build MLX-4bit de 0.491 GB, se puede desplegar en Apple Silicon sin GPU dedicada para tareas de decision en tiempo real.
-- Evaluacion de modelos: la funcion `decide` permite comparar modelos y cuantizaciones mediante log-verosimilitud por opcion, como se hace en los benchmarks publicados por el autor.
+- Enrutado de tickets de soporte: pasar el mensaje del cliente como estado y equipos como opciones (`billing`, `shipping`, `technical`) para obtener asignación y probabilidades; la model card muestra un ejemplo concreto con salida 0.56/0.29/0.15.
+- Decisión de políticas de negocio (por ejemplo, aprobar o denegar un reembolso con opciones `true`/`false`): el formato `Options:` con etiquetas booleanas está contemplado en el quickstart oficial.
+- Clasificación con umbral de confianza: usar las probabilidades normalizadas para derivar a revisión humana cuando ninguna opción supere un umbral, aprovechando la calibración.
+- Agentes decisores en dispositivos locales: integrar el modelo como "decider" de un pipeline mayor en un Mac con Apple Silicon, donde el peso de 0,491 GB permite cargarlo junto a otros componentes sin competir por memoria.
+- Enrutado de consultas en aplicaciones de chat: seleccionar entre bases de conocimiento, herramientas o modelos especializados antes de invocar el sistema correspondiente.
+- Prototipado rápido en portátiles: validar prompts de decisión y el formato de opciones con `mlx_lm.generate` sin necesidad de GPU dedicada.
+- Evaluación comparativa de cuantizaciones: usar la tabla de precisión publicada (KL, top-1, acierto en 64 prompts) para elegir entre 3, 4, 6 u 8 bits según presupuesto de memoria.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son la fidelidad frente al modelo original en plena precision, por build:
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Publica métricas internas de fidelidad de la cuantización frente al modelo original:
 
-| Build | Pesos (GB) | KL medio | Top-1 medio | Decision en 64 prompts |
+| Cuantización | Pesos (GB) | KL media | Top-1 medio | Decisión en 64 prompts |
 |---|---:|---:|---:|---:|
-| MLX-3bit | 0.416 | 0.047158 | 81.77% | 52/64 (81.2%) |
-| MLX-4bit (este) | 0.491 | 0.027540 | 86.58% | 57/64 (89.1%) |
-| MLX-6bit | 0.642 | 0.017639 | 89.24% | 58/64 (90.6%) |
-| MLX-8bit | 0.793 | 0.017214 | 89.43% | 58/64 (90.6%) |
+| Xylolabs MLX 3-bit | 0,416 | 0,047158 | 81,77% | 52/64 (81,2%) |
+| Xylolabs MLX 4-bit | 0,491 | 0,027540 | 86,58% | 57/64 (89,1%) |
+| Xylolabs MLX 6-bit | 0,642 | 0,017639 | 89,24% | 58/64 (90,6%) |
+| Xylolabs MLX 8-bit | 0,793 | 0,017214 | 89,43% | 58/64 (90,6%) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Advertencia del autor: las variantes por debajo de 4,5 bpw están pensadas para entornos con memoria limitada.
 
 ## Requisitos de hardware
 
-- VRAM: el build 4-bit pesa 0.491 GB, por lo que la huella de memoria de pesos es inferior a 1 GB; la memoria adicional dependera del contexto, no disponible.
-- GPU recomendadas: el build esta pensado para Apple Silicon (libreria `mlx`); no se indican GPU CUDA concretas para esta variante.
-- Dispensacion en consumer GPU: si, en Apple Silicon de gama consumer; el repo tambien publica NVFP4 y GGUF para otros entornos.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate --model Xylolabs/Speed-2-Decider-Pro-MLX-4bit ...`); para CUDA/otros se recomiendan las variantes NVFP4 o GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tamaño del repo: 0,5 GB; pesos de la variante 4-bit: 0,491 GB. El recuento de parámetros no está verificado, por lo que no se infiere VRAM a partir de él.
+- Ejecución nativa en Apple Silicon mediante mlx-lm; el tamaño de pesos cabe con holgura en memoria unificada de cualquier Mac con silicio de Apple reciente.
+- GPU recomendadas: no aplica de forma directa; la librería MLX corre en Apple Silicon, no en CUDA. Para CUDA, el autor publica variantes GGUF y NVFP4 del mismo modelo.
+- Cabe en hardware de consumo con memoria unificada: el peso de 0,491 GB es inferior a 1 GB.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate`), Model Zoo de Xylolabs; existen builds GGUF y NVFP4 para otros entornos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Pesos (GB) | KL medio | Top-1 | Decision 64 prompts |
-|---|---|---:|---:|---:|---:|
-| MLX-3bit | MLX | 0.416 | 0.047158 | 81.77% | 52/64 (81.2%) |
-| MLX-4bit | MLX | 0.491 | 0.027540 | 86.58% | 57/64 (89.1%) |
-| MLX-6bit | MLX | 0.642 | 0.017639 | 89.24% | 58/64 (90.6%) |
-| MLX-8bit | MLX | 0.793 | 0.017214 | 89.43% | 58/64 (90.6%) |
+La información disponible no incluye modelos comparables de terceros. La comparación posible es entre las cuantizaciones del mismo modelo:
 
-La comparativa con modelos de otras familias (por ejemplo, clasificadores o LLM generalistas para toma de decisiones) no esta disponible en la informacion proporcionada.
+| Variante | Pesos (GB) | KL media | Top-1 | Licencia | Formato |
+|---|---:|---:|---:|---|---|
+| MLX 3-bit | 0,416 | 0,047158 | 81,77% | Apache 2.0 | safetensors (MLX) |
+| MLX 4-bit (esta) | 0,491 | 0,027540 | 86,58% | Apache 2.0 | safetensors (MLX) |
+| MLX 6-bit | 0,642 | 0,017639 | 89,24% | Apache 2.0 | safetensors (MLX) |
+| MLX 8-bit | 0,793 | 0,017214 | 89,43% | Apache 2.0 | safetensors (MLX) |
+| GGUF | no disponible | no disponible | no disponible | Apache 2.0 | GGUF |
+| NVFP4 | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado para decisiones tipadas con un formato de prompt concreto (`### User:` / `### Assistant:` y `Options:`); usarlo como generador de texto libre puede dar resultados pobres.
-- El build MLX-4bit solo es ejecutable con MLX (Apple Silicon); para otros entornos hay que usar GGUF o NVFP4.
-- El build 3-bit se marca como "below 4.5 bpw, intended for memory-limited setups"; el 4-bit presenta una perdida medible frente al 8-bit (KL medio 0.0275 vs 0.0172; top-1 86.58% vs 89.43%), relevante si se exige maxima fidelidad.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no disponible; al elegir solo entre opciones predefinidas, el riesgo se concentra en etiquetas mal calibradas, no en texto inventado.
-- Idiomas: no disponibles; no se garantiza soporte multilingue.
-- Licencia Apache-2.0: permite uso comercial con atribucion; copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
-- No se publican parametros totales ni activos, contexto o datos de entrenamiento, lo que dificulta evaluar su idoneidad para tareas fuera de la seleccion de opciones.
-- El repositorio tiene 72 descargas y 0 likes: ecosistema y validacion externa muy limitadas.
+- Modelo especializado en decisiones sobre opciones predefinidas; no está pensado como chat generalista ni como generador de texto libre extenso.
+- Rendimiento dependiente del formato: el prompt debe respetar la estructura de etiquetas de rol y `Options:` con descripciones.
+- La cuantización 4-bit pierde precisión: top-1 de 86,58% frente a 89,43% en 8-bit y acierto en decisión de 89,1% frente a 90,6%.
+- No se documentan sesgos, composición del dataset ni idiomas de entrenamiento; el soporte multilingüe no está confirmado.
+- No se dispone de longitud de contexto documentada, lo que limita estimar el máximo de opciones o de estado soportado.
+- Riesgo de alucinación en la etiqueta seleccionada si ninguna opción se ajusta al estado; se recomienda usar las probabilidades calibradas con umbrales.
+- Licencia Apache 2.0: uso comercial permitido con atribución; se debe conservar la nota de copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
+- La model card indica que el recuento de parámetros del repo no está verificado y no debe inferirse de él.
+- Dependencia de Apple Silicon para este build; para producción en CUDA se requieren GGUF o NVFP4.
 
 ## Enlaces
 
-- Hugging Face (este build): https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-4bit
 - Modelo base: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider-Pro
+- Variante 3-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-3bit
+- Variante 6-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-6bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-8bit
 - Variante GGUF: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-GGUF
 - Variante NVFP4: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-NVFP4
-- Variante MLX-3bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-3bit
-- Variante MLX-6bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-6bit
-- Variante MLX-8bit: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-8bit
-- Model Zoo (guia de ejecucion): https://modelzoo.xylolabs.com/m/speed-2-decider-pro-mlx-4bit/
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/speed-2-decider-pro-mlx-4bit/
 - mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-MLX-4bit/blob/main/BENCHMARKS.md

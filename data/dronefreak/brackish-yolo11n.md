@@ -2,70 +2,71 @@
 
 ## Resumen
 
-Brackish YOLO11n es un modelo de deteccion de objetos especializado en fauna marina de aguas salobres, desarrollado por el usuario dronefreak como un ajuste fino (fine-tuning) del modelo base Ultralytics YOLO11n. El modelo se ha entrenado sobre el dataset Brackish Underwater, que contiene imagenes submarinas capturadas en el puente de Limfjord (Dinamarca) a nueve metros de profundidad, con seis clases: crab, fish, jellyfish, shrimp, small_fish y starfish
+`dronefreak/brackish-yolo11n` es un modelo de deteccion de objetos basado en YOLO11n (variante nano de Ultralytics) ajustado mediante fine-tuning sobre el dataset Brackish Underwater, una coleccion de imagenes submarinas con visibilidad variable captadas en agua salobre. Lo desarrolla el usuario `dronefreak` y se distribuye en Hugging Face con la libreria `ultralytics`. Su proposito es detectar seis clases de fauna marina (cangrejo, pez, medusa, camarón, pez pequeño y estrella de mar) en imagenes de 640 px.
 
-El modelo resuelve el problema de la deteccion automatica de organismos marinos en entornos submarinos con visibilidad variable, un caso de uso relevante para biologia marina, monitorizacion ecologica y sistemas de camaras subacuaticas. Con 2,6 millones de parametros, es un modelo extremadamente ligero (variante nano de YOLO11) que alcanza 98,87 de mAP@50 y 83,27 de mAP@50-95 en el split de test, con una latencia de 0,47 ms en TensorRT bf16 sobre una RTX 4070 SUPER.
-
-Su relevancia actual radica en la combinacion de precision competitiva con un coste computacional minimo, lo que permite despliegue en Edge (Raspberry Pi, Jetson, drones subacuaticos). No obstante, el modelo esta entrenado con una unica camara y localizacion, por lo que su generalizacion a otros entornos no esta validada.
+El modelo es relevante por su relacion tamano-rendimiento: con solo 2,6 M de parametros (2.606.386 pesos segun metadatos del Hub) y 6,6 GFLOPs a 640 px, el autor reporta un mAP@50 de 98,87 % y un mAP@50-95 de 83,27 % en el split de test. Ademas, la model card publica una comparativa completa contra otras variantes de YOLOv8, YOLO11 y YOLO26 entrenadas con la misma receta (DetectionBench), lo que permite evaluar el coste/beneficio del modelo frente a alternativas mas grandes. La licencia AGPL-3.0 y la procedencia mono-camara del dataset son factores criticos a considerar en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (variante nano), red neuronal convolucional de deteccion en una etapa |
-| Parametros totales | 2.606.386 (2,6 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors/PT; se menciona TensorRT bf16 en benchmarks) |
-| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
+| Arquitectura | YOLO11n (Ultralytics YOLO11 nano, red de deteccion en una sola etapa) |
+| Parametros totales | 2.606.386 (~2,6 M) |
+| Parametros activos | No procede (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision; no procesa texto) |
+| Tipos de cuantizacion | No disponible en la model card (se menciona exportacion a TensorRT bf16) |
+| Idiomas soportados | No disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (best.pt en el repositorio) |
-| Resolucion de entrada | 640 px (entrenamiento y evaluacion) |
-| FLOPs | 6,6 B @ 640 px |
-| Tarea | Object detection (deteccion de objetos) |
-| Dataset de entrenamiento | dronefreak/Brackish (Brackish Underwater) |
+| Formato de pesos | `best.pt` (PyTorch); repo con safetensors en los tags del Hub |
+| Libreria | ultralytics |
+| Pipeline | object-detection |
+| Resolucion de entrenamiento | 640 px |
+| FLOPs | 6,6 G @ 640 px |
+| Dataset de fine-tuning | dronefreak/Brackish (CC BY-SA 4.0) |
 | Modelo base | Ultralytics/YOLO11 |
+| Descargas / likes | 167 / 3 (a 2026-12-29) |
+| Creado / actualizado | 2026-08-12 / 2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO11 en su variante nano, una red convolucional de deteccion en una etapa que predice cajas delimitadoras y clases directamente desde la imagen en una unica pasada. La arquitectura YOLO11 introduce mejoras sobre versiones anteriores como mecanismos de atencion en cabezales y bloques C3k2, segun el analisis independiente citado (arXiv:2410.17725). El modelo tiene 2,6 millones de parametros y requiere 6,6 GFLOPs para una inferencia a 640 px.
+El modelo parte de la arquitectura YOLO11 en su variante nano de Ultralytics, una red de deteccion de objetos en una sola etapa con backbone y cabeza de deteccion clasicos de la familia YOLO. El autor no publica la estructura interna en detalle; la referencia arquitectonica enlazada es el articulo independiente de Khanam y Hussain (arXiv:2410.17725). El fine-tuning se realizo con la receta DetectionBench: 500 epocas, paciencia 100, batch 32, imagenes a 640 px, learning rate 0,001 con ajuste automatico y semilla 0. Los resultados reportados corresponden a la evaluacion con `val` de Ultralytics sobre el split de test (confianza 0,001, IoU 0,7).
 
-El entrenamiento se realizo con el recipe de DetectionBench: 500 epocas, paciencia de 100, batch de 32, resolucion de 640 px, learning rate de 0,001 y semilla 0. El dataset Brackish Underwater se convirtio a formato YOLO mediante una exportacion de terceros (Roboflow), con imagenes pre-redimensionadas a 1920x1080. El dataset presenta un desequilibrio de clases severo: crab (34,6%) y small_fish (30,4%) representan aproximadamente dos tercios de las anotaciones, mientras que shrimp (1,46%) y jellyfish (1,82%) son clases raras. Aproximadamente el 15% de las imagenes no contienen objetos anotados (frames solo de fondo, por diseno del dataset). No se menciona el uso de RLHF ni tecnicas de alineacion, al tratarse de un modelo de vision.
+La captura del dataset de origen es mono-localizacion: todo el material proviene de una camara fija a 9 metros de profundidad en el puente Limfjord (Dinamarca), con imagenes pre-redimensionadas a 1920x1080 por una exportacion de Roboflow a formato YOLO. No se documentan fases de RLHF, DPO ni refuerzo; se trata de aprendizaje supervisado puro de deteccion. El reparto de clases presenta desequilibrio severo: cangrejo (34,6 %) y pez pequeño (30,4 %) suman aproximadamente dos tercios de las cajas anotadas, mientras que camarón (1,46 %) y medusa (1,82 %) son clases raras. Alrededor del 15 % de las imagenes no contienen objetos anotados por diseno del dataset.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes submarinas de aguas salobres en seis clases: crab, fish, jellyfish, shrimp, small_fish y starfish.
-- Inferencia en tiempo real gracias a su baja latencia (0,47 ms en TensorRT bf16, 2147 FPS en red sin NMS).
-- Evaluacion con el framework Ultralytics (`val`) y exportacion a TensorRT bf16.
-- Integracion sencilla mediante la libreria `ultralytics` y `huggingface_hub`.
-- Capacidad de procesar imagenes a 640 px con un coste de 6,6 GFLOPs.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modos de thinking. Es exclusivamente un modelo de vision por computador para deteccion.
+- Deteccion de objetos en imagenes submarinas para seis clases: `crab`, `fish`, `jellyfish`, `shrimp`, `small_fish` y `starfish`.
+- Inferencia por imagen a 640 px con salida estandar de YOLO (cajas, etiquetas y puntuaciones de confianza).
+- Ejecucion con la libreria `ultralytics` en Python (`model.predict`) y con `hf_hub_download` para descarga directa.
+- Exportacion a TensorRT bf16 (documentada por el autor, rendimiento de 0,47 ms por lote 1 en RTX 4070 SUPER, red sola sin NMS).
+- No dispone de: modalidad de texto, tool calling, funcionamiento como agente, capacidades multilingues, modo thinking, vision multimodal generativa, audio ni generacion de contenido.
+- No hay deteccion de instancia de segmentacion, keypoints, trackeo ni clasificacion documentados en la model card.
 
 ## Casos de uso
 
-- Monitorizacion ecologica subacuatica: el modelo puede desplegarse en camaras fijas subacuaticas para contar y clasificar automaticamente organismos marinos a lo largo del tiempo, gracias a su alta precision (98,76%) y recall (96,69%) en el dominio de entrenamiento.
-- Sistemas de alerta temprana en acuicultura: deteccion en tiempo real de peces, camarones y medusas en instalaciones de cultivo, aprovechando la latencia de 0,47 ms que permite procesar video a mas de 2000 FPS en red.
-- Investigacion en biologia marina: automatizacion del analisis de grabaciones submarinas para estudios de biodiversidad y abundancia, reduciendo el trabajo manual de anotacion.
-- Despliegue en Edge para drones o ROV subacuaticos: con solo 2,6 M de parametros, el modelo cabe en dispositivos con recursos limitados (Jetson, Raspberry Pi) para inspeccion en tiempo real.
-- Clasificacion de frames en pipelines de video: integracion en flujos de procesamiento de video para filtrar y etiquetar automaticamente secuencias con presencia de fauna marina.
-- Prototipado rapido en proyectos de vision submarina: como punto de partida (fine-tuning) para nuevos entornos o especies, dado que comparte el recipe de DetectionBench y esta disponible en el zoo de modelos Brackish.
-- Analisis de visibilidad variable: el modelo se entreno con imagenes de visibilidad variable (incluyendo frames sin objetos), lo que lo hace adecuado para escenarios con condiciones de imagen cambiantes aunque limitado a un unico entorno.
+- Monitorizacion de fauna marina en acuicultura: conteo automatico de peces, cangrejos y camarones en camaras subacuaticas para estimar biomasa o salud del cultivo, aprovechando la inferencia a 2147 FPS en RTX 4070 SUPER para flujos de video en vivo.
+- Vigilancia de puertos y estructuras sumergidas: deteccion de organismos adheridos (estrellas de mar, medusas) como senal de colonizacion biologico sobre pilotes y cascos, con la solidez del recall de 96,69 % sobre el split de test.
+- Investigacion en biologia marina: extraccion automatizada de densidad y distribucion de la fauna en video capturado en agua salobre, reduciendo el etiquetado manual para estudios de biodiversidad.
+- Sistemas de alerta temprana de medusas: la clase `jellyfish` (mAP@50 97,02 %) habilita alertas visuales en zonas costeras o tomas de agua industrial, aunque con la cautela del bajo numero de ejemplos de la clase.
+- Analisis de infraestructura de turbinas y redes: deteccion de presencia biologica en camaras fijas de campo, con la baja huella de 2,6 M de parametros permitiendo despliegue en dispositivos periféricos.
+- Pipeline de analisis offline de grabaciones: procesar archivos de video ya almacenados a 640 px con el `model.predict` de Ultralytics, para conteos retrospectivos y comparativas de visibilidad por horario.
+- Prototipado en robótica submarina: el peso minimo y la latencia de 0,47 ms lo hacen apto para pruebas de deteccion en ROV con GPU embebida, siempre que el dominio visual coincida con agua salobre y camara similar.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test del dataset Brackish Underwater (640 px, Ultralytics `val`, conf 0.001, IoU 0.7; precision/recall al mejor F1; latencia TensorRT bf16, batch 1, RTX 4070 SUPER, solo red, sin NMS):
+Resultados declarados por el autor (los datos de `verified` figura como `false` en el model-index; no estan verificados de forma independiente). Test split a 640 px, evaluacion con `val` de Ultralytics (confianza 0,001, IoU 0,7); precision y recall al umbral de mejor F1.
 
 | Metrica | Valor |
 |---|---|
-| mAP@50 | 98,87% |
-| mAP@50-95 | 83,27% |
-| Precision | 98,76% |
-| Recall | 96,69% |
+| mAP@50 | 98,87 % |
+| mAP@50-95 | 83,27 % |
+| Precision | 98,76 % |
+| Recall | 96,69 % |
 | Parametros | 2,6 M |
-| FLOPs | 6,6 B @ 640 px |
-| Latencia | 0,47 ms (2147 FPS) |
+| FLOPs | 6,6 G @ 640 px |
+| Latencia | 0,47 ms (2147 FPS) en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red sin NMS |
 
-Comparativa con otros modelos del zoo Brackish (mismo recipe y evaluacion):
+### Comparativa del zoo Brackish (misma receta DetectionBench, mismo test split)
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
 |---|---:|---:|---:|---:|---:|
@@ -78,7 +79,9 @@ Comparativa con otros modelos del zoo Brackish (mismo recipe y evaluacion):
 | YOLO26m | 98,74 | 85,93 | 98,74 | 97,32 | 1,73 |
 | YOLOv8n | 98,41 | 83,01 | 99,51 | 96,95 | 0,44 |
 
-Resultados por clase del modelo YOLO11n:
+Mismo escenario de latencia: TensorRT bf16, batch 1, RTX 4070 SUPER, solo red, sin NMS, a 640 px.
+
+### Resultados por clase
 
 | Clase | mAP@50 | mAP@50-95 |
 |---|---:|---:|
@@ -91,40 +94,46 @@ Resultados por clase del modelo YOLO11n:
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita, pero con 2,6 M de parametros el modelo ocupa unos pocos MB en memoria (el repositorio indica tamano de 0,0 GB, inferior a 0,05 GB).
-- GPU recomendadas: RTX 4070 SUPER (medicion oficial), cualquier GPU consumer moderna es suficiente; tambien funciona en CPU para inferencia no critica.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer, e incluso en dispositivos Edge (Jetson, Raspberry Pi) y CPU.
-- Opciones de despliegue: Ultralytics (PyTorch), exportacion a TensorRT (bf16 medido), ONNX y otros formatos soportados por Ultralytics.
-- Latencia y throughput estimados: 0,47 ms y 2147 FPS en TensorRT bf16, batch 1, RTX 4070 SUPER, solo red (sin NMS). La precision se midio en PyTorch, no en el motor bf16.
+- VRAM estimada: no disponible en la model card. Con 2,6 M de parametros y 6,6 GFLOPs por imagen, la huella de pesos en precision completa (fp32) es de unos 10 MB, por lo que cabe en cualquier GPU comercial o integrada.
+- GPU recomendadas: el autor mide latencia en RTX 4070 SUPER con TensorRT bf16. Para inferencia en produccion con video se recomienda GPU NVIDIA con soporte TensorRT (serie RTX 30/40/50, A4000/A5000, L4, A100, H100). Cualquier GPU con CUDA basica soporta la ejecucion en PyTorch.
+- Cabe en GPU de consumo: si, incluida la RTX 4070 SUPER testada y practicamente cualquier GPU consumer de los ultimos anos. Tambien en CPU y en dispositivos ARM con la exportacion adecuada de Ultralytics.
+- Opciones de despliegue: `ultralytics` (PyTorch), `hf_hub_download` + `YOLO`, exportacion a TensorRT bf16 (documentada), y formatos de exportacion estandar de Ultralytics (ONNX, OpenVINO, CoreML, TFLite, Edge TPU) aunque no listados explicitamente en la model card. No se documentan configuraciones de vLLM, llama.cpp ni TGI (no aplican a un detector).
+- Latencia y throughput: 0,47 ms con TensorRT bf16, batch 1, red sola sin NMS, en RTX 4070 SUPER, equivalente a 2147 FPS. En PyTorch la latencia no esta publicada.
+- Aviso: los resultados de precision se midieron en PyTorch y no sobre el motor bf16.
 
 ## Comparativa con modelos similares
 
-| Modelo | mAP@50 | mAP@50-95 | Parametros | Latencia (ms) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| YOLO11n (este modelo) | 98,87 | 83,27 | 2,6 M | 0,47 | AGPL-3.0 | Hugging Face |
-| YOLOv8n | 98,41 | 83,01 | No disponible | 0,44 | AGPL-3.0 (Ultralytics) | Zoo Brackish |
-| YOLO26n | 98,95 | 83,66 | No disponible | 0,53 | No disponible | Zoo Brackish |
-| YOLO11x | 98,89 | 86,30 | No disponible | 4,32 | AGPL-3.0 | Zoo Brackish |
-| YOLOv8s | 99,3 | 85,65 | No disponible | 0,79 | AGPL-3.0 (Ultralytics) | Zoo Brackish |
+Dentro del zoo Brackish del mismo autor (misma receta y mismo split), los alternativos mas cercanos son:
 
-YOLO11n se posiciona como la opcion mas rapida del zoo (0,47 ms) con una precision intermedia: supera a YOLOv8n en mAP@50 y mAP@50-95, pero queda por debajo de variantes mas grandes como YOLOv8s, YOLOv8m, YOLO26s y YOLO11x en mAP, a cambio de una latencia muy inferior (hasta 9x menor que YOLO11x).
+| Modelo | Parametros | Contexto (imagen) | mAP@50-95 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YOLO11n (este) | 2,6 M | 640 px | 83,27 % | AGPL-3.0 | Hugging Face, 167 descargas |
+| YOLOv8n | no disponible (variante nano) | 640 px | 83,01 % | no disponible en la fuente | zoo del autor (no publicado en el Hub segun la informacion disponible) |
+| YOLO26n | no disponible | 640 px | 83,66 % | no disponible en la fuente | zoo del autor |
+| YOLOv8s | no disponible (variante small) | 640 px | 85,65 % | no disponible en la fuente | zoo del autor |
+| YOLO11x | no disponible (variante extra large) | 640 px | 86,3 % | AGPL-3.0 | zoo del autor |
+
+Frente a los modelos comparables de la misma categoria y receta, YOLO11n destaca por la menor latencia (0,47 ms) y una precision de mAP@50-95 casi identica a YOLOv8n (83,27 % vs 83,01 %) y YOLO26n (83,66 %), a costa de un recall algo menor (96,69 % vs 97,23 % de YOLO26n). Los modelos mayores (YOLO11x, YOLOv8m, YOLO26m) ganan 2,5-3 puntos de mAP@50-95 con latencias 4-9 veces mayores. No hay comparativas publicadas frente a detectores bajo el agua fuera de esta familia.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: todas las imagenes provienen de una unica camara fija a 9 metros de profundidad en el puente de Limfjord (Dinamarca). La generalizacion a otras camaras, localizaciones o tipos de agua (salobre vs. marina/ dulce) no esta validada.
-- Desequilibrio de clases severo: crab (34,6%) y small_fish (30,4%) dominan las anotaciones; shrimp (1,46%) y jellyfish (1,82%) son raras, por lo que la precision en clases minoritarias se mide sobre pocos ejemplos (jellyfish obtiene 72,19 de mAP@50-95 y small_fish 72,61).
-- Aproximadamente el 15% de las imagenes no tienen objetos anotados (frames solo de fondo por diseno del dataset).
-- Procedencia en dos saltos: el dataset se convirtio a formato YOLO mediante una exportacion de terceros (Roboflow), no directamente desde la publicacion original; las imagenes estan pre-redimensionadas a 1920x1080.
-- Licencia AGPL-3.0: implica obligaciones de codigo abierto (share-alike) para uso comercial y distribucion; revisar implicaciones antes de uso en produccion. El dataset Brackish es CC BY-SA 4.0 (atribucion y share-alike).
-- Riesgo de alucinacion/falsos positivos en entornos fuera de dominio, dado el entrenamiento limitado a una unica localizacion.
-- Los resultados de precision se midieron en PyTorch, no en el motor TensorRT bf16; pueden variar en despliegue.
-- No es un modelo linguistico: no soporta texto, tool calling ni agentes.
+- Sesgo de dominio fuerte: todas las imagenes provienen de una unica camara fija a 9 metros en el puente Limfjord (Dinamarca). La generalizacion a otras camaras, ubicaciones, agua marina o dulce no esta evaluada.
+- Desequilibrio severo de clases: cangrejo (34,6 %) y pez pequeño (30,4 %) dominan el dataset; medusa (1,82 %) y camarón (1,46 %) son raras. Las metricas por clase en esas categorias se calculan sobre muy pocos ejemplos: medusa 72,19 % y pez pequeño 72,61 % de mAP@50-95.
+- Aproximadamente el 15 % de las imagenes no contiene objetos anotados por diseno (fotogramas de fondo), lo que puede influir en la calibracion de falsos positivos en produccion.
+- Procedencia indirecta: el dataset se convirtio a formato YOLO mediante una exportacion de terceros (Roboflow), no desde la publicacion original de video anotado; las imagenes fueron pre-redimensionadas a 1920x1080 por esa exportacion.
+- Licencia AGPL-3.0: uso comercial sujeto a obligaciones copyleft; si se integra en un servicio en red, la AGPL puede exigir distribucion del codigo fuente. El dataset de origen es CC BY-SA 4.0, con obligaciones de atribucion y share-alike.
+- Metrica de precision medida en PyTorch, no en el motor bf16 usado para la latencia. No se ha verificado de forma independiente (`verified: false`).
+- Riesgo de alucinacion: como todo detector de objetos, puede generar falsas detecciones en condiciones de turbidez, baja visibilidad o cambio de iluminacion; no hay estudio de calibracion de confianza.
+- No hay informacion sobre sesgos de genero, raza o etnicos (no aplica a deteccion de fauna), ni sobre robustez frente a perturbaciones (sal, burbujas, movimiento).
+- No apto para: clasificacion de texto, generacion, tool calling, agentes, vision generativa ni tareas fuera de la deteccion visual de fauna marina en agua salobre.
+- Falta de documentacion sobre cuantizaciones alternativas (INT8, FP16) y sobre exportaciones a ONNX/OpenVINO, aunque Ultralytics las soporta por defecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dronefreak/brackish-yolo11n
-- Dataset: https://huggingface.co/datasets/dronefreak/Brackish
+- Modelo en Hugging Face: https://huggingface.co/dronefreak/brackish-yolo11n
+- Dataset Brackish: https://huggingface.co/datasets/dronefreak/Brackish
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Paper de analisis de YOLO11: https://arxiv.org/abs/2410.17725
-- Modelo base: https://huggingface.co/Ultralytics/YOLO11
-- Paper del dataset Brackish (Pedersen et al., CVPR Workshops 2019): no disponible como enlace directo en la informacion proporcionada.
+- Paper de YOLO11 (analisis independiente): https://arxiv.org/abs/2410.17725
+- Paper del dataset Brackish (Pedersen et al., CVPR Workshops 2019): no disponible como enlace directo en la informacion proporcionada; citado por BibTeX en la model card
+- Ultralytics (base_model): https://huggingface.co/Ultralytics/YOLO11
+- Confusion matrix y showcase del modelo: referenciados como imagenes dentro del repo (`confusion_matrix_normalized.png`, `brackish_yolo11n_showcase.jpg`)

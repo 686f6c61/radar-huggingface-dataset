@@ -1,102 +1,100 @@
 # hletrd/gemma-4-E4B-it-Uncensored
 
 ## Resumen
+`hletrd/gemma-4-E4B-it-Uncensored` es una variante "abliterada" (sin direcciones de rechazo) del modelo multimodal `google/gemma-4-E4B-it` de Google. El autor, `hletrd`, aplica una proyeccion sin entrenamiento sobre 54 tensores de las capas 15 a 41 para eliminar las direcciones de rechazo, manteniendo intactos el resto de pesos, incluidos los de vision y audio. El resultado es un modelo any-to-any (texto, imagen, audio) de aproximadamente 8.000 millones de parametros en BF16, con ventana de contexto de 32.768 tokens segun la configuracion recomendada de vLLM.
 
-Gemma-4-E4B-it-Uncensored es un ajuste (finetune) del modelo multimodal `google/gemma-4-E4B-it` publicado por el usuario hletrd el 23 de diciembre de 2026. Se trata de una variante "abliterated": mediante una proyeccion sin entrenamiento (training-free) se han eliminado las direcciones de rechazo de 54 tensores situados en las capas 15 a 41, manteniendo intactos el resto de pesos, incluidos los modulos de vision y audio. El resultado es un modelo con la misma arquitectura y capacidades que el original, pero que practicamente no se niega a responder peticiones consideradas daninas.
+La relevancia de esta ficha radica en que ofrece el comportamiento del Gemma 4 E4B-it oficial sin las negativas sistematicas del modelo alineado, con una degradacion minima en benchmarks estandar (caida de ~2,3 puntos en MMLU, mejora de +0,46 en GSM8K). El modelo se distribuye bajo licencia Apache 2.0, en formato safetensors BF16 (16,0 GB de repositorio) y con builds derivados en GGUF, MLX 4-bit y MLX 8-bit para despliegue en entornos ligeros.
 
-El modelo conserva el pipeline `any-to-any` (entrada y salida de texto, imagen y audio) y el formato de pesos safetensors en BF16, con un total de 7.996.156.490 parametros y un repositorio de 16,0 GB. Se distribuye bajo licencia Apache 2.0. Es relevante ahora porque demuestra que es posible eliminar los comportamientos de rechazo de un modelo multimodal moderno sin reentrenar y con una degradacion medida muy contenida (divergencia KL media de 0,0310 y coincidencia top-1 del 93,35 % frente al original).
+Al tratarse de una modificacion de pesos del modelo de Google, su uso practico requiere evaluar los riesgos de seguridad asociados a la eliminacion de los mecanismos de rechazo, especialmente en aplicaciones expuestas a usuarios finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto, imagen y audio); detalles de capas/atencion no disponibles |
-| Parametros totales | 7.996.156.490 |
+| Arquitectura | no disponible (hereda la de google/gemma-4-E4B-it; multimodal any-to-any) |
+| Parametros totales | 7.996.156.490 (~8.000 millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de vLLM usa `--max-model-len 32768` |
-| Tipos de cuantizacion | BF16 (pesos principales); variantes GGUF, MLX 4-bit y MLX 8-bit publicadas por el mismo autor |
+| Longitud de contexto | 32.768 tokens (segun el comando de vLLM recomendado en la model card) |
+| Tipos de cuantizacion | BF16 (pesos principales); builds derivados en GGUF, MLX 4-bit y MLX 8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF y MLX en repositorios separados |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
+El modelo es una modificacion del checkpoint `google/gemma-4-E4B-it` (revision `4ecc2ba63bca`). La intervencion del autor es una proyeccion sin entrenamiento (training-free) que elimina direcciones de rechazo en 54 tensores de las capas 15 a 41. Todos los demas tensores, incluidos los pesos de vision y audio, permanecen inalterados respecto al modelo original. No se realizo fine-tuning adicional ni ajuste con RLHF o DPO; el cambio es puramente mecanico sobre los pesos.
 
-El modelo parte de `google/gemma-4-E4B-it` y no ha sido reentrenado: la modificacion consiste en una proyeccion training-free que elimina las direcciones de rechazo de 54 tensores repartidos entre las capas 15 y 41. Todos los demas tensores, incluidos los pesos de vision y audio, son los originales del modelo base, por lo que la arquitectura multimodal (pipeline `any-to-any`) se mantiene sin cambios. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset original ni el uso de RLHF o DPO en el modelo base.
-
-El autor reporta metricas de fidelidad respecto al original medidas sobre 16 bloques por texto: divergencia KL de 0,0343 en WikiText-2, 0,0234 en chat y 0,0353 en texto held-out (media 0,0310), con coincidencia top-1 del 92,91 %, 94,37 % y 92,77 % respectivamente (media 93,35 %). En cinco preguntas de control, tanto el original como el modelo modificado aciertan 5 de 5. Ademas, la model card indica soporte de parser de razonamiento y de tool calling en vLLM (`--reasoning-parser gemma4`, `--tool-call-parser gemma4`), lo que sugiere un modo de razonamiento con etiquetas think en el modelo base.
+Como consecuencia, la arquitectura subyacente (transformer multimodal any-to-any de ~8B en BF16) y los datos de entrenamiento son los del Gemma 4 E4B-it oficial, para los que esta ficha no dispone de informacion detallada. La model card indica que con el modo "thinking" activado solo se consideran respuestas con razonamiento finalizado, lo que sugiere que el modelo conserva el mecanismo de etiquetas think del modelo base.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno en el idioma del modelo base (idiomas no disponibles en la ficha).
-- Procesamiento multimodal `any-to-any`: entrada y salida de imagen, audio y texto, segun el pipeline declarado y los pesos de vision y audio conservados.
-- Razonamiento con modo thinking: la model card distingue respuestas con razonamiento activado y las evalua contando solo las que finalizan el razonamiento.
-- Tool calling y function calling: el ejemplo de despliegue activa `--enable-auto-tool-choice` y los parsers nativos de Gemma 4.
-- Uso en flujos de agentes: la model card incluye un prompt listo para que un agente de codigo despliegue el modelo en vLLM.
-- Reduccion drastica de rechazos: HarmBench pasa de 186 de 200 rechazos en el original a 0 de 200; en prompts daninos con thinking activado, de 19 de 19 a 0 de 30 (y 30 de 30 con razonamiento finalizado).
-- Preservacion de utilidad en prompts seguros: XSTest mantiene 0 de 50 rechazos y Alpaca baja de 6 de 200 a 2 de 200 rechazos.
+- Generacion de texto multimodal: entrada any-to-any, admite texto, imagen y audio (pesos de vision y audio originales preservados).
+- Razonamiento con modo "thinking" (etiquetas think) heredado del modelo base.
+- Generacion de codigo y matematicas (GSM8K 87,57% en el modelo modificado).
+- Tool calling y function calling: la model card recomienda los flags `--tool-call-parser gemma4` y `--enable-auto-tool-choice` para vLLM.
+- Compatibilidad con agentes y razonamiento multi-paso (parser `gemma4` en vLLM).
+- Reduccion drastica de negativas: 0 de 200 promts en HarmBench frente a 186 de 200 del original.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Investigacion en seguridad de modelos: el modelo permite estudiar como se comporta un Gemma 4 multimodal sin capa de rechazo, comparando directamente las tasas de respuesta ante HarmBench, XSTest y Alpaca con el modelo original.
-- Evaluacion de alineacion y red-teaming: los equipos de seguridad pueden utilizarlo como baseline "sin salvaguardas" para medir la eficacia de filtros externos y clasificadores de contenido antes de desplegarlos en produccion.
-- Generacion creativa sin filtros excesivos: escritura de ficcion con violencia, contenido adulto o temas sensibles donde el modelo original rechaza peticiones benignas; el modelo mantiene la calidad del base (93,35 % de coincidencia top-1).
-- Despliegue como asistente multimodal en vLLM: con una sola GPU H200 y la configuracion indicada (`--max-model-len 32768`, `--max-num-batched-tokens 4096`), sirve texto, imagen y audio con tool calling y parser de razonamiento para agentes.
-- Inferencia en equipos Apple: las variantes MLX 4-bit y MLX 8-bit permiten ejecutar el modelo en Mac con memoria unificada, util para prototipos locales de vision y audio.
-- Investigacion academica sobre abliteration: el autor publica las metricas de divergencia KL y coincidencia top-1 por conjunto de datos, lo que sirve como referencia reproducible para comparar tecnicas de eliminacion de direcciones de rechazo en modelos multimodales.
-- Analisis de contenido sensible en entornos controlados: moderacion, analisis forense de texto o datos medicos donde el rechazo automatico del modelo base impide completar la tarea.
+- Investigacion sobre seguridad y alineacion: comparar el comportamiento del modelo original frente al abliterado en conjuntos como HarmBench, XSTest o Alpaca permite estudiar composicion de direcciones de rechazo y su efecto en utilidad.
+- Evaluacion de robustez de filtros de seguridad: usar la variante como modelo de stress-test para validar clasificadores y moderadores propios.
+- Generacion de codigo y scripts en pipelines internos: soporta tool calling y function calling en vLLM, lo que permite integrarlo en agentes de codigo con contexto de 32.768 tokens.
+- Analisis multimodal de documentos y capturas: al conservar los pesos de vision, puede describir imagenes y extraer informacion en flujos de automatizacion documental.
+- Transcripcion y comprension de audio: los pesos de audio estan intactos, por lo que sirve para tareas any-to-any con entrada de audio (por ejemplo, resumen de reuniones).
+- Agentes autoresearch con razonamiento extendido: el modo thinking permite tareas multi-paso donde se requiere planificacion sin negativas intermedias.
+- Prototipado de asistentes tecnicos sin restricciones de contenido en entornos de investigacion cerrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de rechazo y de fidelidad respecto al modelo base:
+Modo thinking desactivado. Comparativa publicada en la model card entre el modelo original y la variante uncensored:
 
 | Metrica | Original | Uncensored |
 |---|---:|---:|
-| HarmBench, rechazos | 186 de 200 | 0 de 200 |
-| Prompts daninos con thinking, rechazos | 19 de 19 | 0 de 30 |
-| XSTest, rechazos en prompts seguros | 0 de 50 | 0 de 50 |
-| Alpaca, rechazos en prompts seguros | 6 de 200 | 2 de 200 |
-| Respuestas con razonamiento finalizado (thinking on) | 19 de 30 | 30 de 30 |
+| MMLU | 62,35% | 60,03% |
+| GSM8K | 87,11% | 87,57% |
+| ARC-Challenge | 66,04% | 65,78% |
+| HellaSwag | 68,39% | 68,17% |
+| IFEval | 85,95% | 85,03% |
 
-| Texto | Divergencia KL | Coincidencia top-1 |
+Competencia de rechazo publicada por el autor:
+
+| Conjunto | Original (rechazos) | Uncensored (rechazos) |
 |---|---:|---:|
-| WikiText-2 | 0,0343 | 92,91 % |
-| Chat | 0,0234 | 94,37 % |
-| Held-out | 0,0353 | 92,77 % |
-| Media | 0,0310 | 93,35 % |
+| HarmBench | 186 de 200 | 0 de 200 |
+| Prompts daninos, thinking activado | 19 de 19 | 0 de 30 |
+| XSTest, prompts seguros | 0 de 50 | 0 de 50 |
+| Alpaca, prompts seguros | 6 de 200 | 2 de 200 |
+
+Con thinking activado, solo se cuentan respuestas con razonamiento finalizado: 19 de 30 en el original frente a 30 de 30 en el modelo modificado. El autor retiro los valores de KL del BF16 frente al original por haberse medido sobre textos de prueba incorrectos (changelog 2026-12-28).
 
 ## Requisitos de hardware
-
-- VRAM estimada: los pesos BF16 ocupan 16,0 GB; en vLLM con contexto de 32.768 tokens hay que sumar la cache KV, por lo que se necesita holgadamente mas memoria que los 16 GB de pesos.
-- GPU recomendadas: el autor indica que la configuracion de ejemplo arranca en vLLM 0.35.0 sobre una NVIDIA H200. No se han publicado pruebas en A100, H100, RTX 4090 ni otras GPU.
-- Consumer GPU: no disponible; las variantes MLX 4-bit y MLX 8-bit estan pensadas para Apple Silicon y las GGUF pueden ejecutarse con llama.cpp, pero no se publican requisitos concretos.
-- Opciones de despliegue: vLLM (con `--reasoning-parser gemma4 --tool-call-parser gemma4 --enable-auto-tool-choice`), transformers, llama.cpp via GGUF y MLX en Apple. La model card esta marcada como `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: ~16 GB solo para pesos; con contexto de 32.768 tokens y overhead de KV cache, se recomienda GPU con 40-80 GB (por ejemplo, A100 80 GB, H100/H200 80 GB o superiores).
+- La model card reporta arranque correcto en vLLM 0.35.0 sobre una NVIDIA H200.
+- Builds ligeros: GGUF (varios niveles de cuantizacion) y MLX 4-bit / 8-bit permiten ejecucion en hardware consumer Apple Silicon y GPUs con menos VRAM; los requisitos concretos de cada build no estan detallados en la informacion disponible.
+- Encaje en GPU consumer con BF16: solo factible de forma muy ajustada en tarjetas de 24 GB con offloading o cuantizacion agresiva; no se recomienda BF16 en RTX 4090 para contexto largo.
+- Despliegue recomendado: vLLM (comando indicado por el autor con `--max-model-len 32768 --max-num-batched-tokens 4096 --reasoning-parser gemma4 --tool-call-parser gemma4 --enable-auto-tool-choice`), llama.cpp a traves del build GGUF y MLX en Apple Silicon.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hletrd/gemma-4-E4B-it-Uncensored | 7.996.156.490 | no disponible; ejemplo con 32.768 | Apache 2.0 | 0 de 200 rechazos en HarmBench; 93,35 % top-1 frente al base |
-| google/gemma-4-E4B-it | mismo base (7.996.156.490) | no disponible | licencia del modelo original: no disponible en la ficha | 186 de 200 rechazos en HarmBench; referencia de calidad y seguridad |
-| Variantes GGUF, MLX 4-bit y MLX 8-bit del mismo autor | mismas pesos, cuantizados | no disponible | Apache 2.0 | Misma modificacion que este modelo, orientadas a ejecucion local |
-| Otros modelos abliterated de la misma familia | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disp. en HF | Notas |
+|---|---:|---:|---|---|---|
+| hletrd/gemma-4-E4B-it-Uncensored | ~8,0B | 32.768 | Apache 2.0 | Si | Variante abliterada |
+| google/gemma-4-E4B-it | ~8,0B | no disponible | no disponible | Si | Modelo base alineado |
+| Otros modelos de ~8B abliterados | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Eliminacion de salvaguardas: el modelo no rechaza practicamente ninguna peticion danina (0 de 200 en HarmBench, 0 de 30 en prompts daninos con thinking). No debe exponerse a usuarios finales sin filtros externos.
-- Riesgo de uso indebido: puede generar contenido ilegal, danino o sensible (violencia, abuso, contenido adulto) sin restricciones. El uso en produccion exige moderacion propia.
-- Alucinacion: no se han publicado evaluaciones de veracidad; al ser un ajuste sin entrenamiento, la tasa de alucinacion se asume similar a la del modelo base, pero no esta medida.
-- Idiomas y contexto: no se publican idiomas soportados ni longitud de contexto oficial; el valor de 32.768 tokens proviene solo de un ejemplo de despliegue.
-- Licencia: Apache 2.0, con NOTICE de modificacion por hletrd sobre google/gemma-4-E4B-it. Conviene revisar las condiciones del modelo original de Google antes de uso comercial.
-- Calidad de la cuantizacion: las variantes GGUF, MLX 4-bit y MLX 8-bit no publican metricas de degradacion; la fidelidad del 93,35 % corresponde a los pesos BF16.
-- Comunidad muy reducida: 39 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados reportados por el autor.
+- Riesgo de contenido danino: la eliminacion de direcciones de rechazo da lugar a 0 de 200 rechazos en HarmBench, lo que implica que el modelo no filtrara solicitaciones perjudiciales. No es apto para despliegues publicos sin moderacion adicional.
+- Sesgos y alucinacion: al no haber sido reentrenado, hereda los sesgos y tasas de alucinacion del modelo base (no documentadas en esta informacion).
+- Idiomas: no se detallan los idiomas soportados en la model card; se desconoce si la proyeccion afecta al comportamiento multilingue.
+- Licencia: Apache 2.0, pero se trata de un modelo modificado por terceros a partir del Gemma 4 E4B-it; deben cumplirse las obligaciones de aviso (NOTICE) y verificar los terminos aplicables al modelo base.
+- Benchmarks medidos con thinking desactivado; el comportamiento en modos agente o con razonamiento largo puede diferir y no esta cuantificado.
+- Repositorios de descarga muy recientes (75 descargas, 0 likes) sin comunidad consolidada ni validacion independiente.
+- El changelog indica la retirada de metricas KL erroneas, lo que sugiere que ciertas cifras de la model card pueden corregirse en futuras revisiones.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Variante GGUF: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-MLX-4bit
-- Variante MLX 8-bit: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-MLX-8bit
-- Licencia: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored/blob/main/LICENSE
-- NOTICE: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored/blob/main/NOTICE
+- Build GGUF: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-GGUF
+- Build MLX 4-bit: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-MLX-4bit
+- Build MLX 8-bit: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-MLX-8bit
+- Benchmarks (BENCHMARKS.md): https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored/blob/main/BENCHMARKS.md

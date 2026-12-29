@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "charlesv11/dross-judge",
+  "slug": "charlesv11-dross-judge",
+  "author": "charlesv11",
+  "url": "https://huggingface.co/charlesv11/dross-judge",
+  "created_at": "2026-12-29T05:02:46.000Z",
+  "updated_at": "2026-12-29T05:17:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "spam-detection",
+    "engagement-bait",
+    "social-media",
+    "text-classification",
+    "en",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:adapter:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1686405946,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-31B, Qwen/Qwen3.8-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

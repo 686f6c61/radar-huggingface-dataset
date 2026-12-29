@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Lune-58M-Base es un modelo base experimental de tipo vision-lenguaje desarrollado por el usuario ZolMik2004, orientado a ruso e inglés. Se trata de un modelo hibrido de 57,8 millones de parametros en su parte linguistica (con 16,8M de embeddings atados) que combina Gated DeltaNet y atencion con compuerta en una proporcion 3:1, al estilo de Qwen3.5, y que opcionalmente incorpora un codificador visual ViT de 25,9M de parametros destilado del tower de vision de Qwen3.8-27B. En total, el checkpoint completo suma 83.695.688 parametros y se carga con transformers estandar mediante la clase `Qwen3_5ForConditionalGeneration`, sin codigo personalizado.
+Lune-58M-Base es un modelo base experimental bilingue (ruso e ingles) desarrollado por ZolMik2004, disenado como un modelo de lenguaje hibrido de 57,8 M de parametros con arquitectura estilo Qwen3.5 (Gated DeltaNet combinado con atencion con compuerta en proporcion 3:1) y un codificador de vision ViT opcional de 25,9 M de parametros, para un total de 83,7 M. Puede funcionar como modelo puramente textual o como modelo vision-lenguaje si se carga el codificador visual.
 
-El modelo resuelve dos tareas basicas: continuacion de texto en ruso e ingles, y descripcion o transcripcion de imagenes (y, de forma limitada, de video). No es un modelo de chat: no incorpora razonamiento multi-paso, tool calling ni dialogo instruido, capacidades que el autor reserva para su variante Lune-58M. Su relevancia actual es principalmente como experimento de arquitectura: demuestra que un modelo hibrido de atencion lineal y atencion completa puede entrenarse en hardware de consumo (una Apple M2 Max para el modelo de lenguaje y una GTX 1060 para las caracteristicas del profesor visual) y desplegarse en Apple Silicon mediante MLX.
+El modelo se entrena desde cero sobre un corpus que incluye FineWeb-Edu, FineWeb2-HQ, FineMath, Wikipedia en ruso e ingles, FineVision y CC3M, con una ventana de contexto de 16.384 tokens y un vocabulario BPE de 32.768 tokens. La relevancia actual reside en su caracter experimental: demuestra que es posible entrenar un modelo hibrido multimodal de este tamano en hardware de consumo (un Apple M2 Max para el modelo de lenguaje y una GTX 1060 para las caracteristicas del profesor de vision), con licencia Apache 2.0 y pesos compatibles con transformers sin codigo personalizado.
 
-Con 16.384 tokens de contexto, vocabulario de 32.768 tokens BPE byte-level, precision bfloat16 y licencia Apache 2.0, Lune-58M-Base se posiciona como una pieza de investigacion reproducible y de bajo coste, mas que como un modelo listo para produccion.
+Al ser un modelo base, su funcion principal es la continuacion de texto y la descripcion o transcripcion de imagenes; para chat, razonamiento y uso de herramientas el autor remite a la variante afinada Lune-58M-V2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: Gated DeltaNet + atencion con compuerta, patron `[GDN, GDN, GDN, Attention] × 3` (12 capas); clase `Qwen3_5ForConditionalGeneration` |
-| Parametros totales | 83.695.688 (57,8M de lenguaje, incluidos 16,8M de embeddings atados, + 25,9M de vision) |
+| Arquitectura | Transformer hibrido Qwen3_5ForConditionalGeneration: Gated DeltaNet + atencion con compuerta (3:1) |
+| Parametros totales | 83.695.688 (57,8 M de lenguaje + 25,9 M de vision) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 16.384 tokens |
-| Tipos de cuantizacion | No disponible (el modelo se distribuye en bfloat16) |
+| Tipos de cuantizacion | No disponible (pesos en bfloat16; soporte de cuantizacion no documentado) |
 | Idiomas soportados | Ruso, ingles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo de lenguaje consta de 12 capas con dimension oculta 512 y FFN SwiGLU de 1408. Nueve de las doce capas usan Gated DeltaNet (atencion lineal con 4 cabezas de 128 dimensiones y convolucion causal de tamano 4) y cada cuarta capa usa atencion completa con 4 cabezas de consulta y 2 de clave-valor de 128 dimensiones, QK-norm, MRoPE parcial al 25 % y compuerta de salida sigmoide. Esta mezcla 3:1 reduce el coste de atencion en secuencias largas manteniendo capacidad de recuperacion exacta en las capas con atencion completa. El codificador visual es un ViT de 12 capas y 384 dimensiones con 6 cabezas, parches de 16x16, fusion 2x2 hasta 512 dimensiones y RoPE 2D; procesa imagenes y video (2 fotogramas por segundo, codificados por pares con marca temporal).
+El modelo de lenguaje consta de 12 capas dispuestas como `[GDN, GDN, GDN, Attention] x 3`, con dimension oculta de 512 y FFN SwiGLU de 1408. La atencion usa 4 cabezas de consulta y 2 de clave/valor de 128 dimensiones, QK-norm, MRoPE parcial (25 %) y compuerta de salida sigmoide. La atencion lineal es Gated DeltaNet con 4 cabezas de 128 y convolucion causal de tamano 4. El codificador de vision es un ViT de 12 capas y 384 dimensiones, 6 cabezas, patch de 16 con fusion 2x2 a 512, RoPE 2D y soporte para imagenes y video; fue destilado del vision tower de Qwen3.8-27B.
 
-El entrenamiento uso un corpus multilingue compuesto por FineWeb-EDU, FineWeb2-HQ, FineMath, instantaneas de Wikipedia en ruso (octubre de 2026) y en ingles (abril de 2026), FineVision y CC3M. La parte visual se entreno por destilacion de caracteristicas del tower de vision de Qwen3.8-27B, calculadas en una GTX 1060, mientras que el modelo de lenguaje se entreno integramente en una Apple M2 Max. El corte de conocimiento declarado es marzo de 2026 para ingles y septiembre de 2026 para ruso. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO (al ser un modelo base, es previsible que no las haya).
+El entrenamiento se realizo en un Apple M2 Max (modelo de lenguaje) y una GTX 1060 (caracteristicas del profesor de vision). Los datos provienen de FineWeb-Edu, FineWeb2-HQ, FineMath, dos volcados de Wikipedia (ruso e ingles) y los conjuntos multimodales FineVision y CC3M. Cada documento de preentrenamiento comienza con el token de fin de texto, que debe incluirse en el prompt. No se documenta el numero total de tokens de entrenamiento ni si hubo RLHF o DPO; al ser un modelo base, no se espera un ajuste por preferencias. La fecha de corte de conocimiento es marzo de 2026 para ingles y septiembre de 2026 para ruso. El autor reporta una divergencia KL media de 0,00005 entre transformers y las implementaciones de MLX (mlx-lm 0.32.2 y mlx-vlm 0.7.11) en float32.
 
 ## Capacidades
 
-- Continuacion de texto en ruso e ingles a partir de un prefijo, con arranque mediante `<|endoftext|>`.
-- Descripcion de imagenes: el modelo continua una imagen con su pie de foto o con el texto escrito en ella.
-- Transcripcion de texto presente en imagenes (por ejemplo, recibos o documentos renderizados).
-- Procesamiento de video limitado: lee el texto de algunos fotogramas, sin comprension temporal ni respuesta a preguntas sobre el video.
-- Procesamiento multimodal con imagenes y video a traves del procesador (`AutoProcessor`) y tokens especiales `<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`.
-- Funcionamiento en modo solo texto si se carga unicamente el modelo de lenguaje (57,8M de parametros).
-- Soporte de inferencia en Apple Silicon mediante MLX (`mlx-lm` y `mlx-vlm`), con divergencia KL media de 0,00005 frente a transformers en float32.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking; estas capacidades se reservan a la variante de chat Lune-58M.
+- Continuacion de texto en ruso e ingles como modelo base.
+- Descripcion de imagenes y transcripcion de texto presente en imagenes (por ejemplo, recibos) cuando se carga el codificador de vision.
+- Procesamiento de video (el codificador ViT declara soporte para imagenes y video).
+- Razonamiento multimodal basico en modo continuacion, no en modo conversacional.
+- Capacidad de operar como modelo solo texto (57,8 M) o multimodal (83,7 M) segun se cargue o no el codificador visual.
+- No soporta tool calling, function calling ni agentes multi-paso de forma nativa; esas capacidades corresponden a la variante de chat Lune-58M-V2.
+- No dispone de modo de razonamiento explicito ni etiquetas think; es un modelo base sin ajuste instructivo.
 
 ## Casos de uso
 
-- Transcripcion de recibos y documentos escaneados: el modelo puede leer el texto impreso en una imagen y devolverlo como continuacion, util para digitalizar tickets o formularios en un pipeline OCR ligero que quepa en un portatil.
-- Generacion de pies de foto automaticos en ruso e ingles: adecuado para etiquetar lotes de imagenes en un CMS o una fototeca bilingue, dado su soporte nativo de ambos idiomas y su bajo coste de inferencia.
-- Extraccion de texto de fotogramas de presentaciones o videos de diapositivas: el modelo lee el texto de algunos fotogramas, lo que permite indexar contenido textual de videos cortos sin un OCR dedicado.
-- Prototipado e investigacion de arquitecturas hibridas: sirve como banco de pruebas reproducible para estudiar el comportamiento de Gated DeltaNet frente a atencion completa en un modelo de 12 capas entrenable en hardware de consumo.
-- Fine-tuning ligero para tareas concretas: con 57,8M de parametros de lenguaje y licencia Apache 2.0, es viable ajustarlo en una sola GPU para clasificacion de texto, etiquetado o generacion de dominio especifico en ruso.
-- Despliegue en Apple Silicon para demos locales: mediante MLX puede ejecutarse en un Mac con M2 Max o superior para demostraciones de continuacion de texto y descripcion de imagenes sin conexion.
-- Generacion de texto bilingue ru-en de bajo coste: continuacion de articulos, descripciones de producto o resumenes cortos en escenarios donde el presupuesto de computo es minimo.
+- Transcripcion de recibos y documentos escaneados: el modelo puede continuar una imagen con el texto impreso en ella, util para extraccion basica de texto en entornos de bajo recurso donde no se requiere OCR dedicado.
+- Descripcion automatica de imagenes en catalogo: genera leyendas cortas para imagenes en rusos o ingles, adecuado para prototipos de etiquetado masivo con presupuesto minimo de computo.
+- Experimentacion academica en arquitecturas hibridas: sirve como banco de pruebas reproducible para estudiar el comportamiento de Gated DeltaNet frente a atencion estandar a escala de 58 M de parametros.
+- Generacion de texto en dispositivos de borde: con 57,8 M de parametros en bfloat16 (unos 116 MB), puede ejecutarse en telefonos o Raspberry Pi para tareas de autocompletado o continuacion de texto.
+- Base para fine-tuning ligero: al ser un modelo base con licencia Apache 2.0, es punto de partida para ajustes especificos en dominios rusos o ingleses con pocos recursos de GPU.
+- Investigacion de destilacion de vision: el codificador ViT destilado de un modelo de 27 B permite estudiar tecnicas de compresion de torres visuales en modelos pequenos.
+- Demostracion de entrenamiento multimodal en hardware de consumo: caso de referencia para quienes quieren replicar un pipeline de entrenamiento en M2 Max y GTX 1060.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una seccion de evaluacion con lm-evaluation-harness 0.4.13 (zero-shot, precision normalizada para HellaSwag, ARC y PIQA; exactitud para el resto) y una tabla comparativa en ingles con modelos ejecutados en F16 con llama.cpp sobre un Snapdragon 8 Elite Gen 5. Sin embargo, los valores numericos de la tabla de resultados no estan disponibles en la informacion proporcionada: la model card se corta en la cabecera de la tabla sin mostrar las filas de Lune-58M-Base ni de los modelos comparados.
+
+No se han publicado resultados de benchmarks completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint completo en bfloat16 ocupa aproximadamente 0,17 GB de pesos (83,7M de parametros), por lo que cabe holgadamente en cualquier GPU con 2 GB o mas; el modelo de lenguaje solo en bfloat16 ronda los 0,12 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una GTX 1060, una RTX 3060 o una RTX 4090 ejecutan el modelo sin problemas. El autor entreno el modelo de lenguaje en una Apple M2 Max y calculo las caracteristicas del profesor visual en una GTX 1060.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos diez anos, e incluso en CPU.
-- Opciones de despliegue: transformers (`AutoModelForCausalLM`, `AutoModelForImageTextToText`, `AutoProcessor`), MLX (`mlx-lm` 0.32.2 y `mlx-vlm` 0.7.11 verificados por el autor) y, presumiblemente, cualquier runtime compatible con safetensors y transformers. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. El unico dato de rendimiento publicado es la equivalencia numerica con MLX (divergencia KL media de 0,00005 frente a transformers en float32).
+- VRAM estimada para inferencia en bfloat16: aproximadamente 167 MB para el modelo completo (83,7 M de parametros) y unos 116 MB para el modelo solo texto (57,8 M).
+- En cuantizacion de 8 bits: aproximadamente 84 MB para el modelo completo; en 4 bits, unos 42 MB (estimacion teorica, no documentada por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor lo ejecuta en Apple M2 Max, GTX 1060 y Snapdragon 8 Elite Gen 5.
+- Cabe holgadamente en GPUs consumer como RTX 3060, RTX 4090, GTX 1060 o incluso en CPU y telefonos moviles.
+- Opciones de despliegue: transformers (AutoModelForCausalLM para texto, AutoModelForImageTextToText para multimodal), MLX (mlx-lm 0.32.2 y mlx-vlm 0.7.11) en Apple Silicon, y llama.cpp en F16 para texto (el autor indica que llama.cpp funciona para el modelo de lenguaje; nanowhale se evalua con transformers porque llama.cpp no lo ejecuta).
+- Latencia y throughput estimados: no disponibles. El autor solo reporta que las ejecuciones en telefono con llama.cpp mantienen las log-probabilidades dentro de 0,001 por token respecto a transformers en FP32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Lune-58M-Base | 83,7M (57,8M LM + 25,9M vision) | 16.384 | Texto e imagen/video | ru, en | Apache 2.0 | Hibrido GDN + atencion, base sin instruir |
-| SmolVLM-256M | 256M | 2.048 (aprox.) | Texto e imagen | en (principalmente) | Apache 2.0 | Vision-lenguaje pequeno de Hugging Face; mas parametros y sin soporte nativo de ruso declarado |
-| Qwen2-VL-2B | 2B | 32.768 (aprox.) | Texto e imagen/video | multilingue | Apache 2.0 | Referencia de la familia Qwen; mucho mayor y con capacidades de chat |
-| Moondream2 | 1,86B | 2.048 (aprox.) | Texto e imagen | en | Apache 2.0 | Modelo visual compacto orientado a descripcion de imagenes |
+La model card menciona una tabla comparativa con modelos ejecutados en F16 con llama.cpp en un Snapdragon 8 Elite Gen 5, pero los valores concretos no aparecen en la informacion proporcionada. Como alternativas de la misma categoria (modelos base pequenos bilingues o multimodales), se pueden considerar:
 
-Los datos de SmolVLM-256M, Qwen2-VL-2B y Moondream2 provienen de conocimiento general y no de la informacion proporcionada; verifiquense antes de usarlos en una decision tecnica. La comparacion relevante es que Lune-58M-Base es entre uno y dos ordenes de magnitud mas pequeno que estas alternativas, a costa de no ofrecer dialogo instruido ni tool calling.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Lune-58M-Base | 83,7 M (57,8 M LM + 25,9 M vision) | 16.384 | Apache 2.0 | Hibrido GDN + atencion, multimodal, ru/en |
+| SmolLM2-135M | 135 M | 8.192 | Apache 2.0 | Solo texto, ingles principalmente |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache 2.0 | Solo texto, multilingue amplio |
+| Moondream2 | ~1.9 B | 2.048 | Apache 2.0 | Vision-lenguaje, solo ingles |
+
+La comparativa detallada con resultados numericos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no sigue instrucciones, no mantiene dialogos y no responde preguntas; solo continua texto o describe imagenes.
-- Riesgo elevado de repeticion en generacion codiciosa con imagenes; el autor recomienda `repetition_penalty=1.2`.
-- No ha visto video durante el entrenamiento; ante un video solo lee el texto de algunos fotogramas y no responde preguntas sobre su contenido.
-- Cobertura linguistica limitada a ruso e ingles; el rendimiento fuera de estos idiomas no esta documentado y previsiblemente sera deficiente.
-- Ventana de contexto de 16.384 tokens, adecuada para documentos cortos pero insuficiente para corpus largos o conversaciones extensas.
-- Riesgo de alucinacion inherente a un modelo de 57,8M de parametros con datos de entrenamiento acotados; las descripciones de imagenes pueden inventar detalles.
-- Sesgos: no se documentan evaluaciones de sesgo, toxicidad o robustez; al entrenarse sobre FineWeb-EDU, FineWeb2-HQ y Wikipedia, hereda los sesgos de esas fuentes.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo base sin garantias, cualquier despliegue en produccion requiere evaluacion propia y, probablemente, fine-tuning.
-- El modelo se publico con 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de su calidad.
-- No se especifican datos sobre cuantizacion (GGUF, AWQ, GPTQ), lo que limita las opciones de despliegue en runtimes distintos de transformers y MLX.
+- Es un modelo base sin ajuste instructivo: no sigue instrucciones ni mantiene conversaciones; para chat hay que usar Lune-58M-V2.
+- Riesgo alto de alucinacion y repeticion: el autor advierte que la decodificacion greedy simple puede repetir lineas en tareas de imagen, y recomienda usar repetition_penalty de 1.2.
+- Sesgos conocidos: no documentados, pero al entrenarse sobre FineWeb-Edu, FineWeb2-HQ, FineMath y Wikipedia en ruso e ingles, hereda los sesgos de esas fuentes.
+- Limitaciones de idioma: solo ruso e ingles; no se garantiza un rendimiento aceptable en castellano ni en otros idiomas.
+- Limitacion de contexto: 16.384 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base no esta preparado para produccion sin ajuste previo.
+- Caveat de produccion: la calidad de la generacion multimodal depende de la carga correcta del codificador de vision; si se usa solo el modelo de lenguaje, las imagenes no se procesan.
+- El modelo se entrena con hardware de consumo y un volumen de datos no documentado; su rendimiento en tareas complejas sera limitado frente a modelos de mayor escala.
+- Fecha de corte de conocimiento: marzo de 2026 en ingles y septiembre de 2026 en ruso; no conoce eventos posteriores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZolMik2004/Lune-58M-Base
-- Variante de chat: https://huggingface.co/ZolMik2004/Lune-58M
-- Dataset FineWeb-EDU: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset FineWeb2-HQ: https://huggingface.co/datasets/epfml/FineWeb2-HQ
-- Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset Wikipedia ruso (octubre 2026): https://huggingface.co/datasets/ZolMik2004/wikipedia-ru-20261001
-- Dataset Wikipedia ingles (abril 2026): https://huggingface.co/datasets/NeuML/wikipedia-20260401
-- Dataset FineVision: https://huggingface.co/datasets/HuggingFaceM4/FineVision
-- Dataset CC3M: https://huggingface.co/datasets/pixparse/cc3m-wds
-- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
-- Libreria MLX-VLM: https://github.com/Blaizzy/mlx-vlm
+- Variante de chat: https://huggingface.co/ZolMik2004/Lune-58M-V2
+- Dataset Wikipedia en ruso: https://huggingface.co/datasets/ZolMik2004/wikipedia-ru-20261001
+- FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- FineWeb2-HQ: https://huggingface.co/datasets/epfml/FineWeb2-HQ
+- FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- FineVision: https://huggingface.co/datasets/HuggingFaceM4/FineVision
+- CC3M (pixparse): https://huggingface.co/datasets/pixparse/cc3m-wds
+- Wikipedia en ingles (NeuML): https://huggingface.co/datasets/NeuML/wikipedia-20260401

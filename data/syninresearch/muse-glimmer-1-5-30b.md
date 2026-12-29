@@ -2,109 +2,103 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B es un modelo de lenguaje causal denso de aproximadamente 29,6 mil millones de parámetros desarrollado por Meta Superintelligence Labs, publicado en diciembre de 2026 bajo licencia Apache 2.0. Combina un transformer causal denso con un codificador de percepción dedicado (ViT-G/14 de unos 1,8B parámetros) que le permite aceptar entradas de texto, imagen y vídeo, y producir únicamente texto.
+Muse-Glimmer-1.5-30B es la versión 1.5 del modelo multimodal de 30.000 millones de parámetros desarrollado por Meta Superintelligence Labs, publicado en diciembre de 2026 bajo licencia Apache 2.0. Se trata de un transformer causal denso con un codificador de percepción dedicado (ViT-G/14 de aproximadamente 1.800 millones de parámetros) que acepta texto, imagen y vídeo como entrada y genera texto como salida. Esta ficha corresponde a la réplica publicada por Syninresearch, que reproduce los pesos en BF16 eliminando el archivo USAGE_POLICY.md del repositorio original.
 
-El modelo está orientado a flujos de trabajo agénticos y programación, con especial enfasis en despliegue local eficiente. Es una evolucion de la arquitectura Muse Glimmer 1.0 que mejora las capacidades agénticas y de código, reduce la longitud de las trazas de razonamiento y de las secuencias de llamadas a herramientas, amplía el contexto hasta más de 1 millón de tokens mediante atención local/global deslizante y acelera la inferencia local mediante destilacion consciente de cuantizacion y decodificacion especulativa.
+El modelo está orientado a flujos de trabajo agénticos, generación de código y despliegue local eficiente: mantiene el tamaño de la versión 1.0 pero mejora el razonamiento multi-paso, reduce la longitud de las trazas de razonamiento y de las secuencias de llamadas a herramientas, y amplía la ventana de contexto hasta más de 1 millón de tokens. Incluye cuantizaciones NVFP4 e INT4 (INT4w/INT8a) obtenidas mediante destilación con conciencia de cuantización (QAD), junto con borradores DFlash-2 para decodificación especulativa.
 
-Su relevancia actual reside en que ofrece un modelo multimodal de 30B con el que se puede trabajar en hardware de consumo, con dos esquemas cuantizados oficiales (NVFP4 e INT4/INT8) acompanados de borradores DFlash-2 para decodificacion especulativa, además de un motor de inferencia propio, muse-inference.
+La relevancia inmediata reside en que combina contexto de 1M+ tokens, capacidades multimodales nativas y un peso total de 29.600 millones de parámetros en un único modelo denso con licencia permisiva, lo que facilita su despliegue en hardware de consumo y en entornos on-premise sin dependencias de API externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepción (ViT-G/14) |
-| Parametros totales | 29,78B (29.776.626.688 segun metadatos del Hub; ~29,6B incluyendo el codificador visual) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer causal denso con codificador de percepcion (ViT-G/14) |
+| Parametros totales | 29,6B (29.776.626.688 segun metadatos del Hub, incluido el codificador visual) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 1M+ tokens |
-| Tipos de cuantizacion | BF16 (nativo), NVFP4, INT4 (INT4w/INT8a); variantes GGUF Q4_1/Q8_0 para el codificador visual |
+| Tipos de cuantizacion | BF16 (pesos completos), NVFP4, INT4w/INT8a (asimétrica, grupo 256), formatos GGUF Q4_1 y Q8_0 para el codificador de percepcion |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF disponible para variantes cuantizadas |
-| Dimensión oculta | 6656 |
-| Capas | 52 |
-| Patrón de atención | [Local, Local, Local, Global] repetido; ventana deslizante de 2048 |
-| Cabeceras de atención (Q/KV) | 32 / 2 (GQA ratio 16:1), dimensión de cabecera 128 |
-| FFN | SwiGLU, dimensión intermedia 19.968 |
-| Codificacion posicional | RoPE (θ = 500.000), solo en capas locales |
-| Vocabulario | 202.048 (200.000 tokens BPE + 2.048 especiales) |
-| Tokens visuales maximos por imagen | 4.096 |
-| Modalidades | Entrada: texto, imagen, vídeo; Salida: texto |
-| Fecha de corte de conocimiento | 2026-02-28 |
+| Formato de pesos | safetensors (BF16), variantes cuantizadas NVFP4 e INT4; GGUF en el ecosistema de despliegue |
+
+Detalles adicionales de arquitectura: dimension oculta de 6656, 52 capas, patron de atencion [Local, Local, Local, Global] repetido con ventana deslizante de 2048, atencion con compuerta (gated attention), 32 cabezas de consulta y 2 de clave/valor (GQA 16:1), dimension de cabeza 128, FFN SwiGLU con dimension intermedia de 19.968, codificacion posicional RoPE con theta = 500.000 aplicada solo en capas locales, vocabulario de 202.048 tokens (200.000 BPE + 2.048 especiales) y hasta 4.096 tokens visuales por imagen. Fecha de corte de conocimiento: 2026-02-28.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de 52 capas con dimensión oculta 6656, FFN de tipo SwiGLU con dimensión intermedia de 19.968 y atencion con cabeceras agrupadas (GQA 16:1, 32 cabeceras de consulta y 2 de clave/valor). El patron de atencion alterna tres capas locales con ventana deslizante de 2048 tokens por cada capa global, lo que reduce el coste quadratico en secuencias largas y permite operar con más de 1M de tokens de contexto. La codificacion posicional RoPE (θ = 500.000) se aplica solo en las capas locales. La atencion es de tipo gated.
+La arquitectura combina un transformer causal denso con atencion mixta local/global: tres capas locales con ventana deslizante de 2048 tokens seguidos de una capa global, lo que reduce el coste cuadratico en secuencias largas y permite sostener el contexto de 1M+ tokens. La atencion usa GQA con relacion 16:1 y atencion con compuerta; las representaciones posicionales se codifican con RoPE (theta 500.000) únicamente en las capas locales. El codificador de percepcion es un ViT-G/14 de 50 capas, anchura 1536 y parches de 14x14, con aproximadamente 1.800 millones de parametros, que procesa imagenes y fotogramas de video.
 
-El codificador de percepción es un ViT-G/14 de aproximadamente 1,8B parámetros, 50 capas y anchura 1536, con patch de tamano 14, que emite hasta 4096 tokens visuales por imagen. El vocabulario es de 202.048 tokens (200.000 BPE + 2.048 especiales). Los datos de entrenamiento proceden de contenido multimodal de fuentes publicas, de terceros y de productos y servicios de Meta, curado y enriquecido por proveedores externos y personal de Meta; no se especifica el numero de tokens. No se detalla en la informacion disponible si se emplearon RLHF, DPO u otras tecnicas de alineacion.
+Los pesos se publican en BF16 y de ellos se derivan dos esquemas cuantizados mediante destilacion con conciencia de cuantizacion (QAD): NVFP4 para GPU NVIDIA Blackwell con Tensor Cores nativos y INT4w/INT8a asimetrico (grupo 256, escalas y puntos cero FP16) para hardware con operaciones INT8 nativas (aceleradores neurales Apple M5+, GPU NVIDIA pre-Blackwell, AMD/Intel y CPU). Las activaciones se cuantizan de forma dinamica por token a INT8 simetrico en todas las capas lineales, y la cache KV mantiene BF16 en las capas locales (SWA-2048) mientras cuantiza las capas globales (13 globales frente a 39 locales). Cada esquema se acompana de un borrador DFlash-2 de aproximadamente 2.800 millones de parametros y 5 capas, entrenado con QAT W4A16, para decodificacion especulativa.
 
-La innovacion diferencial es la combinacion de destilacion consciente de cuantizacion (QAD) con decodificacion especulativa: el modelo se publica con dos esquemas cuantizados entrenados desde el modelo BF16 (NVFP4 para GPU Blackwell e INT4/INT8 para hardware con operaciones INT8 nativas, incluidos aceleradores neurales Apple M5+, GPU NVIDIA pre-Blackwell, GPU AMD/Intel y CPU), cada uno acompanado de un borrador DFlash-2 de ~2,8B parámetros y 5 capas (QAT W4A16) y de codificadores de percepción con PTQ de precision mixta. La perdida media de precision respecto al modelo completo es del 1,3 % con NVFP4 y del 2,0 % con INT4.
+Los datos de entrenamiento son contenido multimodal procedente de datos publicamente disponibles, datos aportados por terceros e informacion de productos y servicios de Meta, curados y enriquecidos por redes de proveedores externos y personal de Meta. No se detalla el numero de tokens de entrenamiento ni la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor tambien distribuye el motor *muse-inference*, construido sobre PyTorch, ExecuTorch y Helion, que expone un servidor HTTP local con soporte de tool calling y multiples sesiones.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento y modo de pensamiento con trazas más cortas que la version anterior.
-- Generacion y edicion de codigo, con soporte para tareas de programacion complejas y multi-paso.
-- Comprension de imagenes y video como entrada (texto + imagen + video), con salida exclusivamente textual.
-- Llamada a herramientas (tool calling / function calling) y uso conciso de secuencias de llamadas.
-- Flujos agénticos multi-paso y razonamiento prolongado dentro de un contexto de 1M+ tokens.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Decodificacion especulativa integrada mediante el borrador DFlash-2 para acelerar la inferencia local.
-- Compatibilidad con endpoints y servidor HTTP local via muse-inference, con soporte de multi-sesion.
+- Generacion de texto y razonamiento multi-paso, con trazas de razonamiento mas concisas que en la version 1.0.
+- Generacion y edicion de codigo, con enfasis declarado en tareas de programacion complejas.
+- Comprension de imagenes y video como entrada nativa (hasta 4.096 tokens visuales por imagen); la salida es siempre texto.
+- Soporte de tool calling / function calling y de agentes, con secuencias de llamadas a herramientas optimizadas para reducir sobrecarga de computo.
+- Capacidades agenticas de largo alcance gracias a la ventana de contexto de 1M+ tokens.
+- Despliegue local mediante cuantizacion NVFP4 e INT4 y decodificacion especulativa con borradores DFlash-2.
+- Compatibilidad con la libreria transformers y con endpoints compatibles segun las etiquetas del Hub.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion en el IDE: integrado como backend local, puede completar funciones, refactorizar ficheros y resolver issues en tareas de varias etapas usando la ventana de 1M+ tokens para mantener el contexto de un repositorio completo.
-- Agente autonomo de gestion de incidencias y CI/CD: con tool calling y decodificacion especulativa, puede consultar el sistema de control de versiones, ejecutar tests y proponer parches con un coste de inferencia reducido en tarjetas Blackwell o equipos de escritorio con GPU de consumo.
-- Atencion al cliente con entrada multimodal: permite al usuario adjuntar capturas o fotos de producto y video corto para diagnosticar problemas, manteniendo conversaciones multi-turno dentro de un contexto largo.
-- Analisis de documentacion tecnica y manuales escaneados: al aceptar imágenes y hasta 4096 tokens visuales por imagen, puede extraer tablas y diagramas de manuales extensos y responder preguntas sobre ellos junto con el texto de contexto.
-- Revision de video de vigilancia o inspeccion industrial: analiza secuencias de video y texto asociado para redactar informes estructurados, desplegado localmente sin envio de datos a la nube.
-- Workflows RAG locales con documentos largos: al soportar 1M+ de tokens, permite concatenar corpus documentales extensos sin troceado agresivo y responder en un entorno de escritorio con cuantizacion INT4 o NVFP4.
-- Copiloto de documentacion de producto: genera descripciones y guias a partir de capturas de pantalla y de material textual de referencia, con un consumo de VRAM acotado por las variantes cuantizadas oficiales.
+- Agente de programacion autonomo sobre repositorios grandes: con 1M+ tokens de contexto puede cargar el arbol de archivos, los diffs y el historial de conversaciones en una unica ventana, mientras el soporte de tool calling le permite ejecutar busquedas, editar archivos y lanzar comandos de forma iterativa.
+- Generacion de codigo integrada en CI/CD: el modelo puede revisar pull requests, proponer parches y ejecutar comprobaciones mediante herramientas invocadas como funciones, con la vantaja de desplegarse on-premise sin envio de codigo propietario a servicios externos.
+- Atencion al cliente multimodal automatizada: gestiona conversaciones multi-turno con imagenes adjuntas (capturas, fotos de productos, documentos escaneados) y mantiene contexto largo de la sesion cliente.
+- Analisis de documentos extensos: informes, contratos o expedientes de cientos de miles de tokens junto con paginas escaneadas, resumiendo y respondiendo preguntas cruzadas sobre el contenido textual y visual.
+- Automatizacion de rastreo y diagnostico de incidencias: el modelo puede procesar registros de ejecucion, capturas de pantalla de errores y trazas de varios servicios en una sola ventana, con tool calling para consultar estado de sistemas.
+- Revision de calidad de video y contenido visual: al aceptar video como entrada, resulta adecuado para etiquetado, deteccion de elementos concretos en fotogramas y generacion de descripciones estructuradas en pipelines de catalogo o moderacion.
+- Asistente local de escritorio o portatil con privacidad: gracias a las cuantizaciones NVFP4 e INT4 y al motor muse-inference, se puede servir un endpoint HTTP local al que apuntar aplicaciones existentes sin salida de datos a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos de calidad facilitados por el autor son las perdidas medias de precision asociadas a cada esquema de cuantizacion respecto al modelo BF16: aproximadamente 1,3% para NVFP4 y 2,0% para INT4.
 
 ## Requisitos de hardware
 
-- Peso BF16 completo: 59,6 GB de repositorio; requiere al menos ~60 GB de memoria para cargar los pesos, por lo que en una sola GPU encaja en A100 80GB, H100 80GB o B200, no en tarjetas de 24 o 48 GB.
-- Variante INT4/INT8: reduce la huella aproximadamente a la cuarta parte de la del BF16, lo que permite ejecucion en GPU de 24-32 GB y en macOS con Apple M5+ y Apple Silicon de gama alta.
-- Variante NVFP4: requiere GPU NVIDIA Blackwell (B100, B200, RTX 50xx) con Tensor Cores NVFP4; en otro hardware puede servirse en W4A16 con activaciones BF16/FP16.
-- Borrador DFlash-2: ~2,8B parámetros en W4A16, un consumo adicional pequeno frente al modelo principal.
-- Encoder visual ViT-G/14 (~1,8B): PTQ de precision mixta en NVFP4/INT8, con variantes GGUF Q4_1/Q8_0.
-- Cabe en GPU de consumo: si, en formato INT4 para GPUs de 24 GB y superiores (por ejemplo RTX 4090) y en Apple Silicon con aceleradores neurales M5+.
-- Opciones de despliegue: transformers, muse-inference (servidor HTTP local con multi-sesion y tool calling), vLLM y llama.cpp/GGUF para variantes cuantizadas; no se indica soporte certificado de TGI o Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Pesos completos en BF16: el repositorio ocupa 59,6 GB, por lo que se necesitan aproximadamente 60 GB de VRAM o memoria unificada solo para los pesos, mas la cache KV del contexto usado.
+- Despliegue en BF16: adecuado para NVIDIA H100 (80 GB), A100 (80 GB) o configuraciones de dos A100/H100 de 40 GB y memorias unificadas grandes.
+- Cuantizacion NVFP4: disenada para GPU NVIDIA Blackwell con Tensor Cores NVFP4 nativos; reduce el peso del modelo de forma sustancial respecto a BF16.
+- Cuantizacion INT4w/INT8a: pensada para hardware con operaciones INT8 nativas, incluidos aceleradores neurales de Apple M5+, GPU NVIDIA pre-Blackwell, AMD/Intel y CPU, además de formatos GGUF Q4_1 y Q8_0 en el codificador de percepcion.
+- Encaje en GPU de consumo: el autor afirma explicitamente que la combinacion QAD y decodificacion especulativa acelera la inferencia en hardware de consumo compatible, aunque no se concretan que GPU consumer aceptan el modelo completo.
+- Borrador DFlash-2: aproximadamente 2.800 millones de parametros y 5 capas en W4A16, por lo que suma unas decenas de GB adicionales en comparacion con la inferencia sin decodificacion especulativa.
+- Opciones de despliegue: libreria transformers, motor propietario muse-inference (PyTorch, ExecuTorch, Helion) con servidor HTTP local, y formatos GGUF parciales en el codificador de percepcion compatibles con llama.cpp. No hay datos sobre soporte en vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con modelos similares concretos; la informacion proporcionada no incluye benchmarks ni referencias a modelos de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Modalidades | Rendimiento |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B | ~29,6B | 1M+ | Apache 2.0 | texto, imagen, video | no disponible |
-| Muse Glimmer 1.0 | no disponible | no disponible (1.5 amplía el contexto) | no disponible en la informacion | no disponible | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B (Syninresearch) | 29,6B densos | 1M+ | Texto, imagen, video | Apache 2.0 | Hugging Face, 46 descargas, 0 likes |
+| Muse-Glimmer-1.5-30B (Meta) | 29,6B densos | 1M+ | Texto, imagen, video | Apache 2.0 con USAGE_POLICY.md adicional | Repositorio oficial de Meta en Hugging Face |
+| Muse-Glimmer-1.0-30B | 30B densos | No disponible | Texto, imagen, video | No disponible | Referenciado por el autor como arquitectura base |
+| Alternativas de otros fabricantes de tamano equivalente | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La diferencia entre esta ficha y el repositorio oficial de Meta es la eliminacion de USAGE_POLICY.md; conviene verificar las condiciones de licencia del original antes de uso comercial. No se dispone de datos comparativos de rendimiento frente a otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo multimodal: no admite salida distinta de texto; no puede devolver imagenes ni audio.
-- No se documentan sesgos concretos ni auditorias de sesgo en la informacion disponible.
-- Riesgo de alucinacion habitual en LLM; los benchmarks de referencia no estan publicados, por lo que no se puede cuantificar el rendimiento fuera del entorno del autor.
-- Idiomas soportados no especificados: aunque el vocabulario de 202.000 BPE sugiere cobertura multilingue, no hay datos oficiales de calidad por idioma.
-- Contexto de 1M+: aunque el modelo lo soporta, el rendimiento efectivo a longitudes extremas y el coste de atencion a largo plazo no estan documentados.
-- Licencia Apache 2.0: sin restricciones de uso comercial, pero sujeto a los terminos de las dependencias (ViT, tokenizer y configuraciones de terceros).
-- Dependencia de hardware especifico para sacar partido de NVFP4 (solo Blackwell); los demas entornos deben recurrir a INT4 o W4A16.
-- El repositorio publicado no tiene descargas ni likes y la guia de inicio rapido es temporal mientras los motores upstream no soportan nativamente la arquitectura Muse Glimmer 1.5; conviene validar estabilidad en produccion.
-- El codificador de percepción se incluye con PTQ, no con QAD, por lo que la degradacion en tareas visuales puede ser mayor que en texto.
+- Sesgos conocidos: no se han documentado en la informacion disponible, si bien el modelo se entrenó con datos de productos y servicios de Meta, lo que puede introducir sesgos en el dominio de lenguajes y contextos concretos.
+- Riesgo de alucinacion: al operar con ventanas de 1M+ tokens y en modos agenticos, el riesgo de generar afirmaciones o llamadas a herramientas incorrectas aumenta; se recomienda validacion en tareas de codigo y automatizacion.
+- Restricciones de licencia: el repositorio indica Apache 2.0 y se describe como modificado a partir del lanzamiento original de Meta eliminando USAGE_POLICY.md. El uso comercial del modelo original puede estar sujeto a condiciones adicionales; conviene consultar el repositorio oficial antes de productivizar.
+- Trazabilidad del artefacto: es una replica publicada por un tercero (Syninresearch) con 46 descargas y 0 likes, no el repositorio oficial de Meta; no hay informacion sobre verificacion de integridad de los pesos.
+- Idiomas soportados: no disponibles, de modo que el rendimiento en castellano u otros idiomas no puede garantizarse sin evaluacion propia.
+- Contexto amplio y cuantizacion: la cache KV usa BF16 en las capas locales y cuantizada en las globales; la memoria necesaria para contextos de 1M+ tokens sigue siendo muy elevada aunque el peso del modelo este cuantizado.
+- Perdida de calidad por cuantizacion: se declara una perdida media de precision del 1,3% (NVFP4) y del 2,0% (INT4) respecto a BF16, lo que debe considerarse en tareas sensibles.
+- Motor propietario: las ventajas de rendimiento declaradas dependen parcialmente del motor muse-inference; el soporte nativo en motores upstream (vLLM, TGI) no estaba disponible en el momento de publicar la model card.
+- Salida solo texto: aunque la entrada es multimodal, no se generan imagenes ni video.
+- Rendimiento y benchmarks no publicados: no hay datos que permitan comparar con modelos de su misma categoria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Syninresearch/Muse-Glimmer-1.5-30B
-- Coleccion Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
+- Repositorio de esta ficha: https://huggingface.co/Syninresearch/Muse-Glimmer-1.5-30B
+- Repositorio oficial de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Guia de inicio rapido: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Repositorio muse-inference: https://github.com/meta-models/muse-inference
-- Paper del encoder de percepción (ViT): https://arxiv.org/abs/2504.13181
-- Paper sobre cuantizacion del KV cache global: https://arxiv.org/abs/2609.19969
-- Blog DFlash-2: https://inco.ai/blog/dflash2/
-- Documentacion QAD NVIDIA: https://developer.nvidia.com/blog/how-quantization-aware-training-enables-low-precision-accuracy-recovery/
+- Coleccion Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
+- Paper del codificador de percepcion (arXiv:2504.13181): https://arxiv.org/abs/2504.13181
+- Paper sobre cuantizacion de KV cache (arXiv:2609.19969): https://arxiv.org/abs/2609.19969
+- Blog sobre cuantizacion con conciencia de cuantizacion (NVIDIA): https://developer.nvidia.com/blog/how-quantization-aware-training-enables-low-precision-accuracy-recovery/
+- Blog sobre DFlash-2: https://inco.ai/blog/dflash2/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

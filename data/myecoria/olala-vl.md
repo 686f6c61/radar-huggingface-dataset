@@ -1,103 +1,101 @@
 # MyEcoria/olala-VL
 
 ## Resumen
+Olala-VL v4 (`Olala-v1.0-mini-7A1B-VL-v4-naflex`) es un modelo vision-language (VLM) multimodal multilingüe de tipo MoE, publicado por MyEcoria en Hugging Face el 10 de diciembre de 2026 y actualizado el 28 de diciembre de 2026. Deriva mediante fine-tuning de `OVHaiLLM/Olala-v1.0-mini-7A1B` (7.380.323.312 parámetros totales, aproximadamente 1.000 millones activos) combinado con el codificador visual `google/siglip2-so400m-patch16-naflex`.
 
-Olala-VL v3 es un modelo vision-language multimodal de código abierto desarrollado por MyEcoria, obtenido mediante fine-tuning del modelo de lenguaje Olala-v1.0-mini-7A1B (propiedad de OVHaiLLM) combinado con el codificador visual SigLIP2-so400m-patch16-naflex de Google. Con aproximadamente 7.380 millones de parámetros totales y alrededor de 1.000 millones activos (arquitectura MoE), el modelo procesa entradas de imagen y texto para generar respuestas conversacionales, razonamiento visual y descripción de documentos.
-
-Su relevancia técnica radica en dos aspectos: por un lado, el entrenamiento completo se realizó sobre una única GPU de consumo AMD Radeon RX 9070 con 16 GB de VRAM usando kernels Triton personalizados para ROCm RDNA 4, lo que demuestra la viabilidad del fine-tuning multimodal en hardware asequible. Por otro, introduce un modo de "razonamiento visual" calibrado en cuatro niveles de esfuerzo (disabled, low, medium, high) mediante Dr.GRPO y una fusión de pesos (model soup) que preserva la precisión de percepción mientras mejora el razonamiento.
-
-El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors en BF16 y cuantizaciones GGUF disponibles en un repositorio separado, y soporta inglés y francés. Está diseñado para tareas de image-text-to-text en entornos de investigación y producción con requisitos moderados de hardware.
+Resuelve tareas de razonamiento sobre imagen y texto en ocho idiomas, con énfasis en documentos de alta resolución (OCR de página completa, gráficos y tablas), razonamiento espacial, matemáticas y código. A diferencia de otros VLM de tamaño similar, separa los tokens de imagen de los expertos de texto: los 256 expertos enrutados en las 36 capas MoE mantienen los pesos congelados (`max_abs_diff = 0.0`) y las decisiones se injertan en bloques `VisionFFN` específicos para tokens visuales. Es relevante porque se entrenó de extremo a extremo en una única GPU de consumo (AMD Radeon RX 9070 de 16 GB con kernels Triton para ROCm RDNA 4) y la cuantización GGUF está publicada aparte en 23 formatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: backbone de lenguaje MoE con 29 capas Mamba-3 MIMO + 7 capas de atención Diff-TPA, 36 capas MoE, más codificador visual SigLIP2 y proyector visual |
+| Arquitectura | Híbrida Mamba-3 MIMO + Diff-TPA Attention con MoE (36 capas MoE), más encoder SigLIP2 NaFlex y `VisionFFN` por capa |
 | Parametros totales | 7.380.323.312 (~7,38B) |
-| Parametros activos | ~1B (aproximadamente 1.000 millones) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (pesos principales); GGUF en 23 formatos desde 1-bit hasta BF16, con mmproj en BF16, F16 y Q8_0 |
-| Idiomas soportados | Inglés (en) y francés (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
+| Parametros activos | ~1B (enalties activos; los tokens de texto no atraviesan `VisionFFN`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (23 formatos, de 1-bit a BF16) + `mmproj` visual en BF16, F16 y Q8_0 |
+| Idiomas soportados | en, fr, es, de, it, pt, zh, ja (8 idiomas; tags de Hub solo en/fr) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 38,4 GB, BF16; `custom_code` en transformers) |
 
 ## Arquitectura y entrenamiento
+El backbone de lenguaje es una mezcla híbrida de 36 capas con 29 capas Mamba-3 MIMO y 7 capas de atención Diff-TPA, más 36 capas MoE con 256 expertos enrutados ReLU². La parte visual usa `google/siglip2-so400m-patch16-naflex` (427,0M parámetros, con soporte nativo de relación de aspecto y tiling HD) y un proyector de 2×2 Pixel-Unshuffle + RMSNorm + SwiGLU MLP + `image_newline` aprendido (9,4M parámetros). Se añaden 36 bloques densos `VisionFFN` (169,9M parámetros) que solo se activan con tokens de imagen, y se entrenan 813,9M parámetros del LLM (mixers Mamba-3, atención Diff-TPA, routers y expertos compartidos).
 
-El backbone de lenguaje es Olala-v1.0-mini-7A1B, una arquitectura híbrida que combina 29 capas Mamba-3 MIMO con 7 capas de atención Diff-TPA y 36 capas MoE con 256 expertos enrutados de tipo ReLU². Los expertos de texto enrutados permanecen congelados de forma bit-exacta (max_abs_diff = 0.0 verificado en las capas 0, 12 y 35), de modo que el conteo de ~1B parámetros activos se preserva cuando no se envía imagen. La parte visual la aporta el codificador SigLIP2-so400m-patch16-naflex (427,0M parámetros, perfiles de calidad NaFlex con relación de aspecto nativa) junto con un proyector visual de 9,4M parámetros (Pixel-Unshuffle 2×2, RMSNorm, MLP SwiGLU y token image_newline aprendido). Se añaden 36 bloques VisionFFN densos (169,9M parámetros) que solo se activan en tokens de imagen, evitando interferir con la ruta de texto.
-
-El entrenamiento consta de varias fases: SFT multimodal Stage 5C con 128.000 muestras descontaminadas en 2.000 pasos (VQA real, razonamiento espacial 2D/3D, documentos de alta resolución en perfil ultra y retención de texto/matemáticas); SFT de chain-of-thought visual multi-esfuerzo con 31.966 muestras de entrenamiento y 512 de validación en 500 pasos; y 300 pasos de Dr.GRPO con G=8 y 19.200 rollouts, con una recompensa relativa explícita Think > Direct y un 15% de anclas Direct/Text. Finalmente se aplica un model soup que preserva normas (0,35 × Stage 5C + 0,65 × Phase 4.2), con una distancia L2 relativa del 0,72% entre ambos, recuperando precisión de percepción y mejorando el razonamiento. Todo el cómputo de la v3 supuso unas 45 horas en una única AMD Radeon RX 9070 (16 GB, gfx1201/RDNA 4) con 15 GiB de RAM host, usando kernels Triton propios (Flash-Mamba3 SSD Wave32, decodificación Mamba-3 Triton con 11,6× de mejora en un solo lanzamiento, FlashAttention-2 Wave32 con softcap=150, AdamW híbrido CPU/FP32 Split-16 y CE/GRPO con LM-head congelada por chunks).
+El entrenamiento se hizo completo en BF16 en una sola AMD Radeon RX 9070 (16 GB, `gfx1201`/RDNA 4) con 15 GiB de RAM de host, usando kernels propios Triton: Flash-Mamba3 SSD Wave32, decodificación Mamba-3 11,6× más rápida, FlashAttention-2 Wave32 con `softcap=150`, AdamW híbrido CPU y una pérdida combinada con entropía cruzada del LM-head congelado en trozos y Dr.GRPO. Las fases de SFT (2 y 2b, 2.000 pasos) usaron exclusivamente datasets con licencias permisivas (Apache-2.0, ODC-BY, CC-BY-4.0, MIT, dominio público; sin datos CC-BY-NC) descontaminados frente a 27.071 embeddings de imagen de 49 benchmarks (similitud coseno SigLIP2 + dHash de 64 bits) y 13.827 6-gramas de código / 527 firmas de funciones de HumanEval+ y MBPP+. Las fases posteriores y la lista completa de datasets quedan truncadas en la model card.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés y francés.
-- Comprensión de imágenes y respuesta a preguntas visuales (VQA) sobre escenas naturales.
-- Razonamiento espacial 2D y 3D, incluyendo conteo de objetos y relaciones espaciales.
-- Procesamiento de documentos de alta resolución, gráficos, diagramas e infografías (perfil NaFlex ultra).
-- Razonamiento visual con modo de pensamiento calibrado en cuatro niveles de esfuerzo (disabled, low, medium, high), con presupuestos de tokens estrictamente monótonos.
-- Retención de capacidades de texto y matemáticas cuando no se envía imagen.
-- Formato de canales Harmony con una tasa de cumplimiento reportada del 99,3%.
-- No se documenta soporte explícito de tool calling, function calling ni uso como agente multi-paso en la información disponible.
+- Descripción y问答 de imagen (`image-text-to-text`), con respuestas en frase completa y formato bare numérico/booleano cuando se solicita explícitamente.
+- OCR de documentos, páginas completas, gráficos, tablas e infográficos de alta resolución (con tiling HD vía NaFlex).
+- Razonamiento visual espacial y comparativo (CV-Bench, BLINK, RealWorldQA).
+- Modo "Visual Thinking" con razonamiento previo a la respuesta (etiquetas think / `analysis` implícitas) y soporte de multi-turno con imagen.
+- Matemáticas y código: GSM8K, MATH-500, GSM-Symbolic, HumanEval+, LiveCodeBench v6.
+- Conversación multilingüe en 8 idiomas entrenados, con generalización zero-shot a nl, ko, ar y pl.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcial (thinking y multi-turno); no se documentan herramientas.
 
 ## Casos de uso
-
-- Atención al cliente con soporte visual: el modelo puede recibir capturas de pantalla o fotos de productos enviadas por el usuario y responder en inglés o francés, aprovechando su modo conversacional y su capacidad de VQA para resolver dudas sobre pedidos, defectos o instrucciones.
-- Procesamiento de documentos y facturas: con el perfil NaFlex ultra y el entrenamiento en DocVQA, ChartQA e InfographicVQA, el modelo puede extraer información estructurada de documentos escaneados, gráficos y tablas en flujos de digitalización.
-- Accesibilidad y descripción de imágenes: generación de descripciones detalladas de escenas para usuarios con discapacidad visual, usando el modo de razonamiento visual para resolver ambigüedades espaciales.
-- Análisis de imágenes científicas y educativas: el entrenamiento en ScienceQA, AI2D, IconQA y Geometry3K permite responder preguntas sobre diagramas científicos y problemas geométricos en contextos educativos.
-- Verificación visual en control de calidad industrial: el modelo puede inspeccionar imágenes de productos y reportar anomalías o conteos, aprovechando su capacidad de counting y razonamiento espacial.
-- Moderación de contenido multimodal: clasificación y descripción de imágenes enviadas por usuarios en plataformas sociales, con la ventaja de que el modelo puede ejecutarse en una GPU de consumo de 16 GB.
-- Asistente de razonamiento visual en investigación: el modo de pensamiento con cuatro niveles de esfuerzo permite ajustar el coste computacional según la dificultad de la tarea, útil en pipelines de evaluación o generación de trazas de razonamiento.
+- Atención al cliente sobre capturas de pantalla: el modelo entra en modo conversacional multiturno con imagen y responde en el idioma del usuario; el entrenamiento en 8 idiomas y la verificación de compliance de idioma (100% en los 8 entrenados) lo hacen apto para mercados europeos.
+- Digitalización de documentos: OCR de páginas completas con 56,2% en páginas de web y artículos, y 70,7% en DocVQA; se usaría como extractor de campos estructurados sobre capturas de factura o formulario antes de validación humana.
+- Análisis de gráficos e infográficos: 39,5% en InfographicVQA y 68,0% en MATH-500 permiten responder preguntas cuantitativas sobre plots en un asistente de business intelligence.
+- Verificación de UI y QA visual en CI: dado un screenshot de página web, responde preguntas de estado y comparación; el Modo Thinking eleva BLINK en 13,3 puntos, útil para regresiones visuales.
+- Asistente de código con contexto visual: descripción de diagramas o errores en pantalla y generación de fragmentos (HumanEval+ 61,0%, LiveCodeBench v6 31,6%); integrable en editores o pipelines de revisión.
+- Despliegue en cliente ligero: con GGUF UD-Q4_K_M en `llama-server` sobre ROCm, el modelo ofrece paridad cuantizada (79,7% frente a 76,3% de Q8_0) y puede correr en GPU de consumo para asistentes offline.
+- Tutor de matemáticas con imagen: a partir de una foto de un problema, aplica el modo Thinking antes de responder; MATH-500 68,0% y GSM-Symbolic 76,0% lo sitúan por encima de alternativas de 2B según la model card.
 
 ## Benchmarks y rendimiento
+Datos reportados en la model card (split `final` no visto, comparativa interna):
 
-La model card reporta mejoras relativas respecto a la versión v2, pero no publica una tabla completa de resultados por benchmark individual en la información disponible. Los datos cuantitativos disponibles son:
-
-| Metrica | Valor |
-|---|---|
-| Mejora Direct sobre v2 (15 benchmarks de visión no vistos) | +2,31 puntos |
-| Mejora Think sobre v2 (15 benchmarks de visión no vistos) | +2,35 puntos |
-| Posición en 7 benchmarks modernos de matemáticas, programación y razonamiento (modo Think) | #1 con 62,67% |
-| Paridad HF BF16 vs llama.cpp GGUF (n=50 imágenes) | 61,8% vs 52,0% |
-| Acuerdo de puntuación HF vs GGUF | 76,0% |
-| Acuerdo exacto de respuesta HF vs GGUF | 56,0% |
-| Cumplimiento de formato Harmony | 99,3% |
-
-No se han publicado resultados individuales de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
+| Benchmark | Olala-VL v4 | Referencia indicada |
+|---|---|---|
+| Agregado visual (15 benchmarks) Direct / Think | 48,91% / 48,26% | v3: 47,46% / 46,77% (+1,45 / +1,49 pts) |
+| DocVQA | 70,7% | +14,1 pts vs v3 |
+| BLINK (Think) | 51,3% | +13,3 pts vs v3 |
+| CV-Bench (Think) | 66,0% | +10,0 pts vs v3 |
+| OCRBench_v2_En | 37,9% (página completa 56,2%) | +7,6 / +20,4 pts vs v3 |
+| RealWorldQA | 56,0% | +7,3 pts vs v3 |
+| InfographicVQA | 39,5% | +7,1 pts vs v3 |
+| MMMU-Pro | 30,0% | #1 de 3 VLM comparados |
+| MathVision | 15,3% | #1 de 3 VLM comparados |
+| Agregado matemáticas/código/razonamiento (Think) | 58,35% | Base Olala-7A1B +17,3 pts; LFM3-VL-2B +11,4 pts; Qwen3.5-2B +28,2 pts |
+| GSM8K | 80,7% | no disponible |
+| MATH-500 | 68,0% | no disponible |
+| GSM-Symbolic | 76,0% | no disponible |
+| HumanEval+ | 61,0% (164/164) | no disponible |
+| LiveCodeBench v6 (2025) | 31,6% | no disponible |
+| MMLU-Pro | 40,7% | no disponible |
+| AyaVisionBench (idioma de respuesta, 8 idiomas) | 100,0% (480/480) | - |
+| AyaVisionBench zero-shot (nl/ko/ar/pl) | 99,2% (238/240) | - |
+| Paridad GGUF (Q8_0 vs UD-Q4_K_M) | 76,3% vs 79,7% (n=80 vision) | acuerdo 95,0% |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: aproximadamente 14-15 GB para los 7,38B parámetros, más overhead del codificador visual y del contexto; el modelo fue entrenado en una GPU de 16 GB, por lo que la inferencia en BF16 requiere al menos 16 GB.
-- Con cuantizaciones GGUF (disponibles desde 1-bit hasta BF16), el modelo puede ejecutarse en GPUs de consumo con 8-12 GB de VRAM según el nivel de cuantización elegido.
-- GPU recomendadas: AMD Radeon RX 9070 (16 GB) es el hardware de referencia del autor; también cabe en NVIDIA RTX 4090 (24 GB) en BF16 y en GPUs de 16 GB como RTX 4080 o RX 7900 XT.
-- Cabe en GPU de consumo: sí, en GPUs de 16 GB o superiores en BF16, y en GPUs de 8-12 GB con cuantización GGUF.
-- Opciones de despliegue: transformers (librería nativa, con custom_code), llama.cpp (con parche de visión y mmproj), y presumiblemente vLLM u Ollama si soportan la arquitectura híbrida Mamba-3 + MoE, aunque no se documenta explícitamente.
-- Latencia y throughput: no disponible. El autor reporta una mejora de 11,6× en decodificación Mamba-3 con un kernel Triton de un solo lanzamiento, pero no cifras absolutas de tokens por segundo.
+- VRAM orientativa: no disponible en la model card; el entrenamiento se realizó en 16 GB (RX 9070) en BF16 con optimizaciones, y los GGUF de 1-bit a BF16 cubren desde pocos GB hasta ~16 GB para el peso del lenguaje.
+- GPU recomendadas: AMD Radeon RX 9070 (16 GB, referencia de entrenamiento; paridad verificada en `llama-server` ROCm); GPUs NVIDIA A100/H100/RTX 4090 son compatibles vía transformers/llama.cpp aunque no se publican cifras concretas.
+- Consumer GPU: sí, el diseño apunta a GPU de consumo única con cuantización Q4/Q5/Q8.
+- Despliegue: `llama-server` (llama.cpp) con parche de visión y `mmproj-{BF16,F16,Q8_0}`; transformers con `trust_remote_code` dado el `custom_code`; vLLM/TGI no documentados.
+- Latencia y throughput: no disponible (el autor cita 11,6× en decodificación Mamba-3 con su kernel Triton, sin valores absolutos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Olala-VL v3 | ~7,38B | ~1B | No disponible | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Olala-v1.0-mini-7A1B (base) | ~7B | ~1B | No disponible | No disponible | Hugging Face |
-| Alternativas VLM de ~7B (p. ej. Qwen2-VL-7B, LLaVA-1.6-7B) | ~7-8B | Densa (7-8B) | 32K-128K (según modelo) | Apache 2.0 / otras | Hugging Face |
-
-La comparativa con alternativas concretas no está documentada en la información proporcionada; los modelos citados se incluyen como referencia de categoría. La ventaja diferencial de Olala-VL v3 es su arquitectura MoE con ~1B parámetros activos, que reduce el coste de inferencia frente a modelos densos de tamaño similar, junto con el modo de razonamiento visual calibrado y el soporte GGUF completo.
+| Olala-VL v4 | 7,38B totales / ~1B activos | no disponible | 58,35% agregado Think (math/code/reasoning); DocVQA 70,7% | Apache-2.0 | HF + GGUF (23 formatos) |
+| Olala-VL v3 | mismas base | no disponible | 46,77% agregado Think; inferior en todos los benchmarks listados | Apache-2.0 | disponibilidad no indicada |
+| LFM3-VL-2B | 2B (según nombre) | no disponible | -11,4 pts en agregado Think | no disponible | no disponible |
+| Qwen3.5-2B | 2B (según nombre) | no disponible | -28,2 pts en agregado Think | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Idiomas limitados a inglés y francés; no se documenta soporte de español ni de otros idiomas.
-- La longitud de contexto no está especificada, lo que dificulta planificar despliegues con conversaciones largas o documentos extensos.
-- Existe una brecha de rendimiento verificada entre la inferencia en PyTorch BF16 (61,8%) y en llama.cpp GGUF (52,0%), con solo un 56% de acuerdo exacto en respuestas; en producción con GGUF hay que asumir pérdida de precisión.
-- El modelo se basa en una arquitectura híbrida Mamba-3 + MoE con código personalizado (custom_code), lo que puede limitar la compatibilidad con frameworks de despliegue estándar como vLLM o TGI.
-- El entrenamiento se realizó en hardware AMD con kernels Triton propios; la reproducibilidad en entornos NVIDIA no está documentada.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se reportan evaluaciones de calibración o tasas de alucinación.
-- Los datasets de entrenamiento se declaran descontaminados y con licencias permisivas, pero no se detalla el impacto de sesgos visuales o culturales en los datos de VQA.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Olala-v1.0-mini-7A1B no tiene licencia explícita en la información disponible, lo que conviene verificar antes de un despliegue comercial.
-- El número de descargas (102) y likes (2) indica una adopción muy temprana; no hay evidencia de uso en producción a gran escala.
+- Riesgo de alucinación inherente en tareas visuales y de OCR de texto pequeño; los propios valores absolutos (OCRBench 37,9%, MathVision 15,3%) indican margen de error alto en razonamiento complejo.
+- Cumplimiento de idioma medido en benchmarks concretos, no garantizado en dominios o prompts fuera de distribución; los tags del Hub solo listan en/fr aunque la card declara 8 idiomas.
+- La longitud de contexto no está documentada; planificar producción sin asumir ventanas amplias.
+- Licencia Apache-2.0: uso comercial permitido con obligaciones de atribución; los datasets de entrenamiento citados son permisivos, pero la card está truncada en la lista de fases, por lo que conviene verificar el inventario completo antes de uso empresarial.
+- Requiere `trust_remote_code` en transformers por el `custom_code`; revisar el código remoto antes de desplegar en entornos sensibles.
+- El modo Thinking consume más tokens y aumenta la latencia; los benchmarks "Think" y "Direct" difieren y no son intercambiables.
+- Las métricas provienen exclusivamente del autor; no hay validación independiente.
+- Modelo base con fechas de diciembre de 2026 y pocas descargas (179) y likes (4): ecosistema y soporte limitados.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/MyEcoria/olala-VL
 - Cuantizaciones GGUF: https://huggingface.co/MyEcoria/olala-VL-GGUF
-- Modelo base de lenguaje: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Codificador visual: https://huggingface.co/google/siglip2-so400m-patch16-naflex
+- Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
+- Encoder visual: https://huggingface.co/google/siglip2-so400m-patch16-naflex
+- Otros enlaces (paper, blog, demo): no disponible

@@ -2,119 +2,124 @@
 
 ## Resumen
 
-Esta ficha describe `keptn/nemochonk-nano-95B-a7b-preview-ktq`, una cuantización de tipo KTQ-v1 (Knapsack Trellis Quant) del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Se trata de un modelo multimodal image-text-to-text con arquitectura MoE híbrida (95.000 millones de parámetros totales, 7.000 millones activos según el sufijo A7B) desarrollado por Mistral AI y reempaquetado por el usuario keptn para su uso en el runtime Radiance sobre GPUs AMD RDNA 4 (`gfx1201`).
+NemoChonk-Nano-95B-A7B-Preview KTQ es una cuantizacion de cuatro bits en formato trellis-coded MXFP4 (denominada HEPH) del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario keptn bajo el identificador `keptn/nemochonk-nano-95B-a7b-preview-ktq`. Se distribuye como cuatro ficheros de pesos para el runtime radiance sobre tarjetas AMD RDNA 4 (`gfx1201`), con el objetivo de reducir el peso de un modelo MoE de 95.000 millones de parametros totales y 7.000 millones activos hasta un rango de 46,5 a 54,3 GB sin alejarse demasiado de los pesos originales.
 
-El problema que resuelve es el despliegue de un modelo MoE de gran tamaño con capacidad de visión en hardware de consumo profesional: los dos builds publicados (h406 y h382) caben íntegramente en VRAM en dos tarjetas Radeon AI PRO R9700 de 32 GiB con TP=2, permitiendo contextos de hasta 1.048.576 tokens con caché KV en FP8. La cuantización preserva 24 de las 29 capas MoE en MXFP4 nativo y comprime el tronco denso y las lineales MTP a IQ8R de 8 bits, con una pérdida de perplejidad marginal frente al original.
+El paquete sustituye a los ficheros previos `h382` y `h406`: a igual tamano ofrece menor divergencia KL respecto al modelo original y mayores velocidades de prefill y decodificacion. Cada variante (`m382`, `m357`, `m332`, `m313`) corresponde a un numero distinto de bits reales por peso en los expertos enrutados, incluidas las escalas, multiplicado por 100, promediado sobre todas las capas de expertos. El modelo conserva capacidad de vision y se expone con el pipeline `image-text-to-text`.
 
-Es relevante en el momento actual porque demuestra que modelos multimodales MoE de casi 100.000 millones de parámetros pueden servirse completamente en VRAM en hardware AMD RDNA 4 doméstico, algo hasta hace poco reservado a GPUs de centro de datos, gracias a técnicas de cuantización específicas y a decodificación especulativa con un draft head MTP de 98.304 tokens.
+Es relevante ahora porque demuestra que un MoE multimodal de 95B/A7B puede ejecutarse en dos GPU de consumo profesional de 32 GB (por ejemplo, Radeon R9700) manteniendo contextos efectivos superiores al millon de tokens en cache KV FP8, con una divergencia respecto al original de solo 0,00045 sobre el suelo de ruido en el fichero `m382`. La actualizacion del repositorio es del 29 de diciembre de 2026 y acumula 12.322 descargas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con torre de visión Pixtral y capas MTP (multi-token prediction) |
-| Parametros totales | 95B (según el sufijo del nombre del modelo base) |
-| Parametros activos | 7B (según el sufijo A7B del nombre del modelo base) |
-| Longitud de contexto | Hasta 1.048.576 tokens (build h382); 512K–860K en el build h406 |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant): IQ8R (g128) en tronco denso, MXFP4 nativo en expertos enrutados, draft head MTP de 2 bits, caché KV en FP8, state-cache F32 |
-| Idiomas soportados | No disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | `.rad` (formato propietario de Radiance); modelo base original en BF16 + MXFP4 |
+| Arquitectura | Transformer MoE con capacidad de vision (hereda la del modelo base) |
+| Parametros totales | 95B (segun nombre del modelo base) |
+| Parametros activos | 7B (segun nombre del modelo base) |
+| Longitud de contexto | 1.048.576 tokens por sesion (limite single-session del runtime) |
+| Tipos de cuantizacion | KTQ-v1 trellis-coded MXFP4 (HEPH); variantes `m382`, `m357`, `m332`, `m313` |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other` en Hugging Face) |
+| Formato de pesos | Ficheros propietarios KTQ/HEPH para el runtime radiance (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` es una arquitectura MoE de tipo mixto: un tronco denso y expertos enrutados, con aproximadamente 29 capas MoE según los datos de la ficha del cuantizador. Incluye una torre de visión Pixtral en BF16 que gestiona la entrada image-text-to-text, y un draft head MTP de 98.304 tokens en 2 bits que actúa como modelo especulativo para decodificación acelerada con rerank `int8` exacto. La model card del cuantizador indica que el modelo de referencia ocupa 58,80 GiB (tronco BF16 + expertos MXFP4 nativos), y que el proceso de cuantización KTQ-v1 comprime el tronco denso y las lineales MTP a IQ8R de 8 bits mientras preserva intactos los expertos MXFP4 enrutados.
+El modelo subyacente es un Mixture-of-Experts multimodal (pipeline `image-text-to-text`) con 95.000 millones de parametros totales y 7.000 millones activos por token, lo que se corresponde con un ratio de activacion entorno al 7,4 %. La model card del pack cuantizado no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se empleo RLHF, DPO o una fase de razonamiento adicional sobre el modelo base.
 
-Sobre el entrenamiento del modelo base no se proporciona información detallada en los datos disponibles (número de tokens, composición del dataset, uso de RLHF o DPO, innovaciones durante el preentrenamiento). La información del cuantizador sí describe una innovación técnica relevante: un esquema de cuantización con trellis guiado por knapsack (KTQ) que asigna presupuesto de bits de forma adaptativa por capa, junto con una variante experimental KTQ-V1-Next que mejora la fidelidad y la velocidad (KL de 0,0032 frente a 0,0044 del h406) y que requiere el plugin `ktq-2.13.0-r0.0.1-next`. También se documenta la decodificación especulativa con `draft-depth` adaptativo, rerank `int8` exacto y sufijo predictivo.
+La innovacion tecnica del pack es la cuantizacion trellis-coded MXFP4 con escalas compartidas por bloques, implementada como plugin `radiance-ktq`. Ademas, el runtime soporta un drafter MTP (multi-token prediction) que acelera la decodificacion; el pack reporta entre 2,35 y 2,45 tokens aceptados por paso frente a 2,39 del fichero legacy `h382` sobre 104 textos. Los ficheros se han codificado y leido una sola vez, y las metricas KL se han medido sobre los documentos propios del autor, no sobre WikiText, por lo que no son directamente comparables con cifras de otras fichas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contextos muy largos (hasta 1M de tokens).
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text), con torre Pixtral en BF16.
-- Razonamiento de alto esfuerzo configurable mediante `reasoning-effort` (por ejemplo, `high` en la configuración de ejemplo).
-- Decodificación especulativa acelerada mediante draft head MTP de 2 bits con verificación exacta en int8.
-- Servicio en modo servidor HTTP compatible con configuración tipo YAML, múltiples secuencias simultáneas (`max-num-seqs: 8` en el ejemplo) y batching limitado a 4.096 tokens (`max-num-batched-tokens: 4096`).
-- Compatibilidad con kernels específicos: `libr4d_nemochonk`, `libr4d`, `libgeneric`, `libavx`, `ktqi` y `spechub`.
-- Tensor paralelismo (TP=2) con opción de desactivar P2P PCIe y recurrir a host-mailbox all-reduce.
-- Soporte experimental de KTQ-V1-Next (variante v1-next con mejor fidelidad y velocidad).
-- No se documenta soporte explícito de tool calling ni function calling en la información disponible.
+- Generacion de texto, razonamiento y codigo, heredadas del modelo base MoE/Nano 95B/A7B.
+- Entrada de imagen y texto (pipeline `image-text-to-text`): admite prompts multimodales.
+- Soporte de tool calling: la model card menciona explicitamente "tool-use texts" en la evaluacion de KL, lo que implica capacidad de funcionamiento con herramientas.
+- Sesiones de agente largas: se han evaluado documentos de hasta 761.000 tokens descritos como "an agent session, a code repository, a book".
+- Contexto efectivo enorme: hasta 1.048.576 tokens por sesion y entre 678.784 y 1.699.440 tokens totales segun la variante y el tipo de cache KV (`fp8` o `bf16`).
+- Decodificacion especulativa mediante drafter MTP incluido en el runtime.
+- Capacidades multilingues: no disponible (no se detalla lista de idiomas).
 
 ## Casos de uso
 
-- Atención al cliente multimodal con contexto largo: el modelo procesa conversaciones multi-turno que incluyen imágenes del usuario (capturas de pantalla, fotos de productos) junto a texto, con ventanas de hasta 1M de tokens en el build h382, lo que permite mantener historiales extensos sin truncamiento.
-- Análisis documental con imágenes: clasificación y resumen de documentos escaneados combinando OCR implícito por visión y razonamiento textual, aprovechando la torre Pixtral y el contexto de 512K–1M.
-- Servicio de inferencia local en estaciones de desarrollo con GPUs AMD: despliegue 100% en VRAM en dos Radeon AI PRO R9700 de 32 GiB mediante Radiance, manteniendo latencias predecibles gracias a la decodificación especulativa con draft MTP.
-- Evaluación de cuantizaciones en investigación: comparación de fidelidad (Delta KLD, Top-1, PPL en wikitext-2) entre builds h406 y h382 frente al original MXFP4, útil para estudiar metodologías de compresión selectiva en MoE.
-- Asistentes para tareas de razonamiento con imágenes técnicas: diagramas, gráficas o capturas acompañadas de consultas complejas, con modo de razonamiento alto configurable.
-- Procesamiento por lotes con múltiples secuencias: hasta 8 secuencias simultáneas por configuración, adecuado para preprocesamiento de conjuntos pequeños de documentos multimodales donde prima la calidad sobre la latencia.
-- I+D en cuantización y decodificación especulativa: explotar el draft head MTP de 2 bits y los parámetros de `draft-coupling`, `draft-depth` adaptativo y `draft-suffix` para experimentar con aceleraciones de inferencia en hardware ROCm/RDNA4.
+- Sesiones de agente de larga duracion: el fichero `m357` permite mas de 1,3 millones de tokens totales de contexto en cache FP8 sobre dos tarjetas de 32 GB, suficiente para mantener un agente activo con historial extenso y multiples llamadas a herramientas.
+- Analisis de repositorios de codigo completos: los ficheros `m382` y `m357` se han evaluado sobre documentos de 536k a 761k tokens, por lo que soportan ingestas de repositorios enteros con decodificacion de 98,00 % de coincidencia top-1 frente al modelo original.
+- Asistencia multimodal en produccion: el pipeline `image-text-to-text` habilita tareas de descripcion de imagenes, extraccion de informacion de capturas o razonamiento sobre diagramas combinado con el contexto largo.
+- Atencion al cliente automatizada: la ventana de 1.048.576 tokens y el soporte de tool calling permiten gestionar conversaciones multi-turno con historial extenso y consultas a sistemas externos en un mismo contexto.
+- Cuantizacion y despliegue en infraestructura AMD: para entornos con Radeon R9700 u otras GPU RDNA 4 (`gfx1201`), el pack ofrece un camino de despliegue directo con prefill aproximado de 13,3k tok/s a 8k de profundidad.
+- Evaluacion comparativa de cuantizaciones: la disponibilidad de cuatro variantes con curvas KL publicas (0,00316 a 0,00788 en textos cortos) permite escoger el punto de operacion segun el presupuesto de VRAM y las necesidades de contexto.
+- Servicio concurrente con 8 usuarios: el pack reporta 766-834 tok/s de decodificacion con ocho usuarios concurrentes sobre dos R9700, cifra relevante para dimensionar un servicio multi-cliente.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card comparan los builds cuantizados con el modelo base (`mistralai/NemoChonk-Nano-95B-A7B-Preview`, wiki-2 PPL 7,7158) en `wikitext-2`. La tabla siguiente reproduce esos datos:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta unicamente metricas de divergencia KL respecto al modelo original y rendimiento del runtime, presentadas a continuacion.
 
-| Build | Tamaño | Capacidad KV FP8 | Top-1 wikitext-2 | Delta KLD vs MXFP4 | Delta Top-1 vs MXFP4 | Perplejidad wikitext-2 |
-|---|---|---|---|---|---|---|
-| h406 | 53,07 GiB | 860.224 tok (1,6x 512K) | 96,20% | +0,00714 | -3,80 pp | 7,7353 |
-| h382 | 50,70 GiB | 1.056.544 tok (1,01x 1M) | 95,60% | +0,01008 | -4,40 pp | 7,7515 |
-| Referencia original | 58,80 GiB | no disponible | no disponible | 0 | 0 | 7,7158 |
+| Fichero | KL (corto) | KL 99 % | Top-1 | Prefill (tok/s) | 1 usuario | 8 usuarios | Contexto FP8 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| m382 | 0,00316 | 0,034 | 97,81 % | 13,3k | 288 | 766 | 1,10M |
+| m357 | 0,00423 | 0,046 | 97,49 % | 13,3k | 287 | 793 | 1,32M |
+| m332 | 0,00601 | 0,067 | 97,04 % | 13,3k | 289 | 826 | 1,54M |
+| m313 | 0,00788 | 0,089 | 96,65 % | 13,2k | 292 | 834 | 1,70M |
+| Legacy h406 | 0,00444 | 0,045 | 97,40 % | 12,1k | 274 | 690 | 0,87M |
+| Legacy h382 | 0,00622 | 0,067 | 97,00 % | 11,8k | 267 | 724 | 1,07M |
+| Suelo de ruido | 0,00271 | 0,029 | 98,01 % | - | - | - | - |
 
-La model card señala que el tronco denso cuantizado solo a IQ8R (sin tocar los expertos MXFP4) explica +0,00504 del delta; la compresión KTQ-v1 del MoE añade solo +0,00211 en h406 y +0,00505 en h382.
+| Fichero | KL (34k-180k) | KL (536k-761k) | Top-1 (536k-761k) |
+|---|---:|---:|---:|
+| m382 | 0,00225 | 0,00271 | 98,00 % |
+| m357 | 0,00283 | 0,00339 | 97,78 % |
+| m332 | 0,00382 | 0,00454 | 97,49 % |
+| m313 | 0,00472 | 0,00569 | 97,21 % |
+| Legacy h406 | 0,00318 | 0,00389 | 97,64 % |
+| Legacy h382 | 0,00431 | 0,00518 | 97,31 % |
+| Suelo de ruido | 0,00188 | 0,00228 | 98,19 % |
 
-Variante experimental KTQ-V1-Next (los datos usan otro corpus, 618 documentos propios, y no son comparables directamente con la tabla anterior; velocidades con BetterBench `--quick` en 2x R9700 a 210 W):
-
-| Archivo | GB | KL | KL 99% | Top-1 | Prefill (tokens/s) | 1 usuario | 8 usuarios | Contexto FP8 |
-|---|---|---|---|---|---|---|---|---|
-| m382 | 54,3 | 0,0032 | 0,034 | 97,8% | 13,3k | 288 | 766 | 1,10M |
-| m357 | 51,5 | 0,0042 | 0,046 | 97,5% | 13,3k | 287 | 793 | 1,32M |
-| m332 | 48,7 | 0,0060 | 0,067 | 97,0% | 13,3k | 289 | 826 | 1,54M |
-| m313 | 46,5 | 0,0079 | 0,089 | 96,7% | 13,2k | 292 | 834 | 1,70M |
-| KTQ-V1 h406 | 57,0 | 0,0044 | 0,045 | 97,4% | 12,1k | 274 | 690 | 0,87M |
-| KTQ-V1 h382 | 54,4 | 0,0062 | 0,067 | 97,0% | 11,8k | 267 | 724 | 1,07M |
-| Noise floor | — | 0,0027 | 0,029 | 98,0% | — | — | — | — |
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+Las cifras de velocidad proceden de BetterBench `--quick` sobre dos Radeon R9700 a 210 W con el drafter MTP activado; el autor señala que el release `r0.7.13` del plugin es entre un 5 y un 10 % mas rapido que las cifras mostradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 53,07 GiB (h406) y 50,70 GiB (h382) de pesos, más caché KV FP8 (capacidades de 860.224 y 1.056.544 tokens respectivamente).
-- GPU objetivo declarada: 2x AMD Radeon AI PRO R9700 de 32 GiB (RDNA 4, `gfx1201`, TP=2) para 100% All-VRAM.
-- No cabe en una sola GPU de consumo estándar: la configuración mínima es de 64 GiB agregados en dos tarjetas de 32 GiB.
-- Opciones de despliegue: runtime Radiance `v2.12.0+` (oficial `stilldeadcode/radiance:2.12.0`), plugin `keptn42/radiance-ktq` (mínimo `ktq-2.12.0-r0.7.5`, recomendado el último) y plugin `ktq-2.13.0-r0.0.1-next` para la variante experimental v1-next.
-- Throughput estimado (según tabla KTQ-V1-Next, 2x R9700 a 210 W): prefill en torno a 12.000–13.300 tokens/s; generación de 267–292 tokens/s para 1 usuario y 690–834 tokens/s para 8 usuarios.
-- Si el sistema no tiene P2P PCIe, la configuración permite `p2p: off` con host-mailbox all-reduce automático.
-- El draft head MTP puede residir en VRAM o en RAM (`draft-expert-placement: auto`); la torre de visión Pixtral (BF16) reside en RAM del host (`vision-tower-placement: ram`).
-- Contexto efectivo de servicio: 512K con h406 en el ejemplo (con capacidad KV para 860K), 1M con h382 (con capacidad KV para ~1,06M).
+- VRAM por tarjeta con TP2 (dos GPU de 32 GB, reparto de pesos):
+
+| Fichero | Peso por tarjeta | Contexto `fp8` KV | Contexto `bf16` KV |
+|---|---:|---:|---:|
+| m382 | 23,1 GiB | 1.097.280 | 678.784 |
+| m357 | 21,8 GiB | 1.316.256 | 814.240 |
+| m332 | 20,5 GiB | 1.535.216 | 949.696 |
+| m313 | 19,5 GiB | 1.699.440 | 1.051.296 |
+| Legacy h406 | 24,3 GiB | 869.184 | 537.792 |
+| Legacy h382 | 23,1 GiB | 1.068.608 | 661.152 |
+
+- GPU recomendadas: dos AMD Radeon R9700 de 32 GB con arquitectura RDNA 4 (`gfx1201`), configuracion probada por el autor. Las cifras de TP4 solo aparecen en la fila legacy h406 para documentos largos.
+- GPUs consumer: el modelo no cabe en una tarjeta consumer de 24 GB (peso por tarjeta minimo de 19,5 GiB con TP2); requiere como minimo dos GPU de 32 GB.
+- Opciones de despliegue: exclusivamente el runtime radiance en su version `stilldeadcode/radiance:2.13.0` con el plugin `radiance-ktq` `ktq-2.13.0-r0.7.10` o superior (recomendado `ktq-2.13.0-r0.7.13`). No se ofrecen pesos safetensors, GGUF ni compatibilidad con vLLM, llama.cpp u Ollama.
+- Rendimiento: prefill de 13,3k tok/s a 8k de profundidad, 287-292 tok/s en decodificacion con un usuario y 766-834 tok/s con ocho usuarios, medidos sobre dos R9700 a 210 W.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `keptn/nemochonk-nano-95B-a7b-preview-ktq` (h406/h382) | 95B totales / 7B activos | Hasta 1M (h382) | mistral-5-ecosystem-open-weight-license | Hugging Face + Radiance/ktq |
-| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (original) | 95B totales / 7B activos | Hasta 1M (según referencia) | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Variante KTQ-V1-Next del mismo modelo | 95B totales / 7B activos | Hasta ~1,7M con FP8 KV | mistral-5-ecosystem-open-weight-license | Requiere plugin experimental `ktq-2.13.0-r0.0.1-next` |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview KTQ m382 (este) | 95B / 7B activos | 1.048.576 tokens por sesion | KL 0,00316 frente al original; 97,81 % top-1 | mistral-5-ecosystem-open-weight-license | HF, solo runtime radiance |
+| NemoChonk-Nano-95B-A7B-Preview KTQ m357 | 95B / 7B activos | 1.048.576 tokens por sesion | KL 0,00423; 97,49 % top-1 | mistral-5-ecosystem-open-weight-license | HF, 51,5 GB |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | 95B / 7B activos | no disponible en la informacion | referencia (KL 0 frente a si mismo) | mistral-5-ecosystem-open-weight-license | HF (modelo base) |
+| No disponible | - | - | - | - | - |
 
-No se dispone en la información proporcionada de datos sobre otros modelos de la misma categoría (mismo tamaño o tarea) para comparar, salvo las variantes del propio modelo base y del propio cuantizador.
+No se disponen de datos de rendimiento frente a otros modelos de la misma categoria (por ejemplo MoE de ~95B/A7B de otros fabricantes), por lo que la comparativa se limita a las variantes internas del pack y al modelo base.
 
 ## Limitaciones y advertencias
 
-- El runtime necesario (Radiance) y su plugin KTQ son específicos del proyecto `keptn42/radiance-ktq`; no funciona con formatos estándar como GGUF, llama.cpp, vLLM, Ollama o TGI.
-- Los archivos `.rad` son propietarios y dependen de kernels específicos para AMD RDNA 4 (`gfx1201`); el despliegue en NVIDIA u otras arquitecturas no está soportado según la información disponible.
-- Existe una salvaguarda conocida en Radiance `v2.12.0` (upstream `#1596`): hay que mantener `draft-coupling: off` en la configuración hasta que la corrección llegue en `v2.12.1+`.
-- La variante experimental KTQ-V1-Next requiere un plugin distinto (`ktq-2.13.0-r0.0.1-next`) y el formato "puede cambiar aún", por lo que solo es recomendable para pruebas.
-- La licencia `mistral-5-ecosystem-open-weight-license` restringe el uso comercial y de despliegue: hay que consultar los términos del original antes de producción.
-- La cuantización introduce una pérdida medible de fidelidad frente al original (Delta Top-1 de -3,80 a -4,40 puntos porcentuales en wikitext-2; KL de 0,0032 a 0,0079 según build), lo que puede afectar a tareas de razonamiento o generación larga sensibles a errores.
-- No se ha publicado información sobre idiomas soportados ni sesgos conocidos; la documentación no cubre evaluación multilingüe.
-- El cuantizador solo filtra la información disponible de la model card; no hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar, lo que limita la evaluación de calidad en tareas fuera de wikitext-2.
-- Requiere dos tarjetas de 32 GiB (mínimo 64 GiB de VRAM agregados) además de RAM del host para la torre de visión; no es desplegable en un único PC de consumo.
-- La torre de visión Pixtral se mantiene en RAM (no en VRAM), lo que puede añadir latencia en entradas de imagen; su impacto real no se cuantifica en la documentación.
+- Solo funcionan con el runtime radiance 2.13.0 y el plugin radiance-ktq (version recomendada r0.7.13); no son ficheros safetensors ni GGUF y no pueden cargarse en vLLM, llama.cpp, Ollama ni TGI.
+- Requieren hardware AMD RDNA 4 (`gfx1201`); no se garantiza su ejecucion en GPU NVIDIA ni en generaciones AMD anteriores.
+- La licencia es `mistral-5-ecosystem-open-weight-license`, etiquetada como `other` en Hugging Face; deben revisarse sus condiciones antes de uso comercial.
+- Los datos de KL se han medido sobre documentos propios del autor y no sobre conjuntos publicos como WikiText, de modo que no son directamente comparables con metricas de otras fichas de cuantizacion.
+- La variante `m313` presenta una divergencia claramente superior (KL 0,00788 frente a 0,00316 de `m382`); util solo si la VRAM es critica.
+- En textos cortos, `h406` legacy ofrece un peor caso (99,9 % de tokens) un 11 % inferior a `m357`; para textos de 34k a 180k son equivalentes.
+- En textos de uso de herramientas, `m332` es ligeramente peor que `h382` (7 % de diferencia en la metrica reportada).
+- El modelo hereda el riesgo de alucinacion y los sesgos del modelo base, que no se documentan en la ficha del pack.
+- No se detallan los idiomas soportados; no debe asumirse cobertura multilingue completa sin validacion.
+- Los ficheros se han codificado y leido una sola vez; no hay proceso de re-evaluacion independiente publicado.
+- El limite de contexto single-session es de 1.048.576 tokens; el contexto total con concurrencia depende del tipo de cache KV (`fp8` o `bf16`) y decrece en `bf16` hasta 678.784 tokens en `m382`.
 
 ## Enlaces
 
-- [Hugging Face: keptn/nemochonk-nano-95B-a7b-preview-ktq](https://huggingface.co/keptn/nemochonk-nano-95B-a7b-preview-ktq)
-- [Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
-- [Radiance (repositorio)](https://codeberg.org/StillDeadcode/radiance)
-- [Plugin ktq-2.13.0-r0.0.1-next](https://git.radiance.stilldeadco.de/ktquant/radiance-ktq/releases/tag/ktq-2.13.0-r0.0.1-next)
-- [Releases del plugin keptn42/radiance-ktq](https://codeberg.org/keptn42/radiance-ktq/releases)
-- [Ejemplos de despliegue keptn42/radiance-ktq](https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples)
-- [Hilo de Reddit sobre Mistral 5 Nano (95B-A7B IQ8R) en 2x Radeon AI PRO R9700](https://www.reddit.com/r/LocalLLaMA/comments/1yop27m/mistral_5_nano_95ba7b_iq8r_on_2x_radeon_ai_pro/?tl=de)
+- Ficha del pack: https://huggingface.co/keptn/nemochonk-nano-95B-a7b-preview-ktq
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Runtime radiance: https://codeberg.org/StillDeadcode/radiance
+- Plugin radiance-ktq (release recomendada): https://git.stilldeadco.de/ktquant/radiance-ktq/releases/tag/ktq-2.13.0-r0.7.13
+- BetterBench (herramienta de evaluacion): https://github.com/GGZ14/BetterBench

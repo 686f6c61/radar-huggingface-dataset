@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FPX-1.8-ROCmFPX es una cuantizacion de precision mixta del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario clownz. El modelo base es un MoE de 180.000 millones de parametros totales, de los cuales 125.740 millones pertenecen al nucleo MoE y 51.200 millones a una tabla PLE externa (NVMe). La cuantizacion comprime el nucleo a unos 29,33 GiB con un promedio de aproximadamente 1,85 bits por peso (bpw) mediante el formato propietario ROCmFPX FPX-1.8.
+Qwen3.8-Flash-Next-FPX-1.8-ROCmFPX es una cuantizacion de precision mixta del modelo base Qwen/Qwen3.8-Flash-Next (180 000 millones de parametros totales, de los cuales 125 740 millones corresponden al nucleo MoE y 51 200 millones a la tabla PLE externa en NVMe). La publica el usuario clownz con el objetivo de hacer caber el nucleo completo del modelo, junto con una cache KV de 32 768 tokens y un borrador especulativo DFlash2-Q8, en una unica GPU AMD de 32 GiB (Radeon AI PRO R9700, arquitectura gfx1201/RDNA4) con una ocupacion de VRAM del 99,99 % (31,28 GiB en GPU y 2,7 MiB en RAM del host).
 
-La relevancia de esta publicacion radica en que permite ejecutar el nucleo completo de un modelo de 125.740 millones de parametros activos en una unica GPU AMD Radeon AI PRO R9700 de 32 GiB (gfx1201, RDNA4), con una cache KV de 32K y un borrador especulativo DFlash2-Q8, manteniendo un 99,99 % de residencia en VRAM (31.278,9 MiB) y solo 2,7 MiB en RAM del host. El autor reporta una velocidad de decodificacion de 134,4 tok/s con decodificacion especulativa y un 90,9 % en HumanEval.
+El paquete usa el formato propietario ROCmFPX FPX-1.8 (aproximadamente 1,85 bits por peso en el nucleo, 29,33 GiB), calibrado con una matriz Hessiana de activaciones por neurona de 573 440 tokens que cubre el 99,93 % de los expertos (24 558 de 24 576). No es un modelo nuevo ni un fine-tuning: es una redistribucion cuantizada del modelo base con una receta de asignacion de bits por capa optimizada para inferencia en hardware AMD.
 
-La cuantizacion se calibro con una matriz de Hessian por neurona de 573.440 tokens, con una cobertura del 99,93 % de los expertos (24.558 de 24.576), y requiere el motor ROCmFPX-Engine (MIT) para su ejecucion nativa.
+Su relevancia actual es practica: demuestra que un MoE de 180 000 millones de parametros puede servirse de forma casi integramente residente en VRAM en una sola GPU de consumo profesional de 32 GiB, con 90,9 % en HumanEval (base) y 86,6 % en HumanEval+ (strict), y velocidades de decodificacion de 134,4 tok/s con decodificacion especulativa activa y 74,8 tok/s sin ella.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (atencion completa + atencion lineal/GDN + SSM, con PLE externa) |
-| Parametros totales | 180B (125,74B nucleo MoE + 51,20B PLE en NVMe) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configuracion verificada con KV Q8_0) |
-| Tipos de cuantizacion | ROCmFPX FPX-1.8 (Q1_5_ROCMFPX, Q2_0_ROCME8, Q4_0_ROCMI4, Q6_0_ROCMFPX, Q8_0, F32/BF16); ~1,85 bpw promedio, 29,33 GiB |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | safetensors (pre-swizzled Tile-16); PLE externa en GGUF (Q5_1 o Q8_0) |
+| Arquitectura | Transformer MoE hibrida con atencion completa y atencion lineal/GDN, mas tabla PLE externa (arquitectura del modelo base Qwen3.8-Flash-Next; detalles de capas no disponibles en la informacion) |
+| Parametros totales | 180 000 millones (125 740 millones de nucleo MoE + 51 200 millones de tabla PLE externa) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 32 768 tokens (configuracion verificada en la cuantizacion; contexto nativo del modelo base no disponible) |
+| Tipos de cuantizacion | FPX-1.8-Tuned: Q1_5_ROCMFPX (1,625 bpw, trellis vectorial 2D), Q2_0_ROCME8 (2,25 bpw, red E8 8D), Q4_0_ROCMI4 (4,25 bpw), Q6_0_ROCMFPX (6,5 bpw) y Q8_0 sin perdida; norma, routers, indexer en F32/BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Qwen Community License 1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (ROCmFPX pre-swizzled, Tile-16); requiere el motor ROCmFPX-Engine, no es compatible con llama.cpp ni vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next combina capas de atencion completa (12 capas protegidas a Q6_0_ROCMFPX), capas de atencion lineal/GDN, componentes SSM (ssm_alpha, ssm_beta), inyeccion HC (hc_*_inject) y expertos compartidos. La cuantizacion mantiene el trunk de salida (output.weight / lm_head) y las 12 capas de atencion completa a 6,5 bpw; token_embd y las componentes SSM a Q8_0 sin perdida; y las normas, routers MoE e indexador en F32/BF16 exactos.
+El modelo base Qwen3.8-Flash-Next es un MoE de 180 000 millones de parametros con 48 capas de expertos de alimentacion directa, 12 capas de atencion completa, atencion lineal/GDN, modulos HC (hyper-connections), expertos compartidos, enrutadores MoE, un indexer y una tabla PLE (probablemente "per-layer embeddings") almacenada de forma externa. En esta cuantizacion, el nucleo de 125 740 millones de parametros reside en GPU y la tabla PLE (35,76 GiB en Q5_1 o 50,66 GiB en Q8_0) se carga en RAM del sistema (60 GiB o mas) sin consumir VRAM.
 
-La receta de cuantizacion (FPX-1.8-573K-Opt) parte de los pesos Q8_0 del nucleo de unsloth/Qwen3.8-Flash-Next-GGUF con --skip-ple, dejando la tabla PLE externa en NVMe. Los expertos ffn_gate_exps y ffn_up_exps (48 capas, K=2560, 80,53B parametros) usan Q1_5_ROCMFPX (1,625 bpw, trellis vectorial 2D, Viterbi Beam-32 en GPU, ponderado por Hessian de 573K tokens con amortiguacion sqrt, pre-swizzle Tile-16). La capa final blk.47.ffn_down_exps (pico de valores atipicos max=235,2 antes de lm_head) se promueve a Q4_0_ROCMI4 (4,25 bpw). Las capas blk.0..46.ffn_down_exps (K=640, 39,43B parametros) usan Q2_0_ROCME8 (2,25 bpw, red E8 8D, escala de fase FP32 continua 2^{k/64} por experto). No se documentan datos de RLHF, DPO ni el numero total de tokens de entrenamiento del modelo base.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si el modelo base uso RLHF, DPO u otras tecnicas de alineacion. La innovacion tecnica de este repositorio es exclusivamente de cuantizacion: una asignacion asimetrica de bits guiada por la Hessiana de activaciones (573 440 tokens, cobertura de 24 558 de 24 576 expertos), con promocion especial de `blk.47.ffn_down_exps` (maximo de 235,2 antes de `lm_head`) a Q4_0_ROCMI4, y una escala de fase FP32 continua `2^{k/64}` por experto. La decodificacion especulativa se delega a un borrador externo DFlash2-Q8 (1,12 GiB) con paridad bit-exacta SHA-256 verificada frente a la decodificacion greedy sin especulacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo pensamiento (thinking mode), con guardas configurables de bucle y presupuesto de razonamiento (--think-loop-guard, --think-budget 8192, --answer-tail 2048).
-- Generacion de codigo: el autor reporta 90,9 % en HumanEval y 86,6 % en HumanEval+ estricto con EvalPlus.
-- Atencion de contexto largo verificada: 100 % de exito en needle-in-a-haystack a 4K, 16K y 24K tokens con KV Q8_0.
-- Decodificacion especulativa opcional mediante el borrador DFlash2-Q8 (incoai/Qwen3.8-Flash-Next-DFlash2, 1,12 GiB), con ~1,8x de aceleracion y paridad exacta SHA-256 con la decodificacion greedy.
-- Servidor compatible con OpenAI (endpoint HTTP via ROCmFPX-Engine, puerto 8095, alias configurable).
-- Soporte de cuantizacion en red E8 y trellis vectorial para AMD RDNA4 y Strix Halo via HIP/C++20.
-- No se documentan capacidades de tool calling, function calling, vision ni audio en la informacion disponible.
+- Generacion de texto en modo base y con modo de razonamiento (Thinking Mode), con etiquetas think y control de presupuesto (`--think-budget 8192`, `--answer-tail 2048`).
+- Generacion de codigo: 90,9 % en EvalPlus HumanEval base y 86,6 % en HumanEval+ strict, medido sobre la cuantizacion.
+- Razonamiento multi-paso y cadenas de pensamiento con proteccion contra bucles (`--think-loop-guard`).
+- Contexto largo verificado: 100 % de aciertos en Needle-in-a-Haystack a 4K, 16K y 24K tokens con cache KV en Q8_0.
+- Decodificacion especulativa: hasta 150,8 tok/s con T=0,0 y 134,4 tok/s con T=0,6.
+- Servidor compatible con la API de OpenAI en el motor ROCmFPX-Engine.
+- Capacidades de atencion hibrida (completa en las 12 primeras capas, lineal/GDN en el resto) que reducen el coste de la cache KV.
 
 ## Casos de uso
 
-- Inferencia local de modelos de gran escala en estacion de trabajo AMD: un unico R9700 de 32 GiB ejecuta el nucleo de 125,74B parametros con 32K de contexto y cache KV Q8_0, adecuado para investigación y prototipado sin cluster.
-- Generacion de codigo asistida en local: con 90,9 % en HumanEval y 134,4 tok/s de decodificacion, el modelo puede servir como backend de autocompletado o revision de codigo en un servidor OpenAI-compatible interno.
-- Analisis de documentos largos (hasta 24K tokens verificados): el needle-in-a-haystack al 100 % a 24K permite resumir contratos, informes o repositorios en una sola pasada.
-- Despliegue de agentes de razonamiento multi-paso: el thinking mode con presupuesto de tokens y guardas de bucle evita derivas en tareas deplanificacion; la decodificacion especulativa acelera respuestas largas.
-- Sustitucion de infraestructura GPU costosa: al usar 0 GiB de VRAM para la PLE (residente en 60 GiB+ de RAM del sistema) y 31,28 GiB totales de VRAM, reduce el coste frente a configuraciones multi-GPU para el modelo base sin cuantizar.
-- Evaluacion comparativa de cuantizaciones: los scripts de EvalPlus y perplexity permiten validar variantes de receta (Pass-1 vs Pass-2b) sobre el mismo hardware para elegir el equilibrio precision/velocidad.
-- Servidor interno de codigo y chat en entornos con ROCm: el motor ROCmFPX-Engine (MIT) expone una API OpenAI-compatible utilizable por clientes existentes sin cambios de integracion.
+- Servir un MoE de 180 000 millones en una sola GPU de 32 GiB: el caso principal; el modelo cabe casi por completo en VRAM (31,28 GiB) con la tabla PLE en RAM, lo que elimina la necesidad de paralelismo tensor o de nodos multi-GPU.
+- Asistente de programacion en local: con 86,6 % en HumanEval+ strict y 134 tok/s de decodificacion, es adecuado para autocompletado de codigo y generacion de funciones integrado en un IDE.
+- Analisis de documentos largos: la ventana verificada de 32K tokens y 100 % en Needle-in-a-Haystack a 24K tokens permiten resumir y consultar contratos, informes o expedientes sin fragmentar.
+- Razonamiento con presupuesto controlado: los parametros `--think-budget` y `--answer-tail` permiten acotar el coste de generacion en modo razonamiento para agentes automatizados.
+- Despliegue en servidor OpenAI-compatible interno: el motor expone `--server` en `127.0.0.1:8095`, con alias `qwen38-flash-next-fpx18`, para integrarlo en herramientas que ya hablan el protocolo de OpenAI.
+- Investigacion sobre cuantizacion extrema: la receta FPX-1.8 es un objeto de estudio reproducible (checksum publico, peso por capa documentado) para comparar trellis vectorial, red E8 y cuantizacion escalar en GPUs AMD RDNA4.
+- Evaluacion de sensibilidad de expertos: el reparto por capa (Q1_5 en gate/up, Q2_0 en down salvo la capa 47 en Q4_0, Q6_0 en `lm_head` y atencion) sirve de referencia para calibrar cuantizaciones de otros MoE con codigo abierto.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en 1x AMD Radeon AI PRO R9700 32 GiB (gfx1201), con --ple engram-Q5_1, DFlash2-Q8, contexto 32768, KV Q8_0, batch 256:
+Medidos en 1x AMD Radeon AI PRO R9700 32 GiB (gfx1201) con ROCmFPX-Engine, `--ple engram-Q5_1`, `--ctx 32768 --kv-type q8_0 --batch 256`, con DFlash2-Q8 salvo indicacion contraria.
 
-| Metrica | Pass-1 sin calibrar (29,14 GiB) | Pass-2b 573K-Hessian (29,33 GiB) |
+| Metrica | Pass-1 sin calibrar (29,14 GiB) | Pass-2b con Hessiana 573K (29,33 GiB) |
 |---|---:|---:|
-| Perplejidad mixta (calib_600k.txt, 32ch) | 2,2091 ± 0,0446 | 2,1737 ± 0,0446 (-0,0354) |
-| Perplejidad codigo fuera de muestra (code_25k.txt, 12ch) | 2,3170 ± 0,0875 | 2,3079 ± 0,0882 (-0,0091) |
-| EvalPlus HumanEval (Base, 164/164) | — | 90,9 % (149/164) |
-| EvalPlus HumanEval+ (Strict, 164/164) | — | 86,6 % (142/164) |
-| Velocidad decode con DFlash2-Q8 (EvalPlus) | — | 134,4 tok/s (T=0,6) / 150,8 tok/s (T=0,0) |
-| Velocidad decode base (spec=none) | — | 74,8 tok/s |
-| Prefill contexto largo (4K-24K, caliente) | — | 1.786-1.844 tok/s (916 tok/s en pp2048 en frio) |
-| Needle-in-a-haystack (KV=Q8_0) | — | 100 % a 4K, 16K y 24K |
-| Paridad greedy exacta (spec=none vs spec=dflash2) | — | 100 % SHA-256 bit-exact |
-| Residencia VRAM (ctx=32768 + DFlash2-Q8) | 31.203,6 MiB | 31.278,9 MiB (2,7 MiB RAM host, 0 GiB PLE) |
+| Perplejidad mixta (`calib_600k.txt`, 32 canales) | 2,2091 +/- 0,0446 | 2,1737 +/- 0,0446 |
+| Perplejidad de codigo en hold-out (`code_25k.txt`, 12 canales) | 2,3170 +/- 0,0875 | 2,3079 +/- 0,0882 |
+| EvalPlus HumanEval (base, 164/164) | no disponible | 90,9 % (149/164) |
+| EvalPlus HumanEval+ (strict, 164/164) | no disponible | 86,6 % (142/164) |
+| Velocidad de decodificacion con DFlash2-Q8 | no disponible | 134,4 tok/s (T=0,6) / 150,8 tok/s (T=0,0) |
+| Velocidad de decodificacion sin especulacion | no disponible | 74,8 tok/s |
+| Prefill en contexto largo (4K-24K, en caliente) | no disponible | 1 786 - 1 844 tok/s (916 tok/s en frio, pp2048) |
+| Needle-in-a-Haystack (KV Q8_0) | no disponible | 100 % a 4K, 16K y 24K |
+| Paridad greedy exacta (spec=none vs dflash2) | no disponible | 100 % SHA-256 bit-exact |
+| Residencia en VRAM (ctx=32768 + DFlash2-Q8) | 31 203,6 MiB | 31 278,9 MiB (2,7 MiB RAM host, 0 GiB PLE en VRAM) |
 
-No se han publicado resultados comparativos frente a modelos similares en la informacion disponible.
+No se publican resultados de benchmarks estándar (MMLU, GSM8K, MT-Bench) en la informacion disponible, ni comparativas frente al modelo base o a otras cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM minima verificada: 31,28 GiB para el nucleo cuantizado (29,33 GiB de pesos + cache KV 32K + DFlash2-Q8); el autor indica 99,99 % de residencia en VRAM con solo 2,7 MiB en RAM del host.
-- GPU recomendada: AMD Radeon AI PRO R9700 de 32 GiB (gfx1201, RDNA4) o Strix Halo; el formato ROCmFPX es nativo para ROCm/HIP, no se reporta soporte en CUDA.
-- PLE externa: requiere una tabla en GGUF (engram-Q5_1 de 35,76 GiB o engram-Q8_0 de 50,66 GiB) en disco NVMe o en 60 GiB+ de RAM del sistema; no ocupa VRAM.
-- Borrador especulativo opcional: DFlash2-Q8 de 1,12 GiB.
-- Motor de despliegue: ROCmFPX-Engine (C++20/HIP), build requerida con soporte Q1_5_ROCMFPX MoE y Q5_1 PLE; expone servidor OpenAI-compatible. No se reporta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia/throughput verificados: 134,4 tok/s (T=0,6) y 150,8 tok/s (T=0,0) con decodificacion especulativa; 74,8 tok/s sin ella; prefill 1.786-1.844 tok/s en contexto 4K-24K caliente.
+- VRAM: 29,33 GiB de pesos en el formato FPX-1.8; con cache KV de 32K en Q8_0 y el borrador DFlash2-Q8 la ocupacion medida es de 31 278,9 MiB.
+- GPU objetivo: AMD Radeon AI PRO R9700 de 32 GiB (RDNA4, gfx1201). El motor declara soporte para RDNA4 y Strix Halo.
+- No hay soporte declarado para GPUs NVIDIA ni GPUs de consumo de 16-24 GiB: 29,33 GiB de pesos no caben en ninguna GPU de consumo habitual.
+- RAM del sistema: 60 GiB o mas para la tabla PLE externa (35,76 GiB en Q5_1 o 50,66 GiB en Q8_0).
+- Motor de despliegue: exclusivamente ROCmFPX-Engine (HIP/C++20, licencia MIT), en un commit con soporte de `Q1_5_ROCMFPX` para MoE y `Q5_1` para PLE. No hay soporte de vLLM, llama.cpp, TGI ni Ollama.
+- Rendimiento: 134,4 tok/s con especulacion a T=0,6, 74,8 tok/s sin especulacion, prefill de 1 786-1 844 tok/s en caliente y 916 tok/s en frio (pp2048).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion/Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FPX-1.8-ROCmFPX | 180B totales (125,74B nucleo + 51,20B PLE) | 32K (verificado) | FPX-1.8, safetensors 29,33 GiB | qwen-community-1.0 | 1x R9700 32 GiB (AMD) |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | 180B | no disponible | pesos originales (formato no especificado) | qwen-community-1.0 | no disponible (no cabe en 32 GiB sin cuantizar) |
-| unsloth/Qwen3.8-Flash-Next-GGUF | 180B | no disponible | GGUF Q8_0 (nucleo) y PLE Q5_1/Q8_0 | qwen-community-1.0 | no disponible; el PLE Q5_1 ocupa 35,76 GiB |
+| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-FPX-1.8 (este) | 180B (125,74B nucleo) | 32K verificados | FPX-1.8, 29,33 GiB | HumanEval 90,9 %, HumanEval+ 86,6 % | Qwen Community License 1.0 | Hugging Face, 334 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | 180B | no disponible | pesos completos | no disponible en la informacion | Qwen Community License 1.0 | Hugging Face, modelo oficial |
+| unsloth/Qwen3.8-Flash-Next-GGUF | 180B | no disponible | GGUF (Q8_0, PLE Q5_1/Q8_0) | no disponible | Qwen Community License 1.0 | Hugging Face |
+| incoai/Qwen3.8-Flash-Next-DFlash2 | borrador especulativo | no aplica | 1,12 GiB | hasta 1,8x de aceleracion en decodificacion | no disponible | Hugging Face |
 
-No hay datos publicados de benchmarks comparativos frente a estos u otros modelos en la informacion disponible. La ventaja principal de esta cuantizacion es la reduccion del nucleo de 180B a 29,33 GiB con calidad medida en EvalPlus, a costa de depender de un motor especifico (ROCmFPX-Engine) y de una tabla PLE externa.
+No hay datos publicados en la informacion disponible para comparar frente a cuantizaciones de otros autores del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no documentados por el autor; al derivar del modelo base Qwen3.8-Flash-Next, hereda los sesgos de los datos de entrenamiento de dicho modelo.
-- **Riesgo de alucinacion**: no se han publicado evaluaciones especificas; una cuantizacion a ~1,85 bpw del nucleo puede degradar la fidelidad en tareas de conocimiento factual, aunque la perplejidad y HumanEval se mantienen altas.
-- **Idiomas**: no se disponen de datos sobre idiomas soportados; el modelo base es de Qwen, pero no se confirma cobertura multilingue en esta cuantizacion.
-- **Licencia**: qwen-community-1.0 (Qwen Community License 1.0), que impone condiciones adicionales a la licencia Apache/MIT habituales; debe revisarse el archivo LICENSE antes de uso comercial.
-- **Dependencia del motor**: el formato ROCmFPX FPX-1.8 requiere el ROCmFPX-Engine (MIT), con una build concreta que soporte Q1_5_ROCMFPX y Q5_1 PLE; no es compatible con ecosistemas CUDA ni con runners GGUF estandar para el nucleo.
-- **PLE externa obligatoria**: el modelo no funciona sin la tabla PLE (35,76 GiB en Q5_1 o 50,66 GiB en Q8_0), que debe residir en NVMe/RAM y anade ~35-50 GiB de almacenamiento y tiempo de carga.
-- **Muestreo**: el autor advierte de que temperatura 0,0 (greedy) provoca bucles de repeticion en los modelos de razonamiento de Qwen3.8; recomienda T=0,6-1,0, top_p=0,95, top_k=20.
-- **Contexto maximo**: 32.768 tokens con KV Q8_0; no se documentan pruebas a contextos superiores.
-- **Estado de la publicacion**: 0 descargas y 0 likes en el momento del registro; se recomienda verificar el SHA-256 (dcc78eb8c2a65ad4c87ed24186f0ceb1f17343c5321ad9ca273fd3847d4eb527) tras la descarga.
+- Compatibilidad de motor: no funciona con vLLM, llama.cpp, Ollama, TGI ni transformers; requiere ROCmFPX-Engine compilado con soporte de las capas `Q1_5_ROCMFPX` y `Q5_1` para PLE.
+- Hardware restringido: solo GPUs AMD RDNA4/Strix Halo; no hay version para NVIDIA.
+- Contexto: la ventana verificada es de 32K tokens; no se documenta el contexto nativo ni comportamiento por encima de 24K en las pruebas de aguja en el pajar.
+- Repeticion con greedy: el autor advierte explicitamente de que `temperature=0.0` provoca bucles de repeticion en los modelos de razonamiento Qwen3.8; recomienda `temperature=0.6-1.0`, `top_p=0.95` y `top_k=20`.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; las metricas publicadas son de perplejidad, codigo y aguja en el pajar, no de fiabilidad factual.
+- Sesgos e idiomas: no hay informacion sobre sesgos ni sobre el conjunto de idiomas soportados; la model card no detalla ninguno.
+- Licencia: Qwen Community License 1.0; no se especifican en la informacion disponible las restricciones de uso comercial ni los umbrales que activan condiciones adicionales. Debe revisarse el archivo LICENSE antes de uso en produccion.
+- Dependencia de componentes externos: la tabla PLE (35,76 GiB o 50,66 GiB en RAM) y el borrador DFlash2 (1,12 GiB) son repositorios separados; el modelo no funciona sin la PLE.
+- Calidad por capa: la cuantizacion usa 1,625 bpw en gate/up de expertos, lo que reduce la perplejidad en 0,0354 puntos frente a una pasada sin calibrar, pero sigue siendo una cuantizacion de precision muy baja; no hay evaluacion de degradacion fuera de los benchmarks listados.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/clownz/Qwen3.8-Flash-Next-FPX-1.8-ROCmFPX
+- Repositorio de Hugging Face: https://huggingface.co/clownz/Qwen3.8-Flash-Next-FPX-1.8-ROCmFPX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Pesos GGUF de referencia (Q8_0 y PLE): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Motor ROCmFPX-Engine: https://github.com/charlie12345/ROCmFPX-Engine
+- GGUF de soporte (unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
 - Borrador especulativo DFlash2: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
-- Motor ROCmFPX-Engine (MIT): https://github.com/charlie12345/ROCmFPX-Engine
-- Licencia del modelo base: archivo LICENSE dentro del repositorio del modelo

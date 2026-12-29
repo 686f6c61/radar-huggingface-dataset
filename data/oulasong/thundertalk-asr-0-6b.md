@@ -2,112 +2,107 @@
 
 ## Resumen
 
-ThunderTalk ASR 0.6B es un modelo de reconocimiento automático del habla (ASR) especializado en dictado en chino, inglés y code-switching chino-inglés. Lo desarrolla Oulasong como modelo por defecto de ThunderTalk, una aplicación gratuita de entrada por voz para macOS que se ejecuta en Macs con Apple Silicon y 16 GB de memoria o más.
+ThunderTalk ASR 0.6B es un modelo de reconocimiento automático del habla (ASR) desarrollado por Oulasong, afinado a partir de Qwen/Qwen3-ASR-0.6B. Está especializado en habla con mezcla de idiomas (code-switching) chino-inglés dentro de una misma frase y en la transcripción precisa de nombres propios técnicos del ámbito del software, la IA y las finanzas, como Claude Code, Supabase o PyTorch. Es el modelo por defecto de ThunderTalk, una aplicación gratuita de dictado por voz para Mac que se ejecuta localmente.
 
-El modelo parte de Qwen/Qwen3-ASR-0.6B (Alibaba Cloud, Apache 2.0) y se ha afinado y cuantizado para inferencia en la GPU del Mac mediante MLX: el decodificador de texto está en 8 bits y el codificador de audio se mantiene en float16, con un peso total de aproximadamente 1,2 GB. La cuantización a 8 bits reduce a la mitad la lectura de memoria por token decodificado, lo que se traduce en una velocidad de decodificación de unos 12 ms por token frente a los 36 ms del modelo base en float16.
+El modelo acepta audio mono a 16 kHz y devuelve texto con puntuación. Se distribuye en versión v4 (actualización de diciembre de 2026) y con perturbaciones de ruido de ventilador, donde el error en el conjunto de pruebas propio bajó del 10,2 % al 9,2 %. Su relevancia actual radica en que cubre un nicho poco atendido: dictado bilingüe técnico en local, con un tamaño compacto de 0,6B parámetros que permite ejecución en portátiles con Apple silicon mediante MLX.
 
-Su relevancia actual radica en dos aspectos: por un lado, mejora la precisión del modelo base en dictado real (tasa de error de tokens del 7,7 % frente al 8,7 %) y, sobre todo, en el reconocimiento de nombres propios y términos técnicos (80,4 % de acierto frente a versiones previas); por otro, es un ejemplo de despliegue local eficiente de un modelo ASR en hardware de consumo Apple. La licencia es propia (thundertalk-model-license), con restricciones para uso comercial por parte de empresas grandes.
+El modelo tiene 938.008.576 parámetros según los metadatos del Hub y un tamaño de repositorio de 6,6 GB. La licencia es propia (thundertalk-model-license), gratuita para uso personal, educativo, de investigación y no comercial, con condiciones específicas para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (ASR basado en Qwen3-ASR, encoder de audio + decoder de texto) |
-| Parámetros totales | 397.819.904 (dato real de safetensors) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits en el decoder de texto, float16 en el encoder de audio (1,2 GB) |
-| Idiomas soportados | chino (zh), inglés (en) y code-switching chino-inglés |
-| Licencia | thundertalk-model-license (licencia propia, ver sección de limitaciones) |
-| Formato de pesos | safetensors, MLX (librería mlx) |
+| Arquitectura | Encoder de audio + decoder de texto basado en Qwen3-ASR (transformer), afinado con LoRA |
+| Parametros totales | 938.008.576 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Float16 (rama main) y 8 bits (ramas v2 a v4 y tag v1, builds MLX de la app) |
+| Idiomas soportados | Chino, inglés y mezcla chino-inglés en una misma frase |
+| Licencia | thundertalk-model-license (uso gratuito personal, educativo, investigación y no comercial; uso comercial con licencia escrita) |
+| Formato de pesos | safetensors (MLX); también utilizable con PyTorch mediante el paquete qwen-asr |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen/Qwen3-ASR-0.6B, un sistema ASR compuesto por un encoder de audio y un decoder de texto de tipo transformer. ThunderTalk ASR 0.6B conserva esa arquitectura y aplica cuantización selectiva: el decoder de texto se cuantiza a 8 bits mientras que el encoder de audio permanece en float16, lo que da un tamaño de aproximadamente 1,2 GB y permite ejecución en la GPU del Mac mediante MLX.
+El modelo parte de Qwen3-ASR-0.6B, un sistema ASR de tipo encoder-decoder: un encoder de audio que procesa la señal de entrada y un decoder de texto que genera la transcripción con puntuación. Sobre esta base, Oulasong aplicó un ajuste fino con LoRA en el decoder de texto, manteniendo el encoder con una mejora específica: el encoder de audio aprendió a producir la misma salida con ruido de ventilador que sin él, lo que redujo el error del 10,2 % al 9,2 % en 344 grabaciones de prueba con ruido añadido.
 
-El entrenamiento parte de datos de habla sintética generada a partir de frases propias de ThunderTalk, junto con los conjuntos públicos ASCEND (CC BY-SA 4.0) y FLEURS (CC BY 4.0). La versión v2 se entrenó específicamente en nombres que la gente dicta hoy (modelos, herramientas de agentes, términos de desarrollo, finanzas y ámbito académico) y en puntuación. Según la model card, v2 es la media de dos rondas de entrenamiento fusionadas con fuerza 0,7; a fuerza completa las rondas escriben más nombres (90 % en los dos primeros grupos) pero empiezan a "oír" palabras inglesas en chino puro, por lo que se eligió 0,7 como compromiso. No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+Los datos de entrenamiento incluyeron grabaciones públicas de ASCEND (CC BY-SA 4.0) y FLEURS (CC BY 4.0), así como habla sintética de frases redactadas específicamente para dictado, incluyendo texto dictado por el propio autor con contenido privado eliminado. Según la model card, no se utilizaron grabaciones ni texto de otros usuarios de ThunderTalk. Los clips de entrenamiento de FLEURS formaron parte de los datos de ajuste fino, pero no los de test. No se detalla el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción) en chino, inglés y habla mixta chino-inglés.
-- Dictado de utterances cortas y de grabaciones largas (hasta varios minutos: se reportan pruebas con clips de 1,1 a 4,4 minutos).
-- Reconocimiento mejorado de nombres propios y términos técnicos: modelos, herramientas de agentes, términos de desarrollo (Claude Code, Supabase, MLX, PyTorch), finanzas y ámbito académico.
-- Puntuación: en 40 dictados reales, v2 escribe 306 puntos y signos de interrogación donde v1 escribía 202 y unía el resto con comas.
-- Soporte de hotwords y de la función "Names on screen" de la app ThunderTalk para cubrir nombres no vistos durante el entrenamiento (65 nombres no entrenados pasan del 54,7 % al 69,3 % de acierto al añadirlos como hotwords).
-- Inferencia local en Apple Silicon mediante MLX, con decodificación token a token a unos 12 ms por token de salida.
-- No se documentan capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso: es un modelo puramente ASR.
+- Reconocimiento de voz en chino, inglés y mezcla de ambos en una misma frase (code-switching).
+- Transcripción precisa de nombres propios técnicos de software, IA y finanzas, incluidos proyectos, herramientas y modelos.
+- Salida de texto con puntuación a partir de audio mono de 16 kHz.
+- Robustez frente a ruido de fondo de tipo ventilador.
+- Detección automática de idioma cuando se invoca con language=None en el paquete qwen-asr.
+- No devuelve marcas de tiempo por palabra ni etiquetas de hablante.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo puramente ASR).
+- No soporta visión ni audio como salida; solo entrada de audio y salida de texto.
 
 ## Casos de uso
 
-- Dictado por voz en macOS: es el modelo por defecto de la app ThunderTalk en Macs Apple Silicon con 16 GB o más, pensado para transcribir dictado diario en chino, inglés o mezcla de ambos con baja latencia (12 ms por token).
-- Transcripción de reuniones y notas de voz largas: el modelo se ha evaluado con clips de 1,1 a 4,4 minutos y mantiene tasas de error bajas en chino largo (4,3 %) y en inglés largo (5,9 %), lo que lo hace adecuado para notas de voz y grabaciones de reuniones breves.
-- Documentación técnica dictada: su mejora en términos de desarrollo y de agentes (86,4 % de acierto en nombres del grupo "developer and AI terms") lo hace útil para dictar nombres de librerías, frameworks y comandos en entornos de programación.
-- Entrada de texto en flujos bilingües: para usuarios que alternan chino e inglés en la misma frase, el modelo está entrenado explícitamente en code-switching (13,3 % de error en clips cortos mixtos).
-- Aplicaciones de accesibilidad: sustitución de teclado por voz en escritorio, con inferencia local que evita enviar audio a la nube y funciona sin conexión.
-- Investigación en ASR y en adaptación de dominio: al ser un fine-tuning documentado de Qwen3-ASR-0.6B con datos y métricas publicadas, sirve como referencia para estudiar el efecto de la cuantización a 8 bits y del ajuste en nombres propios sobre la precisión.
-- Prototipado de dictado en apps de terceros (sujeto a licencia): integrable mediante MLX en aplicaciones macOS, siempre que se cumplan las condiciones de la licencia para uso no comercial o para empresas pequeñas.
+- Dictado bilingüe en entornos técnicos: desarrolladores que dictan frases mezclando chino e inglés con nombres de herramientas (Supabase, PyTorch, Claude Code) obtienen transcripciones con puntuación y nombres correctos, aprovechando el ajuste fino específico en terminología técnica.
+- Aplicación de dictado local en Mac: integración como modelo por defecto de ThunderTalk, ejecutándose en el propio equipo con una build de 8 bits y sin enviar audio a la nube.
+- Transcripción de reuniones de ingeniería con términos técnicos: al estar entrenado con nombres de software e IA, reduce errores en actas donde aparecen frameworks, APIs y modelos.
+- Subtitulado y documentación de contenido técnico bilingüe: útil para generar transcripciones de tutoriales o charlas donde se alterna chino e inglés, con la salvedad de que no produce marcas de tiempo.
+- Entrada de voz para asistentes de desarrollo: como capa ASR en pipelines de CI/CD o herramientas de escritura de prompts, donde el usuario dicta instrucciones con nombres de proyecto.
+- Procesado por lotes de grabaciones en entornos con ruido ambiental: gracias al encoder robustecido frente a ruido de ventilador, es adecuado para oficinas o salas con ventilación.
+- Investigación en code-switching: como modelo de referencia compacto (0,6B) para experimentos de ASR bilingüe en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de tokens (caracteres CJK y palabras latinas; mayúsculas, puntuación, numerales y muletillas normalizados) sobre el conjunto de prueba estándar de ThunderTalk: 44 grabaciones con transcripciones de referencia humanas, decodificadas por la ruta de dictado de la app en un M3 Max. Menor es mejor.
+Los resultados publicados en la model card corresponden a 8.034 grabaciones (18 horas) en diez conjuntos de test públicos, medidos en un M3 Max con el código de dictado de ThunderTalk, detección de idioma activada y sin pistas de palabras. ThunderTalk ASR y los dos modelos Cohere se ejecutaron en builds MLX de 8 bits; Qwen3-ASR en float16. Inglés es WER con el normalizador de Whisper; chino es CER; en habla mixta cada carácter chino y cada palabra inglesa cuentan como uno. Los resultados son comparables entre sí, no con el leaderboard completo.
 
-| Categoría | Qwen3-ASR-0.6B | v1 | v2 |
-|---|---|---|---|
-| Todas | 8,7 % | 8,0 % | 7,7 % |
-| Chino corto | 6,9 % | 6,3 % | 6,3 % |
-| Inglés corto | 20,2 % | 17,2 % | 16,2 % |
-| Mixto chino-inglés corto | 16,1 % | 14,7 % | 13,3 % |
-| Chino largo (1,7–4,4 min) | 5,6 % | 4,4 % | 4,3 % |
-| Mixto largo (1,1–3,1 min) | 11,4 % | 10,8 % | 11,3 % |
-| Inglés largo (1,6–2,9 min) | 8,0 % | 8,5 % | 5,9 % |
-| Tiempo por token de salida | 36 ms | 12 ms | 12 ms |
-
-Precisión en nombres: 191 frases que contienen 724 nombres, cada una leída por dos voces sintéticas no usadas en entrenamiento y con frases no vistas en entrenamiento. Porcentaje de nombres escritos correctamente (mayor es mejor).
-
-| Grupo | v1 | v2 |
-|---|---|---|
-| Todos los nombres | 67,7 % | 80,4 % |
-| Términos de desarrollo e IA (Claude Code, Supabase, MLX, PyTorch…) | 70,5 % | 86,4 % |
-| Herramientas de agentes, finanzas, términos académicos | 80,0 % | 91,0 % |
-| Nombres de octubre–noviembre de 2026 (Gemini 4, Kimi K3.1, Lightpanda…) | 51,4 % | 61,3 % |
-
-Otras métricas reportadas: en 48 puntos donde v1 y los modelos entrenados difieren y lo dicho es claro, v1 acierta 18 y v2 acierta 33. Los clips cortos de prueba provienen de particiones de test de corpus públicos similares a los datos de entrenamiento, por lo que la mejora esperada en habla distinta a esos corpus es menor.
+| Idioma | Conjunto | Clips | ThunderTalk ASR 0.6B | Qwen3-ASR 0.6B | Cohere Transcribe 2.0 (2B) | Cohere Transcribe 2.0 Nano (0.5B) |
+|---|---|---|---|---|---|---|
+| Mixto | SwitchLingua | 1.442 | **6,47** | 7,63 | 7,50 | 8,92 |
+| Chino | AISHELL-1 | 2.000 | 2,70 | **2,21** | 3,03 | 5,87 |
+| Chino | FLEURS zh | 945 | **6,34** | 6,86 | 6,86 | 8,75 |
+| Chino | Media | | **4,52** | 4,54 | 4,95 | 7,31 |
+| Inglés | FLEURS en | 647 | 5,31 | 5,93 | **4,44** | 5,50 |
+| Inglés | VoxPopuli | 500 | 2,99 | 3,39 | **1,84** | 2,03 |
+| Inglés | SPGISpeech | 500 | 3,89 | 3,35 | **2,39** | 2,68 |
+| Inglés | URGENT 2024 | 500 | 5,49 | 5,45 | **5,31** | 5,74 |
+| Inglés | GigaSpeech | 500 | 9,74 | **9,56** | 10,26 | 10,46 |
+| Inglés | Earnings-22 | 500 | 10,48 | 11,08 | **9,86** | 10,38 |
+| Inglés | AMI | 500 | 10,51 | 11,88 | **9,15** | 10,68 |
+| Inglés | Media | | 6,92 | 7,23 | **6,18** | 6,78 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 1,2 GB de pesos (decoder 8 bits + encoder float16). En Apple Silicon se ejecuta en la GPU unificada mediante MLX.
-- Hardware objetivo: Macs con Apple Silicon y 16 GB de memoria o más, según la model card (el modelo se midió en un M3 Max).
-- GPU de consumo: no se documenta soporte para GPUs NVIDIA ni CUDA; la librería es mlx, específica de Apple Silicon. No hay datos de ejecución en consumer GPU de NVIDIA.
-- Opciones de despliegue: MLX (librería declarada). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 12 ms por token de salida en M3 Max, aproximadamente 3 veces más rápido que el modelo base en float16 (36 ms por token). El dictado decodifica token a token, por lo que la cuantización a 8 bits reduce a la mitad la lectura de memoria por token.
+- VRAM estimada: no disponible de forma explícita. Con 0,6B parámetros, una build en float16 ronda los 1,2-1,9 GB de pesos; la build de 8 bits que distribuye la app reduce la huella aproximadamente a la mitad.
+- GPU recomendadas: Apple silicon (M3 Max es el equipo usado en la evaluación oficial) para las builds MLX; no se indican recomendaciones para GPU NVIDIA.
+- Cabe en GPU de consumo: el modelo está pensado para ejecutarse localmente en Mac con Apple silicon; no hay datos de compatibilidad con GPUs NVIDIA de consumo.
+- Opciones de despliegue: MLX (mlx-audio) y PyTorch con el paquete qwen-asr. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card no publica tiempos de transcripción.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| ThunderTalk ASR 0.6B | 397,8 M | zh, en, mixto | no disponible | thundertalk-model-license (restrictiva) | Hugging Face, MLX | Fine-tuning de Qwen3-ASR-0.6B, cuantizado a 8 bits, 12 ms/token |
-| Qwen3-ASR-0.6B | ~0,6 B (según nombre) | no disponible en la información | no disponible | Apache 2.0 | Hugging Face | Modelo base; 8,7 % de error de tokens y 36 ms/token en la prueba de ThunderTalk |
-| ThunderTalk ASR v1 | 397,8 M | zh, en, mixto | no disponible | thundertalk-model-license | Hugging Face (rama main) | Primera release a 8 bits; 8,0 % de error de tokens y 67,7 % en nombres |
+| Modelo | Parámetros | Idiomas clave | Licencia | Rendimiento clave |
+|---|---|---|---|---|
+| ThunderTalk ASR 0.6B | 0,6B (938M en Hub) | Chino, inglés, mezcla | thundertalk-model-license (comercial con licencia) | Mejor en mezcla chino-inglés (6,47 SwitchLingua); media china 4,52 |
+| Qwen3-ASR 0.6B (base) | 0,6B | Chino e inglés | Apache 2.0 | Mejor en AISHELL-1 (2,21); media china 4,54; peor en mezcla (7,63) |
+| Cohere Transcribe 2.0 | 2B | Inglés (entre otros) | No disponible en la información | Mejor en inglés (media 6,18); peor en mezcla (7,50) |
+| Cohere Transcribe 2.0 Nano | 0,5B | Inglés | No disponible en la información | Peor en todas las medias (chino 7,31; inglés 6,78) |
 
-No se dispone de datos de otros modelos ASR comparables (por ejemplo, Whisper) en la información proporcionada, por lo que la comparación se limita al modelo base y a la versión previa del propio modelo.
+La longitud de contexto no está disponible para ninguno de los modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos y dominio: el modelo está entrenado para dictado en chino, inglés y mezcla de ambos; no se documenta comportamiento en otros idiomas.
-- Nombres no vistos: un nombre que el modelo nunca ha visto sigue fallando a menudo (51–57 % de acierto en el grupo más reciente antes de entrenarlo). En la app se mitiga con hotwords y "Names on screen", pero fuera de ella esa cobertura no existe.
-- Riesgo de alucinación en la transcripción: la model card reporta que a fuerza de fusión completa el modelo empieza a "oír" palabras inglesas en chino puro; se eligió 0,7 para evitarlo, pero el fenómeno existe en el espacio de variantes.
-- Evaluación limitada: las métricas provienen de 44 grabaciones y de voces sintéticas para nombres; los clips cortos son de corpus similares al entrenamiento, por lo que la ganancia en habla real distinta puede ser menor.
-- Longitud de contexto: no disponible; las pruebas cubren clips de hasta 4,4 minutos, pero no se especifica el límite técnico.
-- Licencia restrictiva: uso gratuito para fines personales, educativos, de investigación y no comerciales, para organizaciones sin ánimo de lucro y dentro de la app ThunderTalk para empresas con menos de 250 empleados y menos de 10 millones de dólares de ingresos anuales. Las empresas grandes que lo usen en el trabajo, lo integren en un producto comercial, lo ofrezcan como servicio alojado o API, o lo redistribuyan comercialmente necesitan una licencia por escrito (song@entropinia.com). Es obligatorio dar crédito a ThunderTalk al compartir el modelo o algo construido con él.
-- Dependencia de plataforma: la librería es MLX, específica de Apple Silicon; no hay evidencia de despliegue en CUDA ni en otras plataformas.
-- Producción: al ser un modelo pequeño (397,8 M de parámetros) y especializado en dictado, no debe usarse como sistema ASR general de alta precisión sin validación en el dominio concreto.
+- En inglés puro, Cohere Transcribe 2.0 (2B) comete menos errores (media 6,92 frente a 6,18).
+- En mandarín leído limpio, el modelo base Qwen3-ASR 0.6B es mejor en AISHELL-1 (2,21 frente a 2,70).
+- Otros idiomas distintos del chino y el inglés no están soportados; el ajuste y las pruebas se hicieron solo sobre esos dos.
+- Los nombres más recientes que sus datos de entrenamiento pueden transcribirse mal; hay que pasarlos como hotwords.
+- Solo devuelve texto: no ofrece marcas de tiempo por palabra ni etiquetas de hablante.
+- Como la mayoría de modelos de este tipo, puede generar palabras para grabaciones sin voz. Con la comprobación de voz de ThunderTalk, el 0,65 % de los 771 clips sin voz de Hush-Bench produjo texto; conviene anteponer un detector de voz si se usa de forma autónoma.
+- Licencia: gratuita para uso personal, educativo, investigación, no comercial y organizaciones sin ánimo de lucro. Empresas con menos de 250 empleados y menos de 10 millones de dólares de ingresos anuales pueden usarlo dentro de la app ThunderTalk. Otro uso comercial requiere licencia escrita (song@entropinia.com).
+- La model card no documenta sesgos específicos; no hay datos sobre riesgos de alucinación más allá del caso de grabaciones sin voz.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Oulasong/ThunderTalk-ASR-0.6B
-- Repositorio de la app ThunderTalk: https://github.com/realAllenSong/ThunderTalk
-- Modelo base Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Hugging Face: https://huggingface.co/Oulasong/ThunderTalk-ASR-0.6B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Repositorio ThunderTalk: https://github.com/realAllenSong/ThunderTalk
+- Aplicación ThunderTalk: https://thundertalk.entropinia.com
+- Paquete qwen-asr (PyTorch): https://github.com/QwenLM/Qwen3-ASR
 - Dataset ASCEND: https://huggingface.co/datasets/CAiRE/ASCEND
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Licencia del modelo: LICENSE (en el repositorio de Hugging Face)
-- Licencia del modelo base Qwen: LICENSE-Qwen (en el repositorio de Hugging Face)

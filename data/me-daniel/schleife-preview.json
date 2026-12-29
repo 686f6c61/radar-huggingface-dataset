@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Me-Daniel/Schleife-Preview",
+  "slug": "me-daniel-schleife-preview",
+  "author": "Me-Daniel",
+  "url": "https://huggingface.co/Me-Daniel/Schleife-Preview",
+  "created_at": "2026-12-29T05:05:38.000Z",
+  "updated_at": "2026-12-29T05:05:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "looped-transformer",
+    "adaptive-compute",
+    "tinystories",
+    "from-scratch",
+    "text-generation",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8654592,
+  "parameters_human": "8.7M",
+  "storage_bytes": 34621320,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

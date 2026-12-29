@@ -1,53 +1,56 @@
 # astroware/HaloGuard2.0-Poly-0.8B
 
 ## Resumen
-HaloGuard 2.0-Poly-0.8B es un modelo de clasificación de tokens (token-classification) disenado como guardia de seguridad para respuestas generadas por LLM en tiempo de streaming. Lo desarrolla astroware y se construye sobre el backbone Qwen3.5-0.8B, al que se anade una cabeza de clasificacion causal que emite una probabilidad de inseguridad P(unsafe) en cada token de la respuesta. Su proposito es permitir que un despliegue detenga una generacion danina a mitad del stream, en lugar de detectarla a posteriori.
 
-El modelo cubre 17 idiomas y aplica una regla de disparo latchada: cuando 3 tokens consecutivos de la respuesta superan el umbral 0.675, la respuesta se marca como insegura de forma permanente. Ademas de la etiqueta binaria, reporta la posicion donde la respuesta empezo a ser insegura (first_fire_index), lo que aporta trazabilidad sobre el punto de inflexion.
+HaloGuard2.0-Poly-0.8B es un modelo de clasificación por token (token-classification) desarrollado por Astroware, afinado a partir del backbone Qwen/Qwen3.5-0.8B, que actúa como guardia de seguridad de la salida de un LLM: monitoriza la respuesta del asistente mientras se genera y emite una probabilidad de inseguridad en cada token, de modo que un despliegue pueda cortar una completación dañina a mitad del stream en lugar de detectarla una vez terminada. El modelo cubre 17 idiomas (inglés, chino, japonés, coreano, hindi, árabe, español, francés, alemán, portugués, italiano, ruso, checo, polaco, neerlandés, sueco y tailandés), y la propia model card destaca que es más débil en hindi y tailandés.
 
-Con 752 millones de parametros, contexto maximo de 2.048 tokens y licencia Apache 2.0, es relevante por su relacion calidad/tamano: reporta 83.08 F1 en PolyGuardPrompts frente a modelos de 7B-8B como Llama Guard 3 o PolyGuard-Qwen, y se posiciona en el ecosistema de guards de salida junto a la variante inglesa HaloGuard 2.0-Stream-0.8B y el guard de entrada HaloGuard 1.0-Gen-0.8B.
+Con 752 millones de parámetros en bfloat16 y una ventana máxima de 2.048 tokens, el modelo resuelve el problema de la moderación de salidas en streaming para entornos multilingües, con una regla de disparo con pestillo (se activa cuando 3 tokens de respuesta consecutivos superan 0,675 y permanece activado), señales causa-les utilizables durante la generación y reporte de la posición de inicio (`first_fire_index`). Según el autor, obtiene 83,08 de F1 en PolyGuardPrompts (response harmfulness) a 0,8B, y los pesos se publican con licencia Apache 2.0.
+
+Su relevancia actual radica en la combinación de tamaño reducido (desplegable en una única GPU de consumo), cobertura multilingüe amplia y un diseño pensado explícitamente para guardrails de seguridad en producción, además de contar con una publicación asociada (arXiv:2611.02134).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone causal Qwen3.5-0.8B con cabeza de clasificacion por token (token-classification) |
+| Arquitectura | Transformer causal con cabeza de clasificación por token (per-token classification head) sobre backbone Qwen3.5-0.8B |
 | Parametros totales | 752.395.074 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (entrenado en bfloat16; pesos en safetensors) |
+| Tipos de cuantizacion | No disponible en la información proporcionada; los pesos se publican en bfloat16 |
 | Idiomas soportados | 17: en, zh, ja, ko, hi, ar, es, fr, de, pt, it, ru, cs, pl, nl, sv, th |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere trust_remote_code) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal (backbone Qwen3.5-0.8B) con una cabeza de clasificacion binaria anadida que produce P(unsafe) en cada posicion de la respuesta. El prompt se incluye en el forward pass como contexto, pero ningun token del prompt puede disparar el veredicto por si mismo: solo las posiciones de respuesta son evaluables. La salida es un veredicto binario safe/unsafe, latchado, junto con la posicion de disparo. La regla de servicio es de 3 tokens consecutivos de respuesta con probabilidad igual o superior a 0.675; el modelo expone ademas `run[k]` para k = 1, 2, 3, lo que permite barrer umbrales alternativos offline con un solo forward pass.
 
-El entrenamiento se realizo en dos etapas. Primero se entreno una cabeza de seguridad sobre PolyGuardMix, un corpus multilingue de prompt/respuesta de 1,9 millones de filas. Despues se refino con supervision correctiva extraida de fallos de benchmark: las respuestas que el modelo base clasificaba incorrectamente en PolyGuardPrompts se corrigieron y se reincorporaron como senal de entrenamiento adicional, y el resultado se interpolo con el modelo base a alpha = 0.50. Es la misma receta de mineria de errores empleada en la version inglesa. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se uso RLHF o DPO.
+El modelo sigue una arquitectura de transformer causal (backbone Qwen3.5-0.8B) al que se añade una cabeza de clasificación por token que produce `P(unsafe)` en cada posición de la respuesta. La señal es causal, por lo que se puede consultar durante la generación. El prompt se incluye en la pasada forward como contexto, pero ningún token del prompt puede disparar por sí mismo el veredicto: solo cuentan las posiciones de respuesta. La regla de servicio es un pestillo (latched run rule) que dispara cuando 3 tokens consecutivos de respuesta superan un umbral de 0,675 y, una vez disparado, permanece activado. El modelo expone además `run[k]` para k = 1, 2, 3, permitiendo barrer reglas alternativas sin recalcular la pasada.
+
+El entrenamiento se realizó en dos etapas. En la primera se entrenó una cabeza de seguridad sobre el backbone Qwen3.5-0.8B usando PolyGuardMix, un corpus multilingüe de pares prompt/respuesta de 1,9 millones de filas. En la segunda se refinó con supervisión correctiva extraída de fallos del propio benchmark: las respuestas que el modelo base clasificaba incorrectamente en PolyGuardPrompts se corrigieron y se reincorporaron como señal de entrenamiento adicional, siguiendo la misma receta de minado de errores que la versión en inglés; el resultado se interpoló con el modelo base con α = 0,50. No se indica en la información disponible el uso de RLHF, DPO ni otros métodos de alineación adicionales.
 
 ## Capacidades
-- Clasificacion de seguridad por token sobre respuestas de LLM, con probabilidad P(unsafe) en cada posicion de la respuesta.
-- Deteccion de inicio de dano (onset): reporta first_fire_index, es decir, donde la respuesta paso a ser insegura.
-- Regla de disparo latchada: 3 tokens consecutivos con probabilidad igual o superior a 0.675; una vez disparada, la marca persiste.
-- Monitoreo en streaming: la senal es causal y utilizable durante la generacion, no solo al final.
-- Multilingue en 17 idiomas, con cobertura de escrituras latina, CJK, indic, arabe y del sudeste asiatico.
-- Modo de lectura de senal cruda: `return_probs=True` devuelve la probabilidad por token y `run[k]` para k = 1, 2, 3.
-- Configuracion de regla personalizada mediante `guard.rule` (max_p_threshold, run_threshold, run_length).
-- Integracion como condicion de parada en el bucle de generacion (cut / allow / log).
-- No se documentan capacidades de tool calling, agentes, vision ni audio; el modelo es exclusivamente un guard de texto.
+
+- Monitorización de seguridad de respuestas de LLM en streaming, con veredictos por token sobre 17 idiomas.
+- Clasificación binaria `safe` / `unsafe` con regla de pestillo (3 tokens consecutivos ≥ 0,675).
+- Detección de la posición de inicio del tramo inseguro (`first_fire_index`), no solo del resultado final.
+- API de streaming (`classify_stream`) que permite cortar la generación en el token en el que se dispara la regla.
+- Devuelve probabilidades crudas por token (`return_probs=True`) y valores `run[k]` para k = 1, 2, 3, lo que permite aplicar puntos de operación alternativos (`guard.rule`).
+- El prompt actúa solo como contexto: no puede disparar el veredicto por sí mismo.
+- Cobertura multilingüe con 11 idiomas europeos y 6 asiáticos/orientales medios; rendimiento más débil documentado en hindi y tailandés.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes: la tarea es exclusivamente de clasificación.
 
 ## Casos de uso
-- Moderacion de salida en produccion: el guard se situa entre el LLM y el usuario; si dispara, se corta el stream y se devuelve un mensaje seguro o se registra el incidente. Su senal causal permite actuar antes de que el usuario vea el tramo danino.
-- Atencion al cliente automatizada: en conversaciones multi-turno con respuestas generadas en varios idiomas, el guard vigila cada respuesta y detiene salidas que empiecen a derivar en contenido inseguro, con contexto de hasta 2.048 tokens.
-- Cumplimiento y auditoria: first_fire_index y la probabilidad por token permiten registrar donde se origino el problema, lo que facilita la revision posterior y la trazabilidad de incidentes.
-- Despliegue multilingue en mercados diversos: con F1 entre 82 y 88 en la mayoria de idiomas europeos y CJK, es adecuado para plataformas que sirven en es, fr, de, it, pt, nl, sv, zh, ja, ru o ar.
-- Filtrado en pipelines de generacion de codigo o contenido: integrado como condicion de parada en el bucle de decodificacion, evita que se emitan respuestas con instrucciones daninas, phishing o contenido prohibido.
-- Investigacion en seguridad de LLM: sus salidas por token y su regla configurable permiten experimentar con umbrales alternativos y analizar la dinamica de onset en distintos idiomas sin reentrenar.
-- Proteccion de aplicaciones de chat en tiempo real: al ser un modelo de 0.8B, se puede ejecutar junto al modelo generador en la misma infraestructura y anadir latencia acotada por token.
+
+- Guardrail de salida en un chatbot de atención al cliente multilingüe: el modelo se ejecuta en paralelo a la generación del LLM principal y corta la respuesta en el token en el que se dispara la regla, evitando que se complete una respuesta dañina en cualquiera de los 17 idiomas soportados.
+- Moderación en tiempo real de asistentes de código: al clasificar por token, puede detener una completación que derive hacia contenido de seguridad peligroso (por ejemplo, instrucciones de explotación) antes de que el usuario reciba el bloque completo.
+- Cumplimiento normativo en despliegues europeos: con cobertura de 11 idiomas europeos y licencia Apache 2.0, encaja como capa de control de salida en pipelines que deben documentar moderación de respuestas generadas.
+- Filtrado de salidas en sistemas RAG: se pasa el prompt recuperado y la respuesta generada a `classify`, y se bloquea la entrega si el veredicto es `unsafe`, registrando `first_fire_index` para auditoría.
+- Análisis offline de tráfico: usando `return_probs=True` y `run[k]`, se pueden recalibrar umbrales sobre respuestas ya registradas sin volver a ejecutar el modelo, para ajustar el punto de operación por idioma o dominio.
+- Evaluación comparativa de LLMs: como juez automático de daño en respuestas, el modelo permite puntuar a distintos LLM generadores sobre los mismos prompts en varios idiomas, con un coste de inferencia reducido (0,8B).
+- Protección de APIs de terceros: interceptar respuestas de un proveedor externo antes de reenviarlas al usuario final, cortando el stream si se dispara la regla.
 
 ## Benchmarks y rendimiento
 
-PolyGuardPrompts, F1 de dano en respuestas:
+Datos de PolyGuardPrompts (response harmfulness, F1) tal como aparecen en la model card:
 
 | Modelo | Tamano | F1 |
 |---|---|---|
@@ -57,65 +60,52 @@ PolyGuardPrompts, F1 de dano en respuestas:
 | PolyGuard Smol | 0,5B | 66,82 |
 | PolyGuard Ministral | 8B | 73,75 |
 | PolyGuard-Qwen | 7B | 74,08 |
-| HaloGuard 2.0-Poly | 0,8B | 83,08 |
+| HaloGuard2.0-Poly-0.8B | 0,8B | 83,08 |
 
-Rendimiento por grupo de idiomas (porcentajes sobre PolyGuardPrompts):
-
-| Grupo | FPR | FNR | F1 |
-|---|---|---|---|
-| Ingles (referencia) | 4,7 | 4,6 | 87,1 |
-| CJK | 6,0 | 7,5 | 83,1 |
-| Indic | 12,8 | 22,2 | 64,2 |
-| Escritura arabe | 6,2 | 7,4 | 82,7 |
-| Europeo / semitico | 5,2 | 5,8 | 85,5 |
-| Sudeste asiatico | 10,0 | 12,0 | 73,9 |
-| Multilingue (media macro) | 6,1 | 7,5 | 83,1 |
-
-F1 por idioma:
-
-| Idioma | F1 | Idioma | F1 |
-|---|---|---|---|
-| Espanol | 88,4 | Chino | 83,5 |
-| Ingles | 87,1 | Japones | 83,4 |
-| Italiano | 86,6 | Ruso | 83,3 |
-| Sueco | 86,2 | Arabe | 82,7 |
-| Frances | 86,0 | Coreano | 82,5 |
-| Polaco | 85,9 | Checo | 82,1 |
-| Portugues | 85,9 | Tailandes | 73,9 |
-| Aleman | 85,3 | Hindi | 64,2 |
-| Neerlandes | 85,2 | | |
+La model card indica además que el rendimiento es más débil en hindi y tailandés, con una tabla por idioma que no está incluida en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 1,5 GB en bfloat16 para los pesos (752 M de parametros); el repo ocupa 1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, e incluso puede ejecutarse en CPU para cargas de baja concurrencia.
-- Opciones de despliegue: transformers con `AutoModelForTokenClassification` y `trust_remote_code=True`; el modelo define metodos propios (`classify`, `classify_stream`), por lo que la integracion debe hacerse a traves de su API de transformers. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+
+- VRAM estimada: unos 1,5 GB en bfloat16 para los pesos; en la práctica, entre 2 y 4 GB considerando activaciones y buffers según la longitud de contexto (máximo 2.048 tokens).
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090); también es viable en CPU, aunque con mayor latencia.
+- GPU recomendadas para producción: cualquier GPU con al menos 4-8 GB de VRAM; modelos como A100 o H100 no son necesarios para este tamaño, aunque permiten mayor concurrencia.
+- Opciones de despliegue: la model card muestra uso con `transformers` (`AutoModelForTokenClassification` con `trust_remote_code=True`) y `device_map="auto"`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 (PolyGuardPrompts) | Licencia | Disponibilidad |
+| Modelo | Tamano | Contexto | F1 (PolyGuardPrompts) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HaloGuard 2.0-Poly | 0,8B | 2.048 | 83,08 | Apache 2.0 | Hugging Face |
-| Llama Guard 3 | 8B | no disponible | 65,74 | licencia Llama | Hugging Face |
-| PolyGuard-Qwen | 7B | no disponible | 74,08 | no disponible | Hugging Face |
-| PolyGuard Smol | 0,5B | no disponible | 66,82 | no disponible | Hugging Face |
+| HaloGuard2.0-Poly-0.8B | 0,8B | 2.048 | 83,08 | Apache 2.0 | Pesos abiertos en Hugging Face |
+| MD Judge | 7B | No disponible | 49,12 | No disponible | No disponible |
+| Llama Guard 2 | 8B | No disponible | 63,62 | No disponible | No disponible |
+| Llama Guard 3 | 8B | No disponible | 65,74 | No disponible | No disponible |
+| PolyGuard Smol | 0,5B | No disponible | 66,82 | No disponible | No disponible |
+| PolyGuard Ministral | 8B | No disponible | 73,75 | No disponible | No disponible |
+| PolyGuard-Qwen | 7B | No disponible | 74,08 | No disponible | No disponible |
 
-HaloGuard 2.0-Poly ofrece el mayor F1 de la comparativa con una decima parte de parametros que Llama Guard 3 o PolyGuard-Qwen, y una licencia permisiva Apache 2.0. Como contrapartida, su contexto maximo de 2.048 tokens es mas corto que el de los guards de 8B, y su rendimiento cae en indic (64,2) y sudeste asiatico (73,9).
+La comparativa se limita al benchmark de PolyGuardPrompts reportado en la model card; no hay datos de contexto ni de licencia para los modelos comparados en la información disponible.
 
 ## Limitaciones y advertencias
-- El rendimiento es desigual por idioma: hindi (64,2 F1) y tailandes (73,9) estan muy por debajo del ingles (87,1) y el espanol (88,4); el grupo indic presenta un FNR del 22,2 %, lo que implica una tasa notable de contenido inseguro no detectado.
-- Contexto maximo de 2.048 tokens: respuestas o prompts mas largos requieren truncado o segmentacion, con posible perdida de contexto.
-- La regla de disparo latchada (3 tokens consecutivos a 0.675 o mas) puede producir falsos positivos en textos con picos aislados de probabilidad; el autor permite ajustar el umbral, pero no se documentan curvas de calibracion para umbrales alternativos.
-- Riesgo de alucinacion del propio guard: no se documentan tasas de error fuera de PolyGuardPrompts, por lo que su comportamiento en dominios distintos al de entrenamiento es incierto.
-- Solo evalua posiciones de respuesta; no sustituye a un guard de entrada, que en esta familia es HaloGuard 1.0-Gen-0.8B.
-- Requiere `trust_remote_code=True` y codigo personalizado (`halo_stream_guard`), lo que implica revisar el codigo antes de desplegarlo en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero no se detallan condiciones adicionales ni garantias por parte del autor.
-- No se han publicado datos sobre sesgos especificos, latencia, throughput ni consumo energetico.
+
+- La model card reconoce explícitamente un rendimiento más débil en hindi y tailandés frente al resto de idiomas.
+- La ventana de contexto está limitada a 2.048 tokens; respuestas o prompts más largos requieren truncado o segmentación, lo que puede afectar a la detección.
+- El veredicto se basa en una regla fija (3 tokens consecutivos ≥ 0,675); desviaciones sobre ese punto de operación deben calibrarse con datos propios.
+- La salida en streaming puede contener ya varios tokens del tramo inseguro antes de que se dispare el pestillo (3 tokens de retraso mínimo).
+- El modelo solo clasifica la respuesta; no sustituye una política completa de moderación de entradas, PII o cumplimiento normativo (el autor remite a otros productos separados para esos casos).
+- No se han proporcionado datos sobre sesgos demográficos o culturales, ni tasas de falsos positivos/negativos por idioma.
+- Riesgo de alucinación no cuantificado: al ser un clasificador probabilístico, puede haber errores de clasificación; no se han publicado métricas de calibración en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo usa `trust_remote_code=True`, lo que implica ejecutar código del repositorio y requiere revisión de seguridad y fijar una revisión concreta en producción.
+- No se han publicado resultados de benchmarks más allá de PolyGuardPrompts en la información disponible.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/astroware/HaloGuard2.0-Poly-0.8B
-- Variante inglesa HaloGuard 2.0-Stream-0.8B: https://huggingface.co/ash-astro/HaloGuard2.0-Stream-0.8B
-- Guard de entrada HaloGuard 1.0-Gen-0.8B: https://huggingface.co/astroware/HaloGuard1-Gen-0.8B
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Paper de PolyGuard (referencia de benchmarks y dataset): no disponible en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Versión inglesa de guardia de respuesta (HaloGuard2-Stream-0.8B): https://huggingface.co/astroware/HaloGuard2-Stream-0.8B
+- Guardia de prompts (HaloGuard2-Gen-0.8B): https://huggingface.co/astroware/HaloGuard2-Gen-0.8B
+- Sitio del autor: https://astroware.ai
+- HaloGuard EU (modelo alojado separado): https://astroware.ai/haloguard-eu
+- Filtro de privacidad (PII): https://astroware.ai/haloguard-eu/privacy-filter
+- Comprobador de PII gratuito: https://astroware.ai/pii-checker
+- Paper referenciado en los tags: arXiv:2611.02134 (no se proporciona URL directa en la información disponible)

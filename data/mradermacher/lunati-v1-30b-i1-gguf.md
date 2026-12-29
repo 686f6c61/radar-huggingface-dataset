@@ -2,84 +2,96 @@
 
 ## Resumen
 
-Lunati-V1-30B-i1-GGUF es un repositorio de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base deshihito/Lunati-V1-30B. Se trata, por tanto, de una publicacion derivada orientada a la inferencia local: convierte los pesos originales (en formato Hugging Face) a una bateria amplia de niveles de cuantizacion GGUF, incluyendo variantes con imatrix y weighted quants, para reducir los requisitos de memoria en GPU de consumo.
+Lunati-V1-30B-i1-GGUF es la coleccion de cuantizaciones GGUF con calibracion imatrix (formato i1) del modelo deshihito/Lunati-V1-30B, un modelo de unos 27.850 millones de parametros orientado a agentes, tool use, codigo y contexto largo segun las etiquetas del repositorio. La publica mradermacher, que distribuye versiones cuantizadas del modelo base bajo licencia Apache 2.0.
 
-El modelo base declara 30.000 millones de parametros en su nombre, aunque los metadatos del Hub registran 6.661.408 parametros en los pesos completos, cifra que probablemente corresponde a un archivo o tensor parcial y no al total del modelo. La model card de la cuantizacion es minima: no incluye pipeline, licencia, idiomas soportados ni descripcion de la arquitectura.
+El paquete cubre desde cuantizaciones extremadamente agresivas de 6,6 GB (i1-IQ1_S) hasta i1-Q6_K de 23,0 GB, pasando por las recomendadas i1-Q4_K_M (17,0 GB) e i1-Q4_K_S (16,2 GB). Incluye tambien el fichero imatrix empleado en la calibracion, lo que permite generar cuantizaciones propias con los pesos estadisticos de importancia del modelo.
 
-Su relevancia practica es acotada pero concreta: facilita ejecutar un modelo de la familia 30B en hardware modesto mediante llama.cpp, Ollama o servidores GGUF compatibles, con niveles que van desde Q2_K/IQ1_S (muy agresivos) hasta Q6_K (casi sin perdida apreciable).
+Su relevancia practica reside en hacer desplegable un modelo de casi 28.000 millones de parametros en hardware de consumo mediante llama.cpp, con licencia permisiva y etiquetado por el autor como modelo de vision (los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estaticas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se describe en la model card) |
-| Parametros totales | 30.000 millones segun el nombre del modelo; 6.661.408 segun metadatos del Hub (no disponible el dato fiable) |
+| Arquitectura | Transformer (`muse_glimmer`); detalles internos no disponibles |
+| Parametros totales | 27.854.794.240 (aproximadamente 27,85 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones de los pesos originales en formato Hugging Face) |
+| Longitud de contexto | no disponible (etiquetado como `long-context` sin cifra publicada) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (21 cuantizaciones mas fichero imatrix) |
+| Idiomas soportados | Ingles (en) y japones (ja) segun la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (origen en formato Hugging Face/transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo base en la model card de esta cuantizacion. Los metadatos del proceso de cuantizacion indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que los pesos de origen estaban en formato Hugging Face y se convirtieron a GGUF mediante la herramienta estandar de llama.cpp con version de cuantizacion 2.
+La informacion disponible identifica el modelo con el identificador `muse_glimmer` y etiquetas de pipeline `reinforcement-learning`, pero no detalla el numero de capas, dimensiones ocultas, mecanismos de atencion ni si existe componente MoE. Los parametros totales (27.854.794.240) proceden de los metadatos del Hub y no se acompanan de una especificacion de parametros activos, por lo que no hay evidencia de arquitectura dispersa.
 
-Las cuantizaciones son del tipo weighted/imatrix, es decir, utilizan una matriz de importancia calculada sobre un corpus de calibracion para asignar mayor precision a los tensores mas sensibles. No se detalla el corpus de calibracion empleado ni si se omitio el tensor mmproj (el campo `skip_mmproj` aparece vacio), por lo que no se puede confirmar si el modelo base tiene componente multimodal.
+Tampoco se publican el volumen de tokens de entrenamiento, la composicion del dataset ni detalles del proceso de RLHF o DPO. Las etiquetas `mugen` y `engramer` aparecen en los metadatos del repositorio sin explicacion en el README. Los unicos datos tecnicos propios de esta publicacion corresponden al proceso de cuantizacion: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, con calibracion mediante imatrix generada sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato GGUF, ejecutable con llama.cpp, Ollama y servidores compatibles.
-- No se documentan capacidades especificas (razonamiento, codigo, matematicas, vision, audio) en la informacion disponible.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta comportamiento multilingue ni idiomas concretos.
-- No se documenta modo de razonamiento extendido ni etiquetas think.
+- Generacion de texto conversacional con etiquetado `imatrix` y `endpoints_compatible`.
+- Agentes y razonamiento multi-paso: el repositorio incluye las etiquetas `agent` y `reinforcement-learning`.
+- Uso de herramientas: etiqueta `tool-use`, con soporte inferido de function calling y estructuracion de llamadas en conversaciones.
+- Generacion de codigo: etiqueta `code`.
+- Contexto largo: etiqueta `long-context` (sin longitud maxima publicada).
+- Multilingue limitado a ingles y japones.
+- Capacidad de vision declarada por el autor de las cuantizaciones ("This is a vision model"), con ficheros mmproj en el repositorio estatico si existen.
+- No se mencionan modo de razonamiento explicito, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Inferencia local en estacion de trabajo: desplegar la cuantizacion Q4_K_M en una GPU de 24 GB o en CPU con RAM suficiente para experimentar con un modelo de la familia 30B sin depender de la nube.
-- Prototipado rapido de aplicaciones de chat: usar llama.cpp u Ollama para levantar un endpoint local y probar prompts y flujos conversacionales antes de decidir el modelo definitivo.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofreci, en un unico lugar, niveles desde IQ1_S hasta Q6_K, lo que permite medir la degradacion de calidad frente al modelo base en tareas propias.
-- Despliegue en entornos con memoria limitada: las variantes Q2_K, Q3_K_M o IQ3_XXS permiten cargar el modelo en GPUs de 8-12 GB o en equipos con 16 GB de RAM a cambio de mayor perdida de precision.
-- Integracion en pipelines offline: servir el GGUF con llama-server en entornos sin acceso a Internet o con requisitos de privacidad, manteniendo los datos dentro de la infraestructura propia.
-- Experimentacion academica sobre cuantizacion: al disponer de la matriz de niveles completa, resulta util para estudios sobre el impacto de la cuantizacion en modelos de 30B con imatrix.
+- Agente de automatizacion de tareas de desarrollo: el modelo puede invocar herramientas y mantener estado a lo largo de varios pasos gracias a las etiquetas `agent` y `tool-use`, integrado en un entorno como LangGraph o similar.
+- Asistente de codigo en local: con la cuantizacion i1-Q4_K_M (17,0 GB) se puede desplegar en una workstation con GPU de 24 GB y atender completados y refactorizaciones sin enviar codigo a terceros.
+- Atencion al cliente en ingles y japones: modelo bilingue en (en, ja) adecuado para operaciones con mercados de Asia Oriental, con despliegue en servidores propios.
+- Analisis de documentos extensos: la etiqueta `long-context` permite procesar contratos o informes largos, aunque la longitud maxima efectiva debe validarse porque no se publica la cifra.
+- Pipelines de agentes con herramientas externas: llamadas a APIs, consultas a bases de datos y ejecucion de scripts dentro de un bucle de razonamiento multi-paso.
+- Prototipado en entornos con GPU de consumo: cuantizaciones IQ3_S (12,6 GB) o IQ4_XS (15,3 GB) permiten ejecutar el modelo en GPUs de 16 a 24 GB con llama.cpp.
+- Inferencia en CPU o entornos mixtos: las variantes de 6,6 a 12 GB permiten servidores sin GPU dedicada, asumiendo perdida de calidad en las cuantizaciones IQ1 e IQ2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de perplexidad; los unicos datos cuantitativos son tamanos de fichero por cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el nivel de cuantizacion, para un modelo de 30B): IQ1_S e IQ1_M alrededor de 4-5 GB; Q2_K y Q2_K_S alrededor de 10-11 GB; Q3_K_M y IQ3_M alrededor de 14-16 GB; Q4_K_M e IQ4_XS alrededor de 18-20 GB; Q5_K_M alrededor de 21-23 GB; Q6_K alrededor de 25-27 GB. Son estimaciones orientativas, no confirmadas en la model card.
-- GPU recomendadas: A100 80 GB, H100 80 GB o RTX 6000 Ada para Q5_K_M y Q6_K con contexto amplio; RTX 4090 (24 GB) para Q4_K_M e IQ4_XS; RTX 3090 (24 GB) para Q4_K_M; RTX 4080 (16 GB) para IQ3_M o Q3_K_M.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) con Q4_K_M o inferiores, y en tarjetas de 16 GB con cuantizaciones de 3 bits o menores.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), llama-cpp-python, llama-server y servidores compatibles con GGUF. vLLM y TGI dependen de soporte GGUF en la version instalada; no consta compatibilidad verificada para este repositorio.
+- VRAM estimada en funcion del fichero: aproximadamente el tamano del GGUF mas el cache KV y overhead del runtime.
+  - i1-IQ1_S (6,6 GB) e i1-IQ2_XXS (8,1 GB): GPUs de 8 a 12 GB, calidad muy degradada.
+  - i1-IQ3_S o i1-Q3_K_M (12,6 a 13,8 GB): GPUs de 16 GB como RTX 4080 o 5070 Ti.
+  - i1-IQ4_XS (15,3 GB) e i1-Q4_K_S (16,2 GB): GPUs de 24 GB como RTX 4090 o RTX 3090.
+  - i1-Q5_K_M (19,9 GB) e i1-Q6_K (23,0 GB): RTX 4090/5090 de 24 GB con margen escaso para contexto largo.
+  - Modelo sin cuantizar (~55 GB en fp16): A100 80 GB, H100 o dos GPUs de 40-48 GB.
+- Cabe en GPU de consumo: si, desde RTX 4060 Ti 16 GB (cuantizaciones IQ3) hasta RTX 4090/5090 24 GB (Q5/Q6).
+- Opciones de despliegue: llama.cpp, llama-server, Ollama y LM Studio (formato GGUF); el modelo base deshihito/Lunati-V1-30B si puede servirse con transformers y, presumiblemente, vLLM o TGI, pero no hay confirmacion.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/Lunati-V1-30B-i1-GGUF | 30B (segun nombre); metadatos del Hub: 6,66 M | no disponible | no disponible | Hugging Face, GGUF | Cuantizaciones weighted/imatrix de Lunati-V1-30B |
-| deshihito/Lunati-V1-30B | 30B (segun nombre) | no disponible | no disponible | Hugging Face | Modelo base en pesos Hugging Face |
-| Alternativas GGUF de la familia 30B | 30B | no disponible | variada | Hugging Face | Existen cuantizaciones comparables de otros 30B, pero no se dispone de datos verificados en la informacion proporcionada |
-
-No se dispone de datos comparativos verificados de otros modelos similares en la informacion disponible.
+| Lunati-V1-30B-i1-GGUF | 27,85 B | no disponible (`long-context`) | Apache 2.0 | GGUF | Cuantizaciones imatrix, en y ja, vision declarada |
+| deshihito/Lunati-V1-30B | 27,85 B | no disponible | Apache 2.0 | Hugging Face (fp16/bf16) | Modelo base sin cuantizar, punto de partida de esta publicacion |
+| mradermacher/Lunati-V1-30B-GGUF | 27,85 B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas, sin calibracion imatrix |
+| Alternativas generales de 30 B | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de otros modelos comparables |
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia; no se puede asumir uso comercial permitido sin revisar la licencia del modelo base (deshihito/Lunati-V1-30B).
-- No hay descripcion de arquitectura, datos de entrenamiento, sesgos ni comportamiento idiomatico.
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de comunidad ni de validacion independiente.
-- El tamano del repositorio (0,0 GB) no concuerda con las cuantizaciones listadas en tags, por lo que conviene verificar la integridad de los archivos antes de usar.
-- La discrepancia entre los 30B declarados en el nombre y los 6.661.408 parametros en metadatos sugiere que estas cifras no son fiables como referencia de tamano.
-- Las cuantizaciones de 1 y 2 bits (IQ1_S, IQ1_M, IQ2_XXS) implican perdida de calidad importante; usarlas en produccion requiere validacion propia.
-- Riesgo de alucinacion no cuantificado por el autor; no hay evaluaciones publicadas.
-- La ausencia de informacion sobre tokenizer, lenguajes y contexto dificulta planificar aplicaciones con requisitos de ventana larga o multilingues.
+- Modelo secundario derivado: los detalles de arquitectura, entrenamiento y evaluacion dependen del autor original (deshihito), cuya informacion no se ha publicado en esta ficha.
+- Sesgos desconocidos: no hay documentacion sobre sesgos, filtrado de contenido ni alineacion.
+- Riesgo de alucinacion: no existen evaluaciones publicadas que cuantifiquen la fiabilidad del modelo; las etiquetas de agente y tool use no implican exactitud verificada en llamadas.
+- Limites de idioma: solo ingles y japones declarados; el rendimiento en castellano no esta documentado.
+- Cuantizaciones IQ1 e IQ2: el propio autor las descalifica como "for the desperate" y "very low quality", por lo que no son aptas para produccion.
+- La capacidad de vision esta declarada de forma generica; los ficheros mmproj solo estan disponibles, si existen, en el repositorio estatico, no en esta publicacion.
+- Licencia Apache 2.0 permisiva, sin restricciones de uso comercial conocidas, pero la responsabilidad de cumplimiento de los datos de entrenamiento del modelo base recae en el usuario.
+- No se documenta la longitud de contexto real; usarlo en supuestos de contexto muy largo sin validacion puede degradar la calidad.
+- Verificar integridad de ficheros y version de llama.cpp: las cuantizaciones imatrix i1 requieren versiones recientes del runtime para funcionar correctamente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mradermacher/Lunati-V1-30B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Lunati-V1-30B-i1-GGUF
 - Modelo base: https://huggingface.co/deshihito/Lunati-V1-30B
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la informacion proporcionada.
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Lunati-V1-30B-GGUF
+- Listado de ficheros y descargas: https://hf.tst.eu/model#Lunati-V1-30B-i1-GGUF
+- Peticiones de modelos y FAQ: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

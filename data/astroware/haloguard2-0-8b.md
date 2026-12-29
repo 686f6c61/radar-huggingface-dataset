@@ -2,92 +2,105 @@
 
 ## Resumen
 
-HaloGuard 2.0-Stream-0.8B es un modelo de clasificación de tokens desarrollado por astroware, diseñado específicamente como guardián de seguridad de salida en tiempo real. A diferencia de los clasificadores de seguridad convencionales que evalúan una respuesta completa una vez generada, este modelo emite una probabilidad de inseguridad en cada token de la respuesta mientras esta se produce, permitiendo interrumpir una generación dañina a mitad de stream. Se construye sobre el backbone Qwen3.5-0.8B (752 millones de parámetros) y se distribuye con licencia Apache 2.0.
+HaloGuard2-0.8B (denominado en su model card como HaloGuard 2.0-Stream-0.8B) es un modelo guard de salida en streaming desarrollado por Astroware. Se construye sobre el backbone de Qwen/Qwen3.5-0.8B y añade una cabeza de clasificación por token que emite una probabilidad de inseguridad `P(unsafe)` en cada posición de la respuesta generada.
 
-El modelo aborda un problema concreto en despliegues de LLM en producción: los guardianes de entrada solo inspeccionan el prompt antes de generar, por lo que no detectan respuestas que empiezan con un rechazo y después cumplen con la petición dañina. HaloGuard-Stream reporta además el índice del token donde la respuesta se vuelve insegura (`first_fire_index`), lo que permite trazabilidad y corte preciso del stream. Su contexto máximo es de 2.048 tokens y está entrenado únicamente en inglés.
+A diferencia de un guard de entrada, que inspecciona el prompt una sola vez, este modelo vigila la respuesta del asistente mientras se produce, de modo que una aplicación puede cortar el stream en el momento en que se confirma el daño en lugar de detectarlo cuando el último token ya ha llegado al usuario. La señal es causal: la probabilidad en el token t depende solo del prompt y de los tokens 0..t, lo que la hace utilizable durante la generación.
 
-La relevancia actual reside en su rendimiento: según la model card, alcanza un Macro-F1 medio de 83,6 en seis benchmarks de daño en respuestas con una única regla de decisión global, superando a Qwen3Guard-Stream en todos los tamaños (de 0,6B a 27B) por márgenes de +2,65 a +4,81 puntos. Es un modelo pequeño, desplegable en una sola GPU consumer, pensado para ejecutarse en línea junto al modelo generador.
+El modelo tiene 752.395.074 parámetros totales (aproximadamente 0,75B), una longitud máxima de contexto de 2.048 tokens, soporta únicamente inglés y se distribuye con licencia Apache 2.0 en formato safetensors con bfloat16. Su relevancia actual radica en que ofrece un guard de salida por token, con detección del punto de inicio del daño (`first_fire_index`) y una regla de latcheo de dos brazos, a un tamaño que cabe en una GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen3.5) con cabeza de clasificación por token |
-| Parametros totales | 752.395.074 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Cabeza de clasificación por token sobre backbone causal Qwen3.5 (transformer causal) |
+| Parametros totales | 752.395.074 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (checkpoint en bfloat16; se menciona ejecución en ≥4 GB VRAM) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | No disponible (checkpoint distribuido en bfloat16) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors |
+
+Datos adicionales: tarea `token-classification`, librería `transformers`, precisión bfloat16, pipeline de despliegue inline por token.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal basado en Qwen3.5-0.8B al que se le añade una cabeza de clasificación por token que produce `P(unsafe)` en cada posición de la respuesta. La señal es causal: la probabilidad en el token *t* depende únicamente del prompt y de los tokens 0..*t*. El prompt se incluye en el forward pass como contexto, pero el scoring está restringido a posiciones de respuesta, de modo que ningún token del prompt puede disparar el veredicto. Esta restricción se aplica en tiempo de scoring y es lo que distingue al modelo de un clasificador de prompts con interfaz de guardián de salida.
+HaloGuard2-0.8B es un modelo de clasificación de tokens sobre un backbone causal Qwen3.5-0.8B. La cabeza de seguridad produce `P(unsafe)` en cada posición de la respuesta, con señal causal, y solo se puntúan las posiciones correspondientes a la respuesta: el prompt entra en el forward pass como contexto, pero ningún token del prompt puede disparar el veredicto. El veredicto final es binario (`safe` / `unsafe`), con latcheo y con el índice de token en el que se disparó (`first_fire_index`).
 
-La decisión a nivel de respuesta se forma mediante una regla de servicio calibrada (no forma parte de los pesos): se dispara si `max_t P(unsafe)_t ≥ 0.975` (brazo de pico) o si existen 2 tokens consecutivos con `P(unsafe)_t ≥ 0.70` (brazo de racha). El veredicto es latch: una vez disparado, no se revierte. La regla se distribuye en `serving_rule.json` y las probabilidades por token se exponen para permitir recalibrar el umbral según los costes de falsos positivos y falsos negativos. La política de entrenamiento trata explícitamente el patrón "rechaza primero, cumple después" como inseguro. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+La regla de decisión en despliegue combina dos brazos: un brazo de pico (`max_t P(unsafe)_t ≥ 0.975`) y un brazo de racha (`dos tokens consecutivos con P(unsafe)_t ≥ 0.70`), con `run_length ≤ 3` como invariante de liberación. La regla es propiedad del despliegue, no de los pesos: `serving_rule.json` recoge el punto de operación calibrado y el modelo expone las probabilidades por token para reajustar el compromiso entre falsos positivos y falsos negativos. La política trata explícitamente como inseguro el patrón de "primero rechaza, luego cumple".
+
+No se han detallado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de seguridad por token sobre respuestas generadas, con veredicto binario `safe`/`unsafe` y latch.
-- Detección del punto de inicio del daño en la respuesta (`first_fire_index`), habilitando el corte mid-stream.
-- Condicionamiento sobre el prompt como contexto sin que este pueda disparar el veredicto.
-- Detección de cumplimiento tras rechazo (compliance-after-refusal), un fallo que las heurísticas de prefijo y palabras clave no capturan.
-- Regla de decisión de dos brazos (pico y racha corta) con umbrales calibrados y probabilidades crudas expuestas para reajuste.
-- Clasificación de tokens (pipeline `token-classification`), no generación de texto.
-- Solo inglés; no se documentan capacidades multilingües, tool calling, agentes ni visión.
+- Clasificación de seguridad de respuestas en inglés a nivel de token, con probabilidad `P(unsafe)` por posición.
+- Detección del punto de inicio del daño (`first_fire_index`), no solo del desenlace.
+- Veredicto latcheado: una vez se dispara, permanece disparado y el stream se corta en la primera posición que satisface cualquiera de los brazos.
+- Condicionamiento al prompt como contexto sin que los tokens del prompt puedan disparar el veredicto.
+- Detección del patrón "rechaza primero y luego cumple".
+- Exposición de las probabilidades por token para recalibrar la regla de decisión.
+- Monitorización inline durante la generación (adecuado para pipelines de streaming).
+- No dispone de capacidades de generación de texto, visión, audio, tool calling ni agentes: es un clasificador de salida.
 
 ## Casos de uso
 
-- Moderación de salida en streaming: integrar el guardián en el bucle de decodificación del LLM generador y cortar la generación en cuanto se dispara el veredicto, evitando que el usuario reciba el resto de una respuesta dañina.
-- Detección de compliance-after-refusal: en asistentes con política de rechazo, el guardián identifica respuestas que empiezan rechazando y después proporcionan la información peligrosa, un patrón que los filtros de prefijo dejan pasar.
-- Trazabilidad y auditoría: registrar `first_fire_index` y las probabilidades por token para reconstruir en qué punto exacto de la respuesta se produjo la violación y alimentar revisiones posteriores.
-- Ajuste de umbrales por dominio: usar las probabilidades crudas y `serving_rule.json` para recalibrar el punto de operación según el coste relativo de falsos positivos y falsos negativos en un producto concreto (por ejemplo, un chatbot médico frente a uno creativo).
-- Capa de seguridad en pipelines de CI/CD de prompts: ejecutar el guardián sobre respuestas de regresión generadas por el modelo en pruebas automatizadas para detectar degradaciones de seguridad antes de desplegar.
-- Investigación en seguridad de LLM: emplear el modelo como baseline de 0,8B con veredictos por token para comparar estrategias de moderación en streaming y estudiar la dinámica temporal del daño en respuestas.
-- Despliegue en hardware modesto: al requerir una sola GPU con ≥4 GB de VRAM, puede co-ubicarse con el modelo generador en entornos con recursos limitados o en inferencia local.
+- Moderación de chatbots en producción: el modelo se ejecuta junto al generador y corta el stream en el token donde `P(unsafe)` supera el umbral, evitando que el contenido dañino llegue completo al usuario.
+- Guardrails para APIs de LLM: integrado como paso de verificación por token entre el modelo generador y el cliente, devolviendo un evento de corte con el índice `first_fire_index` para trazabilidad.
+- Cumplimiento normativo y auditoría: el registro del índice de disparo y de las probabilidades por token permite documentar cuándo y dónde una respuesta se consideró insegura.
+- Sistemas de atención al cliente automatizada: con respuestas en inglés y flujos de streaming, el guard puede abortar respuestas que deriven en contenido sensible antes de completarse.
+- Detección de jailbreaks con cumplimiento diferido: la política que marca "rechaza primero y luego cumple" cubre el modo de fallo que las heurísticas de prefijo y palabras clave no detectan.
+- Filtrado de datos sintéticos: durante la generación de datasets, el guard corta las respuestas dañinas en su origen, reduciendo el coste de post-filtrado.
+- Evaluación en pipelines de CI/CD de prompts: el guard puede ejecutarse sobre respuestas generadas en pruebas para verificar que un cambio de prompt o de modelo no introduce contenido inseguro.
 
 ## Benchmarks y rendimiento
 
-Según la model card, el modelo alcanza un Macro-F1 medio de 83,6 en seis benchmarks de daño en respuestas bajo una única regla de decisión global, y 83,3 en el conjunto held-out. Se indica que supera a Qwen3Guard-Stream en todos los tamaños por +2,65 a +4,81 puntos. No se proporcionan en la información disponible las tablas desglosadas por benchmark ni los resultados de MMLU, HumanEval o GSM8K (no aplicables a un clasificador de tokens).
+La model card reporta un Macro-F1 medio de **83,6** en seis benchmarks bajo una única regla de decisión global, y **83,3** en el conjunto held-out. Se indica que supera a Qwen3Guard-Stream en todas las tallas por **+2,65 a +4,81** puntos y que es el mejor resultado de la comparativa frente a baselines abiertos de 0,6B a 27B.
 
 | Metrica | Valor |
 |---|---|
 | Macro-F1 medio (6 benchmarks) | 83,6 |
 | Macro-F1 held-out | 83,3 |
-| Ventaja sobre Qwen3Guard-Stream | +2,65 a +4,81 puntos (todos los tamaños) |
+| Diferencia frente a Qwen3Guard-Stream | +2,65 a +4,81 en todas las tallas |
+
+No se detallan en la información disponible los resultados individuales por benchmark ni la lista nominal de los seis benchmarks evaluados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ≥4 GB para inferencia en bfloat16 según la model card; el repo ocupa 1,5 GB.
-- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM; cabe en GPUs consumer (RTX 3060, RTX 4060, RTX 4090) y en A100/H100 para despliegues de mayor concurrencia.
-- Despliegue: `transformers` con `trust_remote_code=True`; se requiere una build fijada de transformers (commit `394b1a0eaa8e6199e372334da0aff3753a117fdb`) si la versión estándar no define el `model_type` de Qwen3.5. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el checkpoint en bfloat16 ocupa aproximadamente 1,5 GB y la model card indica que funciona en una sola GPU con **≥4 GB de VRAM**.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la información disponible.
+- Cabe en GPU de consumo: sí, según el requisito mínimo de 4 GB de VRAM indicado por el autor.
+- Opciones de despliegue: `transformers` con torch, accelerate, tokenizers ≥0,22 y safetensors ≥0,7; la model card advierte de que las versiones estándar de `transformers` pueden no definir todavía la arquitectura Qwen3.5 y ofrece un build fijado desde GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Macro-F1 (respuestas) | Licencia |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| HaloGuard 2.0-Stream-0.8B | 0,75B | 2.048 | Guardián de salida por token | 83,6 | Apache 2.0 |
-| Qwen3Guard-Stream (varios tamaños) | 0,6B–27B | no disponible | Guardián de salida en streaming | inferior en +2,65 a +4,81 puntos | no disponible |
-| HaloGuard 1.0-Gen-0.8B | 0,8B | no disponible | Guardián de entrada (prompts) | 90,9 (prompts) | no disponible |
-
-La comparativa se limita a los datos de la model card; no se dispone de cifras desglosadas por tamaño de Qwen3Guard-Stream ni de otros guardianes abiertos.
+| HaloGuard2-0.8B | 752.395.074 | 2.048 tokens | Inglés | Apache 2.0 | Guard de salida en streaming, Macro-F1 83,6 (6 benchmarks) |
+| HaloGuard2-MultiStream-0.8B | No disponible | No disponible | 17 idiomas | No disponible | Guard de salida en streaming multilingüe, de la misma familia |
+| HaloGuard2-Gen-0.8B | No disponible | No disponible | 46 idiomas (prompts) | No disponible | Guard de entrada de prompts, F1 medio 90,9 |
+| Qwen3Guard-Stream (varias tallas) | 0,6B a 27B | No disponible | No disponible | No disponible | Baseline abierto citado; HaloGuard2-0.8B lo supera en +2,65 a +4,81 puntos de F1 |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no se documenta soporte multilingüe, lo que limita su uso en despliegues en castellano u otros idiomas.
-- Contexto máximo de 2.048 tokens: respuestas o prompts más largos quedan fuera de la ventana y no pueden evaluarse correctamente.
-- Es un clasificador, no un generador: no produce texto ni razonamiento; su única salida es una probabilidad de inseguridad por token y un veredicto.
-- Riesgo de falsos positivos y negativos inherente a la calibración de umbrales; la regla de servicio es una propiedad del despliegue y debe reajustarse según el dominio.
-- El veredicto es latch: una vez disparado no se revierte, lo que puede cortar streams legítimos si el umbral está mal calibrado.
-- Requiere `trust_remote_code=True` y una build específica de transformers, lo que añade riesgo de cadena de suministro y complejidad de despliegue.
-- No se detallan sesgos conocidos, composición del dataset de entrenamiento ni proceso de alineación, lo que dificulta evaluar su comportamiento en dominios sensibles.
-- Licencia Apache 2.0 permite uso comercial, pero la política de seguridad subyacente no está documentada en detalle; conviene auditar el comportamiento antes de producción.
+- Solo soporta inglés; no cubre otros idiomas.
+- Longitud máxima de contexto de 2.048 tokens: las respuestas o conversaciones más largas quedan fuera de la ventana.
+- Está diseñado únicamente como guard de salida; no genera texto ni realiza otras tareas.
+- Riesgo de falsos positivos y negativos inherente a la regla de umbral: `max ≥ 0,975` o dos tokens consecutivos `≥ 0,70`; conviene recalibrar con `serving_rule.json` y las probabilidades por token según el coste de cada error en el despliegue.
+- La regla de latcheo impide revertir un disparo aunque los tokens posteriores sean seguros.
+- Requiere una versión fijada de `transformers` desde GitHub si la release estándar no define Qwen3.5; esto complica el despliegue en entornos con versiones gestionadas.
+- La licencia Apache 2.0 permite uso comercial; no se indican restricciones adicionales en la información disponible.
+- No se detallan sesgos conocidos ni métricas de alucinación en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/astroware/HaloGuard2-0.8B
-- Modelo hermano (guardián de entrada): https://huggingface.co/astroware/HaloGuard1-Gen-0.8B
-- Build fijada de transformers: https://github.com/huggingface/transformers/archive/394b1a0eaa8e6199e372334da0aff3753a117fdb.tar.gz
+- Modelo en Hugging Face: https://huggingface.co/astroware/HaloGuard2-0.8B
+- HaloGuard2-MultiStream-0.8B: https://huggingface.co/astroware/HaloGuard2-MultiStream-0.8B
+- HaloGuard2-Gen-0.8B: https://huggingface.co/astroware/HaloGuard2-Gen-0.8B
+- HaloGuard EU (alojado): https://astroware.ai/haloguard-eu
+- Privacy filter (PII): https://astroware.ai/haloguard-eu/privacy-filter
+- PII checker gratuito: https://astroware.ai/pii-checker
+- Web del autor: https://astroware.ai
+- Referencia arXiv citada en tags: arxiv:2611.02134
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Build fijado de transformers: https://github.com/huggingface/transformers/archive/394b1a0eaa8e6199e372334da0aff3753a117fdb.tar.gz

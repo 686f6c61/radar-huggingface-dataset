@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "d06921018/whisper-large-v2-hakka-hat4",
+  "slug": "d06921018-whisper-large-v2-hakka-hat4",
+  "author": "d06921018",
+  "url": "https://huggingface.co/d06921018/whisper-large-v2-hakka-hat4",
+  "created_at": "2026-12-29T03:37:13.000Z",
+  "updated_at": "2026-12-29T05:13:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "hak"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "hak",
+    "dataset:formospeech/hat_asr_sixian_reading_clean",
+    "dataset:formospeech/hat_asr_sixian_broadcast_clean",
+    "dataset:formospeech/hat_asr_nansixian_reading_clean",
+    "dataset:formospeech/hat_asr_hailu_reading_clean",
+    "base_model:openai/whisper-large-v2",
+    "base_model:finetune:openai/whisper-large-v2",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543304960,
+  "parameters_human": "1.54B",
+  "storage_bytes": 6173375641,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

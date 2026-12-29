@@ -2,93 +2,110 @@
 
 ## Resumen
 
-SoulPlay-27B-W4A16 es la edición cuantizada en INT4 de pesos con activaciones en BF16 del modelo SoulPlay-27B, desarrollado por AATensorPlay e incubado en el ecosistema TensorPlay Mega. El modelo base está construido sobre Qwen/Qwen3.8-27B y está orientado a generación de texto conversacional con un enfoque declarado en inteligencia emocional y capacidades multimodales (visión).
+SoulPlay-27B-W4A16 es la edicion pre-cuantizada a INT4 en pesos con activaciones en BF16 de SoulPlay-27B, un modelo de 27.000 millones de parametros desarrollado por AATensorPlay sobre la base de Qwen/Qwen3.8-27B. Se distribuye en el formato nativo `.mega` (megatensors) de TensorPlay, disenado para ejecutarse en una unica GPU de 24 GB o en aceleradores domesticos MetaX C550 mediante MegaInfer.
 
-La particularidad de esta edición es su formato de empaquetado propio, denominado `.mega` (megatensors), con shards binarios alineados a páginas de 4096 bytes y carga zero-copy mediante el motor MegaInfer. La cuantización utiliza esquema W4A16 con `group_size=128`, manteniendo en BF16 completo los pesos de visión, los embeddings y las capas de normalización. El repositorio ocupa 18,12 GiB distribuidos en 5 shards, frente a los 51,75 GiB de la versión BF16.
+El modelo conserva en BF16 las capas de comprension de imagen, los embeddings y las normas, mientras cuantiza los pesos lineales a 4 bits, reduciendo el peso del repositorio a 18,12 GiB frente a los 51,75 GiB de la version BF16. Su enfoque principal es la conversacion multimodal y la inteligencia emocional, con un modo de razonamiento configurable (`reasoning_effort="medium"` por defecto).
 
-Su relevancia práctica radica en que permite ejecutar un modelo de 27B parámetros en una única GPU de 24 GB o en aceleradores domésticos MetaX C550, con profundidad de razonamiento por defecto ajustada a `reasoning_effort="medium"`. La licencia Apache-2.0 facilita el uso comercial, aunque el formato propietario `.mega` limita la portabilidad a herramientas estándar como llama.cpp o vLLM.
+Es relevante para desarrolladores que necesitan desplegar un modelo de ~27B multimodal en hardware de consumo o de un solo nodo con 24 GB de VRAM, y para quienes operan en el ecosistema de hardware MetaX en China continental, donde existe un espejo en ModelScope.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5/Qwen3.8), multimodal con torre de visión; detalles internos de capas no disponibles |
-| Parametros totales | 27B (según nombre del modelo) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4A16 (INT4 en pesos, BF16 en activaciones), `group_size=128`; visión, embeddings y norms en BF16 |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer derivada de Qwen/Qwen3.8-27B (no se detalla si es densa o MoE) |
+| Parametros totales | 27B (segun la denominacion del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A16 (pesos INT4, activaciones BF16); vision, embeddings y normas en BF16 |
+| Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | TensorPlay `.mega` (megatensors), 5 shards binarios alineados a 4096 bytes, con `model.mega.index.json`; 18,12 GiB |
+| Formato de pesos | `.mega` (megatensors / compressed-tensors); la edicion GGUF existe en repositorio separado |
+
+Datos adicionales: tamano del repositorio 19,5 GB; tamano de los pesos segun la model card 18,12 GiB; descargas 177; creado el 2026-12-26 y actualizado el 2026-12-28.
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización posterior de SoulPlay-27B, que a su vez deriva de Qwen/Qwen3.8-27B. La arquitectura corresponde a la familia Qwen3.5/Qwen3.8, con componentes multimodales: la model card indica que los pesos de visión, los embeddings y las capas de normalización permanecen en BF16, mientras que las capas lineales se cuantizan a INT4 con activaciones en BF16.
+El modelo se construye sobre Qwen/Qwen3.8-27B y se cuantiza con la herramienta TensorPlay Mega, ejecutada sobre GPU MetaX C550. La cuantizacion es W4A16: los pesos de las capas lineales se almacenan en INT4, mientras que las activaciones se mantienen en BF16. Las capas multimodales de vision, los embeddings y las operaciones de normalizacion se conservan integras en BF16, lo que preserva la calidad de la comprension de imagen.
 
-La cuantización emplea agrupación de 128 elementos por grupo y un formato de almacenamiento propietario diseñado para carga zero-copy y acceso paginado en memoria. La inferencia se realiza con el runtime MegaInfer, orientado a GPUs NVIDIA Ampere o superiores y a los aceleradores domésticos MetaX C550. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. La model card menciona una profundidad de razonamiento por defecto fijada en `reasoning_effort="medium"`, lo que sugiere un modo de razonamiento configurable, aunque no se detalla su implementación.
+La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset del modelo base ni si hubo etapas de RLHF, DPO o aprendizaje por refuerzo. Tampoco detalla mecanismos tecnicos como decodificacion especulativa o atencion lineal. El modelo incorpora un parametro de esfuerzo de razonamiento (`reasoning_effort`, valor por defecto `medium`), lo que sugiere un modo de pensamiento configurable explicito; la model card menciona etiquetas think como parte del formato de razonamiento, aunque no se especifican detalles de su implementacion.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Razonamiento con profundidad configurable (`reasoning_effort="medium"` por defecto).
-- Capacidades multimodales de visión, con torre de visión mantenida en BF16.
-- Orientación declarada a inteligencia emocional, según las etiquetas del repositorio.
-- Servidor compatible con la API de OpenAI mediante `megainfer-server`.
-- Inferencia offline desde Hugging Face o desde el espejo en ModelScope.
-- No se documenta explícitamente soporte de tool calling, function calling ni uso como agente multi-paso.
-- No se documentan capacidades de audio.
+- Generacion de texto conversacional en chino e ingles.
+- Comprension multimodal de imagenes (image understanding), conservada en BF16.
+- Inteligencia emocional y conversacion empatica, evaluada con EQ-Bench.
+- Razonamiento configurable mediante `reasoning_effort`, con nivel `medium` por defecto.
+- Compatibilidad con API compatible con OpenAI a traves de `megainfer-server`.
+- Conexion desde clientes de escritorio y moviles (LM Studio, PocketPal AI, ChatterUI) mediante el endpoint OpenAI-compatible.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de codigo, matematicas y audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional multilingüe (chino-inglés): el modelo genera respuestas naturales en ambos idiomas, lo que permite desplegarlo como backend de chat con la API compatible de OpenAI que ofrece `megainfer-server`.
-- Atención al cliente con matiz emocional: el enfoque declarado en inteligencia emocional y la etiqueta `conversational` lo hacen adecuado para interacciones de soporte donde el tono y la empatía importan, siempre que se valide el comportamiento real.
-- Análisis de imágenes en entornos con restricciones de memoria: al mantener la torre de visión en BF16 e cuantizar solo las capas lineales, se puede usar en tareas de descripción o preguntas sobre imágenes en una GPU de 24 GB.
-- Despliegue en hardware doméstico MetaX C550: es uno de los pocos puntos de la ficha con soporte explícito del runtime MegaInfer, lo que lo convierte en opción para entornos con aceleradores de esa familia.
-- Prototipado de aplicaciones en mercados de habla china: el espejo en ModelScope y el soporte nativo de chino facilitan el acceso y la distribución desde China continental.
-- Evaluación de esquemas de cuantización W4A16: investigadores que comparan la pérdida de calidad entre BF16 (51,75 GiB) y W4A16 (18,12 GiB) pueden usar ambas ediciones como par de referencia.
-- Servicio de generación de texto en infraestructura propia: la carga zero-copy y el formato paginado reducen el tiempo de arranque en servidores con disco NVMe, útil para despliegues con reinicios frecuentes.
+- Chat de compania y apoyo emocional: el modelo esta orientado a conversacion con inteligencia emocional y obtiene 76,80 en EQ-Bench (50 items), por lo que resulta adecuado para asistentes conversacionales en chino e ingles desplegados en una sola GPU de 24 GB.
+- Atencion al cliente con entrada de imagenes: al mantener la torre de vision en BF16, puede procesar capturas, fotos de productos o documentos enviados por el usuario dentro de un flujo conversacional.
+- Despliegue en hardware de chincheta 24 GB: con 18,12 GiB en `.mega`, se puede servir el modelo completo en una RTX 4090, A6000 o una MetaX C550 sin paralelismo de tensor.
+- Integracion en aplicaciones de escritorio y moviles: `megainfer-server` expone una API compatible con OpenAI que LM Studio, PocketPal AI o ChatterUI pueden consumir, permitiendo usar la GPU de un PC como backend de clientes ligeros.
+- Inferencia en entornos con requisitos de soberania de datos en China: la disponibilidad en ModelScope y el soporte de GPU MetaX C550 permiten despliegues sin depender de hardware NVIDIA.
+- Investigacion en cuantizacion W4A16: el repositorio sirve como referencia para evaluar la perdida de calidad al cuantizar a INT4 un modelo multimodal de 27B, comparando contra la version BF16 publicada.
+- Prototipado rapido de interfaces conversacionales: con la API OpenAI-compatible se puede sustituir un modelo en la nube por este modelo local sin reescribir el codigo cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Precision | EQ-Bench (50) | Parse Rate | MAE (↓) |
+|---|---|---|---|---|
+| SoulPlay-27B | BF16 | 76,80 | 100% (50/50) | 1,160 |
+| OmniDimen/OmniDimen-e | BF16 | 73,60 | 100% (50/50) | 1,320 |
+| OmniDimen/OmniDimen-e | Q4_K_M | 72,80 | 98% (49/50) | no disponible |
+
+Las evaluaciones se realizaron con ajustes deterministas identicos (`temperature=0.0`, `max_tokens=2048`) sobre el conjunto oficial EQ-Bench de 50 items. La model card no publica resultados del propio SoulPlay-27B-W4A16 en EQ-Bench, solo del modelo base en BF16. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 18,12 GiB de pesos más el overhead de activaciones y contexto; encaja en GPUs de 24 GB.
-- GPU recomendadas: NVIDIA Ampere o superiores (A100, H100, RTX 4090, etc.); soporte explícito para MetaX C550.
-- Cabe en GPU de consumo: sí, en configuraciones de 24 GB como la RTX 4090, según indica la model card.
-- Opciones de despliegue: MegaInfer (`python -m megainfer`, `megainfer-server`) con el formato `.mega`; para otros runtimes (Ollama, llama.cpp, vLLM, TGI) habría que usar la edición GGUF publicada aparte, no este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: al menos 24 GB para cargar los 18,12 GiB de pesos en `.mega` con margen para KV cache y activaciones; funciona en una unica GPU de 24 GB segun la model card.
+- GPU recomendadas: NVIDIA Ampere o superior para MegaInfer; GPU domesticas MetaX C550 como plataforma de referencia de construccion.
+- GPU de consumo: si cabe en tarjetas de 24 GB como la RTX 4090 o RTX 3090; no se indica compatibility con tarjetas de menos VRAM en este formato.
+- Opciones de despliegue: MegaInfer (inferencia offline y servidor `megainfer-server` con API OpenAI-compatible) para `.mega`; alternativamente, `llama.cpp` y Ollama mediante el repositorio separado AATensorPlay/SoulPlay-27B-GGUF con el proyector de vision `mmproj-F16`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requiere la instalacion de `megatensors` (`pip install megatensors`) para usar el formato `.mega`.
+- Dependencias de cliente: LM Studio, PocketPal AI o ChatterUI apuntando a `http://<host>:8000/v1` con nombre de modelo `SoulPlay-27B-W4A16`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Precision | EQ-Bench (50) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SoulPlay-27B-W4A16 | 27B | No disponible | W4A16 (INT4) | Apache-2.0 | `.mega` (MegaInfer) |
-| SoulPlay-27B (BF16) | 27B | No disponible | BF16 | Apache-2.0 | Safetensors, 51,75 GiB |
-| SoulPlay-27B-GGUF | 27B | No disponible | Q4_K_M–Q8_0 + mmproj-F16 | Apache-2.0 | GGUF (llama.cpp/Ollama) |
-| Qwen/Qwen3.8-27B | 27B | No disponible | No disponible | No disponible | No disponible |
+| SoulPlay-27B-W4A16 | 27B | W4A16 (INT4/BF16) | no disponible para la version cuantizada (76,80 en BF16) | Apache-2.0 | Hugging Face y ModelScope |
+| SoulPlay-27B | 27B | BF16 | 76,80 | Apache-2.0 | Hugging Face y ModelScope |
+| OmniDimen/OmniDimen-e (BF16) | no disponible | BF16 | 73,60 | no disponible | no disponible |
+| OmniDimen/OmniDimen-e (Q4_K_M) | no disponible | Q4_K_M | 72,80 | no disponible | no disponible |
 
-Las tres ediciones de SoulPlay comparten modelo base y licencia; difieren en formato, tamaño de descarga y motores de inferencia compatibles. No se dispone de datos de rendimiento para comparar calidad tras la cuantización.
+La comparativa se limita a los datos publicados en la model card; no se dispone de informacion sobre contexto, parametros y licencia de OmniDimen-e en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran soporte de chino e inglés; el comportamiento en castellano u otros idiomas no está garantizado.
-- No hay benchmarks publicados: el impacto de la cuantización W4A16 en calidad, razonamiento y visión debe validarse antes de producción.
-- El formato `.mega` es propietario y exige el runtime MegaInfer; sin él, el repositorio no es utilizable y habría que recurrir a la edición GGUF o BF16.
-- Riesgo de alucinación inherente a modelos generativos de este tamaño; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Longitud de contexto no especificada, lo que impide planificar aplicaciones con ventanas largas sin medirla previamente.
-- El repositorio aparece con 0 descargas y 0 likes y tamaño declarado de 0,0 GB en la ficha de Hugging Face, en contradicción con los 18,12 GiB citados en la model card; conviene verificar la integridad de los archivos antes de usarlo.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3.8-27B, cuyo texto de licencia no se ha verificado en la información disponible.
+- Solo se declaran idiomas chino e ingles; el rendimiento en castellano no esta documentado.
+- La evaluacion publicada cubre unicamente EQ-Bench; no hay datos de codigo, matematicas, razonamiento general ni seguimiento de instrucciones.
+- No se ha publicado la longitud de contexto, dato critico para dimensionar KV cache y aplicaciones de contexto largo.
+- La model card no documenta sesgos conocidos ni tasa de alucinacion del modelo.
+- La version W4A16 no tiene resultados propios en EQ-Bench; el rendimiento de la cuantizacion INT4 frente a BF16 no esta medido en la informacion disponible.
+- Requiere tooling especifico: el formato `.mega` necesita `megatensors`/MegaInfer, por lo que no es directamente compatible con vLLM, TGI o `llama.cpp` sin conversion al formato GGUF alternativo.
+- El modelo se construyo sobre MetaX C550; no se documenta el rendimiento en NVIDIA en terminos de latencia o throughput.
+- Licencia Apache-2.0: permite uso comercial segun los terminos de la licencia, aunque no se detallan restricciones adicionales del autor del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AATensorPlay/SoulPlay-27B-W4A16
+- Hugging Face (este repositorio): https://huggingface.co/AATensorPlay/SoulPlay-27B-W4A16
 - Modelo base BF16: https://huggingface.co/AATensorPlay/SoulPlay-27B
-- Edición GGUF + visión: https://huggingface.co/AATensorPlay/SoulPlay-27B-GGUF
-- Espejo en ModelScope: https://modelscope.cn/models/TensorMind/SoulPlay-27B-W4A16
-- Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Ecosistema TensorPlay Mega: https://www.tensorplay.cn/
-- Runtime MegaInfer: https://github.com/ohtensorplay/megainfer
+- Edicion GGUF y vision: https://huggingface.co/AATensorPlay/SoulPlay-27B-GGUF
+- Espejo en ModelScope: https://modelscope.cn/models/TensorPlay/SoulPlay-27B-W4A16
+- Modelo Qwen original: https://huggingface.co/Qwen/Qwen3.8-27B
+- TensorPlay Mega: https://www.tensorplay.cn/
+- MegaInfer (repositorio): https://github.com/ohtensorplay/megainfer
+- Organizacion TensorPlay en GitHub: https://github.com/ohtensorplay
+- Blog de publicacion (ingles): https://blog.tensorplay.cn/en/posts/soulplay-27b-tensorplay-mega/
+- Blog de publicacion (chino): https://blog.tensorplay.cn/zh/posts/soulplay-27b-tensorplay-mega/
+- Blog de ingenieria: https://blog.tensorplay.cn/
+- Sitio de SoulPlay: https://soul.tensorplay.cn/
+- Guia de despliegue: https://soul.tensorplay.cn/deploy/
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

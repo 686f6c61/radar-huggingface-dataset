@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-i1-GGUF es una version cuantizada en formato GGUF del modelo LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors, una variante "uncensored" de la familia Qwen 3.6 con arquitectura de mezcla de expertos (MoE) y 35.505.251.456 parametros totales. La cuantizacion la realiza mradermacher usando el metodo i1 (imatrix cuantizada) sobre los pesos BF16 originales, orientada a ejecucion local con llama.cpp y entornos compatibles con GGUF.
+El modelo `Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-i1-GGUF` es una cuantización en formato GGUF (con fichero imatrix) realizada por mradermacher sobre el modelo base `LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors`. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con aproximadamente 35,5 mil millones de parámetros totales, de los cuales alrededor de 3 mil millones están activos por token (A3B), lo que permite un equilibrio entre capacidad y eficiencia computacional.
 
-El modelo base combina capacidades multimodales (vision), soporte de agentes y programacion, con etiquetas que indican modo de razonamiento "mtp" (multi-token prediction) y ausencia de filtros de censura conversacional. Esta disponible en ingles, chino y otros idiomas. La relevancia practica de esta publicacion es que permite ejecutar localmente un modelo MoE de 35B totales con solo 3B parametros activos (segun la nomenclatura A3B) usando cuantizaciones desde Q2_K hasta Q5_K_M segun el catalogo.
+El modelo se presenta como una variante "uncensored" y "Genesis" del supuesto Qwen 3.6, orientada a tareas de generación de texto, razonamiento, programación, roleplay y uso agéntico. Incluye capacidades multimodales (visión), soporte para multi-token prediction (MTP) y está entrenado para conversaciones multilingües (inglés, chino y otros idiomas). Su licencia `apache-2.0-with-hauhaucs-attribution` es restrictiva en cuanto a atribución, y su disponibilidad en GGUF facilita el despliegue local en consumer GPUs mediante herramientas como llama.cpp u Ollama.
 
-La ficha se centra en los datos verificables de los metadatos y la model card del repositorio. Muchos detalles tecnicos (contexto exacto, datos de entrenamiento, benchmarks) no aparecen publicados en la informacion disponible y se indican como no disponibles.
+La relevancia actual radica en la combinación de un MoE de ~35B con solo ~3B activos, lo que reduce los requisitos de VRAM y latencia frente a modelos densos equivalentes. La cuantización i1-GGUF de mradermacher ofrece múltiples niveles de compresión (desde IQ1_S hasta Q6_K) con un fichero imatrix que optimiza la calidad por bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) derivada de la familia Qwen 3.6, con vision y MTP; detalles internos no disponibles |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere aproximadamente 3B activos) |
+| Arquitectura | MoE (Mixture of Experts), transformer multimodal (vision) con MTP |
+| Parametros totales | 35.505.251.456 (~35,5B) |
+| Parametros activos | ~3B (A3B, según el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S (metodo i1 imatrix) |
-| Idiomas soportados | ingles (en), chino (zh), multilingue |
-| Licencia | apache-2.0-with-hauhaucs-attribution |
-| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en safetensors BF16 |
+| Tipos de cuantizacion | i1-GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, y demás variantes de la lista estática |
+| Idiomas soportados | inglés (en), chino (zh), multilingüe |
+| Licencia | apache-2.0-with-hauhaucs-attribution (otra, con enlace a LICENSE) |
+| Formato de pesos | GGUF (cuantización i1-GGUF con imatrix); modelo base en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base presenta una arquitectura MoE con etiquetas que sugieren vision (multimodal), soporte agentico y prediccion multi-token (mtp). La nomenclatura Qwen3.6-35B-A3B indica aproximadamente 35.5B parametros totales y en torno a 3B activos por token, lo que permite un coste de inferencia mas cercano a un modelo de 3B que a uno de 35B. El repositorio cuantizado de mradermacher aplica el metodo i1 (imatrix cuantizada) por encima de los pesos BF16 originales, generando un archivo imatrix propio de 0.5 GB para cuantizaciones personalizadas.
+La arquitectura es MoE (Mixture of Experts) con aproximadamente 35,5B de parámetros totales y ~3B activos por token, lo que reduce el coste computacional por generación. El modelo base está en safetensors BF16 y es multimodal (visión), con soporte para MTP (multi-token prediction) según las etiquetas del repositorio. La model card de esta cuantización no proporciona detalles sobre el número de expertos, la composición del dataset, el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF, DPO o similares.
 
-No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco hay informacion verificable sobre innovaciones como decodificacion especulativa o mecanismos de atencion concreta. Las etiquetas "uncensored" y "roleplay" indican que el ajuste fino del modelo base elimina o reduce las negativas de contenido sensible, pero no se especifica la metodologia.
+La innovación principal de esta publicación es el proceso de cuantización i1-GGUF con fichero imatrix (0,5 GB), que guía la asignación de bits por capa y mejora la calidad de cuantizaciones de baja precisión (IQ). El repositorio advierte que es un modelo de visión y que los ficheros mmproj, si existen, se encuentran en el repositorio estático asociado (`mradermacher/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-GGUF`). La lista completa de cuantizaciones incluye desde IQ1_S (7,9 GB) hasta Q6_K, con notas del autor sobre calidad relativa (por ejemplo, IQ3_S "beats Q3_K*", IQ3_XXS "lower quality").
 
 ## Capacidades
 
-- Generacion de texto conversacional y roleplay, incluidas conversaciones multi-turno.
-- Programacion y tareas agenticas, con soporte indicado para tool calling y reasoning multi-paso (segun etiquetas).
-- Capacidades multimodales con vision: el modelo base es un modelo de vision y las cuantizaciones indican que los archivos mmproj se publican en el repositorio de cuantizaciones estaticas.
-- Razonamiento "mtp" (multi-token prediction), segun las etiquetas del repositorio.
-- Capacidades multilingues con ingles y chino como idiomas principales.
-- Modo "uncensored" para contenido sin filtros, orientado a roleplay y conversaciones abiertas.
-- Compatible con endpoints de inferencia (tag endpoints_compatible).
+- Generación de texto y conversación multi-turno (etiquetas conversational, roleplay, rp).
+- Razonamiento y capacidades agénticas (agentic).
+- Generación de código (coding).
+- Capacidades multimodales de visión (vision).
+- Soporte de multi-token prediction (MTP).
+- Soporte multilingüe: inglés, chino y otros idiomas (multilingual).
+- Compatibilidad con endpoints (endpoints_compatible) y librería transformers.
+- Variante "uncensored": sin las restricciones habituales de contenido del modelo original.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de roleplay local: el modelo esta ajustado explicitamente para roleplay y conversacion, con contenido sin censura, pensado para ejecucion en equipos propios con llama.cpp.
-- Generacion de codigo asistida en local: el modelo base con etiqueta agentic y coding permite usar el GGUF en entornos de desarrollo sin conexion o con privacidad estricta.
-- Desarrollo con agentes: la combinacion de tool calling, reasoning multi-paso y ventana de contexto (no disponible) permite integrarlo en flujos agenticos que requieran ejecucion local.
-- Analisis de imagenes y documentos con vision: el modelo base soporta vision y las cuantizaciones incluyen mmproj, lo que permite pipelines multimodales con llama.cpp o servidores compatibles con GGUF.
-- Prototipado rapido en consumer GPU: con parametros activos reducidos (según nomenclatura A3B), la cuantizacion permite probar un MoE de 35B en GPUs de consumo.
-- Experimentacion academica y evaluacion de seguridad: util para estudiar el comportamiento de modelos sin filtros frente a variantes alineadas.
-- Inferencia en entornos multilingues (ingles/chino) para atencion al cliente o generacion de contenidos.
+- Roleplay y ficción interactiva: el modelo está etiquetado específicamente como uncensored y roleplay/rp, por lo que se adecúa a escenarios creativos sin restricciones de contenido. El formato GGUF permite ejecutarlo en local con llama.cpp u Ollama.
+- Asistentes personales en local: al ser un MoE con ~3B activos, puede desplegarse en GPUs de consumo con cuantizaciones IQ4_XS o Q4_K_M (19-20 GB), manteniendo conversaciones multi-turno sin depender de la nube.
+- Generación de código asistida: las etiquetas coding y agentic sugieren uso en pipelines de desarrollo, aunque no hay datos de benchmarks que lo confirmen. Se integraría mediante herramientas compatibles con GGUF.
+- Investigación en seguridad y alineamiento: al ser una variante uncensored, es útil para estudiar comportamientos sin filtros y comparar con el modelo original en experimentos de evaluación de sesgos.
+- Despliegue multimodal en edge: la versión i1-GGUF con visión permite procesar imágenes en entornos con recursos limitados usando los ficheros mmproj del repositorio estático.
+- Prototipado de agentes autónomos: las etiquetas agentic y MTP permiten explorar flujos de razonamiento multi-paso en entornos de laboratorio con cuantizaciones Q4_0 o IQ4_XS para balancear velocidad y calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia, la cuantizacion i1-Q2_K ocupa 13.4 GB en disco; las cuantizaciones mayores (Q4_K_M, Q5_K_M, Q6_K) requeriran proporcionalmente mas memoria. El modelo base BF16 completo en safetensors tiene un repo de 114.9 GB, lo que exige aproximadamente 71 GB de VRAM solo para pesos.
-- GPU recomendadas: no disponible. Con cuantizaciones de 13-25 GB podria ejecutarse en GPUs de 24 GB (RTX 3090, RTX 4090) y en GPUs de centro de datos (A100, H100) para versiones mayores.
-- GPU de consumo: si, las cuantizaciones Q2_K a Q4_K_M caben en GPUs de 16-24 GB, sujeto a pruebas empíricas no disponibles.
-- Despliegue: llama.cpp (formato GGUF), servidores compatibles con GGUF, y el modelo base en vLLM/transformers con safetensors BF16.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: desde ~8 GB (IQ1_S, 7,9 GB) hasta ~20 GB (Q4_0, 20,4 GB) para las cuantizaciones i1-GGUF; las versiones de mayor calidad (Q5/Q6) superan los 20 GB y no aparecen en el listado truncado de la model card.
+- GPU recomendadas: para cuantizaciones IQ4_XS o Q4_0 (~19-20 GB), una RTX 4090 (24 GB) o una A100/H100; para IQ2/IQ3 (~10-17 GB), RTX 3090/4080 o similares.
+- Consumer GPU: sí, cabe en RTX 4090 con cuantizaciones IQ4_XS/Q4_0; en GPUs de 12-16 GB (RTX 3060 12GB, RTX 4060 Ti 16GB) con IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama (formato GGUF), y el modelo base en vLLM/transformers (BF16 safetensors).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3.6-35B-A3B-Uncensored-Genesis (este) | 35.5B (MoE, ~3B activos) | no disponible | apache-2.0-with-hauhaucs-attribution | GGUF i1 y BF16 safetensors |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.6-35B-A3B-Uncensored-Genesis (este) | ~35,5B totales, ~3B activos | no disponible | apache-2.0-with-hauhaucs-attribution | GGUF i1 y estático, safetensors BF16 |
+| Modelo base LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors | ~35,5B totales, ~3B activos | no disponible | apache-2.0-with-hauhaucs-attribution | safetensors BF16 |
+| Alternativas MoE de ~30-40B (p. ej. Mixtral 8x7B) | ~47B totales, ~13B activos | no disponible | Apache 2.0 (Mixtral) | GGUF, safetensors |
 
-No se dispone de informacion sobre alternativas concretas de la misma categoria para esta comparativa.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: puede generar contenido sensible, ofensivo o no apto para todos los publicos; no se recomienda su despliegue sin filtros de salida en aplicaciones abiertas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como cualquier LLM, puede producir informacion falsa.
-- Licencia apache-2.0-with-hauhaucs-attribution: impone condiciones de atribucion adicionales sobre Apache 2.0; revisar el archivo LICENSE antes de uso comercial.
-- Contexto e idiomas: la longitud de contexto no esta documentada; los idiomas principales son ingles y chino, por lo que el rendimiento en castellano puede ser inferior.
-- Cuantizacion agresiva: las versiones i1-Q2_K (13.4 GB) degradan notoriamente la calidad; el propio autor recomienda IQ3_XXS frente a Q2_K.
-- Archivos mmproj: para usar vision es necesario descargar los archivos mmproj del repositorio de cuantizaciones estaticas, no incluidos en el repositorio i1.
-- Repositorio con 0 descargas y 0 likes en la fecha de consulta: sin validacion comunitaria.
+- Al ser una variante "uncensored", puede generar contenido inapropiado o no alineado con políticas de seguridad; no recomendado para producción orientada al público sin filtros adicionales.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados.
+- La licencia `apache-2.0-with-hauhaucs-attribution` impone requisitos de atribución; revisar el fichero LICENSE antes de uso comercial.
+- Los ficheros mmproj para visión no están en este repositorio sino en el estático; verificar su disponibilidad antes de desplegar multimodalidad.
+- Las cuantizaciones IQ1/IQ2 tienen calidad muy reducida (el propio autor las etiqueta como "for the desperate", "mostly desperate", "very low quality").
+- El repositorio ocupa 381 GB por la cantidad de cuantizaciones; la descarga selectiva de un solo fichero es necesaria.
+- No hay información sobre longitud de contexto, tool calling ni modo thinking, lo que limita la evaluación de su idoneidad para agentes en producción.
+- El nombre del modelo hace referencia a "Qwen3.6" y "qwen4" en etiquetas, pero no hay confirmación oficial de que sea un modelo Qwen; tratarlo como una variante comunitaria.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/mradermacher/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-i1-GGUF
+- Hugging Face (este repo): https://huggingface.co/mradermacher/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-i1-GGUF
 - Modelo base: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors
-- Cuantizaciones estaticas (mmproj): https://huggingface.co/mradermacher/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-GGUF
-- Vista general de cuantizaciones: https://hf.tst.eu/model#Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-GGUF
+- Página de resumen de cuantizaciones: https://hf.tst.eu/model#Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

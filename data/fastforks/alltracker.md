@@ -2,115 +2,124 @@
 
 ## Resumen
 
-AllTracker es un modelo de seguimiento de puntos en vídeo (point tracking) desarrollado por Harley et al. y presentado en ICCV 2025. Su tarea es el seguimiento de cada píxel de un fotograma de consulta a lo largo de un vídeo completo, funcionando como un flujo óptico de largo alcance. El modelo recibe un vídeo (secuencia de fotogramas) junto con puntos de consulta `(t, x, y)` y devuelve la posición de cada punto en todos los fotogramas, además de la probabilidad de visibilidad en cada uno.
+AllTracker es un modelo de seguimiento de puntos en vídeo (point tracking) desarrollado por Adam Harley y colaboradores, publicado en ICCV 2025. A diferencia de los enfoques de *tracking any point* que operan de forma online, AllTracker procesa el vídeo de manera offline y trata el seguimiento como un problema de flujo óptico de largo alcance: rastrea cada píxel de un fotograma de consulta a lo largo de toda la secuencia de vídeo.
 
-La arquitectura emplea un codificador ConvNeXt (en la variante tiny, una CNN residual) que codifica cada fotograma a 1/8 de resolución. Ventanas de 16 fotogramas con paso 8 refinan el flujo y la visibilidad de todos los píxeles ancla frente a todos los fotogramas de la ventana simultáneamente, mediante una pirámide de correlación, bloques ConvNeXt 2D sobre el espacio y bloques 1D sobre el tiempo, y un sobremuestreo convexo 8x. Las consultas de puntos leen el resultado denso.
+La arquitectura combina un codificador ConvNeXt (que procesa cada fotograma a resolución 1/8), ventanas deslizantes de 16 fotogramas con paso 8 que refinan el flujo y la visibilidad de todos los píxeles ancla simultáneamente, una pirámide de correlación, bloques ConvNeXt 2D sobre el espacio y bloques 1D sobre el tiempo, y un *upsampling* convexo de factor 8. Las consultas puntuales leen directamente el resultado denso.
 
-Este repositorio de `fastforks` es únicamente una model card: no aloja pesos. `fastforks` descarga los pesos de los autores y los verifica contra hashes SHA-256. Existen dos variantes: `alltracker@1` y `alltracker-tiny@1`, ambas con licencia MIT y uso comercial permitido.
+Este repositorio de Hugging Face (`fastforks/alltracker`) es una *model card* únicamente: no aloja pesos. La librería `fastforks` descarga los pesos originales de `aharley/alltracker` y los verifica mediante SHA-256. Existen dos variantes: `alltracker@1` y `alltracker-tiny@1`. El modelo base pertenece a Adam Harley y la integración está a cargo de fastforks. Su relevancia radica en ofrecer una alternativa de código abierto (MIT) para seguimiento denso de puntos con backends optimizados (`portable` y `kernels`) que aceleran la inferencia hasta 4,2x respecto al código original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt (codificador CNN residual) + piramide de correlacion + bloques ConvNeXt 2D espaciales y 1D temporales + sobremuestreo convexo 8x |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa ventanas de 16 fotogramas con paso 8; entrada de cualquier H x W >= 32, rellenada a multiplo de 32) |
-| Tipos de cuantizacion | fp16 y fp32 (según la documentacion de benchmarks); no se documentan cuantizaciones de menor precision |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
-| Licencia | MIT (codigo y pesos; uso comercial permitido) |
-| Formato de pesos | `.pth` (PyTorch), alojados en el repositorio de los autores `aharley/alltracker` |
+| Arquitectura | ConvNeXt (codificador CNN residual) + piramide de correlacion + ConvNeXt 2D espacial y 1D temporal + upsampling convexo 8x |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (el modelo opera sobre fotogramas de video, ventanas de 16 fotogramas con paso 8; tamano de entrada H x W >= 32, multiple de 32) |
+| Tipos de cuantizacion | No disponible (el benchmark reporta inferencia en fp16; fp32 en el codigo original) |
+| Idiomas soportados | No disponible (tarea de vision, no de lenguaje) |
+| Licencia | MIT (codigo y pesos) |
+| Formato de pesos | `.pth` (PyTorch); no se alojan en este repo, se descargan de `aharley/alltracker` |
 
 ## Arquitectura y entrenamiento
 
-AllTracker sigue un diseno de seguimiento denso offline. Un ConvNeXt codifica cada fotograma a 1/8 de resolucion. Sobre ventanas de 16 fotogramas con paso 8, el modelo refina el flujo y la visibilidad de todos los pixeles ancla frente a todos los fotogramas de la ventana a la vez, usando una piramide de correlacion, bloques ConvNeXt 2D sobre el espacio y bloques 1D sobre el tiempo, y finalmente un sobremuestreo convexo 8x. Las consultas de puntos leen el resultado denso para producir las trayectorias y la visibilidad.
+AllTracker emplea una arquitectura de red convolucional (ConvNeXt) en lugar de transformers, disenada especificamente para el seguimiento denso de puntos como flujo optico de largo alcance. Un codificador ConvNeXt procesa cada fotograma a 1/8 de resolucion. Posteriormente, ventanas de 16 fotogramas con paso 8 refinan el flujo y la visibilidad de todos los pixeles ancla hacia todos los fotogramas de la ventana a la vez, utilizando una piramide de correlacion, bloques ConvNeXt 2D sobre el espacio y bloques 1D sobre el tiempo, y finalmente un upsampling convexo de factor 8. Las consultas puntuales `(t, x, y)` leen el resultado denso.
 
-El entrenamiento se realizo en dos etapas según el README original: la etapa 1 sobre Kubric MOVi-F, y la etapa 2 sobre una mezcla de datos de seguimiento de puntos (Kubric, PointOdyssey, Dynamic Replica y trayectorias derivadas de FlyingThings3D, Monkaa, Driving y SPRING) y datos de flujo optico (FlyingChairs, FlyingThings3D, Monkaa, Driving, AutoFlow, SPRING, VIPER, HD1K, KITTI y TartanAir). No se documenta el numero total de tokens ni si hubo RLHF o DPO (no aplica a un modelo de vision). La innovacion principal es el procesamiento offline de largo alcance que trata el seguimiento como flujo optico denso de largo recorrido.
+El entrenamiento se realizo en dos etapas segun el README original: etapa 1 sobre Kubric MOVi-F, y etapa 2 sobre una mezcla de datos de punto tracking (Kubric, PointOdyssey, Dynamic Replica y pistas derivadas de FlyingThings3D, Monkaa, Driving, SPRING) y datos de flujo optico (FlyingChairs, FlyingThings3D, Monkaa, Driving, AutoFlow, SPRING, VIPER, HD1K, KITTI, TartanAir). No se especifica si hubo RLHF o DPO (no aplica, es un modelo de vision). Se desconocen los hiperparametros y el numero exacto de tokens o fotogramas procesados durante el entrenamiento.
 
 ## Capacidades
 
-- Seguimiento de puntos en video (point tracking) de largo alcance sobre todos los pixeles de un fotograma de consulta.
-- Seguimiento de cualquier punto (tracking-any-point) mediante consultas `(t, x, y)`.
-- Salida de trayectorias (`tracks`) y probabilidad de visibilidad (`visibility`) por punto y fotograma.
-- Procesamiento offline de clips completos (no solo online).
-- Entrada de video de cualquier resolucion H x W >= 32 (rellenada a multiplo de 32); probado hasta 3000x4000 en fp16.
-- Backends de ejecucion: `portable` y `kernels` (kernel optimizados para CUDA).
-- No es un modelo linguistico: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- Seguimiento denso de puntos en video: rastrea cualquier pixel de un fotograma de consulta a lo largo de toda la secuencia.
+- Salida de dos tensores: `tracks` (posicion de cada consulta en cada fotograma) y `visibility` (probabilidad de visibilidad).
+- Funcionamiento offline: procesa la secuencia completa en lugar de online, lo que mejora el seguimiento de largo alcance.
+- Manejo de multiples consultas puntuales simultaneas sobre un mismo video.
+- Compatibilidad con dos backends: `portable` (PyTorch estandar) y `kernels` (kernels optimizados de `fastforks/kernel-libs`).
+- Soporte de `torch.compile` y TensorRT (con limitaciones: TensorRT falla en ciertas entradas por un bucle dependiente de datos).
+- Entrada flexible: cualquier tamano H x W >= 32, con relleno a multiplo de 32; probado hasta 3000x4000 en fp16 con 5,5 GiB de pico.
+- Capacidad multilingue: no aplica (modelo de vision).
+- Tool calling / agentes: no disponible.
 
 ## Casos de uso
 
-- Seguimiento de objetos en video de vigilancia: el modelo puede rastrear puntos concretos (vehiculos, personas) a lo largo de clips largos gracias a su procesamiento offline de largo alcance, devolviendo trayectorias y visibilidad por fotograma.
-- Efectos visuales y rotoscopia asistida: dado un punto de consulta en un fotograma, AllTracker propaga su posicion por todo el plano para guiar mascaras o seguimiento de rasgos, con la ventaja de procesar el clip completo de una vez.
-- Analisis de movimiento en deporte: seguimiento de puntos anatomicos o del balon a lo largo de una secuencia para extraer trayectorias y metricas de desplazamiento, usando las consultas `(t, x, y)` sobre fotogramas clave.
-- Robotica y percepcion: seguimiento de puntos de referencia en secuencias de camara para estimacion de movimiento o correspondencia entre fotogramas, aprovechando la salida de visibilidad para descartar oclusiones.
-- Anotacion de datasets de video: generacion automatica de trayectorias pseudo-etiquetadas para entrenar otros modelos de seguimiento o deteccion, reduciendo el etiquetado manual.
-- Investigacion en flujo optico: uso como referencia de flujo denso de largo alcance en benchmarks (TAP-Vid, DAVIS), con salida densa legible por consultas de puntos.
-- Aceleracion en produccion con el backend `kernels`: en GPUs consumer (probado en RTX 5060 Ti 16 GB) el backend `kernels` reduce el tiempo de 485 ms a 213 ms en clips sinteticos de 480x854, adecuado para pipelines de procesamiento por lotes.
+- Seguimiento de objetos en video de vigilancia: el modelo puede rastrear puntos clave de vehiculos o personas a lo largo de secuencias largas gracias a su procesamiento offline con ventanas de 16 fotogramas y paso 8, ideal para analisis forense de grabaciones.
+- Efectos visuales y rotoscopia: se pueden marcar puntos de interes en un fotograma y obtener su trayectoria en todos los fotogramas para guiar la composicion o el tracking de camara.
+- Deporte y analisis biomecanico: seguimiento de articulaciones o puntos anatomicos a lo largo de un video para reconstruccion de movimiento, aprovechando la resolucion de trabajo hasta 3000x4000.
+- Navegacion y robotica (estimacion de flujo): estimar el flujo denso entre fotogramas de una camara montada en un robot para percepcion del entorno, gracias a la salida densa y al backend `kernels` que reduce la latencia a 115 ms en 480x854.
+- Reconstruccion 3D y estructura a partir del movimiento: usar las pistas de puntos de multiples fotogramas como correspondencias para alimentar un pipeline de SfM (structure from motion).
+- Analisis de trafico y conteo de flujo: rastrear puntos sobre la superficie de vehiculos o en el asfalto para estimar velocidad y direccion mediante el flujo optico denso que produce el modelo.
+- Investigacion en point tracking: servir como baseline reproducible (licencia MIT) para comparar metodos offline frente a online en TAP-Vid u otros benchmarks.
 
 ## Benchmarks y rendimiento
 
-Datos de velocidad y memoria publicados en la model card (RTX 5060 Ti 16 GB, sm_120, fp16):
+El README de fastforks incluye mediciones de velocidad y memoria en una RTX 5060 Ti 16 GB (sm_120) para entrada sintetica 480x854 y fp16:
 
-| Modelo | Entrada | Tiempo original | Tiempo portable | Tiempo kernels | Aceleracion kernels vs original | Memoria pico portable (MiB, alloc/reserved) |
-|---|---|---|---|---|---|---|
-| `alltracker` | 480x854 sintetico | 485 ms | 385 ms | 213 ms | 2.3x | 885 / 998 |
-| `alltracker-tiny` | 480x854 sintetico | 424 ms | 330 ms | 217 ms | 2.0x | 919 / 1178 |
+| Modelo | Backend | Tiempo (ms) | Memoria pico asignada (MiB) | Memoria reservada (MiB) |
+|---|---|---|---|---|
+| `alltracker` | original | 485 | 2100 | 2318 |
+| `alltracker` | portable | 399 | 853 | 956 |
+| `alltracker` | kernels | 115 | 770 | 796 |
+| `alltracker-tiny` | original | 424 | 1995 | 2200 |
+| `alltracker-tiny` | portable | 338 | 816 | 976 |
+| `alltracker-tiny` | kernels | 96.9 | 733 | 756 |
+
+Aceleracion de `kernels`: 4,2x respecto al original y 3,5x respecto a `portable` para `alltracker`; 4,4x y 3,5x para `alltracker-tiny`.
+
+Arranque y primera llamada:
 
 | Modelo | Carga (s): original / portable / kernels | Primera llamada (s): original / portable / kernels |
 |---|---|---|
-| `alltracker` | 1.68 / 0.89 / 0.26 | 1.31 / 2.08 / 0.49 |
-| `alltracker-tiny` | 1.22 / 0.06 / 0.96 | 1.40 / 0.73 / 0.54 |
+| `alltracker` | 1,68 / 0,17 / 0,28 | 1,31 / 0,93 / 0,34 |
+| `alltracker-tiny` | 1,22 / 0,15 / 0,25 | 1,40 / 0,78 / 0,32 |
 
-Datos de `torch.compile` y TensorRT:
+`torch.compile` y TensorRT (480x854):
 
-| Modelo | Entrada | portable | compile | kernels | Preparacion compile (primera llamada en frio) |
-|---|---|---|---|---|---|
-| `alltracker` | 480x854 | 385 ms | 284 ms | 213 ms | 105 s |
-| `alltracker-tiny` | 480x854 | 330 ms | 229 ms | 217 ms | 103 s |
+| Modelo | portable | compile | TensorRT (fp16) | kernels | Preparacion compile (s) | Preparacion ONNX+engine (s) |
+|---|---|---|---|---|---|---|
+| `alltracker` | 399 ms | 284 ms | 228 ms | 115 ms | 105 | 52,5 |
+| `alltracker-tiny` | 338 ms | 229 ms | 168 ms | 96,9 ms | 103 | 51,2 |
 
-TensorRT: la API publica no esta disponible para 480x854; para 16x256x256 falla porque `torch.export` se detiene en un bucle dependiente de datos. No se han publicado resultados de benchmarks de precision (AJ, delta_avg, occlusion accuracy) completos en la informacion disponible; la model card menciona el protocolo TAP-Vid y DAVIS pero el texto esta truncado.
+TensorRT falla con entradas de tipo `16x256x256` porque `torch.export` se detiene en un bucle dependiente de datos (`queries[:, 0].long().unique().tolist()`, `GuardOnDataDependentSymNode`).
+
+Respecto a precision en TAP-Vid: la model card solo indica el protocolo (query-first, fotogramas redimensionados a 256x256, una consulta por pista en su primer punto visible, seguimiento online) pero no se han incluido los valores numericos finales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria pico en inferencia (fp16, RTX 5060 Ti 16 GB): 885 MiB asignados / 998 MiB reservados para `alltracker` en 480x854; 919 / 1178 MiB para `alltracker-tiny`. Con `torch.compile`: 1273 / 1358 MiB (`alltracker`) y 1198 / 1338 MiB (`alltracker-tiny`).
-- Entrada grande: probado hasta 3000x4000 en fp16 con 5.5 GiB pico asignados y 5.9 GiB reservados, tanto para `alltracker` como para `alltracker-tiny`.
-- Cabe en GPU consumer: si, probado en RTX 5060 Ti 16 GB. No se documentan requisitos minimos de VRAM para resoluciones menores.
-- Opciones de despliegue: backends `portable` y `kernels` de `fastforks`; `torch.compile`; TensorRT no operativo en los casos probados (API publica no disponible o fallo de `torch.export`).
-- Latencia y throughput: 213 ms (kernels) o 385 ms (portable) por clip sintetico de 480x854; no se documenta throughput en clips por segundo.
-- Entorno: CUDA y PyTorch; el modelo base es `aharley/alltracker`.
+- VRAM estimada: en fp16 con entrada 480x854, pico asignado de 770-853 MiB (backend kernels o portable) y reservado de 796-976 MiB; en entrada maxima 3000x4000, pico asignado de 5,5 GiB y reservado de 5,9 GiB.
+- GPU recomendadas: RTX 5060 Ti 16 GB es la GPU de referencia de los benchmarks; funciona en GPUs con al menos 6 GiB de VRAM para resoluciones altas y menos de 1 GiB para resoluciones bajas.
+- Cabe en GPU consumer: si. RTX 3060/4060/5060 con 8 GB o superior admiten la resolucion maxima 3000x4000 en fp16; GPUs con 4 GB pueden trabajar con entradas moderadas.
+- Opciones de despliegue: backend `portable` (PyTorch puro), backend `kernels` (kernels optimizados de `fastforks/kernel-libs`), `torch.compile` y TensorRT (con la limitacion de fallo en entradas con `torch.export` dependiente de datos). No se mencionan vLLM, llama.cpp ni Ollama (no aplica a un modelo de vision).
+- Latencia estimada: 115 ms por ventana de inferencia en 480x854 con `kernels` (4,2x respecto al original de 485 ms) en RTX 5060 Ti; primera llamada de 0,32-0,34 s con `kernels`.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La model card menciona en el protocolo de evaluacion los modelos TAPNext, Track-On, TAPIR y LocoTrack como comparables de la tarea de point tracking. No se dispone de sus especificaciones (parametros, contexto, licencia) en la informacion proporcionada.
+| Modelo | Tipo | Contexto / ventana | Licencia | Pesos disponibles | Rendimiento (480x854, RTX 5060 Ti) |
+|---|---|---|---|---|---|
+| AllTracker | Offline, ConvNeXt, point tracking denso | Ventanas de 16 fotogramas, paso 8 | MIT | Si (en `aharley/alltracker`) | 115 ms (`kernels`) |
+| TAPNext | Online, point tracking | No disponible | No disponible | No disponible | No disponible |
+| TAPIR (deepmind) | Online, point tracking | No disponible | No disponible | No disponible | No disponible |
+| CoTracker (Meta) | Online, transformer | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AllTracker (`alltracker@1`) | no disponible | ventanas de 16 fotogramas, paso 8 | MIT | pesos en `aharley/alltracker` |
-| AllTracker tiny (`alltracker-tiny@1`) | no disponible | ventanas de 16 fotogramas, paso 8 | MIT | pesos en `aharley/alltracker` |
-| TAPNext | no disponible | no disponible | no disponible | no disponible |
-| Track-On | no disponible | no disponible | no disponible | no disponible |
-| TAPIR | no disponible | no disponible | no disponible | no disponible |
-| LocoTrack | no disponible | no disponible | no disponible | no disponible |
+Nota: la model card solo menciona TAPNext como referencia (protocolo query-first), sin datos numericos de comparativa; los modelos CoTracker y TAPIR se citan como alternativas conocidas de la misma tarea, pero sus especificaciones no figuran en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio `fastforks/alltracker` no aloja pesos: solo contiene la model card. Es necesario descargar los pesos del repositorio de los autores (`aharley/alltracker`) y verificar los SHA-256.
-- La model card original se describe como paquete de uso en investigacion; aunque la licencia declarada es MIT y permite uso comercial, conviene revisar las cadenas de licencia del codigo original antes de otros usos.
-- Los datos de entrenamiento incluyen varios datasets (Kubric, PointOdyssey, Dynamic Replica, AutoFlow, VIPER, entre otros) sin entrada de licencia documentada en la ficha ("unstated"); revisar sus terminos para uso comercial.
-- TensorRT no funciona en los casos probados: API publica no disponible en 480x854 y fallo de `torch.export` en 16x256x256 por un bucle dependiente de datos.
-- No se documentan resultados completos de precision (AJ, delta_avg, occlusion accuracy) en la informacion disponible; la evaluacion mencionada esta truncada.
-- Modelo de vision: no tiene capacidades linguisticas, de generacion de texto ni de tool calling.
-- No se documentan sesgos conocidos ni tasas de alucinacion (no aplica en el sentido linguistico), pero la precision del seguimiento en oclusiones depende de la salida de visibilidad.
-- Requiere CUDA y PyTorch; no se documentan backends CPU ni ONNX operativos.
+- La model card indica "Tier: experimental". No se declara como listo para produccion.
+- El repositorio no aloja pesos: la inferencia depende de descargar los ficheros `.pth` de `aharley/alltracker` y verificar el SHA-256; cualquier cambio en el repo original puede romper la integracion.
+- TensorRT falla para entradas `16x256x256` por un bucle dependiente de datos (`queries[:, 0].long().unique().tolist()`), lo que limita el despliegue con ese backend a cierto tipo de entradas.
+- La model card avisa de "research-use package; check them before any other use" en cadenas de codigo original, aunque la licencia declarada es MIT. Verificar antes de uso comercial.
+- Datasets de entrenamiento: Kubric MOVi-F, PointOdyssey, Dynamic Replica, AutoFlow y VIPER aparecen sin entrada de dataset registrada ("unstated"); no hay confirmacion de sus licencias en esta ficha.
+- No se dispone de valores numericos en TAP-Vid en la informacion proporcionada, por lo que no es posible verificar la precision en comparacion con alternativas.
+- Modelo orientado a vision; no soporta texto, tool calling ni razonamiento simbolaico.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no aplica (tarea de estimacion densa; el riesgo es de deriva en seguimiento de largo alcance, no documentado en la card).
 
 ## Enlaces
 
-- Repositorio Hugging Face (model card): https://huggingface.co/fastforks/alltracker
-- Pesos de los autores: https://huggingface.co/aharley/alltracker
-- Codigo de `fastforks`: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original de AllTracker: https://github.com/aharley/alltracker
+- Model card en Hugging Face: https://huggingface.co/fastforks/alltracker
+- Repo de pesos originales (Adam Harley): https://huggingface.co/aharley/alltracker
+- Codigo original: https://github.com/aharley/alltracker (commit e7553135e7b3)
+- Libreria de integracion fastforks: https://github.com/kleinicke/fastforks
+- Kernels fastforks: https://huggingface.co/fastforks/kernel-libs
 - Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/tracking/models/alltracker/card.toml
-- Peso `alltracker.pth`: https://huggingface.co/aharley/alltracker/resolve/c8ba31225828cab9ec512d0627f0f826e641a877/alltracker.pth
-- Peso `alltracker_tiny.pth`: https://huggingface.co/aharley/alltracker/resolve/c8ba31225828cab9ec512d0627f0f826e641a877/alltracker_tiny.pth
+- Configuracion de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/tracking/models/alltracker/card.toml

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mongic/Linly-AI-Chinese-Falcon-7B-gguf",
+  "slug": "mongic-linly-ai-chinese-falcon-7b-gguf",
+  "author": "mongic",
+  "url": "https://huggingface.co/mongic/Linly-AI-Chinese-Falcon-7B-gguf",
+  "created_at": "2026-12-29T11:48:06.000Z",
+  "updated_at": "2026-12-29T11:48:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7444589696,
+  "parameters_human": "7.44B",
+  "storage_bytes": 30696803200,
+  "storage_human": "30.7 GB",
+  "context_length": 2048,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

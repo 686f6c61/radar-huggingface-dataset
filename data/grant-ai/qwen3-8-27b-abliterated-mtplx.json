@@ -30,8 +30,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 5,
-  "downloads_30d": 386,
+  "likes": 4,
+  "downloads_30d": 378,
   "trending_score": 0,
   "parameters": 26895993856,
   "parameters_human": "26.90B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "grantoverton/Qwen3.8-27B-Abliterated-MTPLX",
+  "renamed_at": "2026-12-29T11:12:50.142Z",
   "benchmarks": [],
   "sources": [
     {

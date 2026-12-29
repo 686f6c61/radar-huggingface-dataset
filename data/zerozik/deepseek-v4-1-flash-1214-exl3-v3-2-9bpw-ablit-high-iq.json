@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit-High-IQ",
+  "slug": "zerozik-deepseek-v4-1-flash-1214-exl3-v3-2-9bpw-ablit-high-iq",
+  "author": "zerozik",
+  "url": "https://huggingface.co/zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit-High-IQ",
+  "created_at": "2026-12-29T10:12:14.000Z",
+  "updated_at": "2026-12-29T10:41:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "exllamav3",
+  "languages": [
+    "en",
+    "zh",
+    "ru"
+  ],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "deepseek_v41",
+    "deepseek",
+    "deepseek-v4.1-flash",
+    "exl3",
+    "quantized",
+    "selective-quantization",
+    "high-iq",
+    "moe",
+    "multimodal",
+    "abliterated",
+    "dgx-spark",
+    "gb10",
+    "sm_121",
+    "tensorfold",
+    "dspine2",
+    "looped-transformer",
+    "image-text-to-text",
+    "conversational",
+    "en",
+    "zh",
+    "ru",
+    "dataset:zerozik/dsv41-1214-dgx-spark-benchmarks",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 106869469522,
+  "parameters_human": "106.87B",
+  "storage_bytes": 213923274306,
+  "storage_human": "213.9 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "Hard Intelligence Suite (2x DGX Spark GB10)",
+      "metric": "Hard Suite Pass Rate (18/18)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Refusal & Consistency Eval (100x3 = 300 gens)",
+      "metric": "Hard Refusal Rate (0/300)",
+      "value": 0
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "128K/256K 3-Needle Long-Context Recall",
+      "metric": "128K/256K 3-Needle Recall (3/3)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "dsv41-deep Test-Time Scaling A/B",
+      "metric": "dsv41-deep TTS A/B Pass Rate (4/4)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Defensive AppSec Audit Live Eval",
+      "metric": "AppSec Vulnerability Recall (10/10)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

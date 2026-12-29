@@ -1,99 +1,110 @@
 # WrythmAI/Alok-30B
 
 ## Resumen
-Alok-30B es un modelo multimodal de razonamiento de 29.776.626.688 parámetros en arquitectura densa, desarrollado por Wrythm AI (fundada por Shivraj Gurjar) y publicado con licencia Apache 2.0. Se trata de un fine-tune del modelo base `meta-models/Muse-Glimmer-1.5-30B` orientado a ingeniería de software, razonamiento matemático y científico, flujos de trabajo ejecutables en terminal y comprensión multimodal de documentos e interfaces gráficas.
 
-El modelo combina un backbone de lenguaje de 27,86 mil millones de parámetros con un codificador de visión ViT-G/14 de 1,92 mil millones de parámetros y un proyector, e incorpora una ventana de contexto nativa de 1.000.000 de tokens. Su rasgo diferencial es un dial de razonamiento híbrido (`reasoning_effort`) con cuatro niveles (`off`, `low`, `medium`, `high`) que permite ajustar el coste computacional por petición sin cargar checkpoints distintos.
+Alok-30B es un modelo multimodal de razonamiento de 29.776.626.688 parámetros (aproximadamente 29,78B) desarrollado por Wrythm AI, fundada por Shivraj Gurjar, y publicado bajo licencia Apache 2.0. Se trata de un modelo denso (no MoE) que unifica generación de texto, razonamiento matemático y científico, ingeniería de software, automatización de terminal y grounding multimodal de documentos e interfaces gráficas, todo dentro de un único checkpoint. Su arquitectura se basa en el modelo base meta-models/Muse-Glimmer-1.5-30B y se distribuye en formato safetensors BF16 con la librería transformers.
 
-Su relevancia actual radica en que empaqueta razonamiento, visión, contexto de un millón de tokens y refuerzo de seguridad (defensa frente a inyección de prompts, abstinencia epistémica) en un único checkpoint de pesos abiertos que cabe en una sola GPU de gama alta, con un asistente especulativo companion para acelerar la decodificación.
+El modelo destaca por combinar una ventana de contexto nativa de 1.000.000 de tokens con cuatro modos de razonamiento conmutables por petición mediante el parámetro `reasoning_effort` (off, low, medium y high), lo que permite ajustar la profundidad de cadena de pensamiento y la latencia sin cambiar de checkpoint. Además, cubre inglés y hindi (incluyendo escritura devanagari) y admite peticiones de imagen y texto, lo que lo sitúa en la categoría image-text-to-text.
 
-## Especificaciones tecnicas
+Su relevancia actual radica en ofrecer capacidades de nivel frontera en un tamaño que cabe en una sola GPU o en configuraciones cuantizadas, con un ecosistema abierto que incluye cuantizaciones GGUF oficiales y un modelo asistente para decodificación especulativa. Con apenas 179 descargas y 1 like en el Hub en el momento de la consulta, se trata de un lanzamiento muy reciente (creado el 26 de diciembre de 2026) cuya adopción todavía está por consolidarse.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida 3:1 (39 capas Sliding-Window de 2.048 con RoPE + 13 capas Global NoPE), SwiGLU, GQA con 32 cabezas Q y 2 cabezas KV, QK-Norm y puerta de salida sigmoidea; codificador de visión ViT-G/14 integrado |
-| Parametros totales | 29.776.626.688 (27,86B backbone de lenguaje + 1,92B codificador de visión y proyector) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.000.000 de tokens |
-| Tipos de cuantizacion | No disponible en la información proporcionada; la release oficial se distribuye en `bfloat16` y la model card menciona un motor FP8 estático propio |
-| Idiomas soportados | Inglés (en), hindi en escritura devanagari (hi) y multilingüe |
+| Arquitectura | Transformer denso multimodal (image-text-to-text), basado en meta-models/Muse-Glimmer-1.5-30B |
+| Parámetros totales | 29.776.626.688 (≈29,78B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1.000.000 de tokens (1M) |
+| Tipos de cuantización | BF16 (pesos maestros, 12 shards, 59,58 GB); FP8; GGUF Q8_0, Q6_K, UD-Q4_K_XL; mmproj para visión |
+| Idiomas soportados | Inglés (en), hindi (hi) y multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (12 shards, 59,58 GB en `bfloat16`); repo de 59,6 GB |
+| Formato de pesos | Safetensors (BF16) y GGUF |
 
 ## Arquitectura y entrenamiento
-Alok-30B emplea un transformer denso de 52 capas con dimensión oculta de 6.656 y dimensión FFN de 20.480 con activación SwiGLU. La atención alterna en proporción 3:1 entre capas de ventana deslizante de 2.048 tokens con RoPE y capas globales sin codificación posicional (NoPE), lo que reduce el coste de la caché KV: con solo 2 cabezas KV y `head_dim` de 128, la model card cifra la caché en aproximadamente 0,26 GB a 32K tokens y 7,0 GB a 1M tokens en FP8. El vocabulario supera los 200.000 tokens e incluye cobertura de código, STEM, inglés, hindi en devanagari y otros idiomas.
 
-La parte multimodal se resuelve con un codificador ViT-G/14 nativo de 1,8B parámetros y un proyector, lo que habilita la pipeline `image-text-to-text`. El razonamiento se controla mediante `reasoning_effort` en la plantilla de chat: en `off` (Alok Instant) no se emiten tokens de pensamiento y la latencia es mínima; en `high` (Alok High) se activa razonamiento y verificación máximos. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO, por lo que esos datos no están disponibles. Sí se acompaña de un modelo asistente especulativo (`WrythmAI/Alok-30B-assistant`) y de scripts de decodificación propietarios (`alok_metal_decoder_v4.py`, con grafos HIP y FP8 estático, y `alok_apex_high.py` para el modo High sin oráculo).
+Alok-30B es un transformer denso de aproximadamente 29,78B de parámetros construido sobre el modelo base meta-models/Muse-Glimmer-1.5-30B. Al ser denso, todos los parámetros participan en cada token generado, lo que simplifica el despliegue frente a arquitecturas MoE pero implica un coste de cómputo proporcional al tamaño completo. El checkpoint integra capacidades de visión (pipeline image-text-to-text) y un mecanismo de razonamiento híbrido con cuatro niveles seleccionables por petición: `Alok Instant` (sin cadena de pensamiento), `Alok Low`, `Alok Medium` y `Alok High`, controlados mediante el campo `reasoning_effort` con valores `"off"`, `"low"`, `"medium"` y `"high"`.
+
+La model card menciona etiquetas think para el modo de razonamiento, si bien el modo Instant se presenta con cero fugas de pensamiento (0/26). El ecosistema incluye un modelo asistente separado, Alok-30B-assistant (1,75 GB), descrito como un borrador paralelo por bloques DFlash-2 con cabeza de supervivencia D3Tree y DTW sin deriva, orientado a decodificación especulativa. Asimismo, el repositorio de GitHub citado incluye componentes como AlokMetalDecoderV4 y el motor Alok High. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno con contexto de hasta 1.000.000 de tokens.
-- Razonamiento híbrido ajustable por petición mediante `reasoning_effort` (`off`, `low`, `medium`, `high`), sin cambiar de checkpoint.
-- Programación y ejecución de software: la model card reporta 95,12% en HumanEval (164/164 ejecutado en sandbox) y 92,9% en tareas de ingeniería de software con múltiples invariantes de estado (100% en pass@4).
-- Automatización de terminal y bases de datos: puntuación declarada del 100,0% en 10 tareas de Bash, SQLite, JSONL, CSV y expresiones regulares ejecutadas en sandbox.
-- Matemáticas simbólicas y computación científica: 100,0% en 14 tareas de física y matemática simbólica verificadas con equivalencia exacta en SymPy; 90,0% en SciPy/SymPy según la model card.
-- Visión multimodal: encoder ViT-G/14 con grounding de GUI de escritorio en 16 pantallas (100,0% en cajas delimitadoras normalizadas) e inmunidad declarada de 4/4 frente a inyección de prompts visual.
-- Seguridad y abstención: defensa frente a inyección de prompts textual (100,0% en 8 ataques según la model card, dato truncado en el material disponible) y abstención epistémica del 100,0% en 20 trampas de citas no verificables.
-- Capacidades multilingües centradas en inglés e hindi (devanagari), con etiqueta multilingüe genérica.
-- Compatibilidad con endpoints y tooling estándar de transformers; la model card menciona scripts propios de despliegue de alto rendimiento.
+
+- Generación de texto conversacional en inglés y hindi (incluida escritura devanagari).
+- Razonamiento matemático y científico con cuatro niveles de profundidad controlables por petición.
+- Generación de código e ingeniería de software, con verificación ejecutable de soluciones.
+- Automatización de terminal y ejecución de comandos (CLI/SQLite).
+- Capacidades multimodales de visión: grounding de documentos e interfaces gráficas de escritorio.
+- Ventana de contexto nativa de 1.000.000 de tokens para tareas de contexto largo.
+- Modo de razonamiento híbrido con conmutación instantánea entre Instant, Low, Medium y High.
+- Soporte multilingüe más allá del inglés y el hindi (etiqueta multilenguaje en los metadatos).
+- Compatibilidad con endpoints y despliegue vía transformers.
 
 ## Casos de uso
-- Automatización de operaciones en terminal: el modelo puede ejecutar y encadenar comandos de Bash, consultas SQLite y procesado de JSONL/CSV/Regex en entornos sandbox, lo que encaja en pipelines de mantenimiento de infraestructura donde se requiere ejecución verificable en lugar de solo generación de texto.
-- Ingeniería de software con invariantes de estado: los resultados declarados de 92,9% en tareas con múltiples invariantes y 100% en pass@4 lo hacen adecuado para reparación de bugs, refactorizaciones complejas y tareas donde las pruebas de regresión deben mantenerse verdes.
-- Asistentes de programación en IDE o CI/CD: con 95,12% en HumanEval y soporte de contexto de 1M tokens, puede revisar repositorios completos y ficheros concatenados sin troceado agresivo, generando parches y explicaciones.
-- Simbología matemática y científica asistida: el 100% en tareas de física y matemática simbólica verificado con SymPy lo hace útil para derivación simbólica, comprobación de identidades y resolución de problemas analíticos en cuadernos o pipelines de cálculo.
-- Automatización de interfaces gráficas y RPA: el grounding de GUI con 100% en pantallas de 18 widgets y la inmunidad a inyección visual lo habilitan para agentes de escritorio que hacen clic, rellenan formularios y navegan aplicaciones.
-- Atención al cliente y soporte con documentos extensos: la ventana de 1M tokens permite cargar manuales, contratos o historiales completos y responder con citas, con el modo Instant (`off`) para baja latencia en conversación y el modo High para consultas complejas.
-- Análisis multimodal de documentos: extracción de información de capturas, diagramas o documentos escaneados combinando el encoder ViT-G/14 con razonamiento textual de contexto largo.
-- Defensa frente a ataques de prompt injection en aplicaciones expuestas: la model card declara robustez frente a inyección textual y visual, útil en clasificación y filtrado de entradas no confiables.
-- Abstinencia ante información no verificable: su comportamiento de no fabricar citas lo hace aplicable en asistentes de investigación donde las alucinaciones sobre referencias son costosas.
+
+- Asistencia en ingeniería de software: el modelo puede resolver tareas de programación con verificación ejecutable de pruebas, integrándose en pipelines de CI/CD para corregir y validar parches antes de fusionarlos, gracias a su modo High con pass@4 del 100% en Stateful SWE.
+- Atención al cliente en hindi e inglés: al soportar ambos idiomas y una ventana de 1M tokens, puede gestionar conversaciones multi-turno extensas y recuperar información de historiales largos sin truncar el contexto.
+- Automatización de terminal y bases de datos: con el modo Medium alcanza un 100% en CLI/SQLite según los datos del autor, lo que lo hace apto para agentes que ejecutan comandos y consultas SQL de forma verificable.
+- Analysis documental multimodal: el pipeline image-text-to-text permite extraer y razonar sobre información de documentos e interfaces gráficas, útil en tareas de grounding de escritorio y formularios.
+- Tutorización matemática y científica: los niveles Low y High permiten adaptar la profundidad de razonamiento a la dificultad del problema, con un rendimiento del 100% en HLE Physics en modo Low.
+- Razonamiento de contexto largo: su ventana de 1.000.000 de tokens permite analizar repositorios completos, libros o registros extensos en una sola pasada.
+- Respuestas de baja latencia: el modo Instant (sin cadena de pensamiento) ofrece respuestas inmediatas con un 86,59% en HumanEval y un 95,0% en GSM8K, adecuado para aplicaciones interactivas sensibles a la latencia.
+- Despliegue con decodificación especulativa: combinando el modelo maestro con Alok-30B-assistant se puede acelerar la generación en entornos de producción.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Alok-30B (High) | Qwen2.5-32B-Instruct | Mistral-Small-3-24B | Muse-Glimmer-1.5-30B (pares) |
-|---|---:|---:|---:|---:|
-| HumanEval (164/164, sandbox) | 95,12% | 84,8% | 84,8% | 76,22% |
-| ARC-Challenge (test) | 95,8% (96,7% Instant/Low) | 85,7% | 84,6% | 84,0% |
-| MATH-500 (SymPy exacto) | 78,0% | 75,5% | 70,6% | 62,5% |
-| GSM8K (test) | 95,0% (Instant) | 91,6% | 86,2% | 93,0% |
-| MBPP-Sanitized (sandbox) | 77,5% (82,5% p@4) | — | — | — |
+Los datos provienen de la model card del autor; no se indican las condiciones exactas de evaluación para todas las métricas.
 
-Evaluaciones propias adicionales declaradas por la model card (no comparables con terceros): automatización CLI/SQLite 100,0% (10 tareas), física y matemática simbólica 100,0% (14 tareas, equivalencia SymPy exacta), barreras de política empresarial 100,0% (8 tareas), grounding multimodal de GUI 100,0% (16 pantallas), abstención ante citas no verificables 100,0% (20 trampas). El dato de defensa ante inyección de prompts textual aparece truncado en el material disponible.
+| Modo | Benchmark | Resultado |
+|---|---|---|
+| Instant (off) | ARC-C | 96,7% |
+| Instant (off) | GSM8K | 95,0% |
+| Instant (off) | HumanEval | 86,59% |
+| Low | HLE Physics | 100,0% |
+| Low | ARC-C | 96,7% |
+| Low | MATH-500 | 78,0% |
+| Low | MBPP | 77,5% |
+| Medium | FrontierCode SWE | 92,9% |
+| Medium | CLI/SQLite | 100,0% |
+| Medium | HLE | 92,9% |
+| High | HumanEval ZO | 95,12% (96,34% p@4) |
+| High | Stateful SWE | 92,9% (100% p@4) |
+| High | GUI y HLE | 100% |
 
-Rendimiento de decodificación reportado con el motor propietario FP8 (`alok_metal_decoder_v4.py`): 15.452 tokens/s en prefill y 79,2 tokens/s en decodificación autorregresiva, con 0/226 de deriva DTW verificada.
+La model card cita además un 95,8% en una categoría de razonamiento científico y matemático cuyo benchmark concreto no se detalla en la información disponible. No se han publicado comparativas de estos resultados con modelos similares en la información proporcionada.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en `bfloat16` (formato de la release, 59,58 GB de pesos) hacen falta aproximadamente 64 GB de VRAM o más, sin contar caché KV ni overhead; en cuantización FP8 mencionada para el motor propio, el peso bajaría alrededor de 30 GB.
-- Caché KV: la model card estima unos 0,26 GB a 32K tokens y unos 7,0 GB a 1M tokens en FP8, gracias a las 2 cabezas KV y a las capas NoPE globales.
-- GPU recomendadas: A100 80GB, H100 80GB o H200 para `bfloat16` con contexto largo; en FP8 y con menor contexto, tarjetas de 48 GB (L40S, A6000) podrían ser suficientes, aunque no hay cifras oficiales.
-- ¿Cabe en consumer GPU? En `bfloat16` no cabe en RTX 4090 (24 GB). Con cuantizaciones de 4 bits (no publicadas oficialmente) podría acercarse a 16-18 GB de pesos, pero no hay GGUF ni GPTQ oficiales en la información disponible, por lo que no se puede garantizar el despliegue en consumer.
-- Opciones de despliegue: librería `transformers` (etiqueta oficial), integración con endpoints (tag `endpoints_compatible`), y scripts propios `alok_metal_decoder_v4.py` y `alok_apex_high.py`. La model card no menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 15.452 tokens/s en prefill y 79,2 tokens/s en decodificación con el motor FP8 propio; no se reportan latencias para `transformers` estándar.
-- Modelo asistente especulativo: `WrythmAI/Alok-30B-assistant` (DFlash-2) para decodificación especulativa, con requisitos adicionales de memoria no detallados.
+
+- VRAM estimada para BF16: los pesos maestros ocupan 59,58 GB en 12 shards, por lo que la inferencia en BF16 requiere al menos dos GPU de 80 GB (A100/H100) o una única GPU con memoria suficiente y soporte de FP8 (el repositorio incluye un motor FP8).
+- Cuantizaciones GGUF: Q8_0 (98,92% de retención de calidad declarada), Q6_K (98,63%) y UD-Q4_K_XL (96,42%), lo que permite reducir la huella para caber en GPUs de consumo de gama alta.
+- GPU recomendadas: A100 o H100 de 80 GB para BF16; RTX 4090 (24 GB) viable con cuantizaciones agresivas como UD-Q4_K_XL.
+- Cabe en GPU de consumo solo con cuantización; en BF16 no es viable en una RTX 4090.
+- Opciones de despliegue: librería transformers (pipeline image-text-to-text), GGUF vía llama.cpp/Ollama, más los scripts y motores del repositorio de GitHub (AlokMetalDecoderV4, Alok High). No se confirma soporte de vLLM o TGI en la información disponible.
+- Decodificación especulativa: la integración con Alok-30B-assistant (1,75 GB) está orientada a acelerar la generación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HumanEval | MATH-500 | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Alok-30B | 29,78B densos | 1M | 95,12% | 78,0% | Apache 2.0 | Pesos abiertos en HF |
-| Qwen2.5-32B-Instruct | 32,5B densos | 32K nativo (128K con RoPE scaling) | 84,8% | 75,5% | Apache 2.0 | Pesos abiertos |
-| Mistral-Small-3-24B | 24B densos, multimodal | 128K | 84,8% | 70,6% | Apache 2.0 | Pesos abiertos |
-| Muse-Glimmer-1.5-30B | 30B (modelo base) | No disponible | 76,22% | 62,5% | No disponible en el material | Pesos abiertos (base referenciada) |
-
-Frente a sus pares de 24-32B, Alok-30B destaca en HumanEval y MATH-500 según los datos de la propia model card, y sobre todo en longitud de contexto (1M frente a 32K-128K) y en capacidades multimodales. La comparativa procede íntegramente del README del autor y no está verificada de forma independiente.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría o tamaño, por lo que no se puede elaborar una tabla comparativa fiable.
 
 ## Limitaciones y advertencias
-- Los benchmarks reportados proceden de la model card del autor y de evaluaciones propias del modelo, no de terceros independientes; el dato de defensa frente a inyección de prompts textual está truncado en el material disponible.
-- Riesgo de alucinación: aunque la model card declara 100% de abstención en 20 trampas de citas, esto es una evaluación acotada y no garantiza un comportamiento consistente en dominios abiertos.
-- Idiomas: la cobertura multilingüe real se limita a inglés y hindi (devanagari) según la documentación; no hay datos de rendimiento en castellano ni en otras lenguas europeas.
-- Sesgos conocidos: no hay información sobre evaluación de sesgos o seguridad más allá de las pruebas de inyección de prompts.
-- El contexto de 1M tokens es nativo, pero no se documentan resultados de "aguja en un pajar" ni de degradación con longitud; el coste de KV cache a 1M es de unos 7 GB en FP8.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, redistribución y modificación con atribución; conviene revisar las obligaciones sobre el modelo base `meta-models/Muse-Glimmer-1.5-30B`, cuya licencia no está en el material.
-- Despliegue en producción: el motor de alto rendimiento (`alok_metal_decoder_v4.py`) y el modo `alok_apex_high.py` son scripts propios del autor, sin documentación pública de soporte; el soporte estándar en vLLM, llama.cpp o Ollama no está confirmado.
-- Precaución: el modelo tiene visor de imagen integrado; debe tratarse cualquier entrada visual como no confiable hasta que la inmunidad frente a inyección visual esté verificada externamente.
-- Reputación de la publicación: 0 descargas y 1 like en el momento de la consulta; la validación comunitaria es mínima.
+
+- Es un lanzamiento muy reciente (creado en diciembre de 2026) con adopción limitada (179 descargas, 1 like), por lo que la madurez de sus herramientas y comunidad está por verificar.
+- Los benchmarks proceden de la model card del propio autor y, en varios casos, no se especifican las condiciones de evaluación ni el detalle de los benchmarks citados (por ejemplo, la categoría del 95,8%).
+- El modelo base es meta-models/Muse-Glimmer-1.5-30B, por lo que puede heredar sesgos y limitaciones del mismo; no se documentan análisis de sesgo.
+- Riesgo de alucinación inherente a los modelos de lenguaje densos, especialmente en el modo Instant sin cadena de pensamiento.
+- El soporte de idiomas verificado se limita a inglés e hindi; el alcance real del etiquetado "multilingüe" no está documentado.
+- El modo Instant presenta fugas de razonamiento reportadas como cero, pero no hay evaluación independiente que lo confirme.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo se apoya en un modelo base cuyas condiciones de uso conviene revisar.
+- El tamaño en BF16 (59,58 GB) y el contexto de 1M requieren hardware de gama alta y configuraciones de memoria específicas para producción.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/WrythmAI/Alok-30B
-- Modelo asistente especulativo: https://huggingface.co/WrythmAI/Alok-30B-assistant
+- Cuantizaciones GGUF oficiales: https://huggingface.co/WrythmAI/Alok-30B-GGUF
+- Modelo asistente (drafter): https://huggingface.co/WrythmAI/Alok-30B-assistant
+- Repositorio de código en GitHub: https://github.com/wrythmai/Alok-30B
+- Colección oficial: https://huggingface.co/collections/WrythmAI/alok-30b-6b2f8e1718d2a81a94884c5a
+- Sitio web de Wrythm AI: https://wrythm.tech
+- Cuenta de X: https://x.com/wrythmai
+- Contacto: ai@wrythm.tech
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Modelo base referenciado: `meta-models/Muse-Glimmer-1.5-30B` (no se proporciona URL directa en la información disponible)

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "krotreaksmey/khmerAndEnglishTranslate",
+  "slug": "krotreaksmey-khmerandenglishtranslate",
+  "author": "krotreaksmey",
+  "url": "https://huggingface.co/krotreaksmey/khmerAndEnglishTranslate",
+  "created_at": "2026-12-29T08:03:32.000Z",
+  "updated_at": "2026-12-29T08:15:55.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "km",
+    "en"
+  ],
+  "tags": [
+    "transformer_seq2seq",
+    "translation",
+    "transformer",
+    "pytorch",
+    "khmer",
+    "english",
+    "sentencepiece",
+    "km",
+    "en",
+    "dataset:krotreaksmey/khmer-translate-English",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 252149619,
+  "storage_human": "252 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Khmer to English Translation",
+      "dataset": "OOD Conversational Benchmark (60 unseen pairs)",
+      "metric": "BLEU-4 (Beam=4, w/ Formal Normalizer)",
+      "value": 25.73
+    },
+    {
+      "task": "Khmer to English Translation",
+      "dataset": "OOD Conversational Benchmark (60 unseen pairs)",
+      "metric": "BLEU-4 (Beam=4, Raw)",
+      "value": 24
+    },
+    {
+      "task": "Khmer to English News Translation",
+      "dataset": "Asian Language Treebank (ALT) Test (150 sample)",
+      "metric": "BLEU-4 (Beam=4)",
+      "value": 12.46
+    }
+  ],
+  "sources": []
+}

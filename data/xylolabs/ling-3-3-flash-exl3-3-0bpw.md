@@ -2,124 +2,127 @@
 
 ## Resumen
 
-Ling-3.3-flash-EXL3-3.0bpw es una cuantización en formato EXL3 (exllamav3) a 3,0 bits por peso del modelo inclusionAI/Ling-3.3-flash, creada por Xylolabs para su uso en TabbyAPI en modo solo texto. El modelo base es un MoE multimodal nativo de 560.000 millones de parámetros totales y 25.000 millones activos por token, con ventana de contexto de 1 millón de tokens y soporte de texto, imagen y vídeo; esta versión cuantizada conserva únicamente la capacidad de generación de texto en inglés y chino.
+Ling-3.3-flash-EXL3-3.0bpw es una cuantizacion en formato EXL3 (ExLlamaV3) a 3,0 bits por peso del modelo inclusionAI/Ling-3.3-flash, publicada por Xylolabs el 26 de diciembre de 2026. El modelo base es un MoE multimodal nativo con 560.000 millones de parametros totales y 25.000 millones activos por token, desarrollado por inclusionAI (grupo Ant/Alipay) y capacitado para texto, imagen y video en una ventana de contexto de 1 millon de tokens.
 
-La relevancia de esta publicación radica en el compromiso entre tamaño y fidelidad: el repositorio ocupa 225,3 GB, unos 52 GB menos que el GGUF Q3_K_M del mismo modelo, y presenta una divergencia KL en chat de 0,0797 frente a 0,0960 del Q3_K_M, es decir, mejor fidelidad con menor huella de disco. Según la model card, con 32.768 tokens de contexto requiere unos 231 GB de memoria en GPU y alcanza 23,6 tokens por segundo en dos NVIDIA H200.
+Esta version cuantizada es solo de texto y reduce el peso del repositorio a 225,3 GB, unos 52 GB menos que el GGUF Q3_K_M del mismo autor, con una divergencia KL inferior en chat (0,082 frente a 0,095) y un 91,0% de coincidencia top-1 con el modelo original. La ficha tecnica de Xylolabs la orienta a TabbyAPI y a despliegues con mas de 235 GB de memoria de GPU NVIDIA, lo que la situa en el terreno de servidores H200 o configuraciones de multiples GPUs.
 
-Se trata de un artefacto destinado a despliegue local en clústeres con múltiples GPUs de gran memoria, no a equipos de consumo. La licencia es MIT, igual que el modelo original.
+Su relevancia actual radica en que permite ejecutar un modelo de 560B de parametros con calidad cercana al original usando pesos de 3 bits, algo impensable con cuantizaciones de 4 o 8 bits a ese tamano. Incluye ademas soporte opcional de decodificacion especulativa mediante el drafter DSpark de inclusionAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (etiqueta `bailing_hybrid`) con atención y componentes híbridos; multimodal en el modelo base |
-| Parametros totales | 112.634.871.488 (metadatos del Hub, pesos cuantizados a 3,0 bpw); 560B en el modelo base original según la model card |
-| Parametros activos | 25B por token (modelo base) |
-| Longitud de contexto | 1M tokens en el modelo base; 32.768 tokens configurados en el ejemplo de despliegue de la model card |
-| Tipos de cuantizacion | EXL3 a 3,0 bits por peso (exl3, 3-bit, exllamav3) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | MoE hibrido (tag `bailing_hybrid`), multimodal nativo en el modelo original; esta cuantizacion es solo de texto |
+| Parametros totales | 560.000 millones (modelo base) |
+| Parametros activos | 25.000 millones por token |
+| Longitud de contexto | 1 millon de tokens en el modelo base; ejemplo de despliegue con 32.768 tokens |
+| Tipos de cuantizacion | EXL3 a 3,0 bpw (3 bits por peso) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors con formato EXL3 para exllamav3 |
+| Formato de pesos | Safetensors con cuantizacion EXL3 (libreria `exllamav3`) |
+| Tamano del repositorio | 228,8 GB (pesos principales de 225,3 GB) |
+| Modelo base | inclusionAI/Ling-3.3-flash |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ling-3.3-flash es un MoE multimodal nativo de 560B parámetros totales con 25B activos por token, etiquetado como `bailing_hybrid` en el Hub, lo que indica una arquitectura híbrida con atención y componentes recurrentes o de estado. El modelo acepta entradas de texto, imagen y vídeo en una ventana de 1M tokens. Esta versión de Xylolabs es una cuantización de solo texto: se han eliminado los componentes de visión y se ha aplicado cuantización EXL3 a 3,0 bpw, generando 112.634.871.488 parámetros almacenados en un repositorio de 225,5 GB.
+El modelo base Ling-3.3-flash es un MoE multimodal nativo con 560B de parametros totales y 25B activos por token, disenado para aceptar entradas de texto, imagen y video en una ventana de contexto de 1M de tokens. La arquitectura se etiqueta como `bailing_hybrid`, lo que indica un diseno hibrido del que no se detallan componentes concretos en la informacion disponible. La cuantizacion EXL3 de Xylolabs mantiene la estructura del modelo pero elimina las capacidades multimodales, dejando un modelo estrictamente de texto.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, dado que la model card del cuantizador no los detalla. La model card del modelo base sí reporta mejoras sustanciales en razonamiento científico, automatización y fiabilidad factual respecto a Ling-3.2-flash, lo que sugiere etapas de post-entrenamiento orientadas a razonamiento y reducción de alucinación, pero no se especifica el método. La cuantización EXL3 permite cargar el modelo en ExLlamaV3; según la model card, la versión 1.7.6 de ExLlamaV3 no puede cargar este modelo y se requiere la rama `ling-3.3` del fork de Xylolabs.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de alineamiento como RLHF o DPO. Si se conoce que el modelo base incluye un mecanismo de razonamiento controlable mediante la clave `enable_thinking` en los kwargs de la plantilla de chat, y que existe un drafter especulativo DSpark de inclusionAI (a 4 bpw, 4 GB) que Xylolabs empaqueta como opcion para TabbyAPI.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento, con modo de pensamiento activable o desactivable mediante `enable_thinking` en `chat_template_kwargs`.
-- Razonamiento científico y resolución de problemas complejos, con mejoras reportadas en Terminal-Bench-Science 0.1 y HLE Diamond frente a Ling-3.2-flash.
-- Automatización de flujos de trabajo multi-paso, con puntuación de 78,7 en AutomationBench-AA.
-- Comprensión de documentos profesionales y fiabilidad factual mejorada, con reducción del 40 % en tasa de alucinación en AA-Omniscience.
-- Soporte de tool calling y agentes según las etiquetas del Hub (`reasoning`) y el uso previsto en instrucciones para agentes de código.
-- Multilingüe limitado a inglés y chino.
-- En esta versión cuantizada no hay soporte de visión ni vídeo: es solo texto.
+- Generacion de texto y conversacion multi-turno en ingles y chino.
+- Razonamiento y resolucion de problemas complejos, con la mejora en HLE Diamond (de 18,5 a 37,1) y Terminal-Bench-Science 0.1 (de 19,1% a 39,0%) respecto a Ling-3.2-flash.
+- Automatizacion de flujos de trabajo de multiples pasos, con AutomationBench-AA subiendo de 64,4 a 78,7.
+- Comprension de documentos profesionales (GDP.pdf: 38,0% de tareas completamente resueltas).
+- Modo de razonamiento activable o desactivable mediante `chat_template_kwargs` con `enable_thinking`.
+- Decodificacion especulativa opcional con el drafter DSpark (`--draft-mode mtp`), que pasa de 27 a 62 tokens por segundo en una peticion individual.
+- Fiabilidad factual mejorada: en AA-Omniscience reduce la tasa de alucinacion un 40%, de 34,7% a 20,8%, y sube la precision de 31,8% a 34,0%.
+- Capacidades multimodales (texto, imagen y video) solo presentes en el modelo base, no en esta cuantizacion.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en inglés y chino: el modelo gestiona conversaciones multi-turno con hasta 32.768 tokens de contexto en el despliegue recomendado, suficiente para historiales largos e integración de documentación de producto.
-- Generación y revisión de código en pipelines de CI/CD: el soporte de tool calling y razonamiento multi-paso permite integrarlo como agente que ejecuta pruebas, interpreta errores y propone parches.
-- Automatización de flujos de trabajo complejos: su puntuación de 78,7 en AutomationBench-AA lo hace adecuado para orquestar tareas encadenadas con múltiples llamadas a herramientas.
-- Análisis de documentos profesionales: la mejora en GDP.pdf (38,0 % de tareas con todos los requisitos cumplidos) lo hace útil para extracción y verificación de información en informes técnicos y financieros.
-- Asistente de investigación científica: el incremento en Terminal-Bench-Science 0.1 (de 19,1 % a 39,0 %) permite usarlo como apoyo en razonamiento científico y resolución de problemas complejos.
-- Generación de texto a gran escala con requisitos de fidelidad: la divergencia KL de 0,0797 en chat y el 91,1 % de coincidencia top-1 frente al original lo hacen viable para tareas donde la cuantización agresiva a 3 bits no degrada en exceso la calidad.
-- Despliegue en entornos con memoria limitada a 231 GB: frente al GGUF Q3_K_M (277,7 GB) ahorra unos 52 GB con mejor KL, lo que facilita ejecutarlo en dos H200.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 1M de tokens de contexto en el original (32.768 configurados en el ejemplo de despliegue), lo que permite mantener historial extenso y documentacion de producto sin truncar.
+- Automatizacion de flujos de trabajo agente: gracias a su puntuacion de 78,7 en AutomationBench-AA y a la etiqueta de modelo de razonamiento, puede encadenar pasos secuenciales con planificacion intermedia desactivable cuando no se necesita.
+- Analisis de documentos profesionales: el modelo resuelve completamente el 38% de las tareas de GDP.pdf, util para extraccion estructurada, resumenes y verificacion de requisitos sobre PDFs extensos.
+- Revision de codigo y resolucion de incidencias: con el incremento a 39,0% en Terminal-Bench-Science, puede emplearse en tareas de terminal y depuracion, aunque no se documentan resultados de HumanEval en la informacion disponible.
+- Generacion de texto de calidad con cuantizacion de 3 bits en produccion: la KL de 0,082 frente al original permite servir un 560B con 225 GB en dos H200, reduciendo coste de memoria frente a cuantizaciones de 4-8 bits.
+- Razonamiento cientifico y tecnico: las mejoras en HLE Diamond lo hacen util para tareas analiticas de dominio, donde la tasa de alucinacion reducida (20,8% en AA-Omniscience) resulta critica.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cuantización (divergencia KL respecto al modelo original y coincidencia top-1 en chat), no benchmarks de tareas:
+La informacion disponible no incluye benchmarks clasicos como MMLU, HumanEval o GSM8K. Se presentan los indices publicados para el modelo base y las metricas de fidelidad de cuantizacion.
 
-| Cuantizacion | Tamano | KL chat | KL WikiText-2 | KL held-out | KL 32K | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Q5_K_M (GGUF) | 406,0 GB | 0,0410 | 0,0144 | 0,0156 | 0,0123 | 94,2 % |
-| NVFP4 | 341,8 GB | 0,0642 | 0,0337 | 0,0255 | 0,0286 | 92,7 % |
-| Q4_K_M (GGUF) | 336,9 GB | 0,0575 | 0,0278 | 0,0248 | 0,0238 | 93,1 % |
-| MLX 4-bit | 325,7 GB | 0,0568 | 0,0321 | 0,0261 | 0,0282 | 93,0 % |
-| Q3_K_M (GGUF) | 277,7 GB | 0,0960 | 0,0670 | 0,0460 | 0,0608 | 90,8 % |
-| MLX 3-bit | 257,2 GB | 0,0974 | 0,0926 | 0,0614 | 0,0837 | 90,1 % |
-| IQ3_M (GGUF) | 255,2 GB | 0,1273 | 0,0903 | 0,0639 | 0,0991 | 89,4 % |
-| EXL3 3,0 bpw | 225,3 GB | 0,0797 | 0,0634 | 0,0432 | 0,0570 | 91,1 % |
-| IQ2_M (GGUF) | 194,4 GB | 0,2137 | 0,2223 | 0,1361 | 0,1899 | 85,6 % |
-| V3sr IQ2_XS-Q6p | 173,5 GB | 0,3153 | 0,3745 | 0,2372 | 0,6223 | 81,8 % |
-| IQ2_S (GGUF) | 171,0 GB | 0,2681 | 0,3267 | 0,1743 | 0,2592 | 84,1 % |
-| IQ1_M (GGUF) | 139,1 GB | 0,4259 | 0,6822 | 0,3596 | 0,5224 | 78,9 % |
-
-Resultados del modelo base Ling-3.3-flash reportados en la model card (frente a Ling-3.2-flash):
+### Indices del modelo base (Ling-3.3-flash)
 
 | Benchmark | Ling-3.2-flash | Ling-3.3-flash |
 |---|---:|---:|
 | Artificial Analysis Intelligence Index v5.1.1 | 30 | 41 |
-| Terminal-Bench-Science 0.1 | 19,1 % | 39,0 % |
+| Terminal-Bench-Science 0.1 (%) | 19,1 | 39,0 |
 | HLE Diamond | 18,5 | 37,1 |
 | AutomationBench-AA | 64,4 | 78,7 |
-| GDP.pdf (tareas completas) | 24,8 % | 38,0 % |
-| AA-Omniscience (tasa de alucinación) | 34,7 % | 20,8 % |
-| AA-Omniscience (precisión) | 31,8 % | 34,0 % |
+| GDP.pdf (% tareas completas) | 24,8 | 38,0 |
+| AA-Omniscience, tasa de alucinacion (%) | 34,7 | 20,8 |
+| AA-Omniscience, precision (%) | 31,8 | 34,0 |
+
+### Fidelidad de la cuantizacion EXL3 frente al original
+
+| Cuantizacion | Tamano | KL chat | KL WikiText-2 | KL held-out | KL 32K | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs Q3_K_M | 277,7 GB | 0,0950 | 0,0670 | 0,0460 | 0,0608 | 90,8% |
+| Xylolabs MLX 3-bit | 257,2 GB | 0,0974 | 0,0926 | 0,0614 | 0,0837 | 90,1% |
+| Xylolabs IQ3_M | 255,2 GB | 0,1247 | 0,0903 | 0,0639 | 0,0991 | 89,5% |
+| **Xylolabs EXL3 3.0 bpw** | **225,3 GB** | **0,0823** | **0,0634** | **0,0439** | **0,0563** | **91,0%** |
+| Xylolabs IQ2_M | 194,4 GB | 0,2112 | 0,2223 | 0,1361 | 0,1899 | 85,7% |
+| Xylolabs EXL3 2.25 bpw | 168,4 GB | 0,1423 | 0,1639 | 0,0979 | 0,1452 | 88,3% |
+
+La divergencia KL se mide respecto al original en el codigo de inclusionAI (menor es mejor) y Top-1 indica con que frecuencia ambos modelos eligen el mismo token de chat.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 231 GB en GPU con 32.768 tokens de contexto y caché de 32.768, según la model card; el repositorio ocupa 225,5 GB en disco.
-- GPUs recomendadas: dos NVIDIA H200 son la configuración de referencia para alcanzar 23,6 tokens por segundo con 32.768 tokens de contexto.
-- No cabe en GPUs de consumo: incluso las RTX 4090 (24 GB) quedarían muy lejos de los 231 GB necesarios.
-- Opciones de despliegue: TabbyAPI con la rama `ling-3.3` del fork de ExLlamaV3 de Xylolabs (commit `e3fead4f08` de TabbyAPI y commit `4e7b1ed980` de exllamav3-ling); se requiere Python 3.10 a 3.14.
-- Latencia y throughput: 23,6 tokens por segundo con 32.768 tokens de contexto en dos H200.
-- ExLlamaV3 1.7.6 no puede cargar el modelo; es obligatorio aplicar el parche de la rama `ling-3.3`.
+- Memoria de GPU: mas de 235 GB de memoria NVIDIA para el ejemplo de despliegue a 32.768 tokens de contexto; el repo pesa 228,8 GB.
+- GPU recomendadas: dos NVIDIA H200 en el ejemplo oficial de TabbyAPI a 32K de contexto.
+- Cabe en consumer GPU: no; los 225 GB de pesos quedan muy por encima de cualquier GPU consumer (24 GB en RTX 4090).
+- Opciones de despliegue: TabbyAPI con el branch de Xylolabs de ExLlamaV3 (commit `3adcc568...`); ExLlamaV3 1.7.6 no puede cargar este modelo.
+- Decodificacion especulativa: `--draft-mode mtp` con el drafter DSpark a 4 bpw (4 GB).
+- Latencia y throughput: 27 tokens/s con un prompt y 62 tokens/s con el drafter en una peticion; con ocho peticiones simultaneas el drafter no aporta ganancia.
+- Requisitos de entorno: git, Python 3.10 a 3.14.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Parametros | Contexto | Licencia | Calidad de cuantizacion (KL chat) |
+| Modelo | Parametros | Contexto | Licencia | Formato / Tamano | Disponibilidad |
 |---|---|---|---|---|---|
-| EXL3 3,0 bpw (este) | 225,3 GB | 112.634.871.488 almacenados (560B base) | 32.768 configurado (1M en el base) | MIT | 0,0797 |
-| Q3_K_M GGUF | 277,7 GB | 560B base | no disponible | MIT (el base) | 0,0960 |
-| MLX 3-bit | 257,2 GB | 560B base | no disponible | MIT (el base) | 0,0974 |
-| IQ3_M GGUF | 255,2 GB | 560B base | no disponible | MIT (el base) | 0,1273 |
-| IQ2_M GGUF | 194,4 GB | 560B base | no disponible | MIT (el base) | 0,2137 |
+| Ling-3.3-flash-EXL3-3.0bpw (esta ficha) | 560B totales / 25B activos | 32K configurado (1M base) | MIT | EXL3, 225,3 GB | Hugging Face |
+| Ling-3.3-flash (original) | 560B / 25B activos | 1M | MIT | pesos originales, no disponible el tamano | Hugging Face, ModelScope |
+| Xylolabs Ling-3.3-flash Q3_K_M | 560B / 25B activos | 32K | MIT | GGUF, 277,7 GB | Hugging Face |
+| Xylolabs Ling-3.3-flash IQ2_M | 560B / 25B activos | 32K | MIT | GGUF, 194,4 GB | Hugging Face |
+| Ling-3.2-flash | mismo orden (no especificado) | no disponible | MIT | pesos originales | Hugging Face |
 
-No se dispone de información sobre modelos comparables de otros desarrolladores con la misma arquitectura y escala.
+La comparativa con modelos de otros desarrolladores del mismo rango no esta disponible en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: los componentes de visión y vídeo del modelo base no están presentes en esta cuantización.
-- Idiomas: únicamente inglés y chino; no hay soporte declarado de castellano.
-- Riesgo de alucinación: la tasa del modelo base en AA-Omniscience es del 20,8 %, aunque mejora respecto al 34,7 % de Ling-3.2-flash.
-- Divergencia de cuantización: la KL en chat de 0,0797 y el 91,1 % de coincidencia top-1 suponen una degradación medible frente al modelo original; para aplicaciones sensibles a la precisión exacta conviene validar esta versión.
-- Dependencia de un fork: requiere el parche de Xylolabs a ExLlamaV3 (rama `ling-3.3`); ExLlamaV3 1.7.6 no carga el modelo. Esto puede complicar el mantenimiento a largo plazo.
-- Hardware: 231 GB de memoria en GPU para 32.768 tokens de contexto; no es desplegable en infraestructura de consumo.
-- Licencia MIT: permite uso comercial, pero conviene revisar NOTICE del repositorio por si incluye atribuciones adicionales.
-- Modelo muy reciente: el repositorio tiene cero descargas y cero likes en el momento de redactar la ficha; la validación comunitaria es escasa.
+- Solo texto: la cuantizacion elimina las capacidades multimodales (imagen y video) presentes en el modelo base.
+- Idiomas: limitado a ingles y chino; no se documenta soporte de espanol.
+- Tamano y coste: mas de 235 GB de VRAM NVIDIA en el ejemplo oficial, infactible en GPUs consumer.
+- Requiere el branch especifico de Xylolabs de ExLlamaV3; ExLlamaV3 1.7.6 no es compatible.
+- La decodificacion especulativa con DSpark solo aporta con peticiones individuales; con ocho concurrentes no hay ganancia.
+- Riesgo de alucinacion: aunque reducido a 20,8% en AA-Omniscience frente al 34,7% de Ling-3.2-flash, sigue siendo un caveat relevante en produccion.
+- Contexto practico: el modelo base soporta 1M de tokens, pero el ejemplo de despliegue configura 32.768; no se documenta el rendimiento con contextos mayores en esta cuantizacion.
+- Licencia MIT: permite uso comercial sin restricciones relevantes adicionales.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.3-flash-EXL3-3.0bpw
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Ling-3.3-flash-EXL3-3.0bpw
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- Modelo base anterior: https://huggingface.co/inclusionAI/Ling-3.2-flash
-- ModelScope: https://modelscope.cn/models/inclusionAI/Ling-3.3-flash
-- Perfil de inclusionAI: https://huggingface.co/inclusionAI
-- FORK de ExLlamaV3: https://github.com/XylolabsInc/exllamav3/tree/ling-3.3
-- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Drafter DSpark: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
+- Variante Strata: https://huggingface.co/Xylolabs/Ling-3.3-flash-Strata
+- Guia de despliegue de Xylolabs: https://modelzoo.xylolabs.com/m/ling-3.3-flash-exl3-3.0bpw/
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- Comparativa GGUF de V3sr: https://huggingface.co/V3sr/Ling-3.3-flash-chonk-GGUF
-- Metodología de benchmarks: BENCHMARKS.md en el repositorio
-- NOTICE de licencia: NOTICE en el repositorio
+- Branch de ExLlamaV3 de Xylolabs: https://github.com/XylolabsInc/exllamav3
+- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- ModelScope de inclusionAI: https://modelscope.cn/models/inclusionAI/Ling-3.3-flash
+- Metodologia de benchmarks: BENCHMARKS.md dentro del repositorio
+- Licencia: NOTICE dentro del repositorio

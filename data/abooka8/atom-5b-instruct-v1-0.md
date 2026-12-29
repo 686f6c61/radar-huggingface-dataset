@@ -2,116 +2,115 @@
 
 ## Resumen
 
-ATOM-5B-Instruct-v1.0 es un ajuste fino (finetune) del modelo Qwen/Qwen3.5-4B, publicado por el usuario abooka8 en Hugging Face, orientado a conversacion, generacion de codigo y razonamiento en ruso e ingles. Aunque el nombre comercial indica "5B", el checkpoint completo en Transformers contiene 4.539.265.536 parametros unicos (4,54B), y se distribuye ya con los pesos fusionados, de modo que se puede cargar directamente sin adaptador LoRA separado.
+ATOM-5B-Instruct-v1.0 es un ajuste fino (finetune) del modelo Qwen3.5-4B publicado por el autor abooka8, orientado a generacion de texto conversacional, programacion y razonamiento en ingles y ruso. Aunque la denominacion comercial es "5B", el checkpoint completo en Transformers contiene 4.539.265.536 parametros unicos; la nomenclatura hace referencia a la clase de tamano. Los pesos ya vienen fusionados (merged), por lo que no requiere un adaptador LoRA separado para cargarse con Transformers.
 
-Su relevancia reside en que emplea una metodologia de entrenamiento por refuerzo (GRPO, variante "GRPO-v5 Control") sobre el modelo base Qwen3.5-4B, con una evaluacion interna de 1.056 tareas en la que resuelve 880 (83,33%), frente a 859 del checkpoint GRPO-v3. Se publica con licencia Apache 2.0, soporta el pipeline text-generation de Transformers y ofrece pesos en safetensors (BF16) y en GGUF (Q8_0 y Q4_K_M) para llama.cpp.
+El modelo se entreno con GRPO (Group Relative Policy Optimization) sobre el modelo base, segun los tags y la model card, y se distribuye tambien en versiones GGUF para llama.cpp (Q8_0, Q6_K y Q4_K_M). La relevancia actual radica en su enfoque bilingue ru/en, su formato de pesos ligero (9,08 GB en BF16 y hasta 2,74 GB en Q4_K_M) y la documentacion detallada sobre configuracion, limites de generacion y perdida de calidad por cuantizacion.
 
-El modelo esta pensado para un publico bilingue ruso-ingles, con enfasis en tareas de programacion Python y razonamiento en un solo paso (el autor recomienda decodificacion voraz y modo de razonamiento desactivado en sus ejemplos).
+El autor reporta una evaluacion propia de 1.056 tareas en la que la variante Control resolvio 880 (83,33%), con 383/500 en el subconjunto Public-500 y 130/144 en el conjunto Russian-144.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen3.5-4B (clase Qwen3_5ForConditionalGeneration); no se especifica si es MoE |
-| Parametros totales | 4.539.265.536 (4,54B) segun la model card |
+| Arquitectura | Qwen3.5 (transformers, `Qwen3_5ForConditionalGeneration`); detalles internos no disponibles |
+| Parametros totales | 4.539.265.536 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (los ejemplos usan `-c 4096` en llama.cpp) |
-| Tipos de cuantizacion | BF16 (safetensors), Q8_0 y Q4_K_M (GGUF) |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, FP16, Q8_0, Q6_K, Q4_K_M |
+| Idiomas soportados | ingles (en), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (9,08 GB) y GGUF (Q8_0 4,48 GB; Q4_K_M 2,74 GB) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.5-4B de Alibaba (familia Qwen3.5), cargada con la clase `Qwen3_5ForConditionalGeneration` de Transformers. Segun la model card, los pesos han sido fusionados tras el ajuste fino, por lo que no se necesita cargar un adaptador LoRA por separado. El ejemplo de codigo usa `attn_implementation="eager"` y `use_kernels=False`, sin `trust_remote_code`, lo que sugiere un checkpoint compatible con builds recientes de Transformers (se citan Transformers 5.27.1 y PyTorch 2.14.1 en las comprobaciones de exportacion locales).
+ATOM-5B-Instruct-v1.0 es un finetune de Qwen/Qwen3.5-4B, con relacion base_model_relation declarada como "finetune". La model card indica que se ha entrenado mediante GRPO y menciona una iteracion de control "GRPO-v5" en sus diagnosticos comparativos (frente al checkpoint GRPO-v3). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas adicionales como RLHF o DPO.
 
-El entrenamiento se realizo mediante GRPO (Group Relative Policy Optimization), segun indica la model card y las etiquetas del repositorio. Existen dos variantes evaluadas, "v5 Control" y "v5 Dynamic", con resultados muy proximos (880 vs. 877 correctas sobre 1.056 tareas). La evaluacion se hizo con decodificacion voraz (greedy), un prompt a la vez, con el modo de razonamiento desactivado y sin solver externo; se permitio hasta 1.536 tokens generados en HARD-EXT y 768 en el resto de splits. La puntuacion se midio con el adaptador Control fusionado en FP32 y evaluado en FP16 antes de la conversion de release. El autor no detalla el numero de tokens de entrenamiento ni la composicion del dataset.
+El pipeline declarado es `text-generation` y los tags incluyen `image-text-to-text`, lo que sugiere que el modelo base subyacente de Qwen3.5 tiene capacidades multimodales; sin embargo, la model card de ATOM describe su uso como modelo de texto conversacional, con ejemplos de chat y generacion de codigo. El modelo incorpora un modo de razonamiento (thinking) activado por defecto en la plantilla de chat, que debe desactivarse explicitamente con `enable_thinking=False` en Transformers o `--reasoning off --reasoning-budget 0` en llama.cpp para reproducir las puntuaciones publicadas. Tambien se documenta el uso de una importance matrix para generar la cuantizacion Q6_K.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ruso e ingles, con plantilla de chat (`apply_chat_template`).
-- Generacion de codigo, con enfasis declarado en Python (el autor menciona un conjunto especifico Python-52 y un set Python development de 120 tareas).
-- Razonamiento y resolucion de problemas (el autor reporta hasta 130/144 en un set Russian-144).
-- Soporte de modo de razonamiento conmutable (`enable_thinking=False` en Transformers, `--reasoning off --reasoning-budget 0` en llama.cpp), por lo que el modelo puede operar con o sin generacion de cadenas de razonamiento.
-- Capacidad multimodal declarada mediante el tag `image-text-to-text` en Hugging Face; no obstante, la model card no detalla el uso de vision y el ejemplo de llama.cpp usa `--no-mmproj`, por lo que esta capacidad no esta verificada en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible explicitamente en la model card.
-- Soporte de agentes y multi-step reasoning: no disponible.
+- Generacion de texto conversacional en ingles y ruso.
+- Respuesta a preguntas generales y resolucion de tareas de razonamiento.
+- Generacion y resolucion de codigo, especialmente Python (conjunto Python-52 y Python development set en la evaluacion del autor).
+- Matematicas y tareas logicas, con recomendacion de al menos 1.536 tokens nuevos de salida.
+- Modo de razonamiento opcional ("thinking") controlable mediante parametros de la plantilla de chat.
+- Formato de chat con soporte de un mensaje de sistema (maximo uno, situado en primer lugar).
+- Distribucion en GGUF para ejecucion local con llama.cpp.
+- Compatibilidad con endpoints (`endpoints_compatible`) segun los tags.
+- Capacidades de vision/audio: no disponible en la documentacion.
 
 ## Casos de uso
 
-- Atencion al cliente en ruso: el modelo puede gestionar conversaciones multi-turno en ruso con la plantilla de chat de Qwen3.5 y decodificacion determinista (temperatura 0) para respuestas consistentes; su entrenamiento GRPO con foco en seguimiento de instrucciones es adecuado para este tipo de tarea.
-- Asistente de programacion Python: en el set interno de desarrollo Python resuelve 107/120 tareas, lo que lo hace util como autocompletado de codigo y generacion de funciones; conviene validar el codigo generado en un entorno aislado, como advierte el autor.
-- Generacion de codigo en pipelines de CI/CD: con la plantilla de chat y `do_sample=False` se puede integrar en llamadas automatizadas para sugerir parches o tests; la licencia Apache 2.0 permite uso comercial.
-- Despliegue en local o edge con llama.cpp: las versiones Q8_0 (4,48 GB) y Q4_K_M (2,74 GB) permiten ejecutar el modelo en portatiles o CPUs; el ejemplo del autor usa `-c 4096 -n 256 --single-turn`, adecuado para preguntas cortas de programacion.
-- Traduccion y asistencia bilingue ruso-ingles: los tags y la model card confirman soporte ru/en; util para glosarios tecnicos o soporte interno en equipos mixtos.
-- Filtrado y depuracion logica: el conjunto Development (240 tareas, 238 correctas) sugiere buena capacidad para problemas de tipo razonamiento corto, aplicable a verificacion de expresiones logicas o transformacion de listas (el ejemplo de la model card elimina duplicados de una lista Python).
+- Atencion al cliente bilingue ru/en: el modelo puede gestionar conversaciones de chat con mensaje de sistema inicial, utiles para soporte en mercados de habla rusa e inglesa.
+- Generacion de codigo Python en entornos de desarrollo: el autor reporta 107/120 en el conjunto de desarrollo de Python y recomienda verificar el codigo generado en un entorno aislado.
+- Asistencia en tareas de logica y matematicas: con un limite de 1.536 tokens nuevos o superior se evita el truncamiento de respuestas largas, segun los diagnosticos del autor.
+- Ejecucion local en equipos con poca VRAM: la version Q4_K_M (2,74 GB) permite desplegar el modelo en GPU de consumo, con una perdida documentada de calidad (842/1.056 frente a 880 en FP16).
+- Evaluacion comparativa de tecnicas de ajuste (GRPO): el modelo y sus diagnosticos sirven como caso de estudio para investigar el impacto de GRPO en tareas de codigo y multilingues.
+- Procesamiento de texto en entornos sin GPU dedicada: el autor documento una comprobacion en CPU con BF16, Q8_0 y Q4_K_M que devuelve resultados correctos en prompts cortos.
+- Traduccion y ayuda en tareas de documentacion tecnica ru-en: dentro de las limitaciones de sus dos idiomas declarados.
 
 ## Benchmarks y rendimiento
 
-| Split | Tareas | GRPO-v3 | v5 Control | v5 Dynamic |
-|---|---:|---:|---:|---:|
-| Development | 240 | 232 | 238 | 237 |
-| EXT | 200 | 152 | 152 | 151 |
-| HARD-EXT | 300 | 233 | 231 | 228 |
-| Python development | 120 | 96 | 107 | 107 |
-| Python-52 | 52 | 18 | 22 | 23 |
-| Russian-144 | 144 | 128 | 130 | 131 |
-| Total | 1.056 | 859 | 880 | 877 |
-| Subconjunto Public-500 | 500 | 385 | 383 | 379 |
+Los datos disponibles provienen de la evaluacion propia del autor, no de benchmarks estandar publicos.
 
-Todos los datos provienen de la evaluacion interna del autor (greedy, modo de razonamiento desactivado, sin solver externo, criterio de credito completo). El autor indica que estos conjuntos se usaron para seleccion del modelo y que un holdout privado quedo excluido. Comparativa con GRPO-v3 en un test exacto de McNemar bilateral: p = 0,0019 (32 corregidas, 11 perdidas sobre 1.056).
+| Conjunto de evaluacion | Resultado |
+|---|---|
+| Evaluacion completa del proyecto (1.056 tareas), Control | 880/1.056 (83,33%) |
+| Evaluacion completa del proyecto, GRPO-v3 | 859/1.056 |
+| Conjunto de desarrollo Python (120 tareas) | 107/120 (frente a 96 en v3) |
+| Public-500 (EXT y HARD-EXT) | 383/500 (2 menos que v3) |
+| Python-52 | 22/52 |
+| Russian-144 | 130/144 |
+| GGUF Q8_0 (1.056 tareas) | 868/1.056 |
+| GGUF Q6_K (1.056 tareas) | 867/1.056 |
+| GGUF Q4_K_M (1.056 tareas) | 842/1.056 |
+| FP16 de referencia (1.056 tareas) | 880/1.056 |
 
-Calidad de las cuantizaciones GGUF (sobre las mismas 1.056 tareas):
-
-| Formato | Correctas | Comparativa |
-|---|---:|---|
-| FP16 (referencia) | 880 | 100% |
-| Q8_0 | 868 | -12 respuestas |
-| Q4_K_M | 842 | -38 respuestas |
-
-No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor advierte que el BF16 solo paso comprobaciones de carga y generacion, por lo que su puntuacion completa "puede diferir".
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orientativa a partir del tamano de ficheros, no confirmada en la model card):
-  - BF16 (safetensors 9,08 GB): aproximadamente 10 GB de memoria mas cache KV; requiere GPU con BF16.
-  - Q8_0 (4,48 GB): aproximadamente 5-6 GB de memoria mas cache KV, apto para GPU consumer de 8 GB (RTX 3060, RTX 4060) o Apple Silicon.
-  - Q4_K_M (2,74 GB): aproximadamente 3-4 GB de memoria mas cache KV, apto para GPU consumer de 4-6 GB.
-- GPU recomendadas: el autor no las especifica; por tamano, torres como A10, L4, RTX 3090/4090 y A100/H100 son sobredimensionadas, mientras que RTX 3060/4060 son suficientes en Q8_0 o Q4_K_M.
-- Despliegue: Transformers 5.x (clase `Qwen3_5ForConditionalGeneration`) y llama.cpp con un build Qwen3.5-compatible. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor solo indica que las comprobaciones se realizaron en CPU con BF16 y llama.cpp con `-c 4096 -n 256`.
-- En llama.cpp se recomienda `--no-mmproj --reasoning off --reasoning-budget 0 --temp 0 --single-turn` para reproducir la configuracion de evaluacion.
+- Pesos BF16 (safetensors): 9,08 GB; se requiere memoria adicional para inferencia.
+- GGUF Q8_0: 4,48 GB; opcion recomendada por el autor para llama.cpp.
+- GGUF Q6_K: 3,46 GB (aprox. 1 GB menos que Q8_0, generada con importance matrix).
+- GGUF Q4_K_M: 2,74 GB; opcion minima cuando Q8_0 no cabe en memoria.
+- Preferencia del autor: BF16 en Transformers; FP16 en GPU sin soporte de BF16.
+- Compatibilidad con GPU de consumo: Q4_K_M (2,74 GB) y Q6_K (3,46 GB) caben en GPU de consumo de 8 GB o menos, segun los pesos publicados; no se especifican modelos concretos.
+- No se proporcionan estimaciones de VRAM para inferencia, latencia ni throughput.
+- Opciones de despliegue: Transformers (recomendado Transformers 5.27.1 y PyTorch 2.14.1, con `attn_implementation="eager"` y `use_kernels=False`), llama.cpp con build reciente compatible con Qwen3.5, y endpoints compatibles segun los tags.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Evaluacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Licencia | Idiomas | Formato | Estado |
 |---|---|---|---|---|---|
-| ATOM-5B-Instruct-v1.0 | 4,54B | no disponible | 880/1.056 (evaluacion interna) | Apache 2.0 | HF, GGUF (Q8_0, Q4_K_M) |
-| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | no disponible | segun Qwen3.5-4B (no confirmado en la informacion) | HF, Transformers |
-| GRPO-v3 (checkpoint anterior del proyecto) | similar | no disponible | 859/1.056 | Apache 2.0 | interno del proyecto |
+| ATOM-5B-Instruct-v1.0 | 4,54B | Apache 2.0 | ru, en | safetensors, GGUF | Publicado (diciembre 2026) |
+| Qwen/Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | Modelo base |
+| GRPO-v3 (mencionado en la model card) | no disponible | no disponible | no disponible | no disponible | Checkpoint anterior del mismo proyecto |
 
-La comparativa con modelos externos no esta disponible en la informacion proporcionada; solo se dispone de la comparacion con el modelo base y con la version GRPO-v3 del mismo proyecto.
+No se dispone de informacion suficiente para comparar con otros modelos de la misma categoria distintos del modelo base y la iteracion anterior del proyecto.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan sesgos conocidos en la model card.
-- Alucinacion: el autor advierte que el codigo generado debe verificarse en un entorno aislado antes de usarlo en produccion.
-- Idiomas: solo ruso e ingles; no hay soporte declarado de castellano ni otros idiomas.
-- Capacidad multimodal: aunque el tag de Hugging Face incluye `image-text-to-text`, la model card no describe uso de vision y los ejemplos usan `--no-mmproj`; no debe asumirse funcionalidad visual.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener su propia licencia que conviene revisar antes de redistribuir.
-- Rendimiento: las cifras de benchmark son evaluaciones internas del proyecto, no comparables directamente con benchmarks publicos estandar (MMLU, HumanEval). El BF16 no tiene puntuacion completa verificado.
-- Cuantizacion: Q4_K_M tiene una perdida de calidad medida (-38 respuestas sobre 1.056 frente a FP16); el autor recomienda Q8_0 como opcion cuantizada principal.
-- Repositorio pequeno (3 descargas, 0 likes en el momento de la ficha), lo que implica poca validacion externa por parte de la comunidad.
-- Los conjuntos de evaluacion se usaron para seleccion del modelo; el holdout privado fue excluido, por lo que los resultados pueden estar sesgados hacia esas tareas.
-- La cifra "5B" del nombre comercial no coincide con los 4,54B reales; a efectos de planificacion de memoria, usar el dato de parametros efectivos.
+- Modo de razonamiento activado por defecto: si no se desactiva explicitamente, las respuestas y el comportamiento pueden diferir de las puntuaciones publicadas.
+- Truncamiento de respuestas: con un limite de 768 tokens nuevos, 62 de 977 respuestas de la comprobacion mas reciente del autor se cortaron; se recomienda un minimo de 1.536 tokens nuevos para razonamiento, matematicas y codigo.
+- El parametro `max_length` se sobrescribe en `generate`; debe usarse `max_new_tokens`.
+- La plantilla de chat solo admite un mensaje de sistema, siempre en primera posicion.
+- Calidad degradada en cuantizacion Q4_K_M: 842/1.056 frente a 880 en FP16.
+- Debilidad documentada en el conjunto Python-52, con solo 22 tareas resueltas.
+- El codigo generado debe verificarse en un entorno aislado, segun el propio autor.
+- Solo soporta ingles y ruso; no se documentan otros idiomas.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinaciones.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache 2.0: permite uso comercial con las condiciones estandar de dicha licencia.
+- Los resultados de evaluacion son del autor y no han sido verificados de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/abooka8/ATOM-5B-Instruct-v1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Fichero safetensors: ./model.safetensors (en el repo)
+- Pesos safetensors: ./model.safetensors
 - GGUF Q8_0: ./gguf/ATOM-5B-Instruct-v1.0-Q8_0.gguf
+- GGUF Q6_K: ./gguf/ATOM-5B-Instruct-v1.0-Q6_K.gguf
 - GGUF Q4_K_M: ./gguf/ATOM-5B-Instruct-v1.0-Q4_K_M.gguf
 - Hashes: ./SHA256SUMS
-- Validacion: ./validation.json
-- Evaluacion completa: ./evaluation.json
+- Comprobaciones en CPU: ./validation.json

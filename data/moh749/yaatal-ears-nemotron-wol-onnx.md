@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Yaatal ears es un modelo de reconocimiento automático del habla (ASR) en streaming para wolof, una lengua hablada principalmente en Senegal y Gambia. Se trata de una exportación a ONNX del modelo `MOH749/yaatal-ears-nemotron-wol`, que a su vez deriva del modelo base `nvidia/nemotron-3.5-asr-streaming-0.6b` de NVIDIA, adaptado al wolof por el autor MOH749 bajo el paraguas del proyecto "yaatal". El repositorio contiene únicamente los pesos en formato ONNX (encoder, decoder y joint por separado), pensados para su ejecución con `onnxruntime` y no con PyTorch/NeMo directamente.
+Boo ears (Wolof streaming ASR, Speech Core ONNX bundle) es un paquete ONNX para reconocimiento automatico del habla (ASR) en wólof en modo streaming, exportado a partir del ajuste fino `MOH749/boo-ears-wo-nemo`, a su vez derivado del modelo base `nvidia/nemotron-3.5-asr-streaming-0.6b` de NVIDIA. El autor es MOH749 y el modelo se publica bajo licencia OpenMDW-1.1. La exportacion no incluye entrenamiento adicional: es una conversion de pesos a ONNX en precision FP16 con entradas y salidas FP32.
 
-La relevancia del modelo radica en dos factores: por un lado, cubre una lengua de bajos recursos como el wolof, para la que existen muy pocos sistemas ASR públicos; por otro, mantiene la arquitectura de streaming cache-aware del modelo original, lo que permite transcripción en tiempo real con fragmentos de 320 ms. El bundle está en FP16 (con entradas y salidas en FP32) y ocupa 3,4 GB en el repositorio.
+El modelo resuelve la transcripcion en tiempo real de audio en wólof, un idioma con escasa representacion en sistemas ASR comerciales, mediante una arquitectura FastConformer con cabeza RNNT (transducer) y un esquema de streaming con cache de 320 ms por fragmento. Su relevancia radica en que ofrece un formato portable (ONNX Runtime) con paridad verificada frente a la implementacion NeMo original, lo que facilita su despliegue en entornos C++ o de bajo nivel sin depender de PyTorch.
 
-El modelo es de tamaño pequeño (0,6B de parámetros según el nombre del modelo base) y está pensado para despliegues ligeros. Su calidad medida sobre FLEURS `wo_sn` es modesta (WER en torno al 57,7 %), lo que refleja tanto la dificultad del wolof como la limitación de datos de adaptación; el autor lo presenta como una prueba de paridad con NeMo más que como un sistema listo para producción.
+El repositorio ocupa 3,4 GB e incluye `encoder.onnx`, `decoder.onnx`, `joint.onnx` (con sus ficheros `.data`), `config.json`, `languages.json` y `vocab.json`, siguiendo la estructura de `soniqo/Nemotron-3.5-ASR-Streaming-Multilingual-0.6B-ONNX-FP16`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decoder RNNT (transducer), streaming cache-aware |
-| Parámetros totales | 0,6B (según el modelo base `nvidia/nemotron-3.5-asr-streaming-0.6b`) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | contexto izquierdo 56 frames, contexto derecho 3 frames por chunk; chunk de 320 ms (32 frames mel + 9 frames de pre-caché) |
-| Tipos de cuantización | FP16 (pesos), entradas y salidas FP32; INT8 no producido |
-| Idiomas soportados | wolof (`wo`, `wo-SN`) |
-| Licencia | other (derivada de NVIDIA Nemotron 3.5 ASR streaming; verificar antes de publicación) |
-| Formato de pesos | ONNX (`encoder.onnx`, `decoder.onnx`, `joint.onnx` con ficheros `.data`), más `config.json`, `languages.json`, `vocab.json` |
+| Arquitectura | FastConformer con cabeza RNNT (transducer), cache-aware para streaming |
+| Parametros totales | No disponible explicitamente; el modelo base se denomina 0.6B (aproximadamente 600 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana de tokens de texto; en audio: fragmento de 320 ms (32 tramas mel + 9 tramas de pre-cache), contexto izquierdo 56, contexto derecho 3, 4 tramas de salida por fragmento |
+| Tipos de cuantizacion | FP16 (pesos) con entradas y salidas FP32; INT8 no producido (la model card menciona export ONNX FP16 e INT8, pero indica que INT8 no se genero) |
+| Idiomas soportados | Wolof (`wo`, `wo-SN`) |
+| Licencia | OpenMDW-1.1 (heredada del modelo base de NVIDIA) |
+| Formato de pesos | ONNX (`encoder.onnx`, `decoder.onnx`, `joint.onnx` con ficheros `.data`), biblioteca ONNX Runtime |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura del Nemotron 3.5 ASR streaming de NVIDIA: un encoder FastConformer (variante de Conformer con downsampling agresivo para reducir coste computacional) acoplado a un decoder RNNT (Recurrent Neural Network Transducer) con una red joint que combina las representaciones del encoder y del decoder para producir tokens. El modo streaming es cache-aware: el encoder mantiene cachés de atención y convolución entre chunks, con un contexto izquierdo de 56 frames y un contexto derecho de 3 frames, procesando chunks de 320 ms (32 frames mel más 9 frames de pre-caché) y emitiendo 4 frames de salida por chunk.
+El modelo emplea una arquitectura FastConformer con cabeza de tipo RNNT (Recurrent Neural Network Transducer), un diseno habitual para ASR en streaming por su capacidad de emitir hipotesis parciales de forma incremental. La inferencia se organiza en fragmentos de 320 ms: cada fragmento procesa 32 tramas mel junto con 9 tramas de pre-cache, manteniendo 56 tramas de contexto a la izquierda y 3 a la derecha, y produce 4 tramas de salida por fragmento. El slot de prompt de idioma para wólof es el indice 105 (`language_mask` en one-hot en la posicion 105), y `languages.json` asigna `wo` y `wo-SN` a dicho indice.
 
-La exportación a ONNX separa los tres componentes en grafos independientes, con pesos en FP16 y entradas/salidas en FP32, replicando la disposición del bundle de referencia `soniqo/Nemotron-3.5-ASR-Streaming-Multilingual-0.6B-ONNX-FP16`. El autor indica explícitamente que no ha replicado la reescritura del árbol de concatenación de cachés para WebGPU del bundle de referencia. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset de adaptación al wolof ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en ASR). La adaptación al wolof se realizó sobre el checkpoint `boca2-wol-v1/final/boca2-wol-v1-wo.nemo`, del que no se detallan datos de entrenamiento.
+No consta entrenamiento adicional en este repositorio: se trata de una exportacion a ONNX del ajuste fino `MOH749/boo-ears-wo-nemo`, que a su vez parte de `nvidia/nemotron-3.5-asr-streaming-0.6b`. No se dispone de informacion sobre volumen de tokens de audio, composicion del dataset de entrenamiento ni tecnicas de RLHF/DPO. La exportacion replica la estructura del paquete de referencia de soniqo, pero no reproduce su reescritura de arbol de concatenacion para WebGPU de las salidas de cache. La validacion de paridad se realizo con Torch 2.8.0, NeMo 3.0.0, ONNX 1.23.2, ONNX Runtime 1.31.1 y Python 3.12.12.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming para wolof, con latencia de chunk de 320 ms.
-- Transcripción de audio de hasta al menos 18 segundos por clip en las pruebas de paridad reportadas.
-- Soporte de prompt de idioma mediante slot dedicado: índice 105 en `language_mask` (one-hot), con `languages.json` mapeando `wo` y `wo-SN` a ese índice.
-- Inferencia con `onnxruntime` (CPU verificada; GPU no documentada en la model card).
-- Decodificación greedy RNNT.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo puramente ASR).
-- No soporta visión, audio generativo ni otras modalidades.
-- Capacidad multilingüe limitada al wolof; no se documenta transferencia a otras lenguas.
+- Reconocimiento automatico del habla en wólof (`wo`, `wo-SN`) en modo streaming con latencia por fragmento de 320 ms.
+- Decodificacion greedy RNNT con emision incremental de 4 tramas por fragmento.
+- Seleccion explicita de idioma mediante `language_mask` (indice 105 para wólof).
+- Inferencia portable via ONNX Runtime, con backend independiente de PyTorch.
+- Compatibilidad con el front-end mel de NeMo en la evaluacion de paridad (el front-end C++ de Speech Core no forma parte de dicha comprobacion).
+- Factor de tiempo real del encoder de 0,594 en CPU de 8 hilos (medido en el entorno de evaluacion del autor).
+- No dispone de: vision, tool calling, capacidades de agente, generacion de texto general, traduccion ni otros idiomas distintos del wólof.
 
 ## Casos de uso
 
-- Subtitulado en directo de contenido en wolof: el modo streaming con chunks de 320 ms permite generar subtítulos con latencia baja en retransmisiones o vídeos, usando el decoder RNNT en modo greedy sobre el encoder cache-aware.
-- Transcripción de reuniones y entrevistas en wolof: el modelo puede procesar audio de forma incremental y producir texto al vuelo, útil para actas automáticas en organizaciones que operan en Senegal o Gambia.
-- Investigación en ASR de bajos recursos: sirve como punto de partida reproducible para fine-tuning sobre otros dialectos o dominios del wolof, dado que el bundle ONNX es ligero (0,6B) y ejecutable en CPU.
-- Evaluación comparativa de exportaciones ONNX: el repositorio documenta una metodología de paridad (WER NeMo vs ONNX, acuerdo de transcripciones) que puede reutilizarse para validar otras exportaciones.
-- Prototipado de asistentes de voz en wolof: integrable en pipelines de `onnxruntime` para pruebas de concepto de dictado o comandos de voz, siempre que se acepte el WER actual como limitación.
-- Despliegue en entornos sin GPU: el encoder alcanza un factor de tiempo real de 0,594 en CPU con 8 hilos, lo que permite transcripción en tiempo real en servidores modestos o dispositivos edge con CPU.
-- Análisis de archivos de audio históricos en wolof: procesamiento por lotes con `onnxruntime` para indexar o buscar contenido en grabaciones, aceptando la tasa de error actual como filtro aproximado.
+- Transcripcion de voz en tiempo real para servicios de atencion ciudadana en Senegal: el modelo emite hipotesis cada 320 ms, adecuado para subtitulado o dictado en wólof con contexto de 56 tramas a la izquierda.
+- Integracion en aplicaciones moviles o embebidas mediante ONNX Runtime: al no requerir PyTorch, puede desplegarse en runtimes C++ o C# con un paquete de 3,4 GB y precision FP16.
+- Sistemas de dictado para entornos con recursos limitados: el factor de tiempo real de 0,594 en CPU de 8 hilos permite operar sin GPU en escenarios de una sola sesion.
+- Investigacion en ASR de bajos recursos: sirve como punto de partida reproducible y con paridad verificada frente a NeMo para experimentos sobre wólof en FLEURS `wo_sn`.
+- Pipeline de transcripcion por lotes en servidores CPU: el streaming cache-aware permite procesar audio de larga duracion por fragmentos sin recargar el contexto completo.
+- Prototipado de interfaces de voz para ONG o administraciones publicas que necesiten procesar audio en wólof sin depender de APIs comerciales.
+- Evaluacion comparativa de exportaciones ONNX: el paquete incluye metricas de paridad (WER y acuerdo de transcripcion) que permiten validar integraciones de runtime.
 
 ## Benchmarks y rendimiento
 
-Datos de paridad publicados por el autor sobre `google/fleurs` `wo_sn` (test, primeros 40 clips de hasta 18 s), decodificación greedy RNNT con streaming de 320 ms y front-end mel de NeMo:
+Evaluacion de paridad ONNX frente a NeMo sobre `google/fleurs` `wo_sn`, test, primeras 40 clips de hasta 18 s, decodificacion greedy RNNT, streaming de 320 ms, mel del front-end de NeMo:
 
-| Sistema | WER % |
+| Sistema | WER (%) |
 |---|---|
 | NeMo streaming (FP32) | 57,66 |
 | ONNX FP16 | 57,79 |
 
-Acuerdo de transcripciones NeMo vs ONNX: 38/40 idénticas, 40/40 con diferencia de una palabra o menos. Factor de tiempo real del encoder en CPU (8 hilos): 0,594. Criterio de aceptación (WER ONNX dentro de 1,0 punto de NeMo y acuerdo ≥ 90 %): superado.
+Acuerdo de transcripcion NeMo frente a ONNX: 38/40 identicas, 40/40 con diferencia de como maximo 1 palabra. Factor de tiempo real del encoder en CPU del job (8 hilos): 0,594. Criterio de aceptacion (WER ONNX a menos de 1,0 punto de NeMo y acuerdo mayor o igual al 90 %): PASS.
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), que no aplican a un modelo ASR.
+No se han publicado resultados de benchmarks en la informacion disponible adicionales a la tabla de paridad anterior (no hay datos de MMLU, HumanEval, GSM8K ni comparativas con otros modelos ASR).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el bundle FP16 ocupa 3,4 GB en disco, por lo que en GPU se requiere al menos ese orden de magnitud más overhead de activaciones y cachés.
-- GPU recomendadas: no documentadas en la model card; el autor solo verifica ejecución en CPU.
-- ¿Cabe en GPU consumer? No confirmado; por tamaño (0,6B en FP16) es plausible en GPUs con 8 GB o más, pero no hay validación publicada.
-- Opciones de despliegue: `onnxruntime` (verificado en CPU con 8 hilos); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a ASR ONNX).
-- Latencia y throughput: factor de tiempo real del encoder de 0,594 en CPU con 8 hilos (job del autor); no hay datos de throughput en GPU.
+- VRAM estimada: no disponible de forma explicita; el paquete ocupa 3,4 GB en disco en FP16, por lo que cabe en GPUs consumer con al menos 4 GB de VRAM en inferencia.
+- GPU recomendadas: no especificadas por el autor; por tamano del paquete, GPUs consumer como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB) o RTX 4090 son suficientes. No se mencionan A100, H100 ni configuraciones de servidor.
+- Cabe en GPU consumer: si, segun el tamano del bundle FP16 (3,4 GB); no hay una recomendacion oficial del autor.
+- Opciones de despliegue: ONNX Runtime (biblioteca declarada del repositorio); la model card menciona compatibilidad estructural con el paquete de referencia de soniqo, que incluye una reescritura de arbol de concatenacion para WebGPU que este repositorio no replica.
+- Latencia y throughput: factor de tiempo real del encoder de 0,594 en CPU de 8 hilos (entorno de evaluacion del autor). No se proporcionan latencias ni throughput en GPU.
+- INT8: la model card indica que no se ha producido una version cuantizada a INT8, pese a mencionar en un parrafo "FP16 e INT8"; prevalece la nota tecnica de precision.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / streaming | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / streaming | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yaatal ears (este modelo) | 0,6B | chunk 320 ms, contexto izq. 56 / der. 3 | wolof | other (derivada de NVIDIA) | ONNX FP16 |
-| `nvidia/nemotron-3.5-asr-streaming-0.6b` (base) | 0,6B | streaming cache-aware | multilingüe (según modelo base) | licencia NVIDIA | NeMo / otros |
-| `soniqo/Nemotron-3.5-ASR-Streaming-Multilingual-0.6B-ONNX-FP16` | 0,6B | streaming cache-aware | multilingüe | no disponible | ONNX FP16 |
-| `MOH749/yaatal-ears-nemotron-wol` | 0,6B | streaming cache-aware | wolof | no disponible | NeMo (`.nemo`) |
-
-No se dispone de datos de rendimiento comparables de los modelos alternativos en la información proporcionada.
+| Boo ears (este modelo) | ~0,6B (base nemotron-3.5-asr-streaming-0.6b) | Streaming 320 ms, cache 56/3, 4 tramas de salida | WER 57,79 en FLEURS `wo_sn` (40 clips) | OpenMDW-1.1 | ONNX Runtime, 3,4 GB |
+| `MOH749/boo-ears-wo-nemo` (modelo origen) | ~0,6B | Streaming NeMo equivalente | WER 57,66 en la misma evaluacion | OpenMDW-1.1 (heredada) | Formato NeMo `.nemo` |
+| `nvidia/nemotron-3.5-asr-streaming-0.6b` (modelo base) | ~0,6B | Streaming | No disponible para wólof en la informacion proporcionada | OpenMDW-1.1 | Modelo base de NVIDIA, multilingue |
+| `soniqo/Nemotron-3.5-ASR-Streaming-Multilingual-0.6B-ONNX-FP16` (referencia de layout) | ~0,6B | Streaming | No disponible | No disponible | ONNX FP16 |
 
 ## Limitaciones y advertencias
 
-- WER elevado: 57,79 % en FLEURS `wo_sn` test (40 clips), lo que limita su uso en producción sin revisión humana.
-- Evaluación muy reducida: solo 40 clips de hasta 18 s; no hay validación en dominios, acentos o ruido reales.
-- Sesgos desconocidos: no se documenta composición del dataset de adaptación ni posibles sesgos de género, edad o dialecto.
-- Riesgo de alucinación: propio de modelos RNNT en audio ruidoso o fuera de dominio; no cuantificado.
-- Cobertura lingüística restringida al wolof (`wo`, `wo-SN`); no se documenta soporte de code-switching con francés u otras lenguas.
-- Licencia "other" derivada de NVIDIA Nemotron 3.5 ASR streaming: es imprescindible revisar los términos de la licencia original antes de cualquier publicación o uso comercial.
-- No se ha replicado la optimización WebGPU del bundle de referencia; el rendimiento en GPU puede diferir.
-- No se ha producido versión INT8, lo que limita el despliegue en entornos con restricciones severas de memoria.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- El WER en wólof es elevado (57,79 % en FLEURS `wo_sn` sobre 40 clips), por lo que la calidad de transcripcion es baja para produccion sin postprocesado o ajuste adicional.
+- La evaluacion de paridad cubre solo 40 clips de hasta 18 s en `wo_sn`; no hay validacion sobre dominios distintos ni sobre hablantes fuera de FLEURS.
+- El front-end C++ de Speech Core no forma parte de la comprobacion de paridad; el rendimiento puede variar si se usa un front-end distinto al mel de NeMo.
+- Modelo monocultivo en wólof: no soporta otros idiomas y fallara o producira salidas inutiles con audio en otras lenguas.
+- No se ha generado version INT8, pese a la mencion en un parrafo de la model card; la precision efectiva es FP16 con E/S FP32.
+- La licencia OpenMDW-1.1 se hereda del modelo base de NVIDIA y obliga a conservar licencia y avisos, ademas de citar y acreditar a NVIDIA.
+- Riesgo de alucinacion o bucle en decodificacion RNNT en audio ruidoso o silencios largos, comportamiento comun en transducers sin mecanismos adicionales; no consta informacion del autor al respecto.
+- Sesgos de genero, dialecto, acento o registro no documentados; el wólof tiene variacion dialectal que puede no estar cubierta por el ajuste.
+- No se dispone de documentacion sobre el dataset de ajuste fino ni sobre su composicion, lo que limita la evaluacion de cobertura y sesgos.
+- El paquete ocupa 3,4 GB, por lo que el despliegue en dispositivos embebidos con poco almacenamiento requiere particionado o carga selectiva de los ficheros `.data`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MOH749/yaatal-ears-nemotron-wol-onnx
-- Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Bundle de referencia: https://huggingface.co/soniqo/Nemotron-3.5-ASR-Streaming-Multilingual-0.6B-ONNX-FP16
-- Modelo NeMo del autor: https://huggingface.co/MOH749/yaatal-ears-nemotron-wol
-- Dataset de evaluación: https://huggingface.co/datasets/google/fleurs
+- Repositorio en Hugging Face: https://huggingface.co/MOH749/yaatal-ears-nemotron-wol-onnx
+- Modelo base de NVIDIA: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Paquete de referencia de layout: `soniqo/Nemotron-3.5-ASR-Streaming-Multilingual-0.6B-ONNX-FP16` (referenciado en la model card)
+- Modelo origen del ajuste: `MOH749/boo-ears-wo-nemo` (referenciado en la model card)
+- Dataset de evaluacion: google/fleurs (`wo_sn`) (referenciado en la model card)

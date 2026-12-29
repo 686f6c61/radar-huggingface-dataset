@@ -2,104 +2,86 @@
 
 ## Resumen
 
-Gemma 4 12B Unified es un modelo multimodal de pesos abiertos desarrollado por Google DeepMind, publicado originalmente como `google/gemma-4-12B-it`. Esta ficha describe la variante `andreafanfani/gemma-4-12B-it-uncensored`, una modificación del modelo instructivo original generada con la herramienta Heretic v2.1.0 mediante una técnica de ablación de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) que reduce la tasa de rechazos del modelo. El objetivo declarado es eliminar los comportamientos de negativa (refusals) manteniendo al máximo el resto de capacidades del modelo base.
+`andreafanfani/gemma-4-12B-it-uncensored` es un ajuste fino (finetune) del modelo `google/gemma-4-12B-it` publicado por el usuario andreafanfani en Hugging Face. Se trata de una variante "uncensored" o "abliterated" del modelo base, es decir, se han modificado los pesos para reducir los mecanismos de rechazo y filtrado de contenido, manteniendo la arquitectura y el pipeline originales (`any-to-any`, con soporte `image-text-to-text`).
 
-El modelo base pertenece a la familia Gemma 4, que incluye variantes densas y MoE (E2B, E4B, 12B, 26B A4B y 31B). El 12B Unified es una arquitectura densa de 11.950 millones de parámetros con 48 capas, ventana de atención deslizante de 1024 tokens, contexto de 256.000 tokens y vocabulario de 262.000 entradas. Se distingue por ser multimodal sin codificadores separados: procesa texto, imagen y audio de forma nativa, lo que simplifica el despliegue en GPUs de consumo.
+El modelo conserva la arquitectura `gemma4_unified` del original, con pesos en formato `safetensors` y compatibilidad con la librería `transformers`. El repositorio ocupa 24,0 GB. El autor etiqueta el resultado como "reproducible" y hace referencia a un paper con identificador arXiv `2607.02770`, aunque no se aportan más datos sobre el proceso de abliteración.
 
-La relevancia de esta variante concreta está en su carácter reproducible: el autor publica los parámetros exactos de la ablación (capas 4 a 44, pesos de preservación y corrección, vecinos) y un directorio `reproduce`, de modo que el proceso puede auditarse y repetirse. El modelo se distribuye bajo licencia Apache 2.0, aunque el modelo base remite adicionalmente a la licencia específica de Gemma 4.
+Su relevancia radica en que ofrece una alternativa sin las restricciones de contenido del Gemma 4 12B-it original, algo demandado por desarrolladores que necesitan el modelo en entornos creativos, de investigación o de generación de contenido sin las negativas habituales. La licencia declarada es `apache-2.0`, aunque el acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (atención híbrida local/global), familia Gemma 4 |
-| Parametros totales | 11.959.730.176 (11,95B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 256.000 tokens |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
-| Idiomas soportados | más de 140 idiomas (según model card del modelo base); lista concreta no disponible |
-| Licencia | Apache 2.0 (con `license_link` a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | gemma4_unified (transformer multimodal, any-to-any) |
+| Parametros totales | no disponible (el repositorio ocupa 24,0 GB; el recuento de parámetros no está verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea un transformer denso con atención híbrida que intercala capas de atención local con ventana deslizante (1024 tokens en el 12B) y capas de atención global, garantizando que la última capa sea siempre global. Las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE) para reducir el coste de memoria en contextos largos. El modelo es "encoder-free": integra comprensión de imagen y audio de forma nativa sin codificadores externos, lo que permite un tamaño de despliegue contenido. Dispone de 48 capas, vocabulario de 262.000 tokens y modos de razonamiento ("thinking") configurables.
+El modelo es un finetune de `google/gemma-4-12B-it`, que emplea la arquitectura `gemma4_unified` y un pipeline `any-to-any` con capacidades de `image-text-to-text`. Los tags incluyen `heretic`, `uncensored`, `decensored` y `abliterated`, lo que indica que el ajuste se orienta a la eliminación de los comportamientos de rechazo mediante técnicas de abliteración o edición de pesos, no mediante RLHF adicional.
 
-Sobre el entrenamiento del modelo base no se aportan en la información disponible detalles sobre número de tokens, composición del dataset ni si hubo RLHF o DPO; la model card solo indica que existen variantes preentrenada e instructiva. La modificación de esta variante no es un fine-tuning: es una ablación de direcciones en el espacio de activaciones aplicada con Heretic v2.1.0 sobre las capas 4 a 44, con `preserve_good_behavior_weight` de 0,9170, `steer_bad_behavior_weight` de 0,0359, `overcorrect_relative_weight` de 0,7553 y `neighbor_count` de 14. Según el autor, el proceso reduce los rechazos de 99/100 a 10/100 con una divergencia KL de 0,1835 respecto al original.
+No se dispone de información sobre el dataset de entrenamiento del finetune, el número de tokens utilizados, ni sobre si el proceso incluyó DPO o técnicas de alineación posteriores. El tag `reproducible` sugiere que el autor documenta el procedimiento, y la referencia `arxiv:2607.02770` apunta a un artículo técnico, pero no hay más detalles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable.
-- Comprensión de imágenes con soporte de relación de aspecto y resolución variables.
-- Comprensión de audio nativa (sin codificador separado).
-- Procesamiento de vídeo según la model card del modelo base.
-- Generación de código y capacidades agénticas mejoradas respecto a generaciones anteriores.
-- Function calling / tool calling nativo.
-- Soporte nativo del rol `system` para conversaciones estructuradas.
-- Multilingüismo en más de 140 idiomas.
-- Reducción sustancial de negativas: 10/100 rechazos frente a 99/100 del modelo original.
-- Reproducibilidad del proceso de ablación mediante parámetros publicados y directorio `reproduce`.
+- Generación de texto multimodal con entrada de imagen y texto (`image-text-to-text`, pipeline `any-to-any`).
+- Capacidades heredadas del modelo base Gemma 4 12B-it para razonamiento, código y matemáticas (no se detallan métricas concretas).
+- Respuestas sin los filtros de contenido habituales del modelo original, al haberse aplicado abliteración.
+- Soporte de tool calling / function calling: no disponible (no se especifica en la información).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se especifica).
+- Capacidades multilingües: no disponibles (el campo de idiomas figura como no disponible).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: comparar el comportamiento del modelo original y esta variante ablacionada permite estudiar cómo se distribuyen las direcciones de rechazo en las capas 4-44 y qué coste en divergencia KL tiene su eliminación.
-- Generación creativa sin filtros editoriales: escritura de ficción con violencia, temas controvertidos o contenido adulto donde el modelo original rechazaría la petición; útil en entornos controlados de autoría.
-- Asistentes conversacionales especializados en dominios sensibles: salud, seguridad o derecho, donde las negativas genéricas interrumpen flujos legítimos de consulta profesional.
-- Procesamiento multimodal de documentos: extracción de información de imágenes y audio combinados con texto largo gracias a la ventana de 256K tokens, por ejemplo en digitalización de archivos con notas de voz.
-- Evaluación de robustez de pipelines: usar la variante como caso adverso para medir cómo responden los sistemas de moderación posteriores ante un modelo que rara vez se niega.
-- Reproducción de experimentos de ablación: reejecutar Heretic v2.1.0 con los parámetros publicados para validar metodologías de decensurado sobre otros modelos de la familia Gemma 4.
-- Prototipado local en GPU de consumo: el tamaño de 11,95B y la ausencia de codificadores externos facilitan pruebas en una única GPU de gama alta.
+- Generación creativa sin restricciones: el modelo puede producir narrativa, guiones o ficción con temáticas que el modelo base rechazaría, lo que resulta útil para escritores y guionistas que necesitan libertad temática.
+- Investigación sobre seguridad y alineación: permite estudiar cómo cambia el comportamiento del modelo al eliminar los mecanismos de rechazo, comparando respuestas con el Gemma 4 original en experimentos controlados.
+- Prototipado de asistentes conversacionales en dominios sensibles: en entornos de pruebas internos donde se requiere explorar respuestas sin filtros antes de aplicar capas propias de moderación.
+- Evaluación de robustez de filtros: útil para probar sistemas de moderación externos, ya que genera contenido que los filtros deben detectar y bloquear.
+- Aplicaciones multimodales de análisis de imagen: al ser `any-to-any`, puede describir o interpretar imágenes junto con texto, aunque no se detallan las capacidades exactas.
+- Despliegue experimental en infraestructura local con `transformers`: al estar en `safetensors` y ser compatible con `transformers`, puede cargarse en flujos de experimentación propios.
+- Generación de código en contextos de pruebas: aunque no hay confirmación de tool calling, el modelo base soporta generación de código y este finetune conserva esa capacidad salvo cambios no documentados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este modelo | Modelo original (google/gemma-4-12B-it) |
-|---|---|---|
-| Rechazos (refusals) | 10/100 | 99/100 |
-| Divergencia KL | 0,1835 | 0 (por definición) |
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar para esta variante ni para el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16/FP16: aproximadamente 24 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda GPU de 40-80 GB para contexto largo.
-- Cuantización a 8 bits: alrededor de 12-13 GB de pesos, viable en RTX 4090 (24 GB) con contexto moderado.
-- Cuantización a 4 bits: alrededor de 7-8 GB de pesos, viable en GPUs de consumo de 12-16 GB, aunque no se documentan ficheros GGUF en la información disponible.
-- GPU recomendadas: A100 80GB, H100 80GB para BF16 con contexto completo; RTX 4090 o L40S para cuantización 8 bits; RTX 3090/4080 para 4 bits.
-- Despliegue: transformers de forma nativa (formato safetensors); compatibilidad declarada con endpoints; vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 24,0 GB en `safetensors`, lo que da una referencia aproximada del espacio en disco de los pesos, pero no se especifica el tamaño exacto ni el número de parámetros.
+- GPU recomendadas: no disponible. No se indica qué GPU se ha usado para la publicación ni requisitos mínimos.
+- Compatibilidad con GPU de consumo: no disponible. Con un repositorio de 24 GB en pesos de precisión completa, sería necesario cuantizar para caber en GPUs de consumo como una RTX 4090 (24 GB), pero no se confirma el soporte de cuantización.
+- Opciones de despliegue: `transformers` (librería declarada), compatibilidad con endpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Tamaño del repositorio: 24,0 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| andreafanfani/gemma-4-12B-it-uncensored | 11,95B denso | 256K | Texto, imagen, audio | Apache 2.0 | Variante ablacionada, 0 descargas |
-| google/gemma-4-12B-it | 11,95B denso | 256K | Texto, imagen, audio | Apache 2.0 | Modelo base oficial |
-| Gemma 4 31B Dense | 30,7B denso | 256K | Texto, imagen | Apache 2.0 | Mayor capacidad, sin audio |
-| Gemma 4 26B A4B | MoE (activos no disponibles) | 256K | no disponible | Apache 2.0 | Alternativa MoE de la familia |
+| andreafanfani/gemma-4-12B-it-uncensored | no disponible (repo 24 GB) | no disponible | apache-2.0 | gated | Finetune abliterated de Gemma 4 12B-it |
+| google/gemma-4-12B-it | 12B (según nombre) | no disponible | apache-2.0 | gated | Modelo base original, con filtros |
+| Otras variantes uncensored de Gemma | no disponible | no disponible | variable | variable | No hay datos en la información proporcionada |
 
-No se dispone de benchmarks comparativos estándar entre estas variantes en la información proporcionada; la única métrica cuantitativa es la tasa de rechazos y la divergencia KL frente al modelo base.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría (mismo tamaño o misma tarea); los datos de rendimiento, contexto y disponibilidad de modelos comparables no están incluidos en la búsqueda.
 
 ## Limitaciones y advertencias
 
-- La ablación elimina direcciones asociadas a rechazos, lo que puede degradar salvaguardas de seguridad y aumentar la probabilidad de generar contenido dañino, ilegal o sexualmente explícito; no debe desplegarse en producción sin moderación externa.
-- La divergencia KL de 0,1835 indica que el modelo se aleja del original de forma no trivial; pueden aparecer regresiones en tareas no relacionadas con los rechazos.
-- Riesgo de alucinación inherente al modelo base, no evaluado en esta variante.
-- La licencia declarada es Apache 2.0, pero el `license_link` apunta a la licencia de Gemma 4 de Google; conviene revisar los términos de uso del modelo base antes de un uso comercial.
-- No se documentan idiomas concretos ni evaluaciones multilingües para esta variante.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; no hay validación comunitaria del resultado de la ablación.
-- El repositorio ocupa 24 GB; no se ofrecen cuantizaciones ligeras, lo que limita el despliegue en hardware modesto.
-- El proceso de ablación se aplicó solo a las capas 4-44; el comportamiento de las capas restantes no se detalla.
+- Riesgo de sesgos y contenido inapropiado: al eliminar los mecanismos de rechazo (abliterated/uncensored), el modelo puede generar contenido ofensivo, ilegal o inseguro sin las salvaguardas del Gemma 4 original.
+- Riesgo de alucinación: no se han publicado métricas de fidelidad; la abliteración puede degradar la calidad de las respuestas en tareas que dependían de las salvaguardas.
+- Acceso restringido: el repositorio está marcado como gated y requiere aceptar condiciones en Hugging Face; esto limita su uso automatizado en pipelines sin autenticación.
+- Licencia: aunque se declara `apache-2.0`, el modelo base (Gemma 4) puede tener términos propios de uso que conviene verificar antes de distribución comercial; no se detallan restricciones adicionales en la información.
+- Idioma y contexto: no se especifican los idiomas soportados ni la longitud de contexto, por lo que el uso multilingüe o con contextos largos no está garantizado.
+- Caveat para producción: la falta de benchmarks y de datos sobre cuantización y despliegue hace que se recomiende validación propia antes de usar el modelo en entornos productivos.
+- El alcance del recuento de parámetros no está verificado; no debe inferirse el tamaño de los pesos a partir del repositorio de 24 GB sin confirmación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/andreafanfani/gemma-4-12B-it-uncensored
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Colección Gemma 4: https://huggingface.co/collections/google/gemma-4
-- Heretic: https://heretic-project.org
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemma-4-12B/
-- Documentación: https://ai.google.dev/gemma/docs/core
-- Informe técnico: https://arxiv.org/abs/2607.02770
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Página de modelos Gemma: https://deepmind.google/models/gemma/
+- [Hugging Face: andreafanfani/gemma-4-12B-it-uncensored](https://huggingface.co/andreafanfani/gemma-4-12B-it-uncensored)
+- [Modelo base: google/gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it)
+- Referencia arXiv `2607.02770` (citada en los tags del repositorio; no se ha verificado el enlace directo)
+- No se han encontrado otros enlaces (blogs, repos, demos) en la información proporcionada.

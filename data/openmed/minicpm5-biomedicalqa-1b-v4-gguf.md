@@ -2,99 +2,100 @@
 
 ## Resumen
 
-OpenMed/MiniCPM5-BiomedicalQA-1B-v4-GGUF es la version cuantizada en formato GGUF del modelo OpenMed/MiniCPM5-BiomedicalQA-1B-v4, un ajuste fino de MiniCPM5-1B (OpenBMB) especializado en responder preguntas de investigacion biomedica a partir de un abstract cientifico. La tarea es de clasificacion en tres clases: dado un abstract estilo PubMedQA (sin su conclusion) y la pregunta de investigacion que aborda, el modelo devuelve "yes", "no" o "maybe" leyendo el logit del primer token.
+OpenMed/MiniCPM5-BiomedicalQA-1B-v4-GGUF es la version cuantizada en formato GGUF del modelo OpenMed/MiniCPM5-BiomedicalQA-1B-v4, un fine-tune de MiniCPM5-1B (OpenBMB) especializado en responder preguntas de investigacion biomedica al estilo PubMedQA: dado un abstract y una pregunta, devuelve una de tres etiquetas (yes, no o maybe). Lo desarrolla OpenMed, una organizacion que publica mas de 2.300 modelos abiertos orientados a texto clinico y biomedico ejecutable en hardware propio.
 
-El modelo tiene 1.080.632.832 parametros (aproximadamente 1,08 mil millones) y se distribuye en tres ficheros GGUF (Q8_0, F16 y Q4_K_M) para su uso con llama.cpp y aplicaciones derivadas. Su relevancia practica radica en que un modelo de ~1B cuantizado a 1,15 GB (Q8_0) alcanza 0,555 de macro F1 en las 500 preguntas oficiales de test de PubMedQA, frente a 0,561 del modelo completo, coincidiendo con la respuesta del modelo sin cuantizar en 489 de 500 casos.
+El modelo tiene 1.080.632.832 parametros y esta licenciado bajo Apache-2.0. Su relevancia inmediata es practica: la version GGUF permite ejecutar la tarea en CPU o GPU de consumo con llama.cpp mediante una API compatible con OpenAI, manteniendo una fidelidad alta respecto al modelo original. El archivo Q8_0 (1,15 GB) coincide con la respuesta del modelo completo en 489 de las 500 preguntas del conjunto de test de PubMedQA y obtiene 0,555 de macro F1, frente a 0,561 del modelo sin cuantizar.
 
-La licencia es Apache-2.0 y el modelo esta pensado para investigacion sobre literatura biomedica, no para decisiones clinicas.
+La tarea es deliberadamente acotada: no es un asistente clinico general, sino un clasificador de evidencia sobre literatura biomedica. El autor indica explicitamente que no debe usarse para decisiones clinicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base MiniCPM5-1B de OpenBMB); detalles internos no disponibles |
-| Parametros totales | 1.080.632.832 (~1,08B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de llama-server usa `-c 8192` |
-| Tipos de cuantizacion | Q8_0 (1,15 GB), F16 (2,17 GB), Q4_K_M (0,69 GB) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer (MiniCPM5-1B, segun modelo base) |
+| Parametros totales | 1.080.632.832 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (el ejemplo de servidor usa `-c 8192`) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, F16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria `gguf`, compatible con llama.cpp) |
+| Formato de pesos | GGUF |
+
+Tamano del repositorio: 4,0 GB. Archivos disponibles: `minicpm5-biomedicalqa-1b-v4-q8_0.gguf` (1,15 GB), `minicpm5-biomedicalqa-1b-v4-f16.gguf` (2,17 GB) y `minicpm5-biomedicalqa-1b-v4-q4_k_m.gguf` (0,69 GB).
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de MiniCPM5-1B, un transformer decoder-only de OpenBMB con licencia Apache-2.0. La model card no detalla la arquitectura interna (numero de capas, dimensiones, atencion, etc.), ni el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. El dataset citado es `qiaojin/PubMedQA`, y la tarea se formula como una clasificacion de tres clases (yes/no/maybe) leyendo la distribucion del primer token generado.
+El modelo base es MiniCPM5-1B de OpenBMB (Apache-2.0), sobre el que OpenMed realiza un fine-tune especifico para question answering biomedico. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Un detalle tecnico relevante: el modelo se entrena y evalua con el modo de razonamiento desactivado ("thinking stays off, as in training"), y la inferencia recomendada solicita un unico token con `top_logprobs=20` para sumar las probabilidades de las distintas grafias de cada respuesta ("yes", "Yes", " yes", " Yes") y normalizar. Esta es una innovacion de uso practico: convierte un modelo generativo en un clasificador calibrado de tres clases sin cambiar los pesos.
+La innovacion operativa destacable es la interfaz de inferencia: el modelo lee el prompt una sola vez y la respuesta se extrae del primer token generado. La model card propone solicitar un token con sus 20 alternativas mas probables (logprobs), sumar las variantes ortograficas de yes, no y maybe (mayusculas, espacios iniciales) y normalizar para obtener una distribucion de probabilidad sobre las tres etiquetas. El modo de razonamiento (etiquetas think) permanece desactivado, igual que durante el entrenamiento. El dataset de referencia es `qiaojin/PubMedQA`, evaluado sobre las 500 preguntas oficiales de test.
 
 ## Capacidades
 
-- Clasificacion de preguntas de investigacion biomedica en tres clases: yes, no, maybe, a partir de un abstract estilo PubMedQA.
-- Generacion de texto en ingles (pipeline `text-generation`), con plantilla de chat propia (`--jinja` en llama.cpp).
-- Modo conversacional con system prompt para fijar la tarea.
-- Razonamiento desactivable mediante `chat_template_kwargs: {"enable_thinking": False}`.
-- Salida probabilistica: la distribucion del primer token permite obtener puntuaciones normalizadas por clase.
-- No dispone de tool calling, agentes, vision, audio ni capacidades multilingues mas alla del ingles.
+- Clasificacion de evidencia biomedica: dado un abstract y una pregunta de investigacion, responde yes, no o maybe.
+- Salida probabilistica: permite extraer puntuaciones normalizadas por etiqueta usando logprobs del primer token.
+- Formato conversacional: plantilla de chat propia, compatible con `--jinja` en llama.cpp.
+- Uso en ingles unicamente.
+- Ejecucion local y API compatible con OpenAI mediante llama.cpp (`llama-server`).
+- No dispone de tool calling, modo agente, vision, audio ni capacidades de razonamiento multi-paso documentadas.
 
 ## Casos de uso
 
-- Revision sistematica de literatura: dado un conjunto de abstracts de PubMed, el modelo clasifica cada pregunta de investigacion como yes/no/maybe, acelerando el cribado inicial de estudios.
-- Extraccion de evidencia para revisiones narrativas: se alimenta el abstract y la pregunta y se obtiene una etiqueta de direccion del efecto, util como primera pasada antes de la lectura humana.
-- Construccion de datasets etiquetados: el modelo puede etiquetar abstracts no anotados para ampliar corpus de entrenamiento o validacion en tareas de QA biomedico.
-- Filtrado de candidatos en pipelines de busqueda: integrar el modelo en un pipeline que descarte abstracts irrelevantes o inconcluyentes antes de un analisis mas costoso.
-- Demo o prototipo local de QA biomedico: con llama-server y API compatible con OpenAI, se puede levantar un servicio local en CPU o GPU de consumo con el fichero Q8_0 (1,15 GB).
-- Benchmarking de tecnicas de cuantizacion: al publicar resultados por fichero (F16 0,562, Q8_0 0,555, Q4_K_M 0,492), sirve como caso de estudio de degradacion por cuantizacion en tareas de clasificacion.
-- Educacion e investigacion metodologica: permite estudiar calibracion de modelos pequenos en clasificacion de tres clases mediante logprobs del primer token.
+- Revision sistematica de literatura: procesar batches de abstracts de PubMed con la pregunta asociada y obtener una etiqueta de evidencia por estudio para triaje previo a revision humana.
+- Filtrado de evidencia en bases de datos internas: integrar el modelo en un pipeline ETL que asigne yes/no/maybe a cada registro y priorice los casos confluyentes.
+- Investigacion sobre PubMedQA y benchmarks de QA biomedico: alternativa ligera y reproducible al modelo completo para experimentos comparativos.
+- Educacion y formacion en lectura critica: mostrar al estudiante la etiqueta del modelo y la distribucion de probabilidad como apoyo, nunca como veredicto.
+- Despliegue en entornos sin GPU: gracias a los 0,69-1,15 GB de los archivos cuantizados, corre en un portatil o en un servidor modesto en CPU.
+- Evaluacion comparativa de cuantizaciones: los tres archivos permiten medir la perdida de fidelidad entre F16, Q8_0 y Q4_K_M sobre un conjunto de validacion propio.
+- Prototipado de herramientas clinicas con datos sensibles: inferencia 100 % local sin envio de abstracts a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre las 500 preguntas oficiales de test de PubMedQA, cada fichero servido por separado:
+Evaluacion sobre las 500 preguntas oficiales de test de PubMedQA, cada archivo servido de forma aislada:
 
-| Fichero | Cuantizacion | Tamano | Macro F1 |
-|---|---|---|---|
-| F16 | F16 | 2,17 GB | 0,562 |
-| Q8_0 | Q8_0 | 1,15 GB | 0,555 |
-| Q4_K_M | Q4_K_M | 0,69 GB | 0,492 |
-| Modelo completo (referencia) | sin cuantizar | no disponible | 0,561 |
+| Modelo / archivo | Macro F1 | Observaciones |
+|---|---|---|
+| Modelo completo (referencia) | 0,561 | — |
+| F16 | 0,562 | Coincide con el modelo completo en 489/500 respuestas |
+| Q8_0 | 0,555 | Recomendado por el autor |
+| Q4_K_M | 0,492 | Nunca responde "maybe" |
 
-Ademas, el Q8_0 coincide con la respuesta del modelo completo en 489 de 500 preguntas. El Q4_K_M nunca responde "maybe", lo que explica su caida de F1. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,7 GB con Q4_K_M, ~1,2 GB con Q8_0, ~2,2 GB con F16 (mas overhead de contexto; con `-c 8192` el consumo de KV cache es adicional).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090, etc.) es sobrada; tambien cabe en GPUs de 4 GB o menos con Q4_K_M o Q8_0.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU con 2 GB o mas de VRAM; el ejemplo de la model card se ejecuta en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), aplicaciones basadas en llama.cpp; el repo incluye ejemplo con API compatible con OpenAI y cliente Python (`requests` + `datasets`).
-- Latencia y throughput estimados: no disponibles; la model card indica ejecucion en CPU sin cifras de latencia.
+- VRAM estimada: Q4_K_M ~0,7 GB, Q8_0 ~1,2 GB, F16 ~2,2 GB (ademas de overhead de runtime y contexto).
+- Cabe en cualquier GPU de consumo moderna; tambien funciona en CPU (el ejemplo de la model card se ejecuta en CPU).
+- GPU recomendadas: cualquiera con 2-4 GB de VRAM libre; no se requiere A100/H100.
+- Despliegue: llama.cpp / `llama-server` (API compatible con OpenAI). No hay soporte documentado para vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponible. El coste por consulta es bajo porque solo se genera un token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento PubMedQA | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Macro F1 PubMedQA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenMed/MiniCPM5-BiomedicalQA-1B-v4-GGUF (Q8_0) | ~1,08B | no disponible | Macro F1 0,555 | Apache-2.0 | GGUF en HF |
-| OpenMed/MiniCPM5-BiomedicalQA-1B-v4 (modelo base) | ~1,08B | no disponible | Macro F1 0,561 | Apache-2.0 | pesos completos en HF |
-| MiniCPM5-1B (OpenBMB, base sin ajuste) | ~1B | no disponible | no disponible | Apache-2.0 | HF |
-| Modelos PubMedQA de mayor tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OpenMed/MiniCPM5-BiomedicalQA-1B-v4 (completo) | ~1,08 B | No disponible | 0,561 | Apache-2.0 | Hugging Face |
+| Este modelo (Q8_0 GGUF) | ~1,08 B | No disponible | 0,555 | Apache-2.0 | Hugging Face |
+| Este modelo (Q4_K_M GGUF) | ~1,08 B | No disponible | 0,492 | Apache-2.0 | Hugging Face |
+| MiniCPM5-1B (OpenBMB) | ~1 B | No disponible | No disponible (modelo generalista, no fine-tune de PubMedQA) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos comparativos con otros modelos especializados en PubMedQA en la informacion proporcionada.
+No se dispone de comparativas con otros modelos biomedical QA de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente para investigacion sobre literatura biomedica; la model card advierte explicitamente que no es apto para decisiones clinicas.
-- Solo soporta ingles; no hay capacidades multilingues.
-- La cuantizacion Q4_K_M degrada el rendimiento (0,492 frente a 0,561 del modelo completo) y elimina la clase "maybe"; se recomienda Q8_0 como opcion por defecto.
-- El modelo esta disenado para clasificacion de un token con logprobs; usarlo como generador libre de texto no esta validado.
-- Riesgo de alucinacion no evaluado en la informacion disponible; al ser un clasificador de tres clases el riesgo es acotado, pero las etiquetas pueden ser erroneas en abstracts ambiguos.
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre PubMedQA hereda los sesgos del corpus.
-- Requiere plantilla de chat propia (`--jinja`) y desactivar el modo thinking para reproducir los resultados publicados.
-- El repositorio tiene pocas descargas (8) y 0 likes en el momento de la consulta; madurez de uso limitada.
+- No apto para decisiones clinicas: el autor lo indica explicitamente; su uso previsto es la investigacion sobre literatura biomedica.
+- La cuantizacion Q4_K_M pierde la clase "maybe" por completo y cae a 0,492 de macro F1; no debe usarse si la clase maybe es relevante.
+- Solo funciona en ingles.
+- Riesgo de alucinacion y de sobreconfianza en abstracts ambiguos; la salida es una clasificacion de tres clases, sin justificacion textual.
+- La fidelidad reportada (489/500) se mide frente al modelo completo, no frente a la verdad de referencia; el modelo completo solo acierta parcialmente.
+- Requiere gestionar variantes ortograficas de las etiquetas en la extraccion de logprobs para obtener probabilidades fiables.
+- Licencia Apache-2.0: permite uso comercial, pero ello no elimina las advertencias sobre uso clinico.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/OpenMed/MiniCPM5-BiomedicalQA-1B-v4-GGUF
-- Modelo base (pesos completos): https://huggingface.co/OpenMed/MiniCPM5-BiomedicalQA-1B-v4
+- Repositorio Hugging Face (GGUF): https://huggingface.co/OpenMed/MiniCPM5-BiomedicalQA-1B-v4-GGUF
+- Modelo base completo: https://huggingface.co/OpenMed/MiniCPM5-BiomedicalQA-1B-v4
 - MiniCPM5-1B (OpenBMB): https://huggingface.co/openbmb/MiniCPM5-1B
-- Organizacion OpenMed: https://huggingface.co/OpenMed
+- Dataset PubMedQA: `qiaojin/PubMedQA`
+- Organizacion OpenMed en Hugging Face: https://huggingface.co/OpenMed
 - OpenMed SDK (GitHub): https://github.com/maziyarpanahi/openmed
-- Dataset PubMedQA: https://huggingface.co/datasets/qiaojin/PubMedQA
 - OpenMed en X: https://x.com/OpenMed_AI

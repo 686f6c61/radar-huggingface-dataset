@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "SuhasadvikKC/speecht5-ljspeech-finetuned",
+  "slug": "suhasadvikkc-speecht5-ljspeech-finetuned",
+  "author": "SuhasadvikKC",
+  "url": "https://huggingface.co/SuhasadvikKC/speecht5-ljspeech-finetuned",
+  "created_at": "2026-12-29T05:06:55.000Z",
+  "updated_at": "2026-12-29T05:08:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "hifigan",
+    "speecht5",
+    "text-to-speech",
+    "lj-speech",
+    "audio",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12656417,
+  "parameters_human": "12.7M",
+  "storage_bytes": 50879197,
+  "storage_human": "51 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,103 +1,92 @@
 # zcheng256/Tesuji-4B
 
 ## Resumen
+Tesuji-4B es un modelo de vision-lenguaje de 4B (5,17 mil millones de parametros en los pesos completos, segun metadatos del Hub) desarrollado por el usuario zcheng256 y afinado a partir de Qwen/Qwen3.5-4B. Su proposito es actuar como "robot-use agent": lee dos vistas de camara (camara fija y camara de muneca), el estado del robot y el historial de interaccion, y emite un comando de efector final para manipulacion robotica en bucle cerrado.
 
-Tesuji-4B es un modelo de vision-lenguaje (VLM) especializado en manipulacion robotica en bucle cerrado dentro de simulacion, desarrollado por zcheng256 mediante fine-tuning de Qwen/Qwen3.5-4B. En cada turno de interaccion, el modelo predice un unico comando para el efector final del robot y, tras observar el resultado (nueva imagen y nuevo estado), decide el siguiente movimiento; no es, por tanto, un planificador offline, sino un agente de control reactivo que se realimenta de la simulacion.
+El modelo se publica junto al proyecto Rehearse-4B, centrado en el entrenamiento supervisado de una politica de manipulacion sobre la suite LIBERO. Segun la model card, el pipeline completo consume 10,694 horas-GPU de A100 y consta de mid-training de lenguaje (32 actualizaciones), mid-training visual (64 actualizaciones) y SFT multiturno (2.560 actualizaciones), con 169.984 respuestas supervisadas en total.
 
-El modelo alcanza un 87,15 % de exito global en los cuatro suites del benchmark LIBERO (1.743 de 2.000 episodios), con un coste declarado de 10,69 horas-GPU de A100-80GB para el post-entrenamiento sobre un total de ocho aceleradores. Esto lo convierte en una referencia interesante para quien necesite un agente de manipulacion con licencia Apache 2.0, pesos BF16 completos, procesador y plantilla de conversacion incluidos, y un formato de salida estructurado (JSON por turno) facilmente integrable en un bucle de control.
-
-El repositorio publica los pesos y el processor, pero la metodologia de entrenamiento, los datos, el codigo y el informe tecnico estan marcados como "coming soon", lo que limita la reproducibilidad completa y obliga a tratar como preliminares las cifras declaradas.
+Su relevancia actual radica en que demuestra que un VLM de solo 4B puede alcanzar tasas de exito competitivas en tareas roboticas de horizonte largo (74,2% en tareas Long) con un presupuesto de entrenamiento muy reducido, y con inferencia sin optimizaciones especificas a 0,692 s por decision en una unica A100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), derivado de Qwen/Qwen3.5-4B; tipo exacto no disponible |
-| Parametros totales | 5.174.964.736 (aproximadamente 5,17 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | No disponible (modelo base Qwen3.5-4B, transformador multimodal de entrada imagen-texto a texto; el tipo qwen3_5 aparece en los tags) |
+| Parametros totales | 5.174.964.736 (pesos completos, metadatos del Hub) |
+| Parametros activos | No disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en el repositorio; otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors BF16) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers), con tokenizer, processor y chat template incluidos |
-| Pipeline | image-text-to-text |
-| Repositorio | 10,4 GB |
-| Etiquetas | robotics, robot-use-agent, libero, conversational, endpoints_compatible |
+| Formato de pesos | Safetensors (tamano del repo: 10,4 GB) |
 
 ## Arquitectura y entrenamiento
+Tesuji-4B parte de Qwen/Qwen3.5-4B, un modelo multimodal de entrada imagen-texto, y se especializa mediante tres etapas de aprendizaje supervisado. El pipeline publicado en el proyecto Rehearse-4B se detalla asi:
 
-El modelo parte del base model Qwen/Qwen3.5-4B, un transformer multimodal con torre de vision, y se adapta por fine-tuning para predecir exactamente un comando de efector final por turno. Cada inferencia recibe la instruccion de la tarea, el historial de interaccion, el estado actual del robot y dos imagenes RGB (primero la camara fija y despues la camara de muneca). La salida es un objeto JSON con siete campos: cambios relativos de posicion (`x`, `y`, `z`), de orientacion (`roll`, `pitch`, `yaw`) y apertura de pinza (`width`). La traslacion y la pinza se expresan en centimetros y la rotacion en radianes.
+- **Mid-training de lenguaje**: 32 actualizaciones, 0,545 horas-GPU A100. El modelo practica la conversion de instrucciones y objetivos recordados en comandos relativos.
+- **Mid-training visual**: 64 actualizaciones, 0,486 horas-GPU. El modelo aprende a inferir movimiento, predecir resultados y responder a acciones fallidas.
+- **SFT multiturno**: 2.560 actualizaciones, 9,663 horas-GPU, sobre 2,5 pasadas. El modelo completa tareas mas largas y se recupera de errores.
 
-El entrenamiento consistio en post-entrenamiento sobre ocho NVIDIA A100 de 80 GB, con 10,69 horas-GPU registradas (1 h 20 min 12 s) contabilizando unicamente las actualizaciones registradas para este checkpoint; el autor excluye explicitamente el preentrenamiento base, la preparacion de datos, la inferencia del profesor, la extraccion de caracteristicas offline y las ejecuciones de desarrollo. No se han publicado datos sobre el volumen de tokens, la composicion del dataset, ni sobre si se emplearon tecnicas como RLHF, DPO o aprendizaje por imitacion; la seccion de metodo y schedule aparece como "coming soon". Se recomienda inferencia con `enable_thinking=False` y `do_sample=False`, lo que implica decodificacion greedy y ausencia de modo razonamiento. Los parametros activos y la longitud de contexto no estan disponibles.
+En total, 2.656 actualizaciones y 169.984 respuestas supervisadas, con un coste agregado de 10,694 horas-GPU A100 (1 h 20 min 12 s sobre ocho A100 de 80 GB, excluyendo preentrenamiento base, preparacion de datos, inferencia del modelo profesor, extraccion de caracteristicas y ejecuciones de desarrollo). El dataset asociado es zcheng256/Rehearse-4B-Data, que incluye dialogos originales, imagenes, mascaras de supervision y orden de batch. La model card describe el entrenamiento como exclusivamente supervisado, sin mencionar RLHF ni DPO.
 
 ## Capacidades
-
-- Generacion de comandos de manipulacion en formato JSON estructurado, con siete campos con unidades definidas.
-- Control en bucle cerrado: el modelo observa el resultado del comando anterior antes de elegir el siguiente.
-- Comprension de imagenes RGB desde dos puntos de vista simultaneos (camara fija y camara de muneca).
-- Seguimiento de instrucciones de tarea en lenguaje natural e integracion del historial de interaccion y del estado del robot en la decision.
-- Evaluacion publicada en los cuatro suites de LIBERO: Spatial, Object, Goal y Long.
-- Conversacional en el sentido de que el chat template se aplica al bucle multi-turno de la interaccion robotica.
-- No hay evidencia en la informacion disponible de soporte de tool calling generico, function calling arbitrario, modo thinking activado, audio ni capacidades multilingues mas alla del ingles.
+- Recepcion de entrada multimodal: dos vistas de camara (camara fija `[agentview]` y camara de muneca `[wrist]`), mas estado del robot e historial de interaccion.
+- Generacion de comandos de efector final en bucle cerrado, un comando por paso, a partir de instrucciones en lenguaje natural.
+- Razonamiento multiturno sobre la tarea, con capacidad de recordar objetivos y recuperarse de acciones fallidas.
+- Prediccion de resultados de la accion y respuesta ante acciones fallidas.
+- Operacion con modo de pensamiento desactivado (la demo de la model card indica "Thinking disabled").
+- Formato conversacional estructurado en roles System (interfaz del robot, convenciones de camara y tarea) y User (estado actual, recordatorio de accion e imagenes etiquetadas).
+- Compatibilidad con `endpoints_compatible` segun los tags del Hub.
+- Capacidad multilingue: solo ingles declarado.
 
 ## Casos de uso
-
-- Manipulacion robotica en bucle cerrado en simulacion: el modelo recibe estado y dos imagenes por turno y devuelve un delta de pose de efector final en JSON; es el proposito principal declarado y esta validado a 87,15 % en LIBERO.
-- Evaluacion de politicas de control en entornos tipo LIBERO: con 24 episodios concurrentes por GPU y una latencia media de 1,64 s por turno, es viable lanzar baterias de 2.000 episodios en aproximadamente 65 minutos sobre ocho A100, como reporta el autor.
-- Generacion de datos de demostracion en simulacion: el modelo puede actuar como politica generadora de trayectorias que despues se reutilizan para entrenar otras politicas o para analizar modos de fallo por suite (por ejemplo, la suite Long, que cae al 74,2 %).
-- Investigacion en agentes de manipulacion con VLM: al ser licencia Apache 2.0 y publicar pesos BF16 completos, es una base legalmente permisiva para derivar checkpoints propios, aunque la falta de codigo de entrenamiento limita la reproduccion.
-- Integracion como nodo de decision en un pipeline de robotica existente: el contrato JSON de siete campos con unidades explicitas (cm y rad) simplifica el adaptador hacia cinematica inversa o controladores de bajo nivel.
-- Benchmarking comparativo de VLM para robotica: el grid de resultados por suite (Object 98,8 %, Spatial 88,8 %, Goal 86,8 %, Long 74,2 %) sirve como referencia cuantitativa frente a otros agentes de manipulacion.
-- Analisis de latencia en produccion simulada: el autor publica percentiles (mediana 1,52 s, p95 2,88 s con hasta 24 episodios concurrentes por GPU), datos utiles para dimensionar bucles de control que requieran respuestas por debajo de 3 s.
+- **Manipulacion robotica en laboratorio sobre LIBERO**: el modelo actua como politica end-to-end que traduce instrucciones como "put the black bowl in the bottom drawer and close it" en secuencias de comandos de efector final, con una tasa de exito del 87,15% en 2.000 episodios evaluados.
+- **Tareas de horizonte largo con recuperacion de errores**: en la evaluacion, las tareas Long suben del 69,8% al 74,2% tras el mid-training visual, lo que lo hace adecuado para secuencias de decenas de pasos (la demo completa la tarea del cajon en 19 acciones).
+- **Investigacion en robot learning con presupuesto reducido**: el proyecto documenta 10,694 horas-GPU A100 para el post-entrenamiento completo, de modo que un grupo pequeno puede reproducir el pipeline con el dataset y el codigo publicados.
+- **Prototipado de agentes roboticos en simulacion con bucle cerrado rapido**: 0,692 s de mediana 0,672 s por decision en una sola A100 sobre 320 decisiones de 80 inicios, sin optimizaciones especificas, permite iterar sobre politicas en tiempo casi real (20 Hz de movimiento combinado con 13,45 s de tiempo de decision medido en la demo).
+- **Evaluacion comparativa de politicas VLM**: las trazas de evaluacion y los resultados por pares publicados permiten usar Tesuji-4B como referencia contra configuraciones de control (por ejemplo, Language + SFT frente a Language + Visual + SFT).
+- **Generacion de datos y destilacion supervisada en robotica**: el dataset Rehearse-4B-Data, con dialogos, imagenes, mascaras y orden de batch, sirve como semilla para entrenar variantes sobre otros modelos base.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en LIBERO: 40 tareas con 50 estados iniciales cada una, decodificacion greedy, thinking deshabilitado.
+Evaluacion sobre 40 tareas con 50 inicios cada una, un intento por inicio (2.000 episodios LIBERO):
 
-| Suite | Episodios exitosos | Tasa de exito |
-|---|---:|---:|
-| Spatial | 444 / 500 | 88,8 % |
-| Object | 494 / 500 | 98,8 % |
-| Goal | 434 / 500 | 86,8 % |
-| Long | 371 / 500 | 74,2 % |
-| **Global** | **1.743 / 2.000** | **87,15 %** |
+| Tasa de exito (%) | Spatial | Object | Goal | Long | LIBERO |
+|:---|---:|---:|---:|---:|---:|
+| Language + SFT | 87,8 | 97,8 | 86,2 | 69,8 | 85,40 |
+| Tesuji-4B (Rehearse-4B) | 88,8 | 98,8 | 86,8 | 74,2 | 87,15 |
+| Ganancia (puntos porcentuales) | +1,0 | +1,0 | +0,6 | +4,4 | +1,75 |
 
-No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ni comparativas numericas frente a otros modelos dentro de la model card.
+El mid-training visual incrementa las completaciones de 1.708 a 1.743; 22 de los 35 exitos adicionales corresponden a tareas Long. No se han publicado resultados de benchmarks generales de lenguaje (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Entrenamiento y evaluacion originales: ocho NVIDIA A100 de 80 GB; 10,69 horas-GPU de post-entrenamiento y 8,77 horas-GPU para la evaluacion completa de 2.000 episodios (1 h 05 min 47 s de tiempo transcurrido).
-- Inferencia en BF16: con 5,17 mil millones de parametros, los pesos ocupan aproximadamente 10,4 GB en BF16, mas activaciones y cache de vision; se requiere una GPU con al menos 16-24 GB de VRAM en la practica, aunque el autor no publica cifras de VRAM medidas.
-- GPU consumer: no hay mediciones publicadas; con 5,17 mil millones de parametros en BF16, tarjetas de 24 GB como la RTX 4090 deberian ser suficientes en teoria, y cuantizaciones de 8 bits o 4 bits (no publicadas) reducirian el requisito por debajo de 8 GB.
-- Latencia declarada: 1,64 s por turno de media (mediana 1,52 s, p95 2,88 s) con hasta 24 episodios concurrentes por GPU en A100, incluyendo cola de peticiones y excluyendo la ejecucion del simulador.
-- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles (tag `endpoints_compatible`). No se ha publicado verificacion con vLLM, llama.cpp, Ollama ni TGI, ni existen conversiones GGUF en el repositorio.
+- **VRAM estimada**: no disponible de forma explicita. Con 5,17 mil millones de parametros en BF16, la inferencia requiere del orden de 10-12 GB de VRAM; los ejemplos usan `dtype=torch.bfloat16`.
+- **GPU empleadas en el proyecto**: A100 de 80 GB para entrenamiento (ocho unidades) y una unica A100 para inferencia y demo.
+- **GPU recomendadas**: A100 para reproducir las cifras publicadas; no se documentan pruebas en GPU de consumo.
+- **Opciones de despliegue**: Transformers 5.10.4 con `AutoModelForImageTextToText` y `AutoProcessor`, PyTorch, Accelerate, Pillow y Hugging Face Hub. No se mencionan vLLM, llama.cpp,TGI ni Ollama.
+- **Latencia**: 0,692 s por decision de media sobre 320 decisiones de 80 inicios; mediana de 0,672 s; percentil 95 de 0,792 s, medida desde observacion preparada hasta comando parseado, sin optimizaciones especificas de politica.
+- **Throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en LIBERO | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tesuji-4B | 5,17 B | no disponible | 87,15 % global (LIBERO) | Apache 2.0 | Pesos, tokenizer y processor publicos; codigo y datos "coming soon" |
-| Qwen/Qwen3.5-4B (base model) | no disponible en la informacion | no disponible | no disponible (no es agente de manipulacion) | no disponible en la informacion | Hugging Face |
-| Otros VLM para robotica de tamano 3-8 B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han proporcionado resultados de benchmarks de otras alternativas en la informacion disponible, por lo que la comparativa cuantitativa se limita a la fila de Tesuji-4B.
+No se han publicado en la informacion disponible comparativas frente a otros modelos de la misma categoria. La model card solo compara Tesuji-4B con su configuracion de control interna (Language + SFT) en las mismas 40 tareas de LIBERO, con los resultados reflejados en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
-
-- Evaluacion exclusivamente en simulacion (LIBERO); los resultados out-of-distribution estan marcados como "coming soon", por lo que no hay evidencia publicada de transferencia al mundo real.
-- El ratio de exito desciende a 74,2 % en tareas largas frente al 98,8 % en manipulacion de objetos; el rendimiento es sensible a la complejidad temporal de la tarea.
-- Idiomas: solo se declara ingles; no hay garantia de comportamiento correcto con instrucciones en castellano u otras lenguas.
-- Longitud de contexto no publicada: el mecanismo de historial multi-turno no tiene limite documentado.
-- Entrenamiento y datos no disponibles: no se puede auditar la composicion del dataset, el metodo de post-entrenamiento ni el posible uso de datos del benchmark; el riesgo de contaminacion no se puede evaluar.
-- Riesgo de alucinacion en la salida estructurada: el modelo podria emitir JSON con valores fuera de rango o no conformes al esquema; se necesita validacion y saneado en produccion.
-- Riesgo de sesgos heredados del modelo base (Qwen3.5-4B) y de los datos de simulacion, sin analisis publicado.
-- Licencia Apache 2.0 permisiva para uso comercial; el propio autor la aplica a los pesos, pero el modelo base tiene su propia licencia y terminos, no detallados en la informacion disponible.
-- No se ha publicado codigo de entrenamiento, evaluación ni datos; la reproducibilidad independiente esta limitada.
-- La invocacion debe hacerse con la plantilla de chat incluida, `enable_thinking=False` y decodificacion greedy (`do_sample=False`); desviarse de esta configuracion puede degradar el rendimiento y no hay resultados publicados con otras.
+- Sesgos conocidos: no disponibles; la model card no documenta analisis de sesgo.
+- Riesgo de alucinacion: no se cuantifica; al emitir comandos de efector final en bucle cerrado, un comando erroneo puede llevar a fallo de tarea o movimiento inseguro.
+- Cobertura idiomatica limitada: solo ingles declarado.
+- La evaluacion se restringe a la suite LIBERO (40 tareas, 50 inicios cada una); el rendimiento fuera de ese dominio o sobre robot fisico no se documenta.
+- Las cifras de entrenamiento excluyen preentrenamiento base, preparacion de datos, inferencia del modelo profesor, extraccion de caracteristicas y ejecuciones de desarrollo.
+- Licencia Apache 2.0, sin restricciones comerciales documentadas en la informacion disponible.
+- El modo de pensamiento esta desactivado en la demo publicada; no se documenta el comportamiento con razonamiento activado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/zcheng256/Tesuji-4B
+- Variante LIBERO: https://huggingface.co/zcheng256/Rehearse-4B-LIBERO
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia: https://huggingface.co/zcheng256/Tesuji-4B/blob/main/LICENSE
-- Otros enlaces (paper, blog, repositorio de codigo, demo) no disponibles en la informacion proporcionada.
+- Dataset de entrenamiento: https://huggingface.co/datasets/zcheng256/Rehearse-4B-Data
+- Resultados y trazas de evaluacion: https://huggingface.co/datasets/zcheng256/rehearse-4b-libero-eval-results
+- Resultados por pares (outcomes): https://huggingface.co/datasets/zcheng256/Rehearse-4B-Data/tree/main/outcomes
+- Repositorio de codigo: https://github.com/JayCheng113/Rehearse-4B
+- Leaderboard RUA: https://littleor.github.io/RUA-Leaderboards/model/rehearse-4b/
+- Demo en video: https://huggingface.co/zcheng256/Rehearse-4B-LIBERO/resolve/main/assets/drawer.mp4

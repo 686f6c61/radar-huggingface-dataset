@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Kype720184/Corydoras-1-Nano-360M-Adapters",
+  "slug": "kype720184-corydoras-1-nano-360m-adapters",
+  "author": "Kype720184",
+  "url": "https://huggingface.co/Kype720184/Corydoras-1-Nano-360M-Adapters",
+  "created_at": "2026-12-28T17:48:25.000Z",
+  "updated_at": "2026-12-29T07:15:43.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "text-generation-inference",
+    "unsloth",
+    "llama",
+    "trl",
+    "en",
+    "base_model:unsloth/SmolLM2-360M",
+    "base_model:finetune:unsloth/SmolLM2-360M",
+    "license:agpl-3.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34793120,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": "unsloth/SmolLM2-360M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

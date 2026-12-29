@@ -2,83 +2,82 @@
 
 ## Resumen
 
-`kstorm77/life_happens_ish` es un repositorio de modelos ajustados (fine-tuned) denominados **Catch**, publicados por el usuario kstorm77, que alimentan la funcion de "quick-add" de la aplicacion *Life happens*. Su proposito es convertir una linea de texto libre en la nota, tarea o evento de calendario adecuado, ejecutandose integramente en el dispositivo (on-device). El repositorio agrupa cuatro variantes de distinto tamano: `catch_0.6B`, `catch_1.7B`, `catch_4B` y `catch_8B`.
+Catch es una familia de cuatro modelos de generación de texto afinados a partir de la serie Qwen3 (0.6B, 1.7B, 4B y 8B) por el autor kstorm77. Su función concreta es la detección y extracción de eventos de calendario a partir de una línea o una página de texto, tanto en inglés como en danés, con inferencia completamente local (on-device). Es el componente que impulsa la función de "quick-add" de la aplicación *Life happens*.
 
-Segun la model card, las cuatro variantes derivan de la familia Qwen3 en sus versiones 0.6B, 1.7B, 4B y 8B, lo que situa el proyecto en el rango de modelos pequenos y medianos orientados a inferencia local. El repositorio declara compatibilidad con `endpoints_compatible` y ofrece pesos en `safetensors` y `gguf`, lo que facilita su despliegue tanto en servidores como en entornos locales.
+El modelo se publica bajo licencia Apache 2.0, igual que los Qwen3 base, y está disponible en formatos ONNX, safetensors y GGUF, lo que facilita su despliegue en dispositivos de consumo y en entornos sin GPU. El repositorio agrupa las cuatro variantes (catch_0.6B, catch_1.7B, catch_4B y catch_8B) y ocupa 109.5 GB en total.
 
-La relevancia actual del proyecto radica en su enfoque de clasificacion y estructuracion de texto para productividad personal con modelos de menos de 10B de parametros. No obstante, la informacion publicada es muy escasa: no se detallan parametros exactos por variante, contexto, datos de entrenamiento ni resultados de evaluacion, y el repositorio ocupa 109,5 GB, un tamano considerable que sugiere la presencia de multiples formatos de pesos.
+Su relevancia actual radica en cubrir un caso de uso muy específico —extracción estructurada de eventos con soporte bilingüe inglés/danés— sobre modelos pequeños que pueden ejecutarse en local sin depender de APIs externas, algo útil para aplicaciones de productividad centradas en privacidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos derivados de Qwen3 segun la model card) |
-| Parametros totales | No disponible (variantes nombradas 0.6B, 1.7B, 4B y 8B; recuento sin verificar) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer decoder-only (basada en Qwen3); detalles específicos no disponibles |
+| Parámetros totales | No disponible (cuatro variantes basadas en Qwen3-0.6B, 1.7B, 4B y 8B) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se ofrecen pesos GGUF, sin detallar niveles) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantización | No disponible (se ofrecen pesos GGUF; niveles concretos no especificados) |
+| Idiomas soportados | Inglés (en) y danés (da) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card indica unicamente que se trata de modelos fine-tuned a partir de Qwen3-0.6B, Qwen3-1.7B, Qwen3-4B y Qwen3-8B. No se especifica la arquitectura interna, el numero de capas, la dimension de las cabezas de atencion ni si se emplean tecnicas como atencion lineal o mezcla de expertos. Dado que las bases declaradas son Qwen3, cabe esperar la arquitectura transformer propia de esa familia, pero el repositorio no lo confirma de forma explicita.
+Los modelos Catch son afinamientos (finetune) de la familia Qwen3 en sus cuatro tamaños: 0.6B, 1.7B, 4B y 8B. La arquitectura subyacente es la de Qwen3, un transformer decoder-only con mecanismos de atención estándar; la model card no detalla modificaciones arquitectónicas específicas para las variantes afinadas.
 
-Tampoco se documentan los datos de entrenamiento: no hay informacion sobre el volumen de tokens, la composicion del dataset, el uso de RLHF o DPO, ni sobre el metodo de ajuste (SFT, LoRA, QLoRA u otro). La unica descripcion funcional es que los modelos transforman texto libre en notas, tareas o eventos de calendario, lo que sugiere un ajuste supervisado orientado a una tarea de extraccion y clasificacion estructurada. No se detalla ninguna innovacion tecnica adicional.
+No se proporciona información sobre el volumen de datos de entrenamiento, la composición del dataset, la longitud de contexto empleada ni si se aplicaron técnicas de RLHF o DPO. La única información disponible sobre el entrenamiento es que se trata de un ajuste fino orientado a la extracción de eventos de calendario en inglés y danés. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Conversion de texto libre en notas, tareas o eventos de calendario (funcion principal declarada).
-- Generacion de texto conversacional (el repositorio incluye la etiqueta `conversational`).
-- Ejecucion on-device, segun la model card.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Razonamiento, codigo, matematicas, vision, audio, tool calling, agentes y capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de pensamiento (thinking): no disponible; no se mencionan etiquetas think en la model card.
+- Generación de texto orientada a la extracción de eventos de calendario a partir de texto libre (una línea o una página).
+- Detección de entidades temporales y eventos en inglés y danés.
+- Ejecución completamente local (on-device), sin necesidad de servicios externos.
+- Disponibilidad en múltiples formatos (safetensors, GGUF, ONNX) para distintos motores de inferencia.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Gestion de tareas personales en aplicaciones de productividad: el modelo recibe una linea como "llamar al banco manana a las 10" y la convierte en una tarea con fecha y hora, integrandose en el flujo de quick-add de la app.
-- Creacion rapida de eventos de calendario: a partir de texto libre, el modelo extrae titulo, fecha y hora para insertar el evento directamente en el calendario del usuario.
-- Captura de notas sin friccion: el usuario escribe una idea suelta y el modelo la clasifica como nota, evitando que se pierda en una bandeja de entrada generica.
-- Asistentes off-line con privacidad: al ejecutarse on-device, el modelo permite procesar entradas personales sin enviar datos a la nube, adecuado para usuarios con requisitos de privacidad.
-- Integracion en endpoints compatibles con la API de chat: las variantes pueden servirse mediante infraestructura estandar de inferencia para prototipar flujos de captura de datos estructurados.
-- Despliegue embebido en aplicaciones moviles o de escritorio: las variantes pequenas (0.6B y 1.7B) en formato GGUF permiten ejecucion local en dispositivos con recursos limitados.
-- Prototipado de pipelines de extraccion de entidades: el ajuste sobre Qwen3 puede servir como base para tareas de conversion de lenguaje natural a estructuras JSON en dominios acotados.
+- Extracción de eventos desde correos o mensajes: el modelo identifica fecha, hora y título de un evento a partir del cuerpo de un correo o un chat, permitiendo añadirlo directamente al calendario del usuario.
+- Aplicaciones de productividad con quick-add: integración en la app *Life happens* para convertir una frase dictada o escrita ("reunión con Ana el jueves a las 10") en una entrada de calendario estructurada.
+- Procesamiento local en dispositivos sin conexión: al ejecutarse on-device en formatos GGUF/ONNX, permite funcionar en portátiles o dispositivos móviles sin enviar datos a la nube.
+- Escenarios con requisitos de privacidad: al no requerir APIs externas, es adecuado para despachos, clínicas o entornos donde el texto del usuario no puede salir del dispositivo.
+- Soporte multilingüe inglés/danés: útil para aplicaciones dirigidas a usuarios daneses que también reciben contenido en inglés.
+- Extracción por lotes de eventos desde documentos: procesar páginas de texto (por ejemplo, agendas o notas) para poblar un calendario de forma masiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia general para modelos de este rango, las variantes de 0.6B y 1.7B pueden ejecutarse en GPU de consumo con cuantizacion, mientras que 4B y 8B requieren mas memoria; el repositorio no publica cifras verificadas.
-- GPU recomendadas: no disponible en la documentacion.
-- Cabe en GPU de consumo: no confirmado; la disponibilidad de pesos GGUF sugiere que las variantes pequenas estan pensadas para ejecucion local.
-- Opciones de despliegue: pesos safetensors para servidores de inferencia y GGUF para llama.cpp u Ollama; el repositorio incluye la etiqueta `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la model card. Como referencia, las variantes se basan en modelos de 0.6B, 1.7B, 4B y 8B parámetros, por lo que los requisitos escalan con el tamaño elegido.
+- GPU recomendadas: no especificadas por el autor. Las variantes pequeñas (0.6B, 1.7B) son aptas para GPUs de consumo; las de 4B y 8B requieren GPUs con más memoria o cuantización.
+- Compatibilidad con GPU de consumo: previsible para las variantes pequeñas en cuantización GGUF; no confirmado explícitamente en la documentación.
+- Opciones de despliegue: al ofrecerse en GGUF, ONNX y safetensors, es compatible con motores como llama.cpp, Ollama, ONNX Runtime y frameworks estándar de transformers; no se detallan configuraciones específicas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Observaciones |
-|---|---|---|---|---|---|
-| kstorm77/life_happens_ish (Catch) | 0.6B, 1.7B, 4B y 8B (sin verificar) | No disponible | No disponible | safetensors, GGUF | Ajuste para quick-add on-device |
-| Qwen3-0.6B / 1.7B / 4B / 8B (base) | 0.6B a 8B | No disponible en esta ficha | No disponible en esta ficha | safetensors, GGUF | Modelos base declarados por el autor |
-| Alternativas de extraccion de texto a estructura | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Catch (kstorm77) | Basado en Qwen3 0.6B/1.7B/4B/8B | No disponible | Apache 2.0 | Hugging Face (ONNX, GGUF, safetensors) |
+| Qwen3-0.6B / 1.7B / 4B / 8B | 0.6B–8B | No disponible en la información | Apache 2.0 | Hugging Face |
+| Otros afinamientos para extracción de eventos | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento que permitan una comparativa cuantitativa con otros modelos de la misma categoria.
+La comparación más directa es con los modelos Qwen3 originales, de los que Catch hereda arquitectura y licencia, pero especializados en extracción de eventos bilingüe inglés/danés. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al derivar de Qwen3, cabe esperar los sesgos propios de la familia base, pero no se han evaluado en este ajuste.
-- Riesgo de alucinacion no evaluado: en tareas de extraccion de fechas y entidades, un error de interpretacion puede generar eventos o tareas incorrectas.
-- Limitaciones de contexto e idioma: no disponibles; se desconocen los idiomas soportados y la ventana de contexto efectiva.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido ni bajo que condiciones; debe consultarse con el autor o los terminos de la familia base.
-- Recuento de parametros sin verificar y ausencia de detalle por variante.
-- El repositorio ocupa 109,5 GB, lo que implica un coste de almacenamiento y descarga significativo.
-- No hay datos publicados de benchmarks, latencia ni calidad de salida, por lo que no se recomienda su uso en produccion sin una evaluacion propia.
+- El modelo está especializado en extracción de eventos de calendario; su rendimiento en tareas generales de generación de texto no está documentado.
+- Solo se declaran inglés y danés como idiomas soportados; otros idiomas no están cubiertos.
+- Riesgo de alucinación en la extracción de fechas u horas no presentes en el texto; no hay benchmarks publicados que cuantifiquen este riesgo.
+- La carpeta `text_reader` incluida en el repositorio no forma parte de los modelos Catch y tiene licencias propias de terceros; debe revisarse antes de su uso.
+- No se documentan sesgos conocidos ni restricciones adicionales más allá de la licencia Apache 2.0.
+- Los tamaños de contexto y los requisitos de hardware no están especificados, lo que dificulta planificar despliegues en producción sin pruebas previas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kstorm77/life_happens_ish
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/kstorm77/life_happens_ish
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelos base Qwen3: https://huggingface.co/Qwen/Qwen3-0.6B (y variantes 1.7B, 4B, 8B)

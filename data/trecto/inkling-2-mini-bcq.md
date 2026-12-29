@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-BCQ es una cuantizacion en formato propietario BCQ v1.0 del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario Trecto. Se trata de una arquitectura MoE con bucle adaptativo (inkling2_loop) en la que se han aplicado codecs mixtos Q4-Q6 (q6r, nf4b, pv3) mediante GPTQ en tres pasadas con presupuesto de bits efectivo de 3,82 bits por peso. El paquete incluye un sidecar Period-3 Orbit-2 de rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini que permite escalar la profundidad efectiva de 48 a 84 capas (T=3 a T=6).
+Inkling-2-Mini-BCQ es una cuantizacion en formato propietario BCQ v1.0 (Q4-Q6) del modelo MoE thinkingmachines/Inkling-2-Mini, publicada por el desarrollador Trecto. No es un modelo entrenado desde cero, sino un empaquetado especializado pensado para ejecutarse exclusivamente en PreonStar (p36), el motor de inferencia Vulkan del mismo autor, optimizado para la GPU AMD BC-250 (16 GB). Incluye el sidecar Adaptive-Harmonic de rapid-mlx que permite escalado adaptativo de profundidad de T=3 a T=6 capas efectivas.
 
-El modelo esta disenado especificamente para ejecutarse en la GPU AMD BC-250 mediante el runtime PreonStar (p36) sobre Vulkan, no siendo compatible con GGUF ni con llama.cpp/Ollama. Ocupa 11,63 GiB residentes en VRAM y permite contexto de 64K o superior en una BC-250 de 16 GB. Su relevancia radica en demostrar una via de cuantizacion nativa para hardware AMD de gama baja con fidelidad medida frente al teacher original: KLD top-64 de 0,02832 y 95,92 % de acuerdo top-1 en 24.576 tokens held-out.
+El modelo resuelve un problema muy concreto: desplegar Inkling-2-Mini (arquitectura inkling2_loop con 48 capas efectivas en modo stock y 128 expertos por capa) en hardware de consumo con 16 GB de VRAM, manteniendo una fidelidad Q4-Q6. El repositorio ocupa 13,6 GB y el residente en GPU es de 11,63 GiB, con contexto seguro de 64K+ usando KV en Q4_1. La cuantizacion se genero con 3 pasadas de GPTQ con reconocimiento de enrutamiento y asignacion de presupuesto por capas (eff_bpw = 3,82), priorizando el nucleo enlazado L06-L17.
+
+Es relevante para desarrolladores que trabajan con hardware AMD no convencional (BC-250, Vulkan) o que quieran evaluar cuantizaciones de baja precision sobre arquitecturas MoE con looped layers. No es compatible con llama.cpp, vLLM, Ollama ni TGI: solo corre en PreonStar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucle adaptativo (arch: inkling2_loop), layout XCOAL |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (128 expertos por capa, 24 capas) |
-| Longitud de contexto | 64K+ en BC-250 de 16 GB con KV Q4_1 por defecto |
-| Tipos de cuantizacion | BCQ v1.0: q6r (atencion densa), nf4b, pv3, q8r (lm_head caliente), WHT-32 rotado; eff_bpw = 3.82 |
+| Arquitectura | Inkling2-Loop (transformer MoE con capas enlazadas y looped core L06-L17; 48 capas efectivas en T=3, 84 en T=6) |
+| Parametros totales | no disponible (128 expertos por capa, 24 capas; repo 13,6 GB en Q4-Q6) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 64K+ segun author (safe context en BC-250 con KV Q4_1); 32.768 en ejemplo de lanzamiento |
+| Tipos de cuantizacion | BCQ v1.0 Q4-Q6 (codecs q6r, nf4b, pv3, q8r; eff_bpw 3,82; WHT-32 rotation) |
 | Idiomas soportados | en, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | BCQ v1.0 nativo (safetensors por capa), no GGUF |
+| Formato de pesos | BCQ v1.0 con layout xcoal (safetensors por capa en experts/, trunk.safetensors, head.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Inkling-2-Mini de thinkingmachines, una arquitectura MoE con mecanismo de bucle (loop) que permite reutilizar capas y escalar la profundidad efectiva. La cuantizacion se realizo con la herramienta bcq-quant (script bcq_inkling2.py) siguiendo un pipeline de seis fases: extraccion de logits top-64 del teacher y estadisticas de activacion/routing (P1), asignacion de presupuesto por capa priorizando el nucleo en bucle L06-L17 (P3), GPTQ en tres pasadas sobre L00-L23 (P4) y empaquetado XCOAL (P6) con atencion densa q6r, lm_head con bucketing por frecuencia y sidecar Adaptive-Harmonic Orbit-2 integrado.
+La arquitectura base es Inkling2-Loop de thinkingmachines, un transformer MoE con enrutamiento por expertos (128 expertos por capa en 24 capas) y un mecanismo de looped layers que permite ejecutar el nucleo L06-L17 varias veces, aumentando las capas efectivas de 48 (T=3) a 84 (T=6). Sobre esa base, rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini anade un sidecar Period-3 Orbit-2 que controla el escalado adaptativo de profundidad.
 
-El teacher de referencia combina NVFP4 en capas L0-L19, MXFP8 en L20-L23 y tronco BF16/F32. Los expertos enrutados (128 por capa) se permutan de caliente a frio y se codifican con codecs mixtos q6r/nf4b/pv3 con rotacion WHT-32. El tronco contiene 144 proyecciones de atencion q6r sin rotar, normas F32, ShortConvs, routers, controladores de bucle y mascaras de signo WHT-32 (618,4 MiB). El lm_head usa 65.536 entradas calientes en q8r y 135.488 frias en nf4b, con embed_tokens BF16 mapeados en host (1,16 GiB). El sidecar Period-3 Orbit-2 (3,95 MiB) permite modos de profundidad adaptativa off, phase_latch, adaptive_bal y fixed_t6.
+La cuantizacion de Trecto se construye con bcq-quant (script bcq_inkling2.py): se usan logits top-64 del profesor y estadisticas de activacion/enrutamiento para asignar presupuesto de bits por capa, priorizando el nucleo enlazado; despues se aplica GPTQ en 3 pasadas sobre L00-L23 y se empaqueta con XCOAL (atencion densa q6r, lm_head con buckets de frecuencia, sidecar Orbit-2 bundleado). El modelo base original usa un trunk mixto NVFP4 L0-L19 + MXFP8 L20-L23 + BF16/F32, segun la model card.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con bucle adaptativo de profundidad variable (T=3 por defecto, T=6 en modo armonico).
-- Razonamiento multi-paso mediante el mecanismo de bucle y las etiquetas think del modelo base.
-- Capacidad multimodal (vision) no incluida en el paquete: requiere un sidecar mmproj-*.gguf externo pasado con --vision.
-- Soporte multilingue segun los tags del modelo base (en, multilingual), aunque el autor no detalla cobertura por idioma.
-- No se documenta soporte de tool calling ni function calling en la model card.
-- No se documenta soporte explicito de agentes ni de modo thinking configurable mas alla del bucle adaptativo.
-- Inferencia acelerada en Vulkan mediante PreonStar p36 con GEMM MoE agrupado por expertos (BM=64, LDS-tiled).
+- Generacion de texto conversacional con plantilla de chat propia (chat_template.jinja).
+- Razonamiento multi-paso mediante looped layers y modo Adaptive-Harmonic (off, phase_latch, adaptive_bal, fixed_t6).
+- Capacidad multilingue (tags: multilingual; idioma principal en).
+- Soporte de contexto largo (64K+ con KV Q4_1 en BC-250).
+- Capacidad de vision opcional: requiere pasar un sidecar mmproj-*.gguf con --vision (no incluido en el repo).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU AMD BC-250: el modelo esta optimizado para ejecutarse en 11,63 GiB de VRAM en una BC-250 de 16 GB, lo que permite desplegar un MoE cuantizado en hardware de bajo coste sin depender de CUDA.
-- Servidor de chat con contexto largo: con 64K+ tokens de ventana y KV Q4_1, es adecuado para asistentes conversacionales multi-turno o analisis de documentos extensos en una unica GPU de gama baja.
-- Experimentacion con profundidad adaptativa: los modos harmonic (phase_latch, adaptive_bal, fixed_t6) permiten comparar calidad frente a coste computacional en tareas de razonamiento, ajustando T entre 3 y 6 segun presupuesto de latencia.
-- Evaluacion de tecnicas de cuantizacion: sirve como referencia reproducible para estudiar GPTQ en bucle, asignacion de bits por capa y codecs mixtos (q6r/nf4b/pv3) con metricas KLD y acuerdo top-1 frente al teacher.
-- Desarrollo sobre PreonStar p36: util como modelo de pruebas para integrar el runtime Vulkan, el formato BCQ v1.0 y el sidecar Adaptive-Harmonic en pipelines propios.
-- Investigacion en arquitecturas MoE con bucle: el paquete expone la estructura por capas (experts_00..23, trunk, head) y el manifiesto bcq.json, facilitando analisis de routing y de contribucion de capas.
-- Prototipado de asistentes multilingues en entornos sin CUDA: al soportar tags multilingual y ejecutarse en Vulkan, permite validar flujos de generacion de texto en estaciones AMD.
+- Despliegue de un MoE de gran tamano en una AMD BC-250: el formato BCQ esta disenado para Vulkan y 16 GB, con 11,63 GiB residentes, lo que permite cargar el modelo y mantener contexto de 64K sin swap a host.
+- Servidor de chat local con contexto largo: el ejemplo de arranque usa -c 32768 sobre 127.0.0.1:8080, adecuado para conversaciones multi-turno con historial extenso en entornos domotica o laboratorio.
+- Evaluacion de cuantizaciones Q4-Q6 sobre arquitecturas MoE: util para investigadores que quieran medir KLD, acuerdo top-1 o RMSE frente a un profesor BF16/FP8 sin infraestructura H100.
+- Experimentacion con escalado adaptativo de profundidad: el sidecar Adaptive-Harmonic permite conmutar T=3 a T=6, ofreciendo un modo rapido (863 t/s prefill) y un modo mas profundo y lento (398 t/s) para comparar calidad.
+- Inferencia en pipelines de investigacion offline: el modelo se puede usar como generador de texto base con apego a la distribucion del profesor (95,92 % de acuerdo top-1) en tareas de destilacion o datos sinteticos.
+- Prototipos sobre hardware AMD no soportado por llama.cpp: al no depender de GGUF, permite explorar MoE con capas enlazadas en tarjetas BC-250, Radeon o soluciones Vulkan no estandar.
+- Vision aumentada: si se incorpora un mmproj externo, el servidor PreonStar admite entrada de imagenes, lo que habilita tareas de VQA o descripcion en el mismo entorno.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al teacher thinkingmachines/Inkling-2-Mini (evaluacion held-out de 24.576 tokens, tras GPTQ en bucle de 3 pasadas):
+Evaluacion held-out del autor sobre 24.576 tokens frente al profesor oficial thinkingmachines/Inkling-2-Mini:
 
 | Metrica | Resultado |
-|---|---|
-| KLD held-out (top-64, 24.576 tokens, tronco q8r) | 0,02832 |
-| Acuerdo top-1 de token | 95,92 % |
-| RMSE relativo de atencion densa q6r (144 matrices vs BF16) | 0,0299 media (0,0447 max) |
+|---|---:|
+| Held-out KLD (top-64, 24.576 tokens, trunk q8r) | 0,02832 |
+| Top-1 token agreement | 95,92 % |
+| Dense attention q6r relative RMSE (144 matrices vs BF16) | 0,0299 media (0,0447 max) |
 
-Velocidad en AMD BC-250 (p36-bench, ctx=2048, 128 tokens generados):
+Rendimiento en AMD BC-250 (p36-bench, ctx=2048, 128 tokens generados):
 
 | Modo | Prefill (t/s) | Decode (t/s) | Capas efectivas |
 |---|---:|---:|---:|
-| Default (stock_t3, T=3) | 863,8 | 77,3 (81,1 en contexto corto) | 48 |
+| Default (stock_t3, T=3) | 863,8 | 77,3 (81,1 en ctx corto) | 48 |
 | Harmonic fixed_t6 (T=6) | 398,7 | 43,8 | 84 |
-| Referencia: GGUF NanoPlus (Q3/IQ3/Q4, 9,8 GiB) | 806,2 | 82,6 | 48 |
+| Referencia GGUF NanoPlus (Q3/IQ3/Q4, 9,8 GiB) | 806,2 | 82,6 | 48 |
 
-El prefill es un 7,1 % mas rapido que el pack GGUF Q3/IQ3 NanoPlus gracias al GEMM MoE agrupado por expertos con BM=64 y LDS-tiled, mientras que el decode transmite un 26,5 % mas de bytes de peso por token para mantener fidelidad Q4-Q6.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 11,63 GiB residentes segun el autor; el repo pesa 13,6 GB.
-- GPU objetivo: AMD BC-250 (16 GB), unica plataforma validada en la model card.
-- No se documenta compatibilidad con NVIDIA (A100, H100, RTX 4090) ni con GPUs consumer CUDA; el runtime PreonStar usa Vulkan.
-- No cabe en GPUs consumer de 8-12 GB con margen para contexto largo; en BC-250 de 16 GB admite 64K+ de contexto con KV Q4_1.
-- Despliegue: exclusivamente PreonStar (p36-server) con commit minimo 022569d; no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill 863,8 t/s y decode 77,3 t/s en BC-250 a ctx=2048 con T=3; 398,7 t/s y 43,8 t/s en modo fixed_t6.
-- Vision: requiere sidecar mmproj-*.gguf externo no incluido en el paquete.
+- VRAM estimada: 11,63 GiB residentes en BC-250 con KV Q4_1; repo de 13,6 GB en disco.
+- GPU soportadas: AMD BC-250 (objetivo principal, 16 GB); Vulkan es el backend requerido por PreonStar.
+- GPU de referencia para comparar: no hay datos para A100, H100 ni RTX 4090, ya que el formato BCQ solo funciona en PreonStar con Vulkan.
+- Cabe en GPU de consumo: si, en BC-250; otras GPU con Vulkan y >=12 GB podrian ejecutarlo pero no estan validadas en la informacion disponible.
+- Opciones de despliegue: exclusivamente PreonStar p36-server (commit 022569d+), con modos --vulkan y --harmonic-mode {off, phase_latch, adaptive_bal, fixed_t6}. No es compatible con llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput: 77,3 t/s decode en T=3 y 43,8 t/s en T=6 sobre BC-250; prefill de 863,8 t/s en T=3, un 7,1 % por encima de la referencia GGUF NanoPlus.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-BCQ (este) | no disponible (MoE, 24 capas, 128 expertos/capa) | 64K+ en BC-250 | BCQ v1.0 | Apache-2.0 | AMD BC-250 / Vulkan (PreonStar) |
-| thinkingmachines/Inkling-2-Mini (teacher) | no disponible | no disponible | safetensors (NVFP4/MXFP8/BF16) | Apache-2.0 | no disponible |
-| rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini | no disponible | no disponible | safetensors + sidecar Orbit-2 | Apache-2.0 | no disponible |
-| GGUF NanoPlus (Q3/IQ3/Q4, 9,8 GiB) | no disponible | no disponible | GGUF | no disponible | BC-250 (referencia del autor) |
-
-La comparativa con modelos de otras familias no esta disponible en la informacion proporcionada; el autor solo compara contra el pack GGUF NanoPlus del mismo modelo base.
+| Modelo | Formato | Tamano/VRAM | Contexto | Rendimiento | Licencia | Motor |
+|---|---|---|---|---|---|---|
+| Inkling-2-Mini-BCQ (Trecto) | BCQ v1.0 | 13,6 GB repo / 11,63 GiB residente | 64K+ | KLD 0,02832; 95,92 % top-1; 77,3 t/s decode | Apache-2.0 | PreonStar (Vulkan) |
+| GGUF NanoPlus Q3/IQ3/Q4 (referencia) | GGUF | 9,8 GiB | no disponible | 806,2 t/s prefill; 82,6 t/s decode | no disponible | PreonStar (Vulkan) |
+| thinkingmachines/Inkling-2-Mini (profesor) | BF16/F32/NVFP4/MXFP8 | no disponible | no disponible | referencia de calidad | Apache-2.0 | ecosistema original |
+| rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Apache-2.0 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Formato propietario BCQ v1.0: solo funciona con PreonStar (p36) en su commit 022569d o superior; no hay soporte en llama.cpp, Ollama, vLLM ni TGI.
-- Hardware restringido: validado unicamente en AMD BC-250 con Vulkan; no hay datos de rendimiento en NVIDIA u otras GPUs.
-- La cuantizacion Q4-Q6 introduce perdida medible frente al teacher (KLD 0,02832, acuerdo top-1 95,92 %), lo que puede degradar tareas sensibles a precision como matematicas o codigo.
-- Vision no incluida: requiere un mmproj-*.gguf externo compatible con Inkling-2-Mini.
-- No se documenta soporte de tool calling, function calling ni uso como agente; conviene validarlo antes de produccion.
-- Cobertura multilingue declarada pero sin evaluacion detallada por idioma en la model card.
-- Riesgo de alucinacion no cuantificado por el autor; no hay evaluaciones de sesgo ni de seguridad.
-- El modelo tiene 73 descargas y 0 likes en el momento de la consulta: ecosistema y validacion comunitaria muy limitados.
-- La licencia Apache-2.0 permite uso comercial, pero las dependencias del runtime (PreonStar) y los sidecars externos deben verificarse por separado.
+- Dependencia total de PreonStar: el formato BCQ v1.0 no es compatible con herramientas estandar (llama.cpp, vLLM, Ollama, TGI), lo que ata el despliegue a un motor de codigo abierto de un unico autor.
+- Requiere commit minimo 022569d de PreonStar; versiones anteriores no cargan el modelo.
+- Vision no incluida: hay que aportar un mmproj-*.gguf compatible de Inkling-2-Mini.
+- Los benchmarks estandar (MMLU, HumanEval, GSM8K) no estan publicados en la informacion disponible; no se puede validar calidad fuera de la distribucion del profesor.
+- La metrica de calidad es KLD/top-1 frente al profesor, no frente a una tarea concreta; no es indicativa de rendimiento agente o de codigo.
+- Sesgos: no documentados en la model card; al derivar del profesor Inkling-2-Mini, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero la practica esta condicionada por la dependencia del motor y de sus propios terminos.
+- El modo T=6 reduce a la mitad el throughput (43,8 t/s decode) y multiplica las capas efectivas a 84; debe activarse solo cuando la latencia no sea critica.
+- 95 descargas y 0 likes a fecha de la ficha: ecosistema pequeno, poca validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Trecto/Inkling-2-Mini-BCQ
+- Repositorio Hugging Face: https://huggingface.co/Trecto/Inkling-2-Mini-BCQ
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Sidecar Adaptive-Harmonic: https://huggingface.co/rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini
-- Runtime PreonStar: https://github.com/Trecto34/PreonStar
-- Herramienta de cuantizacion bcq-quant: https://github.com/Trecto34/bcq-quant
+- Modelo base Adaptive-Harmonic: https://huggingface.co/rapid-mlx/Adaptive-Harmonic-Inkling-2-Mini
+- Motor PreonStar (p36): https://github.com/Trecto34/PreonStar
+- Tooling de cuantizacion bcq-quant: https://github.com/Trecto34/bcq-quant
 - Issues de bcq-quant: https://github.com/Trecto34/bcq-quant/issues
 - Coleccion BCQ: https://huggingface.co/collections/Trecto/preonstar-bcq-quants-6b29915bd1307a000a8d34fe

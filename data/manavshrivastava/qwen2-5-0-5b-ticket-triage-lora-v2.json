@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "manavshrivastava/qwen2.5-0.5b-ticket-triage-lora-v2",
+  "slug": "manavshrivastava-qwen2-5-0-5b-ticket-triage-lora-v2",
+  "author": "manavshrivastava",
+  "url": "https://huggingface.co/manavshrivastava/qwen2.5-0.5b-ticket-triage-lora-v2",
+  "created_at": "2026-12-29T08:54:40.000Z",
+  "updated_at": "2026-12-29T08:54:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "ticket-triage",
+    "enterprise-ai",
+    "synthetic",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:manavshrivastava/enterprise-ticket-triage-v2",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29040436,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Enterprise ticket triage as strict JSON",
+      "dataset": "Enterprise Ticket Triage v2",
+      "metric": "Queue accuracy on 40 sampled test rows",
+      "value": 0.95
+    },
+    {
+      "task": "Enterprise ticket triage as strict JSON",
+      "dataset": "Enterprise Ticket Triage v2",
+      "metric": "Macro F1 on parsed predictions, 40 rows",
+      "value": 0.9495
+    }
+  ],
+  "sources": []
+}

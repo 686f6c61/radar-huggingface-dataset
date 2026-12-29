@@ -2,86 +2,97 @@
 
 ## Resumen
 
-Perla Qwen3-TTS 0.6B Hinglish es un ajuste fino mediante LoRA fusionado del modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base, adaptado para sintesis de voz (text-to-speech) en hindi escrito en alfabeto latino (roman-script Hindi / Hinglish) con una voz femenina denominada `perla`. Lo publica el usuario ramanprasad y se orienta a un asistente personal de IA de codigo abierto llamado Perla.
+Perla Qwen3-TTS 0.6B Hinglish (v4) es un ajuste fino (fine-tune) del modelo TTS base Qwen/Qwen3-TTS-12Hz-0.6B-Base, orientado a síntesis de voz en Hinglish (hindi-inglés) con una voz femenina india joven, cálida y expresiva identificada como "perla". Lo publica el usuario ramanprasad en Hugging Face y está pensado para asistentes offline de baja latencia y para explicaciones técnicas de formato largo.
 
-El modelo resuelve un caso concreto: convertir texto Hinglish en audio con una voz femenina estable, partiendo del checkpoint base de 0,6B parametros de Qwen3-TTS con tokenizador de audio a 12 Hz. Se entreno con 1.200 clips femeninos limpios extraidos del subconjunto Hindi del dataset ai4bharat/Rasa, en una GPU de consumo (Tesla T4 de Colab, 16 GB), lo que lo hace relevante como ejemplo reproducible de ajuste de un TTS de ultima generacion en hardware limitado.
+El modelo resuelve el problema de producir habla natural en contextos bilingües hindi-inglés donde conviven dos escrituras (devanagari y latina), homógrafos ambiguos y léxico técnico en inglés (acrónimos, notación Big-O, cifras y unidades), manteniendo al mismo tiempo una identidad de voz consistente. La versión v4 se centra en cinco modos emocionales (conversacional cálido, alegre/emocionado, calmado/empático, curioso/interrogativo y mentor senior paciente) y en una dicción inglesa nítida destilada a partir de referencias de voz clonadas.
 
-El repositorio ocupa 2,5 GB e incluye pesos en safetensors. Es un modelo de investigacion temprana (v1), con 0 descargas y 0 likes en el momento de redactar la ficha, e incluye correcciones tecnicas documentadas sobre el script de entrenamiento oficial.
+La relevancia actual radica en que se publica junto con el dataset de entrenamiento y con una validación abierta de problemas upstream corregidos, lo que permite reproducir y auditar el proceso de afinado, algo poco habitual en modelos TTS ajustados de forma comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo TTS de Qwen3-TTS (Talker autoregresivo con `code_predictor`, proyeccion de texto de 2048 a 1024 y decodificador de audio a 12 Hz); ajuste fino LoRA fusionado |
-| Parametros totales | 0,6B segun la nomenclatura del modelo base (recuento sin verificar) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3-TTS (12 Hz, base 0.6B) con adaptadores LoRA; libreria mlx |
+| Parametros totales | 0.6B en el modelo base (conteo del identificador, no verificado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenado y documentado en FP32; no se publican pesos cuantizados) |
-| Idiomas soportados | hi, en (en la practica, solo hindi romanizado; el ingles sufre olvido catastrofico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (configuracion `qwen3_tts`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | hi, en (hindi e ingles; Hinglish como registro mixto) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (arquitectura MLX); tamano de repo 7.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3-TTS del checkpoint base `Qwen/Qwen3-TTS-12Hz-0.6B-Base`: un modulo Talker autoregresivo junto a un `code_predictor` que predicen tokens de audio a 12 Hz, con una proyeccion de texto (`model.talker.text_projection`) que reduce la dimension de 2048 a 1024 y es necesaria en la variante 0.6B-Base. El ajuste se realizo con LoRA de rango 64 y alpha 128 aplicado a las capas de atencion y MLP, dejando sin congelar la proyeccion de texto, con tasas de aprendizaje diferenciadas (3e-5 para el Talker y 5e-6 para el `code_predictor`), decaimiento coseno de la tasa de aprendizaje con warmup, `batch_size=1`, acumulacion de gradiente de 4 y 3 epocas.
+El modelo parte de Qwen3-TTS-12Hz-0.6B-Base, un modelo de texto a voz a 12 Hz de frecuencia de trama, y añade un ajuste fino mediante LoRA sobre el speaker "perla". El ajuste se ha realizado sobre el dataset ramanprasad/perla-hinglish-cute-swara-tts-v4, que combina voz nativa india hindi/Hinglish (referencia hi-IN-SwaraNeural) con dicción inglesa destilada a partir de zero-shot de Qwen3-TTS-12Hz-1.7B-Base con voz Swara clonada; según la model card, los 814 clips de inglés superaron un filtro de similitud de hablante con coseno medio de 0.984 (umbral 0.78).
 
-Los datos provienen de `ai4bharat/Rasa` (subconjunto Hindi, licencia CC-BY-4.0). El proceso de preparacion uso decodificacion perezosa de audio (`Audio(decode=False)`) para descartar filas no objetivo antes de leer los bytes WAV (mejora de velocidad citada de 20x), filtrado de estilos emocionales distorsionados (`whisper`, `anger`, `fear`, `cry`, `sad`) y normalizacion a WAV mono a 24 kHz con pico normalizado, hasta 1.200 clips femeninos limpios. El entrenamiento se llevo a cabo en FP32 sobre una Tesla T4 para evitar desbordamientos de rango dinamico en FP16 con Qwen3.
-
-Se documentan correcciones al script oficial `sft_12hz.py` (incidencias QwenLM/Qwen3-TTS #371, #278 y #188): aplicar `text_projection` (2048 a 1024), sustituir las llamadas implicitas a `ForCausalLMLoss` por `F.cross_entropy` explicito tanto en el Talker principal como en `code_predictor.forward_finetune` para eliminar el bug de doble desplazamiento, y alinear `past_hidden` (`codec_mask[:, 1:]`) con la generacion autoregresiva de `generate()`. La progresion de perdida tras las correcciones fue de 3,07 a 2,54 (epoca 1), 2,34 (epoca 2) y 2,09 (epoca 3), con `main_loss` entre 0,45 y 0,77. Antes de la correccion, el paso 1 marcaba 13,5167 y generaba estatico ininteligible.
+Entre las prácticas de entrenamiento declaradas figuran: selección automática de la mejor época de validación (época 2, val_loss 2.0105 sobre 95 clips estratificados retenidos) para evitar sobreajuste metálico; corrección de tres errores de doble desplazamiento del proceso upstream reportados en el issue QwenLM/Qwen3-TTS #371; y construcción de corpus reales dispares (cfilt/iitb-english-hindi) más homógrafos Hinglish escritos a mano (use/usse, to/toh, me/mein, the, do, is, or, log), cifras, moneda, unidades, notación Big-O y acrónimos técnicos. No se detalla el número total de tokens de entrenamiento, la composición porcentual del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en hindi romanizado (Hinglish) con la voz femenina `perla`.
-- Generacion mediante la API `generate_custom_voice` del paquete `qwen_tts`, con parametro `speaker="perla"`, `language="Auto"` y `max_new_tokens` configurable (200 en el ejemplo).
-- Audio de salida a 24 kHz mono (frecuencia de muestreo derivada del decodificador a 12 Hz del modelo base).
-- Idioma principal: hindi en alfabeto latino; soporte nominal de ingles en la etiqueta del modelo, aunque con limitaciones graves (ver advertencias).
-- No hay soporte documentado de tool calling, function calling, agentes, modo de razonamiento ni otras modalidades distintas del audio de salida.
+- Sincronizacion voz a partir de texto con un hablante fijo (`speaker="perla"`).
+- Sintesis en Hinglish con soporte de doble escritura (devanagari y alfabeto latino).
+- Cinco prosodias emocionales: conversacional calida, alegre o emocionada, calmada o empatica, curiosa o interrogativa y mentor senior paciente.
+- Muletillas discursivas naturales del hindi (fillers).
+- Pronunciacion de lexico tecnico en ingles: acronimos, notacion Big-O, cifras, moneda y unidades.
+- Generacion de habla de formato largo, con tramos de 10 a 16 segundos de docencia tecnica.
+- No consta soporte de tool calling, ni de razonamiento agente, ni vision, ni audio de entrada.
 
 ## Casos de uso
 
-- Asistente personal por voz en Hinglish: es el uso previsto del proyecto Perla; el modelo puede leer respuestas cortas del asistente (por ejemplo, avisos de alarma o recordatorios) con una voz femenina consistente gracias al speaker entrenado `perla`.
-- Lectura de notificaciones y avisos de sistema en hindi romanizado: frases cortas del tipo "aaj subah chhah baje ka alaarm" se generan con `max_new_tokens=200`, adecuado para mensajes breves de 5 a 15 palabras.
-- Integracion en aplicaciones multiplataforma que usan el paquete `qwen_tts`: el ejemplo de uso con `Qwen3TTSModel.from_pretrained`, `device_map="cuda:0"` y `attn_implementation="sdpa"` sirve como plantilla directa para servicios TTS en aplicaciones de escritorio o movil del ecosistema Perla.
-- Prototipado de sistemas de lectura de contenido educativo en hindi: el modelo permite convertir articulos o apuntes escritos en hindi latinizado en audio de estudio, aunque su calidad queda limitada por el volumen de entrenamiento (1.200 clips) y la tasa de alucinacion de un ajuste tan pequeno.
-- Investigacion sobre ajuste fino de TTS en GPU de consumo: las recetas documentadas (LoRA r=64/alpha=128, FP32 en T4, correcciones a `sft_12hz.py`) sirven de referencia reproducible para otros desarrolladores que quieran adaptar Qwen3-TTS a un hablante o idioma especifico.
-- Base para un sistema multimodal de asistente regional: el modelo puede actuar como modulo de salida de voz en pipelines que combinan STT en hindi y un LLM de texto, siempre que se restringa el contenido a hindi romanizado y se valide la salida por audio.
+- Asistente de voz offline en hindi-inglés: el modelo está diseñado expresamente para asistentes locales de baja latencia, de modo que integra respuestas habladas en dispositivos sin depender de servicios en la nube.
+- Mentor técnico en formato largo: la época entrenada incluye tramos de 10 a 16 segundos con prosodia de mentor senior paciente, adecuada para explicar conceptos de programación y matemáticas en inglés técnico dentro de una frase hindi.
+- Atención al cliente con registro Hinglish: los cinco modos emocionales permiten pasar de saludo alegre a respuesta empática calmada en una misma conversación sin cambiar de identidad vocal.
+- Narración de contenido educativo con homógrafos: el ajuste sobre homógrafos como use/usse, to/toh o me/mein reduce la ambigüedad de pronunciación cuando el texto mezcla escrituras.
+- Locución de documentación técnica y tutoriales: la destilación inglesa con coseno medio de 0.984 persigue dicción inglesa nítida en cifras, unidades y acrónimos, útil para material de formación.
+- Aplicaciones de accesibilidad en dispositivos Apple: el repositorio publica pesos MLX, por lo que el despliegue natural es en hardware de Apple con el stack de MLX.
+- Evaluación de una cadena de TTS ajustable: al publicarse el dataset perla-hinglish-cute-swara-tts-v4 y los pesos, el modelo sirve de base reproducible para ajustes en otros hablantes o emociones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo solo documenta la evolucion de la funcion de perdida de entrenamiento (3,07 a 2,09 entre las epocas 1 y 3, con `main_loss` de 0,45 a 0,77) y una observacion cualitativa previa a las correcciones (estatico ininteligible con perdida de 13,5167).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta métricas internas de entrenamiento y validación:
+
+| Metrica declarada | Valor |
+|---|---|
+| val_loss (epoca 2, 95 clips retenidos) | 2.0105 |
+| Clips de ingles que pasan el filtro de hablante | 814/814 con umbral >= 0.78 |
+| Similitud media de hablante (coseno) | 0.984 |
+
+No hay comparaciones con otros modelos TTS en la información proporcionada.
 
 ## Requisitos de hardware
 
-- El ajuste fino se realizo en una Tesla T4 de 16 GB (Colab), en FP32 y con batch 1 y acumulacion de gradiente de 4. Esa cifra corresponde al entrenamiento, no a una medicion de inferencia publicada.
-- Para inferencia, el repositorio ocupa 2,5 GB en disco en safetensors; el modelo base es de 0,6B parametros y la documentacion indica `dtype=torch.float32`, por lo que debe preverse memoria suficiente para los pesos en FP32 mas las activaciones del Talker y el decodificador de audio. No se publica una cifra de VRAM concreta de inferencia.
-- No se indica una lista de GPU recomendadas (A100, H100, RTX 4090, etc.) ni se confirma el ajuste en GPUs de consumo distintas de la T4 empleada para entrenar.
-- Opciones de despliegue: la unica ruta documentada es el paquete Python `qwen_tts` con `Qwen3TTSModel.from_pretrained` y `attn_implementation="sdpa"` sobre CUDA. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ni pesos GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parámetros (0.6B) no está verificado y el tamaño del repositorio (7.9 GB) incluye el conjunto de archivos completos, no un único peso de inferencia; el dato fiable es el del modelo base del que se deriva.
+- GPU recomendadas: no disponibles en la información proporcionada. El repositorio usa MLX, orientado a silicio de Apple (Apple Silicon), no a GPU NVIDIA.
+- Encaje en GPU de consumo: no confirmado. No hay datos para afirmar que quepa en RTX 4090 u otras GPUs de consumo.
+- Opciones de despliegue: MLX (librería declarada en el repositorio); el resto de servidores (vLLM, llama.cpp, Ollama, TGI) no se mencionan ni se confirman compatibles.
+- Latencia y throughput estimados: no disponibles; la model card solo describe el objetivo de baja latencia offline sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| Perla Qwen3-TTS 0.6B Hinglish (este) | 0,6B (sin verificar) | no disponible | solo perdida de entrenamiento (2,09 final) | Apache-2.0 | Hugging Face, 0 descargas, 0 likes | LoRA fusionado para voz femenina en hindi romanizado |
-| Qwen/Qwen3-TTS-12Hz-0.6B-Base | 0,6B | no disponible | no disponible | Apache-2.0 | Hugging Face (modelo base oficial) | Modelo generalista sin la voz `perla` ni ajuste Hinglish |
-| Otras variantes de Qwen3-TTS (12Hz y otras tallas) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face | Solo se referencia el checkpoint 0.6B-Base en la informacion disponible |
+| Modelo | Parametros | Contexto | Rendimiento comparado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Perla Qwen3-TTS 0.6B Hinglish v4 | 0.6B (base, no verificado) | no disponible | no disponible | apache-2.0 | Hugging Face, pesos MLX |
+| Qwen/Qwen3-TTS-12Hz-0.6B-Base (modelo base) | 0.6B | no disponible | no disponible | apache-2.0 (según el campo de licencia del ajuste) | Hugging Face |
+| Qwen/Qwen3-TTS-12Hz-1.7B-Base | 1.7B | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de otros modelos comparables con datos de parametros, contexto o benchmarks que permitan una comparacion cuantitativa.
+El ajuste mantiene la licencia del modelo base y añade una voz concreta y corpus Hinglish propio; frente a los originales, la diferencia declarada es cualitativa (identidad vocal, emociones y dicción inglesa), sin datos numéricos comparativos.
 
 ## Limitaciones y advertencias
 
-- Olvido catastrofico del ingles: al entrenarse exclusivamente con voz hindi (ai4bharat/Rasa), las palabras de prestamo en ingles (`python`, `machine learning`) presentan deriva fonetica hacia el hindi, segun reconoce el autor. Esto contradice en la practica la etiqueta `en` del modelo.
-- Ajuste con datos muy limitados (1.200 clips y 3 epocas): el riesgo de alucinacion de audio, inestabilidad prosodica y artefactos en frases largas no esta evaluado con metricas objetivas (MOS, WER, CER), que no se publican.
-- La correccion del bug de doble desplazamiento y la alineacion de `past_hidden` son documentadas por el autor; no existe informe independiente que valide la calidad del audio resultante.
-- Modelo de investigacion con 0 descargas y 0 likes: se ha publicado sin validacion comunitaria. No debe desplegarse en produccion sin una evaluacion propia y escucha de muestras generadas.
-- No se documentan sesgos ni evaluacion de diversidad de hablantes: la voz `perla` es una unica voz femenina derivada del subconjunto filtrado; el modelo no cubre voces masculinas ni variedades regionales del hindi.
-- La licencia Apache-2.0 permite uso comercial, pero el dataset de entrenamiento `ai4bharat/Rasa` es CC-BY-4.0, por lo que deben conservarse las atribuciones correspondientes.
-- El repositorio filtra estilos emocionales (`whisper`, `anger`, `fear`, `cry`, `sad`): no se espera capacidad de expresividad emocional controlada.
-- No se publican datos de contexto, cuantizacion ni benchmarks, lo que dificulta la planificacion de despliegues en produccion.
+- Es un ajuste comunitario con 0 descargas en el momento de la ficha y sin resultados de benchmarks externos; su calidad fuera del aforo speaker="perla" no está acreditada.
+- El modelo está entrenado para un único hablante; no se documenta control de locutor ni clonación en inferencia.
+- Alcance lingüístico limitado a hindi e inglés en registro Hinglish; otros idiomas no están soportados por el repositorio.
+- Longitud de contexto no documentada, lo que impide saber el máximo de texto que se puede sintetizar por pasada para mantener coherencia prosódica.
+- El repositorio usa MLX; aunque la licencia apache-2.0 no restringe el uso comercial, la portabilidad fuera del ecosistema Apple no está documentada.
+- El aviso de la tarjeta sobre sobreajuste metálico en épocas tardías indica fragilidad del pipeline de entrenamiento; se recomienda fijarse en la época 2 si se reentrena.
+- No hay información sobre sesgos de género u origen asociados a la voz sintética, ni sobre evaluación de naturalidad por oyentes.
+- La model card fija issue #371 sobre errores de doble desplazamiento; si se reproduce con otras versiones del código upstream sin ese parche, el resultado puede degradarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ramanprasad/perla-qwen3-tts-0.6b-hinglish
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
-- Dataset de entrenamiento: https://huggingface.co/datasets/ai4bharat/Rasa
-- Repositorio Qwen3-TTS con las incidencias citadas (#371, #278 y #188): https://github.com/QwenLM/Qwen3-TTS
+- Dataset de entrenamiento: https://huggingface.co/datasets/ramanprasad/perla-hinglish-cute-swara-tts-v4
+- Issue upstream citado: https://github.com/QwenLM/Qwen3-TTS/issues/371
+- Corpus de referencia mencionado: cfilt/iitb-english-hindi (sin URL en la información disponible)
+- Referencia de voz externa: hi-IN-SwaraNeural (sin URL en la información disponible)

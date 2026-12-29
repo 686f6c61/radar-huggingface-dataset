@@ -5,7 +5,7 @@
   "author": "Rivok",
   "url": "https://huggingface.co/Rivok/tesseract-heb-rivok",
   "created_at": "2026-11-07T17:37:58.000Z",
-  "updated_at": "2026-12-14T16:52:09.000Z",
+  "updated_at": "2026-12-25T12:22:23.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

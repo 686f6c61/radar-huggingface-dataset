@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "alice-noa-chan/DELECTRA-small",
+  "slug": "alice-noa-chan-delectra-small",
+  "author": "alice-noa-chan",
+  "url": "https://huggingface.co/alice-noa-chan/DELECTRA-small",
+  "created_at": "2026-12-29T11:50:53.000Z",
+  "updated_at": "2026-12-29T11:52:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "delectra",
+    "causal-lm",
+    "wordpiece",
+    "trained-from-scratch",
+    "text-generation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13612731,
+  "parameters_human": "13.6M",
+  "storage_bytes": 54467028,
+  "storage_human": "54 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

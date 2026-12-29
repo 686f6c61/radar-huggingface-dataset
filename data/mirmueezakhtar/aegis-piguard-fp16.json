@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "MirMueezAkhtar/aegis-piguard-fp16",
+  "slug": "mirmueezakhtar-aegis-piguard-fp16",
+  "author": "MirMueezAkhtar",
+  "url": "https://huggingface.co/MirMueezAkhtar/aegis-piguard-fp16",
+  "created_at": "2026-12-28T18:44:10.000Z",
+  "updated_at": "2026-12-28T18:48:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "fp16",
+    "prompt-injection",
+    "text-classification",
+    "en",
+    "base_model:leolee99/PIGuard",
+    "base_model:quantized:leolee99/PIGuard",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 370101739,
+  "storage_human": "370 MB",
+  "context_length": null,
+  "base_model": "leolee99/PIGuard",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

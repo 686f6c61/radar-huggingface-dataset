@@ -5,9 +5,9 @@
   "author": "d0rj",
   "url": "https://huggingface.co/d0rj/Kroha-summ",
   "created_at": "2026-12-07T10:56:10.000Z",
-  "updated_at": "2026-12-07T11:32:31.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-28T18:18:54.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
   "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
@@ -48,6 +48,7 @@
     "dataset:zjkarina/matreshka",
     "base_model:d0rj/Kroha-it-general",
     "base_model:finetune:d0rj/Kroha-it-general",
+    "license:cc-by-4.0",
     "model-index",
     "region:us"
   ],

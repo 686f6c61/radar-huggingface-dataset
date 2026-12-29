@@ -5,7 +5,7 @@
   "author": "Trinity-Inference",
   "url": "https://huggingface.co/Trinity-Inference/cohere-transcribe-2.0-nano-UD-MXFP4-Q6-GPTQ-GGUF",
   "created_at": "2026-12-26T07:32:18.000Z",
-  "updated_at": "2026-12-26T11:30:45.000Z",
+  "updated_at": "2026-12-28T19:57:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -34,6 +34,7 @@
     "cohere",
     "conformer",
     "multilingual",
+    "word-timestamps",
     "mxfp4",
     "mixed-precision",
     "transcribe.cpp",
@@ -51,8 +52,8 @@
     "pt",
     "vi",
     "zh",
-    "base_model:CohereLabs/cohere-transcribe-03-2026",
-    "base_model:quantized:CohereLabs/cohere-transcribe-03-2026",
+    "base_model:CohereLabs/cohere-transcribe-2.0-nano",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0-nano",
     "license:apache-2.0",
     "region:us"
   ],
@@ -64,7 +65,7 @@
   "storage_bytes": 369259552,
   "storage_human": "369 MB",
   "context_length": null,
-  "base_model": "CohereLabs/cohere-transcribe-03-2026",
+  "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
   "formats": [
     "gguf"
   ],

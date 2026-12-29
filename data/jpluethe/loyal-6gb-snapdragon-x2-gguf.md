@@ -2,106 +2,98 @@
 
 ## Resumen
 
-Loyal-6GB-Snapdragon-X2-GGUF es una publicacion experimental de Jpluethe que reempaqueta el checkpoint ternario LoyalAI/loyal-6gb para su evaluacion en CPU ARM64 y en la NPU Hexagon v81 de los SoC Snapdragon X2. El modelo base contiene 26.895.998.464 parametros en pesos completos y es de tipo transformer denso con pesos ternarios (matrices TQ1_0), orientado a generacion de texto conversacional. Esta variante convierte las 400 matrices ternarias densas a cuantizacion Q2_0 en formato GGUF, lo que permite ejecutar el modelo con llama.cpp y runtimes compatibles en Linux ARM64 sin SDK de Qualcomm para la ruta de CPU.
+Loyal-6GB-Snapdragon-X2-GGUF es una conversión experimental del modelo LoyalAI/loyal-6gb a formato GGUF, publicada por el usuario Jpluethe. El modelo original, desarrollado por LoyalAI con aviso de copyright de Alibaba Cloud, es un transformer híbrido de 26.895.998.464 parámetros totales (aproximadamente 26,9B) con pesos ternarios que, según la model card, ocupa unos 6,16 GB en su formato original TQ1_0.
 
-El interes practico de esta ficha no es el rendimiento del modelo en si, sino la evidencia de despliegue local: en pruebas de generacion codiciosa con prompt corto ("The capital of France is") y 12 hilos de CPU se obtuvieron 13,72 tokens/s con los pesos TQ1_0 originales y 12,45 tokens/s con la variante Q2_0 emparejada con activaciones Q8_K, con diferencia maxima de logits de 0 en ambos casos frente a la referencia. El fichero repackeado ocupa 7,87 GB, mas que el checkpoint original de 6,16 GB, porque Q2_0 con bloques de 64 valores y escala FP16 es menos compacto que el formato ternario TQ1_0.
+La relevancia de esta publicación radica en que demuestra que un modelo de casi 27.000 millones de parámetros puede ejecutarse localmente en las CPU ARM64 y la NPU Hexagon v81 de un Snapdragon X2 Elite, alcanzando 12,45–14,03 tokens/s según la configuración. Esta conversión concreta repacka las 400 matrices ternarias densas TQ1_0 a Q2_0, generando un archivo GGUF de 7,87 GB y verificando los 24.326.963.200 pesos decodificados.
 
-Es relevante ahora porque documenta una ruta reproducible de inferencia de un modelo de casi 27.000 millones de parametros en hardware ARM de portatil, con mediciones de latencia y verificacion de pesos, y porque el proyecto incluye un runtime parcheado con kernels NEON y una transformada de Hadamard explicita que los runners GGUF estandar pueden no implementar.
+No es un modelo entrenado ni afinado: es una cuantización comunitaria orientada al desarrollo de kernels de dos bits, a la comparación de cuantizadores de activación y a la reproducción del experimento de activaciones Q8_K emparejadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con matriz de pesos ternarios (TQ1_0 en el original; repackeado a Q2_0 en esta variante) |
-| Parametros totales | 26.895.998.464 segun metadatos del Hub; 24.326.963.200 pesos decodificados verificados tras el repackeado |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_0 (esta publicacion, 400 matrices reempaquetadas en bloques de 64 valores con escala FP16); TQ1_0 original disponible en el modelo base |
+| Arquitectura | Transformer híbrido con atención híbrida y transformada de Hadamard (según la model card); número de capas y detalles de atención no disponibles |
+| Parametros totales | 26.895.998.464 (26,9B) según metadatos del Hub; 24.326.963.200 pesos decodificados verificados tras la repack |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible de forma explícita; la model card menciona una prueba aislada de recuperación con 32K de contexto usando los pesos TQ1_0 originales |
+| Tipos de cuantizacion | Q2_0 (4 bloques de 64 valores por bloque de entrada de 256, con escala FP16 original); el checkpoint base usa pesos ternarios TQ1_0; caché KV en Q8 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con aviso de copyright 2026 Alibaba Cloud en el modelo base); codigo del proyecto en GitHub bajo MIT |
-| Formato de pesos | GGUF (fichero Loyal-6GB-Snapdragon-X2-Q2_0.gguf, 7,87 GB; repositorio 7,9 GB) |
+| Licencia | Apache 2.0 (con aviso de copyright 2026 Alibaba Cloud en la licencia upstream); el código del proyecto en GitHub es MIT |
+| Formato de pesos | GGUF (archivo Loyal-6GB-Snapdragon-X2-Q2_0.gguf, 7,87 GB; repo de 7,9 GB); el formato original es TQ1_0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LoyalAI/loyal-6gb es un transformer denso con pesos ternarios: sus 400 matrices densas almacenan valores en el formato TQ1_0, con bloques de 256 valores que la variante Q2_0 subdivide en cuatro bloques de 64 valores conservando la escala FP16 original. Jpluethe verifico los 24.326.963.200 pesos decodificados durante el reempaquetado y no se realizo ningun entrenamiento ni fine-tuning sobre el checkpoint. La revision de origen citada es 5a1e0aa del repositorio LoyalAI/loyal-6gb.
+Según la model card, el modelo base LoyalAI/loyal-6gb emplea pesos ternarios, atención híbrida y una transformada de Hadamard aplicada explícitamente después. Esta combinación es la que permite que un modelo de 26,9B parámetros quepa en unos 6,16 GB y se ejecute en CPU ARM64 con decodificación a ~14 tokens/s.
 
-La parte tecnica destacable de esta publicacion es la ruta de ejecucion, no el entrenamiento: el proyecto parchea el runtime para aplicar una transformada de Hadamard con paso posterior explicito, algo que un runner GGUF estandar puede omitir y que cambia los logits. Sobre CPU ARM64 se implementaron kernels NEON emparejados y una variante fusionada de la transformada de Hadamard. En la ruta Q2_0, cambiar el formato de activacion modifica los logits (diferencia maxima absoluta de 0,25153 con activaciones estandar), mientras que emparejar con activaciones Q8_K restaura la coincidencia exacta (diferencia 0). En la NPU Hexagon v81 fisica se probaron 800 productos escalares muestreados y todos pasaron; descargar la capa 0 a la NPU ralentizo la generacion y modifico los logits, por lo que la ruta NPU sigue siendo experimental.
+Esta publicación no implica entrenamiento ni fine-tuning: Jpluethe repackó las 400 matrices ternarias densas TQ1_0 en Q2_0, convirtiendo cada bloque de entrada de 256 valores en cuatro bloques de 64 valores con la escala FP16 original, y verificó los 24.326.963.200 pesos decodificados. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni otras innovaciones del checkpoint original en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modelo base de tipo conversacional, segun el pipeline declarado (text-generation) y la etiqueta conversational.
-- Ejecucion en CPU ARM64 con llama.cpp y con el runtime parcheado del proyecto, con soporte de cuantizacion ternaria TQ1_0 y Q2_0.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible del Hub), pensada para servir el modelo mediante infraestructura de inferencia.
-- Verificacion de integridad del fichero GGUF mediante digest SHA-256 incluido en el repositorio.
-- Soporte experimental de offload de capas a la NPU Hexagon v81 de Snapdragon X2 (medicion de kernels, no produccion).
-- Soporte de tool calling, function calling, agentes, vision, audio, modo thinking o capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto autoregresiva (pipeline: text-generation; tag conversacional).
+- Ejecución local en CPU ARM64 y, de forma experimental, en NPU Hexagon v81 (los 800 productos escalares muestreados pasaron en hardware físico; el offload de la capa 0 ralentizó la generación y alteró los logits).
+- Razonamiento a contexto largo: se documenta una prueba aislada de recuperación a 32K con pesos TQ1_0 originales y caché KV Q8, donde el objetivo quedó primero a 2K y 4K y segundo a 8K, 16K y 32K. No evalúa el checkpoint repackeado.
+- Decodificación codiciosa reproducible: diez tokens codiciosos coincidieron en las pruebas cortas de CPU.
+- Soporte de tool calling, function calling, agentes y capacidades multimodales: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Prototipado de kernels ternarios en ARM64: el fichero Q2_0 sirve para desarrollar kernels de dos bits, comparar cuantizadores de activacion y reproducir el experimento emparejado con Q8_K, tal como describe el autor.
-- Inferencia local en portatil ARM Linux: con los pesos TQ1_0 originales, 12 hilos de CPU y el runtime parcheado, se pueden obtener respuestas de texto a unos 13,72 tokens/s en generacion codiciosa, suficiente para asistentes de escritura o completado interactivo de baja exigencia.
-- Evaluacion de calidad numerica de cuantizaciones: el proyecto reporta diferencias maximas de logits y coincidencia de los diez tokens codiciosos entre configuraciones, lo que permite comparar variantes de cuantizacion con una referencia exacta.
-- Desarrollo de backends para NPU Hexagon: las pruebas de 800 productos escalares en la NPU v81 permiten validar kernels DSP antes de integrarlos en un runtime completo.
-- Reproduccion de experimentos academicos o de ingenieria: el repositorio incluye conversor (convert.cpp), manifiesto SHA-256, aviso de modificacion y documento de benchmarks, lo que facilita replicar las mediciones en otro Snapdragon X2 o en CPU ARM64 generica.
-- Servicio de generacion de texto en entornos sin GPU: al ser un GGUF compatible con endpoints y con llama.cpp, puede desplegarse en nodos ARM64 de bajo consumo donde no haya acelerador dedicado.
-- Validacion de transformadas numericas en motores de inferencia: la necesidad de la transformada de Hadamard con paso posterior explicitamente documentada sirve como caso de prueba para runners que implementen formatos ternarios.
+- Desarrollo de kernels de dos bits: el archivo Q2_0 sirve para implementar y depurar kernels cuantizados de 2 bits en ARM64, comparando el formato de activación estándar (diferencia máxima absoluta de logit de 0,25153) frente a activaciones Q8_K emparejadas (diferencia 0).
+- Comparación de cuantizadores de activación: el repositorio permite reproducir el experimento de activaciones emparejadas Q8_K con una referencia de logits exacta, útil para investigar el impacto de la cuantización de activaciones.
+- Inferencia local en portátiles ARM64 Linux: con el runtime parcheado de GitHub, el modelo TQ1_0 original corre a 13,72–14,03 tokens/s en 12 hilos de CPU, sin SDK de Qualcomm, lo que lo hace adecuado para asistencia de texto sin conexión en un Zenbook A16 o equipos equivalentes.
+- Prototipado de offload a NPU: los tests de productos escalares en Hexagon v81 y la observación de que el offload de la capa 0 degrada los logits sirven de base para diseñar estrategias de partición CPU/NPU.
+- Evaluación de recuperación en contexto largo: la prueba de 32K con el modelo original orienta qué ventanas de contexto son viables en hardware de consumo antes de comprometerse con un despliegue.
+- Verificación de integridad de cuantizaciones: el flujo incluye digest SHA-256 y comprobación de los 24,3B de pesos decodificados, replicable en pipelines de control de calidad para artefactos GGUF.
 
 ## Benchmarks y rendimiento
 
-El proyecto publica mediciones de decodificacion en CPU ARM64 con prompt corto de cinco tokens ("The capital of France is"), generacion codiciosa y 12 hilos:
+Resultados de la model card en ARM64 Linux (ASUS Zenbook A16, Snapdragon X2 Elite):
 
-| Configuracion | Tokens/s en decodificacion | Diferencia maxima absoluta de logits |
+| Configuracion | Tokens/s en decodificacion | Diferencia maxima absoluta de logit |
 |---|---:|---:|
 | TQ1_0 original, 12 hilos | 13,72 | Referencia |
 | NEON emparejado | 12,21 | 0 |
 | Hadamard fusionada | 13,85 | 0 |
 | Ambas optimizaciones | 12,53 | 0 |
-| Q2_0, activaciones estandar | 9,64 | 0,25153 |
+| Q2_0, activaciones estándar | 9,64 | 0,25153 |
 | Q2_0, activaciones Q8_K emparejadas | 12,45 | 0 |
 
-Los diez tokens generados de forma codiciosa coincidieron en estas pruebas cortas de CPU. El autor advierte que las diferencias entre los tiempos mas rapidos son pequenas respecto a la variacion entre ejecuciones y que los prompts mas largos tardan mas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En tres ensayos de 16 salidas, la transformada fusionada alcanzó una mediana de 14,03 tokens/s y reprodujo todos los logits de referencia; la mediana upstream fue de 13,81. La prueba es una completación corta del prompt «The capital of France is» con resultado « Paris.». Las diferencias entre las marcas más rápidas son pequeñas frente a la variación entre ejecuciones.
+
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el proyecto mide ejecucion en CPU ARM64 y NPU integrada, no en GPU.
-- Tamano en disco o memoria: fichero Q2_0 de 7,87 GB; repositorio completo de 7,9 GB; el checkpoint ternario original ocupa 6,16 GB.
-- GPU recomendadas: no disponible; el enfoque declarado es CPU ARM64 y SoC Snapdragon X2.
-- Hardware probado: ASUS Zenbook A16 con ARM64 Linux, CPU Snapdragon X2 y NPU Hexagon v81 fisica.
-- Configuracion recomendada por el autor para inferencia ordinaria: pesos TQ1_0 originales, 12 hilos de CPU y runtime Loyal parcheado, con 13,72 tokens/s en la prueba de prompt corto.
-- Opciones de despliegue: runtime parcheado desde el repositorio https://github.com/JLuethe/snapdragon-x2-loyal-6gb; llama.cpp y runners GGUF compatibles (con la salvedad de que un runner estandar puede carecer de la transformada de Hadamard con paso posterior); ruta CPU sin SDK de Qualcomm; ruta NPU experimental.
-- Latencia y throughput: 9,64 a 13,85 tokens/s en decodificacion segun configuracion, medidos con prompt de cinco tokens y generacion codiciosa; los prompts largos incrementan el tiempo total.
-- Cabe en GPU de consumo: no disponible, no se han publicado mediciones en GPU.
+- VRAM/tamaño en memoria: el archivo Q2_0 ocupa 7,87 GB (repo de 7,9 GB); el checkpoint TQ1_0 original ocupa 6,16 GB. La caché KV en Q8 añade memoria proporcional al contexto (no cuantificada en la información).
+- GPU recomendadas: no disponible; las mediciones se han hecho en CPU ARM64 y NPU Hexagon v81 de Snapdragon X2 Elite.
+- Cabe en GPU de consumo: no disponible; el foco es hardware Snapdragon X2 (portátiles ARM64).
+- Opciones de despliegue: runtime parcheado de JLuethe (https://github.com/JLuethe/snapdragon-x2-loyal-6gb), con distribución precompilada para ARM64 Linux; un runner GGUF estándar puede carecer de la transformada de Hadamard explícita posterior. Otras herramientas (llama.cpp estándar, Ollama, vLLM, TGI) no están validadas en la información disponible.
+- Latencia y throughput: 12,45 tokens/s con Q2_0 y activaciones Q8_K emparejadas; 13,72–14,03 tokens/s con TQ1_0 y 12 hilos. Los prompts largos tardan más.
+- NPU Hexagon v81: ruta experimental; el offload de la capa 0 ralentizó la generación y cambió los logits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Loyal-6GB-Snapdragon-X2-GGUF (este) | 26.895.998.464 en el Hub; 24.326.963.200 verificados | No disponible | Q2_0 sobre pesos ternarios | Apache 2.0 | Despliegue ARM64 y NPU Snapdragon X2 |
-| LoyalAI/loyal-6gb (modelo base) | 26.895.998.464 | No disponible | TQ1_0 ternario, checkpoint de 6,16 GB | Apache 2.0 | Checkpoint original de referencia |
-| Otros modelos ternarios del ecosistema | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La unica comparacion documentada con datos concretos es frente al modelo base: misma arquitectura y mismos pesos, con la variante Q2_0 un 27,7 % mas grande en disco (7,87 GB frente a 6,16 GB) y un rendimiento de 12,45 tokens/s emparejando activaciones Q8_K, frente a 13,72 tokens/s del TQ1_0 original. No se han proporcionado datos de modelos alternativos de la misma categoria.
+No disponible: la información proporcionada no incluye modelos comparables de la misma categoría (mismo tamaño con pesos ternarios o mismo objetivo de despliegue en Snapdragon X2).
 
 ## Limitaciones y advertencias
 
-- El fichero es una modificacion del autor del repositorio, no una publicacion oficial de LoyalAI; el proyecto se declara comunitario y sin respaldo implicito.
-- El formato Q2_0 con activaciones estandar altera los logits (diferencia maxima absoluta de 0,25153) pese a que los diez tokens codiciosos coincidan en pruebas cortas.
-- Un runner GGUF estandar puede no aplicar la transformada de Hadamard con paso posterior, con lo que los resultados no serian comparables.
-- Las mediciones de rendimiento se limitan a prompts de cinco tokens y generacion codiciosa; no hay datos de prompts largos, muestreo probabilistico ni cargas concurrentes.
-- La ruta NPU Hexagon v81 es experimental: descargar la capa 0 a la NPU ralentizo la generacion y modifico los logits.
-- Longitud de contexto e idiomas soportados no disponibles; no se puede garantizar comportamiento multilingue especifico.
-- Riesgo de alucinacion y sesgos conocidos no documentados en la informacion disponible.
-- Licencia Apache 2.0 con aviso de copyright 2026 Alibaba Cloud sobre el modelo base; el codigo del proyecto en GitHub es MIT. Conviene revisar el aviso de modificacion (MODIFICATIONS.md) antes de redistribuir el fichero.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Conversión comunitaria sin respaldo de LoyalAI ni de Qualcomm: el proyecto no implica aprobación oficial.
+- El archivo Q2_0 es más grande que el checkpoint original (7,87 GB frente a 6,16 GB) y empeora la calidad con activaciones estándar (diferencia de logit de 0,25153); para inferencia ordinaria la model card recomienda los pesos TQ1_0 originales.
+- La ruta NPU es experimental: el offload de capa 0 altera los logits y reduce la velocidad.
+- La prueba de contexto largo a 32K se hizo con pesos TQ1_0 originales, no con el checkpoint repackeado; es un único experimento de recuperación.
+- Un runner GGUF estándar puede no incluir la transformada de Hadamard explícita posterior, lo que produce resultados distintos.
+- Las conclusiones de rendimiento se limitan a un dispositivo (ASUS Zenbook A16), un prompt corto y una variación entre ejecuciones que solapa varias configuraciones.
+- Licencia Apache 2.0 con aviso de copyright de Alibaba Cloud en la licencia upstream: revisar los términos antes de uso comercial.
+- No disponible: sesgos conocidos, tasas de alucinación, idiomas soportados y evaluación de seguridad o alineamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Jpluethe/Loyal-6GB-Snapdragon-X2-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/LoyalAI/loyal-6gb
-- Revision de origen del modelo base: https://huggingface.co/LoyalAI/loyal-6gb/tree/5a1e0aadca6e25468146e0ef18e1f191102de693
-- Codigo del proyecto (ruta CPU y DSP): https://github.com/JLuethe/snapdragon-x2-loyal-6gb
+- Hugging Face: https://huggingface.co/Jpluethe/Loyal-6GB-Snapdragon-X2-GGUF
+- Modelo base: https://huggingface.co/LoyalAI/loyal-6gb
+- Revisión del modelo base: https://huggingface.co/LoyalAI/loyal-6gb/tree/5a1e0aadca6e25468146e0ef18e1f191102de693
+- Repositorio del runtime: https://github.com/JLuethe/snapdragon-x2-loyal-6gb
 - Mediciones y limitaciones: https://github.com/JLuethe/snapdragon-x2-loyal-6gb/blob/main/BENCHMARKS.md
-- Conversor a Q2_0: https://github.com/JLuethe/snapdragon-x2-loyal-6gb/blob/main/convert.cpp
-- Requisitos de compilacion: https://github.com/JLuethe/snapdragon-x2-loyal-6gb#readme
-- Digest SHA-256: SHA256SUMS en el repositorio de Hugging Face
-- Aviso de modificacion: MODIFICATIONS.md en el repositorio de Hugging Face
+- Releases ARM64 Linux: https://github.com/JLuethe/snapdragon-x2-loyal-6gb/releases/latest
+- Conversor: https://github.com/JLuethe/snapdragon-x2-loyal-6gb/blob/main/convert.cpp
+- Digest SHA-256: https://huggingface.co/Jpluethe/Loyal-6GB-Snapdragon-X2-GGUF/blob/main/SHA256SUMS
+- Aviso de modificación: https://huggingface.co/Jpluethe/Loyal-6GB-Snapdragon-X2-GGUF/blob/main/MODIFICATIONS.md

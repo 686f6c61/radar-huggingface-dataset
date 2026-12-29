@@ -1,95 +1,106 @@
 # edededdy/DeepKedi-376M-A149M-Instruct
 
 ## Resumen
-DeepKedi-376M-A149M-Instruct es la version afinada para instrucciones de DeepKedi-376M-A149M-Base, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con Multi-Head Latent Attention (MLA) al estilo de DeepSeek-V3, entrenado desde cero por el autor edededdy dentro de la serie de investigacion DeepKedi (no afiliada a DeepSeek). Cuenta con 375,68 millones de parametros totales y 149,19 millones activos (124,02 millones activos sin embeddings), con dos capas densas SwiGLU iniciales seguidas de 16 capas MoE.
 
-El modelo destaca por su entrenamiento completamente local, sin coste en la nube, en una GPU integrada AMD Radeon 890M: una fase de SFT empaquetado a 32K con un 7,5 % de repeticion de datos de preentrenamiento y una fase posterior de GRPO verificable (RLVR) en seis dominios con 2.400 rollouts. Su objetivo es demostrar que un Small Language Model (SLM) de apenas 149M parametros activos puede recibir post-entrenamiento serio sin sufrir regresiones en benchmarks y anadir capacidades de chat, trazas de razonamiento con etiquetas think y ejecucion verificada de tool calling en dos turnos.
+DeepKedi-376M-A149M-Instruct es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado desde cero por el autor edededdy, como parte de la serie de investigación DeepKedi. Se trata de la versión afinada para instrucciones del modelo base DeepKedi-376M-A149M-Base, con 375,68 millones de parámetros totales y 149,19 millones activos por token (124,02 millones activos sin contar embeddings). Su arquitectura recrea el estilo de DeepSeek-V3: Multi-Head Latent Attention (MLA) combinada con DeepSeekMoE, con dos capas densas SwiGLU iniciales y 16 capas MoE.
 
-Es relevante ahora como referencia tecnica reproducible para quienes investigan post-entrenamiento de bajo coste (SFT + RLVR con recompensas verificables), arquitecturas MoE compactas con MLA y despliegue de modelos pequenos en hardware consumer, incluido un demo en navegador via WebAssembly.
+El modelo aborda el problema de disponer de un pequeño modelo de lenguaje (SLM) capaz de mantener conversación, razonamiento y llamadas a herramientas con un coste de cómputo reducido. Su relevancia actual radica en que todo el post-entrenamiento (SFT empaquetado de 32K con un 7,5% de replay de pre-entrenamiento y 100 pasos de GRPO verificable en seis dominios con 2.400 rollouts) se ejecutó íntegramente en una GPU integrada AMD Radeon 890M de un portátil, con coste cero en la nube.
+
+El modelo está publicado bajo licencia Apache 2.0, soporta únicamente inglés, se distribuye en safetensors con código nativo de transformers y dispone de builds GGUF (F32, F16, Q8_0, Q5_0 y Q4_0) en un repositorio separado, además de una demo en navegador mediante WebAssembly.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Multi-Head Latent Attention (MLA); 2 capas densas SwiGLU + 16 capas MoE |
-| Parametros totales | 375.681.312 (375,68M) |
-| Parametros activos | 149,19M (124,02M activos sin embeddings) |
-| Longitud de contexto | no disponible (la fase SFT uso empaquetado a 32K, pero la ventana de contexto final no se especifica) |
-| Tipos de cuantizacion | F32, F16, Q8_0, Q5_0, Q4_0 (GGUF); pesos safetensors en bfloat16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer MoE con Multi-Head Latent Attention (MLA) y DeepSeekMoE; 2 capas densas SwiGLU iniciales + 16 capas MoE |
+| Parametros totales | 375,68 M (375.681.312 según metadatos del Hub) |
+| Parametros activos | 149,19 M (124,02 M activos sin embeddings) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF en F32, F16, Q8_0, Q5_0 y Q4_0 (en repositorio GGUF separado); safetensors en bf16/fp32 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repo principal) y GGUF (repo dedicado) |
+| Formato de pesos | safetensors (transformers con trust_remote_code=True); GGUF para llama.cpp, LM Studio, Ollama y WASM |
 
 ## Arquitectura y entrenamiento
-El modelo hereda de DeepKedi-376M-A149M-Base una arquitectura inspirada en DeepSeek-V3: Multi-Head Latent Attention (MLA) combinada con DeepSeekMoE, estructurada en 2 capas densas SwiGLU de preludio y 16 capas MoE, con 375,68M parametros totales de los que se activan 149,19M por token. El preentrenamiento del modelo base proviene de un corpus que incluye FineWeb-Edu y CodeParrot Clean. La salud de expertos reportada tras el post-entrenamiento es de 0 de 160 expertos muertos, con una carga mediana de 1,226x y una peor capa de 1,866x.
 
-El post-entrenamiento consta de dos etapas ejecutadas integramente en una AMD Radeon 890M (coste 0,00 USD en la nube): primero un SFT empaquetado a 32K con datasets como SmolTalk, Tulu-3 SFT Mixture, OpenCodeInstruct, GSM8K, Hermes Function Calling y MBPP, junto con un 7,5 % de repeticion de datos de preentrenamiento para mitigar el olvido catastrofico; despues un GRPO verificable de 100 pasos en seis dominios con 2.400 rollouts. El resultado es un incremento del indice Open SLM Intelligence (3-comp) de 24,78 a 24,87, una recompensa media en GRPO que pasa de 0,564 a 0,680, validez de formato del 90,0 % al 96,7 % y puntuacion de tarea del 42,9 % al 59,2 %, con un KL final de 0,0404.
+El modelo sigue un diseño inspirado en DeepSeek-V3: atención multi-cabeza latente (MLA) y capas MoE con enrutamiento por expertos, precedidas por dos capas densas SwiGLU. La distribución de carga de expertos se mantiene sana, con 0 de 160 expertos muertos, una mediana de carga de 1,226x y un peor caso de capa de 1,866x. El modelo se entrenó desde cero (from-scratch), sin partir de pesos preentrenados de terceros.
+
+El post-entrenamiento consta de dos fases: Stage 3A, un SFT empaquetado de 32K con un 7,5% de replay de pre-entrenamiento, y Stage 3B, 100 pasos de GRPO verificable en seis dominios con 2.400 rollouts. Los datasets empleados incluyen HuggingFaceTB/smoltalk, allenai/tulu-3-sft-mixture, nvidia/OpenCodeInstruct, openai/gsm8k, NousResearch/hermes-function-calling-v1, HuggingFaceFW/fineweb-edu, codeparrot/codeparrot-clean y google-research-datasets/mbpp. El resultado de la fase GRPO fue un aumento de recompensa media de 0,564 a 0,680 (+0,116), una validez de formato del 90,0% al 96,7% y una puntuación de tarea del 42,9% al 59,2%, con un KL final de 0,0404.
 
 ## Capacidades
-- Generacion de texto conversacional con plantilla de chat integrada (`apply_chat_template`) y soporte en `transformers` con `trust_remote_code=True`.
-- Razonamiento estructurado mediante trazas delimitadas por etiquetas think.
-- Tool calling / function calling en dos turnos, con llamadas verificadas al estilo de Hermes Function Calling y una calculadora integrada.
-- Generacion de codigo en Python, incluyendo funciones y resolucion de tareas de programacion basicas (entrenado sobre OpenCodeInstruct y MBPP).
-- Capacidades mathematicas basicas, aunque el propio autor recomienda delegar los calculos exactos a la herramienta de calculadora.
-- Razonamiento de sentido comun e inferencia de opcion multiple a nivel de SLM (ARC, PIQA, HellaSwag, MMLU-Cloze).
-- Multilingue: no soporta otros idiomas ademas del ingles.
-- Modo instructivo con trazas de razonamiento y ejecucion de herramientas; sin capacidades de vision ni audio.
+
+- Generación de texto conversacional en inglés con plantilla de chat integrada (`apply_chat_template`).
+- Razonamiento con trazas explícitas mediante etiquetas think (`<|think|>` ... `<|/think|>` en la model card).
+- Llamadas a herramientas verificadas en dos turnos mediante etiquetas tool_call (`<|tool_call|>`), con calculadora integrada para aritmética exacta.
+- Generación de código en Python: función fibonacci, resolución de problemas tipo MBPP y HumanEval.
+- Razonamiento matemático de dominio básico mediante GRPO verificable sobre GSM8K y otros dominios.
+- Capacidades multilingües limitadas al inglés; no se declara soporte de otros idiomas.
+- Modo instruct con respuestas estructuradas y formato controlado (validez del 96,7% tras RL).
 
 ## Casos de uso
-- Investigacion en post-entrenamiento de bajo coste: reproducir el pipeline SFT + GRPO verificable sobre un modelo de 149M activos para estudiar mitigacion de olvido catastrofico y RLVR, dado que todos los hiperparametros y las cifras estan documentados.
-- Despliegue en navegador o entornos de borde: gracias a los GGUF Q4_0/Q5_0/Q8_0 y al demo WebAssembly, puede integrarse en aplicaciones web ligeras con inferencia local sin servidor.
-- Asistente de chat educativo en ingles: gestionar conversaciones multi-turno de dominio general con trazas de razonamiento visibles, adecuado para prototipos sobre hardware de gama baja.
-- Agente con herramientas para tareas simples: el soporte de tool calling en dos turnos permite construir flujos de dos pasos como consultar una funcion y devolver el resultado, ideales para demostraciones de agentes en portatil.
-- Generacion asistida de codigo en Python para entornos sin GPU dedicada: con 9/9 en sondas de codigo Python en vivo y un Pass@1 de 17,07 % en HumanEval, sirve para autocompletar o explicar funciones sencillas en editores locales.
-- Banco de pruebas para evaluacion de SLM: usar sus cifras publicadas (Open SLM Intelligence Index, ARC, PIQA, HellaSwag, MMLU-Cloze) como linea base reproducible en experimentos academicos de RLVR.
-- Experimentacion con cuantizacion: comparar F32, F16, Q8_0, Q5_0 y Q4_0 sobre la misma arquitectura MoE con MLA para analizar el impacto de la cuantizacion en modelos pequenos.
+
+- Asistente conversacional ligero en el navegador: la demo WebAssembly del Space DeepKedi Cyber Deck permite ejecutar el modelo localmente en el cliente sin servidor, adecuado para prototipos de chat educativo.
+- Generación de código en pipelines de CI/CD: el soporte de tool calling y la función de código Python permiten integrar el modelo como generador de utilidades o pruebas unitarias en entornos con presupuesto de cómputo mínimo.
+- Atención al cliente de dominio cerrado en inglés: con 149M activos, el modelo cabe en GPU integrada y puede servir respuestas conversacionales en entornos de bajo tráfico con latencia controlada.
+- Enrutamiento de herramientas en agentes de dos turnos: el modelo puede decidir cuándo invocar una herramienta (calculadora, búsqueda) y formatear la llamada en dos turnos verificados.
+- Educación y experimentación en arquitecturas MoE: el repositorio de investigación (github.com/EdmundMartin/DeepKedi) y las capas MLA+MoE documentadas lo convierten en un banco de pruebas para estudiar enrutamiento y GRPO en modelos pequeños.
+- Razonamiento matemático asistido con calculadora: para problemas aritméticos exactos, el modelo delega en su herramienta de calculadora, útil en tareas de contabilidad simple o validación de expresiones.
+- Evaluación de cuantizaciones y despliegue en llama.cpp/Ollama: el repositorio GGUF con F32 a Q4_0 permite comparar precisiones y desplegar en portátiles o equipos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Base (25B) | Instruct | Delta |
 |---|---:|---:|---:|
 | Open SLM Intelligence Index (3-comp) | 24,78 | 24,87 | +0,09 |
-| Open SLM II (con AM3-proxy) | 25,53 | 25,44 | -0,09 |
-| ARC-Challenge (norm / raw, 1.172) | 28,33 % / 26,37 % | 29,01 % / 25,68 % | +0,68 % |
-| PIQA (norm / raw, 1.838) | 66,05 % / 66,10 % | 66,38 % / 65,56 % | +0,33 % |
-| HellaSwag (norm / raw, 10.042) | 39,69 % / 33,61 % | 39,92 % / 33,52 % | +0,23 % |
-| ARC-Easy (norm / raw, 2.376) | 55,64 % / 60,27 % | 53,91 % / 59,55 % | -1,73 % / -0,72 % |
-| MMLU-Cloze (57 subj, 14.042 Q) | no disponible | 29,93 % (STEM 28,67 %, Bio/Med 31,95 %, Humanities 27,65 %) | -0,12 % frente a Base |
-| HumanEval OpenAI (Pass@1 greedy) | no disponible | 17,07 % (28/164) | no disponible |
-| GRPO verificable (60 prompts held-out) | recompensa 0,564 | recompensa 0,680; formato 96,7 %; tarea 59,2 % | +0,116 / +6,7 % / +16,3 % |
+| Open SLM II (con proxy AM3) | 25,53 | 25,44 | -0,09 |
+| ARC-Challenge (norm / raw) | 28,33% / 26,37% | 29,01% / 25,.. | +0,68% (norm) |
+| PIQA | 66,05% (aprox.) | 66,38% | +0,33% |
+| HellaSwag | 39,69% (aprox.) | 39,92% | +0,23% |
+| MMLU-Cloze (57 asignaturas, 14.042 preguntas) | 30,05% (aprox.) | 29,93% | -0,12% |
+| OpenAI HumanEval (Pass@1 greedy) | no disponible | 17,07% (28/164) | no disponible |
+| GRPO verificable 6 dominios (60 prompts) | 42,9% (tarea) | 59,2% (tarea) | +16,3% |
+| Recompensa media GRPO | 0,564 | 0,680 | +0,116 |
+| Validez de formato GRPO | 90,0% | 96,7% | +6,7% |
 
-Ademas, el autor reporta 9/9 (100 %) en sondas de codigo Python en vivo, KO final de GRPO de 0,0404 y 0/160 expertos muertos.
+Nota: los valores exactos de Base para PIQA, HellaSwag y MMLU-Cloze no aparecen completos en la información proporcionada; se indican aproximaciones calculadas a partir de los deltas publicados. El modelo supera a Llama-2-7B en HumanEval (17,07% frente a 12,8%). Existe un modelo más reciente, DeepKedi-376M-A149M-R1-Instruct, con Open SLM II 25,39, HumanEval 18,90%, HellaSwag 40,25% y MMLU 30,10%.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 375,68M parametros totales, en F16/bfloat16 los pesos ocupan aproximadamente 0,75 GB; en Q8_0 unos 0,4 GB; en Q4_0 unos 0,2 GB, a lo que hay que sumar la cache KV.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3090/4090, incluso modelos de 8 GB) sobradamente; el propio autor lo entreno en una AMD Radeon 890M integrada, por lo que el modelo cabe en iGPU de portatil.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU con mas de 1 GB de VRAM y en CPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (pesos safetensors), llama.cpp, LM Studio, Ollama y WAsm en navegador mediante los GGUF de `edededdy/DeepKedi-376M-A149M-Instruct-GGUF`. No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: alrededor de 0,75 GB en bf16/fp16 (375,68M parámetros × 2 bytes), ~1,5 GB en fp32 y entre ~0,2 y ~0,4 GB en GGUF Q4_0.
+- GPU recomendadas: cabe en cualquier GPU consumer (RTX 3050/4060/4090), GPU integrada AMD Radeon 890M (donde se ejecutó el post-entrenamiento) y CPU con 2-4 GB de RAM libre.
+- Cabe sin problema en consumer GPU: RTX 3060, RTX 4060, RTX 4090, Apple Silicon con Metal vía llama.cpp.
+- Opciones de despliegue: transformers (trust_remote_code=True), llama.cpp, LM Studio, Ollama y navegador vía WASM con el Space DeepKedi Cyber Deck; vLLM y TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponible (los benchmarks en vivo reportan 9/9 en sondas de código Python, pero sin cifras de tokens por segundo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepKedi-376M-A149M-Instruct | 375,68M totales / 149,19M activos | no disponible | Open SLM II 24,87; HumanEval 17,07 %; ARC-C 29,01 % | Apache 2.0 | Hugging Face + GGUF + demo WASM |
-| DeepKedi-376M-A149M-Base | 375,68M totales / 149,19M activos | no disponible | Open SLM II 24,78; ARC-C 28,33 % | Apache 2.0 | Hugging Face |
-| Llama-2-7B | 7B | 4K | HumanEval 12,8 % (citado por el autor) | Llama 2 Community | Hugging Face |
-| DeepSeek-V3 | 671B totales / 37B activos | 128K | no aplica como comparable directo de tamano | DeepSeek License | Hugging Face |
+| Modelo | Parámetros | Contexto | HumanEval | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| DeepKedi-376M-A149M-Instruct | 375,68 M totales / 149,19 M activos | no disponible | 17,07% | Apache 2.0 | HF + GGUF + WASM |
+| DeepKedi-376M-A149M-R1-Instruct | 375,68 M / 149,19 M | no disponible | 18,90% | Apache 2.0 (según serie) | HF + GGUF |
+| DeepKedi-376M-A149M-Base | 375,68 M / 149,19 M | no disponible | no disponible | Apache 2.0 (según serie) | HF |
+| Llama-2-7B | 7 B | no disponible | 12,8% | Llama 2 (restrictiva) | HF |
 
-La comparativa mas directa es con su propio modelo base, al que el Instruct supera ligeramente en el indice compuesto y en ARC-Challenge, PIQA y HellaSwag. Frente a modelos densos como Llama-2-7B, el autor destaca que este SLM de 149M activos mantiene un Pass@1 superior en HumanEval pese a ser mucho mas pequeno, aunque con un contexto no especificado y solo en ingles. No hay datos publicados frente a otros SLM MoE comparables.
+El modelo se sitúa por encima de Llama-2-7B en HumanEval con una sexta parte de parámetros activos, y su sucesor R1-Instruct mejora tanto la métrica como la licencia de uso comercial (Apache 2.0 frente a la licencia Llama 2). No se dispone de más comparativas con modelos MoE de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Riesgo de alucinacion en hechos poco conocidos y en aritmetica mental de multiples pasos; el autor recomienda delegar los calculos exactos a la herramienta de calculadora integrada.
-- Solo soporta ingles; no se ha entrenado ni evaluado en castellano ni otros idiomas.
-- Longitud de contexto final no documentada: no se puede asumir una ventana de 32K solo porque la fase SFT usara empaquetado a 32K.
-- Rendimiento de codigo modesto (Pass@1 de 17,07 % en HumanEval) y de razonamiento bajo en terminos absolutos (ARC-Challenge 29,01 %, MMLU-Cloze 29,93 %): es un modelo educativo e investigador, no un modelo de produccion para tareas criticas.
-- Licencia Apache 2.0: permite uso comercial sin restriccion de atribucion estricta, pero el modelo no esta afiliado a DeepSeek y proviene de un autor individual sin garantias de soporte.
-- Requiere `trust_remote_code=True` en `transformers`, lo que implica ejecutar codigo personalizado del repositorio; conviene auditar el codigo antes de desplegarlo en entornos seguros.
-- Sujeto a sesgos heredados de los datasets de entrenamiento (FineWeb-Edu, SmolTalk, Tulu-3, etc.) y sin filtrado documentado especifico.
+
+- Modelo de 149M activos desde cero: la model card advierte explícitamente de que puede alucinar hechos oscuros y aritmética mental de varios pasos; recomienda delegar en la calculadora integrada.
+- Idiomas: solo inglés; cualquier uso en castellano u otros idiomas no está validado.
+- Longitud de contexto: no se puede verificar la ventana máxima a partir de la información disponible.
+- Sesgos: no se han documentado análisis de sesgo; al proceder de datasets como fineweb-edu, smoltalk y tulu-3, puede heredar sesgos de esos corpora.
+- Confianza en el código: requiere `trust_remote_code=True` por el uso de código personalizado; implica revisar el código del repositorio antes de producción.
+- Licencia Apache 2.0: permite uso comercial, pero el autor declara no estar afiliado a DeepSeek y el modelo se presenta como educativo/de investigación.
+- La validez de formato del 96,7% tras GRPO deja un 3,3% de salidas con formato incorrecto: en producción conviene añadir validación y reintentos.
+- Rendimiento limitado en MMLU-Cloze (29,93%) y ARC-Challenge (29,01%): no es adecuado para razonamiento académico complejo sin herramientas externas.
+- Existe un modelo más nuevo (DeepKedi-376M-A149M-R1-Instruct) con mejores resultados; se recomienda evaluar ese para nuevas implantaciones.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/edededdy/DeepKedi-376M-A149M-Instruct
+
+- Hugging Face del modelo: https://huggingface.co/edededdy/DeepKedi-376M-A149M-Instruct
 - Modelo base: https://huggingface.co/edededdy/DeepKedi-376M-A149M-Base
 - Repositorio GGUF: https://huggingface.co/edededdy/DeepKedi-376M-A149M-Instruct-GGUF
+- Sucesor R1-Instruct: https://huggingface.co/edededdy/DeepKedi-376M-A149M-R1-Instruct
+- GGUF de R1-Instruct: https://huggingface.co/edededdy/DeepKedi-376M-A149M-R1-Instruct-GGUF
 - Demo en navegador (Space): https://huggingface.co/spaces/edededdy/DeepKedi-cyber-deck
-- Repositorio GitHub del proyecto: https://github.com/EdmundMartin/DeepKedi
+- Repositorio de investigación: https://github.com/EdmundMartin/DeepKedi

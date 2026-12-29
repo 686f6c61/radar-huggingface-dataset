@@ -2,122 +2,127 @@
 
 ## Resumen
 
-`clinical-context-pubmedbert-6l` es un clasificador de contexto clínico en inglés desarrollado por el usuario intrinsicvardhan. Dado un fragmento de texto clínico y el span de caracteres de una entidad biomédica, el modelo determina si el texto afirma que esa entidad está presente, ausente (negada) o incierta (matizada o posible). Es un artefacto de investigación orientado a tareas de detección de negación y estado de aserción, no a decisiones clínicas.
+Clinical context classifier distilled es un modelo de clasificación de texto biomédico desarrollado por intrinsicvardhan que determina el estado de aserción de una entidad clínica en una frase: si el texto afirma que la entidad está presente, ausente (negada) o es incierta (hedged o posible). Se trata de un estudiante de media profundidad (6 capas de 12) destilado por conocimiento desde el modelo docente `intrinsicvardhan/clinical-context-pubmedbert`, con 66,4 millones de parámetros y una arquitectura derivada de PubMedBERT.
 
-Se trata de un estudiante destilado de 6 capas (la mitad de profundidad) obtenido a partir de `intrinsicvardhan/clinical-context-pubmedbert` (12 capas), que a su vez parte de `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`. Con 66,4 millones de parámetros, se presenta como una alternativa aproximadamente dos veces más rápida en CPU que su profesor, con un coste de rendimiento medido de -0,027 macro-F1 en el split de test.
+El modelo resuelve la detección de negación y estado de aserción en textos clínicos, una tarea crítica para pipelines de extracción de información biomédica: sin ella, un sistema que detecta "pneumothorax" en "No evidence of pneumothorax" registraría un falso positivo. Su relevancia práctica reside en que ofrece aproximadamente el doble de velocidad en CPU que el docente manteniendo un rendimiento cercano (0,799 frente a 0,826 de macro-F1 en test), lo que lo hace útil en entornos con recursos limitados o alto volumen.
 
-Su relevancia actual radica en que aborda una pieza concreta del pipeline de extracción de información clínica (el estado de aserción de entidades) con evaluación pre-registrada, intervalos de confianza y comparación formal de no-inferioridad frente al profesor. El repositorio es pequeño (0,3 GB) y el modelo se distribuye con licencia CC BY 4.0.
+Es un artefacto de investigación y no está destinado a decisiones clínicas. La prueba de no inferioridad preinscrita frente al docente resultó inconclusa (-0,027 de macro-F1, IC 95% -0,105 a +0,046, margen 0,03), por lo que se recomienda preferir el docente salvo que la velocidad en CPU prime sobre la exhaustividad en la detección de menciones inciertas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (PubMedBERT/BERT base) con 6 de 12 capas del encoder (capas 0, 2, 4, 6, 8 y 10), marcador `[E]` y cabeza lineal de clasificación |
+| Arquitectura | Transformer encoder (PubMedBERT, 6 de 12 capas: 0, 2, 4, 6, 8, 10) con marcador `[E]` y capa lineal de clasificación |
 | Parametros totales | 66.368.259 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | `max_length` de 192 tokens durante el entrenamiento (configurable en `config.json`) |
-| Tipos de cuantizacion | Dinámica int8 aplicada a capas lineales (`torch.ao.quantization.quantize_dynamic`), con pesos de 253 MB a 132 MB y caída de -0,025 macro-F1 en dev |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | 192 tokens (max_length de entrenamiento) |
+| Tipos de cuantizacion | Int8 dinamico (`torch.ao.quantization.quantize_dynamic` en capas lineales); exportacion ONNX |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | `model.safetensors` (más `config.json` y `tokenizer.json`) |
+| Formato de pesos | safetensors, ONNX (`model.onnx` + `model.onnx.data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder tipo BERT derivado de PubMedBERT, reducido a la mitad de profundidad: conserva únicamente las capas 0, 2, 4, 6, 8 y 10 del encoder original. La clasificación se realiza pasando el estado oculto en la posición del marcador `[E]` (insertado en el span de la entidad) por una capa lineal que produce tres etiquetas: `present`, `absent` y `uncertain`. No es un modelo compatible con `transformers.AutoModel`; se carga mediante el módulo personalizado `ContextClassifier` del paquete `clinical-insights-pipeline`.
+El modelo es un clasificador de secuencia construido sobre el encoder de `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext`, conservando solo las capas de encoder 0, 2, 4, 6, 8 y 10 (6 de las 12 originales). El modulo personalizado procesa la entrada con el encoder, toma el estado oculto en la posicion del marcador `[E]` (insertado en el span de la entidad) y aplica una capa lineal para producir las tres etiquetas (`present`, `absent`, `uncertain`). No se carga mediante `transformers.AutoModel`, sino a traves del paquete del proyecto `clinical-insights-pipeline`.
 
-El entrenamiento se basó en destilación de conocimiento desde el profesor de 12 capas, con una pérdida combinada `α·T²·KL(profesor/T ‖ estudiante/T) + (1−α)·cross-entropy(gold)`, con T = 2,0 y α = 0,9. Las salidas del profesor son sus logits in-sample sobre el split de entrenamiento. Los datos provienen de MACCROBAT2020 (CC BY 4.0), concretamente 8.979 ejemplos de entrenamiento en alcance, divididos por documento. La configuración fue AdamW, tasa de aprendizaje 3e-05, batch size 16, longitud máxima 192, 8 épocas con selección de la mejor época en dev (época 5), semilla 0 y una única ejecución sobre una NVIDIA Tesla T4. La elección de hiperparámetros (señal del profesor in-sample frente a out-of-fold, T ∈ {1, 2, 4} × α ∈ {0,5, 0,9} con 3 semillas, y dos estudiantes más pequeños descartados) se documenta en `docs/distillation_plan.md` del repositorio.
+La destilacion emplea una perdida combinada `alpha · T² · KL(softmax(teacher / T) ‖ softmax(student / T)) + (1 − alpha) · cross-entropy(gold)` con T = 2,0 y alpha = 0,9, usando como senal del docente sus logits in-sample sobre el split de entrenamiento. Los datos provienen de MACCROBAT2020 (CC BY 4.0), con 8.979 ejemplos de entrenamiento en el ambito del docente, divididos por documento. El entrenamiento uso AdamW con tasa de aprendizaje 3e-05, batch de 16, longitud maxima de 192 tokens, 8 epocas (mejor epoca de desarrollo: 5), semilla 0 y una unica ejecucion sobre una Tesla T4. La seleccion de hiperparametros se hizo en desarrollo comparando entrenamiento solo con gold, senales del docente in-sample y out-of-fold, con T en {1, 2, 4} y alpha en {0,5, 0,9} con 3 semillas cada uno, ademas de dos estudiantes mas pequenos que no alcanzaron el umbral.
 
 ## Capacidades
 
-- Clasificación de estado de aserción de entidades clínicas en tres clases: presente, ausente (negación) y incierta (hedging o posibilidad).
-- Detección de negación binaria evaluada frente a NegEx (macro-F1 binaria de 0,965 en test).
-- Procesamiento de contexto clínico en inglés, orientado a frases o fragmentos con el span de la entidad indicado por posición de caracteres.
-- Distinción de menciones inciertas (por ejemplo, diagnósticos diferenciales o hallazgos posibles), aunque es precisamente la clase donde más difiere del profesor.
-- Inferencia en CPU y GPU, con soporte de cuantización dinámica int8 para despliegue en entornos con recursos limitados.
-- Integración como componente de un pipeline de extracción de entidades: no genera texto libre, no hace tool calling ni soporta agentes.
+- Clasificacion de estado de asercion de entidades clinicas en tres etiquetas: `present`, `absent` y `uncertain`.
+- Deteccion de negacion (negation detection) en texto biomedico.
+- Deteccion de matizacion (hedging) y posibilidad en descripciones clinicas.
+- Localizacion de la entidad mediante el span de caracteres en la frase, con marcadores `[E]` y `[/E]` en la tokenizacion.
+- Integracion mediante modulo PyTorch personalizado con API `predict` sobre listas de diccionarios con `sentence`, `start` y `end`.
+- Exportacion ONNX y servidor HTTP proporcionados en el repositorio.
+- Cuantizacion int8 dinamica para despliegue en CPU.
+- Procesamiento solo en ingles; no soporta tool calling, agentes, vision, audio ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Construcción de pipelines de extracción de información clínica: tras un NER biomédico que detecte entidades (enfermedades, fármacos, procedimientos), este modelo determina si cada mención se afirma, se niega o se califica como incierta, lo que permite filtrar hallazgos ausentes antes de poblar una base estructurada.
-- Normalización de informes de alta o notas clínicas en entornos de investigación: identificar sistemáticamente diagnósticos negados ("no evidence of pneumothorax") para no contabilizarlos como hallazgos positivos en estudios retrospectivos.
-- Procesamiento por lotes en CPU en entornos sin GPU: con 52 ms por entidad en fp32 y 22 ms en int8 a batch 1 (Xeon a 2,00 GHz, 4 hilos), es adecuado para anotar corpus grandes donde el coste de GPU no está justificado y la latencia por elemento no es crítica.
-- Componente de vigilancia de literatura biomédica: al estar entrenado sobre MACCROBAT2020 y derivar de PubMedBERT, puede aplicarse a resúmenes de PubMed para separar afirmaciones positivas de hipótesis o negaciones en extracción de evidencia.
-- Anotación asistida en creación de datasets clínicos: preetiquetado de menciones en corpus con revisión humana posterior, aprovechando que el modelo expone puntuaciones por clase.
-- Despliegue en dispositivos o servidores modestos: con cuantización int8 los pesos bajan a 132 MB, lo que permite ejecutarlo en contenedores pequeños o entornos edge con CPU.
-- Evaluación comparativa de destilación: como referencia reproducible (plan pre-registrado, semilla fija, scripts en el repositorio) para investigadores que estudian el compromiso velocidad-fidelidad en destilación de encoders biomédicos.
+- **Extraccion de hallazgos clinicos en historiales electrónicos**: el modelo permite filtrar menciones negadas de sintomas o diagnosticos (por ejemplo, descartar "pneumothorax" en "No evidence of pneumothorax") antes de poblar bases estructuradas, lo que mejora la precision del pipeline.
+- **Estructuracion de informes radiologicos**: en informes con secciones de impresion y hallazgos, clasificar cada entidad como presente, ausente o incierta facilita generar resumenes estructurados y alertas solo sobre hallazgos realmente afirmados.
+- **Minería de literatura biomédica**: al procesar abstracts y articulos completos de PubMed, el modelo distingue afirmaciones de hipotesis o posibilidades, lo que evita contar como hallazgos consolidados menciones hedged.
+- **Deteccion de negacion en volumen alto en CPU**: con 22 ms por entidad en int8 (batch 1) y 37 ms (batch 32) sobre un Xeon de 4 hilos, es adecuado para jointes de anotacion o clasificacion masiva en servidores sin GPU.
+- **Anotacion asistida para equipos de datos clinicos**: pre-etiquetar spans de entidades con estado de asercion reduce el tiempo de revision humana, dejando la validacion final a revisores expertos.
+- **Filtrado previo a modelos generativos**: como etapa de bajo coste, filtrar menciones no relevantes (ausentes) antes de enviar fragmentos a modelos mas grandes reduce tokens y falsos positivos.
+- **Pipelines de investigacion reproducibles**: al acompanarse de un plan de destilacion y pruebas preinscritas, sirve como linea base documentada en estudios de destilacion en NLP clinico.
 
 ## Benchmarks y rendimiento
 
-Split de test (1.786 ejemplos en alcance, 30 documentos no vistos), puntuado una sola vez en CPU con plan pre-registrado:
+Resultados en el split de test (1.786 ejemplos en ambito, 30 documentos no vistos), evaluados una sola vez con un plan fijado antes de generar predicciones:
 
-| Modelo | Macro-F1 test (IC 95 %) | F1 absent | F1 uncertain | NegEx macro-F1 binaria |
+| Modelo | Macro-F1 test (IC 95%) | F1 Absent | F1 Uncertain | Macro-F1 binario NegEx |
 |---|---|---|---|---|
-| Profesor (12 capas) | 0,826 (0,758–0,885) | 0,879 | 0,615 | 0,972 |
+| Docente (12 capas) | 0,826 (0,758–0,885) | 0,879 | 0,615 | 0,972 |
 | Este modelo | 0,799 (0,732–0,866) | 0,865 | 0,549 | 0,965 |
-| Este modelo, int8 dinámico | 0,776 (0,709–0,849) | 0,858 | 0,490 | 0,967 |
+| Este modelo, int8 dinamico | 0,776 (0,709–0,849) | 0,858 | 0,490 | 0,967 |
 
-Comparaciones pre-registradas (modelo menos profesor, bootstrap emparejado por documento en MACCROBAT y por frase en NegEx; no inferior significa cota inferior > -0,03):
+Comparaciones preinscritas frente al docente (diferencia modelo menos docente, bootstrap pareado por documento para MACCROBAT y por frase para NegEx; no inferior significa limite inferior por encima de -0,03):
 
-| Hipótesis | Comparación | Diferencia (IC 95 %) | Veredicto |
+| Hipotesis | Comparacion | Diferencia (IC 95%) | Veredicto |
 |---|---|---|---|
 | H1 | Este modelo, test MACCROBAT (primaria) | -0,027 (-0,105 a +0,046) | Inconcluyente |
-| H2 | int8, test MACCROBAT | -0,049 (-0,129 a +0,030) | Inconcluyente |
-| H3 | Este modelo, NegEx (binaria) | -0,008 (-0,016 a +0,000) | No inferior |
-| H4 | int8, NegEx (binaria) | -0,005 (-0,013 a +0,003) | No inferior |
+| H2 | Int8, test MACCROBAT | -0,049 (-0,129 a +0,030) | Inconcluyente |
+| H3 | Este modelo, NegEx (binario) | -0,008 (-0,016 a +0,000) | No inferior |
+| H4 | Int8, NegEx (binario) | -0,005 (-0,013 a +0,003) | No inferior |
 
-Split de dev (1.748 ejemplos), resultados optimistas porque la configuración y la época se eligieron sobre dev: macro-F1 0,884, accuracy 0,981.
+Resultados en desarrollo (1.748 ejemplos), optimistas porque el ajuste de hiperparametros y la epoca se eligieron sobre el:
 
-| Etiqueta | Precisión | Recall | F1 | Soporte |
+| Etiqueta | Precision | Recall | F1 | Soporte |
 |---|---|---|---|---|
 | present | 0,991 | 0,989 | 0,990 | 1605 |
 | absent | 0,871 | 0,923 | 0,896 | 117 |
 | uncertain | 0,857 | 0,692 | 0,766 | 26 |
 
-Velocidad en CPU (Intel Xeon a 2,00 GHz, 4 hilos; ms por entidad):
+Macro-F1 global en desarrollo: 0,884; exactitud 0,981. La principal diferencia sistematica frente al docente es que este modelo predice `uncertain` con menos frecuencia: en test, el docente predijo 36 ejemplos inciertos (20 correctos) frente a 22 y 14 del estudiante, con 29 etiquetas gold inciertas.
 
-| | Profesor, fp32 / int8 | Este modelo, fp32 / int8 |
+Rendimiento en CPU (milisegundos por entidad, Xeon 2,00 GHz con 4 hilos):
+
+| Configuracion | Docente (fp32 / int8) | Este modelo (fp32 / int8) |
 |---|---|---|
-| Batch 1 | 104 / 43 | 52 / 22 |
-| Batch 32 | 86 / 71 | 44 / 37 |
+| batch 1 | 104 / 43 | 52 / 22 |
+| batch 32 | 86 / 71 | 44 / 37 |
+
+La cuantizacion int8 dinamica reduce los pesos de 253 a 132 MB y cambio 7 de 1.748 etiquetas en desarrollo (macro-F1 -0,025). La comprobacion de exportacion sobre CPU (torch 2.16.0+cpu) mostro 0 de 1.748 etiquetas distintas respecto a las predicciones fp32 guardadas.
 
 ## Requisitos de hardware
 
-- VRAM/inferencia en fp32: entre aproximadamente 0,27 GB de pesos (253 MB) y menos de 1 GB de memoria total, dado que el contexto máximo es de 192 tokens y el tamaño de lote es pequeño.
-- Inferencia en int8 dinámico: pesos de 132 MB, por debajo de 0,5 GB de memoria total en la mayoría de configuraciones.
-- Cabe en CPU y en cualquier GPU consumer con bajo consumo de VRAM (incluso GPUs integradas); la model card reporta todas las mediciones en CPU.
-- GPUs utilizadas en entrenamiento: una NVIDIA Tesla T4 para la ejecución de destilación.
-- Entrenamiento/evaluación reportados: Kaggle Intel Xeon a 2,00 GHz con 4 hilos, torch 2.16.0+cpu.
-- Opciones de despliegue: carga mediante el paquete `clinical-insights-pipeline` (`ContextClassifier.load(...)`); la model card no documenta exportación a vLLM, llama.cpp, Ollama ni TGI, y el modelo no se carga con `transformers.AutoModel`.
-- Latencia reportada: 52 ms por entidad en fp32 y 22 ms en int8 a batch 1; 44 ms y 37 ms a batch 32.
-- Throughput implicado: aproximadamente 19 entidades/s en fp32 y 45 entidades/s en int8 a batch 1 en CPU (calculado a partir de la latencia reportada).
+- **VRAM estimada**: no se reporta; el modelo no requiere GPU y se ejecuta en CPU. Los pesos fp32 ocupan 253 MB y la version int8 132 MB, por lo que la memoria necesaria es inferior a 1 GB.
+- **GPU recomendadas**: ninguna especifica; el entrenamiento se realizo en una Tesla T4 y la evaluacion en CPU. Cualquier GPU moderna puede ejecutarlo, pero el caso de uso principal es CPU.
+- **Compatibilidad con GPU consumer**: si, cabe en cualquier GPU consumer (por ejemplo, RTX 3060, 4070 o 4090) aunque no aporta ventajas si el despliegue objetivo es CPU.
+- **Opciones de despliegue**: modulo PyTorch personalizado (`clinical_insights.context.model.ContextClassifier`), ONNX Runtime mediante los ficheros exportados, servidor HTTP incluido en el repositorio del proyecto y `torch.ao.quantization.quantize_dynamic` para int8.
+- **Latencia**: 52 ms (fp32) y 22 ms (int8) por entidad con batch 1 en un Xeon 2,00 GHz con 4 hilos.
+- **Throughput**: 44 ms (fp32) y 37 ms (int8) por entidad con batch 32 en la misma CPU, aproximadamente el doble que el docente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Capas | Contexto | Macro-F1 MACCROBAT (test) | NegEx binaria | Licencia |
+| Modelo | Parametros | Capas | Contexto | Macro-F1 test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Profesor: intrinsicvardhan/clinical-context-pubmedbert | No disponible en la información | 12 | 192 (entrenamiento) | 0,826 | 0,972 | No disponible |
-| Este modelo (intrinsicvardhan/clinical-context-pubmedbert-6l) | 66,4 M | 6 | 192 (entrenamiento) | 0,799 | 0,965 | CC BY 4.0 |
-| Base: microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext | No disponible en la información | 12 | No disponible | No disponible (no es clasificador de aserción) | No disponible | No disponible |
+| `intrinsicvardhan/clinical-context-pubmedbert-6l` (este) | 66,4 M | 6 | 192 | 0,799 | CC BY 4.0 | Hugging Face + repo GitHub |
+| `intrinsicvardhan/clinical-context-pubmedbert` (docente) | No disponible | 12 | 192 | 0,826 | No disponible | Hugging Face |
+| `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext` (base sin fine-tuning) | No disponible | 12 | 512 | No evaluado en esta tarea | MIT (base) | Hugging Face |
 
-No se dispone de datos en la información proporcionada sobre otros clasificadores de negación/aserción comparables (por ejemplo, NegEx puro u otros modelos clínicos) más allá de los reportados en la model card.
+No hay en la informacion proporcionada otras alternativas comparables de la misma tarea (deteccion de estado de asercion con PubMedBERT destilado) con metricas publicadas.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la model card indica explícitamente que no debe usarse para decisiones clínicas.
-- La hipótesis primaria de no-inferioridad frente al profesor resultó inconcluyente (-0,027 macro-F1, IC 95 % -0,105 a +0,046). El autor recomienda usar el profesor salvo que la velocidad en CPU predomine sobre la detección de menciones inciertas.
-- Subdetección sistemática de la clase `uncertain`: en test predijo 22 inciertas frente a las 36 del profesor y las 29 reales, con 14 aciertos frente a 20 del profesor. Con menos de 30 ejemplos inciertos por split, la diferencia puede depender de unas pocas frases.
-- Volumen de la clase minoritaria (`uncertain`) muy bajo (26 en dev, 29 en test), lo que hace que las métricas de esa clase tengan alta varianza.
-- La cuantización int8 dinámica reduce el rendimiento (macro-F1 de 0,776 en test, -0,049 frente al profesor, no inferior en NegEx) y cambia 7 de 1.748 etiquetas en dev.
-- Solo inglés; no se declara soporte multilingüe.
-- Entrenado únicamente sobre MACCROBAT2020: la generalización a otros dominios clínicos, idiomas o esquemas de anotación no está evaluada.
-- Requiere el span de la entidad como entrada (inicio y fin en caracteres) y no funciona como modelo de texto libre; además, necesita el paquete `clinical-insights-pipeline` para cargarse.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero conviene revisar las condiciones de uso derivadas del dataset MACCROBAT2020 (también CC BY 4.0) y del modelo base.
-- Riesgo de alucinación no aplicable en el sentido generativo (es un clasificador), pero sí de errores de clasificación en textos ambiguos o negaciones complejas.
-- No hay descargas ni likes registrados en el Hub en el momento de la consulta; no existe evidencia de uso en producción.
+- **No apto para decisiones clinicas**: el propio autor lo califica como artefacto de investigacion. La prueba de no inferioridad frente al docente es inconcluyente y la perdida de macro-F1 (-0,027) puede ser relevante en tareas sensibles.
+- **Deficit en la etiqueta `uncertain`**: predice menos menciones inciertas que el docente (22 frente a 36 en test), lo que provoca mas falsos negativos en textos con diagnostico diferencial o lenguaje probabilista. El conjunto de evaluacion tiene menos de 30 ejemplos inciertos por split, por lo que las estimaciones de esta clase tienen alta varianza.
+- **Sesgo por composicion de datos**: entrenado con MACCROBAT2020; puede degradar en dominios clinicos distintos (notas de enfermeria, salud mental, farmacovigilancia) o en textos fuera de la distribucion.
+- **Solo ingles**: no soporta otros idiomas, lo que limita su uso directo en historiales o literature en castellano y catalan.
+- **Riesgo de alucinacion**: no aplica en el mismo sentido que en modelos generativos, pero la salida es una etiqueta con puntuacion calibrada empiricamente; en dominios fuera de distribucion la confianza puede no ser fiable. No debe interpretarse como un razonamiento explicativo.
+- **Contexto corto**: 192 tokens; entidades con spans largos o frases muy extensas pueden truncarse.
+- **Licencia CC BY 4.0**: permite uso comercial con atribucion, pero los datasets subyacentes (MACCROBAT2020, CC BY 4.0) pueden imponer condiciones adicionales de atribucion.
+- **Despliegue no estandar**: requiere el paquete `clinical-insights-pipeline` y no se carga con `transformers.AutoModel`; los entornos que esperan modelos estandar (por ejemplo, pipelines de `transformers` o vLLM) no lo soportan directamente.
+- **Version int8**: la cuantizacion dinamica degrada macro-F1 en desarrollo -0,025 y reduce aun mas el recall de `uncertain` (F1 0,490 en test); evaluar el impacto antes de usar en produccion.
+- **Metricas optimistas en desarrollo**: el macro-F1 de 0,884 en desarrollo no es representativo, ya que la configuracion se selecciono sobre ese split.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/intrinsicvardhan/clinical-context-pubmedbert-6l
-- Modelo profesor: https://huggingface.co/intrinsicvardhan/clinical-context-pubmedbert
-- Modelo base (PubMedBERT): https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
-- Repositorio de código, experimentos y evaluación: https://github.com/aadityadas-procDNA/clinical-insights-pipeline (licencia MIT)
+- Modelo en Hugging Face: https://huggingface.co/intrinsicvardhan/clinical-context-pubmedbert-6l
+- Repositorio GitHub del proyecto: https://github.com/aadityadas-procDNA/clinical-insights-pipeline (MIT)
+- Plan de destilacion: https://github.com/aadityadas-procDNA/clinical-insights-pipeline/blob/main/docs/distillation_plan.md
+- Modelo docente: https://huggingface.co/intrinsicvardhan/clinical-context-pubmedbert
+- Modelo base: https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
+- Dataset MACCROBAT2020: no disponible (referenciado como CC BY 4.0 en la model card)

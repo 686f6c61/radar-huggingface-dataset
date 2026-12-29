@@ -1,102 +1,85 @@
 # ABLingss/TideSvc
 
 ## Resumen
+TideSVC es un modelo de conversion de voz cantada (singing voice conversion, SVC) desarrollado por el usuario ABLingss bajo el identificador ABLingss/TideSvc. Se presenta como un framework unificado de SVC zero-shot bilingue (mandarin e ingles) a 44,1 kHz que funciona con un unico checkpoint (`TideSVC-1226.pth`) tanto para sintesis offline de ficheros como para streaming de baja latencia. La etiqueta "zero-shot" implica que puede convertir hacia voces no vistas durante el entrenamiento usando un audio de referencia.
 
-TideSvc es un repositorio de modelo publicado en Hugging Face por el usuario ABLingss el 26 de diciembre de 2026, bajo licencia Apache 2.0. La model card asociada contiene unicamente la declaracion de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni proposito declarado. No se ha publicado informacion sobre el pipeline, los idiomas soportados ni los formatos de pesos disponibles.
+El modelo resuelve la tarea de transformar una grabacion vocal (source) en la timbrica de otra voz (target) preservando el contenido melodico, lo que resulta relevante para produccion musical, post-produccion y experimentacion en investigacion de audio. Es especialmente interesante por combinar dos regimenes de inferencia (offline y streaming) en el mismo checkpoint, con presets de calidad y velocidad seleccionables, y por ofrecer control determinista mediante semilla y desplazamiento de tono en semitonos.
 
-El repositorio registra cero descargas y cero likes desde su creacion, y no cuenta con documentacion tecnica, ejemplos de uso ni referencias a publicaciones o repositorios externos. Tampoco se ha identificado informacion adicional en la busqueda web que permita caracterizar el modelo. En consecuencia, esta ficha recoge los datos verificables del repositorio y marca explicitamente como "no disponible" el resto de especificaciones.
-
-Su relevancia practica es limitada en el estado actual: sin model card, sin pesos documentados y sin benchmarks, no es posible evaluar su idoneidad para tareas de generacion de texto, codigo o cualquier otra aplicacion. Se recomienda tratarlo como un artefacto no verificado hasta que el autor publique documentacion tecnica.
+El repositorio ocupa 1,1 GB y acumula 142 descargas y 2 likes en el momento de la consulta. La licencia de los pesos es non-commercial-academic-research, lo que restringe su uso a investigacion academica no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (no se detalla en la model card; el framework es de SVC zero-shot) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de audio; no aplica contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
-| Pipeline | no disponible |
-| Tags del repositorio | license:apache-2.0, region:us |
-| Fecha de creacion | 2026-12-26 |
-| Ultima actualizacion | 2026-12-26 |
-| Descargas | 0 |
-| Likes | 0 |
+| Idiomas soportados | zh (mandarin) y en (ingles), segun language y tags de la model card |
+| Licencia | other / non-commercial-academic-research (codigo bajo MIT) |
+| Formato de pesos | checkpoint PyTorch `.pth` (`TideSVC-1226.pth`) |
 
 ## Arquitectura y entrenamiento
+La model card no especifica la arquitectura interna (tipo de encoder de contenido, vocoder, esquema de difusion o GAN), el numero de parametros ni el volumen de datos de entrenamiento. Lo que si se documenta es que el sistema funciona como SVC zero-shot a 44,1 kHz, con un unico checkpoint que cubre tanto inferencia offline sobre ficheros como streaming en tiempo real, y con presets `quality` y `speed` aplicables a ambos modos.
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM, hibrida u otra), el numero de parametros, la longitud de contexto, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
-
-El unico dato tecnico presente en el repositorio es el identificador `ABLingss/TideSvc`, la etiqueta de licencia `license:apache-2.0` y la etiqueta `region:us`. No se ha encontrado paper, blog tecnico ni repositorio de codigo asociado.
+El control de inferencia incluye `seed` determinista y `f0-shift-semitones` para transposicion de tono en semitonos. El flujo de instalacion requiere `assets/hqsvc` (assets de modelo) descargados junto al checkpoint. No se han publicado en la informacion disponible datos sobre composicion del dataset, numero de horas de audio de entrenamiento, tecnicas de RLHF/DPO (no aplicables a un sistema de audio de este tipo) ni innovaciones de arquitectura mas alla de la unificacion offline/streaming en un solo checkpoint.
 
 ## Capacidades
-
-- Generacion de texto: no confirmada; no hay documentacion que la declare.
-- Razonamiento: no disponible.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio figura vacio.
-- Modo de razonamiento extenso (etiquetas think): no disponible.
-- Audio u otras modalidades: no disponible.
+- Conversion de voz cantada (SVC) zero-shot: transforma una interpretacion vocal source en la timbrica de una voz target no vista, segun la model card.
+- Inferencia offline sobre ficheros de audio y streaming de baja latencia con el mismo checkpoint.
+- Presets de `quality` y `speed` seleccionables para equilibrar fidelidad y latencia.
+- Soporte bilingue: mandarin (zh) e ingles (en).
+- Control de tono mediante desplazamiento en semitonos (`f0-shift-semitones`).
+- Salida determinista con control de semilla (`seed`).
+- Salida de audio a 44,1 kHz.
+- No se documenta soporte de vision, tool calling, agentes ni capacidades de texto generativo.
 
 ## Casos de uso
-
-No se pueden recomendar casos de uso concretos porque no existe documentacion sobre las capacidades del modelo. A continuacion se enumeran escenarios que solo serian aplicables si el autor publicase las especificaciones necesarias:
-
-- Atencion al cliente automatizada: requeriria conocer la longitud de contexto y el rendimiento multilingue, ambos no disponibles.
-- Generacion de codigo en produccion: requeriria confirmar soporte de lenguajes de programacion y tool calling, no documentados.
-- Procesamiento de documentos largos: requeriria una ventana de contexto declarada, no disponible.
-- Despliegue en infraestructura propia: requeriria conocer parametros, formato de pesos y cuantizaciones, no disponibles.
-- Clasificacion o extraccion de informacion: requeriria confirmar que el modelo es de texto y su calidad en tareas discriminativas, no documentado.
-- Agentes multi-paso con uso de herramientas: requeriria documentacion sobre function calling y fiabilidad en cadenas de razonamiento, no disponible.
-
-En todos los casos, la recomendacion tecnica es no desplegar el modelo hasta que el autor publique una model card completa y pesos verificables.
+- Produccion musical en estudio: convertir una maqueta cantada por un vocalista en la voz de un cantante target para prevision de arreglos o demos, al operar offline a 44,1 kHz con preset `quality`.
+- Demos de composicion para clientes: generar versiones de una misma melodia con distintas timbricas vocales de forma rapida mediante el modo zero-shot, sin reentrenamiento.
+- Investigacion en conversion de voz: utilizar el conjunto de prompts `source` y `prompt` con semillas fijas (`seed`) para reproducir experimentos de SVC de forma determinista bajo la licencia academica no comercial.
+- Transposicion expresiva: ajustar el tono del target con `f0-shift-semitones` para adaptar una interpretacion a la tesitura del cantante original o al registro de la voz destino.
+- Streaming en aplicaciones interactivas: emplear el preset `speed` y el API de streaming documentado en el repositorio para prototipos de conversion vocal en tiempo real con baja latencia.
+- Procesamiento de material en mandarin e ingles: convertir voces en contenido bilingue, cubriendo el escenario mas comun en investigacion de SVC (dataset en mandarin con evaluaciones en ingles o viceversa).
+- Evaluacion comparativa de sistemas de audio: usar el modelo como baseline reproducible (con semilla y F0 shift fijos) frente a otros sistemas de SVC en un entorno de investigacion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de otras evaluaciones estandar, y no se ha encontrado ninguna comparativa con modelos equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-No es posible estimar requisitos de hardware sin conocer el numero de parametros, la arquitectura y el formato de pesos.
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas (A100, H100, RTX 4090, etc.): no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se indica formato de pesos compatible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El checkpoint `TideSVC-1226.pth` y el repositorio completo ocupan 1,1 GB en disco, por lo que la huella de pesos es relativamente moderada; la VRAM en inferencia depende de la arquitectura interna, no documentada.
+- GPU recomendadas: no disponibles. El flujo de instalacion documenta `requirements.txt` con ruedas CUDA 12.8 (`--extra-index-url https://download.pytorch.org/whl/cu128`), lo que indica soporte para GPU NVIDIA con CUDA.
+- Compatibilidad con GPU de consumo: no confirmada en la model card; por el tamano del checkpoint (1,1 GB) es plausible en GPUs de consumo modernas, pero no hay dato explicito.
+- Opciones de despliegue: ejecucion local via `python infer.py` con checkpoint y assets descargados; API de streaming en Python documentado en el repositorio GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo no es un LLM).
+- Latencia y throughput: no disponibles; se ofrece preset `speed` para streaming de baja latencia, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no ofrece informacion sobre arquitectura, tamano ni capacidades que permita identificar una categoria y compararlo con alternativas (mismo numero de parametros o misma tarea).
+| Modelo | Parametros | Contexto / sample rate | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TideSVC (ABLingss) | no disponible | 44,1 kHz; offline y streaming | non-commercial-academic-research (pesos) | Hugging Face, GitHub, ModelScope, HF Space |
+| Alternativas SVC comparables | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| ABLingss/TideSvc | no disponible | no disponible | Apache 2.0 | Repositorio en Hugging Face, 0 descargas | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos verificados sobre modelos de SVC equivalentes en la informacion proporcionada, por lo que no se realiza comparativa numerica.
 
 ## Limitaciones y advertencias
-
-- Ausencia de model card: el repositorio solo contiene la declaracion de licencia, sin descripcion del modelo, datos de entrenamiento ni guias de uso.
-- Sin formatos de pesos documentados: no se confirma la presencia de archivos safetensors, GGUF ni checkpoints en el repositorio.
-- Riesgo de alucinacion: no evaluable al no existir benchmarks ni pruebas publicadas.
-- Sesgos conocidos: no disponibles; no hay informacion sobre la composicion del dataset.
-- Limitaciones de idioma: no disponibles; el campo de idiomas del repositorio esta vacio.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero la ausencia de documentacion impide verificar las condiciones efectivas de uso.
-- Estado de verificacion: cero descargas y cero likes; el autor no ha publicado actualizaciones desde la creacion del repositorio.
-- Produccion: no se recomienda integrar este repositorio en pipelines de produccion sin una evaluacion directa por parte del equipo tecnico.
+- Licencia restrictiva: los pesos (`TideSVC-1226.pth`) solo se permiten para investigacion academica no comercial; el codigo es MIT. Cualquier uso comercial requiere autorizacion adicional.
+- Requisito de consentimiento: el autor exige autorizacion legal y consentimiento de los performers para las voces source y target, algo critico por el riesgo de clonacion de voz no consentida.
+- Idiomas limitados a mandarin e ingles; no hay datos sobre otros idiomas.
+- Sin arquitectura, numero de parametros ni benchmarks publicados; la evaluacion cuantitativa no es posible con la informacion disponible.
+- La calidad en voces target no vistas es zero-shot y depende del audio de prompt; no se publica evaluacion objetiva ni subjetiva (MOS).
+- No se documenta el rango de F0 cubierto, la robustez frente a ruido, reverb o grabaciones multicanal.
+- El repositorio es muy reciente (creado el 26 de diciembre de 2026) y de bajo uso (142 descargas, 2 likes); carece de ecosistema de validacion comunitaria.
+- El paper esta marcado como "arXiv: Coming Soon"; no existe publicacion tecnica revisada disponible.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ABLingss/TideSvc
-- Paper: no disponible
-- Blog tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Hugging Face: https://huggingface.co/ABLingss/TideSvc
+- GitHub: https://github.com/ABLingss/TideSvc
+- ModelScope: https://www.modelscope.cn/models/ABLingsss/TideSvc
+- Demo de audio: https://ablingss.github.io/TideSvc-Demo/
+- Hugging Face Space (demo Gradio): https://huggingface.co/spaces/ABLingss/TideSvc
+- Logo (dark): https://raw.githubusercontent.com/ABLingss/TideSvc/main/docs/tidesvc_logo_dark.svg
+- Logo (light): https://raw.githubusercontent.com/ABLingss/TideSvc/main/docs/tidesvc_logo_light.svg
+- Banner: https://raw.githubusercontent.com/ABLingss/TideSvc/main/docs/tidesvc_pixel_banner.gif
+- Paper: no disponible (marcado como "Coming Soon")

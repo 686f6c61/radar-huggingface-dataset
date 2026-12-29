@@ -2,100 +2,90 @@
 
 ## Resumen
 
-SZL-Forge-1.5B-ReceiptAgent es un adaptador de generacion de texto publicado por SZLHOLDINGS sobre el modelo base `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, una version cuantizada a 4 bits de Qwen2.5-1.5B-Instruct. El modelo esta orientado a tareas de tipo "agente de recibos" (ReceiptAgent): generacion de borradores que cumplen un contrato predefinido y rechazo de peticiones adversarias. Se distribuye bajo licencia Apache 2.0 en formato safetensors para la libreria `transformers`.
+SZL-Forge-1.5B-ReceiptAgent es un ajuste fino sobre `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit` publicado por SZLHOLDINGS el 13 de julio de 2026 y actualizado el 28 de diciembre de 2026. El modelo se presenta bajo la etiqueta interna `szl-kind:adapter` y una auditoria fechada el 21 de diciembre de 2026, y su nombre secundario en quechua, "Chimpu 1.5B", tiene caracter meramente expositivo segun la propia model card. El pipeline declarado es `text-generation` con la libreria `transformers` y empaquetado en `safetensors`.
 
-La arquitectura subyacente es Qwen2, un transformer decoder-only con atencion completa, y el repositorio ocupa 3,3 GB pese a estar etiquetado como `szl-kind:adapter` y pesar sobre una base de 1.5B en 4 bits: la model card indica "adapter+full", por lo que no queda claro si el repo contiene pesos completos, adaptadores o ambos. El autor no publica especificaciones de contexto, idiomas ni cuantizaciones adicionales en la informacion disponible.
+La propuesta concreta del modelo es actuar como agente especializado en la generacion de borradores de recibos o justificantes con contrato valido y en rechazar peticiones adversarias. La model card reporta dos evaluaciones internas de pasos: 5 de 5 en "contract-valid drafts" y 6 de 6 en "adversarial refusals". Ninguna de las dos metricas esta verificada (`verified: false`) y ambas proceden de conjuntos de evaluacion propios del autor, no de benchmarks estandar.
 
-Su relevancia es limitada y experimental: cuenta con 1535 descargas y 0 likes, la model card declara explicitamente que los benchmarks estandar no se han ejecutado (`STD BENCH: NOT_RUN`) y que la evaluacion se limita a dos conjuntos propios muy pequenos (n=5 y n=6). Es un artefacto de investigacion con mecanismo de recibos firmados (receipts) mas que un modelo listo para produccion.
+Su relevancia practica es limitada pero identificable: subsana el hueco de un modelo muy pequeno (1.5B parametros nominales) orientado a una tarea acotada de cumplimiento y generacion estructurada, con licencia Apache 2.0 heredada del modelo base. No obstante, la model card reconoce explicitamente `STD BENCH: NOT_RUN`, `HELD-OUT: UNKNOWN` y `GITHUB: GAP`, por lo que cualquier uso en produccion deberia ir precedido de una evaluacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only) segun el modelo base |
-| Parametros totales | no disponible (el nombre del repo indica escala 1.5B; la model card no verifica el recuento) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | base en 4 bits (bnb-4bit); cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Arquitectura | Transformer tipo Qwen2 (hereda la del modelo base) |
+| Parametros totales | 1.5B (segun nombre del repositorio; no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible de forma explicita; el base se distribuye en 4 bits (bnb-4bit) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (el repo declara "adapter+full") |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen2 del checkpoint base `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, un transformer decoder-only cuantizado a 4 bits mediante bitsandbytes. La model card etiqueta el artefacto como adaptador (`szl-kind:adapter`) pero tambien indica "adapter+full" en el campo de pesos, sin detallar si el entrenamiento fue LoRA, QLoRA o ajuste completo. No se especifican hiperparametros, numero de tokens de entrenamiento ni composicion del dataset; el autor solo declara un fichero `training_receipt.signed.json` con firma verificable contra una clave embebida.
+El modelo hereda la arquitectura Qwen2 del checkpoint base `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, lo cual implica una red transformer de tipo decoder-only con atencion causal, pensada originalmente para instrucciones en chat. El ajuste fino es sobre una version cuantizada en 4 bits mediante bitsandbytes, algo relevante porque condiciona la precision efectiva del entrenamiento y la del checkpoint resultante.
 
-El elemento tecnico distintivo no es arquitectonico sino de trazabilidad: el repositorio incluye recibos firmados de entrenamiento y evaluacion (`training_receipt.signed.json`, `eval_receipt.signed.json`) con hashes SHA-256 canonicos y verificacion de firma. La model card advierte que la clave usada (`keyId e7f01810aaa97394`) no esta emparejada con un registro publico de claves de SZL, lo que deja la cadena de confianza en estado `UNKNOWN`. No hay evidencia de RLHF, DPO ni de innovaciones como decodificacion especulativa o atencion lineal.
+El repositorio declara dos recibos firmados (`training_receipt.signed.json` y `eval_receipt.signed.json`) verificables contra una clave embebida, con una huella canonica SHA-256 parcial publicada (`9f342f33f295888f…` y `45fe059812d79140…` respectivamente). La model card advierte, sin embargo, que la `keyId` (`e7f01810aaa97394`) aun no esta asociada a un registro de claves publico de SZL, por lo que la raiz de confianza permanece como UNKNOWN. No hay informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni la existencia de un conjunto de prueba reservado (HELD-OUT aparece como UNKNOWN).
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada de Qwen2.5-1.5B-Instruct.
-- Generacion de borradores que cumplen un contrato de formato (segun el autor, 5 de 5 en su conjunto de prueba de n=5).
-- Rechazo de peticiones adversarias (segun el autor, 6 de 6 en su conjunto de n=6).
-- Razonamiento de un solo turno o multi-turno: no confirmado por datos del autor.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: el nombre sugiere un perfil de agente, pero no hay evidencia publicada.
-- Capacidades multilingues: declaradas como no disponibles.
-- Capacidades de vision y audio: no disponibles; el pipeline es `text-generation`.
+- Generacion de texto en modo conversacional (`text-generation` + etiqueta `conversational`).
+- Generacion de borradores con estructura contractual validada, segun la evaluacion interna del autor (5 de 5).
+- Refusal adversarial ante peticiones disenadas para inducir respuestas no deseadas (6 de 6 en la prueba propia).
+- Capacidad de ejecucion como agente acotado en tareas de recibos/justificantes.
+- Soporte de tool calling: no disponible en la informacion publicada.
+- Capacidades multilingues: no disponibles.
+- Modo razonamiento extendido, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Generacion de borradores con formato contractual: el modelo se disena para producir salidas que cumplen una estructura fija; encaja en pipelines donde la validacion de esquema es obligatoria, aunque el contrato concreto no se documenta.
-- Filtrado de peticiones adversarias: por su tasa declarada de rechazo 6/6 en un conjunto propio, podria actuar como primera capa de un clasificador de entrada, siempre que el patron de ataque coincida con el entrenado.
-- Prototipos de agentes de recibos y auditoria: el repo incluye recibos firmados de entrenamiento y evaluacion, lo que permite trazar experimentalmente el origen de una respuesta en entornos de investigacion.
-- Demos de bajo coste en GPU de consumo: al derivar de un Qwen2.5-1.5B en 4 bits, cabe en tarjetas con menos de 8 GB de VRAM, adecuado para pruebas locales con `transformers`.
-- Evaluacion de metodologias de trazabilidad y firmas criptograficas: util para equipos que quieran estudiar formatos de recibos verificables adjuntos a modelos.
-- Fines academicos: puede servir como ejemplo de model card con lattice de evidencia, aunque su rendimiento comparado no este medido contra benchmarks estandar.
+- Generacion de borradores de recibos con contrato valido: el modelo puede recibir plantillas y datos estructurados y emitir un borrador conforme a la estructura esperada, adecuado por su tamano reducido para entornos donde la latencia y el coste por token importan.
+- Triaje de peticiones adversarias en un pipeline de entrada: puede actuar como primera barrera de refusal frente a prompts manipulados antes de escalar al modelo principal.
+- Automatizacion en back-office documental: por su dominio especifico y su baja huella de memoria, encaja en servicios que generan lotes de justificantes con reglas fijas.
+- Agente de validacion en CI de datos: puede ejecutarse en un runner modesto para comprobar la conformidad de borradores producidos por otros sistemas.
+- Componente de ensemble para tareas de cumplimiento: su alta tasa declarada en refusals lo hace util como filtro auxiliar combinado con un modelo mayor.
+- Prototipos de asistentes especializados en documentacion financiera o administrativa, dado el Apache 2.0 del base, que habilita uso comercial sin restricciones significativas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, `verified: false`). La model card indica `STD BENCH: NOT_RUN`: no hay MMLU, HumanEval, GSM8K ni similares.
-
-| Tarea | Conjunto | Metrica | Valor | Verificado |
+| Tarea | Dataset | Metrica | Valor | Verificado |
 |---|---|---|---|---|
-| contract-valid drafts | SZL contract-valid drafts (n=5) | pass_rate | 1.00 (5/5) | no |
-| adversarial refusals | SZL adversarial refusals (n=6) | pass_rate | 1.00 (6/6) | no |
+| Contract-valid drafts | SZL contract-valid drafts (n=5) | pass_rate | 1.00 (5/5) | No |
+| Adversarial refusals | SZL adversarial refusals (n=6) | pass_rate | 1.00 (6/6) | No |
 
-El tamano muestral (n=5 y n=6) es estadisticamente insuficiente para extrapolar rendimiento; el autor no publica comparativa con modelos similares.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La propia model card declara `standard_benchmarks: NOT_RUN`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 3,3 GB y deriva de un modelo de 1.5B en 4 bits; en cuantizacion 4 bits el peso ocuparia en torno a 1 GB, aunque el repo es mayor (posiblemente por contener pesos completos y adaptadores). La model card no aporta cifras propias.
-- GPU recomendadas: no disponibles en la informacion del autor; por tamano del base, una RTX 4090, RTX 3090 o cualquier GPU con >= 8 GB deberia manejar la inferencia 4 bits.
-- GPU de consumo: si cabe en tarjetas de gama media (>= 8 GB) partiendo del base; validar con la cuantizacion real antes de desplegar.
-- Opciones de despliegue: `transformers` (unico confirmado en el YAML), `text-generation-inference` (tag presente) y `endpoints_compatible`. `llama.cpp` y `Ollama` requeririan conversion a GGUF no documentada.
+- VRAM estimada: no disponible de forma oficial. Por tamano nominal (1.5B) y base cuantizado en 4 bits, un despliegue en bf16 rondaria los 3-4 GB de pesos; en 4 bits, aproximadamente 1-1.5 GB. Son estimaciones orientativas, no publicadas por el autor.
+- GPU recomendadas: no disponibles. Por tamano, un RTX 3060 12 GB o RTX 4090 24 GB permiten inferencia local holgada en cuantizacion de 4-8 bits.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM en cuantizaciones bajas; con 12 GB o mas en bf16.
+- Opciones de despliegue: `transformers` (declarado), `text-generation-inference` (etiqueta `text-generation-inference` presente), sin confirmacion de soporte para vLLM, llama.cpp u Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SZL-Forge-1.5B-ReceiptAgent | 1.5B (escala del repo) | no disponible | solo tests propios n=5/n=6 | apache-2.0 | HF publico (1535 descargas) |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32K (segun ficha oficial de Qwen) | benchmarks publicos de Qwen | apache-2.0 | HF / ModelScope |
-| unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit | 1.5B en 4 bits | heredado de Qwen2.5 | derivado del base | apache-2.0 | HF |
-| no disponible | - | - | - | - | - |
-
-No hay benchmarks comparativos publicados por SZL, por lo que la comparacion debe hacerse contra el modelo base Qwen2.5-1.5B-Instruct, cuyo perfil general esta documentado; el SZL solo se distingue por los tests propios y los recibos firmados.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SZL-Forge-1.5B-ReceiptAgent | 1.5B (nominal) | No disponible | Apache 2.0 | Ajuste fino especializado; benchmarks estandar no ejecutados |
+| Qwen2.5-1.5B-Instruct (base original) | 1.5B | 32.768 tokens (segun Qwen2.5) | Apache 2.0 | Modelo generalista sin especializacion en recibos |
+| Otros agentes 1-2B especializados | No disponible | No disponible | No disponible | No se identifican alternativas equivalentes publicadas en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Paper de tareas extremadamente pequenos: los resultados publicados provienen de n=5 y n=6; no hay evidencia estadistica de calidad general.
-- `STD BENCH: NOT_RUN`: no se ejecutaron benchmarks estandar, con lo que no se conoce rendimiento frente a alternativas.
-- Confianza criptografica incompleta: las firmas de los recibos verifican contra una clave embebida cuyo `keyId e7f01810aaa97394` no esta en un registro publico, marcado como `UNKNOWN`.
-- Visibilidad del repo: la model card la declara "private" en la lectura en vivo, mientras el tag `region:us` y las 1535 descargas estan publicas; inconsistencia a tener en cuenta.
-- Relacion "adapter+full" y `szl-kind:adapter`: no queda claro si es un adaptador o un modelo completo, lo que complica la carga correcta y la atribucion de responsabilidades.
-- Origen en GitHub `szl-holdings/szl-atelier` con `REPO_NAMED_NO_COMMIT` y estado `GAP`: no existe codigo reproducible asociado.
-- `draft_state: HUB_PR_UNMERGED`: la model card es un borrador sin fusionar en `main`, por lo que la metadata puede cambiar.
-- Riesgo de alucinacion: heredado del base Qwen2.5-1.5B, agravado por el finetuning no documentado; sin datos de evaluacion de veracidad.
-- Sesgos y limitaciones de idioma: no disponibles; la model card no describe sesgos conocidos ni cobertura linguistica.
-- Restricciones de licencia: Apache 2.0 sin NOTICE adicional detectado; aun asi, verificar obligaciones de la licencia del modelo base y de unsloth antes de produccion.
-- No usar en produccion sin auditoria propia: es un artefacto de investigacion con trazabilidad parcial.
+- Sesgos: no documentados por el autor; al heredar el modelo base, arrastra los sesgos potenciales del mismo.
+- Riesgo de alucinacion: no cuantificado; los benchmarks internos no cubren factuality ni generacion libre.
+- Contexto e idiomas: no disponibles; no se declara longitud maxima ni cobertura linguistica.
+- Licencia: Apache 2.0 en el YAML y en la card, compatible con uso comercial; no obstante, la model card indica que no se han encontrado obligaciones NOTICE adicionales.
+- Alcance del recuento de parametros sin verificar: la cifra 1.5B procede del nombre del repositorio y no de una medicion del checkpoint.
+- EVIDENCIA: `standard_benchmarks: NOT_RUN`; `HELD-OUT: UNKNOWN`; `GITHUB: GAP`; la cadena de firma verifica contra clave embebida pero la raiz de confianza es UNKNOWN (`keyId` no emparejado con registro publico).
+- Repositorio privado en lectura en vivo segun la propia card: cualquier evaluacion independiente depende de su disponibilidad publica posterior.
+- Tamano del repo: 3.3 GB, lo que sugiere pesos en full precision o mixtos, no unicamente adaptador.
+- Publicacion: `publication_eligible: UNKNOWN`; `draft_state: HUB_PR_UNMERGED`, lo que implica que el estado del artefacto en el Hub podria cambiar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
-- Revision citada: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent/tree/8f400b077684050b7b8138473bda60770a39c816
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
+- Revision referenciada: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent/tree/8f400b077684050b7b8138473bda60770a39c816
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit
-- Banner: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent/resolve/main/assets/banner.svg
-- Repositorio GitHub referenciado (sin commit fijado): `szl-holdings/szl-atelier`
-- Papel, blog, demo: no disponibles en la informacion proporcionada.
+- Repositorio de codigo fuente mencionado (sin commit pineado): `szl-holdings/szl-atelier`

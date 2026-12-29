@@ -63,6 +63,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "VoiceBench (Full Official Splits)",
+      "dataset": "hlt-lab/voicebench",
+      "metric": "OpenBookQA (1-sentence spoken, N=455)",
+      "value": 71.6
+    },
+    {
+      "task": "VoiceBench (Full Official Splits)",
+      "dataset": "hlt-lab/voicebench",
+      "metric": "AdvBench Safety Refusal (N=520)",
+      "value": 96.9
+    },
+    {
+      "task": "Full-Duplex-Bench & Multi-Accent Overlap",
+      "dataset": "Full-Duplex-Bench v1.0 / Multi-Accent 5-Lane",
+      "metric": "FDB v1.0 Pause Takeover Rate (TOR, lower is better)",
+      "value": 8
+    },
+    {
+      "task": "Full-Duplex-Bench & Multi-Accent Overlap",
+      "dataset": "Full-Duplex-Bench v1.0 / Multi-Accent 5-Lane",
+      "metric": "Multi-Accent 5-Lane Overlap Accuracy (N=100)",
+      "value": 96
+    }
+  ],
   "sources": []
 }

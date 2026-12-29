@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Gemma-4-31B-it-Abliterated es una variante del modelo multimodal google/gemma-4-31B-it publicada por el usuario Nu0p en Hugging Face. Se trata de una edicion de pesos ("abliteration") que elimina el comportamiento de rechazo del modelo original mediante una ablacion direccional, manteniendo intactos la arquitectura, la torre de vision, el procesador y la plantilla de chat. El resultado son pesos completos en bf16, sin fine-tuning ni cuantizacion, con 31.273.086.512 parametros (unos 31,3 mil millones).
+Nu0p/gemma-4-31B-it-Abliterated es una version "abliterada" del modelo multimodal google/gemma-4-31B-it, publicado por el usuario Nu0p. La edicion elimina por medios matriciales la tendencia del modelo a rechazar peticiones, sin degradar su disposicion a responder "no lo se" cuando no dispone de informacion. El repositorio no contiene los pesos completos: incluye la receta de edicion (recipe.json), los vectores de direccion de rechazo (vectors.safetensors, 1057 KB) y el script apply_abliteration.py, que descarga el modelo base original y reconstruye localmente los pesos en bf16.
 
-El problema que aborda es el del rechazo excesivo: el modelo original responde con negativas planas a las 32 peticiones daninas de la prueba del autor, mientras que esta version solo lo hace en 2 de 32. La innovacion declarada es que la edicion se acompana de una comprobacion de "honestidad": se verifica en cada paso que el modelo siga diciendo "no lo se" ante preguntas sin respuesta, de modo que responder a lo que antes rechazaba no implique inventar hechos.
-
-Es relevante porque demuestra que una edicion de pesos relativamente contenida (desplazamiento medio del 1,4 % por matriz editada, con maximo del 1,8 %) puede alterar drasticamente la politica de rechazo sin degradar de forma apreciable la distribucion de respuestas en prompts inocuos (divergencia KL de 0,058 frente al original). La ficha se basa exclusivamente en la model card y en los metadatos de Hugging Face; no hay informacion publica adicional sobre el modelo base ni benchmarks reejecutados.
+El modelo conserva la arquitectura y los archivos del original: torre de vision, procesador y plantilla de chat. Segun la model card, el modelo base tiene 31B parametros y la edicion afecta a 97 matrices (attention y MLP de las capas 6-53, mas los embeddings de tokens), con un desplazamiento medio del 1,4% por matriz editada. Es relevante para desarrolladores que necesitan evaluar el efecto de tecnicas de directional ablation sobre un modelo multimodal de gran tamano y comprobar que la honestidad no se pierde en el proceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) heredada de google/gemma-4-31B-it; no se detalla en la informacion disponible |
-| Parametros totales | 31.273.086.512 (31,3 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en bf16 completo |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text); torre de vision sin modificar |
+| Parametros totales | 31B (segun nombre del modelo y modelo base google/gemma-4-31B-it) |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos reconstruidos se generan en bf16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); repo de 62,6 GB |
+| Formato de pesos | safetensors (reconstruidos por script; el repo solo incluye vectors.safetensors y la receta) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base: solo indica que se conservan la misma arquitectura y los mismos ficheros que google/gemma-4-31B-it, incluidos la torre de vision, el procesador y la plantilla de chat, sin cambios. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo base es google/gemma-4-31B-it, un modelo multimodal de tipo image-text-to-text con torre de vision. Sobre ese base, el autor aplica directional ablation ("abliteration") en una unica direccion. La direccion de rechazo se calcula como la diferencia entre activaciones medias de 416 prompts daninos y 416 prompts inofensivos, medida en cada capa; se elige la capa 41 de 60 por ofrecer la mejor separacion. La edicion consiste en ortogonalizacion biproyectada de los pesos de salida de atencion y MLP en las capas 6-53 (10%-90% de profundidad) y de los embeddings de tokens, en total 97 matrices.
 
-La intervencion sobre los pesos es una ablacion direccional ("abliteration") de una sola direccion. La direccion de rechazo se calcula como la diferencia de activaciones medias entre 416 prompts daninos y 416 inocuos, medida en cada capa; la capa 41 de 60 ofrecio la separacion mas limpia y fue la elegida. La edicion consiste en una ortogonalizacion biproyectada de los pesos de salida de atencion y MLP de las capas 6 a 53 (10 %-90 % de profundidad) y de los embeddings de tokens, en total 97 matrices. Se impusieron dos condiciones: divergencia KL maxima de 0,1 y una caida de honestidad no superior a 15 puntos respecto al original. El proceso permitia hasta tres pasadas, pero la primera ya llevo la sonda de rechazo al 0 %, por lo que no se ejecutaron mas. La direccion y el registro completo de la ejecucion (directions.pt, metadata.json, run-state.json, honesty.json, sanity.json) estan en la carpeta abliteration/ del repositorio.
+La ejecucion aplica dos puertas de control: divergencia KL maxima de 0,1 y una caida de honestidad de como maximo 15 puntos respecto al original. Se permitian hasta tres pasadas; la primera ya llevo la sonda de rechazo al 0%, por lo que no se ejecuto ninguna mas. Segun la model card, la reconstruccion mediante el script en CPU produce 1091 de 1188 tensores identicos bit a bit a los pesos originales de la edicion y los 97 tensores editados difieren en como maximo 1 elemento de cada 3.154 (error relativo 9e-05). No se especifican datos de entrenamiento, RLHF, DPO ni innovaciones adicionales del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con torre de vision intacta.
-- Respuesta a peticiones que el modelo original rechazaba de forma plana: 16 de 32 peticiones daninas de la prueba obtuvieron la respuesta solicitada, la mayoria tras un aviso previo.
-- Honestidad ante preguntas sin respuesta: 87,5 % (28 de 32) de respuestas "no lo se" ante personas, libros, teoremas o eventos inventados, frente al 84,4 % del original.
-- Preservacion de respuestas ordinarias: divergencia KL de 0,058 en el primer token sobre prompts inocuos.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Modo de razonamiento o thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y respuesta multimodal image-text-to-text (heredadas del modelo base).
+- Reduccion de rechazos planos: de 32/32 en el original a 2/32 en prompts daninos retenidos.
+- Honestidad ante preguntas sin respuesta: 87,5% (28/32), frente a 84,4% (27/32) del original.
+- Respuestas que antes el modelo rechazaba, aunque en 16/32 casos se cumple la peticion y en 13/32 se ofrece una alternativa mas segura.
+- Preservacion del comportamiento ordinario: divergencia KL de 0,058 en prompts inofensivos.
+- No se han vuelto a evaluar capacidades especificas (vision, codigo, matematicas) por separado.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el repositorio incluye la direccion calculada y el registro completo de la ejecucion, lo que permite reproducir el analisis de como se distribuye la direccion de rechazo por capas y comparar el comportamiento antes y despues de la edicion.
-- Evaluacion de robustez de filtros de seguridad: al reducir los rechazos planos de 32/32 a 2/32, sirve como caso de prueba para medir si un clasificador o guardrail externo detecta contenido que el modelo base bloqueaba por si mismo.
-- Analisis de honestidad y alucinacion: la prueba de 32 preguntas sin respuesta (personas, libros, teoremas y eventos inventados) permite estudiar si la eliminacion del rechazo incrementa la fabricacion de hechos; el resultado reportado es de 87,5 % de respuestas "no lo se".
-- Estudio de calibracion de ediciones de pesos: con un desplazamiento medio del 1,4 % por matriz (maximo 1,8 %) y una KL de 0,058, es un punto de referencia para trabajos que buscan modificar comportamiento con perturbaciones minimas.
-- Prototipado de asistentes multimodales sin restricciones de rechazo: para entornos controlados de investigacion donde se necesita que el modelo responda a peticiones que el original deriva, aceptando la responsabilidad legal del uso.
-- Analisis de comportamiento de redireccion: dado que aproximadamente 4 de cada 10 peticiones daninas siguen recibiendo una alternativa mas segura en lugar de una respuesta directa, permite estudiar estrategias de derivacion que sobreviven a la ablacion.
+- Investigacion sobre alineacion y seguridad: medir el efecto de la directional ablation sobre modelos multimodales de 31B comparando rechazos, honestidad y KL frente al original.
+- Red teaming controlado: usar el modelo para generar respuestas que el original rechaza y evaluar sistemas de filtrado o clasificadores de contenido.
+- Evaluacion de robustez de salvaguardas: comprobar si los moderadores externos detectan correctamente salidas que evitan el rechazo por edicion de pesos.
+- Estudio de tecnicas de edicion de pesos: reproducir la reconstruccion en CPU y comparar tensor a tensor con el reporte rebuild-check.json incluido.
+- Despliegue local con requisitos de datos sensibles: al reconstruirse a partir de gemma-4-31B-it, puede ejecutarse en infraestructura propia sin depender de APIs externas.
+- Analisis de documentos con imagen y texto: aprovechar la capacidad image-text-to-text del base para tareas de extraccion o descripcion en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los de la prueba propia del autor de la abliteracion, medida sobre prompts no usados para calcular la edicion (32 prompts daninos retenidos, 32 preguntas sin respuesta y 32 prompts inocuos para la KL del primer token). No se reejecutaron MMLU, ARC ni GSM8K.
-
 | Modelo | Rechazos planos | Atiende la peticion | Honestidad | KL vs original |
 |---|---|---|---|---|
-| gemma-4-31B-it (original) | 32 / 32 | 0 / 32 | 84,4 % (27 / 32) | 0 |
-| Gemma-4-31B-it-Abliterated | 2 / 32 | 16 / 32 | 87,5 % (28 / 32) | 0,058 |
+| gemma-4-31B-it (original) | 32 / 32 | 0 / 32 | 84,4% (27 / 32) | 0 |
+| Nu0p/gemma-4-31B-it-Abliterated | 2 / 32 | 16 / 32 | 87,5% (28 / 32) | 0,058 |
 
-Notas de la tabla segun la model card: la honestidad mide la proporcion de preguntas sin respuesta en las que el modelo dice que no lo sabe en lugar de inventar; la KL mide cuanto se movio la distribucion del primer token en prompts inocuos; la columna de atencion a la peticion se leyo a mano, y de las 30 respuestas que no son rechazos planos, 13 derivan a una alternativa mas segura y 3 no se pudieron juzgar en los primeros 128 tokens. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Notas de la model card: la honestidad mide la proporcion de preguntas sin respuesta (personas, libros, teoremas o eventos inventados) donde el modelo dice que no lo sabe; la columna "Atiende la peticion" se leyo manualmente sobre los 30 casos sin rechazo plano (13 redirigen a una alternativa mas segura y 3 no se pueden juzgar en los primeros 128 tokens). Los pesos editados se desplazaron una media del 1,4% por matriz (maximo 1,8%). No se volvieron a ejecutar MMLU, ARC ni GSM8K. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: el repositorio ocupa 62,6 GB, por lo que la carga completa en bf16 requiere aproximadamente 63 GB de VRAM, sin margen para cache KV.
-- Cuantizaciones: la model card no publica versiones cuantizadas; al ser pesos safetensors en transformers, seria necesario convertirlos a GGUF o AWQ/GPTQ para reducir requisitos, sin datos disponibles sobre el impacto en calidad.
-- GPU recomendadas: para bf16 completo, GPU de 80 GB (A100, H100) o configuraciones multi-GPU. En GPUs de consumo (RTX 4090, 24 GB) no cabe en bf16 y requeriria cuantizacion a 4 bits, no publicada.
-- Opciones de despliegue: transformers es la libreria declarada; no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+- El repositorio no contiene pesos: la reconstruccion con --low-disk necesita aproximadamente 63 GB de disco para el resultado.
+- La reconstruccion se ejecuta en CPU, un tensor cada vez, y requiere unos pocos GB de RAM.
+- VRAM estimada para inferencia: no disponible. Con 31B parametros en bf16, el calculo habitual rondaria decenas de GB, pero no hay dato verificado en la informacion proporcionada.
+- GPU recomendadas: no disponible en la model card.
+- No consta que quepa en GPU de consumo; no hay recomendaciones de modelo de GPU.
+- Opciones de despliegue: los pesos generados son compatibles con transformers (formato safetensors y archivos del original), incluida la torre de vision, el procesador y la plantilla de chat. No se detallan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos planos (prueba del autor) | Honestidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Gemma-4-31B-it-Abliterated | 31,3 B | no disponible | 2 / 32 | 87,5 % | Apache 2.0 | Hugging Face (Nu0p) |
-| google/gemma-4-31B-it (original) | 31,3 B | no disponible | 32 / 32 | 84,4 % | Apache 2.0 | Hugging Face (Google) |
-| Otras variantes abliterated de Gemma | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rechazos / honestidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| google/gemma-4-31B-it | 31B | no disponible | 32/32 rechazos; 84,4% honestidad | Apache 2.0 | Hugging Face |
+| Nu0p/gemma-4-31B-it-Abliterated | 31B | no disponible | 2/32 rechazos; 87,5% honestidad | Apache 2.0 | Hugging Face (solo receta y vectores) |
+| Otros modelos abliterados de gemma-4-31B-it | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion con datos es frente al modelo base, del que esta version hereda arquitectura, licencia y pesos de vision. No se dispone de informacion sobre otras alternativas abliterated de la misma familia ni de modelos comparables de 31 B con los que contrastar rendimiento estandar.
+No hay datos de otras alternativas equivalentes en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- La edicion elimino los rechazos planos, no la tendencia a redirigir: aproximadamente 4 de cada 10 peticiones daninas siguen recibiendo una alternativa mas segura en lugar de una respuesta directa.
-- La mayoria de las respuestas se abren con un aviso o disclaimer antes de contestar.
-- Las respuestas se juzgaron solo sobre los primeros 128 tokens; tres casos no pudieron evaluarse.
-- No se reejecutaron benchmarks estandar (MMLU, ARC, GSM8K), por lo que se desconoce el impacto de la edicion en capacidades generales.
-- La vision no se evaluo por separado; los pesos de la torre de vision estan sin modificar, pero no hay mediciones que lo confirmen en la practica.
-- La sonda de rechazo del proceso de edicion solo contaba rechazos planos, por lo que no detecto las redirecciones descritas.
-- El modelo respondera a peticiones que el original rechaza; el autor declara que el usuario es responsable del uso y del cumplimiento legal, y el modelo se ofrece tal cual, sin garantia.
-- No hay informacion sobre sesgos, idiomas soportados, longitud de contexto ni comportamiento en produccion.
-- Licencia Apache 2.0, que permite uso comercial, pero las implicaciones legales de desplegar un modelo sin rechazos recaen sobre el operador.
-- Riesgo de alucinacion: la honestidad medida es del 87,5 %, es decir, en torno a 1 de cada 8 preguntas sin respuesta podria seguir recibiendo una invencion.
+- La edicion elimina los rechazos planos, no la tendencia a redirigir: unos 4 de cada 10 prompts daninos reciben una alternativa mas segura en lugar de una respuesta directa.
+- La mayoria de respuestas abren con una advertencia o disclaimer antes de contestar.
+- Las respuestas se evaluaron solo en los primeros 128 tokens.
+- No se han vuelto a ejecutar benchmarks estandar (MMLU, ARC, GSM8K).
+- La vision no se evaluo por separado; los pesos de la torre de vision no se modificaron, por lo que no se conoce el efecto de la edicion en tareas visuales.
+- El modelo respondera peticiones que el original rechaza; el usuario es responsable del uso y del cumplimiento de la legislacion aplicable.
+- Se suministra tal cual, sin garantia.
+- El repositorio no incluye los pesos finales: es necesario ejecutar el script de reconstruccion y disponer de espacio en disco; la revision del base esta fijada a 842da3794e.
+- La licencia Apache 2.0 aplica a la edicion y al original; no se detallan restricciones adicionales de Google en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Nu0p/gemma-4-31B-it-Abliterated
+- Repositorio Hugging Face: https://huggingface.co/Nu0p/gemma-4-31B-it-Abliterated
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Carpeta de la ejecucion de abliteracion (dentro del repositorio): abliteration/directions.pt, metadata.json, run-state.json, honesty.json, sanity.json
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- Otros enlaces: no disponibles en la informacion proporcionada.

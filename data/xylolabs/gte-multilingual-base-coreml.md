@@ -2,109 +2,106 @@
 
 ## Resumen
 
-gte-multilingual-base-CoreML es un paquete Core ML cuantizado a int8 del modelo de embeddings de frases gte-multilingual-base, desarrollado originalmente por Alibaba-NLP y convertido por Xylolabs. Su función es generar embeddings densos de texto para tareas de similitud semántica y recuperación de información (retrieval), sustituyendo al modelo original en FP32 por una versión optimizada para el Neural Engine de Apple Silicon.
+Xylolabs/gte-multilingual-base-CoreML es un paquete de Core ML en precision int8 del modelo de embeddings de frases gte-multilingual-base, desarrollado originalmente por Alibaba-NLP y convertido por Xylolabs. El modelo resuelve el problema de la extraccion de representaciones densas de texto (sentence embeddings) y la similitud semantica entre frases, con un enfoque claro en el despliegue local sobre Apple silicon.
 
-El paquete ocupa 308 MB y solo incluye los embeddings densos, sin las cabezas auxiliares del modelo original. Según la model card, en el Neural Engine consume aproximadamente una cuarta parte de la energía de la mejor compilación para CPU, manteniendo la precisión del modelo original: los resultados en Ko-StrategyQA, SciFact, KorSTS, KLUE-STS y STS benchmark son prácticamente idénticos a los del FP32.
-
-Es relevante ahora porque permite ejecutar un modelo de embeddings multilingüe de buena calidad en portátiles y equipos de sobremesa con Apple Silicon, con consumos de 13 mJ por consulta corta en el Neural Engine, lo que facilita aplicaciones locales de búsqueda semántica, RAG y clasificación sin depender de servidores GPU.
+La relevancia de esta version radica en la eficiencia energetica: segun la model card, sobre el Neural Engine consume aproximadamente una cuarta parte de la energia de la mejor build para CPU manteniendo la precision del modelo original. El paquete ocupa 308 MB y acepta textos de hasta 512 tokens. Es un modelo encoder de tamaño base (Ruta base: Alibaba-NLP/gte-multilingual-base) orientado exclusivamente a embeddings densos (no generativos), pensado para busqueda semantica, recuperacion de informacion y similitud de frases en entornos Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base gte-multilingual-base; empaquetado Core ML) |
+| Arquitectura | Transformer encoder (modelo base GTE; no se detalla en la informacion disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | hasta 512 tokens |
-| Tipos de cuantizacion | int8 (paquete Core ML); el modelo original tambien tiene versiones FP32 y FP16 |
-| Idiomas soportados | no disponible (el nombre del modelo indica multilingue) |
+| Tipos de cuantizacion | int8 (paquete Core ML); se menciona una build FP16 separada |
+| Idiomas soportados | no disponible (el modelo base se denomina "multilingual-base", pero no se listan idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (.mlpackage / compilado); el repo ocupa 0.3 GB |
+| Formato de pesos | Core ML (libreria `coreml`, paquete int8, ~308 MB / 0.3 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es gte-multilingual-base, un transformer orientado a generar embeddings densos de frases, desarrollado por Alibaba-NLP. Esta ficha no incluye detalles sobre el número de capas, dimensiones o datos de entrenamiento del modelo base, más allá de que es un modelo de extracción de características para similitud de frases y retrieval.
+El paquete es una conversion a Core ML con cuantizacion int8 del modelo Alibaba-NLP/gte-multilingual-base, con relacion de modelo base marcada como cuantizada. La model card identifica la libreria `coreml`, el pipeline `feature-extraction` y las etiquetas `neural-engine`, `sentence-embeddings` y `sentence-similarity`, lo que indica un uso exclusivo para extraccion de embeddings densos.
 
-La contribución de este repositorio es la conversión y cuantización a int8 para Core ML, con dos optimizaciones prácticas: el paquete se compila en el primer arranque (unos 60 segundos) y los arranques posteriores tardan unos 2 segundos; además, la model card recomienda fijar `computeUnits` a `.cpuAndNeuralEngine` en Swift y mantener vivos los últimos arrays de entrada mientras el modelo esté cargado en Python para evitar fallos entre llamadas. Se excluyen las cabezas densas del modelo original y solo se exportan los embeddings densos.
+No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO para el modelo base. La modificacion tecnica destacable de esta version es la propia conversion a Core ML: la model card indica que la build int8 alcanza la precision del original FP32 y obtiene los mejores niveles de energia sobre el Neural Engine en un Mac mini con Apple M4.
 
 ## Capacidades
 
-- Generación de embeddings densos de texto para similitud semántica y recuperación de información.
-- Búsqueda semántica y re-ranking de pasajes y consultas.
-- Agrupación de textos por similitud y detección de duplicados semánticos.
-- Clasificación de textos mediante similitud con prototipos.
-- Funcionamiento en Apple Silicon con el Neural Engine, con tiempo y consumo crecientes según la longitud del texto.
-- Procesamiento de textos de hasta 512 tokens por vez.
-- Soporte de inferencia tanto en Neural Engine como en GPU y CPU dentro de Core ML.
-- No incluye generación de texto, razonamiento, tool calling ni visión.
+- Extraccion de embeddings densos de frases y parrafos (pipeline `feature-extraction`).
+- Calculo de similitud semantica entre frases (`sentence-similarity`).
+- Recuperacion de informacion y ranking por relevancia en tareas de retrieval.
+- Procesamiento de textos de hasta 512 tokens.
+- Ejecucion acelerada sobre Neural Engine de Apple silicon mediante `computeUnits = .cpuAndNeuralEngine`.
+- No se documenta generacion de texto, razonamiento, generacion de codigo, tool calling, capacidades multimodales ni agentes; es un modelo encoder de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica local en aplicaciones de escritorio de macOS: el modelo indexa pasajes (un texto por línea) y genera embeddings con `embed.py` en unos 20 ms por texto de 257 a 512 tokens en el Neural Engine, permitiendo búsquedas en tiempo real sin servidor.
-- RAG en dispositivos de Apple Silicon: sirve como modelo de embeddings para recuperar fragmentos relevantes de una base documental local antes de pasarlos a un LLM, con un consumo de 85 mJ por pasaje en el Neural Engine.
-- Clasificación de correos o tickets por similitud: con embeddings de consulta y documentos se pueden asignar categorías comparando vectores con prototipos, ejecutando todo el pipeline en el portátil del usuario.
-- Detección de duplicados y agrupación de documentos: calcular los embeddings de una colección y agrupar por distancia coseno para eliminar duplicados en corpus locales.
-- Motor de búsqueda en aplicaciones iOS o macOS a través de Core ML: el paquete compilado se integra en apps nativas y fija `computeUnits` a `.cpuAndNeuralEngine` para minimizar el consumo energético.
-- Evaluación rápida de modelos de retrieval en local: la model card proporciona resultados reproducibles en Ko-StrategyQA, SciFact y STS que permiten verificar la precisión en el hardware del usuario antes de desplegar.
+- Busqueda semantica local en aplicaciones de escritorio macOS: se codifican queries y pasajes como vectores y se recupera por nDCG@10; es adecuado porque la build int8 mantiene la precision del original con bajo consumo energetico (13 mJ por query y 85 mJ por pasaje en Neural Engine).
+- Motor de RAG en dispositivos Apple: indexar documentos (una el texto por linea en `passages.txt`, guardar vectores con `--save vectors.npy`) y consultar offline, evitando enviar datos a la nube.
+- Deduplicacion y agrupacion de textos: comparar embeddings por similitud para detectar contenido duplicado o casi duplicado, con precision de similitud de frases (STS benchmark 86,45 frente al 86,46 FP32 del original).
+- Sistemas de recomendacion de contenido: emparejar articulos, notas o publicaciones por similitud semantica en una app nativa.
+- Clasificacion zero-shot por centroides: representar etiquetas como embeddings y asignar textos al vecino mas cercano, adecuado por el rendimiento de par de frases (KLUE-STS 82,19) y el coste por texto.
+- Filtros de moderacion o deteccion de similitud frente a plantillas conocidas: recuperar coincidencias semantica con un corpus previamente vectorizado.
+- Indexacion de hasta 512 tokens por texto en motores de busqueda sobre datos internos: encaja por la ventana de contexto y porque el modelo esta optimizado para extraccion de features y no para generacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (retrieval como nDCG@10; pares de frases como correlación de Spearman x 100; mayor es mejor):
+Segun la model card, retrieval se mide con nDCG@10 y pares de frases con correlacion de Spearman x 100 (mayor es mejor); la energia es por texto en un Mac mini con Apple M4.
 
-| Build | Plataforma | Ko-StrategyQA | SciFact | KorSTS | KLUE-STS | STS benchmark | Energía consulta | Energía pasaje |
+| Build | Ejecucion | Ko-StrategyQA | SciFact | KorSTS | KLUE-STS | STS benchmark | Query (energia) | Passage (energia) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| Original FP32 | Servidor GPU | 75.08 | 72.96 | 78.93 | 82.11 | 86.46 | | |
-| Este paquete int8 | Neural Engine | 75.01 | 73.08 | 78.88 | 82.19 | 86.45 | 13 mJ | 85 mJ |
-| Este paquete int8 | GPU | 75.15 | 73.05 | 78.88 | 82.19 | 86.44 | 86 mJ | 774 mJ |
-| Build FP16 separado | GPU | 75.00 | 72.98 | 78.93 | 82.10 | 86.45 | 87 mJ | 496 mJ |
-| Este paquete int8 | CPU | 75.03 | 72.96 | 78.85 | 82.18 | 86.45 | 46 mJ | 371 mJ |
-| Build FP16 separado | CPU | 74.96 | 73.09 | 78.93 | 82.16 | 86.48 | 47 mJ | 351 mJ |
+| Original FP32 | GPU server | 75,08 | 72,96 | 78,93 | 82,11 | 86,46 | no disponible | no disponible |
+| Este paquete int8 | Neural Engine | 75,01 | 73,08 | 78,88 | 82,19 | 86,45 | 13 mJ | 85 mJ |
+| Este paquete int8 | GPU | 75,15 | 73,05 | 78,88 | 82,19 | 86,44 | 86 mJ | 774 mJ |
+| Build FP16 separada | GPU | 75,00 | 72,98 | 78,93 | 82,10 | 86,45 | 87 mJ | 496 mJ |
+| Este paquete int8 | CPU | 75,03 | 72,96 | 78,85 | 82,18 | 86,45 | 46 mJ | 371 mJ |
+| Build FP16 separada | CPU | 74,96 | 73,09 | 78,93 | 82,16 | 86,48 | 47 mJ | 351 mJ |
 
-Tiempo y energía en el Neural Engine según la longitud del texto (Mac mini con Apple M4):
+Tiempo y energia sobre Neural Engine en funcion de la longitud:
 
-| Tokens | hasta 32 | 33 a 64 | 65 a 128 | 129 a 256 | 257 a 512 |
+| Tokens | hasta 32 | 33-64 | 65-128 | 129-256 | 257-512 |
 |---|---:|---:|---:|---:|---:|
 | Tiempo | 2 ms | 2 ms | 3 ms | 7 ms | 20 ms |
-| Energía | 13 mJ | 16 mJ | 26 mJ | 52 mJ | 120 mJ |
+| Energia | 13 mJ | 16 mJ | 26 mJ | 52 mJ | 120 mJ |
+
+No se han publicado resultados de benchmarks generativos (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con macOS 15 o posterior.
-- Memoria: el paquete ocupa 308 MB (0.3 GB de repo); no se publica cifra concreta de VRAM ni de memoria unificada necesaria.
-- Aceleradores: Neural Engine (recomendado), GPU o CPU a través de Core ML; en Swift se recomienda `computeUnits = .cpuAndNeuralEngine`.
-- No hay disponibilidad para GPU NVIDIA ni para otros backends (vLLM, llama.cpp, Ollama o TGI no aplican a un paquete Core ML).
-- Tiempo de arranque: compilación de unos 60 segundos en el primer inicio y unos 2 segundos en arranques posteriores.
-- Latencia en Neural Engine: de 2 ms (hasta 32 tokens) a 20 ms (257 a 512 tokens) por texto.
-- Consumo en Neural Engine: de 13 mJ (consulta corta) a 85 mJ (pasaje) según la model card.
+- Tamano del paquete: 308 MB (repo de 0,3 GB), cuantizacion int8; cabe en memoria de un Mac con Apple silicon sin problema.
+- Recomendado: Apple silicon con macOS 15 o posterior, ejecutando sobre Neural Engine (`computeUnits = .cpuAndNeuralEngine`), donde se obtiene el mejor consumo (13 mJ por query, 85 mJ por pasaje).
+- Tambien funciona sobre GPU y CPU segun la tabla de benchmarks, con mayor consumo energetico.
+- Despliegue: Core ML (libreria `coreml`), con el script `embed.py` proporcionado; no se documentan opciones para vLLM, llama.cpp, Ollama o TGI, al ser un modelo Core ML de extraccion de features.
+- Tiempo de arranque: aproximadamente un minuto la primera vez por la compilacion del paquete; unos 2 segundos en arranques posteriores.
+- Latencia sobre Neural Engine: 2 ms (hasta 32 tokens) a 20 ms (257-512 tokens) por texto.
+- Advertencia de integracion: en Python conviene mantener los ultimos arrays de entrada de cada ventana mientras el modelo esta cargado (como hace `embed.py`); de lo contrario, una pausa entre llamadas puede crashear el proceso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Contexto | Licencia | Precisión en bench publicados | Disponibilidad |
+| Modelo | Formato | Contexto | Licencia | Rendimiento STS benchmark | Disponibilidad |
 |---|---|---|---|---|---|
-| gte-multilingual-base-CoreML (este) | Core ML int8 | 512 tokens | Apache-2.0 | 75.01 Ko-StrategyQA, 73.08 SciFact, 86.45 STS | Hugging Face (Xylolabs) |
-| Alibaba-NLP/gte-multilingual-base (original) | safetensors FP32 | 512 tokens (según esta ficha) | Apache-2.0 | 75.08 Ko-StrategyQA, 72.96 SciFact, 86.46 STS | Hugging Face |
-| Build FP16 separado del mismo modelo | Core ML FP16 | no disponible | Apache-2.0 | 75.00 Ko-StrategyQA, 72.98 SciFact, 86.45 STS | Citado en la model card |
-| Otros modelos de embeddings multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alibaba-NLP/gte-multilingual-base (FP32 original) | Pesos originales (servidor GPU) | no disponible en esta ficha | Apache-2.0 | 86,46 | Hugging Face |
+| Xylolabs/gte-multilingual-base-CoreML (int8, Neural Engine) | Core ML int8 | 512 tokens | Apache-2.0 | 86,45 | Hugging Face |
+| Separate FP16 Core ML build (referencia en la model card) | Core ML FP16 | no disponible | no disponible | 86,45 (GPU) / 86,48 (CPU) | Referenciada en la card |
 
-No se dispone de datos comparativos con otros modelos de embeddings de terceros en la información proporcionada.
+No se dispone de datos de otros modelos de embeddings multilingues comparables (parametros, contexto) en la informacion proporcionada, por lo que la comparativa se limita a variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Solo genera embeddings densos: no incluye las cabezas auxiliares del modelo original, por lo que no sirve para tareas que requieran esas salidas.
-- Límite de 512 tokens por texto; los documentos más largos deben fragmentarse.
-- Exclusivo de Apple Silicon con macOS 15 o posterior; no puede ejecutarse en GPU NVIDIA ni en otros sistemas operativos.
-- En Python es necesario mantener vivos los últimos arrays de entrada mientras el modelo esté cargado; de lo contrario, una pausa entre llamadas puede tumbar el proceso.
-- La cuantización int8 mantiene la precisión del FP32 según los benchmarks publicados, pero los datos de evaluación son los que reporta el autor y no se han verificado de forma independiente.
-- Riesgo de alucinación: no aplica como modelo generativo, pero la calidad de la búsqueda depende de la fragmentación y de la longitud de los textos.
-- Sesgos: no se documentan sesgos conocidos en la información disponible.
-- Idiomas: la model card no enumera los idiomas soportados; las métricas publicadas incluyen conjuntos en coreano e inglés.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el archivo NOTICE del repositorio.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción.
+- Modelo exclusivamente de extraccion de embeddings: no genera texto ni responde instrucciones.
+- Ventana limitada a 512 tokens; textos mas largos deben trocearse.
+- No se listan los idiomas exactos soportados, solo la denominacion "multilingual-base" del modelo base.
+- Requiere macOS 15 o posterior y Apple silicon para el mejor rendimiento; el despliegue esta atado al ecosistema Core ML.
+- La primera ejecucion compila el paquete (~1 minuto) y puede impactar en experiencias interactivas.
+- Caveat tecnico en Python: si no se conservan los arrays de entrada entre llamadas, el proceso puede caerse tras una pausa.
+- Licencia Apache-2.0 permitida para uso comercial, con obligacion de respetar el `NOTICE` incluido.
+- Descargas muy bajas (15 en el momento de la ficha) y sin likes; ecosistema y soporte limitados.
+- No se documentan sesgos conocidos en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/gte-multilingual-base-CoreML
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-multilingual-base
-- Repositorio GitHub de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentación de benchmarks del paquete: BENCHMARKS.md (en el repositorio de Hugging Face)
-- Licencia del paquete: NOTICE (en el repositorio de Hugging Face)
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/gte-multilingual-base-coreml/
+- BENCHMARKS.md (referencia en la model card): https://huggingface.co/Xylolabs/gte-multilingual-base-CoreML/blob/main/BENCHMARKS.md
+- NOTICE: https://huggingface.co/Xylolabs/gte-multilingual-base-CoreML/blob/main/NOTICE

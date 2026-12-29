@@ -1,99 +1,93 @@
 # ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4
 
 ## Resumen
+Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4 es la version cuantizada a 4 bits (NVFP4) del checkpoint ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1, un modelo derivado de la familia Qwen3.8 con 27,78 B de parametros. Esta afinado para atencion al cliente en coreano en el ambito de pequenos negocios (intenciones y slots de pedidos). El autor es ThakiCloud, y la licencia declarada en el repositorio es Apache 2.0.
 
-Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4 es la compilación de servicio en 4 bits (NVFP4) de un modelo ajustado para propietarios de pequenos negocios coreanos, desarrollado por ThakiCloud sobre su propio modelo base Qwen3.8-27B-Human-KO-MerchantDesk-v0.1. Su proposito es resolver consultas y pedidos de clientes en coreano dentro de flujos de atencion al cliente, extrayendo intencion y slots que el codigo de la aplicacion transforma despues en respuestas.
+El problema que aborda es el de sistemas de atencion al cliente y gestion de pedidos para comercios coreanos: el modelo clasifica intencion y extrae slots que despues deben renderizarse en codigo a partir de los datos del perfil de la tienda. Con este build NVFP4 los pesos pasan de unos 55,6 GB a 22,88 GB (6,59 bits por peso sobre 27,78 B), lo que permite servir el modelo en una unica GPU Blackwell (B200 y similares).
 
-El modelo deriva de la familia Qwen (etiquetada como `qwen3_5` en los metadatos) con 27.000 millones de parametros en el nombre y una ventana de contexto de 8.192 tokens configurada en la evaluacion. La cuantizacion NVFP4 reduce el peso de los pesos de aproximadamente 55,6 GB a unos 22 GB, lo que permite servirlo en una sola GPU Blackwell como la B200.
-
-Es relevante ahora porque combina un ajuste vertical de dominio (coreano, pequeno comercio) con un formato de precision mixta (`compressed-tensors`) que vLLM lee de forma nativa y que aprovecha los kernels NVFP4 de la generacion Blackwell, manteniendo casi todo el rendimiento del original BF16 (0,700 frente a 0,708 en la tasa de resolucion IID).
+La relevancia practica es la de un despliegue 4-bit verificado frente al original BF16: segun la model card, la tasa de resolucion baja 0,9 pp en el conjunto IID (0,708 frente a 0,700) y la diferencia en el conjunto Hard queda dentro del intervalo estadistico. Es un modelo de pipeline image-text-to-text y text-generation, con ventana de servicio de 8.192 tokens en la evaluacion publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen (etiqueta `qwen3_5` en los metadatos), modelo denso segun la informacion disponible |
-| Parametros totales | 27B (segun el nombre del modelo; recuento de parametros no verificado) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | 8.192 tokens (configuracion usada en la evaluacion; `--max-model-len 8192`) |
-| Tipos de cuantizacion | NVFP4 en pesos y activaciones, FP8 en la familia de atencion (`self_attn`, `linear_attn`), formato `compressed-tensors` de precision mixta |
-| Idiomas soportados | Coreano (`ko`) |
+| Arquitectura | Transformer multimodal (etiqueta qwen3_5), con proyecciones de atencion FP8, MLP en NVFP4, torre de vision, lm_head, embeddings y cabeza de prediccion multi-token en BF16 |
+| Parametros totales | 27,78 B (segun la model card, sobre el checkpoint original) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8.192 tokens en la configuracion de evaluacion (--max-model-len 8192); maximo nativo no disponible |
+| Tipos de cuantizacion | NVFP4 (pesos y activaciones, solo capas MLP) con GPTQ de llm-compressor; FP8 en self_attn y linear_attn; BF16 en embeddings, lm_head, torre de vision y cabeza de prediccion multi-token; formato compressed-tensors de precision mixta |
+| Idiomas soportados | Coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato `compressed-tensors`), ~22 GB de pesos frente a ~55,6 GB en BF16 |
+| Formato de pesos | safetensors con formato compressed-tensors (22.879.027.496 bytes, 22,88 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de una base de la familia Qwen3.8 (etiqueta qwen3_5 en el repositorio del modelo) con 27,78 B de parametros e incluye torre de vision y una cabeza de prediccion multi-token, lo que explica la etiqueta image-text-to-text junto a text-generation. La cuantizacion se aplica de forma selectiva: solo las capas MLP pasan a NVFP4 (pesos y activaciones), las proyecciones de atencion (self_attn y linear_attn) se mantienen en FP8 y los componentes mas sensibles (embeddings, lm_head, torre de vision y cabeza de prediccion multi-token) siguen en BF16. Esto da un promedio de 6,59 bits por peso, coherente con que el repositorio ocupe 22,88 GB.
 
-La model card no detalla la arquitectura interna del modelo base mas alla de la etiqueta `qwen3_5` y del pipeline `image-text-to-text` declarado en los metadatos de Hugging Face, mientras que el pipeline activo es `text-generation`. No se especifican numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron etapas de RLHF o DPO.
-
-La cuantizacion se realizo con llm-compressor mediante GPTQ, con pesos y activaciones en NVFP4 y FP8 para los modulos de atencion (`self_attn` y `linear_attn`). La calibracion empleo 1.024 muestras de texto general de 2.048 tokens cada una, sin datos de servicios de tienda. El ajuste de dominio proviene del modelo original, entrenado con el dataset de AI Hub «소상공인 고객 주문 질의-응답 텍스트» (small-business customer order Q&A text, AI Hub 102), financiado por el Ministerio de Ciencia y TIC y apoyado por la NIA; este repositorio no contiene datos originales ni derivados, y el dataset no es redistribuible.
+La receta de cuantizacion es GPTQ de llm-compressor con calibracion sobre 1.024 muestras de texto general de 2.048 tokens cada una, sin datos del servicio de tienda en la calibracion. El modelo original se entreno con el dataset de AI Hub «소상공인 고객 주문 질의-응답 텍스트» (AI Hub 102), financiado por el Ministerio de Ciencia y TIC y con apoyo de la NIA; ese dataset no se redistribuye ni se incluye en este repositorio. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto conversacional en coreano orientada a atencion al cliente de pequenos comercios.
-- Extraccion de intencion y slots a partir de consultas y pedidos de clientes (el uso previsto es que el codigo de la aplicacion construya la respuesta con los valores del perfil de la tienda).
-- Resolucion de consultas de clientes en un flujo con compilador de reglas (prompt v1.2) y contexto de 8.192 tokens.
-- Modo de pensamiento desactivable mediante `chat_template_kwargs={"enable_thinking": false}` (etiquetas think en el template de chat).
-- Comprension de imagen-texto declarada en los metadatos (`image-text-to-text`), aunque la model card no documenta capacidades de vision.
-- Soporte de tool calling, function calling y agentes: no documentado en la informacion disponible.
-- Capacidades multilingues: solo coreano declarado.
+- Generacion de texto y clasificacion de intencion en coreano para consultas y pedidos de clientes de pequenos comercios.
+- Extraccion de slots (entidades de pedido, parametros de la consulta) pensada para ser renderizada por codigo, no para enviar texto libre al cliente.
+- Capacidad multimodal de entrada de imagen y texto (pipeline image-text-to-text), en principio por la torre de vision presente en el checkpoint.
+- Conversacion multi-turno en el contexto de atencion al cliente.
+- Modo de razonamiento opcional gestionado con etiquetas think y el parametro chat_template_kwargs={"enable_thinking": false} en la configuracion de servicio.
+- Compatible con endpoints (etiqueta endpoints_compatible) y con vLLM en formato compressed-tensors.
+- No hay en la informacion disponible datos sobre soporte de function calling, uso como agente, capacidades de audio ni cobertura multilingue fuera del coreano.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada en pequenos comercios coreanos: el modelo analiza la consulta del cliente, identifica la intencion y los slots (producto, cantidad, fecha, direccion) y el codigo de la aplicacion redacta la respuesta con los datos reales del perfil de la tienda. Sustituye la generacion directa de oraciones, algo que la model card prohibe explicitamente.
-- Gestion de pedidos y cambios en tiendas de barrio: las consultas de tipo «quiero cambiar la hora de recogida» se clasifican en intenciones con parametros extraidos, que alimentan el sistema de gestion de pedidos.
-- Enrutamiento de tickets de soporte: el modelo clasifica cada mensaje entrante y enruta al area correspondiente (envios, devoluciones, horarios) usando el prompt v1.2 y el compilador de reglas.
-- Extraccion estructurada de entidades en mensajes de clientes: poblacion de campos de un formulario o de la base de datos con los slots extraidos, sin generar texto visible al usuario.
-- Respuestas FAQ sobre negocio local: con contexto de 8.192 tokens, el modelo puede recibir el catalogo y las politicas del negocio y responder consultas sobre disponibilidad o condiciones.
-- Despliegue en una sola GPU Blackwell: con ~22 GB de pesos en NVFP4 puede servirse en vLLM 0.28 en una B200 y atender un servicio de atencion al cliente de baja/media concurrencia sin cluster multi-GPU.
-- Evaluacion A/B de calidad de agente: su tasa de resolucion medida (0,700 en IID de 6.000 elementos, 0,550 en Hard de 600 elementos) permite comparar recetas de prompt y reglas frente al original BF16.
+- Atencion al cliente de pequenos comercios: el modelo recibe la consulta del cliente en coreano, devuelve intencion y slots y el codigo construye la respuesta a partir del perfil de la tienda. Es el escenario para el que se afinó y el evaluado en la model card.
+- Gestion de pedidos por chat: extraccion de items, cantidades y modificaciones en pedidos repetidos, integrable en un backend de pedidos siempre que la generacion final de texto se haga fuera del modelo.
+- Clasificacion de intenciones en bandejas de entrada: enrutar consultas a colas humanas o automaticas segun la intencion detectada, con umbrales de confianza del clasificador.
+- Asistente interno para dependientes: extraer slots de una conversacion y mostrar confirmaciones en pantalla generadas por plantilla y datos de la tienda.
+- Evaluacion de sistemas de QA de servicio: uso como componente en pipelines ofline para medir tasas de resolucion sobre conjuntos IID y Hard, replicando la configuracion de evaluacion publicada.
+- Despliegue en hardware Blackwell: el formato NVFP4 permite servir el modelo en una sola GPU B200 con kernels nativos, reduciendo de ~55,6 GB a ~22,9 GB la huella de pesos para entornos con VRAM limitada.
+- Analisis multiservicio por lote en coreano: procesamiento de conversaciones de tienda almacenadas para extraer intenciones y slots agregados, con la precaucion de no publicar el texto generado tal cual.
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card (rule compiler aplicado, prompt v1.2):
 
-Resultados publicados por el autor con el compilador de reglas aplicado y prompt v1.2:
-
-| Metrica | Modelo baseline | Original BF16 | Este modelo (NVFP4) |
+| Metrica | Modelo base | Original BF16 | Este modelo (NVFP4) |
 |---|---|---|---|
-| Tasa de resolucion, IID 6.000 elementos | 0,609 | 0,708 | 0,700 |
-| Tasa de resolucion, Hard 600 elementos | 0,473 | 0,557 | 0,550 |
+| Tasa de resolucion, IID 6.000 items | 0,609 | 0,708 | 0,700 |
+| Tasa de resolucion, Hard 600 items | 0,473 | 0,557 | 0,550 |
 | Hechos no soportados | 0 | 0 | 0 |
 
-Frente al baseline, el modelo mejora +9,1 puntos porcentuales en IID (intervalo 8,1 a 10,1) y +7,7 pp en Hard (3,7 a 11,9). Frente al original BF16, la caida es de 0,9 pp en IID (intervalo −1,4 a −0,4) y en Hard la diferencia cae dentro del intervalo (−0,7 pp, −2,2 a +0,9). El original BF16 se midio en H200 y este modelo en B200, por lo que las diferencias incluyen el cambio de hardware; en una prueba lado a lado en la misma B200 con 400 elementos de calibracion, los resultados fueron BF16 0,698 y NVFP4 0,713. No se midio el ruido de reconstruccion entre dos ejecuciones de cuantizacion con la misma receta.
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible; las tablas de capacidad general y seguridad estan en la model card del original BF16.
+Diferencias reportadas frente al modelo base: +9,1 pp en IID y +7,7 pp en Hard. Frente al original BF16: -0,9 pp en IID (intervalo -1,4 a -0,4) y -0,7 pp en Hard dentro del intervalo (-2,2 a +0,9). El BF16 original se midio en H200 y este modelo en B200, por lo que las diferencias incluyen un efecto de hardware; en una medicion lado a lado en la misma B200 con 400 items de calibracion, BF16 dio 0,698 y NVFP4 0,713. La variabilidad entre dos ejecuciones de la misma receta de cuantizacion no se midio. Las tablas de capacidad general y seguridad estan en la model card original en BF16.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los pesos NVFP4 ocupan unos 22 GB (frente a ~55,6 GB en BF16); con KV cache y overhead de servicio para 8.192 tokens de contexto, el requisito practico es de 26-30 GB de VRAM.
-- GPU recomendadas: Blackwell, una B200 es la configuracion de referencia evaluada (kernels NVFP4 nativos). La generacion anterior (H100/H200) no ejecutara los kernels NVFP4 nativos y no se reportan resultados.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) con 8.192 tokens de contexto de forma comoda, dado el tamano de pesos y el KV cache; queda al limite y fuera de lo validado.
-- Opciones de despliegue: vLLM 0.28 con `--max-model-len 8192`, `greedy`, `chat_template_kwargs={"enable_thinking": false}`. El formato `compressed-tensors` lo lee vLLM directamente. No se documentan llama.cpp, Ollama ni TGI para esta variante NVFP4.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Peso de los archivos: 22,88 GB (22.879.027.496 bytes), 6,59 bits por peso sobre 27,78 B. No se debe inferir VRAM a partir del recuento de parametros sin verificar.
+- GPU objetivo: una unica GPU Blackwell (B200 y similares), donde corren los kernels nativos NVFP4.
+- Compatibilidad consumer: no disponible en la informacion proporcionada; el soporte nativo de NVFP4 se limita a la generacion Blackwell.
+- Despliegue: vLLM 0.28 con el formato compressed-tensors tal cual, con --max-model-len 8192, decodificacion greedy y chat_template_kwargs={"enable_thinking": false}.
+- Latencia y throughput: no disponibles.
+- Ejecucion en H200 y Mercurio: la model card indica que el original BF16 se midio en H200, pero no detalla opciones de despliegue alternativas para el build NVFP4.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4 (este) | 27B | 8.192 tokens | IID 0,700 / Hard 0,550 | Apache 2.0 | Hugging Face, ~22 GB |
-| Qwen3.8-27B-Human-KO-MerchantDesk-v0.1 (original BF16) | 27B | 8.192 tokens | IID 0,708 / Hard 0,557 | Apache 2.0 | Hugging Face, ~55,6 GB |
-| Modelo baseline de la comparativa | no disponible | no disponible | IID 0,609 / Hard 0,473 | no disponible | no disponible |
+| ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1 (BF16) | 27,78 B | 8.192 en evaluacion | IID 0,708; Hard 0,557 | Apache 2.0 | Hugging Face, ~55,6 GB |
+| Este modelo (NVFP4) | 27,78 B | 8.192 en evaluacion | IID 0,700; Hard 0,550 | Apache 2.0 | Hugging Face, 22,88 GB |
+| Modelo base de referencia de la card | no disponible | no disponible | IID 0,609; Hard 0,473 | no disponible | no disponible |no disponible |
+| Alternativas de la misma categoria (QA coreano de pymes) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+No hay en la informacion disponible comparaciones con modelos de terceros de tamano o tarea equivalentes.
 
 ## Limitaciones y advertencias
-
-- No enviar directamente a clientes las frases escritas por el modelo: los resultados publicados asumen que solo se extraen intencion y slots y que la oracion se construye en codigo con los valores del perfil de la tienda.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: la metrica «Unsupported facts» es 0 en las pruebas del autor, pero solo cubre el conjunto de evaluacion del dominio; no hay datos para entradas fuera de dominio.
-- Limitacion de idioma: solo coreano declarado; no hay evaluacion en castellano ni en otros idiomas.
-- Limitacion de contexto: la evaluacion usa 8.192 tokens; no se documento comportamiento con contextos mas largos.
-- Restriccion de licencia: el modelo se distribuye bajo Apache 2.0, pero el dataset de entrenamiento (AI Hub 102) no es redistribuible y este repositorio no contiene ni datos originales ni derivados.
-- Dependencia de hardware: los kernels NVFP4 requieren la generacion Blackwell; en GPUs anteriores no hay resultados validados.
-- Incertidumbre de medicion: el ruido de reconstruccion entre dos ejecuciones de cuantizacion con la misma receta no se ha medido, y las diferencias frente al BF16 incluyen el cambio de H200 a B200.
-- Adopcion: 16 descargas y 0 likes en el momento de la consulta; el modelo lleva publicado desde el 28 de septiembre de 2026.
+- Advertencia explicita de la model card: no enviar directamente a los clientes frases generadas por el modelo. Los numeros asumen que solo se toman intencion y slots del modelo y que la frase se construye en codigo con los valores del perfil de la tienda.
+- El modelo esta afinado exclusivamente en coreano (idioma declarado: ko); el comportamiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion no cuantificado de forma general; la metrica de "hechos no soportados" es 0 en la evaluacion publicada, pero depende del compilador de reglas y del prompt v1.2.
+- La cuantizacion NVFP4 reduceprecision en MLP y FP8 en atencion; se observa una perdida de 0,9 pp en IID frente al BF16, aunque las diferencias de hardware (B200 frente a H200) estan mezcladas en la comparacion.
+- No se midio el suelo de ruido de reconstruccion entre dos ejecuciones de la misma receta de cuantizacion.
+- El dataset de entrenamiento (AI Hub 102) no es redistribuible y no se incluye; cualquier uso derivado debe respetar las condiciones de AI Hub.
+- Licencia Apache 2.0 declarada en el repositorio, aunque la procedencia de datos de terceros puede anadir restricciones adicionales no detalladas en la model card.
+- Soporte limitado a kernels NVFP4 nativos en Blackwell; en otras generaciones de GPU el comportamiento de los kernels no esta documentado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4
-- Modelo base (BF16): https://huggingface.co/ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1
-- Model card en coreano: https://huggingface.co/ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4/blob/main/MODEL_CARD.ko.md
-- AI Hub (dataset de origen): https://aihub.or.kr
+- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4
+- Modelo base: https://huggingface.co/ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1
+- Tarjeta en coreano: https://huggingface.co/ThakiCloud/Qwen3.8-27B-Human-KO-MerchantDesk-v0.1-NVFP4/blob/main/MODEL_CARD.ko.md
+- AI Hub: https://aihub.or.kr
+- NIA: no disponible en la informacion proporcionada
+- vLLM: no disponible en la informacion proporcionada
+- llm-compressor: no disponible en la informacion proporcionada
