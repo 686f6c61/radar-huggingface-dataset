@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "helloboyn/byt5-santali-to-english",
+  "slug": "helloboyn-byt5-santali-to-english",
+  "author": "helloboyn",
+  "url": "https://huggingface.co/helloboyn/byt5-santali-to-english",
+  "created_at": "2026-12-29T22:18:58.000Z",
+  "updated_at": "2026-12-29T22:21:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "en",
+    "sat"
+  ],
+  "tags": [
+    "safetensors",
+    "t5",
+    "translation",
+    "santali",
+    "ol-chiki",
+    "byt5",
+    "en",
+    "sat",
+    "dataset:helloboyn/MMLoSo25-IT2-BT5-ES-MT",
+    "base_model:google/byt5-small",
+    "base_model:finetune:google/byt5-small",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 299637760,
+  "parameters_human": "299.6M",
+  "storage_bytes": 1198571496,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "google/byt5-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Premier League - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Premier_League",
+      "snippet": "The Premier League[a] is a professional association football league in England and the highest level of the English football league …"
+    }
+  ]
+}

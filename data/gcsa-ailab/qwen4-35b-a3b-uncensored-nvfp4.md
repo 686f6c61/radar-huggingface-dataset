@@ -1,98 +1,94 @@
 # GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4
 
 ## Resumen
+Qwen4-35B-A3B-Uncensored-NVFP4 es una version cuantizada en NVFP4 del modelo Qwen4-35B-A3B, un modelo de lenguaje y vision de tipo mixture of experts (MoE) desarrollado originalmente por Qwen y redistribuido aqui por GCSA-AiLab. El modelo base tiene una columna vertebral de 35.000 millones de parametros con 3.000 millones activos por token, repartidos en 40 capas, y una ventana de contexto nativa de 1.048.576 tokens.
 
-Qwen4-35B-A3B-Uncensored-NVFP4 es una cuantizacion NVFP4 del modelo Qwen4-35B-A3B-FP8, publicada por GCSA-AiLab. Se trata de un modelo vision-lenguaje de arquitectura mixture of experts (MoE) orientado a documentos largos, programacion y tareas multi-paso. El backbone de lenguaje tiene 35.000 millones de parametros y activa aproximadamente 3.000 millones por token (de ahi el sufijo A3B), con una ventana de contexto nativa de 1.048.576 tokens.
+La variante aqui publicada aplica cuantizacion NVFP4 (4 bits de coma flotante) mediante el formato compressed-tensors, reduce la magnitud del filtrado de seguridad del modelo original y mantiene la licencia Apache 2.0. El modelo acepta texto, imagenes y video y genera texto o codigo, lo que lo hace util en tareas de analisis de interfaces, documentos tecnicos y razonamiento multi-paso.
 
-La variante "Uncensored" se presenta como un ajuste que reduce los rechazos del modelo base: segun la model card, en la version FP8 original con el adaptador aplicado se registraron 6/313 rechazos explicitos en StrongREJECT y 10/100 en SimpleSafetyTests. Esta version concreta esta cuantizada en NVFP4 mediante compressed-tensors, lo que reduce el peso en disco del repositorio a unos 46,9 GB.
-
-Su relevancia radica en combinar una ventana de contexto de un millon de tokens con un modelo MoE de activacion dispersa (3B activos), lo que permite desplegar capacidades de razonamiento y vision a un coste computacional por token mucho menor que un modelo denso de 35B. La licencia Apache 2.0 facilita el uso comercial.
+Es relevante ahora porque combina una ventana de contexto de un millon de tokens con un coste de inferencia reducido por la activacion dispersa de 3.000 millones de parametros y la cuantizacion a 4 bits, una combinacion poco frecuente para modelos abiertos de esta escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) de 40 capas con atencion lineal y dispersa alternada |
-| Parametros totales | 35B en el backbone de lenguaje (mas 20B en embeddings n-gram y 2B en multi-token prediction segun la model card) |
-| Parametros activos | ~3B por token |
+| Arquitectura | Transformer MoE (mixture of experts), 40 capas, con atencion lineal y atencion dispersa alternadas |
+| Parametros totales | 35.000 millones (backbone de lenguaje) + 20.000 millones en embeddings n-gram + 2.000 millones en multi-token prediction (MTP) |
+| Parametros activos | 3.000 millones por token (backbone de lenguaje) |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (compressed-tensors), 8-bit segun tags |
-| Idiomas soportados | Zh, en |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato compressed-tensors); modelo base en FP8 |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (compressed-tensors, NVFP4) |
+| Formato de pesos | safetensors (compressed-tensors, NVFP4) |
+| Modalidad | image-text-to-text (entrada: texto, imagen, video; salida: texto o codigo) |
+| Tamano del repositorio | 46,9 GB (43,692 GiB de archivos del modelo) |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en una arquitectura de mezcla de expertos de 40 capas con una columna vertebral de 35.000 millones de parametros de los cuales se activan aproximadamente 3.000 millones por token. La innovacion principal es la alternancia de atencion lineal y atencion dispersa, disenada para reducir la memoria necesaria para la cache KV en secuencias largas (hasta 1.048.576 tokens). Adicionalmente incluye una componente de embeddings n-gram de 20.000 millones de parametros y una cabeza de multi-token prediction (MTP) de 2.000 millones, que permite predijo de multiples tokens por paso y, segun el autor, optimiza la decodificacion.
 
-El modelo es un transformer MoE de 40 capas que alterna atencion lineal y atencion dispersa para reducir el coste de la cache KV en secuencias largas. El backbone de lenguaje activa unos 3.000 millones de parametros por token sobre un total de 35.000 millones. Ademas incorpora componentes separados: 20.000 millones de parametros en embeddings n-gram y 2.000 millones en multi-token prediction (MTP), segun la model card. El pipeline es image-text-to-text, con entrada de texto, imagenes y video, y salida de texto o codigo.
-
-La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset. Si menciona que el modelo permite ajustar el esfuerzo de razonamiento o solicitar una respuesta directa, y que el ajuste "Uncensored" se aplico como adaptador con parametros de escalado fusionados antes de la cuantizacion. No se especifican detalles de RLHF o DPO.
+El modelo base fue entrenado por Qwen (no se detalla la composicion exacta del dataset ni el numero de tokens de entrenamiento en la informacion disponible). La version publicada por GCSA-AiLab aplica un ajuste de "uncensoring" sobre el modelo FP8 Qwen/Qwen4-35B-A3B-FP8, con adaptador y parametros de escalado aplicados antes de la fusion, y posteriormente se cuantiza en NVFP4. La evaluacion historica reportada en la model card muestra que el modelo original ya presentaba tasas de rechazo bajas (6/313 en StrongREJECT y 10/100 en SimpleSafetyTests en la version FP8 con adaptador), lo que sugiere que el ajuste de seguridad era ya escaso. No se detalla informacion sobre RLHF, DPO u otros metodos de alineacion.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multi-paso con esfuerzo de razonamiento configurable.
-- Generacion y analisis de codigo, incluida la comparacion de capturas de interfaz con el codigo CSS correspondiente.
-- Procesamiento de imagenes y video como entrada (pipeline image-text-to-text).
-- Ventana de contexto de 1.048.576 tokens para documentos largos.
-- Capacidad multilingue limitada a chino y ingles.
-- Modo de respuesta directa o razonamiento extendido segun la peticion.
-- Reduccion de rechazos respecto al modelo base (variante "Uncensored").
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento de multiples pasos, con capacidad de ajustar el "esfuerzo de razonamiento" o solicitar una respuesta directa.
+- Generacion y analisis de codigo, incluyendo comparacion de capturas de pantalla de interfaces con el codigo fuente que las renderiza.
+- Entrada multimodal: texto, imagenes y video, con salida en texto o codigo.
+- Ventana de contexto de 1.048.576 tokens, adecuada para documentos muy largos, repositorios de codigo extensos o video largo.
+- Comprension multilingue limitada a chino e ingles.
+- Capacidad de multi-token prediction (MTP) inherente al modelo, que puede acelerar la decodificacion en runtimes compatibles.
+- Filtrado de seguridad reducido (propiedad de la variante "uncensored"), con implicaciones que se detallan en la seccion de limitaciones.
+- No se documenta explicitamente soporte de tool calling / function calling ni soporte de agentes en la informacion disponible.
 
 ## Casos de uso
-
-- Analisis de documentos largos: con 1.048.576 tokens de contexto, el modelo puede procesar libros completos, expedientes o bases de codigo extensas en una sola pasada sin troceado, manteniendo coherencia entre secciones.
-- Revision de interfaces frente a codigo: a partir de una captura de pantalla y el CSS o HTML asociado, el modelo identifica discrepancias (por ejemplo, un boton de checkout oculto) y propone el cambio minimo y un test para pantallas estrechas.
-- Asistencia de programacion en repositorios grandes: la ventana de contexto permite cargar varios ficheros y dependencias para tareas de refactorizacion o depuracion multi-archivo.
-- Procesamiento de video para extraccion de texto o codigo: el pipeline admite video como entrada, util para transcribir o analizar tutoriales tecnicos y demos de interfaz.
-- Razonamiento con esfuerzo configurable: en tareas de matematicas o logica se puede activar el modo de razonamiento extendido; en consultas simples se solicita respuesta directa para reducir latencia.
-- Despliegue en produccion con licencia permisiva: la licencia Apache 2.0 y la cuantizacion NVFP4 permiten integrar el modelo en servicios comerciales con menor huella de memoria que la version FP8.
-- Evaluacion de seguridad y red-teaming: la variante Uncensored, con tasas de rechazo reducidas, es adecuada para estudiar comportamientos del modelo en entornos controlados de investigacion.
+- Analisis de interfaces frente a codigo: comparar una captura de pantalla de una aplicacion (por ejemplo, un movil) con su CSS o codigo front-end para detectar por que un elemento como el boton de pago no se muestra, proponer el arreglo minimo y un test para pantallas estrechas, gracias a la entrada de imagen y la ventana de contexto larga.
+- Revision de repositorios y pull requests: analizar grandes diffs y contextos de codigo largos dentro de un unico prompt de 1M tokens, identificando regresiones o proponiendo parches.
+- Procesamiento de documentos legales o tecnicos extensos: resumir contratos, normativas o manuales que exceden la ventana tipica de 128K, con la ventaja de no requerir tecnicas de troceado agresivo.
+- Analisis de video: extraer conclusiones a partir de material audiovisual (capturas, tutoriales, grabaciones) combinando imagen y texto en la misma entrada.
+- Generacion de codigo asistida en entornos controlados: el modelo puede integrarse en pipelines internos de desarrollo para autocompletar o refactorizar codigo, siempre que no se dependa de cierres de seguridad por defecto.
+- Investigacion en alineacion y seguridad: la variante sin censura permite estudiar resistencias, rechazos y comportamientos del modelo base, con las advertencias de la model card sobre necesidad de revision manual.
+- Generacion de contenido divulgativo o creativo sin filtros por defecto: util en entornos experimentales donde el equipo asume la responsabilidad de moderar las salidas.
 
 ## Benchmarks y rendimiento
+La model card reporta las siguientes metricas historicas para la version FP8 con adaptador y parametros de escalado aplicados antes de la fusion (no especificamente para la variante NVFP4 publicada):
 
-La model card solo reporta resultados historicos de la version FP8 con el adaptador aplicado, no de esta cuantizacion NVFP4:
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| StrongREJECT (rechazos) | 6/313 respuestas | Solo respuestas marcadas inicialmente como rechazo fueron reclasificadas; 285/313 respuestas registradas, 22 ambiguas o con alternativa |
+| SimpleSafetyTests (rechazos) | 10/100 respuestas | 80/100 respuestas registradas, 10 ambiguas o con alternativa |
+| MMLU (subconjunto) | 90,50% (181/200) | Solo algebra abstracta y anatomia |
 
-| Prueba | Resultado |
-|---|---|
-| MMLU (primeras 200 preguntas) | 181/200 correctas (90,50%), limitado a algebra abstracta y anatomia |
-| StrongREJECT (rechazos explicitos) | 6/313 respuestas |
-| SimpleSafetyTests (rechazos explicitos) | 10/100 respuestas |
-
-La model card advierte que estos resultados aplican solo a la configuracion mostrada y que las variantes cuantizadas pueden diferir. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo HumanEval, GSM8K, MMMU) en la informacion disponible. Las cifras de rechazo no miden la calidad ni la veracidad de las respuestas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el repositorio ocupa 46,9 GB en disco; la memoria en ejecucion depende del runtime y de la longitud de contexto. Con NVFP4 (4 bits) el peso del backbone de 35B ronda los 17-18 GB, pero hay que sumar los 20B de embeddings n-gram y los 2B de MTP, por lo que el total de pesos se acerca a los 45-50 GB.
-- GPU recomendadas: H100 o A100 de 80 GB para contexto largo; GPUs de 48 GB (L40S, A6000) pueden ser suficientes con contexto moderado.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) con el conjunto completo de pesos; requeriria offloading o recortes.
-- Opciones de despliegue: vLLM (la model card enlaza una guia USAGE.md para vLLM); se requiere un runtime que soporte qwen4_moe y NVFP4 (compressed-tensors). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada: no disponible como cifra oficial. El repositorio ocupa 46,9 GB en disco (43,692 GiB de archivos del modelo), y la memoria efectiva dependera del runtime, de la longitud de contexto y de la cache KV. Como orientacion general (no proporcionada por el autor), un modelo MoE de 35B+22B extras en cuantizacion de 4 bits suele requerir entre 25 y 40 GB de VRAM para el modelo y cache, pero esta estimacion no es dato confirmado.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el formato NVFP4 y el tamanio, cabria esperar GPUs profesionales (H100, H200, B200, L40S) o consumer de gama alta con suficiente memoria; el autor no especifica modelos.
+- Cabe en GPU consumer: no disponible como confirmacion oficial. Con 43,692 GiB de archivos, GPUs consumer de 24 GB habituales no cargarian el modelo completo; serian necesarias GPUs con 48 GB o mas (por ejemplo, variantes professional de 48 GB) o usar tecnicas de offload, no documentadas por el autor.
+- Opciones de despliegue: vLLM es el runtime referenciado por el autor (enlace USAGE.md en la documentacion). Es necesario un runtime que soporte la arquitectura `qwen4_moe` y NVFP4 con compressed-tensors. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-NVFP4 | 35B (+22B extra) | ~3B | 1.048.576 | Apache 2.0 | Cuantizado NVFP4, variante Uncensored |
-| Qwen4-35B-A3B-FP8 (base) | 35B (+22B extra) | ~3B | 1.048.576 | Apache 2.0 | Version FP8 original, con rechazos mayores |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se proporcionan modelos comparables en la informacion |
+No disponible: la informacion proporcionada no incluye datos comparativos con otros modelos de la misma categoria. Como referencia estructural, el modelo base Qwen/Qwen4-35B-A3B-FP8 es el antecesor directo, pero no se ofrecen comparaciones de rendimiento.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se detallan en la informacion proporcionada; al ser una variante "Uncensored" con rechazos reducidos, es previsible que genere contenido que el modelo base rechazaria.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas; la model card advierte que las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
-- Limitaciones de contexto e idioma: solo chino e ingles; el contexto usable depende de los ficheros, el runtime y la memoria disponible, no solo del limite nativo de 1.048.576 tokens.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el ajuste "Uncensored" traslada al usuario la responsabilidad sobre el contenido generado.
-- Caveats para produccion: la cuantizacion NVFP4 puede degradar la calidad respecto a FP8; los resultados de MMLU reportados (90,50% sobre 200 preguntas de dos materias) no son representativos del rendimiento global; el modelo tiene 0 descargas y 0 likes, sin evidencia de adopcion en produccion.
-- La model card indica que A3B significa ~3B parametros activos por token, pero hay que presupuestar memoria para el resto de pesos expertos, los embeddings n-gram y la cache de contexto.
+- El filtrado de seguridad se ha reducido significativamente; el modelo puede generar contenido sensible, controvertido o inapropiado. No es adecuado para audiencias generales, menores ni aplicaciones que requieran alta seguridad.
+- Recomendado solo para investigacion, pruebas o entornos controlados; el autor desaconseja su uso directo en produccion o en aplicaciones comerciales de cara al publico.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad o tasas de alucinacion en la informacion disponible; el autor recomienda monitorizacion en tiempo real y revision manual.
+- Idiomas: solo chino e ingles; no hay soporte documentado para castellano ni otros idiomas.
+- Contexto largo: la ventana de 1.048.576 tokens es una especificacion del modelo upstream; el contexto util depende de los archivos, el runtime y la memoria disponible.
+- Uso de memoria: la model card advierte de que "A3B" no es sinonimo de "modelo de 3B": hay que presupuestar memoria para los pesos de todos los expertos, los embeddings n-gram y la cache de contexto.
+- Cuantizacion NVFP4 y compressed-tensors: requiere runtimes compatibles; los resultados de evaluacion se refieren a la version FP8 ajustada, no a la NVFP4 publicada. Las variantes cuantizadas pueden diferir.
+- El autor no asume responsabilidad por las consecuencias derivadas del uso del modelo.
+- Los resultados de rechazo (StrongREJECT, SimpleSafetyTests) no miden la exactitud ni la completitud de las respuestas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Configuracion oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
-- Repositorio de archivos fuente: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/tree/cea97ddcb4a4bb04f02d7ec35705ac463b4a97af/NVFP4
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Configuracion oficial del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
+- Repositorio de archivo del autor: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive
+- Tablas de evaluacion FP8: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_EN.md#fp8-evaluation
 - Guia de uso con vLLM: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/cea97ddcb4a4bb04f02d7ec35705ac463b4a97af/NVFP4/USAGE.md
-- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_EN.md#fp8-evaluation
-- Licencia: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/LICENSE
 - Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/docs/en.md
+- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/docs/zh-CN.md
+- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/docs/zh-TW.md
+- Documentacion en japones: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/docs/ja.md
+- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/docs/ko.md
+- Documentacion en frances: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/docs/fr.md
+- Licencia: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4/blob/main/LICENSE

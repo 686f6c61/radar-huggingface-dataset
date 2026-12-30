@@ -5,7 +5,7 @@
   "author": "CevaIP",
   "url": "https://huggingface.co/CevaIP/Meta-Llama-3-8B-W8A8-g128",
   "created_at": "2026-12-24T13:18:18.000Z",
-  "updated_at": "2026-12-24T13:20:27.000Z",
+  "updated_at": "2026-12-29T08:15:38.000Z",
   "license": "llama3",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Q4_K-Pascal-GP102-GGUF es una cuantizacion GGUF en Q4_K del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos. La publica el usuario Beer-Gut-Boomer como derivado no oficial del modelo base Qwen/Qwen4-35B-A3B, con modificaciones orientadas a eliminar los filtros de rechazo del modelo original, de ahi el sufijo "Uncensored".
+Qwen4-35B-A3B-Uncensored-Q4_K-Pascal-GP102-GGUF es una cuantizacion GGUF en formato Q4_K, publicada por el usuario Beer-Gut-Boomer el 13 de diciembre de 2026, del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de aproximadamente 35.000 millones de parametros totales y 3.000 millones de parametros activos segun los nombres que maneja su autor. La particularidad de esta variante no es arquitectonica sino de despliegue: el autor ha recuantizado todos los tensores a formatos lineales pensados para las GPU NVIDIA Pascal GP102 (sm_61), es decir, Quadro P6000, Tesla P40 y GTX 1080 Ti, que carecen de nucleos tensor FP16/BF16 y solo aceleran INT8 mediante las instrucciones ``__dp4a``.
 
-El paquete esta especificamente optimizado para GPUs con arquitectura Pascal de arquitectura de computo sm_61 (Quadro P6000, Tesla P40, GTX 1080 Ti, GP102), un nicho habitualmente excluido de los flujos de cuantizacion modernos. Incluye elementos tecnicos etiquetados como sfnx y dflash2, y declara soporte de vision y de conversacion. El repositorio ocupa 44,8 GB, acumula 3.813 descargas y se creo el 13 de diciembre de 2026, con actualizacion el 26 de diciembre de 2026.
+El pipeline declarado es image-text-to-text, con un proyector de vision en un fichero auxiliar (mmproj) y un borrador especulativo DFlash2 (K=7) en Q8_0 empaquetado junto a los pesos principales. Ademas, la cuantizacion se presenta como "Uncensored", es decir, con el filtrado de contenido del modelo original presumiblemente reducido o eliminado por el autor, algo relevante para cualquier evaluacion de riesgos.
 
-Su relevancia radica en que permite ejecutar un MoE de 35.000 millones de parametros en tarjetas Pascal de gama profesional que no soportan formatos de cuantizacion nativos de las librerias actuales, ademas de ofrecer una variante sin restricciones de contenido orientada a investigacion y generacion creativa. El acceso esta restringido: requiere aceptar condiciones en Hugging Face.
+El modelo es relevante por dos motivos: por un lado, permite ejecutar un MoE de 35B en tarjetas de 11 GB a 48 GB que normalmente quedarian excluidas por falta de formatos nativos; por otro, el repositorio incluye un motor de inferencia multi-GPU especifico (sFNX) en GitHub y una guia de hardware para sm_61. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) sobre transformer; cuantizacion GGUF Q4_K con optimizaciones para sm_61 (Pascal, GP102) |
-| Parametros totales | 35B (declarados en el identificador; recuento sin verificar) |
-| Parametros activos | 3B (declarados en el identificador; recuento sin verificar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K (unica variante publicada en este repositorio) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer Mixto con mezcla de expertos (MoE) y tronco Gated DeltaNet (SSM); segun los nombres de tensores del repositorio (``ssm_*``, ``ffn_{gate,up,down}_exps``, ``shex``) |
+| Parametros totales | 35B (segun el nombre del modelo; recuento no verificado por Hugging Face) |
+| Parametros activos | 3B (segun el sufijo A3B del nombre; no verificado) |
+| Longitud de contexto | 81.920 tokens declarados por el autor, con un presupuesto de razonamiento (think) de 32.768 tokens |
+| Tipos de cuantizacion | Q4_K (pesos MoE enrutados y capas lineales), Q8_0 (atencion, SSM, expertos compartidos), F32 (normas, routers, SSM); sin BF16, F16, IQ*, Q3_K ni Q5_K |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF v3 (2 shards principales + sidecar DFlash2 Q8_0 + mmproj F16) |
 
 ## Arquitectura y entrenamiento
 
-La ficha describe una cuantizacion de un modelo MoE con 35.000 millones de parametros totales y 3.000 millones activos, lo que reduce de forma sustancial el coste de inferencia por token frente a un modelo denso del mismo tamano. Al proceder de Qwen/Qwen4-35B-A3B, la arquitectura subyacente es un transformer con capas expertas dispersas, aunque la model card del repositorio no detalla el numero de capas, el numero de expertos por capa ni la estrategia de enrutamiento.
+El modelo base Qwen4-35B-A3B es una arquitectura hibrida que combina capas de atencion con un tronco Gated DeltaNet (familia SSM) y bloques de mezcla de expertos enrutados en las capas feed-forward, ademas de expertos compartidos. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si hubo fases de RLHF o DPO; esta informacion no figura en la documentacion proporcionada.
 
-El proceso de cuantizacion emplea GGUF en precision Q4_K y etiquetas tecnicas denominadas sfnx y dflash2, asociadas segun los tags a la ejecucion en GPUs Pascal con arquitectura de computo sm_61 y nucleo GP102. Tambien se anuncia soporte de vision y una variante "uncensored" del modelo base. No hay informacion sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion proporcionada. Tampoco se documenta si la variante sin censura fue obtenida mediante fine-tuning de ablacion de rechazo ni con que datos.
+Lo que si detalla el autor es el proceso de cuantizacion. Todos los tensores se han convertido en una sola pasada a formatos lineales compatibles con Pascal: 123 tensores MoE enrutados en Q4_K dentro de bloques de 144 bytes alineados con lineas de cache de 128 bytes de GP102, y 431 tensores criticos (atencion, SSM, expertos compartidos) en Q8_0 o F32. La auditoria declarada es de 912 de 912 tensores conformes. Ademas se incluye un borrador especulativo DFlash2 (K=7) en Q8_0 para decodificacion especulativa y un proyector multimodal F16 (mmproj) para vision. El autor clasifica este repositorio en el nivel "Tier-1", es decir, requantizacion pura sin calibracion imatrix en FP64, sin LoRA/DoRA y sin poda de expertos REAP, a diferencia de sus niveles Tier-2 a Tier-4.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat con soporte de multi-turno.
-- Capacidades de vision declaradas en los tags del repositorio (entrada multimodal de imagenes).
-- Razonamiento matematico: el autor declara un 90 % de acierto en AIME 2024 sobre una muestra de 10 problemas.
-- Capacidades de agente y razonamiento multi-paso no documentadas explicitamente.
-- Tool calling y function calling: no disponibles en la informacion proporcionada.
-- Multilinguismo: no disponible; el cuantizador no lista idiomas.
-- Variante "Uncensored": el autor indica que se han relajado los filtros de rechazo del modelo base, lo que cambia el comportamiento en consultas que el original rechazaria.
+- Generacion de texto conversacional en modo chat.
+- Razonamiento matemático y de múltiples pasos, con presupuesto de razonamiento (etiquetas think) de 32.768 tokens.
+- Comprensión de imágenes: `pipeline_tag` image-text-to-text con proyecto multimodal separado.
+- Llamada a herramientas (tool calling) y uso agéntico, según la guía de harness publicada por el autor.
+- Decodificación especulativa mediante borrador DFlash2 (K=7).
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Inferencia en GPUs Pascal profesionales: el cuantizador esta adaptado a sm_61 y GP102, de modo que puede desplegarse en Quadro P6000, Tesla P40 o GTX 1080 Ti, tarjetas que quedan fuera de muchas compilaciones modernas de vLLM o llama.cpp con kernels optimizados.
-- Investigacion sobre alineacion y seguridad: la variante sin censura permite estudiar el comportamiento de un MoE de 35B sin las capas de rechazo del modelo original, comparando respuestas antes y despues de la ablacion.
-- Generacion creativa y narrativa sin restricciones tematicas: escritura de ficcion, guiones o worldbuilding en los que los filtros del modelo alineado recortan el contenido.
-- Prototipado de asistentes conversacionales de bajo coste: con 3B de parametros activos, el coste por token es una fraccion del de un modelo denso de 35B, lo que facilita iterar sobre prompts y flujos de dialogo en entornos locales.
-- Evaluacion de razonamiento matematico: el rendimiento declarado de 9/10 en AIME 2024 lo hace util como banco de pruebas para pipelines de resolucion de problemas con verificado posterior.
-- Analisis de imagenes en entornos locales con GPUs de 24 GB o mas: el tag de vision sugiere que puede procesar entradas visuales junto con texto, aunque no hay documentacion sobre resolucion maxima ni formato admitido.
-- Cuantizacion y despliegue en infraestructura heredada: el repositorio sirve de receta para reproducir cuantizaciones GGUF Q4_K dirigidas a arquitecturas anteriores a Turing, donde la falta de kernels reduce el rendimiento de las alternativas estandar.
+- Asistente local en estaciones de trabajo con GPU Pascal: el modelo cabe en configuraciones de 2× GTX 1080 Ti (11 GB cada una) o 2× Tesla P40 / Quadro P6000, y sustituye a un modelo de 70B denso con mayor coste de memoria, gracias a sus 3B parámetros activos.
+- Atención al cliente multi-turno: con 81.920 tokens de contexto declarados, puede gestionar conversaciones largas con material de referencia adjunto.
+- Análisis de imágenes y documentos escaneados: el proyector mmproj permite describir, extraer texto y responder preguntas sobre capturas e imágenes desde un endpoint local.
+- Automatización de tareas mediante agentes: su soporte de tool calling y su presupuesto de razonamiento permiten cadenas de pasos con uso de herramientas, documentado en la guía de harness del autor.
+- Generación de código asistida: el modelo puede servir como copiloto local en entornos con conectividad limitada, con menor consumo de VRAM que un modelo denso de tamaño equivalente.
+- Investigación sobre cuantización y hardware legacy: los repositorios del autor (suite sm_61, motor sFNX) permiten usar este modelo como banco de pruebas para medir el rendimiento de Q4_K con dp4a en GP102.
+- Omitir esta opción.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card (no verificados):
+Datos declarados por el autor del modelo (no verificados):
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| AIME 2024 (N=10) | Accuracy | 90 (9/10) |
+| Benchmark | Métrica | Valor | Verificado |
+|---|---|---|---|
+| AIME 2024 (N=10) | Exactitud | 90 % (9/10) | No |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. La muestra de AIME es de solo 10 problemas, por lo que el intervalo de confianza es amplio y el dato no es comparable con evaluaciones sobre el conjunto completo.
+No se han publicado resultados de benchmarks sobre el modelo base en la información disponible.
+
+Por lo demás, el autor cita una fidelidad cosmética (``cos = 0.999968``) para los kernels ``gu_q4k_launch`` y ``dn_q4k_launch`` y una liberación de unos 15,0 GiB de VRAM respecto a la versión Q8_0; no aporta medidas de ``tokens/s``.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 44,8 GB en Q4_K; para cargarlo completo en GPU se necesita espacio libre equivalente o superior, aproximadamente 45 GB de VRAM o desbordamiento a RAM. El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de pesos.
-- GPUs objetivo: Quadro P6000 (24 GB), Tesla P40 (24 GB) y GTX 1080 Ti (11 GB), todas con compute capability 6.1 (Pascal, GP102). En 24 GB el modelo no cabe entero y requerira offload de capas a CPU; en GTX 1080 Ti el offload sera aun mayor.
-- Cabe en GPU consumer: si, pero en GPUs de 24 GB o mas (RTX 3090, RTX 4090, RTX 5090) con offload parcial en el caso de 24 GB; en tarjetas de 12 GB el rendimiento caera por el intercambio de capas.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) son los candidatos naturales para un GGUF Q4_K; vLLM y TGI no soportan GGUF directamente y requeririan pesos safetensors del modelo base.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo para esta cuantizacion en Pascal.
+- VRAM estimada: unos 40,5 GiB (40,52 GiB) para los dos shards principales, más 0,40 GiB para el borrador DFlash2 y 0,84 GiB para el proyector de visión; el total del repositorio es 44,8 GB.
+- GPU recomendadas: GPUs Pascal GP102 (sm_61), Quadro P6000, Tesla P40 y GTX 1080 Ti. En configuraciones de 2× 1080 Ti (11 GB cada una) el autor indica que funciona con contexto de 32K y DFlash2 con 1,8–2,5 GiB libres por tarjeta.
+- Ojo: el tamaño del repositorio (44,8 GB) es mayor que la suma de los dos GTX 1080 Ti (22 GB); en ese caso el despliegue depende de la deduplicación/streaming de pesos o de configuración específica del motor sFNX, detalle no explicado en la ficha.
+- No soportado: GPUs NVIDIA Ampere/Ada/Hopper no están verificadas para este cuantizador, aunque podrían funcionar con los kernels estándar de llama.cpp con peor rendimiento que un Q4_K genérico; no hay confirmación del autor.
+- Opciones de despliegue: motor sFNX multi-GPU del autor (``Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race``). Se requiere driver 580 LTS (o ``nvdriver`` P2P), CUDA 12.6–12.9 (< 13.0) y GGUF v3 estándar. No hay datos confirmados para vLLM, Ollama o TGI, y lo más probable es que no carguen los kernels Pascal específicos.
+- Latencia y throughput estimados: no disponibles; el autor solo declara la liberación de VRAM de 15 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros (tot/act) | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Q4_K-Pascal-GP102-GGUF | 35B totales / 3B activos (sin verificar) | no disponible | AIME 2024: 90 % sobre 10 problemas | apache-2.0 | GGUF Q4_K, acceso restringido (gated) |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | no disponible en la informacion proporcionada | apache-2.0 | Pesos originales en Hugging Face; cuantizaciones comunitarias |
-| Modelos MoE densos equivalentes de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Uncensored-Q4_K-Pascal-GP102-GGUF (esta ficha) | 35B / 3B (sin verificar) | 81.920 tk | GGUF Q4_K + Q8_0 + DFlash2 | Apache 2.0 (declarada) | HF, motor sFNX específico |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B (sin verificar) | no disponible | pesos originales (safetensors propietario de Qwen) | Apache 2.0 (declarada) | HF oficial |
+| Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF (versión del autor) | 35B / 3B (sin verificar) | 81.920 tk | 100 % Q8_0 + F32 | Apache 2.0 | HF, repo del autor |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria.
+No hay datos públicos de comparación con alternativas de otros fabricantes (por ejemplo, MoE de 30–40B) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo es una cuantizacion no oficial: el autor Beer-Gut-Boomer no esta afiliado a Qwen, y los cambios de cuantizacion y "uncensoring" no estan auditados.
-- La eliminacion de filtros de rechazo implica ausencia de salvaguardas: no es apto para uso en produccion de cara al publico sin una capa de moderacion externa.
-- Riesgo de alucinacion propio de un MoE de ese tamano; el benchmark declarado se basa en 10 preguntas, insuficiente para caracterizar el rendimiento general.
-- Ausencia de documentacion sobre longitud de contexto: no es posible planificar ventanas largas sin verificar experimentalmente el limite real tras la cuantizacion.
-- Idiomas no disponibles en la ficha: se desconoce si la cuantizacion preserva el soporte multilingue del modelo base.
-- Conteo de parametros sin verificar: no se debe dimensionar infraestructura a partir del identificador de 35B sin medir los pesos reales.
-- Licencia apache-2.0 heredada, pero el repositorio esta gated: es necesario aceptar condiciones en Hugging Face antes de descargar, y esos terminos pueden anadir restricciones propias.
-- El soporte Pascal (sm_61) no esta garantizado por las librerias estandar: parte de las optimizaciones deben proceder de los elementos sfnx y dflash2 documentados en los tags, sin explicacion publica de su comportamiento.
-- Tamanos de descarga grandes (44,8 GB) en un repositorio no oficial, con riesgo de cambios por parte del autor sin control de versiones formal.
+- El nombre y la etiqueta "Uncensored" indican que el autor ha reducido o eliminado los mecanismos de rechazo del modelo base; el sistema puede responder a solicitudes sensibles o dañinas y no se documenta el proceso seguido ni el dataset usado para ello.
+- El modelo está ajustado específicamente para Pascal GP102; en otras arquitecturas pueden perder rendimiento significativamente en comparación con cuantizaciones Q4_K genéricas.
+- El autor declara un proceso de nivel "Tier-1" (sin imatrix FP64 y sin poda, sin verificación de precisión), por lo que la degradación de calidad respecto al modelo original no está medida más allá del cos y del AIME 2024 de 10 muestras, un tamaño demasiado pequeño para ser concluyente.
+- El cifrado declarado de arquitectura "híbrida SSM + MoE" procede de los nombres de los tensores, no de una fuente oficial verificable; el modelo base Qwen4-35B-A3B no está documentado públicamente como disponible.
+- Licencia Apache 2.0 declarada por el autor, pero la ausencia de documentación de entrenamiento del texto de rúbrica (y de la propia eliminación de censura) implica que el cumplimiento de la licencia debe revisarse hasta el nivel del modelo base.
+- No se garantiza la compatibilidad con herramientas estándar de GGUF como llama.cpp, Ollama o vLLM, y el uso en producción con backend distinto al motor sFNX no está verificado.
+- No hay información sobre sesgos, alucinaciones ni cobertura lingüística; la ficha indica "no disponible" en esos campos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q4_K-Pascal-GP102-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q4_K-Pascal-GP102-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de evaluacion citado (AIME 2024): https://huggingface.co/datasets/HuggingFaceH4/aime_2024
+- Hermano Q8_0: https://huggingface.co/Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF
+- Motor de inferencia sFNX: https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race
+- Guía de harness y visión: https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race/blob/main/docs/AGENT_HARNESS_AND_VISION_GUIDE.md
+- Guía de arquitectura sm_61: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/index.html
+- Colección Tier: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp102-flagship-tier-1148-gb-6b28a1b89c724b64abd44f31
+- Colección suite sm_61: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Pipeline FP64: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/training.html

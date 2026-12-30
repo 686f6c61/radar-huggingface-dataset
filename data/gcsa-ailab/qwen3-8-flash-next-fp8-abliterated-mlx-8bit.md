@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit es una derivada comunitaria no oficial de Qwen3.8-Flash-Next-FP8, publicada por GCSA-AiLab. El modelo base es un mixto multimodal experimental de Qwen que anticipa la arquitectura de Qwen4: un backbone de lenguaje MoE de 48 capas y 125B de parametros con 6B activos por token, mas 51B adicionales para embeddings de n-gram y 4B para prediccion multi-token (MTP). Esta variante aplica cuantizacion MLX de 8 bits y el proceso Abliterix, que modifica el comportamiento de rechazo del modelo original.
+Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit es una versión comunitaria cuantizada a 8 bits en formato MLX del modelo multimodal Qwen3.8-Flash-Next-FP8, publicada por GCSA-AiLab el 15 de diciembre de 2026. El modelo original, desarrollado por Qwen, es un modelo experimental de visión-lenguaje que anticipa la arquitectura de Qwen4 y emplea atención dispersa (*sparse attention*) para reducir el coste de procesar entradas largas. La derivada aplica modificaciones experimentales de comportamiento relacionadas con rechazos (*abliteration* mediante la herramienta Abliterix) y está pensada para investigación de comportamiento, evaluación autorizada y experimentos de despliegue compatibles.
 
-La relevancia de esta ficha radica en que combina tres transformaciones simultaneas sobre un modelo de frontera: cuantizacion a 8 bits en formato MLX para ejecucion en Apple Silicon, ajuste de rechazos mediante Abliterix y soporte de entrada imagen-texto y video. El contexto nativo es de 262.144 tokens, extensible hasta 1.000.000 con YaRN, lo que lo orienta a tareas de analisis de documentos largos, codigo y video.
-
-Es importante senalar que se trata de un derivado no oficial, con 93 descargas y 0 likes en el momento de la consulta, y que el propio autor advierte de que las puntuaciones de benchmarks oficiales solo aplican al modelo sin modificar.
+El backbone es un *mixture of experts* (MoE) de 48 capas con 125 000 millones de parámetros totales de los que se activan 6 000 millones por token; a ello se suman 51 000 millones de parámetros en embeddings de n-gramas y 4 000 millones en un componente de predicción multi-token (MTP). La ventana de contexto nativa es de 262 144 tokens, ampliable hasta 1 000 000 con YaRN. Es relevante ahora porque ofrece una alternativa abierta (licencia Qwen Community License 1.0) con capacidades multimodales y de razonamiento ajustable, ejecutable en Apple Silicon mediante MLX, aunque el tamaño en disco —unos 220,662 GiB repartidos en 275 ficheros de pesos— condiciona fuertemente su despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) de 48 capas con atencion dispersa y MTP |
-| Parametros totales | 125B en el backbone de lenguaje + 51B (embeddings n-gram) + 4B (MTP) |
+| Arquitectura | MoE con atención dispersa; 48 capas; componente MTP; componentes de visión |
+| Parametros totales | 125B (backbone de lenguaje) + 51B (embeddings de n-gramas) + 4B (MTP) |
 | Parametros activos | 6B por token |
-| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN |
-| Tipos de cuantizacion | 8 bits (MLX 8-bit); el checkpoint fuente es FP8 |
-| Idiomas soportados | Multilingue (sin lista detallada disponible) |
-| Licencia | Qwen Community License 1.0 (licencia "other" en HF) |
-| Formato de pesos | MLX safetensors (275 archivos de pesos, ~220,662 GiB) |
+| Longitud de contexto | 262 144 tokens nativos; hasta 1 000 000 con YaRN |
+| Tipos de cuantizacion | 8 bits (MLX 8bit); el checkpoint fuente es FP8 |
+| Idiomas soportados | Multilingüe (sin listado de idiomas concreto) |
+| Licencia | Qwen Community License 1.0 (`other`) |
+| Formato de pesos | MLX en safetensors (275 ficheros, ~220,662 GiB) |
+| Entrada / salida | Texto, imagen y vídeo → texto, código o petición de llamada a herramienta |
+| Biblioteca | mlx |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer MoE de 48 capas con atencion dispersa que selecciona pasajes relevantes en bloques pequenos para reducir el coste de procesar entradas largas. El modelo activa 6B de los 125B parametros del backbone por token. Ademas, incorpora dos componentes separados: 51B de parametros para embeddings de n-gram y 4B para prediccion multi-token (MTP), que habilita decodificacion especulativa cuando el runtime lo soporta. El modelo base es multimodal (entrada texto, imagen y video; salida texto, codigo o peticiones de tool call) y permite ajustar el esfuerzo de razonamiento.
+El modelo se basa en un transformer MoE de 48 capas cuya innovación principal es una atención dispersa que selecciona pasajes relevantes en bloques pequeños para abaratar el procesamiento de entradas largas. El backbone de lenguaje cuenta con 125B parámetros totales con 6B activos por token; adicionalmente incorpora 51B parámetros de embeddings de n-gramas y un módulo de predicción multi-token (MTP) de 4B, que en principio habilita decodificación especulativa. La derivada MLX conserva el componente MTP con su precisión original, aunque el cargador `qwen4_exp` de MLX todavía no lo utiliza.
 
-Esta variante concreta aplica dos transformaciones sobre el checkpoint FP8 original: cuantizacion MLX a 8 bits y Abliterix, una tecnica de modificacion de pesos orientada a alterar el comportamiento de rechazo. El autor no publica datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El componente MTP se distribuye por separado y conserva su precision original, pero el loader `qwen4_exp` de MLX todavia no lo utiliza.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La derivada aplica Abliterix para modificar el comportamiento relacionado con rechazos; no se han publicado tasas de rechazo comparativas ni puntuaciones generales de capacidad para esta versión modificada. Existe además una versión GGUF de la misma familia, que carece de proyector de visión independiente.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y codigo en un modelo de lenguaje de gran escala con 6B parametros activos.
-- Entrada multimodal: texto, imagenes y video; salida de texto, codigo o peticiones de tool call.
-- Analisis de codigo a traves de multiples documentos.
-- Interpretacion de graficos y videos.
-- Soporte de tool calling / function calling y peticiones de llamada a herramientas.
-- Esfuerzo de razonamiento ajustable (control configurable del nivel de razonamiento).
-- Capacidades multilingues (sin lista de idiomas detallada).
-- Prediccion multi-token (MTP) disponible como componente separado para decodificacion especulativa, pendiente de soporte en el loader MLX.
-- Comportamiento de rechazo modificado mediante Abliterix (no implica mayor precision ni capacidades intactas, segun el propio autor).
+- Generación de texto y razonamiento con esfuerzo de razonamiento ajustable.
+- Comprensión de imágenes y vídeo: interpretación de gráficos y análisis de vídeo.
+- Análisis de código a través de documentos, comparación de versiones de API y de sitios de llamada.
+- Solicitud de llamadas a herramientas (*tool calling*) como salida.
+- Procesamiento de entradas largas mediante atención dispersa, con contexto nativo de 262 144 tokens.
+- Multilingüe según la model card, sin listado explícito de idiomas.
+- Predicción multi-token (MTP) como componente separado; no soportada aún por el cargador MLX `qwen4_exp`.
+- Comportamiento de rechazo modificado experimentalmente respecto al modelo base.
 
 ## Casos de uso
 
-- Analisis de documentacion de API y codigo: el modelo puede comparar varias versiones de una API con clientes concretos, listar parametros obsoletos, sus sustituciones y los tests a anadir, gracias a su contexto de 262.144 tokens y a la capacidad de analizar codigo entre documentos.
-- Revision de repositorios y pipelines de CI/CD: con tool calling puede consultar el estado de un pipeline, leer logs y proponer parches, integrándose como agente en un flujo automatizado.
-- Analisis de graficos e informes: al aceptar imagenes como entrada, puede extraer datos de graficos y tablas y generar resumenes estructurados o codigo que reproduzca las visualizaciones.
-- Procesamiento de video para documentacion tecnica: interpreta videos de entrada y puede generar transcripciones, resumenes o descripciones de pasos de interfaz.
-- Atencion al cliente multilingue con contexto largo: el contexto de hasta 1.000.000 tokens con YaRN permite mantener historiales extensos de conversacion multi-turno y consultar politicas internas largas.
-- Asistente de investigacion sobre corpus extensos: con atencion dispersa y contexto de 262.144 tokens puede resumir y responder preguntas sobre libros tecnicos, papers o expedientes completos sin trocear.
-- Despliegue local en Apple Silicon: al estar en formato MLX 8-bit, es util para prototipado y evaluacion en Mac con memoria unificada, sin depender de GPUs NVIDIA.
+- Revisión de código en monorepos grandes: la ventana de 262 144 tokens (ampliable a 1M con YaRN) permite cargar múltiples ficheros y documentación en una misma inferencia para localizar parámetros obsoletos, proponer sustituciones y sugerir pruebas, como ilustra el ejemplo de la model card.
+- Auditoría de APIs entre clientes: comparar versiones de una documentación de API con varios clientes y listar puntos de llamada afectados.
+- Análisis de gráficos y dashboards: al aceptar imagen como entrada, puede extraer tendencias y valores de figuras en informes financieros o de producto.
+- Revisión de vídeo técnico: resumir o localizar eventos en grabaciones, aprovechando la entrada de vídeo del modelo.
+- Asistentes con llamadas a herramientas: generar peticiones de *tool calling* para orquestar sistemas externos dentro de agentes multi-paso.
+- Investigación de seguridad y comportamiento de modelos: la variante abliterada sirve para estudiar cómo cambia la tasa de rechazo y qué efectos colaterales aparecen en las capacidades.
+- Despliegue local en macOS con Apple Silicon mediante MLX para prototipos y demos de visión-lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las puntuaciones oficiales de benchmarks solo aplican al modelo sin modificar, y que no se reportan tasas de rechazo comparables ni puntuaciones de capacidad general para esta version Abliterix.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte expresamente de que las puntuaciones oficiales solo aplican al modelo sin modificar.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 236,9 GB en disco y los 275 archivos de pesos suman aproximadamente 220,662 GiB; la memoria en ejecucion depende del runtime y de la longitud de contexto. No hay estimaciones oficiales de VRAM publicadas.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible; el formato MLX esta orientado a Apple Silicon con memoria unificada, pero no se especifica un minimo de memoria.
-- Opciones de despliegue: runtime MLX con soporte `qwen4_exp` (requisito explicito del autor); el componente MTP se distribuye aparte y el loader MLX aun no lo aprovecha.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: no disponible. La model card indica que el uso de memoria depende del runtime y de la longitud de contexto; el tamaño en disco es unos 220,662 GiB en 275 ficheros.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabeza en GPU consumer: no disponible; el tamaño de disco de la variante 8bit hace inviable su carga en GPUs consumer habituales, aunque no se ha confirmado con datos oficiales.
+- Opciones de despliegue: MLX (`mlx`, `mlx-vlm`) en Apple Silicon; el export requiere soporte de `qwen4_exp` en el backend. Existe una familia GGUF (sin proyector de visión) para llama.cpp/Ollama, no incluida en este repo. No se mencionan vLLM ni TGI.
+- Decodificación especulativa: requiere verificar el soporte MTP del backend; el cargador MLX `qwen4_exp` aún no usa el componente MTP.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8 (base oficial) | 125B MoE (6B activos) + 51B n-gram + 4B MTP | 262.144 (1M con YaRN) | Qwen Community License 1.0 | Oficial en Hugging Face |
-| Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit (esta ficha) | Igual al base, cuantizado a 8 bits MLX | Igual al base | Qwen Community License 1.0 | Derivada comunitaria, 93 descargas |
-| Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive | Igual al base, en GGUF | Igual al base | Qwen Community License 1.0 | Derivada comunitaria (mismo autor) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-FP8 (base) | MoE 125B (6B activos) + 51B n-gram + 4B MTP | 262 144 (1M con YaRN) | Qwen Community License 1.0 | HF oficial | Checkpoint FP8 original, sin ablación |
+| Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit (esta) | Mismo backbone, cuantizado a 8 bits MLX | Idem | Qwen Community License 1.0 | HF comunidad (GCSA-AiLab) | Abliterado; cargador MLX `qwen4_exp`; ~220,662 GiB |
+| Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive | Mismo backbone en GGUF | Idem | Qwen Community License 1.0 | HF comunidad (GCSA-AiLab) | Sin proyector de visión propio; orientado a texto y código |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No hay datos de benchmarks comparativos en la información disponible, por lo que no se puede cuantificar la diferencia de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Derivada no oficial: no es un lanzamiento del proveedor del modelo base; el autor la publica para investigacion de comportamiento y evaluacion autorizada.
-- Abliterix modifica los salvaguardas del modelo base: el propio autor advierte de que reduce rechazos y que esto no implica mayor precision ni capacidades intactas. Requiere validar las salidas y las medidas de seguridad en el entorno de uso.
-- Riesgo de alucinacion: el autor indica que las salidas pueden ser inexactas.
-- La version GGUF del autor carece de proyector de vision separado; en esta version MLX no se detalla si el proyector esta incluido, por lo que conviene verificar las capacidades multimodales antes de usarla.
-- El componente MTP se distribuye aparte y el loader MLX `qwen4_exp` todavia no lo utiliza, por lo que la decodificacion especulativa no esta operativa en este runtime.
-- Requisito de runtime especifico: necesita soporte `qwen4_exp` en MLX; no se garantiza compatibilidad con otros backends.
-- Contexto efectivo: los 262.144 tokens nativos y el millon con YaRN son especificaciones del modelo base; el contexto usable depende de los archivos, el runtime y la memoria disponible.
-- Licencia Qwen Community License 1.0: hay que leer los terminos originales y conservar los avisos de copyright y atribucion al redistribuir; el uso comercial esta sujeto a dicha licencia.
-- Lista de idiomas no detallada: solo se indica "multilingue".
-- Uso prohibido: el autor prohibe usos ilegales o que causen dano a terceros.
+- Modelo comunitario no oficial: GCSA-AiLab es un publicador externo y no el proveedor del modelo base.
+- Se han ajustado experimentalmente comportamientos de rechazo que pueden alterar las salvaguardas originales; reducir el rechazo no implica mayor precisión ni capacidades intactas.
+- Riesgo de alucinación y de salidas inexactas; la model card recomienda validar las salidas y aplicar medidas de seguridad antes de usar en producción.
+- Contexto realmente aprovechable limitado por ficheros, runtime y memoria; 1M tokens requiere YaRN.
+- El componente MTP no está soportado por el cargador MLX `qwen4_exp`, por lo que la decodificación especulativa no está disponible en este formato.
+- Tamaño en disco muy elevado (~220,662 GiB), lo que condiciona el almacenamiento y la distribución.
+- Restricciones de licencia: Qwen Community License 1.0; es obligatorio conservar avisos de copyright y atribución, y cumplir las leyes aplicables.
+- La variante GGUF carece de proyector de visión, por lo que para texto y código conviene usar ese formato.
+- Uso prohibido para actividades ilícitas o daño a terceros según la propia model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Configuracion oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/main/config.json
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Configuración oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/main/config.json
 - Licencia Qwen Community License 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/en.md
+- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/zh-TW.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/pt.md
 - Componente MTP: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-MTP
-- Archivo fuente MLX: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive
-- Notas tecnicas MLX: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/main/docs/technical-en.md#mlx-quantization
-- Archivo fuente GGUF: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive
-- Notas tecnicas GGUF: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive/blob/main/docs/technical-en.md#files
-- Guia original: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/966cd241b5db68d9a8c6e1a47cdb6e49b81c3c58/README.md
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit/blob/main/docs/en.md
+- Archivo técnico MLX: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/main/docs/technical-en.md#mlx-quantization
+- Variante GGUF: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive/blob/main/docs/technical-en.md
+- Notas originales: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/966cd241b5db68d9a8c6e1a47cdb6e49b81c3c58/README.md
+- Ficheros fuente (commit 966cd241): https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/tree/966cd241b5db68d9a8c6e1a47cdb6e49b81c3c58
+- Directorio MTP en el archivo: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/tree/966cd241b5db68d9a8c6e1a47cdb6e49b81c3c58/MTP

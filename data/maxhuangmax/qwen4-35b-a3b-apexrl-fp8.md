@@ -2,90 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ApexRL-FP8 es una cuantizacion en FP8 por bloques de un modelo multimodal de tipo Mixture of Experts desarrollado por el usuario maxhuangmax sobre la familia Qwen4. Con 35.000 millones de parametros totales y unos 3.000 millones activos por token, el modelo combina un codificador de vision y video con un backend de razonamiento entrenado mediante RLVR (reinforcement learning with verifiable rewards), segun se desprende de los tags del repositorio.
+Qwen4-35B-A3B-ApexRL-FP8 es la variante cuantizada en FP8 por bloques de un modelo MoE multimodal de la familia Qwen4, afinado mediante un pipeline de reinforcement learning denominado ApexRL (release `1228`) por el usuario `maxhuangmax`. El modelo parte de la arquitectura Qwen4 MoE con 35B de parámetros nominales y 3B activos por token, y añade un posentrenamiento orientado a razonamiento matemático de competición, ciencia de nivel doctorado, programación backend y restricciones estrictas bilingües (en/zh). La cuantización es un FP8 por bloques `[128,128]` conforme a la especificación oficial, que según el autor no introduce pérdida medible en el benchmark propio ApexRL-Eval-Bench.
 
-La variante aqui descrita aplica cuantizacion dinamica por bloques de ``float8_e4m3fn`` con tamaños de bloque ``[128, 128]`` sobre los 256 expertos enrutados del MoE y la tabla de embeddings n-gram por capa, manteniendo en BF16 las capas de atencion, el encodificador visual, los routers y las cabezas de salida. Segun el autor, esto reduce la huella de VRAM en torno al 43 por ciento (una cifra orientativa de unos 60 GB) y permite servir el modelo con ventana completa de 1.048.576 tokens en una sola GPU de 96 GB.
+El interés inmediato para desarrolladores es doble: por un lado, el modelo se distribuye como pesos safetensors compatibles con vLLM 0.36.0 y con un tamaño de repositorio de 60,2 GB (frente a 69,1 GB del BF16), lo que permite despliegues en GPU de 80-96 GB; por otro, el ecosistema incluye GGUF dinámico en siete niveles (desde `Q8_0` hasta `UD-IQ2_XXS`) y un `mmproj` multitmodal en BF16, lo que facilita su ejecución en GPUs consumer de 24 GB mediante llama.cpp.
 
-Su relevancia practica radica en que un MoE multimodal con contexto de 1M y modo de razonamiento nativo a cuatro niveles (``reasoning_effort``: off, low, high, xhigh) puede desplegarse en un unico acelerador H100 o A100 de 80 GB con vLLM, algo fuera del alcance de la mayoria de los modelos densos de prestaciones comparables. El repositorio esta publicado bajo licencia Apache 2.0 y su tamaño reportado en Hugging Face es de 0,0 GB, lo que indica que los pesos pueden no estar completamente subidos en el momento de consultar la ficha.
+Los datos de rendimiento publicados por el autor son notables en matemáticas y ciencia (AIME 2025 con `cons@4` del 96,7 % en BF16, GPQA-Diamond del 84,3 %), pero el propio autor documenta una regresión en LiveCodeBench v6 respecto al modelo base, atribuida a un acortamiento agresivo de las cadenas de razonamiento durante la SFT. Esta es una ficha de un modelo recién publicado (27-28 de diciembre de 2026) con 354 descargas, por lo que la validación independiente es todavía escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con atencion completa mas capas de atencion lineal Gated DeltaNet (GDN), Hyper-Connections y multi-token prediction (MTP); encoder visual y de video multimodal |
-| Parametros totales | 35.000 millones (segun el nombre del modelo) |
-| Parametros activos | 3.000 millones (segun el nombre del modelo) |
-| Longitud de contexto | 1.048.576 tokens (1M); peticiones de ejemplo con 262.144 tokens y hasta 128.000 tokens de salida |
-| Tipos de cuantizacion | FP8 por bloques ``float8_e4m3fn`` con ``weight_block_size [128, 128]`` y esquema de activaciones dinamico; variantes GGUF publicadas por separado |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Apache 2.0 (heredada de Qwen/Qwen4-35B-A3B) |
-| Formato de pesos | Pesos cuantizados en FP8 con escalas ``weight_scale_inv`` por bloque, para vLLM; el repo hermano GGUF cubre llama.cpp, Ollama y LM Studio |
+| Arquitectura | Transformer MoE (Qwen4 MoE) con atención y capa recurrente Gated DeltaNet (`ssm`), segun los metadatos de cuantizacion del autor |
+| Parametros totales | 56.823.261.843 en los pesos del repositorio segun metadatos del Hub; el modelo se denomina comercialmente "35B-A3B" |
+| Parametros activos | 3B (sufijo A3B del nombre) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 por bloques `[128,128]` (este repo); BF16 en el repo base; GGUF dinamico 2.0 con niveles `Q8_0` a `UD-IQ2_XXS` en el repo GGUF |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (60,2 GB de repositorio); GGUF en repositorio hermano |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer disperso del tipo MoE con 35B parametros totales y 3B activos por token. El bloque de computo combina atencion completa con capas de atencion lineal Gated DeltaNet, ademas de Hyper-Connections y una cabeza de multi-token prediction (``mtp``) que permite decodificacion especulativa rapida. La representacion multimodal se cubre con un componente ``model.visual.*`` que procesa imagenes y video, y se incorpora una tabla de embeddings n-gram por capa (``ple.ple_embedding.ngram_embedding``). Los 256 expertos enrutados del MoE son los unicos tensores cuantizados a FP8, junto con esa tabla n-gram; el resto —atencion, GDN, expertos compartidos, routers, normas y encoder visual— se conserva en BF16.
+ApexRL-FP8 es una cuantización post-entrenamiento del modelo `Qwen4-35B-A3B-ApexRL`, un MoE de 35B nominales y 3B activos por token que, segun la model card, conserva el bloque Attention, la capa Gated DeltaNet (`ssm`), los expertos compartidos, los embeddings y la cabeza de salida en precisión Q8_0 en las builds GGUF. La cuantización FP8 se aplica por bloques `[128,128]` y el autor afirma que es "bit-exact" respecto a la especificación oficial, verificada en vLLM 0.36.0 con un 0 % de pérdida en ApexRL-Eval-Bench frente al modelo de referencia.
 
-El tag ``rlvr`` apunta a que el ajuste posterior al preentrenamiento se ha realizado con reinforcement learning de recompensa verificable. No se ha detallado en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de fases adicionales como DPO o RLHF. Respecto a la cuantizacion, el autor declara una verificacion de humo directa con vLLM donde se ejecutan los kernels FP8 y se confirma el soporte nativo de ``reasoning_effort``; no hay evidencia independiente de la perdida de precision en comparacion con el modelo BF16.
+El posentrenamiento descrito consta de tres fases: Stage-1 SFT sobre el dataset propio ApexRL, un merge tipo Pareto y una fase de RLVR (reinforcement learning con recompensas verificables por ejecución) sobre un arnés de 42 tareas ejecutables. La model card indica que la SFT acortoí las cadenas de razonamiento entre un 17 % y un 43 %, un efecto que mejoró el código backend Python (90 % frente a 80 % del base) y las restricciones bilingües (50 % frente a 33,3 %) pero perjudicó LiveCodeBench v6. El autor declara que toda la pipeline (framework, arnés de evaluación y dataset de self-play) es Apache-2.0. No hay datos disponibles sobre el número de tokens de entrenamiento ni sobre la composición del dataset multimodal.
 
 ## Capacidades
 
-- Generacion de texto conversacional con until 128.000 tokens de salida y 1M tokens de contexto.
-- Razonamiento multi-paso con control nativo de esfuerzo (``reasoning_effort``: off, low, high, xhigh), lo que permite trazar un equilibrio entre coste y precision.
-- Comprension multimodal de imagenes y video mediante el encoder visual (pipeline ``image-text-to-text``).
-- Ejecucion y planificacion de codigo y tareas computacionales, segun los ejemplos del propio repositorio (generacion de simulacion Three.js WebGL en un unico archivo).
-- Tool calling y function calling con auto-seleccion (``--enable-auto-tool-choice``) y parser ``qwen4``.
-- Capacidad multilingue limitada a ingles y chino.
-- Integracion con el bucle de servicio de vLLM 0.36.0 o superior y transformers 5.0.0 o superior.
+- Generación de texto y razonamiento matemático de competición (el autor reporta resultados en AIME 2025 y GPQA-Diamond).
+- Programación: generación de código Python y tareas de backend con tests unitarios ejecutables.
+- Multimodal de imagen a texto: el `pipeline_tag` del Hub es `image-text-to-text` y el repo GGUF incluye un `mmproj` en BF16.
+- Soporte bilingüe en/zh, con optimización explícita de restricciones estrictas en ambos idiomas (+16,7 % según la model card).
+- Modo de razonamiento configurable: la evaluación se realizó con `reasoning_effort="xhigh"` y perfiles `none / low / high` en ApexRL-Eval-Bench. El modo de razonamiento usa etiquetas think, segun las referencias de la model card.
+- Integración con servidores compatibles con jinja (`llama-server --jinja`) y despliegue en vLLM.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: la ventana de hasta un millon de tokens permite cargar manuales, ficheros de politicas y el historial completo de un cliente sin recortes, manteniendo coherencia en conversaciones multi-turno largas.
-- Analisis de video extenso en tareas de vigilancia o контроля de calidad: el encoder visual procesa video acompañado de hasta 1M tokens de contexto, de modo que puede resumir o localizar eventos en grabaciones completas.
-- Asistente de programacion en repositorios grandes: con 128.000 tokens de salida y contexto de 1M, el modelo puede razonar sobre varios ficheros y proponer refactorizaciones o generaciones como el ejemplo de Three.js, manteniendo el plan entero en memoria.
-- Orquestacion de agentes y pipelines con tool calling: el soporte nativo de tool choice y parser ``qwen4`` hace viable un agente que llama a herramientas (busqueda, bases de datos, APIs) y razone sobre los resultados.
-- Razonamiento controlado por coste: al activar ``reasoning_effort: low`` se reduce el numero de tokens de cadena de pensamiento para tareas sencillas como clasificacion o suma de datos, mientras que ``xhigh`` reserva el presupuesto de computo para problemas complejos.
-- Despliegue en un unico H100 96 GB: el autor reporta aproximadamente 60 GB de huella para el modelo cuantizado y ejecucion verificada con ventana completa de 1M, lo que convierte al modelo en una opcion para entornos con una sola GPU de centro de datos.
-- Procesamiento de documentos bilingües (ingles y chino) con OCR implicito: al combinar vision y 1M de contexto, es una alternativa para extraer informacion de lotes de PDF o imagenes de pantalla en ambos idiomas.
+- Resolución de problemas matemáticos avanzados en pipelines de investigación: el modelo puede usarse para generar soluciones paso a paso de problemas estilo olimpiada (AIME, GPQA), con modo de razonamiento de esfuerzo alto configurable.
+- Evaluación y generación de código backend Python: su rendimiento en tareas con tests unitarios ejecutables lo hace adecuado para pipelines de síntesis y verificación de código en CI, con comprobación automática de los tests generados.
+- Asistencia técnica bilingüe inglés-chino: la optimización de restricciones estrictas y la ventana de contexto amplia nominal del modelo permiten conversaciones multi-turno con requisitos de formato o idioma.
+- Razonamiento sobre imágenes en entornos de escritorio: al ser un modelo multimodal image-text-to-text, puede alimentar aplicaciones locales de análisis de diagramas, capturas o gráficos en un único PC con GPU de 24 GB usando las cuantizaciones GGUF de 35-46 GB.
+- Investigación en RL con recompensas verificables: el arnés ApexRL-Eval-Bench y el dataset ApexRL-Open-SelfPlay-1228 permiten reproducir y extender el pipeline de RLVR sobre 42 tareas ejecutables.
+- Aprendizaje del flujo de cuantización FP8 por bloques: el repositorio de ApexRL-Eval-Bench publica scripts de FP8 y GGUF que sirven como referencia técnica para cuantizar MoE multimodales conservando capas críticas en Q8_0.
+- Experimentos de retención de calidad en 2-4 bits: los niveles `UD-Q2_K_XL` y `UD-IQ2_XXS` permiten estudiar la degradación de precisiones extremas manteniendo atención y expertos compartidos a Q8_0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a tres imagenes (``benchmark_vs_base.png``, ``benchmark_vs_frontier.png`` y ``speed_and_4level_thinking.png``) y a la ficha del modelo BF16 base para obtener cifras detalladas, pero en la informacion proporcionada no aparece ningun valor numerico comparable. Tampoco hay cifras de throughput o latencia verificables.
+Resultados **autodeclarados por el autor** en una NVIDIA RTX PRO 6000 Blackwell (96 GB), con `reasoning_effort="xhigh"` para AIME 2025, GPQA-Diamond y LiveCodeBench v6. No están validados de forma independiente.
+
+| Build / Precision | Runtime | Tamano en disco | Velocidad | AIME 2025 | GPQA-Diamond | ApexRL-Eval-Bench (42Q) | LiveCodeBench v6 | Media 4 suites |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B Official Base (FP8) | vLLM 0.36.0 | 60,16 GB | 158,0 tok/s | 88,33 % (`avg@4`, `cons@4` 93,3 %) | 85,86 % (170/198) | 74,15 % | 62,50 % (50/80) | 77,71 % |
+| ApexRL-1228 BF16 | vLLM 0.36.0 | 69,10 GB | 159,0 tok/s | 88,33 % (`avg@4`, `cons@4` 96,7 %) | 84,34 % (167/198) | 80,83 % | 48,75 % (39/80) | 75,56 % |
+| **ApexRL-1228 Official FP8 (este modelo)** | vLLM 0.36.0 | 60,16 GB | 158,3 tok/s | 85,00 % (`avg@2`, `cons@2` 86,7 %) | 82,00 % (82/100) | 80,83 % | 48,33 % (29/60) | 74,04 % |
+| ApexRL-1228 `UD-Q4_K_XL` | llama.cpp | 46,21 GB | 185,8 tok/s | 76,67 % (`avg@2`, `cons@2` 86,7 %) | 81,67 % (49/60) | 74,15 % | 57,50 % (23/40) | 72,50 % |
+| ApexRL-1228 `UD-Q3_K_XL` | llama.cpp | 41,80 GB | 184,2 tok/s | 85,00 % (`avg@2`, `cons@2` 83,3 %) | 86,67 % (52/60) | 74,15 % | 52,50 % (21/40) | 74,58 % |
+| ApexRL-1228 `UD-Q2_K_XL` | llama.cpp | 38,17 GB | 183,8 tok/s | 83,33 % (`avg@2`, `cons@2` 86,7 %) | 83,33 % (50/60) | 78,75 % | 52,50 % (21/40) | 74,48 % |
+| ApexRL-1228 `UD-IQ2_XXS` | llama.cpp | 35,42 GB | 181,6 tok/s | 83,33 % (`avg@2`, `cons@2` 86,7 %) | 81,67 % (49/60) | 78,33 % | 55,00 % (22/40) | 74,58 % |
+
+Notas de transparencia publicadas por el autor: Base/BF16 evaluaron 80 problemas de LiveCodeBench v6, FP8 evaluó 60 y las builds GGUF evaluaron los 40 problemas más recientes de `test6.jsonl` con `llama-server --jinja`, por lo que esas filas no son directamente comparables entre sí. El autor reconoce que la curva de LiveCodeBench v6 entre builds está distorsionada por el número distinto de problemas evaluados y por disparidades de `avg`/`cons` en los distintos números de muestras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 60 GB segun el autor para el peso cuantizado en FP8, con un 43 por ciento de reduccion aproximada frente al BF16.
-- Ejecucion en un unico acelerador de 80-96 GB: el README indica que con ``--kv-cache-dtype fp8`` y ``--gpu-memory-utilization 0.94`` se puede servir la ventana completa de 1.048.576 tokens en una GPU de 80 GB (H100, A100) o 96 GB (RTX PRO 6000).
-- Configuracion recomendada para 262K tokens: ``--gpu-memory-utilization 0.92`` y ``--max-model-len 262144`` en una GPU de centro de datos.
-- GPUs de consumo: no hay datos de despliegue en RTX 4090 ni en otras consumer GPU; el tamaño de pesos (~60 GB) excluye en la practica una 4090 de 24 GB salvo combinaciones de descarga de pesos no documentadas.
-- Opciones de despliegue: vLLM (``vllm>=0.36.0``, ``transformers>=5.0.0``) como via principal; variantes GGUF publicadas por el mismo autor para llama.cpp, Ollama y LM Studio.
-- Latencia y throughput: no disponibles.
+- VRAM para la versión FP8: el repositorio ocupa 60,16 GB, por lo que se necesita una GPU de 80 GB (A100 80GB, H100 80GB, H200) o superior (RTX PRO 6000 Blackwell de 96 GB) con overhead de KV cache añadido.
+- VRAM para BF16: 69,10 GB, lo que exige GPU de 80 GB o múltiples GPUs más pequeñas con tensor parallelism.
+- GPU consumer: el repositorio FP8 no cabe en GPUs de 24 GB. El autor indica que las builds GGUF de 35,42-38,17 GB (`UD-IQ2_XXS`, `UD-Q2_K_XL`) "caben cómodamente en GPUs de 24 GB" según su model card, aunque el tamaño en disco supera la VRAM nominal y dependerá del offload y de la longitud de contexto.
+- Opciones de despliegue: vLLM 0.36.0 (verificado por el autor), llama.cpp / `llama-server --jinja` para GGUF y el `mmproj` BF16 para la parte multimodal. No se menciona soporte de TGI ni Ollama.
+- Velocidad declarada: 158,3 tok/s en vLLM sobre RTX PRO 6000 Blackwell para FP8; 159,0 tok/s para BF16; 181,6-185,8 tok/s para builds GGUF en la misma GPU. No hay datos de latencia ni throughput de primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Capacidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-ApexRL-FP8 (este) | 35B / 3B | 1.048.576 tokens | Vision, video, razonamiento con 4 niveles, tool calling | Apache 2.0 | Repositorio Hugging Face, vLLM |
-| maxhuangmax/Qwen4-35B-A3B-ApexRL (BF16) | 35B / 3B | 1.048.576 tokens | Identicas, sin cuantizar | Apache 2.0 | Hugging Face |
-| maxhuangmax/Qwen4-35B-A3B-ApexRL-GGUF | 35B / 3B | no disponible en la informacion suministrada | Cuantizado para llama.cpp, Ollama, LM Studio | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B / 3B | no disponible en la informacion suministrada | Segun la ficha base de Qwen | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-ApexRL-FP8 (este) | 56,8B en pesos / 3B activos | no disponible | AIME 2025 85,00 % (`avg@2`); GPQA-D 82,00 %; Eval-Bench 80,83 % | Apache-2.0 | HF, vLLM |
+| Qwen4-35B-A3B Official Base (FP8) | 35B nom. / 3B activos | no disponible | AIME 2025 88,33 %; GPQA-D 85,86 %; LiveCodeBench 62,50 % | Apache-2.0 (familia Qwen4) | HF, vLLM |
+| ApexRL-1228 BF16 | 56,8B / 3B activos | no disponible | AIME 2025 88,33 %; GPQA-D 84,34 %; LiveCodeBench 48,75 % | Apache-2.0 | HF, vLLM |
+| DeepSeek-V4.1-Flash-1214 | 748B (citado por el autor) | no disponible | no disponible | no disponible | no disponible |
+| MiniMax-M4 | 2,74T / 66B activos (citado por el autor) | no disponible | no disponible | no disponible | no disponible |
 
-No se han encontrado en la informacion disponible comparativas con modelos de otras familias (por ejemplo MoE densos de 30-40 mil millones). La referencia principal es el modelo BF16 del que procede esta cuantizacion, con arquitectura identica y un peso en VRAM notablemente superior segun el autor.
+La comparación con los modelos frontera que menciona el autor (DeepSeek-V4.1-Flash-1214 y MiniMax-M4) es solo por tamaño y requisitos de hardware, no por benchmarks verificables. No hay datos públicos en la información disponible para comparar ApexRL con alternativas MoE de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion FP8 reduce precision sobre los expertos enrutados y la tabla de embeddings n-gram; aunque el autor la describe como "casi sin perdida", no existe un informe publico de evaluacion independiente.
-- El repositorio aparece con tamano 0,0 GB y 0 descargas (estado consultado el 2026-12-27), por lo que los pesos pueden no estar subidos o la publicacion puede estar incompleta; conviene verificar el contenido real antes de desplegar.
-- Cobertura multilingue limitada a ingles y chino; no se garantiza calidad en castellano ni en otras lenguas.
-- Riesgo de alucinacion en tareas abiertas, especialmente si se activa ``reasoning_effort`` alto sin verificacion externa; el modo de razonamiento alarga las cadenas y puede aumentar el coste sin mejorar la exactitud.
-- El modelo depende de kernels FP8 y de la implementacion de vLLM 0.36.0+ y transformers 5.0.0+; versiones anteriores no funcionaran.
-- No se detallan sesgos conocidos ni datos del dataset de entrenamiento; al proceder de un fine-tuning RLVR sobre Qwen4, hereda los sesgos del modelo base.
-- La carga de 1M tokens requiere ``--kv-cache-dtype fp8`` y una GPU de 80 GB como minimo, lo cual limita la concurrencia en comparacion con contextos mas cortos.
-- No hay informacion sobre evaluacion de seguridad ni filtros de contenido integrados en esta variante.
+- Regresión en programación de competición: el autor documenta que LiveCodeBench v6 cae de 62,50 % (base) a 48,75 % (BF16) y 48,33 % (FP8), atribuido al acortamiento de cadenas de razonamiento en la SFT. No es adecuado para tareas de ICPC o algoritmia compleja sin ajuste adicional.
+- Benchmarks no independientes: todos los resultados provienen de la model card del autor, medidos en una sola GPU y, en LiveCodeBench, con subconjuntos de tamaño distinto (80, 60 y 40 problemas) y esquemas `avg`/`cons` diferentes. No son directamente comparables entre builds.
+- Repositorio con muy baja tracción (354 descargas, 0 likes) y fecha de publicación reciente (27-28 de diciembre de 2026): no hay validación externa ni auditoría de seguridad.
+- Idiomas acotados a en y zh según los metadatos; el castellano no está declarado como soportado.
+- Contexto no documentado: no se indica la longitud máxima de contexto, lo que impide planificar aplicaciones de ventana larga sin probar directamente.
+- Multimodalidad poco especificada: el `pipeline_tag` es image-text-to-text, pero la model card no detalla la arquitectura del proyector ni datos de entrenamiento visual; el único componente visual documentado es el `mmproj` BF16 del repo GGUF.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero al tratarse de un modelo derivado no deberían asumirse las garantías de la familia Qwen4 original.
+- Riesgo de alucinación no evaluado: no se han publicado mediciones de factualidad ni de tasas de alucinación.
+- Recomendación de despliegue: la versión FP8 exige hardware de 80 GB o superior; para GPUs de 24-48 GB las builds GGUF `UD-*` requieren el stack llama.cpp y una validación propia de calidad, ya que las diferencias entre niveles cuantizados no son monótonas en los datos publicados.
 
 ## Enlaces
 
-- Repositorio principal (FP8): https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-FP8
-- Modelo base BF16: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL
-- Variante GGUF: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-GGUF
-- Referencia de la arquitectura de cuantizacion (no verificada en el repositorio): Qwen/Qwen4-35B-A3B-FP8
-- vLLM: https://github.com/vllm-project/vllm
+- Modelo en Hugging Face (FP8): https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-FP8
+- Repositorio base BF16: https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL
+- Repositorio GGUF (7 niveles): https://huggingface.co/maxhuangmax/Qwen4-35B-A3B-ApexRL-GGUF
+- Framework y arnés de evaluación ApexRL-Eval-Bench: https://huggingface.co/datasets/maxhuangmax/ApexRL-Eval-Bench
+- Dataset de self-play ApexRL-Open-SelfPlay-1228: https://huggingface.co/datasets/maxhuangmax/ApexRL-Open-SelfPlay-1228
+- Perfil del autor: https://huggingface.co/maxhuangmax
+- No se proporcionan enlaces a papers, blogs, demos ni repositorios GitHub en la información disponible.

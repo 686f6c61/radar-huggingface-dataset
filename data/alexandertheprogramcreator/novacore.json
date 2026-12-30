@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AlexanderTheProgramCreator/NovaCore",
+  "slug": "alexandertheprogramcreator-novacore",
+  "author": "AlexanderTheProgramCreator",
+  "url": "https://huggingface.co/AlexanderTheProgramCreator/NovaCore",
+  "created_at": "2026-12-29T22:14:22.000Z",
+  "updated_at": "2026-12-29T22:42:00.000Z",
+  "license": "llama3.2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:llama3.2",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1235814432,
+  "parameters_human": "1.24B",
+  "storage_bytes": 807694400,
+  "storage_human": "808 MB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,119 @@
 
 ## Resumen
 
-`ml-motionsense/ml-motionsense-har` es un conjunto de clasificadores clásicos de aprendizaje automático (Extra Trees y SVM con kernel RBF) entrenados para reconocimiento de actividad humana (HAR) a partir de sensores de movimiento de telefonía móvil. El autor, `ml-motionsense`, lo publica como proyecto de la asignatura CIE 317 Machine Learning y declara haberlo preparado con asistencia de IA.
+ml-motionsense-har es un paquete de modelos de aprendizaje automático clásico para el reconocimiento de actividad humana (HAR) a partir de sensores de movimiento de teléfonos móviles. Lo desarrolla el usuario ml-motionsense en el contexto de un proyecto académico de la asignatura CIE 317 Machine Learning (el propio autor indica que el material se preparó con asistencia de IA). El problema que resuelve es la clasificación de seis actividades (caminar, correr, subir escaleras, bajar escaleras, sentarse y estar de pie) a partir de ventanas de señal de acelerómetro y giroscopio.
 
-El modelo clasifica seis actividades —caminar (`wlk`), correr (`jog`), subir escaleras (`ups`), bajar escaleras (`dws`), sentado (`sit`) y de pie (`std`)— a partir de ventanas de 2,56 s con 128 muestras a 50 Hz y 12 canales, de las que se extraen 192 características con la función `gravity_v1` del módulo `har.py`. Se distribuyen cuatro artefactos `joblib`: un modelo de fase 1 entrenado sobre MotionSense (24 personas), un modelo cross-device (49 personas, 3 teléfonos) y dos modelos adaptados que añaden las grabaciones de los cuatro miembros del equipo, entrenados con Extra Trees y con SVM.
+Su relevancia radica en el enfoque cross-device: a diferencia del modelo de fase 1, entrenado únicamente con MotionSense (24 personas, un iPhone 6s), los modelos de fase 2 se entrenaron con 49 personas y tres teléfonos (iPhone 6s, Galaxy S2 y Galaxy S4), lo que mejora la generalización a personas y dispositivos no vistos. No es una red neuronal ni un modelo de lenguaje: se trata de clasificadores tabulares clásicos (Extra Trees, SVM con kernel RBF, XGBoost, regresión logística y Random Forest) serializados con joblib y consumibles desde scikit-learn.
 
-Su relevancia es acotada: no es un modelo fundacional ni una red neuronal, sino un artefacto tabular de scikit-learn 1.10.0 que sirve como referencia reproducible de HAR con sensores inerciales y como ejemplo de adaptación cross-device mediante una función de armonización de frecuencia (`harmonise.from_50hz`). Con 0 descargas y 0 likes en el momento de la consulta, su interés es fundamentalmente académico.
+El repositorio ocupa 0,1 GB e incluye cinco modelos principales más 31 modelos adicionales de comparación (36 en total), con puntuaciones de Macro-F1 documentadas para cada combinación de tipo de modelo y conjunto de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos clásicos de scikit-learn: Extra Trees (bosque de árboles extremadamente aleatorizados) y SVM con kernel RBF; clasificación tabular sobre 192 características |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de ventanas de 2,56 s (128 muestras a 50 Hz, 12 canales) por predicción |
-| Tipos de cuantizacion | no disponible; los artefactos se serializan en `joblib`, no en formatos cuantizados |
-| Idiomas soportados | no disponible (la tarea no es lingüística; las etiquetas de actividad están en inglés) |
-| Licencia | no disponible |
-| Formato de pesos | `joblib` (`phase1_model.joblib`, `phase2_cross_device.joblib`, `phase2_adapted_all_team.joblib`, `phase2_adapted_all_team_svm.joblib`) |
+| Arquitectura | Aprendizaje automatico clasico sobre caracteristicas tabulares: Extra Trees, SVM (kernel RBF), XGBoost, regresion logistica, regresion logistica + PCA y Random Forest |
+| Parametros totales | No disponible (no aplica: no es una red neuronal; se trata de modelos de arboles y kernels) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no aplica; ventana de entrada de 2,56 s: 128 muestras a 50 Hz, 12 canales, 192 caracteristicas) |
+| Tipos de cuantizacion | No disponible (los artefactos se distribuyen en joblib sin cuantizacion) |
+| Idiomas soportados | No disponibles (modelo de senales, no de texto; las etiquetas de salida son abreviaturas: wlk, jog, ups, dws, sit, std) |
+| Licencia | No disponible |
+| Formato de pesos | joblib (scikit-learn, XGBoost y SVM serializados) |
 
 ## Arquitectura y entrenamiento
 
-No hay red neuronal ni transformer: se trata de dos familias de clasificadores supervisados de scikit-learn aplicadas a vectores de 192 características tabulares extraídas de ventanas deslizantes de 2,56 s. La ventana contiene 128 muestras a 50 Hz en 12 canales; las características provienen de la función `gravity_v1` definida en `har.py`. Los modelos de la fase 2 aplican primero `harmonise.from_50hz` sobre los datos de entrada para homogeneizar la frecuencia de muestreo entre dispositivos.
+Los modelos no emplean aprendizaje profundo. La entrada se transforma en un vector de 192 caracteristicas tabulares (`gravity_v1` en `har.py`) extraidas de ventanas de 2,56 segundos con 128 muestras a 50 Hz y 12 canales de sensores. Sobre esa representacion se entrenan clasificadores de seis actividades: Extra Trees como modelo principal de la fase 1, y en la fase 2 cuatro variantes cross-device (Extra Trees, SVM RBF, XGBoost y una variante de Extra Trees adaptada con los miembros del equipo), todas precedidas por la armonizacion de senal `harmonise.from_50hz`.
 
-El entrenamiento se apoya en cuatro fuentes de datos: MotionSense (Malekzadeh et al., 2019), con 24 personas; Shoaib et al. (2014); RealWorld (Sztyler y Stuckenschmidt, 2016), accedido a través de DAGHAR; y grabaciones propias del equipo. El modelo de fase 1 usa MotionSense; el modelo cross-device amplía a 49 personas y tres teléfonos; los dos modelos adaptados añaden las grabaciones de los cuatro miembros del equipo. No se documentan número de tokens (no procede), técnicas de RLHF/DPO ni procesos de ajuste alineados, al tratarse de aprendizaje supervisado clásico con validación *leave-one-subject-out* sobre los cuatro participantes del equipo.
+El entrenamiento cross-device combina tres fuentes: MotionSense (24 personas, iPhone 6s), Shoaib (10 personas, Galaxy S2) y RealWorld (15 personas, Galaxy S4), con un total de 49 personas y 3 telefonos, y un numero balanceado de ventanas por telefono y actividad (11.340 en total, igual que el conjunto solo de MotionSense con el que se compara). La validacion se hace por persona (5 folds por persona), de modo que una persona nunca aparece simultaneamente en entrenamiento y test. Los modelos `adapted` incorporan adicionalmente datos de los cuatro miembros del equipo, que son los que figuran como evaluadores en la tabla de resultados; por tanto, su puntuacion esperada corresponde a la fila de validacion leave-one-person-out (0,821 con XGBoost). El repositorio contiene 36 modelos resultantes de cruzar 6 tipos de modelo con 6 conjuntos de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de seis actividades humanas: caminar (`wlk`), correr (`jog`), subir escaleras (`ups`), bajar escaleras (`dws`), sentado (`sit`) y de pie (`std`).
-- Entrada tabular: ventanas de 2,56 s con 128 muestras a 50 Hz y 12 canales, vectorizadas en 192 características.
-- Adaptación cross-device: las variantes de fase 2 incorporan armonización de frecuencia mediante `harmonise.from_50hz`.
-- Inferencia por lotes sobre listas de ventanas (`har.predict(model, W)`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües, de visión ni de audio; la entrada es exclusivamente señal inercial tabulada.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Clasificacion de seis actividades humanas a partir de sensores de movimiento: walking (`wlk`), jogging (`jog`), walking upstairs (`ups`), walking downstairs (`dws`), sitting (`sit`) y standing (`std`).
+- Clasificacion tabular a partir de 192 caracteristicas derivadas de ventanas de 2,56 s a 50 Hz con 12 canales.
+- Generalizacion cross-device: los modelos de fase 2 estan entrenados para funcionar con telefonos y personas no vistos en el entrenamiento.
+- Admite adaptacion ligera con datos propios: la variante `adapted` incorpora 4 personas adicionales y reporta una mejora de Macro-F1 de 0,769 a hasta 0,821 en XGBoost.
+- Importable directamente con scikit-learn mediante joblib, sin dependencia de GPU ni de librerias de inferencia de redes neuronales.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, capacidad de agentes ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Monitorización de actividad en aplicaciones móviles de salud: el modelo clasifica en tiempo real ventanas de 2,56 s procedentes del acelerómetro y giroscopio del teléfono y permite construir informes diarios de actividad física (caminar, correr, escaleras, sedestación y bipedestación).
-- Detección de sedentarismo en estudios de bienestar: las clases `sit` y `std` permiten cuantificar tiempo sentado frente a tiempo de pie con actualizaciones cada 2,56 s, útiles para recordatorios de pausa activa.
-- Adaptación a dispositivos heterogéneos: las variantes de fase 2, entrenadas con 49 personas y tres teléfonos y con armonización a 50 Hz, sirven de base para despliegues donde el parque de terminales es diverso.
-- Investigación académica en HAR: como línea base clásica frente a modelos profundos, con métrica documentada (macro-F1) y protocolo *leave-one-subject-out* reproducible.
-- Prototipado rápido sin GPU: al ser artefactos de scikit-learn cargados con `joblib`, se ejecutan en CPU y permiten validar pipelines de características (`gravity_v1`) antes de invertir en entrenamiento neuronal.
-- Integración en pipelines de análisis de grabaciones: la API `har.load_recordings` + `har.make_windows` + `har.predict` permite procesar carpetas de grabaciones convertidas al formato MotionSense en scripts de análisis por lotes.
-- Sistemas de detección de caídas o cambios de estado postural (sentado/de pie) como componente previo, aunque el modelo no incluye una clase específica de caída y requeriría entrenamiento adicional.
+- Monitorizacion de actividad en aplicaciones moviles: el modelo clasifica la actividad del usuario en ventanas de 2,56 s con 192 caracteristicas, con una latencia de inferencia propia de Extra Trees o SVM (del orden de microsegundos a milisegundos por ventana), por lo que puede ejecutarse en el propio telefono sin servidor.
+- Deteccion de actividad cross-device en flotas heterogeneas: al haberse entrenado con tres modelos de telefono distintos, es adecuado para aplicaciones que se despliegan sobre Android e iPhone sin reentrenar por dispositivo.
+- Seguimiento de ejercicio y salud: distingue caminar, correr y subir o bajar escaleras con Macro-F1 de 0,918 sobre personas nuevas de los datasets publicos (5 folds por persona), cifra util para contabilizar escaleras o estimar intensidad sin modelos neuronales.
+- Deteccion de sedentarismo: la distincion entre `sit` y `std` permite generar avisos de permanencia sentado o de cambio de postura en aplicaciones de bienestar laboral.
+- Personalizacion en el dispositivo con pocos datos: el flujo documentado de los modelos `adapted` muestra que anadir los datos de cuatro usuarios mejora el Macro-F1 de 0,769 a 0,821 (XGBoost) en los propios telefonos de esos usuarios, lo que sirve de patron para entrenar calibraciones por usuario en produccion.
+- Pipeline de investigacion reproducible en HAR: los 36 modelos y sus puntuaciones permiten comparar seis familias de clasificadores y seis regimenes de entrenamiento bajo la misma extraccion de caracteristicas (`harmonise.py` y `gravity_v1`), util como linea base para futuros trabajos.
+- Analisis de sensores en dispositivos con restricciones de computo: al requerir solo CPU y pesos del orden de decenas de megabytes dentro de un repositorio de 0,1 GB, encaja en gateways, Raspberry Pi o telemetria embebida donde no cabe un modelo profundo.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor: macro-F1 sobre los teléfonos propios del equipo, media de cuatro personas, con la persona evaluada siempre fuera del entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible en el sentido de MMLU, HumanEval o GSM8K (el modelo no es de lenguaje). Los datos de evaluacion proporcionados son de Macro-F1 por persona, con la persona de test fuera del entrenamiento:
 
-| Datos de entrenamiento | Extra Trees | SVM (RBF) |
+| Evaluacion (Macro-F1, Extra Trees) | Entrenado solo con MotionSense | Entrenado con datos cross-device |
 |---|---|---|
-| Modelo de fase 1 sin cambios | 0,679 | 0,700 |
-| Cross-device | 0,769 | 0,761 |
-| Cross-device + resto de miembros del equipo | 0,789 | 0,805 |
+| Personas nuevas de los datasets publicos (5 folds por persona) | 0,886 | 0,918 |
+| Cuatro miembros del equipo, cinco telefonos | 0,720 | 0,769 |
 
-Notas: los dos ficheros adaptados se entrenaron con los cuatro miembros del equipo, por lo que no hay sujeto reservado para evaluarlos; su puntuación esperada es la de la última fila, medida dejando una persona fuera cada vez. Sin las 13 grabaciones del equipo que no se parecen a grabaciones originales de teléfono (temporización perfectamente uniforme y gravedad ruidosa), el modelo cross-device + equipo obtiene 0,839 con Extra Trees.
+Resultados en los telefonos propios de los cuatro miembros del equipo (media de cuatro personas, persona de test fuera del entrenamiento):
 
-No se han publicado resultados en benchmarks estándar tipo MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
+| Datos de entrenamiento | Extra Trees | SVM | XGBoost |
+|---|---|---|---|
+| Modelo de fase 1, sin cambios | 0,679 | 0,700 | 0,671 |
+| Cross-device | 0,769 | 0,761 | 0,763 |
+| Cross-device + otros miembros del equipo | 0,789 | 0,805 | 0,821 |
+
+Matriz completa de los 36 modelos por Macro-F1 (conjunto de entrenamiento frente a familia de modelo):
+
+| Entrenado con | Regresion logistica | Regresion logistica + PCA | SVM | Random Forest | Extra Trees | XGBoost |
+|---|---|---|---|---|---|---|
+| MotionSense, formato original (24 personas) | 0,700 | 0,736 | 0,700 | 0,657 | 0,679 | 0,671 |
+| MotionSense, formato comun (24 personas) | 0,775 | 0,773 | 0,731 | 0,685 | 0,720 | 0,710 |
+| MotionSense, formato comun + equipo | 0,830 | 0,808 | 0,780 | 0,756 | 0,756 | 0,789 |
+
+Nota: el modelo elegido por los autores es `phase2_adapted_all_team_xgboost.joblib`. Los tres ficheros `adapted` se entrenaron con los cuatro miembros del equipo, por lo que su puntuacion esperada es la de la ultima fila, obtenida dejando una persona fuera cada vez.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU y los modelos son artefactos `joblib` de Extra Trees y SVM sobre vectores de 192 características.
-- GPU recomendadas: ninguna; no se requiere GPU.
-- Cabe en cualquier equipo: incluso en Raspberry Pi o en el propio teléfono si se porta el modelo, dado el tamaño reducido de los clasificadores.
-- Despliegue: scikit-learn 1.10.0 obligatorio según la model card (`pip install -r requirements.txt`), con carga vía `joblib`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: no disponible; el coste esperado por ventana es de microsegundos a milisegundos por inferencia de árboles o SVM, pero el autor no publica mediciones.
-- Coste de características: cada ventana de 128 muestras × 12 canales se transforma en 192 características con `gravity_v1`, paso que domina el coste computacional frente a la predicción.
+- VRAM: no aplica; los modelos corren en CPU y no requieren GPU.
+- GPU recomendadas: no disponible (ninguna necesaria; cualquier CPU es suficiente).
+- Cabe en hardware consumer: si, en portatiles, telefonos y placas como Raspberry Pi, dado que el repositorio completo ocupa 0,1 GB y los modelos principales son ficheros joblib de Extra Trees, SVM, XGBoost o regresion logistica.
+- Opciones de despliegue: carga directa con `joblib.load` y scikit-learn (para los modelos XGBoost se requiere tambien la libreria xgboost). No se documentan opciones de vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles de forma explicita en la model card; la inferencia sobre un vector de 192 caracteristicas en Extra Trees, SVM o regresion logistica es del orden de microsegundos a milisegundos por ventana en CPU, pero no se han publicado mediciones.
+- Requisito de proceso previo: el pipeline de armonizacion `harmonise.from_50hz` y la extraccion `gravity_v1` (192 caracteristicas) se ejecutan antes de la inferencia y forman parte del coste real del sistema.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `ml-motionsense/ml-motionsense-har` | Extra Trees / SVM (scikit-learn) | no disponible | Ventana de 2,56 s (128×12) | Macro-F1 0,679-0,805 en 4 sujetos propios | no disponible | Hugging Face (0 descargas) |
-| HAR basado en CNN/LSTM sobre MotionSense (referencias habituales de la literatura) | Red neuronal | no disponible | Ventanas temporales | no disponible | no disponible | Literatura académica / repos públicos |
-| DAGHAR (agregador de datasets HAR) | Conjunto de datasets de referencia | no aplica | Sensores inerciales | no aplica | no disponible | Fuente citada por el autor |
+Los terminos de comparacion naturales son los propios modelos de la fase 1 del mismo repositorio y los modelos de la literatura de HAR basados en aprendizaje profundo, cuyas cifras no se proporcionan en la informacion disponible.
 
-El autor no publica comparativas frontales con otros modelos de HAR; los datos de alternativas no están disponibles en la información proporcionada.
+| Modelo | Datos de entrenamiento | Contexto / entrada | Macro-F1 en telefonos propios | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `phase1_model.joblib` (Extra Trees) | MotionSense, 24 personas, 1 telefono | Ventana de 2,56 s, 192 caracteristicas | 0,679 | No disponible | Hugging Face |
+| `phase2_cross_device.joblib` (Extra Trees) | 49 personas, 3 telefonos (datos publicos) | Ventana de 2,56 s, 192 caracteristicas | 0,769 | No disponible | Hugging Face |
+| `phase2_adapted_all_team_xgboost.joblib` (XGBoost) | Cross-device + 4 miembros del equipo | Ventana de 2,56 s, 192 caracteristicas | 0,821 (esperado, leave-one-out) | No disponible | Hugging Face |
+| Modelos profundos tipo CNN/LSTM de HAR | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+Comparativa por familia de modelo dentro del repositorio: en formato comun con datos del equipo, la regresion logistica obtiene 0,830 y supera a Extra Trees (0,756) y XGBoost (0,789) en el conjunto MotionSense + equipo, mientras que en los telefonos propios el mejor es XGBoost adaptado (0,821). No hay informacion sobre modelos externos comparables en tamano, contexto, rendimiento, licencia y disponibilidad mas alla de los datasets citados.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: la model card advierte de que no se encontró licencia para los datos de Shoaib et al., por lo que deben revisarse los términos antes de redistribuir los modelos.
-- Riesgo para la cadena de suministro: los ficheros `joblib` pueden ejecutar código al cargarse; la propia model card indica que solo se carguen desde fuentes de confianza.
-- Muestra de evaluación pequeña: cuatro personas de test; diferencias de unas pocas centésimas no son concluyentes.
-- Clase débil: caminar (`wlk`) se confunde a menudo con escaleras, sobre todo en un pequeño número de grabaciones.
-- Datos sintéticos o atípicos: 13 grabaciones del equipo usadas en entrenamiento y test no se parecen a grabaciones reales de teléfono (temporización perfectamente uniforme, gravedad ruidosa); eliminarlas sube el macro-F1 de 0,789 a 0,839 en Extra Trees.
-- Modelos adaptados sin test independiente: al entrenarse con los cuatro miembros del equipo, no queda sujeto reservado para evaluarlos; las cifras son estimaciones *leave-one-out*.
-- Dependencia de versión: se exige scikit-learn 1.10.0; otras versiones pueden romper la compatibilidad de los artefactos `joblib`.
-- Sin características de robustez documentadas: no se informa de calibración, umbrales de confianza ni detección de actividad fuera de las seis clases.
-- Idiomas y dominio: etiquetas y documentación en inglés; el modelo no procesa texto ni imágenes.
+- Licencia no disponible: no hay licencia declarada en el repositorio ni en la model card, por lo que el uso comercial no esta autorizado de forma explicita; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
+- Modelo de ambito academico: el autor lo presenta como trabajo de la asignatura CIE 317 y advierte de que se preparo con asistencia de IA; no hay proceso de validacion externo ni mantenimiento declarado.
+- Evaluacion muy reducida: las cifras de los telefonos propios se obtienen con solo cuatro personas y cinco telefonos, y el numero de descargas y likes es cero en la fecha de la informacion.
+- Riesgo de sobreajuste al dominio: el rendimiento cae de 0,918 sobre personas de los datasets publicos a 0,769-0,821 sobre telefonos propios, lo que indica sensibilidad a cambios de dispositivo, colocacion del telefono y estilo de movimiento.
+- Seis clases cerradas: cualquier actividad fuera de `wlk`, `jog`, `ups`, `dws`, `sit` y `std` se forzara a una de las seis etiquetas, sin deteccion de clase desconocida.
+- Dependencia del preprocesado: los modelos `cross_device` y `adapted` exigen ejecutar `harmonise.from_50hz`; usarlos con el formato original sin armonizar previsiblemente degradara el resultado, segun la propia tabla del autor (por ejemplo, 0,679 frente a 0,720 en Extra Trees).
+- Los ficheros `adapted` contienen datos de los cuatro miembros del equipo en entrenamiento: no son independientes de las metricas publicadas para esos mismos usuarios, y carecen de evaluacion con personas totalmente externas.
+- Sesgos conocidos no documentados: no se detalla composicion demografica de los datasets de entrenamiento ni posibles sesgos por edad, sexo o condicion fisica.
+- Idiomas: no aplica; las salidas son abreviaturas de actividad en ingles y no se declara soporte multilingue.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto; el riesgo equivalente es clasificacion erronea de la actividad.
+- No hay informacion sobre latencia, consumo energetico ni rendimiento en tiempo real en dispositivos concretos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ml-motionsense/ml-motionsense-har
-- MotionSense (Malekzadeh et al., 2019): no disponible (referencia bibliográfica citada en la model card, sin URL)
-- Shoaib et al. (2014): no disponible (referencia bibliográfica citada, sin URL)
-- RealWorld (Sztyler y Stuckenschmidt, 2016), vía DAGHAR: no disponible (referencia citada, sin URL)
-- Repositorio o paper del proyecto CIE 317: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/ml-motionsense/ml-motionsense-har
+- Codigo y notebook: https://github.com/m7mdlgd/ML-MotionSense
+- Listado de los 36 modelos: https://huggingface.co/ml-motionsense/ml-motionsense-har/blob/main/all_models/models.csv
+- Modelo de fase 1: https://huggingface.co/ml-motionsense/ml-motionsense-har/blob/main/phase1_model.joblib
+- Modelos cross-device y adaptados: https://huggingface.co/ml-motionsense/ml-motionsense-har/blob/main/phase2_cross_device.joblib , https://huggingface.co/ml-motionsense/ml-motionsense-har/blob/main/phase2_adapted_all_team.joblib , https://huggingface.co/ml-motionsense/ml-motionsense-har/blob/main/phase2_adapted_all_team_svm.joblib , https://huggingface.co/ml-motionsense/ml-motionsense-har/blob/main/phase2_adapted_all_team_xgboost.joblib
+- Modelos por conjunto de entrenamiento (carpetas de `all_models/`): https://huggingface.co/ml-motionsense/ml-motionsense-har/tree/main/all_models
+- Datasets citados en la model card: MotionSense, Shoaib y RealWorld (no se proporcionan URL en la informacion disponible)

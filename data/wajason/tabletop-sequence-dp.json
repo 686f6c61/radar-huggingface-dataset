@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "wajason (黃琮竣) – Models - Hugging Face",
+      "url": "https://huggingface.co/wajason/models",
+      "snippet": "vor 4 Tagen ... AI & ML interests. None yet. Recent Activity. updated a dataset 2 ... wajason/tabletop-sequence-dp. Robotics • 98.4M • Updated 2 days ago ..."
+    }
+  ]
 }

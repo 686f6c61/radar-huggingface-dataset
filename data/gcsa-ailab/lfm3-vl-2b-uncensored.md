@@ -1,102 +1,89 @@
 # GCSA-AiLab/LFM3-VL-2B-Uncensored
 
 ## Resumen
+LFM3-VL-2B-Uncensored es una modificación de comunidad del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab. Combina un modelo de lenguaje LFM3 de 1,73B de parámetros con un codificador de visión de 164M y un proyector de 25M, para un total de 1,92B de parámetros, y está orientado a comprender imágenes y vídeo en dispositivo. Acepta texto, imágenes y vídeo (el procesador de vídeo de origen usa 2 fps por defecto) y genera exclusivamente texto.
 
-LFM3-VL-2B-Uncensored es una variante comunitaria del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab. Se trata de un modelo de vision-lenguaje (image-text-to-text) de aproximadamente 1.920 millones de parametros totales, orientado a inferencia en dispositivo (edge) y con una ventana de contexto de 128.000 tokens compartida entre imagen, video, texto y salida generada.
+El cambio principal respecto al original es una alteración de tipo abliteration aplicada a las proyecciones de atención de los componentes de atención para reducir el comportamiento de rechazo (refusal behavior). Esa modificación puede afectar las salvaguardas y el comportamiento de negativa del modelo, por lo que el autor la etiqueta como archivo público y advierte de que debe validarse en la tarea concreta.
 
-La modificacion respecto al modelo original consiste en la aplicacion de Abliterix sobre las proyecciones de atencion, una tecnica de "abliteracion" que elimina direcciones asociadas al rechazo en los pesos del modelo. El resultado es un derivado que, segun el autor, puede alterar el comportamiento de rechazo y las salvaguardas del modelo base, por lo que debe validarse en la tarea concreta antes de usarlo en produccion.
-
-Su relevancia actual radica en que combina un modelo multimodal compacto (1,73B de lenguaje + 164M de encoder visual + 25M de proyector) con un contexto muy amplio para su tamano, lo que permite ejecutarlo en hardware de consumo o en dispositivos edge, y ofrece variantes cuantizadas (INT4, INT8, NVFP4, FP8, BF16) en un repositorio de archivo.
+Es relevante ahora porque permite ejecutar un modelo multimodal con 128.000 tokens de contexto en hardware de borde o consumo, y porque el repositorio ofrece versiones cuantizadas separadas (INT4, INT8, NVFP4, FP8 y BF16) para no descargar el paquete completo de 13,1 GB. Además, la ventana de contexto es compartida entre imágenes, fotogramas de vídeo, texto y salida generada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3-VL (modelo de lenguaje LFM3 + encoder visual + proyector); familia `lfm3_vl` |
-| Parametros totales | 1.918.181.888 (aprox. 1,92B): 1,73B lenguaje + 164M encoder visual + 25M proyector |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens compartidos por imagenes, frames de video, texto y salida |
-| Tipos de cuantizacion | INT4, INT8, NVFP4, FP8 y BF16 (variantes publicadas en el archivo) |
-| Idiomas soportados | en, zh (el modelo base declara 16 idiomas; la ficha de este derivado lista en y zh) |
-| Licencia | lfm1.0 (LFM Open License v1.0, marcada como `other`) |
-| Formato de pesos | safetensors (BF16 / compressed-tensors) |
-| Modelo base | LiquidAI/LFM3-VL-2B |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 13,1 GB |
-| Fecha de creacion / actualizacion | 2026-11-05 / 2026-12-16 |
-| Descargas / likes | 213 / 2 |
+| Arquitectura | LFM3 de lenguaje + codificador de vision + proyector (multimodal, imagen-texto a texto) |
+| Parametros totales | 1.918.181.888 (aprox. 1,92B): 1,73B de LM, 164M de vision y 25M de proyector |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 128.000 tokens compartidos entre imagenes, video, texto y salida |
+| Tipos de cuantizacion | BF16 (original), INT4, INT8, NVFP4, FP8; formato compressed-tensors |
+| Idiomas soportados | en, zh (el modelo original declara 16 idiomas; esta ficha solo confirma en y zh) |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | safetensors, con variantes compressed-tensors |
 
 ## Arquitectura y entrenamiento
+La base es LFM3-VL-2B de Liquid AI: un modelo de lenguaje LFM3 (familia Liquid Foundation Models, de arquitectura propia) acoplado a un codificador de visión propietario de 164M de parámetros y un proyector de 25M que alinea las representaciones visuales con el espacio del lenguaje. El procesador de vídeo del modelo de origen muestrea dos fotogramas por segundo por defecto y cada fotograma consume parte de la ventana de contexto de 128.000 tokens.
 
-El modelo sigue la arquitectura LFM3-VL de Liquid AI: un modelo de lenguaje LFM3 de 1,73B de parametros acoplado a un encoder visual propio de 164M y un proyector de 25M que alinea las representaciones visuales con el espacio del modelo de lenguaje. El contexto total de 128.000 tokens es compartido entre las imagenes, los frames de video, el texto de entrada y el texto generado. El procesador de video del modelo original muestrea por defecto dos frames por segundo, y cada frame consume parte de la ventana de contexto.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base, ya que la model card disponible no lo detalla. La innovacion especifica de este derivado es la modificacion Abliterix sobre las proyecciones de atencion, que busca reducir las direcciones de rechazo aprendidas por el modelo original. No se documentan cambios en el encoder visual ni en el proyector.
+La variante de GCSA-AiLab aplica cambios de tipo Abliterix (abliteration) sobre las proyecciones de atención del modelo base. No se dispone de detalles sobre el dataset de ajuste, el número de tokens de entrenamiento, la composición de los datos ni sobre técnicas de alineación como RLHF o DPO. El modelo está afiliado al modelo base LiquidAI/LFM3-VL-2B, y las magnitudes de pesos coinciden con él.
 
 ## Capacidades
-
-- Generacion de texto a partir de texto e imagenes (image-text-to-text).
-- Comprension de video: el modelo base admite entrada de video mediante un procesador compatible, con muestreo de dos frames por segundo por defecto.
-- Lectura de documentos, graficos y capturas de pantalla de aplicaciones.
-- Localizacion de objetos y descripcion de sus posiciones relativas en la imagen.
-- Conversacion multi-turno con contexto largo (hasta 128.000 tokens compartidos).
-- Capacidades multilingues segun el modelo base (16 idiomas); este derivado declara en y zh.
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generación de texto y razonamiento en inglés y chino.
+- Comprensión de imágenes: lectura de documentos, gráficos y pantallas de aplicaciones.
+- Localización de objetos y descripción de posiciones relativas.
+- Comprensión de vídeo mediante muestreo de fotogramas (2 fps por defecto en el procesador original) combinada con texto y salida dentro de la misma ventana de 128.000 tokens.
+- Conversación de múltiples turnos (pipeline image-text-to-text, etiqueta conversational).
+- La versión Uncensored reduce el filtrado de seguridad: el autor advierte de que puede generar contenido sensible, controvertido o inapropiado.
+- Soporte de tool calling o function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Analisis de documentos escaneados: el modelo puede extraer texto y estructura de facturas, formularios o informes en imagen, aprovechando su encoder visual y el contexto de 128.000 tokens para procesar documentos extensos en una sola pasada.
-- Revision de capturas de interfaz: util para generar descripciones o localizar elementos en capturas de aplicaciones moviles o de escritorio, un escenario habitual en QA de software y en automatizacion de pruebas.
-- Descripcion de graficos y tablas: el modelo base esta disenado para leer graficos, por lo que puede resumir tendencias o extraer valores de figuras en informes tecnicos.
-- Procesamiento de video de vigilancia o grabaciones: con el muestreo de dos frames por segundo del procesador original, puede resumir eventos en clips cortos, siempre que el runtime soporte entrada de video.
-- Asistente visual en dispositivo edge: al ser un modelo de 1,92B con variantes INT4 e INT8, puede desplegarse en portatiles o dispositivos con poca VRAM para tareas de descripcion de imagen sin conexion.
-- Investigacion sobre alineacion y rechazo: al ser una variante abliterada, es util para estudiar como la eliminacion de direcciones de rechazo afecta al comportamiento del modelo en tareas sensibles, comparandolo con el modelo base.
-- Generacion de descripciones accesibles: puede producir texto alternativo para imagenes en aplicaciones de accesibilidad, con la ventaja de ejecutarse localmente.
+- Análisis de documentos y facturas en el borde: el modelo lee documentos y gráficos con una ventana de 128.000 tokens; puede procesar lotes de páginas con su texto asociado antes de resumir o extraer campos.
+- Accesibilidad en dispositivos móviles: describir escenas y posiciones relativas de objetos apoya aplicaciones de asistencia visual en hardware de consumo, con el codificador de visión de 164M como coste adicional al LM de 1,73B.
+- Automatización de soporte técnico con capturas: clasificar pantallas de aplicaciones e incidencias a partir de imágenes y mantener conversaciones multiplo de turno, aunque requiere revisión previa del comportamiento de negativa por la alteración de atención.
+- Control de calidad industrial con vídeo de baja cadencia: el muestreo a 2 fps permite revisar procesos con 128.000 tokens de contexto combinando fotogramas y texto; antes hay que validar la versión cuantizada elegida.
+- Investigación en seguridad de modelos: como derivado con abliteration, sirve para estudiar diferencias de refusal y salvaguardas frente al modelo original en entornos controlados.
+- Prototipado de agentes multimodales en entornos de laboratorio: usar la versión INT4 o INT8 para hacer rápidas pruebas de pipeline imagen-texto a texto en una GPU de consumo, sin depender del paquete completo de 13,1 GB.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en BF16, aproximadamente 3,8 GB solo para pesos (1,92B x 2 bytes), mas overhead de activaciones y cache KV; en INT8, alrededor de 1,9 GB; en INT4, alrededor de 1 GB.
-- GPU recomendadas: el modelo esta orientado a edge, por lo que es adecuado para GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria; en servidor, A100 o H100 no son necesarias pero funcionan.
-- Cabe en GPU de consumo: si, en la mayoria de GPU con 4 GB o mas de VRAM usando cuantizacion INT4 o INT8; en BF16 requiere al menos 6-8 GB para margen de contexto.
-- Opciones de despliegue: Transformers (variantes BF16, INT8, INT4, FP8, NVFP4 publicadas); no se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
-- Nota: la entrada de video requiere un procesador y runtime compatibles, y el consumo de contexto de los frames reduce la ventana disponible para texto.
+- VRAM estimada para inferencia: en BF16 los 1,92B de parámetros equivalen a unos 3,8 GB solo de pesos; en INT8 baja a unos 1,9 GB y en INT4 a unos 1 GB, sin contar la memoria del contexto de 128.000 tokens y las imágenes o fotogramas procesados.
+- GPU recomendadas: no hay datos específicos publicados; el repositorio está etiquetado como edge y las versiones NVFP4/FP8 apuntan a GPUs con aceleración nativa de esos formatos.
+- GPU de consumo: con 1,92B de parámetros cabe en tarjetas de consumo con 6-8 GB de VRAM en cuantización INT4/INT8, aunque la ventana de contexto larga en imágenes y vídeo puede aumentar el consumo.
+- Despliegue: transformers con las variantes cuantizadas publicadas; el modelo de origen incluye los formatos compressed-tensors. No hay confirmación de soporte en vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored (este) | 1,92B | 128.000 tokens | lfm1.0 | Hugging Face, variantes cuantizadas |
-| LiquidAI/LFM3-VL-2B (base) | 1,92B | 128.000 tokens | lfm1.0 | Hugging Face |
-| Alternativas multimodales de ~2B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GCSA-AiLab/LFM3-VL-2B-Uncensored | 1,92B (1,73B LM + 164M visión + 25M proyector) | 128.000 tokens | Texto, imagen, vídeo -> texto | LFM Open License v1.0 | HF, variantes INT4/INT8/NVFP4/FP8/BF16 |
+| LiquidAI/LFM3-VL-2B | 1,92B (mismas proporciones) | 128.000 tokens | Texto, imagen, vídeo -> texto | LFM Open License v1.0 | HF, modelo base oficial |
+| Otros modelos multimodales de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base del que deriva.
+El único comparable directo con datos completos es el modelo base oficial; las diferencias documentadas son las modificaciones de abliteration en las proyecciones de atención y el comportamiento de refusal, no la arquitectura ni las magnitudes.
 
 ## Limitaciones y advertencias
-
-- La modificacion Abliterix puede alterar el comportamiento de rechazo y las salvaguardas del modelo original; el autor recomienda validar el formato exacto en la tarea antes de usarlo.
-- Riesgo de alucinacion inherente a modelos de lenguaje de 1,73B, especialmente en tareas de razonamiento complejo o lectura de documentos densos.
-- La ventana de 128.000 tokens es compartida entre imagenes, frames de video, texto y salida; el video consume contexto rapidamente (dos frames por segundo por defecto).
-- Idiomas declarados en esta ficha: en y zh; aunque el modelo base soporta 16 idiomas, no se garantiza el rendimiento en castellano.
-- La licencia lfm1.0 (LFM Open License v1.0) es una licencia "other" con posibles restricciones de uso comercial; debe revisarse el archivo LICENSE antes de desplegar en produccion.
-- El repositorio es un archivo de 13,1 GB con multiples variantes; descargar el conjunto completo es innecesario y debe seleccionarse la variante concreta.
-- No se documenta soporte de tool calling ni de modo de razonamiento, lo que limita su uso en pipelines de agentes.
-- El modelo base no documenta datos de entrenamiento ni evaluaciones de sesgo; no hay informacion sobre sesgos conocidos.
+- Filtrado de seguridad reducido: el autor advierte de la posible generación de contenido sensible, controvertido o inapropiado, y recomienda supervisión en tiempo real y revisión manual.
+- No apto para todos los públicos: puede ser inapropiado en entornos públicos, para menores o en aplicaciones con requisitos altos de seguridad.
+- No incluye garantías de seguridad por defecto; el autor declara no responsabilizarse de las consecuencias de su uso.
+- La alteración de atención puede cambiar el comportamiento de respuesta ante peticiones que antes eran rechazadas; conviene validar el formato exacto y el comportamiento en la tarea antes de usarlo.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible de forma específica; el modelo base no documenta tasas.
+- Idioma y contexto: en la ficha de este derivado solo figuran inglés y chino, mientras que el original declara 16 idiomas; la ventana de 128.000 tokens es compartida entre imágenes, vídeo, texto y salida, por lo que el contexto efectivo se reduce al procesar medios.
+- Licencia: LFM Open License v1.0 del modelo de origen; deben revisarse las condiciones de uso comercial aplicadas a los derivados.
+- Uso en producción: el autor recomienda uso en investigación o entornos controlados y evitar el despliegue directo en producción o aplicaciones comerciales expuestas al público.
+- El repositorio se presenta como archivo público con varias versiones cuantizadas: descargar la versión concreta para evitar el paquete de 13,1 GB.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored
-- Repositorio de archivo: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive
+- Hugging Face del modelo: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored
+- Archivo y ficheros: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/tree/main
+- Versión INT4: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-INT4
+- Versión INT8: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-INT8
+- Versión NVFP4: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4
+- Versión FP8: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8
+- Versión BF16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Configuracion oficial del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
-- Variante INT4: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-INT4
-- Variante INT8: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-INT8
-- Variante NVFP4: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4
-- Variante FP8: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8
-- Variante BF16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16
-- Documentacion tecnica (ingles): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md
-- Documentacion tecnica (chino): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-zh-CN.md
-- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/LICENSE
+- Configuración oficial del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
+- Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/LICENSE

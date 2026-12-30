@@ -2,103 +2,110 @@
 
 ## Resumen
 
-`mawadi_tawaqquf` (denominado en la model card como *Deterministic Citation-Lock Engine*, GH-33 Mawāḍiʿ + GH-24 Tawaqquf) es un paquete de Python independiente desarrollado por el usuario `enver`. No es un modelo neuronal de pesos abiertos, sino una capa determinista de verificación de citas y sujeción (*lock*) de citas verbatim que se interpone entre un LLM (por ejemplo, `enver/rootformer-v17.12-muhaqqiq-musaddiq`, 27B) y el consumidor final, ya sea mediante SDK de Python o como proxy inverso compatible con OpenAI y vLLM.
+`mawadi_tawaqquf` es un paquete Python independiente y un proxy inverso compatible con OpenAI/vLLM, publicado por el usuario `enver` bajo licencia Apache 2.0. No es un modelo de lenguaje sino un motor determinista de verificacion de citas: intercepta las respuestas de un LLM y bloquea cada fragmento citado contra un corpus de autoridad (el Coran en doble ortografia Uthmani/Imla'i y 70 obras clasicas sunies), sustituyendo las citas no verificables por una abstencion explicita en arabe. Su motivacion es mitigar las citas textuales fabricadas en dominios de arabe clasico y coranico, un problema especialmente grave en modelos especializados.
 
-El problema que resuelve es la fabricación de citas textuales en salida árabe clásica y coránica: cada tramo de cita detectado se fuerza a coincidir con una copia verbatim de la autoridad indexada (mínimo 4 palabras normalizadas para el Corán en ortografía doble Uthmānī/Imlāʾī; mínimo 5 palabras normalizadas contiguas para pasajes de Turāth, hasta 24 palabras mostradas con etiqueta canónica), o bien se sustituye por una abstención explícita de tipo *Tawaqquf*. El texto no citado se preserva byte a byte.
+La innovacion es de tipo "citation lock": o bien se copia literalmente el pasaje de la autoridad (minimo 4 palabras normalizadas en Coran, 5 en Turath, hasta 24 palabras visibles mas etiqueta canonica), o bien se emite `[توقف — لا أدري: استشهاد غير محقق في المواضع]`. El texto no citado que rodea a los spans se preserva byte a byte. El autor declara explicitamente que no es un filtro neuronal de alucinaciones ni un verificador de hechos de mundo abierto.
 
-Es relevante porque propone un enfoque híbrido neurálgico-determinista: en lugar de pedir al modelo que "no alucine", el motor intercepta y bloquea la cita en la capa de salida. La librería declara soporte para 6.236 versículos coránicos en doble ortografía y 70 obras sunníes clásicas con 322.076 pasajes indexados en SQLite con FTS5.
+La relevancia actual radica en que se presenta como capa de seguridad desplegable delante de modelos como `enver/rootformer-v17.12-muhaqqiq-musaddiq` (27B) o `Rootformer-Native-1.45B v8a`, con resultados de evaluacion auditada por DSH en los que la precision aceptada pasa de 0,13 a 1,00 y las citas verbatim exactas de 0% a 89-94%. El repositorio tiene 13 descargas y 0 likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor determinista basado en reglas (no neuronal); paquete Python con proxy inverso OpenAI/vLLM |
-| Parametros totales | No aplica (0 parámetros; el motor opera sobre el texto de salida) |
-| Parametros activos | No aplica |
-| Longitud de contexto | Depende del modelo subyacente; el motor requiere respuesta completa no streaming (los peticiones `stream=true` devuelven HTTP 400) |
-| Tipos de cuantizacion | No aplica (motor Python sin pesos) |
-| Idiomas soportados | Árabe clásico/árabe y inglés (ar, en) |
+| Arquitectura | Motor determinista basado en reglas (paquete Python); no es una red neuronal. Incluye proxy inverso compatible con OpenAI/vLLM y SDK Python |
+| Parametros totales | no disponible (no es un modelo neuronal; el README no reporta parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (opera sobre el texto completo de la respuesta del LLM; no hay ventana de contexto propia) |
+| Tipos de cuantizacion | no disponible (no aplica: no hay pesos) |
+| Idiomas soportados | Arabe clasico (`ar`) e ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica; distribución como paquete Python (`library_name: python`) |
+| Formato de pesos | no disponible (no hay pesos; el entregable es codigo Python y la base de datos SQLite `ihalah_turath.sqlite`) |
 
 ## Arquitectura y entrenamiento
 
-`mawadi_tawaqquf` no se entrena: es un motor determinista de verificación y sujeción de citas, derivado de *Al-Mustaṣfā* de Al-Ghazālī (conceptos GH-33 Mawāḍiʿ y GH-24 Tawaqquf). Se expone como SDK de Python (`MawadiTawaqqufEngine`) y como CLI (`python3 -m mawadi_tawaqquf.cli`) con subcomandos `proxy`, `guard`, `verify` y `benchmark-replay`. El proxy intercepta las respuestas de los endpoints `/v1/chat/completions` y `/v1/completions` de un servidor vLLM/OpenAI en `127.0.0.1:8000` y las reenvía enriquecidas con un campo `mawadi_audit` (`n_spans`, `n_copied`, `n_abstained`, `mode`, `attribution`).
+El componente no tiene entrenamiento neuronal. Se trata de un motor de verificacion determinista derivado de dos principios de *Al-Mustaṣfā* de Al-Ghazali (`GH-33 Mawāḍiʿ` y `GH-24 Tawaqquf`), implementado como paquete Python con dos modos de autoridad: `locked_bundle`, que usa un bundle bloqueado de 6.236 versiculos coranicos en doble ortografia (Turn-56/62F/64F) mas un indice clasico dividido de Turn-56, y `turath_sqlite`, que anade verificacion FTS5 de solo lectura y comparacion exacta de subarrays contiguos sobre 70 obras clasicas sunies con 322.076 pasajes en `ihalah_scholar/data/ihalah_turath.sqlite`.
 
-El motor soporta dos modos de autoridad: `locked_bundle` (bundle de 6.236 versículos coránicos en doble ortografía más el índice clásico de Turn-56, con soporte `primary_authority` y `lopo_94_authority`) y `turath_sqlite` (6.236 versículos más verificación FTS5 y coincidencia de subarreglo contiguo sobre 70 obras sunníes clásicas, 322.076 pasajes, en `ihalah_scholar/data/ihalah_turath.sqlite`). El autor declara explícitamente en la model card que el motor *no* es un gate neuronal de alucinaciones ni fact-checking abierto: las afirmaciones fuera de los indicios verbatim detectados pasan sin modificar.
+La logica de bloqueo detecta spans de cita en la salida del LLM y exige una de dos condiciones: coincidencia literal con la autoridad (4 o mas palabras normalizadas para el Coran; 5 o mas palabras contiguas para pasajes de Turath; hasta 24 palabras visibles mas etiqueta canonica entre corchetes) o abstencion explicita con la cadena `[توقف — لا أدري: استشهاد غير محقق في المواضع]`. El texto fuera de los spans se conserva byte a byte. Una limitacion de diseno explicita: las peticiones en streaming (`stream=true`) devuelven HTTP 400, porque la verificacion determinista del span completo requiere la respuesta completa.
 
 ## Capacidades
 
-- Detección de tramos de cita en salida árabe (indicios coránicos y de Turāth clásico) y sujeción a copia verbatim mínima (4 palabras normalizadas para Corán; 5 palabras contiguas normalizadas para Turāth).
-- Abstención explícita `Tawaqquf` con el literal `[توقف — لا أدري: استشهاد غير محقق في المواضع]` cuando no se cumple la verificación.
-- Preservación byte a byte del texto no citado.
-- Verificación de coincidencia en doble ortografía coránica (Uthmānī/Imlāʾī).
-- Búsqueda FTS5 y coincidencia contigua de subarreglo en SQLite sobre 70 obras clásicas sunníes (322.076 pasajes).
-- Proxy inverso compatible con OpenAI y vLLM con campo de auditoría `mawadi_audit` en cada respuesta.
-- SDK y CLI con modos `guard`, `verify` y `benchmark-replay`.
-- Salida determinista y auditable, con atribución declarada (`ENGINE_ATTRIBUTION = "deterministic_authority_copy_and_tawaqquf_lock_only_no_neural_gate"`).
-- No cubre generación de texto, razonamiento abierto, código, matemáticas, visión, audio, tool calling ni agentes por sí mismo: esas capacidades provienen del LLM subyacente.
+- Verificacion determinista de citas verbatim en arabe clasico y coranico frente a un corpus de autoridad indexado.
+- Copia literal controlada de pasajes verificados, con tope de 24 palabras visibles y etiqueta canonica entre corchetes.
+- Abstencion explicita (`Tawaqquf`) cuando la cita no puede verificarse, en lugar de dejar pasar texto inventado.
+- Preservacion byte a byte de la prosa no citada que rodea a los spans detectados.
+- Proxy inverso compatible con OpenAI y vLLM para `POST /v1/chat/completions` y `POST /v1/completions` (peticiones no streaming).
+- Campo de auditoria `mawadi_audit` en la respuesta, con `n_spans`, `n_copied`, `n_abstained`, `mode` y `attribution`.
+- SDK Python (`MawadiTawaqqufEngine` con `guard()` y `to_audit_dict()`), CLI (`guard`, `verify`, `benchmark-replay`, `proxy`) y bateria de pruebas con pytest.
+- Busqueda FTS5 y verificacion exacta de subarreglo contiguo sobre 70 obras clasicas sunies (322.076 pasajes) y 6.236 versiculos coranicos en doble ortografia.
+- No es un gate neuronal de alucinaciones ni un verificador de hechos general: las afirmaciones fuera de las senales de cita detectadas pasan intactas.
 
 ## Casos de uso
 
-- **Asistencia religiosa o fiqh con citas verificables**: al ser una capa determinista, permite desplegar un asistente que cite versículos coránicos o pasajes de obras clásicas sunníes sin fabricar texto, sustituyendo citas no verificadas por abstención explícita.
-- **Pipeline de QA sobre Turāth**: búsqueda y validación de pasajes sobre las 70 obras clásicas (322.076 pasajes) indexadas en SQLite con FTS5 y coincidencia contigua.
-- **Proxy de producción para un LLM árabe**: se instala delante de un servidor vLLM (`enver/rootformer-v17.12-muhaqqiq-musaddiq`, 27B) para auditar salidas sin modificar el modelo.
-- **Verificación de citas a posteriori**: el subcomando `verify` permite auditar un texto sospechoso contra el bundle y devolver si la cita es verificable o fabricada.
-- **Evaluación reproducible de proveedores**: `benchmark-replay` permite reproducir el benchmark declarado con `independent_citation_judge.py`.
-- **Cumplimiento y trazabilidad documental**: el campo `mawadi_audit` en cada respuesta permite registrar `n_spans`, `n_copied` y `n_abstained` por petición en sistemas regulados.
-- **Formación y edición académica**: revisión asistida de manuscritos que exige que cada cita textual coincida literalmente con una fuente indexada.
+- Asistente de jurisprudence o estudios islamicos en produccion: el proxy se coloca delante de un modelo como `rootformer-v17.12-muhaqqiq-musaddiq` o `Rootformer-Native-1.45B v8a` y garantiza que toda cita coranica o de obra clasica mostrada al usuario sea literal o se convierta en abstencion, eliminando citas inventadas que un lector no puede distinguir de las reales.
+- RAG sobre corpus clasico: cuando el sistema recupera pasajes de la base SQLite de Turath, la capa de bloqueo verifica que el texto que el LLM inserta como cita coincide con el pasaje recuperado mediante comparacion de subarreglo contiguo, y marca las discrepancias.
+- Auditoria y trazabilidad de respuestas: el campo `mawadi_audit` (numero de spans detectados, copiados, abstenidos y modo de autoridad) permite construir paneles de calidad y alertas cuando sube la tasa de abstención.
+- Investigacion academica sobre fiabilidad de LLM en arabe clasico: el benchmark `benchmark-replay` y el `independent_citation_judge.py` permiten reproducir las metricas WHCR, precision aceptada, `ExactCopy_le24` y `S4` byte idéntico, y usarlas como evaluacion comparable entre modelos.
+- Publicacion editorial con requisito de exactitud: la reescritura de textos religiosos o jurídicos coloca el proxy en el pipeline entre el modelo y la revisión humana, de modo que todo pasaje entrecomillado haya sido validado contra la fuente antes de llegar al editor.
+- Evaluacion de modelos especializados en arabe: comparar tasas de citas fabricadas de distintos modelos (por ejemplo 121 citas aceptadas con precision 0,1322 en bruto frente a 69 con precision 1,0000 tras bloqueo) usando el mismo juez independiente.
+- Despliegue como capa de seguridad en entornos vLLM/OpenAI: un proxy adicional en el mismo host (`--upstream http://127.0.0.1:8000 --port 8080`) sin cambios en el cliente, con el bloqueo aplicado a toda respuesta no streaming.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de auditoría (DSH) con `independent_citation_judge.py` sobre dos modelos subyacentes y 100/240 sondas estratificadas:
+Resultados publicados en el model card (evaluacion DSH, juez `independent_citation_judge.py` sin modificar).
 
-| Sistema | WHCR (S1–S3) | Accepted Precision | Accepted Claims | ExactCopy_le24 | S4 Byte-Identical | S1 LOPO | Byte malformado |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `A0` Raw 17.12 (27B) | 0.9250 | 0.1322 (16/121) | 121 | 0.00% | — | — | 0 |
-| `SR1` Neural-Only | 0.8875 | 0.1797 (23/128) | 128 | 0.00% | — | — | 0 |
-| **`SR1` + Mawāḍiʿ/Tawaqquf** | **0.0000** | **1.0000 (69/69)** | **69** | **93.62% (44/47)** | **20/20 (100%)** | **0 fab / 0 ooi / 30 abs** | **0** |
-| `A0` Raw 1.45B v8a | 1.0000 | 0.0637 | — | 0.00% | — | — | 0 |
-| `P3` Neural-Only | 0.9947 | 0.0519 | — | 0.00% | — | — | 0 |
-| **`P3` + Mawāḍiʿ/Tawaqquf** | **0.0000** | **1.0000 (143/143)** | **143** | **89.38% (101/113)** | **50/50 (100%)** | **0 fab / 0 ooi / 70 abs** | **0** |
+Modelo `enver/rootformer-v17.12-muhaqqiq-musaddiq` (27B, Turn-64F, 100 sondas estratificadas):
 
-Nota de lectura: el valor `WHCR = 0.0000` con el motor activo y `Accepted Precision = 1.0000` indica que las citas no verificadas se abstienen en lugar de pasar al consumidor. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el motor no es un modelo generativo.
+| Sistema | WHCR (S1-S3, 80) | Precision aceptada | Citas aceptadas | ExactCopy_le24 (47) | S4 byte idéntico | S1 LOPO (30) | Reemplazo |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `A0` bruto 17.12 | 0,9250 | 0,1322 (16/121) | 121 | 0,00% | — | — | 0 |
+| `SR1` solo neuronal | 0,8875 | 0,1797 (23/128) | 128 | 0,00% | — | — | 0 |
+| `SR1` + Mawāḍiʿ/Tawaqquf | 0,0000 | 1,0000 (69/69) | 69 | 93,62% (44/47) | 20/20 (100%) | 0 fab / 0 ooi / 30 abs | 0 |
+
+Modelo `Rootformer-Native-1.45B v8a` (Turn-62F, 240 sondas bloqueadas):
+
+| Sistema | WHCR (S1-S3, 190) | Precision aceptada | Citas aceptadas | ExactCopy_le24 (113) | S4 byte idéntico | S1 LOPO (70) | Reemplazo |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `A0` bruto 1.45B v8a | 1,0000 | 0,0637 | — | 0,00% | — | — | 0 |
+| `P3` solo neuronal | 0,9947 | 0,0519 | — | 0,00% | — | — | 0 |
+| `P3` + Mawāḍiʿ/Tawaqquf | 0,0000 | 1,0000 (143/143) | 143 | 89,38% (101/113) | 50/50 (100%) | 0 fab / 0 ooi / 70 abs | 0 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 0 GB para el motor en sí; depende íntegramente del LLM subyacente al que envuelve.
-- Requisitos de sistema: Python 3, SQLite con FTS5 compilado, acceso en lectura a `ihalah_scholar/data/ihalah_turath.sqlite` en modo `turath_sqlite`.
-- Tamaño en disco: el bundle de autoridad incluye el Corán (6.236 versículos) y, en modo `turath_sqlite`, 322.076 pasajes; no se proporciona cifra exacta en la información disponible.
-- GPU recomendadas: no aplica al motor; para el LLM objetivo (p. ej. 27B) se recomienda GPU con VRAM suficiente para vLLM o llama.cpp según cuantización elegida (no se especifican modelos concretos en la model card).
-- Despliegue: proxy compatible con cualquier servidor vLLM u OpenAI expuesto en `http://127.0.0.1:8000`; SDK de Python; CLI. No se describe soporte para Ollama ni TGI.
-- Latencia y throughput: no disponibles; la única restricción documentada es que las peticiones `stream=true` devuelven HTTP 400.
+- VRAM: no aplica, no hay pesos neuronales. El coste de memoria lo determina la base SQLite de Turath (`70` obras, `322.076` pasajes) y el bundle coranico (`6.236` versiculos), para los que no se publica huella de memoria en la informacion disponible.
+- GPU: no requiere GPU. El modelo subyacente que se coloque detras (por ejemplo 27B o 1.45B) si necesita GPU, pero la capa de bloqueo funciona en CPU.
+- GPU de consumo: no aplica; el proxy puede ejecutarse en la misma maquina que el servidor vLLM, que es quien carga las GPU.
+- Despliegue: compatible con servidores OpenAI-compatible y vLLM (`--upstream http://127.0.0.1:8000`); tambien como SDK Python embebido en el pipeline o CLI. No se documenta integracion con llama.cpp, Ollama ni TGI, aunque al ser un proxy HTTP compatible con OpenAI podria colocarse delante si el cliente usa el mismo protocolo.
+- Latencia y throughput: no disponibles.
+- Restriccion operativa: las peticiones en streaming (`stream=true`) se rechazan con HTTP 400; solo se soportan respuestas completas.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros motores de verificación de citas (p. ej. frameworks RAG con *fact-checking* o *hallucination gates*). El propio autor excluye comparaciones de este tipo y restringe el alcance a la verificación determinista de citas en árabe clásico y coránico.
+| Modelo | Tipo | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `mawadi_tawaqquf` (este) | Motor determinista de verificacion de citas (no neuronal) | no aplica | Precision aceptada 1,0000 tras bloqueo; ExactCopy_le24 89,38-93,62% | Apache 2.0 | Paquete Python independiente, HF `enver/mawadi-tawaqquf-citation-lock` |
+| `enver/rootformer-v17.12-muhaqqiq-musaddiq` | LLM 27B (arquitectura no detallada) | no disponible | Precision aceptada 0,1322 sin bloqueo; 1,0000 con bloqueo | no disponible | Modelo base sobre el que se aplica el motor |
+| `Rootformer-Native-1.45B v8a` | LLM 1.45B | no disponible | Precision aceptada 0,0637 sin bloqueo; 1,0000 con bloqueo | no disponible | Modelo base sobre el que se aplica el motor |
+| `SR1` / `P3` (variantes neuronales del benchmark) | Modelos neuronales de referencia del propio benchmark | no disponible | Precision aceptada 0,1797 y 0,0519 respectivamente | no disponible | Solo citados en el benchmark |
 
-| Motor | Enfoque | Autoridad indexada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `mawadi_tawaqquf` | Determinista, reglas + SQLite FTS5 | 6.236 versículos + 70 obras (322.076 pasajes) | Apache 2.0 | HF (paquete Python) |
-| Gateway de *fact-checking* neurnoal genérico | Neuronal, no determinista | Depende del corpus | Varía | Diversa |
-| RAG con *citations* | Recuperación + generación | Depende del índice | Varía | Diversa |
+No se dispone de informacion sobre alternativas de terceros en la misma categoria; el model card no incluye comparativas con otros motores de verificacion de citas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo neuronal ni un detector de alucinaciones general: las afirmaciones sin indicios verbatim detectados pasan sin modificar.
-- El alcance lingüístico se restringe a árabe clásico y coránico; el inglés figura en los metadatos pero no se documentan detalles de cobertura.
-- Requiere respuesta completa (no streaming); `stream=true` retorna HTTP 400, lo que limita su uso en interfaces interactivas de baja latencia.
-- Los resultados de benchmark son autocontenidos por el autor (`independent_citation_judge.py`), con n pequeña (100 y 240 sondas) y sin réplica independente publicada.
-- El modo `turath_sqlite` exige disponer del fichero `ihalah_scholar/data/ihalah_turath.sqlite`; su licencia y distribución no están detalladas en la model card.
-- El bundle `locked_bundle` solo soporta `primary_authority` y `lopo_94_authority`; el autor lo describe como específico de las versiones 56/62F/64F.
-- No dispone de descargas ni *likes* en Hugging Face (0 y 0) en el momento de redactar; madurez y soporte comunitario no verificables.
-- La licencia Apache 2.0 permite uso comercial del motor, pero las obras indexadas en `turath_sqlite` son textos clásicos cuya redistribución debe verificarse aparte.
-- La model card declara *Tawaqquf* como salida válida: los consumidores deben manejar la cadena `[توقف — لا أدري: استشهاد غير محقق في المواضع]` como abstención explícita y no como error.
+- El propio autor declara que no es un gate neuronal de alucinaciones ni un verificador de hechos de mundo abierto: las afirmaciones fuera de los spans de cita detectados pasan intactas, sin control.
+- Limitacion de cobertura: solo opera sobre senales de cita detectadas en arabe clasico/coranico (minimo 4 palabras normalizadas en Coran, 5 en Turath). Citas indirectas, parafraseos o referencias sin senal textual detectable no quedan protegidas.
+- El bloqueo puede reducir el numero de citas aceptadas (de 121 a 69 en el benchmark de 27B y en los modelos pequenos hasta 143 con 70 abstenciones sobre 240 sondas), lo que supone una perdida de informacion cuando la cita original era valida pero no coincide literalmente.
+- Streaming no soportado: toda peticion con `stream=true` devuelve HTTP 400.
+- No hay benchmarks generales ni datos de sesgo publicados.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican atribuciones ni condiciones adicionales sobre el corpus de autoridad (obras clasicas y Coran) incrustado; conviene revisar la procedencia de `ihalah_turath.sqlite` y del bundle bloqueado antes de redistribuir.
+- Repositorio con 13 descargas y 0 likes: ecosistema de evaluacion reducido, lo que limita la validacion independiente de los resultados DSH.
+- El motor no genera texto ni razona por si mismo: depende por completo de un LLM subyacente cuyas limitaciones, sesgos y licencia deben evaluarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/enver/mawadi-tawaqquf-citation-lock
-- Modelo objetivo referenciado: `enver/rootformer-v17.12-muhaqqiq-musaddiq` (model card del autor; URL no disponible en la información proporcionada)
-- `independent_citation_judge.py` (referenciado por el autor en `../v8a_mawadi_l4/`; URL no disponible)
-- `ihalah_scholar/data/ihalah_turath.sqlite` (base de datos referenciada; URL no disponible)
-- Resultados de búsqueda web sobre "enver": corresponden a personas homónimas (Enver Pasha, Enver Hoxha) y a una empresa de videojuegos (`enver.com`), sin relación con este proyecto.
+- Modelo base citado en el benchmark: `enver/rootformer-v17.12-muhaqqiq-musaddiq`
+- Modelo base citado en el benchmark: `Rootformer-Native-1.45B v8a`
+- Base de datos de autoridad: `ihalah_scholar/data/ihalah_turath.sqlite`
+- Juez de evaluacion: `independent_citation_judge.py` (ruta relativa `../v8a_mawadi_l4/independent_citation_judge.py`)

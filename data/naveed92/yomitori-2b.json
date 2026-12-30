@@ -54,5 +54,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "mradermacher/yomitori-2b-GGUF at main - Hugging Face",
+      "url": "https://huggingface.co/mradermacher/yomitori-2b-GGUF/blob/main/yomitori-2b.IQ4_XS.gguf",
+      "snippet": "vor 13 Stunden ... Pull the model. # Download Lemonade from https://lemonade-server.ai/ lemonade pull mradermacher/yomitori-2b-GGUF:Q4_K_M ... model.default ..."
+    }
+  ]
 }

@@ -2,86 +2,103 @@
 
 ## Resumen
 
-MiniCPM5-2B-Pascal-sm61-GGUF es una cuantización en formato GGUF del modelo base openmbm/MiniCPM5-2B, publicada por el usuario Beer-Gut-Boomer bajo el paraguas de su proyecto "pascal-factory". El objetivo concreto de esta ficha es ofrecer una versión del modelo optimizada para arquitecturas NVIDIA Pascal con capacidad de computación sm_61, explotando instrucciones dp4a (dot product de 8 bits) para acelerar la inferencia en GPUs que carecen de tensor cores.
+MiniCPM5-2B-Pascal-sm61-GGUF es una reedición cuantizada en GGUF del modelo base `openbmb/MiniCPM5-2B`, publicada por el usuario Beer-Gut-Boomer bajo la colección "Pascal Factory". El aporte no es un nuevo modelo entrenado desde cero, sino un pipeline de requantización específicamente optimizado para GPUs NVIDIA Pascal (`sm_61`: GT 1030, GTX 1050 Ti, GTX 1060/1070/1080, GTX 1080 Ti, Tesla P40, Quadro P6000) y hosts x86 heredados con AVX1/F16C.
 
-El modelo es relevante porque el ecosistema de cuantizaciones GGUF suele priorizar arquitecturas modernas (Ampere, Ada, Hopper), dejando a las Pascal (GTX 10xx, Tesla P40, P100, etc.) sin kernels optimizados. Esta publicación cubre ese nicho mediante cuantización con imatrix (importance matrix) y, según las etiquetas, un ajuste qlora supervisado, manteniendo la licencia Apache 2.0 del modelo base y compatibilidad con endpoints de inferencia.
+El modelo resultante es de 2.000 millones de parámetros (según el nombre y el modelo base), orientado a generación de texto conversacional y a servir como sub-agente ligero en entornos con 2–4 GB de VRAM. La model card declara un presupuesto de razonamiento de 8.192 tokens en modo *thinking* (etiquetas think) y una ventana de contexto total de 32.768 tokens.
 
-El repo ocupa 6,4 GB y acumula 883 descargas y 1 like desde su creación el 21 de diciembre de 2026. El acceso es restringido: requiere aceptar las condiciones en Hugging Face antes de descargar.
+Su relevancia actual reside en que permite ejecutar un modelo moderno de 2B en hardware descartado o de gama baja que no soporta `BF16` ni cuantizaciones de 5 bits, mediante formatos puros `Q4_K`/`Q4_1`/`Q6_K`/`Q8_0` con normas y routers en `F32`. Los archivos van desde 1,45 GiB (Q4_K_M) hasta 3,96 GiB (Q8_0 con DoRA).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (hereda la del modelo base openbmB/MiniCPM5-2B); detalles concretos no disponibles |
-| Parametros totales | 2B nominales según el nombre del modelo base; recuento real no verificado |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF; formatos concretos (Q4_K_M, Q5_K_M, IQ, etc.) no disponibles |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no incluido) |
+| Arquitectura | Transformer (no detallada en la model card; SSM mencionado en el pipeline de cuantizacion como tensores presentes) |
+| Parametros totales | 2B (segun nombre del modelo y base `openbmb/MiniCPM5-2B`; sin verificar por el autor) |
+| Parametros activos | No aplica (no se declara MoE) |
+| Longitud de contexto | 32.768 tokens declarados; presupuesto de *thinking* de 8.192 tokens |
+| Tipos de cuantizacion | `Q4_K_M`, `Q4_1`, `Q6_K`, `Q8_0`, con normas/routers/SSM en `F32`; sin `BF16`/`F16`/`IQ*`/`Q3_K`/`Q5_K`/`F64` |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (v3), `safetensors` no disponible |
+
+Tabla de archivos publicados:
+
+| Archivo | Tamano | Nivel de optimizacion | Pipeline aplicado |
+|---|---:|---|---|
+| `minicpm5-2b-PF-FP64Master-DORA-Q4_K_M.gguf` | 3,10 GiB | Tier-3 (FP64 I-Matrix + DoRA) | I-Matrix FP64 sobre maestro F32 + DoRA BF16 completo (r=32, alpha=64, normas/SSM F32 sin congelar), merge exacto en FP64 |
+| `minicpm5-2b-PF-FP64Master-DORA-Q8_0.gguf` | 3,96 GiB | Tier-3 (FP64 I-Matrix + DoRA) | Igual que el anterior en `Q8_0` |
+| `minicpm5-2b-PF-Q4_K_M.gguf` | 1,45 GiB | Tier-3 (FP64 I-Matrix + LoRA) | I-Matrix FP64 + LoRA BF16 fusionada en FP64 (base v2) |
+| `minicpm5-2b-PF-Q6_K.gguf` | 2,05 GiB | Tier-3 (FP64 I-Matrix + LoRA) | Igual que el anterior en `Q6_K` |
+| `minicpm5-2b-PF-Q8_0.gguf` | 2,50 GiB | Tier-3 (FP64 I-Matrix + LoRA) | Igual que el anterior en `Q8_0` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo base openmbm/MiniCPM5-2B, un transformer de aproximadamente 2.000 millones de parámetros desarrollado por OpenBMB. Esta publicación no modifica la arquitectura: es una cuantización posterior a partir de los pesos del modelo base, orientada a GPUs Pascal sm_61 y realizada con imatrix para preservar la calidad en capas críticas.
+La model card no describe en detalle la arquitectura del modelo base `openbmb/MiniCPM5-2B`; unicamente indica que la cuantizacion requiere distinguir tensores lineales, normas, routers y SSM, lo que sugiere la presencia de componentes state-space junto a la atención transformer. No se proporciona numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. La model card menciona "JustRL II deep thinking" como fuente del presupuesto de razonamiento.
 
-Según las etiquetas de la model card, el proceso incluyó una fase de ajuste con qlora (cuantización de bajo rango) y un pipeline propio denominado "pascal-factory". No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF o DPO. La etiqueta `endpoints_compatible` indica que el artefacto GGUF está preparado para servirse mediante endpoints de inferencia compatibles con llama.cpp y similares.
+El trabajo técnico de este repositorio es el pipeline de requantizacion en cuatro fases: primero un *upcast* sin perdida a maestro `BF16` con escalas calculadas en `FP64` y `TF32` desactivado; segundo una adaptacion LoRA/DoRA con estimador de gradiente directo sobre `Q4_K` (QAT), fusionada shard a shard en `FP64`; tercero una calibracion `llama-imatrix` en `BF16` sobre un corpus de codigo Python y text general; y cuarto una cuantizacion lineal en una sola pasada a formatos compatibles con `sm_61`, seguida de auditoria (`.audit.json`). Existen cuatro niveles de optimizacion declarados (Tier-1 a Tier-4), siendo Tier-3 el mas alto presente en este repositorio; Tier-4, con poda REAP y recuperacion KL-DoRA, se describe pero no se aplica aquí.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (la etiqueta `conversational` confirma el uso previsto).
-- Compatibilidad con inferencia en GPUs Pascal sm_61 mediante instrucciones dp4a, lo que acelera los productos punto de enteros de 8 bits propios de cuantizaciones GGUF.
-- Ejecución en entornos con poca memoria gracias a la cuantización en GGUF, con un repositorio total de 6,4 GB que abarca varias variantes.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles (no se listan idiomas en la model card).
-- Modos especiales (thinking, visión, audio): no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Modo de razonamiento extendido con presupuesto de 8.192 tokens (etiquetas think).
+- Enrutamiento de herramientas y salida JSON (la model card recomienda usarlo como worker de sub-agentes y para tool routing).
+- Redaccion local rapida (borradores de codigo y texto).
+- Integracion con `llama.cpp`, Ollama y Ollama Hub mediante etiquetas de cuantizacion estandar.
+- Compatibilidad de ejecucion en `sm_61` con DP4A y directivas de memoria de Pascal.
+- Idiomas y capacidades de vision/audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue en GPUs Pascal heredadas: estaciones con GTX 1060/1070/1080 Ti, Tesla P40 o P100 que no soportan kernels modernos de cuantización pueden ejecutar este GGUF aprovechando dp4a, alargando la vida útil de hardware que todavía tiene memoria de sobra (hasta 24 GB en la P40).
-- Inferencia local en escritorio: al ser un modelo cuantizado de 2B, cabe en la VRAM de una GTX 1060 6 GB o incluso en una GTX 1050 Ti 4 GB con cuantizaciones bajas, permitiendo asistentes conversacionales offline.
-- Servidores de bajo coste con múltiples tenants: la combinación de 2B y GGUF permite instanciar varios workers de un mismo modelo en una única GPU Pascal (por ejemplo, P40 de 24 GB) para tareas de chat ligeras o enrutamiento de consultas.
-- Prototipado rápido de aplicaciones conversacionales: el formato GGUF se integra con llama.cpp, Ollama y servidores compatibles con la API de OpenAI, lo que reduce la fricción para validar flujos de chat antes de escalar a modelos mayores.
-- Evaluación comparativa de cuantizaciones: gracias a la matriz de cuantizaciones que ocupa los 6,4 GB del repo, se pueden medir diferencias de perplejidad y velocidad entre variantes sobre el mismo modelo base en un entorno reproducible.
-- Generación de texto en entornos con restricciones de licencia: al mantener la licencia Apache 2.0 del modelo base, se puede integrar en productos comerciales siempre que se respeten las condiciones de acceso restringido del repo.
-- Educación e investigación: permite estudiar el impacto real de imatrix y qlora en modelos pequeños con hardware accesible, sin necesidad de A100/H100.
+- Sub-agente de bajo VRAM: desplegado como worker en un entorno orquestado con 2–4 GB de tarjeta Turing/Pascal, encargado de subtareas acotadas (clasificar, extraer JSON, resumir) mientras un modelo mayor atiende el razonamiento principal.
+- Enrutamiento de herramientas en pipelines JSON: gracias a la salida JSON declarada y al soporte de `llama.cpp`/Ollama, puede decidir a que herramienta externa invocar y devolver la llamada en formato estructurado.
+- Borradores de codigo en homelab: usando `Q6_K` o `Q8_0` (2–2,5 GiB) sobre una GTX 1050 Ti o P2000, el modelo genera fragmentos de Python y scripts de automatizacion en local sin enviar datos a la nube.
+- Asistente conversacional embebido en documentacion o foros: con la ventana de 32.768 tokens puede mantener hilos largos de soporte; usar `Q4_K_M` (1,45 GiB) permite incluso ejecucion en GT 1030 de 2 GB.
+- Ejecucion en portatiles viejos con GPU MX150 o Quadro P600: `Q4_K_M` a 1,45 GiB deja margen de KV cache y encaja en GPUs de 2 GB, habilitando asistencia offline.
+- Pipelines de agentes con razonamiento ligero: el modo de 8.192 tokens de *thinking* es suficiente para planeo de 2–3 pasos sin necesidad de hardware de gama alta.
+- Servidor local de pruebas con multiples sub-agentes: al ser tan ligero en `Q8_0` (2,5 GiB), se pueden cargar varias instancias en una GPU de 24 GB (P40 o P6000) para paralelizar consumo de cola.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni comparativas numericas; solo describe el pipeline de optimizacion y los niveles de cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de 2B en GGUF cuantizado a 4 bits requiere típicamente entre 1,5 y 2,5 GB de VRAM para pesos, más overhead de contexto; los formatos de 8 bits se acercan a 3 GB. Como los tamaños concretos por variante no están publicados, las cifras son orientativas.
-- GPUs recomendadas: cualquier NVIDIA Pascal (GTX 1050 Ti, 1060, 1070, 1080, 1080 Ti, TITAN Xp, Tesla P40/P100) por estar diseñado específicamente para sm_61. También puede ejecutarse en Ampere, Ada o Hopper sin las ventajas de dp4a.
-- Cabida en GPU de consumo: sí, en la mayoría de GPUs con al menos 4 GB de VRAM, como GTX 1050 Ti 4 GB, GTX 1650 4 GB, RX 580 8 GB. En cuantizaciones 4-bit cabe incluso en iGPUs con memoria unificada.
-- Opciones de despliegue: llama.cpp (principal, dado el GGUF), Ollama, servidores compatibles con endpoints de OpenAI (la etiqueta endpoints_compatible lo indica), y envoltorios como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerá de la GPU Pascal concreta y del ancho de banda de memoria (por ejemplo, la P40 tiene 346 GB/s de HBM2, frente a los 192 GB/s de la GTX 1060).
+- VRAM estimada: `Q4_K_M` ~1,45 GiB de pesos; `Q6_K` ~2,05 GiB; `Q8_0` ~2,50 GiB; variantes `FP64Master-DORA` ~3,10 GiB (Q4_K_M) y ~3,96 GiB (Q8_0). Hay que sumar KV cache y overhead runtime; la model card indica margen de "KV headroom" y limita el conjunto in-VRAM a `<=44,5 GiB` en configuracion mono o bi-GPU tensor-split.
+- GPU recomendadas: GT 1030 2 GB / MX150 / Quadro P600 para `Q4_K_M`; GTX 1050 Ti 4 GB / Quadro P1000 / P2000 (4–5 GB) para `Q6_K` y `Q8_0`; tarjetas mayores (GTX 1060, 1070, 1080, 1080 Ti, Tesla P40, Quadro P6000) para mayor contexto y concurrencia.
+- Cabe en consumer GPU de gama baja: si, la certificate es precisamente para Pascal de 2–6 GB.
+- Stack software obligatorio: driver 580 LTS (o `nvdriver` P2P) y CUDA 12.6–12.9 (< 13.0). Requiere GGUF v3 estándar; los kernels son `sm_61` con DP4A.
+- Opciones de despliegue: `llama.cpp`, Ollama (auto-detecta las variantes por nombre), servidores GGUF compatibles; vLLM/TGI con GGUF no están mencionados en la documentacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-Pascal-sm61-GGUF | ~2B | no disponible | Apache 2.0 | GGUF | Repo accesible con condiciones (gated) |
-| openmbm/MiniCPM5-2B (modelo base) | ~2B | no disponible | Apache 2.0 | safetensors (previsible) | Modelo base del que deriva esta cuantización |
-| Cuantizaciones GGUF estándar de MiniCPM | no disponible en la búsqueda | no disponible | Apache 2.0 | GGUF | No se detallan en la información disponible |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Alternativa de tamaño similar en el ecosistema |
+| MiniCPM5-2B-Pascal-sm61-GGUF | 2B (no verificado) | 32.768 (8.192 thinking) | No disponible | Apache-2.0 | GGUF en Hugging Face; solo relies en sm_61 |
+| `openbmb/MiniCPM5-2B` (modelo base) | 2B | No disponible en la info | No disponible | Apache-2.0 | Pesos originales en Hugging Face (no se detalla formato) |
+| Alternativas de 2B en GGUF para GPUs Turing+ | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con Qwen2.5-1.5B-Instruct se incluye como referencia de categoría; no se dispone de datos de rendimiento comparados en la información proporcionada.
+La comparativa numerica con otros modelos de 2B no puede realizarse porque no hay datos de benchmark publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al ser una cuantización del modelo base, los sesgos del base persisten, pero no están detallados en la información disponible.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o alucinaciones para esta cuantización; el ajuste qlora mencionado en las etiquetas podría alterar ligeramente la distribución de salidas respecto al base.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados. No asumir soporte multilingüe ni ventanas largas sin consultar el modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el repo tiene acceso restringido (gated): hay que aceptar condiciones en Hugging Face antes de descargar, y el autor no explicita si esto añade cláusulas adicionales a la licencia original.
-- Caveats para producción: la optimización dp4a está pensada para PSP Pascal sm_61; en otras arquitecturas los kernels ggml pueden caer a rutas más lentas. Los formatos de cuantización disponibles no están listados y hay que revisar el repo para elegir uno compatible con el hardware y la VRAM objetivos.
-- Advertencia sobre el recuento de parámetros: Hugging Face advierte explícitamente de que el recuento de parámetros no está verificado; el "2B" procede del nombre del modelo base y no de un recuento real de pesos.
+- No hay benchmarks publicados: el rendimiento real tras la requantizacion Tier-3 no esta medido de forma cuantitativa.
+- La model card solo declara el presupuesto de contexto (32.768) sin verificar en pruebas reproducibles; la calidad mas allá de 8K de *thinking* no esta documentada.
+- La familia de cuantizaciones "Q4_K_M" es una etiqueta de nombre; el archivo Q4_K_M correspondiente al DoRA pesa 3,10 GiB, es decir, mucho mas que el Q4_K_M estandar de 2B, lo que puede confundir en despliegue y ocupacion de VRAM.
+- Riesgo de alucinacion no evaluado: no se aportan datos de factuality ni pruebas de despliegue en produccion.
+- Restricciones de arquitectura: los kernels son exclusivos para `sm_61`; en GPUs mas nuevas el soporte no esta garantizado. Requiere CUDA 12.6–12.9 (< 13.0) y driver 580 LTS.
+- Sin soporte de `BF16`/`F16` nativo en el modelo: la model card advierte explicitamente que se eliminan intermediarios `F16`, lo que puede afectar a precisión numérica en cierto hardware.
+- No se declaran idiomas soportados: el comportamiento multilingue no esta verificable.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no aporta clausula de garantia; la responsabilidad recae en el usuario.
+- Procedencia: el repositorio es un trabajo comunitario de cuantizacion ("Beer-Gut-Boomer"), no oficial de OpenBMB.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Beer-Gut-Boomer/MiniCPM5-2B-Pascal-sm61-GGUF
+- Hugging Face: https://huggingface.co/Beer-Gut-Boomer/MiniCPM5-2B-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Proyecto del autor (pascal-factory): https://huggingface.co/Beer-Gut-Boomer (perfil del autor)
-- Repositorio llama.cpp (motor GGUF): https://github.com/ggml-org/llama.cpp
+- Guia visual `sm_61` / GPU Finder: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/index.html
+- Coleccion Starter HomeLab Tier: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-starter-homelab-tier-26-gb-6b28a1ba8bb41edf8ce0929f
+- Coleccion completa `sm_61`: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Pipeline FP64: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/training.html
+- Soporte al autor (enlace de donacion en la model card): https://buy.stripe.com/6oU28r4U30UCfmmd4G2Nq00
+- Soporte mensual (enlace de donacion en la model card): https://buy.stripe.com/fZueVd3PZavceii9Su2Nq01

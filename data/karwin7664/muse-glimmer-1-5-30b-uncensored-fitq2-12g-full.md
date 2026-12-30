@@ -1,93 +1,98 @@
 # karwin7664/Muse-Glimmer-1.5-30B-Uncensored-FITQ2-12G-Full
 
 ## Resumen
+Muse-Glimmer-1.5-30B-Uncensored-FITQ2-12G-Full es una version cuantizada del modelo multimodal OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, publicada por karwin7664. El checkpoint usa el formato de cuantizacion FITQ 2.0 (tambien etiquetado como FITQ o FITQ2) basado en trellis y orientado a tareas de image-text-to-text: recibe texto e imagenes y produce respuestas conversacionales.
 
-Muse-Glimmer-1.5-30B-Uncensored-FITQ2-12G-Full es un checkpoint cuantizado en formato FITQ 2.0 (trellis quantization) del modelo multimodal OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, publicado por el usuario karwin7664. El modelo original es un VLM de 30.000 millones de parametros (etiqueta de pipeline image-text-to-text) afinado para eliminar filtros de contenido ("uncensored"). Esta version reduce el peso a 10,5 GB de repositorio con el objetivo declarado de caber en GPUs de 12 GB de VRAM manteniendo pesos de texto y vision residentes en memoria.
+La relevancia practica del artefacto es su huella en VRAM: segun la model card, el checkpoint ocupa unos 9,78 GiB en GPU (8,43 GiB de pesos de texto y 1,35 GiB de vision en formato fq6), con un tamano de repositorio de 10,5 GB. El objetivo declarado es ejecutar tanto el modelo de lenguaje como el codificador de vision en GPUs de 12 GB, dejando margen para cache KV de 32k tokens o mas y activaciones.
 
-La relevancia de esta ficha radica en su caracter experimental y de nicho: se trata de una cuantizacion de 2,12 bits por peso realizada con la herramienta Morrowmake/fitq (v2.0.1) y pensada para el ecosistema CUDAXceed, un conjunto de motores de inferencia propios del mismo autor. La model card indica que la inferencia nativa de FITQ 2.0 en CUDAXceed y sus forks esta planificada para la version v1.1, por lo que a fecha de publicacion el checkpoint solo puede verificarse y evaluarse, no ejecutarse con soporte nativo.
-
-El repositorio tiene 0 descargas y 0 likes, fue creado el 27 de diciembre de 2026 y declara licencia Apache-2.0 heredada del modelo base. Los metadatos del Hub reportan 3.636.022.416 parametros de pesos completos, una cifra que no concuerda con el nombre "30B" del checkpoint: la discrepancia no esta explicada en la informacion disponible y debe tratarse con cautela.
+El ID del repositorio indica "30B", pero los parametros de pesos completos reportados por los metadatos del Hub son 3.636.022.416. No hay disponible informacion que explique la discrepancia, por lo que las cifras de tamano devem interpretarse con prudencia y verificarse en el propio repositorio antes de planificar despliegues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura interna no detallada en la informacion disponible |
-| Parametros totales | Nominal 30B segun el nombre del checkpoint; metadatos del Hub reportan 3.636.022.416 parametros de pesos completos (discrepancia sin explicar) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (la model card menciona "32k+ KV cache" como espacio disponible tras cargar los pesos) |
-| Tipos de cuantizacion | FITQ 2.0 (trellis quantization, 2,12 bpw, 12G-Full); vision en formato fq6 |
+| Arquitectura | No disponible (modelo multimodal image-text-to-text; la model card no detalla la arquitectura del backbone) |
+| Parametros totales | 3.636.022.416 segun metadatos del Hub; el nombre del repositorio indica 30B (discrepancia sin explicar en la informacion disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible de forma explicita; la model card indica margen para cache KV de 32k+ tokens en una GPU de 12 GB |
+| Tipos de cuantizacion | FITQ 2.0 (v2.0.1), cuantizacion trellis de 15 codigos, 2.12 bpw ("12G-Full"), vision en fq6 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (quantizado con FITQ 2.0; libreria declarada: trellis) |
+| Formato de pesos | safetensors (4 shards, formato FITQ 2.0) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no describe la arquitectura del backbone del modelo base; solo se indica que es un modelo multimodal de tipo image-text-to-text. El checkpoint es una cuantizacion del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, etiquetado como "uncensored", lo que en la practica suele implicar un ajuste alineado para reducir rechazos o filtros de contenido, aunque la informacion proporcionada no detalla el proceso de ajuste.
 
-El checkpoint es una cuantizacion post-entrenamiento del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, un VLM orientado a conversacion imagen-texto. La cuantizacion se realizo con Morrowmake/fitq v2.0.1 mediante redondeo trellis bilateral sobre `H_out` a 2,12 bits por peso, acompanado de un paso de "healing" de escalas de fila con coste adicional cero (`--heal`). Segun la model card, este proceso redujo la KL de validacion un 14,12 % (macro: -14,87 %) respecto al checkpoint sin healing.
-
-No se dispone de informacion sobre la arquitectura interna (numero de capas, dimension de atencion, tipo de encoder de vision), el numero de tokens de entrenamiento del modelo original, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el metodo de afinado que produjo la variante "Uncensored". El unico dato cuantitativo de evaluacion publicado es la reduccion de KL mencionada.
+El proceso de cuantizacion destaca por dos tecnicas: redondeo trellis bilateral sobre H_out y una comprobacion de "scale healing" con +0 B por fila (opcion --heal). Segun la model card, el post-procesado redujo la KL de validacion un 14,12% (14,87% en la metrica macro). La evaluacion se realizo con la herramienta fitq eval comparando directamente contra el modelo original en BF16. La cuantizacion se genero con Morrowmake/fitq v2.0.1 (codigo Apache-2.0, especificacion de formato CC BY 4.0).
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato multi-turno (pipeline image-text-to-text).
-- Comprension de imagenes combinada con texto: el repositorio incluye pesos de vision (1,35 GiB en fq6) junto a los pesos de texto (8,43 GiB).
-- Modo "uncensored": el modelo base declara la ausencia de filtros de contenido, lo que amplia el rango de respuestas sin rechazo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generacion de texto conversacional en formato multimodal.
+- Comprension de imagenes combinada con instrucciones de texto (pipeline image-text-to-text).
+- Vision integrada: el checkpoint incluye pesos de vision cuantizados en fq6 (1,35 GiB).
+- Modelo etiquetado como "uncensored" por el autor del modelo base, orientado a reducir rechazos en conversacion.
+- Compatibilidad declarada con el ecosistema CUDAXceed (sdks y forks por arquitectura de GPU) mediante FITQ 2.0 nativo, orientado a v1.1.
+- Soporte de tool calling, agentes, razonamiento multi-paso, thinking mode, audio o generacion de codigo: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Inferencia multimodal en GPUs de 12 GB: el checkpoint esta disenado para cargar pesos de texto y vision completos en una GPU consumer de 12 GB (9,78 GiB ocupados), una opcion poco frecuente para un VLM de 30B.
-- Prototipado de asistentes vision-lenguaje en equipos de investigacion con hardware limitado, donde se prioriza mantener el modelo completo en VRAM frente a la precision.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio sirve como caso de estudio reproducible de FITQ 2.0 con metricas de KL publicadas para comparar contra BF16.
-- Experimentacion con modelos sin censura en tareas de redaccion creativa o analisis de contenido sensible, con las advertencias legales y eticas que ello implica.
-- Validacion de pipelines CUDAXceed: util como checkpoint de prueba para verificar el soporte FITQ 2.0 en las versiones v1.1 de los motores de inferencia del ecosistema.
-- Investigacion sobre degradacion de calidad en cuantizaciones extremas (2,12 bpw) aplicadas a modelos multimodales, midiendo la perdida de calidad frente al modelo BF16.
-- Despliegue local en estaciones de trabajo con una unica RTX 3060/4070/5070 de 12 GB para demos de chat con imagenes.
+- Analisis de imagenes en GPU de 12 GB: el checkpoint cabe completo en VRAM con pesos de texto y vision residentes, lo que permite describir imagenes, extraer informacion de capturas o documentos escaneados sin descargar a CPU.
+- Chat multimodal local en estaciones de trabajo: el margen de memoria permite caches KV de 32k+ tokens, adecuado para conversaciones largas que alternan texto e imagenes.
+- Prototipado con GPUs de consumo: los pesos de 9,78 GiB permiten experimentar con modelos multimodales en tarjetas como RTX 3060 12 GB, RTX 4070/4070 Super 12 GB o RTX 4080 sin recurrir a servidores.
+- Evaluacion de modelos sin censura: el ajuste "uncensored" del modelo base lo hace apto para estudios sobre comportamiento de modelos ante contenido sensible, en entornos controlados.
+- Integracion con CUDAXceed: para equipos que ya usan el ecosistema CUDAXceed, el checkpoint ofrece ejecucion nativa FITQ 2.0 con kernels por arquitectura (Turing, Ampere, Ada, Hopper, Blackwell).
+- Benchmarking reproducible de cuantizacion: al incluir resultados de evaluacion KL frente al modelo BF16 y herramientas fitq eval, sirve como referencia para validar la perdida de calidad de FITQ 2.0 en un modelo multimodal real.
+- Despliegue en notebooks o entornos edge con GPU dedicada: el repo de 10,5 GB se descarga y se carga en una sola GPU de 12 GB, lo que simplifica demos y pruebas de concepto frente a modelos de 30B en BF16.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de calidad reportado es que el paso de healing de escalas redujo la KL de validacion un 14,12 % (macro: -14,87 %) respecto al checkpoint sin healing.
+El unico dato cuantitativo de calidad es el descenso de la KL de validacion del 14,12% (macro -14,87%) tras el scale healing de +0 B, medido con fitq eval contra el modelo BF16 original.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 9,78 GiB para el modelo completo (8,43 GiB de pesos de texto + 1,35 GiB de vision en fq6), dejando margen para cache KV de 32k+ tokens y activaciones en GPUs de 12 GB.
-- GPU recomendadas: cualquier GPU NVIDIA de 12 GB o mas con soporte en CUDAXceed (el ecosistema declara soporte desde sm_61 hasta sm_121a), incluyendo RTX 3060 12GB, RTX 4070 12GB, RTX 5070 12GB, RTX 2080 Ti, T4, V100, A100, Blackwell RTX PRO 6000.
-- Cab en GPU consumer: si, en modelos de 12 GB o superiores; no cabe en GPUs de 8 GB.
-- Opciones de despliegue: motores del ecosistema CUDAXceed (CUDAXceed, VoltaXceed-Dense, TuringXceed-Dense, AmpereXceed-Dense, AdaXceed-Dense, BlackwellXceed-Dense, y los forks completos VoltaXceed/TuringXceed/AmpereXceed/AdaXceed/BlackwellXceed). El soporte nativo de FITQ 2.0 en estos motores esta planificado para la version v1.1; a fecha de la ficha no se confirma su disponibilidad. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: unos 9,78 GiB en GPU con pesos de texto (8,43 GiB) y vision (1,35 GiB) residentes; el tamano del repositorio es de 10,5 GB.
+- Orientado a GPUs de 12 GB de VRAM, con margen para cache KV de 32k+ tokens y activaciones.
+- GPU recomendadas segun ecosistema: soporte nativo por arquitectura en T4, Quadro RTX 6000/8000, 2080 Ti (Turing); A100, RTX 30 (Ampere); RTX 40, L40S, RTX 6000 Ada (Ada); H100, H200, GH200 (Hopper); B200, B300, RTX PRO 6000, RTX 50 (Blackwell).
+- Cabe en GPU de consumo de 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4070 Super, RTX 4080); en tarjetas de 8 GB no caben ambos dominios completos.
+- Opciones de despliegue: CUDAXceed y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed) con soporte FITQ 2.0; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-FITQ2-12G-Full (este) | 30B nominal (3,636 M segun metadatos del Hub) | No disponible (mencion a 32k+ KV) | FITQ 2.0, 10,5 GB de repo | Apache-2.0 | Hugging Face, 0 descargas |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (base) | 30B nominal | No disponible | BF16 (safetensors) | Apache-2.0 | Hugging Face |
-| Cuantizaciones GGUF de modelos de 30B | 30B nominal | No disponible | GGUF Q4/Q5 (~18-20 GB) | Segun modelo base | Amplia disponibilidad en llama.cpp/Ollama |
+| Muse-Glimmer-1.5-30B-Uncensored-FITQ2-12G-Full | 3.636.022.416 (metadatos Hub) | 32k+ con margen en 12 GB | image-text-to-text | Apache-2.0 | Cuantizado FITQ 2.0, 10,5 GB |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | No disponible | No disponible | image-text-to-text | Apache-2.0 | Modelo base en BF16 |
+| Otros modelos multimodales | No disponible | No disponible | image-text-to-text | No disponible | Sin datos en la informacion proporcionada |
 
-No se dispone de modelos comparables con datos verificados de rendimiento en la informacion proporcionada.
+No hay datos suficientes en la informacion disponible para una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
-
-- El modelo base esta etiquetado como "uncensored": es previsible que genere contenido sensible o inapropiado sin rechazo, lo que exige controles adicionales en cualquier despliegue.
-- La cuantizacion a 2,12 bpw es extremadamente agresiva; la model card solo reporta mejoria de KL respecto a una version sin healing, no frente al modelo BF16, por lo que la degradacion real de calidad no se cuantifica.
-- Existe una discrepancia entre el nombre "30B" y los parametros reportados por el Hub (3.636.022.416): no se explica en la informacion disponible.
-- No hay soporte de inferencia nativa confirmado: CUDAXceed FITQ 2.0 apunta a la version v1.1, y no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 27 de diciembre de 2026: no existe evidencia de comunidad ni de pruebas independientes.
-- No se detallan idiomas soportados, sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto.
-- La licencia Apache-2.0 heredada del modelo base permite uso comercial, pero el estado "uncensored" traslada la responsabilidad legal y etica de los contenidos generados al desplegador.
-- La arquitectura interna, los datos de entrenamiento y las tecnicas de afinado del modelo base no se documentan en la informacion disponible.
+- Riesgo de alucinacion: es un modelo de lenguaje multimodal sin benchmarks publicados en la informacion disponible; la calidad frente al BF16 solo se mide por KL, no por tareas.
+- Sesgos: el ajuste "uncensored" puede reducir filtros y aumentar respuestas problematicas o sesgadas; requiere evaluacion propia antes de uso en produccion.
+- Discrepancia de tamano: el nombre indica 30B pero los metadatos del Hub reportan 3.636.022.416 parametros; verificar el contenido real de los shards antes de planificar recursos.
+- Idiomas soportados: no disponibles; no hay garantia de calidad multilingue.
+- Contexto: no se documenta la longitud maxima oficial; el dato de 32k+ proviene del margen de VRAM estimado, no de una especificacion del modelo.
+- Licencia: Apache-2.0 permite uso comercial, pero el checkpoint deriva de un modelo "uncensored" cuyas implicaciones legales y de contenido deben revisarse segun la jurisdiccion.
+- Compatibilidad restringida: el formato FITQ 2.0 solo tiene soporte declarado en CUDAXceed (v1.1 objetivo); no hay indicacion de soporte en ecosistemas estandar como vLLM, llama.cpp, Ollama o TGI.
+- Dependencia de kernel nativo: el rendimiento depende de los kernels por arquitectura de GPU de CUDAXceed; sin ellos la ejecucion puede no ser posible o degradarse.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/karwin7664/Muse-Glimmer-1.5-30B-Uncensored-FITQ2-12G-Full
 - Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Ecosistema CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Simulador y configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Herramienta de cuantizacion FITQ: https://github.com/Morrowmake/fitq
-- Forks CUDAXceed: https://github.com/wjsghk7664/VoltaXceed-Dense, https://github.com/wjsghk7664/TuringXceed-Dense, https://github.com/wjsghk7664/AmpereXceed-Dense, https://github.com/wjsghk7664/AdaXceed-Dense, https://github.com/wjsghk7664/BlackwellXceed-Dense
-- X (@CudaXceed): https://x.com/CudaXceed
+- CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador y guia de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks de CUDAXceed: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter) de CUDAXceed: https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664
+- Fork VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- Fork TuringXceed-Dense: https://github.com/wjsghk7664/TuringXceed-Dense
+- Fork AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
+- Fork AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- Fork HopperXceed-Dense: https://github.com/wjsghk7664/HopperXceed-Dense
+- Fork BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Fork VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta de cuantizacion fitq: https://github.com/Morrowmake/fitq

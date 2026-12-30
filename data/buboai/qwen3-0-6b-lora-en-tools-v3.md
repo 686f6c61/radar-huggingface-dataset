@@ -1,95 +1,88 @@
 # BuboAI/qwen3-0.6b-lora-en-tools-v3
 
 ## Resumen
+`BuboAI/qwen3-0.6b-lora-en-tools-v3` es un adaptador LoRA de precisión FP16 publicado por BuboAI, entrenado sobre el modelo base `Qwen/Qwen3-0.6B`, de 0.6 mil millones de parámetros. No es un modelo completo, sino un delta de bajo rango (rango 32) que modifica el comportamiento del base para tareas concretas de asistencia en inglés: invocación de herramientas con JSON Schema al estilo OpenAI, integración con Home Assistant (`hyb5`), citas de recuperación aumentada con marcadores `# KNOWLEDGE`, brevedad en modo voz y fluidez nativa en inglés.
 
-qwen3-0.6b-lora-en-tools-v3 es un adaptador LoRA en precision FP16 desarrollado por BuboAI sobre el modelo base Qwen/Qwen3-0.6B (0,6 mil millones de parametros). No se trata de un modelo completo, sino de un adaptador de rango 32 (r=32, scale=1.0000, sin RsLoRA) entrenado para especializar al modelo base en llamadas a herramientas mediante JSON Schema de estilo OpenAI, integracion con Home Assistant (esquema hyb5), citas de recuperacion aumentada (bloques KNOWLEDGE), concision en modo voz y fluidez nativa en ingles.
+Su relevancia práctica radica en el formato de despliegue: el adaptador se distribuye en una única pieza de 40,4 MB (392 tensores en 28 capas) compatible con tres entornos de ejecución distintos — `mlx-swift-lm` mediante `LoRAContainer`, el runner de CoreML con empaquetado ANE IOSurface y `peft` de Hugging Face — lo que permite intercambiarlo en tiempo de ejecución sobre Apple Silicon y en inferencia estándar en Python. El repositorio ocupa 0,8 GB, cuenta con 0 descargas y 1 like en el momento de la consulta, y fue creado el 23 de diciembre de 2026.
 
-El adaptador se publica en un formato unificado compatible con dos runtimes de Apple Silicon: mlx-swift-lm (contenedor LoRA con adapters.safetensors y adapter_config.json) y BuboCoreMLRunner (paquete LoRA para el Neural Engine via IOSurface), ademas de la carpeta lora_adapter/ para uso con PEFT en Hugging Face. Su relevancia actual reside en que demuestra un flujo de ajuste fino y despliegue orientado a dispositivos Apple (MLX y CoreML ANE) con un peso muy reducido: 40,4 MB en FP16 repartidos en 392 tensores y 28 capas.
-
-El entrenamiento se realizo sobre el dataset BuboAI/bubo-vlm-sft-v3, con una perdida de evaluacion minima de 0,7200 en el paso 180 y una evaluacion de humo posterior de 5/5 sondas superadas. El adaptador se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales distintas de las del modelo base.
+El autor lo marca como `FINAL COMPLETE`, con una pérdida de evaluación de 0,7582 en el paso 150, un smoke eval posterior al entrenamiento de 5/5 sondas superadas y un diagnóstico de rango SVD clasificado como `HEALTHY_MULTI_SUBSPACE` (rango efectivo 19,0 sobre 32, top1 del 22,4 % y norma de Frobenius del delta de pesos de 0,5765). Es, por tanto, un artefacto orientado a producción en dispositivos Apple más que un modelo de investigación generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=32, scale=1.0000, use_rslora=False) sobre transformer Qwen/Qwen3-0.6B; 392 tensores en 28 capas |
-| Parametros totales | No disponible (adaptador de 40,4 MB en FP16; el modelo base tiene 0,6 mil millones de parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-0.6B) |
-| Tipos de cuantizacion | No disponible (adaptador publicado en FP16; el modelo base soporta cuantizacion propia de Qwen3) |
-| Idiomas soportados | Ingles (tag `en`); resto no disponible |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3 0.6B); rango r=32, scale=1.0000, use_rslora=False |
+| Parametros totales | No disponible para el adaptador; base de 0,6 B (600 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible; el adaptador se distribuye en FP16 |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapters.safetensors, lora_adapter/), con configuracion MLX y CoreML |
-| Libreria | mlx (MLX / CoreML para Apple Silicon) |
-| Tamano del adaptador | 40,4 MB en FP16 |
-| Runtimes compatibles | mlx-swift-lm (LoRAContainer), BuboCoreMLRunner (ANE IOSurface), PEFT (lora_adapter/) |
-| Dataset de entrenamiento | BuboAI/bubo-vlm-sft-v3 |
-| Perdida de evaluacion | 0.7200 (paso 180) |
+| Formato de pesos | safetensors (adaptador LoRA); libreria `mlx`; compatible tambien con empaquetado CoreML/ANE |
+| Tamano del adaptador | 40,4 MB (392 tensores en 28 capas) |
+| Tamano del repositorio | 0,8 GB |
+| Modelo base | Qwen/Qwen3-0.6B |
+| Dataset de ajuste | BuboAI/bubo-vlm-sft-v3 |
 
 ## Arquitectura y entrenamiento
+El adaptador se añade como delta de bajo rango sobre `Qwen/Qwen3-0.6B` con rango 32, factor de escala 1,0 y sin `rsLoRA`, lo que implica que la inicialización y el escalado son los habituales de LoRA estándar. El ajuste se ha realizado sobre el dataset `BuboAI/bubo-vlm-sft-v3`, descrito en la model card como un conjunto de supervisión fina que cubre invocación de herramientas con JSON Schema de OpenAI, integración con Home Assistant (`hyb5`), citas de RAG mediante marcadores `# KNOWLEDGE`, concisión para modo voz y fluidez en inglés nativo. El número total de tokens de entrenamiento, la composición exacta del dataset y si hubo fases de RLHF o DPO no están disponibles en la información proporcionada.
 
-El adaptador emplea la tecnica LoRA (Low-Rank Adaptation) con rango r=32 y factor de escala 1.0000, sin RsLoRA, aplicada sobre el transformer denso Qwen/Qwen3-0.6B. El adaptador abarca 392 tensores distribuidos en 28 capas, lo que corresponde a los modulos de proyeccion del transformer del modelo base. Al ser un adaptador en FP16 de 40,4 MB, puede intercambiarse en tiempo de ejecucion (runtime-swappable) sin recargar el modelo base, lo que reduce drasticamente los costes de memoria y de almacenamiento en dispositivos Apple.
-
-El entrenamiento se realizo sobre el dataset BuboAI/bubo-vlm-sft-v3, orientado a cuatro capacidades concretas: tool calling con JSON Schema de estilo OpenAI, integracion con Home Assistant mediante el esquema denominado hyb5, citas de recuperacion aumentada en bloques marcados como KNOWLEDGE (RAG), y modo voz con respuestas concisas, ademas de reforzar la fluidez nativa en ingles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni la aplicacion de tecnicas de RLHF o DPO. El adaptador registro una perdida de evaluacion minima de 0.7200 en el paso 180 y supero 5 de 5 sondas en la evaluacion de humo posterior al entrenamiento.
+El resultado del entrenamiento se documenta con una pérdida de evaluación mínima de 0,7582 en el paso 150. El análisis de valores singulares del delta de pesos indica un rango efectivo de 19,0 sobre 32, una energía concentrada del 22,4 % en el primer componente y una norma de Frobenius de 0,5765, etiquetado por el autor como `HEALTHY_MULTI_SUBSPACE`, es decir, que la actualización ocupa varios subespacios en lugar de colapsar en una dirección dominante. Tras el entrenamiento se ejecutaron 5 sondas de verificación, todas superadas.
 
 ## Capacidades
-
-- Llamada a herramientas (tool calling) con generacion de argumentos estructurados segun JSON Schema de estilo OpenAI.
-- Integracion con Home Assistant mediante el esquema hyb5 para control y consulta de entidades del hogar.
-- Generacion de respuestas con citas de recuperacion aumentada (bloques KNOWLEDGE) para trazabilidad documental.
-- Modo voz con respuestas breves y concisas, optimizado para interacciones habladas.
-- Fluidez nativa en ingles como idioma principal de trabajo.
-- Inferencia eficiente en hardware Apple: MLX en GPU unificada y CoreML en el Neural Engine (ANE).
-- Intercambio en tiempo de ejecucion del adaptador sin recargar el modelo base.
-- Compatibilidad con tres runtimes: mlx-swift-lm, BuboCoreMLRunner y PEFT en Hugging Face.
-- Capacidades heredadas del modelo base Qwen3-0.6B (generacion de texto y modo de razonamiento con etiquetas think), no verificadas especificamente en el adaptador.
+- Generación de texto en inglés sobre el modelo base Qwen3 0.6B, con ajuste específico para fluidez nativa.
+- Invocación de herramientas y function calling con esquemas JSON conformes al formato de OpenAI.
+- Integración con Home Assistant mediante el protocolo `hyb5` descrito por el autor.
+- Generación de respuestas con citas de recuperación aumentada mediante marcadores `# KNOWLEDGE`.
+- Modo voz: respuestas breves y concisas para interacción hablada.
+- Intercambio en tiempo de ejecución (runtime-swappable) del adaptador sin recargar los pesos base.
+- Compatibilidad multiplataforma de ejecución: `mlx-swift-lm` (`LoRAContainer`), CoreML con Neural Engine (`lora_pack` sobre IOSurface) y `peft` de Hugging Face.
+- No se documentan capacidades de visión, audio de entrada, razonamiento en modo extendido ni tool calling multimodal en la información disponible.
 
 ## Casos de uso
-
-- Asistente de hogar inteligente con Home Assistant: el adaptador ha sido entrenado sobre el esquema hyb5, por lo que puede traducir peticiones en lenguaje natural en llamadas estructuradas a servicios y entidades de Home Assistant, ejecutables directamente en un dispositivo Apple.
-- Agente de tool calling en aplicaciones macOS o iOS: al usar JSON Schema de estilo OpenAI, puede integrarse en apps nativas con mlx-swift-lm (LoRAContainer) para invocar funciones locales con argumentos validados.
-- Asistente por voz en dispositivos Apple: la especializacion en modo voz con respuestas breves lo hace adecuado para interfaces habladas donde la concision reduce latencia percibida y tiempo de sintesis.
-- Asistente RAG con citas verificables: la capacidad de emitir bloques KNOWLEDGE permite construir asistentes documentales que citan la fuente recuperada, util en atencion interna o soporte tecnico.
-- Despliegue en Neural Engine con CoreML: mediante BuboCoreMLRunner puede ejecutarse en el ANE de dispositivos Apple con consumo energetico reducido, adecuado para apps on-device sin conexion.
-- Prototipado rapido de adaptadores intercambiables: al ser un LoRA de 40,4 MB intercambiable en tiempo de ejecucion, permite mantener varios adaptadores especializados (hogar, voz, RAG) y cambiar entre ellos segun la tarea sin duplicar el modelo base.
-- Investigacion sobre ajuste fino eficiente en Apple Silicon: sirve como referencia reproducible de un flujo LoRA (r=32, FP16) entrenado sobre SFT propio y evaluado con perdida 0,7200.
+- Asistente doméstico sobre Home Assistant: el adaptador ha sido ajustado explícitamente con el protocolo `hyb5`, por lo que puede emitir comandos estructurados para control de dispositivos a partir de instrucciones en lenguaje natural en inglés.
+- Agente de herramientas en aplicaciones cliente: la generación de llamadas a funciones con JSON Schema de OpenAI permite integrar el modelo en patrones de function calling ya existentes sin adaptar el parseo del lado del servidor.
+- Respuestas documentales con trazabilidad: el uso de marcadores `# KNOWLEDGE` facilita que un pipeline de RAG inserte fuentes citables y que el modelo las referencie de forma explícita en la respuesta.
+- Interacción por voz en dispositivos Apple Silicon: la brevedad entrenada para modo voz reduce la longitud de las respuestas y, combinada con el empaquetado ANE para CoreML, permite ejecución local en iPhone, iPad o Mac sin llamadas a la nube.
+- Prototipado rápido con intercambio de adaptadores: al soportar `LoRAContainer` y `peft`, un mismo binario base puede alternar entre adaptadores especializados (herramientas, voz, RAG) en tiempo de ejecución sin duplicar los 0,6 B de pesos.
+- Automatización de tareas de oficina con herramientas ligeras: el tamaño reducido del adaptador (40,4 MB) permite versionarlo y distribuirlo en repositorios junto con el código de la aplicación, lo que simplifica el despliegue en entornos con ancho de banda limitado.
+- Evaluación comparativa de adaptadores LoRA en investigación aplicada: el diagnóstico SVD publicado y la métrica de pérdida de evaluación ofrecen puntos de referencia reproducibles para estudiar el efecto del rango y del escalado en adaptadores de bajo rango.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos reportados por el autor son la perdida de evaluacion minima (0.7200 en el paso 180) y una evaluacion de humo posterior (5/5 sondas superadas). No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de tool calling.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento reportados por el autor son la pérdida de evaluación mínima de 0,7582 en el paso 150, el resultado de 5/5 sondas superadas en el smoke eval posterior al entrenamiento y las métricas de salud del rango SVD (`eff_rank=19.0/32`, `top1=22.4%`, `||dW||_F=0.5765`). No hay cifras de MMLU, HumanEval, GSM8K ni de evaluación de function calling comparable con otros modelos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el adaptador en FP16 ocupa 40,4 MB; el modelo base Qwen3-0.6B en FP16 ronda aproximadamente 1,2 GB de pesos (estimacion basada en 0,6 mil millones de parametros, no confirmada en la documentacion).
-- GPU recomendadas: hardware Apple Silicon con memoria unificada para MLX y Neural Engine para CoreML (ANE). No hay requisitos publicados para GPUs dedicadas NVIDIA o AMD.
-- Cabe en consumer GPU: si mediante el modelo base en cuantizacion de 4 u 8 bits, aunque la configuracion documentada esta orientada a Apple Silicon. No se dispone de confirmacion para GPUs de consumo concretas.
-- Opciones de despliegue: mlx-swift-lm (LoRAContainer), BuboCoreMLRunner (ANE IOSurface) y PEFT en Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El adaptador en FP16 ocupa 40,4 MB, por lo que el requisito dominante es el del modelo base `Qwen/Qwen3-0.6B`.
+- VRAM estimada para el base en FP16: aproximadamente 1,2 GB solo para pesos, más el coste de la caché KV, que depende de la longitud de contexto (no disponible en la información proporcionada).
+- GPU recomendadas: no se especifican en la información disponible; el diseño está orientado a Apple Silicon.
+- Compatibilidad con GPU de consumo: el tamaño de 0,6 B permite ejecutar el base en cualquier GPU de consumo moderna (por ejemplo, RTX 3060 o superiores) y en GPUs integradas de Apple Silicon.
+- Opciones de despliegue documentadas: `mlx-swift-lm` con `LoRAContainer` (raíz con `adapters.safetensors` y `adapter_config.json`), `BuboCoreMLRunner` con `lora_pack` sobre ANE IOSurface y `peft` de Hugging Face desde la subcarpeta `lora_adapter/`.
+- Otros runtimes estándar (vLLM, llama.cpp, Ollama, TGI) no se mencionan en la información disponible; el repositorio declara la librería `mlx`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la informacion proporcionada modelos comparables especificos (adaptadores LoRA para tool calling sobre Qwen3-0.6B orientados a Apple Silicon). Como referencia general:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+|---|---|---|---|---|---|
+| BuboAI/qwen3-0.6b-lora-en-tools-v3 | Adaptador LoRA r=32 sobre base de 0,6 B | No disponible | Ajuste para tool calling, Home Assistant, RAG y voz en ingles | Apache 2.0 | Publicado, 0 descargas, 1 like |
+| Qwen/Qwen3-0.6B | 0,6 B | No disponible | Modelo base generico | No disponible en la informacion proporcionada | Modelo base de referencia |
+| BuboAI/bubo-vlm-sft-v3 | No disponible | No disponible | Dataset de SFT empleado en el ajuste | No disponible | Dataset referenciado por el autor |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen3-0.6b-lora-en-tools-v3 (este adaptador) | LoRA r=32 sobre 0,6B; adaptador de 40,4 MB | No disponible | Apache 2.0 | Hugging Face, MLX, CoreML |
-| Qwen/Qwen3-0.6B (base) | 0,6 mil millones | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Alternativas de tool calling de 0,6B | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-
-- Es un adaptador, no un modelo autonomo: requiere el modelo base Qwen/Qwen3-0.6B y el runtime compatible (MLX, CoreML o PEFT) para funcionar.
-- El idioma de trabajo documentado es unicamente el ingles; se desconoce su rendimiento en castellano u otros idiomas.
-- La documentacion no especifica la longitud de contexto efectiva, la composicion del dataset ni el numero de tokens de entrenamiento, lo que dificulta evaluar cobertura y sesgos.
-- La evaluacion reportada es minima (perdida de evaluacion y 5/5 sondas de humo), sin benchmarks publicos, por lo que el rendimiento en produccion no esta validado de forma independiente.
-- Riesgo de alucinacion inherente a un modelo base de 0,6 mil millones de parametros, especialmente en dominios no cubiertos por el dataset de ajuste.
-- Riesgo de sesgos heredados del modelo base y del dataset BuboAI/bubo-vlm-sft-v3; no se documentan analisis de sesgo.
-- La licencia Apache 2.0 permite uso comercial, pero se deben respetar tambien las condiciones del modelo base Qwen/Qwen3-0.6B.
-- No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, lo que limita el despliegue a entornos Apple Silicon o PEFT.
-- El autor marca el adaptador como FINAL COMPLETE, pero no se especifica mantenimiento futuro ni versionado posterior.
+- El adaptador solo está ajustado para inglés (`en`); no hay evidencia de rendimiento multilingüe ni de que conserve la competencia multilingüe del base.
+- Al ser un LoRA sobre un modelo de 0,6 B, la capacidad de razonamiento complejo, matemáticas y generación de código en producción está acotada por el tamaño del base, no solo por el ajuste.
+- La pérdida de evaluación de 0,7582 y las 5 sondas superadas son métricas internas del autor sin definición pública del protocolo, por lo que no permiten extrapolar calidad en producción.
+- Riesgo de alucinación no documentado en la información disponible; el modelo se entrenó con marcadores `# KNOWLEDGE`, pero no se especifica qué ocurre cuando no hay contexto recuperado.
+- Los casos de uso de Home Assistant y de citas RAG dependen de un formato propietario descrito solo de forma superficial en la model card; conviene validar el formato exacto antes de integrarlo.
+- La licencia Apache 2.0 es permisiva para uso comercial, pero no se especifican condiciones adicionales del dataset `BuboAI/bubo-vlm-sft-v3`, cuya licencia no está disponible.
+- El repositorio no indica longitud de contexto ni cuantizaciones soportadas, por lo que el despliegue en entornos con memoria limitada debe calibrarse empíricamente.
+- No hay resultados de evaluación independiente ni comparativas publicadas; el modelo tiene 0 descargas en el momento de la consulta, lo que reduce la evidencia externa sobre su fiabilidad.
+- La compatibilidad declarada con CoreML ANE depende de un runner específico del autor (`BuboCoreMLRunner`), no de un formato estándar documentado.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/BuboAI/qwen3-0.6b-lora-en-tools-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Dataset de entrenamiento citado: BuboAI/bubo-vlm-sft-v3 (no se proporciona URL directa en la informacion disponible)
+- Dataset de ajuste: https://huggingface.co/datasets/BuboAI/bubo-vlm-sft-v3
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "openalchemy/RetroMind",
+  "slug": "openalchemy-retromind",
+  "author": "openalchemy",
+  "url": "https://huggingface.co/openalchemy/RetroMind",
+  "created_at": "2026-12-30T03:02:20.000Z",
+  "updated_at": "2026-12-30T03:18:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "game-agent",
+    "behavior-cloning",
+    "computer-vision",
+    "pytorch",
+    "retro-gaming",
+    "en",
+    "base_model:LumineResearch/Lumine2",
+    "base_model:finetune:LumineResearch/Lumine2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1082934926,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "LumineResearch/Lumine2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

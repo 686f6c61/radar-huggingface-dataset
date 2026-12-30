@@ -2,91 +2,91 @@
 
 ## Resumen
 
-KrynexAI-v1.2-25M-Mobile-TFLite es un modelo de lenguaje conversacional de muy pequeno tamano (24.486.710 parametros reales segun los pesos en safetensors) desarrollado por KrynexLabs. Se trata de un ajuste fino supervisado (SFT) del modelo base basically-ai/Pebble-25M, orientado a generacion de texto y chat en ingles. Su interes principal radica en la arquitectura hibrida que emplea: combina bloques Mamba2 (modelos de espacio de estados) con bloques de atencion clasica en un patron repetitivo de 3:1, lo que busca reducir el coste computacional frente a un transformer puro manteniendo capacidad de modelado.
+KrynexAI-v1.2-25M-Mobile-TFLite es un modelo de lenguaje compacto de tipo chat, desarrollado por KrynexLabs y derivado del modelo base Pebble 25M de basically-ai mediante ajuste fino supervisado (SFT). Su arquitectura es híbrida: combina bloques Mamba2 (modelos de espacio de estados) con bloques de atención Transformer en un patrón que repite tres bloques Mamba2 por cada uno de atención. Con unos 24,49 millones de parámetros, 8 capas y una dimensión oculta de 608, está pensado para entornos con recursos muy limitados, incluidos dispositivos móviles, como sugiere el sufijo del identificador.
 
-El modelo cuenta con una dimension oculta de 608, 8 capas en total (6 Mamba2 y 2 de atencion), un vocabulario reducido de 2.048 tokens mediante un BPE a nivel de byte personalizado y una longitud de contexto de 2.048 tokens. Fue preentrenado con aproximadamente 25.000 millones de tokens y posteriormente ajustado con unos 250 millones de tokens de SFT. El nombre del repositorio sugiere un enfasis en despliegue movil (TFLite), aunque la model card solo documenta la implementacion en PyTorch con kernels CUDA/Triton.
+El modelo emplea un vocabulario reducido de 2.048 tokens (BPE a nivel de byte personalizado) y una longitud de contexto de 2.048 tokens. El entrenamiento partió de aproximadamente 25.000 millones de tokens de datos en inglés —FineWeb-Edu, DCLM, Cosmopedia-v2, FineMath-4+, FinePhrase y NPset— seguidos de unos 250 millones de tokens de SFT. La optimización usó una división personalizada de Muon para los pesos ocultos bidimensionales y AdamW para embeddings, normas y escalares.
 
-Es relevante ahora como ejemplo de la tendencia hacia modelos ultraligeros con arquitecturas hibridas SSM/attention, pensados para entornos con recursos muy limitados. Su licencia Apache 2.0 facilita la experimentacion y el uso comercial, si bien su tamano y contexto lo acotan a tareas acotadas y a prototipado mas que a produccion exigente.
+Es relevante ahora porque demuestra que es viable entrenar modelos de chat funcionales a escala de 25M con arquitecturas híbridas SSM/atención y despliegue local, algo útil para investigación de eficiencia, prototipado de agentes en dispositivos y estudios de tokenización con vocabularios pequeños. El repositorio tiene un tamaño de 0,1 GB y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba2 / Transformer (patron 3 bloques Mamba2 : 1 bloque de atencion) |
-| Parametros totales | 24.486.710 (~25M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Híbrida Mamba2 / Transformer (patrón 3 Mamba2 : 1 atención) |
+| Parametros totales | ~24.486.710 (~25M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,1 GB), con codigo de arquitectura personalizado |
+| Formato de pesos | safetensors (custom code, requiere trust_remote_code) |
 
-Otros datos tecnicos: dimension oculta 608, 8 capas (6 Mamba2, 2 de atencion), vocabulario de 2.048 tokens (BPE a nivel de byte personalizado), precision fp32 en pesos maestros con autocast bf16, optimizador Muon (pesos 2D ocultos) + AdamW (embeddings, normalizaciones y escalares).
+Detalles adicionales de arquitectura: dimensión oculta de 608, 8 capas en total (6 Mamba2 y 2 de atención), vocabulario de 2.048 tokens con BPE a nivel de byte personalizado, precisión fp32 en pesos maestros con autocast bf16 durante el entrenamiento.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo autorregresivo hibrido que intercala bloques Mamba2 y bloques de atencion en una proporcion 3:1. Con 8 capas en total, esto se traduce en 6 bloques Mamba2 y 2 de atencion. Los bloques Mamba2 aportan procesamiento secuencial de coste lineal respecto a la longitud de secuencia, mientras que los bloques de atencion preservan capacidad de recuperacion de informacion a distancia dentro de la ventana de 2.048 tokens. La dimension oculta es de 608 y el vocabulario de solo 2.048 tokens, lo que reduce el tamano de la matriz de embeddings y la cabeza de salida.
+La arquitectura es un híbrido autoregresivo que alterna bloques de espacio de estados Mamba2 con bloques de atención Transformer siguiendo el patrón repetido 3:1 (3 bloques Mamba2 : 1 bloque de atención). En total, 8 capas: 6 capas Mamba2 y 2 capas de atención. La dimensión oculta es de 608 y el vocabulario de 2.048 tokens, un tamaño deliberadamente reducido que baja mucho el coste de la capa de embeddings y de la softmax final en un modelo tan pequeño.
 
-El preentrenamiento uso aproximadamente 25.000 millones de tokens compuestos por FineWeb-Edu (30%, 7.500 millones), DCLM (20%, 5.000 millones), Cosmopedia-v2 (15%, 3.750 millones), FineMath-4+ (15%, 3.750 millones), FinePhrase (12%, 3.000 millones) y NPset (8%, 2.000 millones). Posteriormente se aplico un ajuste fino supervisado con unos 250 millones de tokens. El entrenamiento empleo un esquema de optimizacion dividido: Muon para los pesos bidimensionales de las capas ocultas y AdamW para embeddings, normalizaciones y parametros escalares, con pesos maestros en fp32 y autocast en bf16. No se documenta uso de RLHF ni DPO.
+El preentrenamiento se realizó sobre aproximadamente 25.000 millones de tokens (25B) de un subconjunto de seis datasets en inglés: FineWeb-Edu (7,50B, 30%), DCLM (5,00B, 20%), Cosmopedia-v2 (3,75B, 15%), FineMath-4+ (3,75B, 15%), FinePhrase (3,00B, 12%) y NPset (2,00B, 8%). Posteriormente se aplicó SFT con unos 250 millones de tokens. Como innovación destacable, el entrenamiento empleó un esquema de optimizadores dividido: Muon para los pesos ocultos bidimensionales y AdamW para embeddings, capas de normalización y escalares. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en ingles, orientada a conversacion multi-turno (chat) tras el SFT.
-- Razonamiento basico y respuesta a preguntas de cultura general y sentido comun, segun el conjunto de evaluacion empleado (PIQA, ARC, HellaSwag).
-- Aritmetica y matematicas elementales, dado el peso de FineMath-4+ en el preentrenamiento (15%).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles; no se declara soporte de otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Carga mediante `trust_remote_code=True` por el codigo de arquitectura personalizado.
+- Generación de texto y conversación multi-turno en formato chat (inglés).
+- Modelo ajustado con SFT para seguir instrucciones y responder en estilo de chat.
+- Procesamiento de contexto de hasta 2.048 tokens.
+- Soporte de tool calling / function calling: no disponible según la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el tamaño y el vocabulario limitan el razonamiento complejo.
+- Capacidades multilingües: no; solo inglés declarado.
+- Capacidades especiales (modo pensamiento, visión, audio): no disponibles.
+- Vocabulario BPE a nivel de byte personalizado de 2.048 tokens, lo que da robustez básica frente a bytes desconocidos pero limita la eficiencia en idiomas no ingleses.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ingles sobre hardware muy limitado: con 25M de parametros el modelo ocupa una fraccion minima de memoria, lo que permite iterar rapidamente en portatiles o dispositivos embebidos antes de escalar a un modelo mayor.
-- Clasificacion y etiquetado de texto ligero: su vocabulario pequeno y su bajo coste permiten usarlo como generador de etiquetas o resumenes muy cortos en pipelines de preprocesamiento donde no se requiere alta calidad.
-- Filtrado y enrutamiento previo en sistemas multi-modelo: puede actuar como primera etapa que descarta consultas triviales antes de enviarlas a un modelo grande, reduciendo coste en produccion.
-- Educacion y demostraciones de arquitecturas hibridas Mamba2/attention: sirve como caso de estudio reproducible para investigadores que quieran analizar el comportamiento de modelos SSM a pequena escala.
-- Generacion de texto en aplicaciones de borde con restricciones severas de memoria: su tamano de repo (0,1 GB) y su contexto de 2.048 tokens encajan en escenarios de despliegue con presupuesto de RAM muy ajustado, siempre que se disponga de GPU CUDA para los kernels de Mamba2.
-- Experimentacion con ajuste fino barato: al ser un modelo de 25M con licencia Apache 2.0, es viable reentrenarlo o adaptarlo a dominios concretos con recursos de una sola GPU consumer.
-- Respuestas cortas de caracter ludico o de relleno en interfaces: para tareas de generacion de texto breve donde la coherencia a largo plazo no es critica.
+- Prototipado de pipelines de NLP en dispositivos móviles: con ~24,5M de parámetros y pesos en safetensors, cabe en memoria de un teléfono y sirve para validar flujos de texto antes de escalar a modelos mayores.
+- Autocompletado y sugerencias de texto embebidas: el modelo genera texto corto en inglés y su huella de memoria mínima permite integrarlo en funciones de autocompletado sin depender de la nube.
+- Investigación sobre arquitecturas SSM/atención: al ser un híbrido Mamba2/Transformer reproducible con código personalizado, sirve para experimentos de ablación sobre el ratio 3:1 y el impacto de la tokenización de 2.048 tokens.
+- Chatbots de dominio acotado con contexto corto: para respuestas en inglés de hasta 2.048 tokens en tareas simples (FAQ, clasificación conversacional) donde el coste por consulta es crítico.
+- Generación de texto sintético de bajo coste: útil para crear corpus pequeños de texto plano, plantillas o datos de relleno en inglés con throughput alto por su tamaño reducido.
+- Educación y demostraciones de fine-tuning: su pequeño tamaño y licencia Apache 2.0 permiten reentrenar y mostrar el ciclo completo de preentrenamiento, SFT y despliegue en cursos o talleres con hardware modesto.
+- Evaluación de cuantización y despliegue móvil: el sufijo Mobile-TFLite del identificador indica un enfoque de despliegue ligero; sirve para medir conversión de formatos y rendimiento en movilidad (aunque no se detallan los artefactos TFLite en la información disponible).
 
 ## Benchmarks y rendimiento
 
-La model card menciona evaluaciones sobre PIQA, ARC-Easy, ARC-Challenge, HellaSwag, ArithMark-2.0 y ArithMark-3.0 en modo zero-shot de opcion multiple, pero no publica los valores numericos obtenidos. Por tanto:
-
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (25M de parametros equivalen a unos 100 MB de pesos), y aun menos en bf16; el cuello de botella real son los buffers de activacion y los kernels de Mamba2.
-- GPU recomendadas: la model card indica que la implementacion de Mamba2 depende de kernels CUDA/Triton y recomienda GPUs de clase Ampere o superior (por ejemplo, A100, H100, RTX 30xx/40xx).
-- Cabe en GPU consumer: si, en tarjetas Ampere o posteriores (RTX 3060, RTX 4090, etc.); no se garantiza en GPUs sin soporte de los kernels requeridos.
-- Opciones de despliegue: la via documentada es `transformers` con `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF hace improbable su uso en llama.cpp sin conversion previa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con ~24,5M de parámetros en fp16/bf16 el modelo ocupa aproximadamente 50 MB de pesos; en fp32, unos 100 MB. Añadiendo caché de estados Mamba y activaciones, la inferencia cabe holgadamente en menos de 1 GB de VRAM.
+- GPU recomendadas: la model card indica que la implementación de Mamba2 usa kernels CUDA/Triton y recomienda GPU de clase Ampere o superior (por ejemplo, RTX 30/40, A100, H100).
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna; incluso en GPUs de gama baja o integradas si se dispone de soporte CUDA compatible con Triton.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (tokenizer y modelo); no se confirman soportes de vLLM, llama.cpp, Ollama o TGI para esta arquitectura personalizada. El identificador sugiere un objetivo TFLite/móvil, pero no se detallan los artefactos.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KrynexAI-v1.2-25M | ~24,5M | 2.048 | Hibrida Mamba2/attention | Apache 2.0 | Hugging Face |
-| basically-ai/Pebble-25M (modelo base) | ~25M | no disponible | no disponible | no disponible | Hugging Face |
-| Modelos tipo SmolLM-135M / TinyLlama-1.1B | 135M / 1,1B | 2.048 / 2.048 | Transformer denso | Apache 2.0 | Hugging Face |
+| KrynexAI-v1.2-25M-Mobile-TFLite | ~24,5M | 2.048 | Híbrida Mamba2/Transformer | Apache 2.0 | Hugging Face (custom code) |
+| basically-ai/Pebble-25M (base) | ~25M | No disponible | Base de KrynexAI | No disponible en la ficha | Hugging Face |
+| Modelos SLM comparable de ~25M | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion cuantitativa de rendimiento con alternativas no esta disponible, ya que no se publican metricas numericas del modelo ni de sus competidores directos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo ni de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados, pero al entrenarse sobre subconjuntos de FineWeb-Edu, DCLM y Cosmopedia-v2 es probable que herede sesgos de esos corpus web y sinteticos.
-- Riesgo de alucinacion: alto, dado el reducido numero de parametros y la ventana de contexto de solo 2.048 tokens; no es fiable para consultas factuales.
-- Limitaciones de contexto e idioma: solo ingles y contexto corto; no soporta conversaciones largas ni documentos extensos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero se debe mantener la atribucion al trabajo original de Pebble; conviene revisar los terminos de los datasets de preentrenamiento si se redistribuye.
-- Caveats para produccion: requiere `trust_remote_code=True` y kernels CUDA/Triton, lo que limita el despliegue en CPU o en entornos sin GPU; el nombre del repo sugiere TFLite pero no se documenta esa via; no hay cuantizaciones publicadas; con 84 descargas y 1 like, la validacion comunitaria es practicamente nula.
-- Evaluaciones no concluyentes: los benchmarks se mencionan sin cifras y algunos (ArithMark) se evaluaron sobre el split de entrenamiento, lo que invalida su valor como medida de generalizacion.
+- Solo inglés declarado: el rendimiento en castellano u otros idiomas será muy limitado.
+- Vocabulario de solo 2.048 tokens: la tokenización es ineficiente y puede provocar secuencias más largas y menor calidad en texto complejo.
+- Contexto de 2.048 tokens: insuficiente para documentos largos o conversaciones extensas.
+- Riesgo de alucinación alto: con 25M de parámetros y un corpus de preentrenamiento relativamente modesto, la fiabilidad factual es baja.
+- Sesgos: no se documentan análisis de sesgo; el modelo hereda los sesgos de FineWeb-Edu, DCLM y el resto de fuentes.
+- Requiere código personalizado (`trust_remote_code=True`), lo que implica revisar el código remoto antes de ejecutarlo en producción.
+- Dependencia de kernels CUDA/Triton: la implementación de Mamba2 no funciona en CPU sin adaptaciones; no se garantiza portabilidad fuera de GPU CUDA.
+- Licencia Apache 2.0: permite uso comercial con atribución; el modelo deriva de Pebble 25M, cuyos términos de atribución deben respetarse.
+- El nombre del repositorio menciona TFLite, pero la información disponible no documenta artefactos TFLite ni instrucciones de conversión; conviene verificarlo antes de asumir despliegue móvil nativo.
+- No hay benchmarks publicados, por lo que no se puede verificar su calidad frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-v1.2-25M-Mobile-TFLite
 - Modelo base: https://huggingface.co/basically-ai/Pebble-25M
-- Paper de Mamba2: no disponible en la informacion proporcionada
-- Blog o repositorio de KrynexLabs: no disponible en la informacion proporcionada
-- Demos: no disponible en la informacion proporcionada
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

@@ -2,89 +2,102 @@
 
 ## Resumen
 
-`Xylolabs/medgemma-2-26B-A4B-it-NVFP4` es una cuantización en formato NVFP4 (FP4 de 4 bits con escalado por bloques) del modelo multimodal `google/medgemma-2-26B-A4B-it`, orientado a tareas de imagen-texto a texto en el ámbito sanitario. La publica Xylolabs, un proyecto comunitario independiente no afiliado a Google ni a Tenstorrent, y se apoya en el modelo base propiedad de Google bajo los términos Health AI Developer Foundations.
+medgemma-2-26B-A4B-it-NVFP4 es una cuantizacion en formato NVFP4 (4 bits de punto flotante, familia FP4) del modelo multimodal google/medgemma-2-26B-A4B-it, orientado a tareas sanitarias de tipo image-text-to-text. La publica Xylolabs, un proyecto comunitario independiente no afiliado a Google, a partir de los pesos originales de Google (revision `7b3cfd24a901`), y se distribuye con el formato `modelopt` para su despliegue en vLLM y TensorRT-LLM.
 
-El modelo base combina el nombre de MedGemma 2 con una arquitectura Gemma 4 de tipo Mixture of Experts (el sufijo A4B indica parámetros activos en esa nomenclatura, aunque el dato exacto no se documenta en la model card). El resultado pesa 18,788 GB en disco, lo que reduce de forma notable los requisitos de VRAM frente a un checkpoint en BF16 y permite servir el modelo con vLLM y TensorRT-LLM manteniendo el codificador de visión en BF16.
+El modelo es un MoE (la nomenclatura A4B indica 4B parametros activos sobre un total nominal de 26B) con arquitectura de la familia Gemma 4, y el encoder de vision se mantiene en BF16 mientras que el resto de pesos se cuantizan a NVFP4. El repositorio ocupa 18,8 GB y esta pensado para servir en una GPU de 32 GB, lo que reduce de forma drastica los requisitos de memoria respecto a los pesos BF16 del modelo base.
 
-Su relevancia práctica radica en que es una de las primeras distribuciones cuantizadas a FP4 nativo de un modelo médico multimodal grande, con métricas de fidelidad respecto al BF16 publicadas y una receta de despliegue de una sola línea para vLLM.
+Su relevancia ahora es practica: las cuantizaciones FP4 son la via para llevar modelos MoE multimodales de 26B a hardware de una sola GPU con vLLM, y Xylolabs publica datos de degradacion (KL divergence y Top-1 frente a PyTorch BF16) junto con variantes GGUF, MLX y Tenstorrent para distintos entornos. La fecha de actualizacion (28 de diciembre de 2026) y las 366 descargas registradas indican un lanzamiento muy reciente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4 de Google, variante A4B) |
-| Parámetros totales | No disponible (el recuento de parámetros del repo no está verificado y no se debe inferir del tamaño de los pesos) |
-| Parámetros activos | No disponible (el sufijo A4B sugiere Mixture of Experts, pero no se detalla) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | NVFP4 (W4A16 y W4A4); codificador de visión en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Health AI Developer Foundations Terms of Use (`license: other`, `health-ai-developer-foundations`) |
-| Formato de pesos | safetensors (cuantizados con NVIDIA ModelOpt, biblioteca `modelopt`) |
+| Arquitectura | Transformer multimodal con mezcla de expertos (MoE), familia Gemma 4; encoder de vision en BF16 |
+| Parametros totales | 26B (nominal, segun el nombre del modelo) |
+| Parametros activos | 4B (nominal, prefijo A4B) |
+| Longitud de contexto | 32K (referido en la seccion de hardware de la model card) |
+| Tipos de cuantizacion | NVFP4: W4A16 y W4A4 (pesos de 4 bits FP4); encoder de vision en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Health AI Developer Foundations Terms of Use (licencia `other`) |
+| Formato de pesos | safetensors, formato ModelOpt para vLLM y TensorRT-LLM |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una versión cuantizada de `google/medgemma-2-26B-A4B-it` (revisión `7b3cfd24a901`). El proceso de cuantización se realiza con NVIDIA ModelOpt para generar pesos NVFP4 compatibles con vLLM y TensorRT-LLM. El codificador de visión se mantiene explícitamente en BF16, lo que permite conservar la precisión de la torre visual mientras el decodificador opera en 4 bits.
+La model card identifica el ejemplar como una cuantizacion del modelo `google/medgemma-2-26B-A4B-it` (relacion `quantized`). El modelo base pertenece a la familia Gemma 4 y emplea un diseno MoE, con 26B parametros nominales y 4B activos por token, lo que reduce el coste de computo por token frente a un denso del mismo tamano. La tarea declarada en el pipeline es `image-text-to-text`, de modo que combina un encoder de vision con el decodificador de lenguaje; en esta version el encoder de vision permanece en BF16 para preservar la calidad de la entrada visual.
 
-Se documentan dos modos de cuantización del decodificador: W4A16 (pesos en 4 bits, activaciones en 16 bits) y W4A4 (pesos y activaciones en 4 bits). No se detallan en la model card la composición del dataset de entrenamiento del modelo base, ni si hubo RLHF, DPO u otras etapas de alineamiento, ni el número de tokens de preentrenamiento.
+No hay informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de ajuste (RLHF, DPO, SFT) ni sobre tecnicas especificas como decodificacion especulativa o atencion lineal del modelo base. Lo que si se documenta es el proceso de cuantizacion: pesos NVFP4 generados con ModelOpt, medidos en una NVIDIA H200 frente a PyTorch BF16. El autor reporta dos modos, W4A16 (pesos FP4, activaciones 16 bits) y W4A4 (pesos y activaciones FP4), con estas cifras:
+
+| Modo | Tamano | Wiki KL | Chat KL | Held-out KL | KL medio | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 18,788 GB | 0,409437 | 0,045684 | 0,198071 | 0,217731 | 87,49 % |
+| Xylolabs NVFP4 (W4A4) | 18,788 GB | 0,537658 | 0,070901 | 0,264804 | 0,291121 | 84,59 % |
+
+W4A16 obtiene mejor fidelidad (KL medio 0,218 y 87,49 % de acuerdo Top-1) que W4A4 (KL 0,291 y 84,59 %), a costa de menor ahorro en activaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional con entrada de imagen y texto (pipeline `image-text-to-text`).
-- Interpretación de imágenes médicas y textos clínicos, orientada al dominio sanitario.
-- Razonamiento multimodal multi-turno (etiquetas de conversación tipo chat).
-- Cuantización a 4 bits sin pérdida severa de calidad respecto al BF16 (según métricas de divergencia KL y acuerdo top-1 publicadas por el autor).
-- Compatible con tooling de NVIDIA (ModelOpt, TensorRT-LLM) y con vLLM.
-- Capacidades multilingües: no disponibles (no se documentan).
+- Generacion de texto conversacional con la etiqueta de proceso `conversational`, es decir, afinado para dialogo multi-turno.
+- Comprension de imagenes integrada (image-text-to-text): el modelo acepta imagen y texto como entrada y genera texto.
+- Razonamiento y respuesta en el ambito sanitario, dominio para el que fue desarrollado el modelo base MedGemma.
+- Soporte de contexto de hasta 32K tokens, segun la seccion de hardware de la model card.
+- Compatible con vLLM y TensorRT-LLM como motores de inferencia.
+- Capacidades de tool calling, agentes, codigo, matematicas o audio: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Atención clínica asistida: interpretar informes, notas y descripciones de caso junto a imágenes (radiografías, fotografías clínicas) para generar resúmenes estructurados en un entorno de apoyo a la decisión.
-- Análisis de imagen médica en entornos con GPUs de memoria limitada: el formato NVFP4 (~18,8 GB en disco) reduce el pie de memoria frente a BF16, permitiendo desplegar el modelo en GPUs de gama de centro de datos inferior a H100.
-- Agentes de soporte clínico con tool calling: el modelo puede invocarse desde orquestadores de agentes que consultan APIs de historial, terminología o guías clínicas, manteniendo el codificador visual en BF16 para entradas de imagen.
-- Investigación en IA médica: evaluación de modelos cuantizados frente a BF16 en tareas de razonamiento clínico, comparando divergencia KL y acuerdo top-1 publicados.
-- Despliegue en producción con vLLM: `vllm serve Xylolabs/medgemma-2-26B-A4B-it-NVFP4 --dtype bfloat16` como punto de partida para servir un endpoint multimodal en entornos con requisitos de latencia contenidos.
-- Educación y formación clínica: casos de práctica con imágenes médicas anotadas, usando el modelo como asistente conversacional con contexto multi-turno.
-- Integración en pipelines de TensorRT-LLM: optimización de inferencia en centros de datos NVIDIA con requisitos de throughput alto.
+- Triaje de imagen medica en entorno de investigacion: recibir radiografias, retinografias o fotografias clinicas acompanadas de texto y devolver una descripcion estructurada. El encoder de vision en BF16 conserva la calidad de la entrada visual y los 4B parametros activos mantienen bajo el coste por consulta.
+- Asistente conversacional para personal sanitario: el ajuste `-it` y la etiqueta `conversational` permiten mantener dialogos multi-turno sobre un historial de hasta 32K tokens, con cuantizacion NVFP4 para servir en una sola GPU de 32 GB.
+- Clasificacion y extraccion de informacion de informes con imagen adjunta: procesar lotes de documentos escaneados con vLLM, aprovechando el MoE para mantener throughput alto al activar solo 4B parametros por token.
+- Prototipado academico con presupuesto de memoria limitado: usar los pesos NVFP4 en una H100 de 80 GB compartida o en una GPU de 32 GB para evaluar tareas de vision y lenguaje sin necesidad de los pesos BF16 completos.
+- Despliegue en pipelines de investigacion reproducibles: al publicarse el formato ModelOpt y los datos de fidelidad (KL y Top-1 frente a BF16), se puede validar el impacto de la cuantizacion en la tarea clinica concreta antes de adoptar el modelo.
+- Evaluacion comparativa con las otras variantes del mismo autor (GGUF, MLX 8/6/4/3 bits y Tenstorrent Tensix) para elegir el formato segun el hardware disponible en cada laboratorio.
+- Uso prohibido a tener en cuenta: la licencia impone restricciones en la seccion 3.2 y una politica de usos prohibidos (vease la seccion de limitaciones), de modo que el caso de uso debe evaluarse contra esos terminos antes del despliegue.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad respecto al modelo `google/medgemma-2-26B-A4B-it` en BF16, medidas en NVIDIA H200 sobre WikiText-2, chat y datos de texto retenidos:
-
-| Modo | Tamaño | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 | Ans (33+7) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 18,788 GB | 0,409437 | 0,045684 | 0,198071 | 0,217731 | 87,49 % | 33/33 + 7/7 |
-| Xylolabs NVFP4 (W4A4) | 18,788 GB | 0,537658 | 0,070901 | 0,264804 | 0,291121 | 84,59 % | 33/33 + 7/7 |
-
-Las métricas son de fidelidad a BF16, no de rendimiento absoluto en tareas médicas estándar (MMLU, MedQA, etc.), por lo que no se dispone de comparativas con otros modelos en benchmarks públicos.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion proporcionada. El autor si publica metricas de fidelidad de la cuantizacion frente a PyTorch BF16, medidas en NVIDIA H200, que se recogen en la tabla de la seccion de arquitectura y entrenamiento (KL medio de 0,217731 en W4A16 y 0,291121 en W4A4; Top-1 de 87,49 % y 84,59 % respectivamente).
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: el checkpoint ocupa 18,788 GB, por lo que se necesita al menos ese espacio más overhead de KV cache y activaciones (estimación orientativa de 22-26 GB según longitud de contexto y batch).
-- GPU recomendadas: NVIDIA H200 (usada en las mediciones del autor) y H100; cualquier GPU Blackwell/Hopper que soporte NVFP4. Las GPUs Ada (por ejemplo RTX 4090) no soportan FP4 nativo en el mismo grado, aunque pueden servir con conversión o con modos mixtos. No es una especificación oficial de Xylolabs.
-- ¿Cabe en consumer GPU? No de forma directa: supera los 18 GB de pesos y las 24 GB de una RTX 4090 son insuficientes con overhead; se requiere multi-GPU o variantes GGUF (publicadas por el propio autor en `medgemma-2-26B-A4B-it-GGUF`) para hardware de consumo.
-- Despliegue: vLLM (recomendado, `vllm serve ... --dtype bfloat16`) y TensorRT-LLM. Existen variantes GGUF y MLX (8, 6, 4 y 3 bits) para otros entornos, y una versión para Tenstorrent Tensix.
-- Latencia y throughput: no disponibles más allá de las cifras de precisión medidas en H200.
+- Pesos: 18,8 GB, segun el tamanio del repositorio y la tabla de accuracy del autor.
+- Cache KV para un contexto de 32K: 1,6 GB, segun la model card.
+- VRAM total estimada: alrededor de 20,4 GB para pesos y cache, mas los buffers de vLLM; el autor recomienda planificar una GPU de 32 GB.
+- GPU recomendadas: NVIDIA H200 para las mediciones de accuracy del autor (GPU de datacenter, Blackwell/Hopper con soporte FP4); cualquier GPU compatible con NVFP4 en vLLM o TensorRT-LLM. GPU concretas de consumo con soporte NVFP4: no disponible.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada; el requisito de 32 GB implicaria tarjetas de gama alta o專業, sin confirmacion por parte del autor.
+- Opciones de despliegue: vLLM (`vllm serve Xylolabs/medgemma-2-26B-A4B-it-NVFP4 --dtype bfloat16`) y TensorRT-LLM. El autor ofrece tambien variantes GGUF para llama.cpp y MLX para Apple Silicon, pero no en el repositorio NVFP4.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información en la model card sobre modelos comparables en la misma categoría (medgemma multimodal cuantizado a 4 bits). Datos no disponibles.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| Xylolabs/medgemma-2-26B-A4B-it-NVFP4 | 26B totales / 4B activos | 32K | NVFP4 (W4A16, W4A4) | Health AI Developer Foundations Terms | safetensors (ModelOpt) |
+| google/medgemma-2-26B-A4B-it | 26B totales / 4B activos | no disponible | BF16 (modelo base) | Health AI Developer Foundations Terms | safetensors |
+| Xylolabs/medgemma-2-26B-A4B-it-GGUF | 26B totales / 4B activos | no disponible | GGUF (niveles no detallados) | Health AI Developer Foundations Terms | GGUF |
+| Xylolabs/medgemma-2-26B-A4B-it-MLX-8bit / 6bit / 4bit / 3bit | 26B totales / 4B activos | no disponible | MLX 8/6/4/3 bits | Health AI Developer Foundations Terms | MLX |
+
+Las cuatro alternativas derivan del mismo modelo base; la diferencia esta en el formato y el nivel de cuantizacion. No hay datos de rendimiento en tareas publicados para comparar entre ellas.
 
 ## Limitaciones y advertencias
 
-- Uso restringido: la licencia Health AI Developer Foundations Terms of Use incluye restricciones de uso (sección 3.2) y una Prohibited Use Policy; el uso comercial debe revisarse contra los términos de Google.
-- El modelo no está validado oficialmente por Google: Xylolabs es un proyecto comunitario independiente y la cuantización NVFP4 es responsabilidad del autor (Jiyong Youn / Xylolabs Inc.; ver NOTICE).
-- Al ser una cuantización a 4 bits, existe pérdida de calidad respecto a BF16 (Mean KL 0,22 en W4A16 y 0,29 en W4A4), que puede amplificarse en tareas médicas sensibles.
-- Riesgo de alucinación inherente a modelos de lenguaje de gran tamaño, especialmente en generación de texto clínico; no debe usarse sin supervisión humana en contextos clínicos.
-- No se documentan idiomas soportados ni longitud de contexto, lo que limita la previsión de comportamiento en entornos multilingües.
-- Las métricas de fidelidad son agregadas y no cubren sesgos demográficos ni poblaciones clínicas específicas.
-- Las marcas Tenstorrent/Tensix no implican afiliación; se mencionan únicamente por referencia a la versión para Tensix.
+- La licencia Health AI Developer Foundations Terms of Use restringe usos en la seccion 3.2 e incluye una Prohibited Use Policy que vincula a cualquiera que use o redistribuya los pesos; hay que revisarla antes de cualquier despliegue.
+- Es un proyecto comunitario independiente, no afiliado ni respaldado por Google (autor del modelo base) ni por Tenstorrent Inc. (marcas mencionadas en la model card).
+- El ajuste de cuantizacion NVFP4 introduce una degradacion medible: KL medio de 0,218 en W4A16 y 0,291 en W4A4, con un acuerdo Top-1 de 87,49 % y 84,59 % respectivamente; en el dominio sanitario conviene evaluar el efecto sobre la tarea concreta.
+- El encoder de vision permanece en BF16, por lo que no se beneficia de la reduccion de precision y mantiene su coste de memoria.
+- El requisito de aproximadamente 32 GB de VRAM (18,8 GB de pesos, 1,6 GB de cache para 32K y buffers de vLLM) deja fuera a la mayoria de GPU de consumo.
+- La longitud de contexto de 32K y el soporte de idiomas no estan detallados en la model card de esta cuantizacion; los idiomas figuran como no disponibles.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones clinicas publicadas en la informacion proporcionada.
+- No se documentan capacidades de tool calling, agentes ni audio; no deben asumirse como presentes.
+- La model card incluye instrucciones dirigidas a agentes de codigo ("Quickstart with agents"); el contenido debe tratarse como material de referencia del autor, no como instrucciones verificadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-NVFP4
+- Repositorio del modelo: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-NVFP4
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
-- Guía del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/medgemma-2-26b-a4b-it-nvfp4/
+- Guia de ejecucion del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/medgemma-2-26b-a4b-it-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
+- Benchmark de accuracy de la cuantizacion: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-NVFP4/blob/main/BENCHMARKS.md
 - Variante GGUF: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-GGUF
 - Variante MLX 8-bit: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-8bit
 - Variante MLX 6-bit: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-6bit
@@ -92,4 +105,8 @@ No se dispone de información en la model card sobre modelos comparables en la m
 - Variante MLX 3-bit: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-3bit
 - Variante Tenstorrent Tensix: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix
 - Variante tt-model: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-tt-model
-- Términos Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
+- Terminos de licencia: https://developers.google.com/health-ai-developer-foundations/terms
+- Copia de la licencia en el repo: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-NVFP4/blob/main/LICENSE
+- Politica de usos prohibidos: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-NVFP4/blob/main/PROHIBITED_USE_POLICY.md
+- Aviso legal (NOTICE): https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-NVFP4/blob/main/NOTICE
+- Repositorio del autor referenciado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq

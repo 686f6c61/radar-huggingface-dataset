@@ -2,84 +2,89 @@
 
 ## Resumen
 
-seedling-124m-mamba-seed2012-training es un punto de control intermedio de la suite Seedling, desarrollada por el usuario psychometrics-ai, alojado en Hugging Face bajo licencia MIT. Por su nomenclatura y su identificador, se trata de un modelo de unos 124 millones de parametros basado en la arquitectura Mamba (modelo de espacio de estados, SSM) y generado dentro de una ejecucion con semilla 2012, lo que sugiere un experimento replicable y trazable orientado a estudios comparativos o de reproducibilidad.
+`seedling-124m-mamba-seed2012-training` es un repositorio de estado de entrenamiento (checkpoint recuperable) asociado al modelo `seedling-124m-mamba-seed2012`, desarrollado por psychometrics-ai dentro de su coleccion de modelos Seedling. No es un modelo para inferencia directa, sino el conjunto de ficheros necesarios para reanudar el entrenamiento desde el paso 76.293: pesos del modelo, estado del optimizador AdamW, posicion del data-loader y estado del generador aleatorio.
 
-El modelo esta publicado en fase de entrenamiento activo: la propia model card indica que se completara cuando finalice el proceso, por lo que no existe documentacion tecnica adicional, resultados de evaluacion ni detalles sobre datos de entrenamiento o hiperparametros. La informacion disponible se limita a los metadatos de Hugging Face, al tamano del repositorio (1,6 GB) y a la etiqueta de generacion de texto en ingles.
+El modelo base es un Mamba de 124 millones de parametros entrenado sobre un flujo de 40.000 millones de tokens derivado de `fineweb-mix`. La relevancia de esta publicacion es metodologica: expone de forma trazable la configuracion de la ejecucion (semillas 2012 y 1974), las metricas por paso, evaluaciones de validacion cada 250 pasos y comprobaciones de conversion de cada checkpoint, lo que permite reproducir o continuar el entrenamiento de forma determinista.
 
-Su relevancia ahora es principalmente experimental: puede servir como referencia para quienes investigan la familia Mamba en escala pequena, la variabilidad entre semillas de entrenamiento o la comparacion con transformers de tamano equivalente. No obstante, al no haber finalizado el entrenamiento ni publicarse resultados, no es un candidato recomendable para despliegues en produccion.
+Se publica bajo licencia MIT, con fecha de creacion el 27 de diciembre de 2026, y esta dirigido a investigadores interesados en psicometria de modelos y en el analisis de dinamicas de entrenamiento de arquitecturas de espacio de estados (SSM).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba (SSM), segun nomenclatura del identificador; no disponible detalle oficial |
-| Parametros totales | 124 millones (segun nomenclatura "124m"); no confirmado en la model card |
-| Parametros activos | no disponible |
+| Arquitectura | Mamba (modelo de espacio de estados) |
+| Parametros totales | 124 millones (segun el nombre del modelo; no se detalla desglose en la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (repositorio de entrenamiento en PyTorch; no se publican pesos GGUF ni cuantizaciones) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | Pesos de libreria transformers (el repo contiene 1,6 GB); no se especifica safetensors ni GGUF |
+| Formato de pesos | PyTorch (`latest.pt`, cargado con `torch.load(path, weights_only=False)`); tamano del repo 1,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El identificador del modelo apunta a una arquitectura Mamba, un modelo de espacio de estados recurrente con parametrizacion selectiva que sustituye la atencion cuadratica de los transformers por un mecanismo de estado lineal en la longitud de secuencia. Al tratarse de un checkpoint en proceso de entrenamiento, no hay informacion publicada sobre numero de tokens entrenados, composicion del corpus, estrategias de optimizacion (RLHF, DPO, SFT) ni detalles de inicializacion, aunque la etiqueta "seed2012" sugiere que forma parte de una bateria de ejecuciones con distintas semillas.
+El modelo emplea una arquitectura Mamba, basada en modelos de espacio de estados selectivos en lugar de la atencion cuadratica de los transformers. El entrenamiento se realizo con un tamaño "small" y un horario "dense", segun los comandos de continuacion documentados, hasta el paso 76.293. El flujo de datos se construyo con `tokenization.py --source fineweb-mix --tokens 40e9`, es decir, 40.000 millones de tokens de `fineweb-mix` con versiones de dataset fijadas (pinned), lo que permite reconstruir exactamente la secuencia de entrenamiento.
 
-La especificidad de esta publicacion (versionado por semilla y estado "training") es coherente con un flujo de trabajo de investigacion en reproducibilidad o analisis de variabilidad entre semillas. No se han publicado innovaciones tecnicas adicionales, como decodificacion especulativa, atencion lineal hibrida u optimizaciones de kernel.
+Las semillas registradas son 2012 (semilla de inicializacion) y 1974 (semillas de datos, entrenamiento y muestreo). El repositorio de estado incluye `latest.pt` con pesos y estado de AdamW, `run/run.json` con configuracion y calendario de checkpoints, `run/metrics.jsonl` con perdida, tasa de aprendizaje, norma del gradiente y throughput por paso, `run/evals.jsonl` con perdida de validacion cada 250 pasos (incluida perdida por posicion y muestras de texto), `run/attention/` con resumenes de atencion cada 250 pasos y `run/verification/` con la comprobacion de conversion de cada checkpoint. No se documenta el uso de RLHF ni DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto en ingles, conforme a la tarea declarada (`text-generation`).
-- No se documentan capacidades de razonamiento, codigo, matematicas ni vision.
-- Capacidad de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Multilingue: no; solo se declara ingles.
-- Modo "thinking" u otras capacidades especiales: no disponibles.
+- Generacion de texto en ingles como tarea principal del modelo base (`pipeline: text-generation`).
+- Modelado de lenguaje autoregresivo con arquitectura de espacio de estados.
+- No se documentan capacidades de razonamiento explicito, matematicas o codigo en la informacion disponible.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles segun el campo de idiomas.
+- El repositorio de estado permite reanudar y auditar el entrenamiento, no realizar inferencia directa.
 
 ## Casos de uso
 
-Dado que el modelo esta en entrenamiento y carece de evaluacion publicada, los casos de uso solo pueden formularse como escenarios experimentales razonables, no como aplicaciones listas para produccion:
-
-- Reproducibilidad de experimentos: servir como una de las semillas de la suite Seedling para medir la varianza entre inicializaciones con la misma receta de entrenamiento. Su licencia MIT y su publicacion abierta facilitan repetir la comparativa.
-- Estudio de modelos SSM en escala pequena: uso en trabajos academicos que comparan Mamba frente a transformers de ~100-200M de parametros en tareas de modelado de lenguaje de libros abiertos.
-- Prototipado de generacion de texto en ingles en entornos de laboratorio: permitiria probar pipelines de `transformers` con un modelo de menor coste computacional que los modelos de miles de millones.
-- Referencia base para fine-tuning: al ser un checkpoint pequeno y de pesos abiertos bajo MIT, podria usarse como punto de partida para ajuste en un dominio concreto una vez finalice el entrenamiento.
-- Banco de pruebas de inferencia y cuantizacion: experimentar con tecnicas de cuantizacion o despliegue en CPU/GPU consumer, si bien el soporte de Mamba en ecosistemas como llama.cpp no esta confirmado en la informacion disponible.
-- Educacion en arquitecturas SSM: material docente para mostrar el funcionamiento de un modelo Mamba pequeno con pesos abiertos.
+- Reanudacion exacta de entrenamiento: cargar `latest.pt` con `torch.load(path, weights_only=False)` y ejecutar `training.py` con `--resume` permite continuar desde el paso 76.293 conservando estado del optimizador, posicion del data-loader y semillas, util para interrumpir y retomar ejecuciones largas sin perdida de reproducibilidad.
+- Reproduccion de experimentos: combo de `run/run.json`, semillas fijadas y datasets con versiones pinned permite reproducir la perdida y el throughput de cada paso, algo necesario para estudios de reproducibilidad en IA abierta.
+- Analisis psicometrico del aprendizaje: `run/evals.jsonl` con perdida de validacion cada 250 pasos y perdida por posicion permite estudiar como varia la prediccion a lo largo de la secuencia durante el entrenamiento, relevante para investigar sesgos de posicion.
+- Estudio de dinamicas de atencion en SSM: `run/attention/` con resumenes cada 250 pasos sirve para analizar la evolucion de representaciones internas a lo largo del entrenamiento en arquitecturas Mamba.
+- Investigacion sobre curvas de escala: un modelo de 124M entrenado con 40.000 millones de tokens encaja en estudios comparativos frente a variantes del mismo proyecto (por ejemplo, la version GPT-2), con el mismo flujo de datos y manifiesto compartido.
+- Verificacion de conversiones de checkpoint: `run/verification/` contiene comprobaciones de conversion de cada checkpoint, util como referencia para pipelines de exportacion y validacion de pesos.
+- Base para comparativas de arquitecturas: al compartir el manifiesto de datos con `seedling-124m-gpt2-training`, permite contrastar Mamba frente a transformer con el mismo presupuesto de tokens y corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye metricas de entrenamiento (perdida, tasa de aprendizaje, norma del gradiente y throughput por paso) y perdida de validacion cada 250 pasos, pero no resultados de evaluaciones estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 124 millones de parametros, alrededor de 0,25 GB en FP16 y del orden de 0,1-0,15 GB en cuantizaciones de 4 a 8 bits (estimacion por tamano, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM, incluidas RTX 3050 o RTX 4060. No requiere A100 ni H100.
-- Cabe en GPU consumer sin dificultad, incluso en iGPU con memoria unificada si existe soporte del backend.
-- Opciones de despliegue: la libreria declarada es `transformers`; otros motores (vLLM, llama.cpp, Ollama, TGI) no tienen soporte confirmado para esta arquitectura y version concreta en la informacion disponible.
-- Latencia y throughput: no disponibles. Al ser Mamba, se espera coste lineal con la longitud de secuencia en teoria, pero no hay mediciones publicadas. El estado "training" desaconseja medir rendimiento serio.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia geenrica para un modelo de 124M en BF16, el peso del modelo ronda unos 0,25 GB, pero el fichero `latest.pt` incluye ademas el estado de AdamW, lo que eleva el tamano del repo a 1,6 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumer: no disponible como dato explicito; por tamano de parametros, un modelo de 124M es compatible en principio con GPUs de consumer, pero no se documenta en el repositorio.
+- Opciones de despliegue: el flujo documentado es PyTorch mediante `torch.load` y scripts de entrenamiento propios; no se mencionan vLLM, llama.cpp, Ollama ni TGI. No se publican pesos GGUF.
+- Latencia y throughput estimados: no disponible. Se registra throughput por paso en `run/metrics.jsonl`, pero no se han extractado valores en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado en HF |
 |---|---|---|---|---|---|
-| seedling-124m-mamba-seed2012-training | 124M (segun nomenclatura) | no disponible | no disponible | MIT | Hugging Face, en entrenamiento |
-| Alternativas de ~125M tipo GPT/Neo (referencia, datos no disponibles en esta ficha) | ~124-125M | no disponible | no disponible | MIT/Apache | Hugging Face |
-| Otros modelos Mamba pequenos de la comunidad | no disponible | no disponible | no disponible | variable | Hugging Face |
+| seedling-124m-mamba-seed2012 | 124M | no disponible | no disponible | MIT | modelo base y este repo de estado de entrenamiento |
+| seedling-124m-gpt2-training | 124M (por nombre) | no disponible | no disponible | no disponible | training repo compartido (manifiesto de datos) |
+| Alternativas Mamba de 124M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos publicados en la informacion proporcionada; la comparativa queda pendiente hasta que el autor complete la model card.
+No hay mas datos comparativos en la informacion proporcionada. La referencia mas directa es `seedling-124m-gpt2-training`, que comparte documento orden y manifiesto de datos con esta version Mamba, lo que sugiere una comparativa directa de arquitectura dentro del mismo proyecto.
 
 ## Limitaciones y advertencias
 
-- Modelo en entrenamiento: la propia model card advierte de que el entrenamiento sigue activo. Los pesos actuales pueden no ser coherentes ni funcionales, y el comportamiento puede cambiar entre revisiones.
-- Sin documentacion tecnica: no hay datos sobre datos de entrenamiento, hiperparametros, longitud de contexto ni evaluaciones, lo que impide valorar sesgos, calidad o seguridad.
-- Riesgo de alucinacion: no cuantificado; al no existir evaluaciones, no puede acotarse.
-- Idiomas: solo se declara ingles; el uso en castellano no esta soportado oficialmente.
-- Licencia MIT: permite uso comercial y modificaciones, pero no hay garantia de idoneidad; la licencia cubre los pesos, no los datos subyacentes, que no se documentan.
-- Para produccion: no recomendado en su estado actual. Solo adecuado para investigacion experimental y reproducibilidad.
-- Compatibilidad de ecosistema: el soporte de arquitecturas Mamba en motores de inferencia de terceros no esta confirmado en la informacion disponible.
+- Este repositorio no sirve para inferencia: la model card indica explicitamente que para usar el modelo se debe cargar el repositorio del modelo, no este repositorio de estado.
+- `latest.pt` debe cargarse con `torch.load(path, weights_only=False)`, lo que implica ejecucion de codigo potencialmente no seguro en el pickle; conviene cargarlo solo en entornos controlados y verificados.
+- El modelo esta entrenado exclusivamente en ingles; no se documenta soporte multilingue.
+- No se han publicado resultados de benchmarks ni evaluaciones de calidad, por lo que no es posible estimar fiabilidad, alucinacion o rendimiento en tareas especificas.
+- No se documenta la longitud de contexto efectiva del modelo, dato necessario para planificar despliegues.
+- No se documentan sesgos conocidos ni analisis de seguridad, aunque el proyecto se enmarca en psicometria, por lo que podrian existir publicaciones complementarias no recogidas aqui.
+- La licencia MIT permite uso comercial y modificacion sin restricciones, pero no exime de las limitaciones tecnicas descritas.
+- La fecha de creacion (27 de diciembre de 2026) y las 0 descargas y 0 likes indican una publicacion muy reciente y sin validacion comunitaria.
+- El pipeline declarado (`text-generation`) corresponde al modelo base; no se confirma que el estado de entrenamiento sea utilizable directamente por `transformers` sin converter o cargar los scripts propios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-mamba-seed2012-training
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio de estado de entrenamiento en Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-mamba-seed2012-training
+- Modelo base: https://huggingface.co/psychometrics-ai/seedling-124m-mamba-seed2012
+- Repositorio de datos compartido: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
+- Codigo del proyecto: https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/mamba/seedling-124m-mamba-seed2012
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

@@ -2,89 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-FITQ15-Pro es un overlay de cuantizacion de ~3,52 GB publicado por el usuario akamotaco que convierte el checkpoint base DeepSeek-V4.1-Flash-1214 FITQ 1.0 (3,0 bpw) de AdrienBrault en un despliegue hibrido FITQ 1.5 Pro compatible con FITQ 2.0.1. No es un modelo nuevo: es un conjunto de pesos re-cuantizados selectivamente que se aplica sobre el checkpoint base sin duplicarlo en disco.
+DeepSeek-V4.1-Flash-1214-FITQ15-Pro es un overlay de cuantización publicado por el usuario akamotaco sobre el modelo base DeepSeek-V4.1-Flash-1214, desarrollado originalmente por DeepSeek. No es un modelo entrenado desde cero, sino una capa de cuantización de aproximadamente 3,52 GB que actualiza un checkpoint previo cuantizado (AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ-3.0bpw, 3,0 bpw) hacia un esquema híbrido denominado FITQ 1.5 Pro.
 
-El modelo subyacente, DeepSeek-V4.1-Flash-1214, es una arquitectura de mezcla de expertos (MoE) de aproximadamente 560.000 millones de parametros totales, con 384 expertos enrutados distribuidos en 40 capas y un head de salida de 129.280 entradas por 5.120 dimensiones. El overlay esta orientado especificamente a hardware AMD Strix Halo (gfx1151, RDNA 3.5 Wave32), concretamente a configuraciones de 2x AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada y tensor paralelismo 2 (TP=2), ejecutando el runtime StrixFold.
+El objetivo declarado en la model card es optimizar el despliegue en dos nodos AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151, 128 GB de memoria UMA, TP=2) mediante el motor StrixFold, manteniendo intactos los expertos MoE enrutados del modelo base y re-cuantizando únicamente las proyecciones densas y de atención de mayor impacto (241 tensores).
 
-Su relevancia radica en una asimetria de Pareto: los expertos MoE enrutados (formato t3, 3,0 bpw) ocupan cerca del 90% del almacenamiento pero solo 6 de 384 expertos estan activos por token, mientras que las proyecciones densas de atencion, los expertos compartidos y el LM head ocupan menos del 10% del espacio pero dominan el ancho de banda por token decodificado y la sensibilidad a la cuantizacion. Re-cuantizar solo esas 241 proyecciones criticas con FITQ 2.0.1 permite mejorar calidad y velocidad sin re-descargar un checkpoint de mas de 200 GB.
+Su relevancia es práctica para el ecosistema de inferencia local en hardware AMD: documenta un compromiso entre calidad, tamaño y rendimiento que evita re-cuantizar los ~560B parámetros del modelo completo, con mejoras medidas de SQNR en capas críticas y ganancias declaradas de decodificación y prefill frente al checkpoint base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixed-expert) de 40 capas, con proyecciones de atencion, expertos compartidos y memoria tipo n-grama Engram |
-| Parametros totales | ~560.000 millones (modelo base); 879.307.296 parametros en los ficheros de pesos del overlay segun metadatos del Hub |
-| Parametros activos | 6 de 384 expertos enrutados activos por token (total activo no disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FITQ 1.5 Pro (hibrido 1.0 + 2.0.1): t3 (3,0 bpw) para expertos MoE, fq3p5, fq4, fq5, fq6, y FP8 sin perdida retenido para attn.wq_a, attn.wkv y engram.wkv |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (384 expertos enrutados en 40 capas, segun model card) |
+| Parametros totales | 879.307.296 (metadatos del Hub del repositorio de cuantizacion); ~560B en el modelo base segun la model card |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona rendimiento de prefill a 64K tokens) |
+| Tipos de cuantizacion | FITQ 1.0 (3.0 bpw, `t3`/`t4`), FITQ 2.0.1 (Block-128 A8 con `s_row` FP32, `fq6` en head), FP8 sin perdida para `wq_a`, `wkv` y `engram.wkv` |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (overlay FITQ 2.0.1 con bloques de 128, alineacion de particiones de 256 bytes, padding de shard de 16 KiB, s_row en FP32 y sha256 de pesos verificados) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 4,2 GB (overlay de ~3,52 GB; 1,7 GiB por rank) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 y AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ-3.0bpw |
+| Hardware objetivo | 2x AMD Ryzen AI Max+ 395 / Strix Halo (gfx1151, 128 GB UMA, TP=2) con StrixFold |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 emplea una arquitectura de mezcla de expertos con 384 expertos enrutados repartidos en 40 capas y ~560.000 millones de parametros totales, aunque solo 6 expertos se activan por token, lo que reduce drasticamente el coste de computo por inferencia. Incluye proyecciones de atencion con cabezas de 512 dimensiones (wo_a opera sobre 8 cabezas concatenadas), expertos compartidos `ffn.shared_experts.{w1, w3, w2}` sin compuerta de enrutamiento, y una memoria Engram (`engram.wkv` en las capas L1 y L14) disenada para preservar informacion factica de tipo n-grama. El LM head tiene dimensiones [129280, 5120], lo que indica un vocabulario amplio y es consistente con soporte multilingue, aunque el autor no detalla idiomas.
+El modelo base DeepSeek-V4.1-Flash-1214 emplea una arquitectura transformer con mezcla de expertos: 40 capas y 384 expertos MoE enrutados, con 6 expertos activos por token segun la model card, sobre un total de aproximadamente 560B parametros. La model card describe ademas capas de atencion con proyecciones `wq_a`, `wq_b`, `wkv`, `wo_a` y `wo_b`, expertos compartidos `ffn.shared_experts.{w1, w3, w2}` y componentes denominados `engram.wkv` en las capas L1 y L14. No se proporcionan datos sobre el corpus de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO.
 
-El overlay no reentrena el modelo ni anade parametros nuevos: redistribuye el budget de bits entre proyecciones segun su papel en el decode. Los expertos enrutados quedan intactos a 3,0 bpw en formato t3; las 241 proyecciones criticas se re-cuantizan desde los pesos originales FP8 o BF16 (sin doble cuantizacion) usando 523 matrices Hessian de entrada, `H_in = (1/T) sum X^T X`, capturadas en FP32 sobre 80 documentos de calibracion estratificados en 7 dominios (81.920 tokens) durante una pasada real por el modelo. Las recetas por proyeccion: wo_a a fq4 con `rot_in=1024` (cubre 2 cabezas de 512 dimensiones, ganando +1,5 a +6,5 dB de SQNR y +2,9 a +4,9 dB frente a t4 de FITQ 1.0), wo_b a fq3p5, wq_b a fq4, expertos compartidos w1/w3 a fq4 y w2 a fq5, y head.weight a fq6 desde BF16 original con `rot_out=1` (44,99 dB / 0,563% de error relativo). Se mantienen en FP8 sin perdida attn.wq_a, attn.wkv (para fusion WMMA de una sola lanzada y KV-cache sin ruido) y engram.wkv (para memoria factica exacta). La re-cuantizacion completa se ejecuto en una unica GPU RTX PRO 6000 Blackwell en unos 15 minutos. No se indica si el modelo base se entreno con RLHF o DPO.
+Este repositorio no entrena el modelo, sino que aplica una re-cuantizacion selectiva. Segun la model card, los expertos MoE enrutados (alrededor del 90% del almacenamiento) se mantienen en el formato `t3` de 3,0 bpw del checkpoint base, mientras que 241 tensores densos y de atencion (menos del 10% del almacenamiento) se re-cuantizan a FITQ 2.0.1 directamente desde los pesos FP8 o BF16 originales, sin doble cuantizacion. El proceso utilizo 523 matrices Gram de entrada `H_in` en FP32 capturadas sobre 80 documentos de calibracion de 7 dominios (81.920 tokens), incluidos 320 Hessianos por grupo para `wo_a`. Para `wo_a` se emplea `rot_in = 1024`, lo que segun la model card mejora el SQNR entre +1,5 y +6,5 dB (por ejemplo, en L22 de 23,49 a 28,38 dB y en L38 de 24,02 a 28,64 dB). La head se cuantiza con `fq6` desde BF16 con `rot_out = 1`, con 44,99 dB / 0,563% de error relativo. Las proyecciones `wq_a`, `wkv` y `engram.wkv` permanecen en FP8 sin perdida.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva para cargas de chat, codigo y agentes, con modos de decodificacion AR, DSpark MTP y Par4 soportados por los kernels FITQ.
-- Razonamiento multi-turno y flujos agente (agentic workloads) segun las cargas de evaluacion mencionadas por el autor.
-- Codigo y tareas estructuradas: la model card cita workloads de codigo y salidas estructuradas entre los dominios de calibracion.
-- Fusion de operaciones cuantizadas en el runtime StrixFold: 62 kernels Wave32 FITQ 2.0 sin spill, 3 kernels puente fusionados y 8 adicionales parcialmente descritos.
-- Inferencia con tensor paralelismo TP=2 sobre dos nodos Ryzen AI Max+ 395.
-- Sin datos sobre tool calling, function calling, vision, audio ni modo de pensamiento en la informacion disponible.
+- Generacion de texto: pipeline `text-generation` declarado en el repositorio.
+- Razonamiento y codigo: capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1214, no detalladas en la informacion disponible.
+- Decodificacion especulativa: la model card menciona soporte MTP (multi-token prediction) con ganancias de hasta +6,6% en decodificacion.
+- Inferencia distribuida con tensor parallelism (TP=2) mediante StrixFold.
+- Compatibilidad con kernel de atencion y calculo optimizados para AMD ROCm `gfx1151` (`sdot4`, `WMMA_I8`, `fp8.gemv_multi_wmma_ks8`).
+- Multilingue: no disponible.
+- Tool calling, agentes y vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en equipos de escritorio con dos Ryzen AI Max+ 395: el overlay disena un sidecar de ~1,64 GiB por rango que se carga sobre los caches FITQ 1.0 existentes mediante la variable `TF_DS_WEIGHT_OVERRIDE`, reduciendo la VRAM activa en lugar de duplicar un checkpoint de mas de 200 GB en disco.
-- Experimentacion local con modelos MoE de ~560B parametros en hardware AMD de consumo-profesional: al reducir el espacio de almacenamiento y el ancho de banda de lectura en decodificacion, permite iterar sobre el modelo sin un cluster multi-GPU.
-- Prototipos de agentes conversacionales multi-turno: la mejora de SQNR en las proyecciones de atencion (wo_a +2,9 a +4,9 dB sobre FITQ 1.0) y la retencion de wkv en FP8 sin perdida reducen el ruido acumulado en KV-cache, lo cual importa en conversaciones largas.
-- Evaluacion de codigo y tareas estructuradas en local: el LM head a fq6 con 0,563% de error relativo en logits y los expertos compartidos a fq4/fq5 preservan mejor la precision de salida que el head plain8 anterior.
-- Integracion de una re-cuantizacion verificable en pipelines de investigacion: los ficheros incluyen `weights_sha256` y `signature` validados por `Morrowmake/fitq` con `verify_hashes=True`, lo que permite auditar reproducibilidad.
-- Comparativa controlada de estrategias de cuantizacion: la disponibilidad simultanea de FITQ 1.0 base (lo que no se toca) y del overlay 2.0.1 hace posible medir el impacto aislado de cada proyeccion re-cuantizada con la misma carga de calibracion.
+- Inferencia local en estaciones de trabajo AMD Strix Halo: el overlay se disena expresamente para 2x Ryzen AI Max+ 395 con 128 GB UMA y TP=2, permitiendo ejecutar un modelo de aproximadamente 560B parametros en hardware de escritorio sin cuantizar de nuevo todo el checkpoint.
+- Experimentacion con tecnicas de cuantizacion hibrida: como ejemplo documentado de FITQ 1.5 (combinacion de FITQ 1.0 y FITQ 2.0.1) con calibracion basada en Hessianos por capa, sirve como referencia metodologica para otros modelos MoE.
+- Servicio de generacion de texto de baja latencia en ROCm: la model card reporta un prefill de 2.408 tok/s a 64K tokens con el conjunto de optimizaciones Pack A-D, adecuado para cargas de prompt largo en entornos ROCm.
+- Evaluacion de compromisos calidad-tamano: permite comparar directamente la decodificacion del checkpoint base FITQ 1.0 con la version 1.5 Pro mediante cambio instantaneo (`--fitq15` frente a `--stock`), util para analisis de calidad percibida y throughput.
+- Despliegue con rollback controlado: la estructura de overlay de ~3,52 GB permite mantener un unico checkpoint base de mas de 200 GB y alternar configuraciones sin duplicar almacenamiento.
+- Prototipado de pipelines que requieran contexto largo: el soporte documentado de prefill a 64K tokens es util para tareas de analisis de documentos extensos, aunque el contexto maximo exacto no esta indicado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas de reconstruccion de pesos (SQNR y error relativo de cuantizacion), no evaluaciones de tareas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni cifras equivalentes). La model card solo aporta metricas internas de cuantizacion y rendimiento:
+
+| Metrica | Valor reportado |
+|---|---|
+| SQNR `wo_a` L00 | 32,77 -> 35,65 dB (+2,9 dB frente a `t4`) |
+| SQNR `wo_a` L22 | 23,49 -> 28,38 dB (+4,9 dB) |
+| SQNR `wo_a` L38 | 24,02 -> 28,64 dB (+4,6 dB) |
+| Precision `head.weight` (`fq6`) | 44,99 dB / 0,563% error relativo |
+| Decodificacion autoregresiva | +5,5% frente a FITQ 1.0 |
+| Decodificacion MTP | +6,6% frente a FITQ 1.0 |
+| Prefill a 64K tokens | 2.408 tok/s (Pack A-D) |
+| Tiempo de conversion | ~15 minutos en 1x RTX PRO 6000 96 GB |
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado: 2x AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151, RDNA 3.5 Wave32), 128 GB UMA, TP=2.
-- Runtime: StrixFold, con kernels FITQ 2.0 especificos para gfx1151 (62 kernels Wave32 sin spill, 3 kernels puente fusionados y 8 no detallados).
-- Almacenamiento adicional del overlay: ~3,5 GB en repo total; ~1,64 GiB por rango de sidecar.
-- VRAM: el autor indica que el override reduce VRAM activa frente a la base, pero no publica cifras de consumo.
-- GPU para re-cuantizacion (proceso offline, no inferencia): 1x RTX PRO 6000 Blackwell de 96 GB, ~15 minutos.
-- Inferencia en GPU consumer NVIDIA, vLLM, llama.cpp, Ollama o TGI: no disponible. El artefacto esta orientado a StrixFold sobre AMD Strix Halo y usa un formato FITQ propio con chequeo de firmas, no un GGUF estandar.
-- Latencia y throughput: no se publican cifras de tokens por segundo. Se menciona una latencia de kernel de 1.462 us para la fusion `fp8.gemv_multi_wmma_ks8` en atencion.
+- VRAM: disenado para 2x AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada (UMA) y tensor parallelism TP=2. El repositorio de overlay ocupa 4,2 GB, pero se superpone a un checkpoint base FITQ 1.0 de mas de 200 GB.
+- GPU recomendadas: para conversion, 1x NVIDIA RTX PRO 6000 con 96 GB; para inferencia, el objetivo es ROCm `gfx1151` (Strix Halo). No se documenta compatibilidad con A100, H100 u otras tarjetas.
+- GPU de consumo: no hay datos sobre RTX 4090 u otras GPU de consumo; el modelo base de ~560B parametros excede la VRAM de cualquier GPU individual de consumo.
+- Opciones de despliegue: motor StrixFold con scripts `~/llm.sh` (`start wide --fitq15`, `--fitq15-unbound`, `--stock`, `--unbound`). No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: prefill de 2.408 tok/s a 64K; +5,5% en decodificacion autoregresiva y +6,6% con MTP frente a FITQ 1.0. La latencia por token no esta detallada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base, deepseek-ai) | ~560.000 M totales, 6/384 expertos activos | No disponible | No disponible en la informacion | Checkpoint original Hugging Face | Pesos originales FP8/BF16, sin cuantizar |
-| AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ-3.0bpw | ~560.000 M con expertos a 3,0 bpw | No disponible | No disponible | Checkpoint FITQ 1.0 | Base del overlay; usa t4 en atencion y plain8 en el head |
-| akamotaco/DeepSeek-V4.1-Flash-1214-FITQ15-Pro | Overlay de ~880 M parametros sobre el anterior | No disponible | MIT | Overlay FITQ 2.0.1 | Re-cuantiza 241 proyecciones criticas, expertos intactos |
+| Aspecto | FITQ15-Pro (este overlay) | FITQ 3.0bpw (base de AdrienBrault) | Full FITQ 2.0 (2,6-3,0 bpw) |
+|---|---|---|---|
+| Expertos MoE enrutados | FITQ 1.0 `t3`, 3,0 bpw | FITQ 1.0 `t3`, 3,0 bpw | FITQ 2.0.1 Block-128 A8 |
+| Proyecciones densas y atencion | FITQ 2.0.1 (241 tensores) | FITQ 1.0 `t4` | FITQ 2.0.1 |
+| `wq_a`, `wkv`, `engram.wkv` | FP8 sin perdida | FP8 sin perdida | 4 bits |
+| Tamano adicional en disco | ~3,52 GB | referencia (~200 GB) | >200 GB de duplicado |
+| Conversion | 1 GPU, ~15 min | no aplica | cluster multi-GPU |
+| Licencia | MIT | no disponible | MIT (heredada) |
+
+No hay modelos comparables adicionales descritos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un overlay parcial: no funciona por si solo, requiere el checkpoint base AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ-3.0bpw completo (mas de 200 GB) y el runtime StrixFold con soporte de `TF_DS_WEIGHT_OVERRIDE`.
-- Dependencia fuerte de hardware: los kernels estan optimizados para AMD gfx1151 (Strix Halo); no hay confirmacion de funcionamiento en NVIDIA, Apple u otras GPU.
-- Formato propietario FITQ con verificacion de firmas sha256; herramientas estandar como llama.cpp, Ollama, vLLM o TGI no lo consumen de serie.
-- Riesgo de alucinacion presente como en cualquier modelo generativo de su clase: no se han publicado evaluaciones de robustez ni tasas de alucinacion.
-- Sesgos conocidos: no documentados en la model card.
-- Idiomas soportados: no disponibles explicitamente, aunque el vocabulario de 129.280 entradas sugiere cobertura multilingue; no verificable con la informacion dada.
-- Longitud de contexto no declarada; no se recomienda asumir ventanas largas sin verificacion.
-- La licencia MIT cubre el overlay, pero la licencia de los pesos originales de DeepSeek-V4.1-Flash-1214 no aparece en la informacion proporcionada; antes de uso comercial conviene verificar la licencia del checkpoint base.
-- Calibracion basada en 81.920 tokens y 7 dominios: el rendimiento fuera de esos dominios puede degradarse respecto a los numeros reportados.
-- Sin benchmarks de tarea publicados ni valoraciones de terceros; las metricas son de reconstruccion de pesos (SQNR, rel_err), no de calidad perceptual.
-- Repositorio sin descargas ni likes en el momento de la ficha (0/0) y creado el 2026-12-27: no hay validacion de la comunidad.
-- La etiqueta de licencia MIT no implica ausencia de responsabilidad sobre el uso del modelo base; comprobar terminos de DeepSeek antes de desplegar.
+- No es un modelo autonomo: requiere el checkpoint base FITQ 1.0 y el motor StrixFold; no funciona como reemplazo directo del repositorio completo.
+- Hardware muy especifico: la configuracion documentada depende de ROCm `gfx1151` y kernels de StrixFold; el rendimiento en CUDA u otros entornos no esta validado.
+- Sin evaluaciones de calidad: no hay benchmarks estandar (MMLU, HumanEval, GSM8K) que confirmen que las mejoras de SQNR se traduzcan en calidad de generacion.
+- Riesgo de alucinacion y sesgos: inherentes al modelo base DeepSeek-V4.1-Flash-1214; no se documentan analisis especificos.
+- Idiomas y contexto: el repositorio no declara idiomas soportados ni longitud maxima de contexto verificada.
+- Cero traccion observada: 0 descargas y 0 likes en el momento de la consulta; el repositorio es reciente (creado el 27 de diciembre de 2026).
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 antes de desplegar en produccion.
+- Las cifras de rendimiento y SQNR son declaraciones del autor en la model card y no han sido verificadas de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/akamotaco/DeepSeek-V4.1-Flash-1214-FITQ15-Pro
-- Modelo base FITQ 1.0: https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ-3.0bpw
-- Modelo original DeepSeek-V4.1-Flash-1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Verificador FITQ citado en la model card: Morrowmake/fitq (`reader2/fitq_read.py`)
+- Repositorio en Hugging Face: https://huggingface.co/akamotaco/DeepSeek-V4.1-Flash-1214-FITQ15-Pro
+- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Checkpoint base cuantizado FITQ 3.0 bpw: https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ-3.0bpw

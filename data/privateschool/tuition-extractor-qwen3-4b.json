@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "PrivateSchool/tuition-extractor-qwen3-4b",
+  "slug": "privateschool-tuition-extractor-qwen3-4b",
+  "author": "PrivateSchool",
+  "url": "https://huggingface.co/PrivateSchool/tuition-extractor-qwen3-4b",
+  "created_at": "2026-12-29T23:50:00.000Z",
+  "updated_at": "2026-12-30T03:22:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "lora",
+    "qlora",
+    "ollama",
+    "structured-extraction",
+    "education",
+    "tuition",
+    "qwen3",
+    "text-generation",
+    "en",
+    "dataset:PrivateSchool/us-private-school-tuition",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2641031479,
+  "storage_human": "2.6 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Structured Tuition Extraction with Abstention",
+      "dataset": "PrivateSchool.org Held-Out School-Disjoint Tuition Benchmark",
+      "metric": "HTML Extraction Precision (n=240)",
+      "value": 91.1
+    },
+    {
+      "task": "Structured Tuition Extraction with Abstention",
+      "dataset": "PrivateSchool.org Held-Out School-Disjoint Tuition Benchmark",
+      "metric": "Ambiguous Page HOLD Safety",
+      "value": 98.9
+    },
+    {
+      "task": "Structured Tuition Extraction with Abstention",
+      "dataset": "PrivateSchool.org Held-Out School-Disjoint Tuition Benchmark",
+      "metric": "Text-PDF Extraction Precision",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

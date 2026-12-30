@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "omegaschwyz/deepseek-coder-6.7b-base",
+  "slug": "omegaschwyz-deepseek-coder-6-7b-base",
+  "author": "omegaschwyz",
+  "url": "https://huggingface.co/omegaschwyz/deepseek-coder-6.7b-base",
+  "created_at": "2026-12-30T02:11:47.000Z",
+  "updated_at": "2026-12-30T02:11:47.000Z",
+  "license": "deepseek-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "llama",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6740512768,
+  "parameters_human": "6.74B",
+  "storage_bytes": 26962185543,
+  "storage_human": "27.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

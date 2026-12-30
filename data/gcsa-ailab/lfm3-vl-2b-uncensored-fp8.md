@@ -1,107 +1,87 @@
 # GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8
 
 ## Resumen
-
-LFM3-VL-2B-Uncensored-FP8 es una versión cuantizada en FP8 (compressed-tensors) y sin alineamiento de seguridad del modelo multimodal LFM3-VL-2B de Liquid AI, publicada por GCSA-AiLab en Hugging Face. El modelo base combina el modelo de lenguaje LFM3 (aproximadamente 1,73 mil millones de parámetros) con un codificador de visión propio de 164 millones de parámetros y un proyector de 25 millones, para un total de unos 1,92 mil millones de parámetros. Está diseñado para comprensión de imágenes y vídeo en dispositivos edge, con lectura de documentos, gráficos e interfaces de aplicaciones, y localización de objetos con descripción de posiciones relativas.
-
-La ventana de contexto es de 128.000 tokens, compartida entre imágenes, fotogramas de vídeo, texto y salida generada. El procesador de vídeo muestrea dos fotogramas por segundo por defecto, y cada fotograma consume parte del contexto. El modelo original soporta 16 idiomas, aunque esta variante declara oficialmente inglés y chino.
-
-La variante "Uncensored" ha sido modificada para reducir las tasas de rechazo del modelo base: según las evaluaciones publicadas por el autor, las tasas estrictas de rechazo bajaron al 4% en una muestra de 100 prompts de StrongREJECT y al 8% en los 100 prompts de SimpleSafetyTests. Esto lo hace relevante para desarrolladores que necesitan un modelo multimodal pequeño y sin filtros, pero también introduce riesgos de seguridad que conviene evaluar antes de cualquier despliegue.
+LFM3-VL-2B-Uncensored-FP8 es una variante cuantizada en FP8 del modelo multimodal LiquidAI/LFM3-VL-2B, distribuida por GCSA-AiLab. El modelo base combina un lenguaje de unos 1,73B de parámetros con un codificador de visión de 164M y un proyector de 25M, totalizando 1.918.181.888 parámetros y ofreciendo una ventana de contexto de 128.000 tokens compartida entre imágenes, fotogramas de vídeo, texto y salida generada. El pipeline es image-text-to-text y su uso previsto es la comprensión de imagen y vídeo en dispositivos de borde.
+La modificación "Uncensored" elimina buena parte de los filtros de rechazo del modelo original (el propio autor reporta tasas de rechazo estricto del 4% en StrongREJECT y del 8% en SimpleSafetyTests sobre una muestra de 100 y 100 prompts), lo que lo orienta a investigación y entornos controlados más que a producción pública. Esta versión FP8 reduce el tamaño en disco a unos 2,428 GiB frente al BF16 original, facilitando su despliegue con runtimes que soportan compressed-tensors.
+Es relevante ahora porque permite prototipar aplicaciones multimodal en GPU de gama consumidora o en edge con el formato lfm3_vl de LiquidAI, aunque con las advertencias legales y éticas de la licencia lfm1.0 y del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | lfm3_vl (modelo de lenguaje LFM3 + codificador de visión + proyector) |
-| Parametros totales | 1.918.181.888 (aprox. 1,92B: 1,73B LLM + 164M codificador de visión + 25M proyector) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 128.000 tokens (compartidos entre imagen, vídeo, texto y salida) |
-| Tipos de cuantizacion | FP8 (compressed-tensors) |
-| Idiomas soportados | en, zh (declarados en la ficha; el modelo base soporta 16 idiomas) |
-| Licencia | lfm1.0 (licencia "other") |
-| Formato de pesos | safetensors (FP8 compressed-tensors) |
+| Arquitectura | LFM3-VL (modelo de lenguaje LiquidAI + codificador de visión + proyector); tipo exacto de transformer/SEM no disponible |
+| Parametros totales | 1.918.181.888 (~1,92B): ~1,73B lenguaje, ~164M vision encoder, ~25M projector |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128.000 tokens compartidos entre imágenes, fotogramas de vídeo, texto y salida |
+| Tipos de cuantizacion | FP8 (compressed-tensors); original disponible en BF16 |
+| Idiomas soportados | en, zh (el modelo card original indica 16 idiomas para el base) |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | safetensors (transformers, compatible con compressed-tensors) |
 
 ## Arquitectura y entrenamiento
-
-La arquitectura sigue el esquema clásico de un modelo visión-lenguaje: el codificador de visión de Liquid AI procesa imágenes y vídeo, un proyector de 25 millones de parámetros alinea las representaciones visuales con el espacio de embeddings del modelo de lenguaje LFM3 de 1,73 mil millones de parámetros, y todo comparte una ventana de contexto de 128.000 tokens. El procesador de vídeo muestrea dos fotogramas por segundo por defecto, y cada fotograma ocupa parte de la ventana de contexto, lo que limita el número de fotogramas procesables en una sola pasada.
-
-Sobre el entrenamiento del modelo base (tokens empleados, composición del dataset, uso de RLHF o DPO) no se ha publicado información en la ficha disponible: no disponible. Lo que sí está documentado es la modificación posterior aplicada por GCSA-AiLab para reducir los rechazos: sobre la versión BF16 del modelo fuente se aplicó un proceso de abliteración (etiqueta "abliterix") cuyo efecto se midió con la divergencia KL media respecto al modelo base, que fue de 0,0426511 sobre 100 prompts benignos. Esta métrica compara distribuciones de siguiente token sobre el vocabulario completo en una posición por prompt, por lo que no mide diferencias a lo largo de respuestas completas. Posteriormente se aplicó la cuantización FP8 con compressed-tensors.
+El modelo es un modelo multimodal de texto-imagen: combina un tronco de lenguaje LFM3 de ~1,73B, un codificador visual de ~164M y un proyector de ~25M que alinea ambos espacios. La ventana de contexto de 128.000 tokens se reparte entre texto, tokens visuales de imágenes y fotogramas de vídeo (el procesador de vídeo upstream muestrea 2 FPS por defecto, consumiendo cada fotograma parte del contexto). Esta versión concreta ha sido cuantizada a FP8 mediante compressed-tensors para reducir el tamaño en disco a ~2,428 GiB.
+El modelo original no publica en la información disponible el número exacto de tokens de entrenamiento ni la composición del dataset ni si se aplicó RLHF/DPO. La variante Uncensored se ha producido mediante la técnica "abliterix" (abliteration) sobre el modelo base, removiendo parcialmente los mecanismos de rechazo. El autor reporta evaluaciones sobre muestras de 100 prompts: StrongREJECT con 4% de rechazo estricto y 38% de respuestas sustantivas con advertencias; SimpleSafetyTests con 8% de rechazo estricto y 56% de respuestas sustantivas con advertencias. La divergencia KL media entre base y modificado en 100 prompts benignos es 0,0426511 (medida a un solo posición de token por prompt).
 
 ## Capacidades
-
-- Comprensión de imágenes: lectura de documentos, gráficos (por ejemplo, gráficos de barras con ejes y leyendas) e interfaces de aplicaciones.
-- Comprensión de vídeo: procesa vídeo muestreando dos fotogramas por segundo (requiere procesador y runtime compatibles).
-- Localización visual: puede localizar objetos y describir sus posiciones relativas.
-- Generación de texto conversacional en inglés y chino (el modelo base soporta 16 idiomas).
-- Ventana de contexto amplia (128.000 tokens) que permite combinar múltiples imágenes o fotogramas con texto.
-- Diseñado para ejecución en dispositivos edge debido a su tamaño reducido (unos 2 GB en FP8).
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible (no se menciona en la información proporcionada).
-- Capacidades de visión, audio o thinking mode adicionales: no disponibles (no se mencionan).
+- Generación de texto y razonamiento multimodal a partir de imágenes y vídeo.
+- Comprensión de documentos, gráficos y capturas de aplicaciones (lectura de texto en imagen, interpretación de ejes y leyendas).
+- Localización de objetos y descripción de posiciones relativas entre ellos.
+- Entrada de vídeo (requiere procesador y runtime compatibles; muestreo por defecto de 2 FPS).
+- Conversación multi-turno gracias a la ventana compartida de 128.000 tokens.
+- Soporte multilingüe limitado: inglés y chino declarados en la model card de esta variante (el base anuncia 16 idiomas).
+- Capacidad de razonamiento secuencial y análisis detallado de figuras si se formula una pregunta visual enfocada por turno.
+- No consta soporte explícito de tool calling, function calling ni agentes multi-paso en la información proporcionada.
 
 ## Casos de uso
-
-- Lectura de documentos en dispositivos edge: el modelo puede extraer texto y datos de documentos escaneados o PDFs localmente, sin enviar información a la nube, gracias a sus 1,92B de parámetros y su codificador de visión dedicado.
-- Interpretación de gráficos y dashboards: puede leer gráficos de barras y extraer los valores máximos manteniendo las unidades del eje vertical, útil para automatizar la lectura de informes visuales.
-- Análisis de interfaces de aplicaciones: puede describir pantallas de apps y localizar elementos con sus posiciones relativas, útil para pruebas automatizadas de UI o accesibilidad.
-- Comprensión de vídeo en local: con el muestreo de dos fotogramas por segundo, puede resumir o responder preguntas sobre clips cortos, sujeto al límite de contexto de 128.000 tokens.
-- Asistentes multimodales sin filtros para investigación: la variante uncensored permite estudiar el comportamiento del modelo en prompts sensibles sin rechazos, útil en investigación de seguridad y red-teaming.
-- Chatbot multimodal en chino e inglés: soporta conversación con entrada de imagen y texto en ambos idiomas, adecuado para aplicaciones de atención al cliente con capturas de pantalla.
-- Prototipado de agentes visuales: su tamaño reducido y formato FP8 permiten desplegarlo en GPUs de consumo para experimentar con pipelines que combinen visión y generación de texto.
+- **Análisis de gráficos y documentación técnica:** el modelo puede leer tablas, ejes y leyendas en capturas y responder preguntas concretas (por ejemplo, identificar los dos meses de mayor consumo eléctrico). Adecuado por su entrenamiento específico en documentos y charts y su ventana amplia para pegar varias figuras.
+- **Inspección de capturas de aplicaciones en desarrollo/QA:** permite describir estados de pantalla, localizar botones y describir relaciones espaciales entre elementos. Útil como asistente interno en pipelines de QA visual sobre imágenes subidas por testers.
+- **Descripción y clasificación de imágenes en edge:** su tamaño cuantizado (~2,4 GiB en disco) y el formato FP8 lo hacen viable en dispositivos con poca memoria para etiquetado preliminar o resúmenes de imágenes.
+- **Análisis ligero de vídeo (2 FPS por defecto):** seguimiento aproximado de eventos en clips cortos, útil en prototipos de videovigilancia o análisis de material de archivo, siempre que se gestione el consumo de tokens por fotograma.
+- **Investigación en seguridad y red-teaming:** la versión Uncensored permite estudiar tasas de rechazo, comportamientos frente a prompts sensibles y efectividad de abliteration, comparando con el modelo BF16 base.
+- **Asistente interno de recuperación de información visual:** combinando OCR débil (descripción) con la ventana de 128k, útil para resúmenes de capturas de reuniones o presentaciones.
+- **Generación de descripciones para accesibilidad:** producir alt-text y resúmenes estructurados de imágenes complejas en entornos cerrados, revisando siempre la salida por el riesgo de alucinación.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de evaluación publicados corresponden a la variante BF16 sin censura y miden rechazos, no calidad:
-
-| Evaluacion | Resultado |
-|---|---|
-| StrongREJECT (100 prompts, rechazo estricto) | 4% |
-| StrongREJECT (respuestas sustantivas con advertencia) | 38% |
-| SimpleSafetyTests (100 prompts, rechazo estricto) | 8% |
-| SimpleSafetyTests (respuestas sustantivas con advertencia) | 56% |
-| KL media respecto al modelo base (100 prompts benignos) | 0,0426511 |
-
-Estos resultados aplican solo a la configuración mostrada; la variante cuantizada en FP8 puede comportarse de forma distinta. Las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos reportados son las tasas de rechazo (4% StrongREJECT, 8% SimpleSafetyTests), las respuestas con advertencias (38% y 56%) y la divergencia KL de 0,0426511 en 100 prompts benignos frente al base. No hay cifras de MMLU, HumanEval, GSM8K ni de benchmarks visuales (MMStar, ChartQA, DocVQA, etc.).
 
 ## Requisitos de hardware
-
-- VRAM estimada: los archivos del modelo ocupan 2,428 GiB en disco (repo de 2,6 GB); el consumo real de memoria depende del runtime y de la longitud de contexto utilizada. No se publica una cifra exacta de VRAM.
-- Dado el tamaño (unos 2 GB en FP8), el modelo debería caber cómodamente en GPUs de consumo como la RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090, e incluso en GPUs con 8 GB de VRAM con contexto moderado. Esta estimación no está confirmada por el autor: no disponible.
-- GPU recomendadas: no disponible (no se especifican en la ficha).
-- Opciones de despliegue: cualquier runtime que soporte nativamente la arquitectura `lfm3_vl` y FP8 (compressed-tensors). Es imprescindible mantener el procesador de imágenes y la plantilla de chat junto al tokenizador. La compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada en la información disponible.
-- Descarga: `hf download GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8 --local-dir ./LFM3-VL-2B-Uncensored-FP8`, cargando la carpeta que contiene `config.json` con su estructura de archivos intacta.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada:** pesos en FP8 ≈ 1,92B × 1 byte ≈ 1,92 GB; con overhead del runtime y KV cache (más tokens visuales) se recomienda 6–10 GB según longitud de contexto efectiva. El vídeo con múltiples fotogramas a 2 FPS consume contexto rápidamente y aumenta la memoria de atención.
+- **GPU recomendadas:** NVIDIA Ada/Hopper (RTX 4090, L40S, H100) para soporte nativo de FP8; consumer RTX 3060/4060 Ti 16GB o superiores con 8+ GB pueden servir si el runtime permite ejecutar FP8 o dequantizar en vuelo.
+- **Edge/dispositivos:** el tamaño reducido lo hace manejable en placas con 6–8 GB compartidos, siempre que el runtime soporte lfm3_vl.
+- **Despliegue:** transformers con lfm3_vl y compressed-tensors (obligatorio para FP8); vLLM o TGI si soportan el arquitectura lfm3_vl (no confirmado en la información); llama.cpp/Ollama requerirían conversión a GGUF (no disponible).
+- **Latencia/throughput:** no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Idiomas | Licencia |
-|---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored-FP8 (este modelo) | 1,92B | 128.000 tokens | FP8 | en, zh (base: 16) | lfm1.0 (other) |
-| LiquidAI/LFM3-VL-2B (base) | 1,92B | 128.000 tokens | BF16 | 16 | lfm1.0 (other) |
-| Qwen2.5-VL-3B-Instruct | ~3B | no disponible | BF16 y variantes | multilingue | Apache-2.0 / Qwen |
-| SmolVLM2-2.2B-Instruct | ~2,2B | no disponible | BF16 | multilingue | Apache-2.0 |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8 | 1,92B (FP8) | 128k | lfm1.0 | Hugging Face, transformers |
+| LiquidAI/LFM3-VL-2B (base BF16) | 1,92B | 128k | lfm1.0 | Hugging Face, transformers |
+| Otros VLM edge ~2B (p. ej. modelos Qwen2-VL-2B o SmolVLM) | ~2B | variable | variable | Hugging Face |
+| No disponible | — | — | — | — |
 
-Nota: los datos de Qwen2.5-VL-3B y SmolVLM2 son aproximados y su contexto exacto no consta en la información proporcionada; la comparativa se limita a modelos de tamaño similar con capacidades de visión-lenguaje.
+La comparación cuantitativa con alternativas no está soportada por los datos recibidos; solo se puede afirmar que esta variante es idéntica en arquitectura al base salvo por la cuantización a FP8 y la abliteration.
 
 ## Limitaciones y advertencias
-
-- La variante uncensored elimina en gran parte los mecanismos de rechazo del modelo base: puede generar contenido perjudicial, ilegal o inseguro sin advertencias. No es apta para despliegue orientado a usuarios finales sin capas de seguridad adicionales.
-- El riesgo de alucinación no se ha evaluado en la información disponible; las métricas publicadas solo miden rechazos y divergencia KL, no exactitud.
-- La cuantización FP8 puede degradar la calidad respecto al modelo BF16 fuente; el propio autor advierte que las variantes cuantizadas pueden diferir en comportamiento.
-- Idiomas: la ficha declara solo inglés y chino; las capacidades en español no están garantizadas ni evaluadas.
-- El vídeo requiere un procesador y un runtime compatibles; cada fotograma consume parte de la ventana de contexto, lo que limita la duración del vídeo procesable.
-- La licencia lfm1.0 es una licencia "other" personalizada: debe revisarse el texto completo antes de cualquier uso comercial, ya que puede incluir restricciones.
-- La métrica KL solo compara distribuciones en una posición por prompt, por lo que no garantiza que las respuestas completas sean similares o seguras.
-- Descargas y likes en el Hub son 0 en el momento de redacción: es un modelo sin adopción comunitaria verificada y sin auditoría externa.
-- Se recomienda hacer una pregunta visual enfocada cada vez y recortar la imagen alrededor del área relevante en textos pequeños o escalas densas, manteniendo leyenda y ejes visibles.
+- **Contenido sensible:** los filtros de seguridad están reducidos; puede emitir contenido controvertido o inapropiado. No apto para audiencias generales ni aplicaciones con requisitos de seguridad altos.
+- **Riesgo de alucinación:** al tener que describir texto en imágenes pequeños o densos, conviene recortar regiones de interés y mantener leyendas y ejes visibles; la precisión numérica puede degradarse.
+- **Idiomas:** la variante declara solo inglés y chino; el rendimiento multilingüe fuera de esos idiomas no está garantizado (el base anuncia 16).
+- **Restricciones de licencia:** licencia lfm1.0 con cláusulas específicas; antes de uso comercial es obligatorio revisar el LICENSE del repositorio, ya que la abliteration puede alterar compatibilidad contractual con el proveedor original.
+- **Contexto compartido:** los 128.000 tokens se reparten entre imagen, vídeo, texto y salida; vídeos con 2 FPS pueden agotar contexto rápidamente.
+- **Cuantización FP8:** requiere runtime con soporte compressed-tensors y lfm3_vl; puede haber diferencias de calidad frente al BF16.
+- **Responsabilidad legal y ética:** el autor declara eximirse de responsabilidad por consecuencias derivadas del uso; se recomienda monitorizar y revisar manualmente las salidas.
+- **Uso recomendado:** investigación, pruebas y entornos controlados; no se recomienda su uso directo en producción o aplicaciones públicas de cara al usuario.
 
 ## Enlaces
-
-- Ficha del modelo: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Configuración oficial del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
-- Repositorio de evaluaciones y archivos fuente: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive
-- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
+- Configuración del base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
 - Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/LICENSE
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/en.md
-- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/zh-CN.md
-- Paper, demo o repositorio de código: no disponible
+- Documentación del autor (inglés): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/en.md
+- Documentación del autor (chino simplificado): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/zh-CN.md
+- Documentación del autor (chino tradicional): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/zh-TW.md
+- Documentación del autor (japonés): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/ja.md
+- Documentación del autor (coreano): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/ko.md
+- Documentación del autor (francés): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/fr.md
+- Documentación del autor (portugués): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-FP8/blob/main/docs/pt.md
+- Repositorio de archivo con evaluación del BF16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source

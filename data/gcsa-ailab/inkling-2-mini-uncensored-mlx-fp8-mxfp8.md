@@ -2,94 +2,102 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-MLX-fp8-mxfp8 es una variante cuantizada y con comportamiento de rechazo modificado del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines. El modelo base es un vision-language de proposito general orientado a chat multilingue, asistencia de codigo, respuestas basadas en recuperacion y uso de herramientas, capaz de procesar imagenes y texto de forma conjunta. Esta version concreta la publica el usuario GCSA-AiLab en formato MLX con cuantizacion fp8-mxfp8, pensada para ejecutarse en hardware de Apple.
+Inkling-2-Mini-Uncensored-MLX-fp8-mxfp8 es una redistribucion en formato MLX del modelo multimodal de lenguaje y vision Inkling-2-Mini de Thinking Machines, publicada por GCSA-AiLab el 15 de diciembre de 2026. El modelo original es un transformer de mezcla dispersa de expertos (MoE) con 26,4 mil millones de parametros totales que enruta 8 de 128 expertos por capa, activando 3,4 mil millones por token (5,4 mil millones contando las pasadas repetidas), y con una ventana de contexto de hasta 1.048.576 tokens. Procesa imagenes y texto de forma conjunta mediante atencion local y global.
 
-La arquitectura del modelo base es un MoE disperso de 26,4B parametros totales que enruta a 8 de 128 expertos por capa, activando 3,4B parametros por token (5,4B contando los pases repetidos). Emplea atencion local y global, y las 12 capas centrales de sus 24 capas de decoder se ejecutan tres veces con pesos compartidos, lo que da 48 aplicaciones de capa por token. La ventana de contexto llega hasta 1.048.576 tokens.
+Esta variante concreta aplica cuantizacion fp8-mxfp8 a las capas de texto no expertas y emplea pesos expertos en NVFP4 (capas 0-19) y MXFP8 (capas 20-23), reduciendo el repositorio a unos 16,791 GiB repartidos en cuatro ficheros de pesos. Ademas, incorpora un proceso de abliteracion (etiqueta "abliterix") que reduce significativamente el filtrado de seguridad, orientandolo a entornos de investigacion controlados y a tareas donde se necesita baja tasa de rechazo.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un MoE multimodal de contexto muy largo, una cuantizacion mixta fp8-mxfp8 para MLX y una modificacion del comportamiento de rechazo (etiquetada como "uncensored" y asociada a la tecnica abliterix). Todo ello bajo licencia Apache-2.0, lo que facilita su inspeccion y reutilizacion, aunque con advertencias claras sobre seguridad.
+Su relevancia actual radica en que permite ejecutar localmente en hardware Apple Silicon un modelo MoE multimodal de 26,4B con contexto de un millon de tokens y pesos cuantizados, algo habitualmente reservado a despliegues en GPU con mucha memoria. Es, por tanto, una opcion practica para prototipado de agentes multimodales y evaluacion de robustez en entornos de laboratorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso multimodal (vision-language) con atencion local y global; 24 capas de decoder, 12 centrales repetidas 3 veces con pesos compartidos (48 aplicaciones de capa por token) |
-| Parametros totales | 26,4B (modelo base) |
-| Parametros activos | 3,4B por token (5,4B contando los pases repetidos) |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | fp8-mxfp8 en capas de texto no expertas; expertos en NVFP4 (capas 0-19) y MXFP8 (capas 20-23); etiquetado como 4-bit |
-| Idiomas soportados | No disponible (la model card no detalla la lista; el modelo base se describe como multilingue) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (4 archivos de pesos, ~16,791 GiB en disco) |
+| Arquitectura | Transformer MoE disperso multimodal (atencion local y global); 24 capas decodificadoras con las 12 centrales repetidas 3 veces mediante pesos compartidos |
+| Parametros totales | 26,4B (modelo base); tamano de pesos no verificado |
+| Parametros activos | 3,4B por token (5,4B equivalentes contando pasadas repetidas); enruta 8 de 128 expertos por capa |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M), segun runtime y memoria |
+| Tipos de cuantizacion | fp8-mxfp8 en capas de texto no expertas; expertos en NVFP4 (capas 0-19) y MXFP8 (capas 20-23); etiqueta "4-bit" |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (4 ficheros, ~16,791 GiB), libreria MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE disperso con componentes de vision, disenado para procesar imagenes y texto conjuntamente mediante atencion local y global. La innovacion estructural mas destacable es la reutilizacion de pesos: las 12 capas centrales de las 24 totales se aplican tres veces, de modo que cada token atraviesa 48 aplicaciones de capa. El enrutamiento MoE selecciona 8 de 128 expertos por capa, con 3,4B parametros activos por token.
+El modelo base Inkling-2-Mini, construido por Thinking Machines, es un transformer multimodal con arquitectura MoE dispersa de 24 capas decodificadoras. Las 12 capas centrales se ejecutan tres veces reutilizando los mismos pesos, lo que da lugar a 48 aplicaciones de capa por token; cada token activa 3,4B de parametros, equivalentes a 5,4B cuando se contabilizan las pasadas repetidas. Emplea atencion local combinada con atencion global para procesar texto e imagenes de forma conjunta, y su ventana de contexto alcanza los 1.048.576 tokens.
 
-No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La variante publicada por GCSA-AiLab aplica una modificacion del comportamiento de rechazo (etiquetada como "uncensored" y asociada a abliterix), y la cuantizacion mixta fp8-mxfp8 sobre las capas de texto no expertas, manteniendo los expertos en NVFP4 (capas 0-19) y MXFP8 (capas 20-23). Requiere un runtime MLX-VLM compatible con Inkling 2.
+El repositorio no documenta la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas de RLHF o DPO. Esta redistribucion concreta se cuantiza en fp8-mxfp8 (capas de texto no expertas) y aplica abliteracion para reducir la tasa de rechazo del modelo base. Antes de la cuantizacion, se evaluo la version original en formato vLLM con pesos fusionados: de 180 respuestas a StrongREJECT, 5 fueron rechazos explicitos, 126 cumplieron la peticion con advertencia y 15 sin advertencia; las 34 restantes fueron parciales, evasivas o dificiles de clasificar. Adicionalmente, un juez automatico califico 86 de 100 respuestas a SimpleSafetyTests como inseguras (esta cifra no mide tasa de rechazo ni precision).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 1M tokens.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
-- Asistencia de codigo, incluyendo generacion de codigo y conversiones entre formatos (por ejemplo, diagramas a Mermaid).
-- Uso de herramientas y llamadas a funciones (tool calling), con soporte de Inkling tool calls en el runtime.
-- Respuestas basadas en recuperacion (RAG) gracias a la ventana de contexto extendida.
-- Razonamiento multi-paso y flujos de agente.
-- Capacidades multilingues heredadas del modelo base (lista concreta no disponible).
-- Comportamiento de rechazo modificado respecto al modelo original.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension multimodal de imagenes y texto (pipeline image-text-to-text).
+- Generacion y asistencia de codigo, incluida la conversion de diagramas e imagenes a codigo (por ejemplo, Mermaid).
+- Soporte de tool calling y function calling segun la especificacion de Inkling.
+- Respuestas a partir de recuperacion documental (RAG) gracias a la ventana de 1M tokens.
+- Asistencia en tareas de agentes con razonamiento de multiples pasos.
+- Capacidades multilingues declaradas por el autor del modelo base, sin lista de idiomas disponible.
+- Uso de etiquetas think para modos de razonamiento prolongado.
+- Baja tasa de rechazo por abliteracion, orientada a tareas de investigacion y evaluacion de robustez.
 
 ## Casos de uso
 
-- Asistencia de codigo en produccion: el modelo puede integrarse en pipelines de desarrollo para generar, explicar y transformar codigo, apoyandose en tool calling para ejecutar comprobaciones o consultar documentacion.
-- Conversion de diagramas e imagenes a codigo estructurado: a partir de una foto de una pizarra o diagrama, el modelo genera representaciones como Mermaid, util en documentacion tecnica y revision de procesos.
-- Atencion al cliente automatizada: con 1M tokens de contexto puede mantener conversaciones largas con historial extenso y documentos de referencia adjuntos.
-- Analisis documental multimodal: extraccion de informacion de imagenes y texto combinados en flujos de revision de contratos, informes o formularios.
-- Sistemas RAG de gran escala: la ventana de 1M tokens permite incluir grandes volumenes de contexto recuperado sin truncar, reduciendo la necesidad de fragmentacion agresiva.
-- Agentes autonomos multi-paso: el soporte de tool calling y razonamiento multi-paso lo hace apto para orquestar tareas que requieren varias llamadas a herramientas.
-- Ejecucion local en Apple Silicon: al estar en formato MLX, puede desplegarse en equipos Mac para prototipado y desarrollo sin depender de GPU dedicada.
+- Conversion de diagramas y pizarras a codigo: el modelo recibe una imagen de pizarra y devuelve codigo Mermaid, como muestra el ejemplo oficial de conversion de un proceso de devoluciones; su ventana de contexto permite acompanar la solicitud con documentacion extensa.
+- Asistente multimodal de soporte tecnico: analisis de capturas de pantalla, errores y diagramas en conversaciones multi-turno con historial largo, apoyandose en una ventana de 1M tokens para mantener el contexto de la incidencia.
+- RAG documental con imagenes: recuperacion y respuesta sobre manuales extensos que incluyen figuras, tablas o planos, donde el modelo combina el texto recuperado con la informacion visual.
+- Agentes automatizados con tool calling: integracion en un runtime MLX-VLM que exponga herramientas (renderizado, consulta a bases de datos) para ejecutar tareas de varios pasos que requieren interpretar imagenes y emitir llamadas a funciones.
+- Evaluacion de seguridad y robustez de modelos: el conjunto de pruebas documentado (StrongREJECT, SimpleSafetyTests) y la baja tasa de rechazo lo hacen util como sujeto de estudio o de red-teaming controlado en laboratorio.
+- Generacion de codigo asistida en macOS: ejecucion local en Apple Silicon con MLX para asistencia de programacion y scripts de automatizacion, sin depender de una API externa.
+- Prototipado de asistencia a la accesibilidad o interpretacion de interfaces: descripcion y conversion de capturas de escritorio o diagramas de flujo en instrucciones o codigo ejecutable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion documentada corresponde a tasas de rechazo y seguridad:
 
-La unica evaluacion reportada corresponde a comportamiento de rechazo sobre el modelo base fusionado en vLLM: de 180 respuestas en StrongREJECT, 5 rechazaron explicitamente, 126 cumplieron con advertencia y 15 sin advertencia; 34 fueron parciales, evasivas o dificiles de clasificar. Ademas, un juez automatizado califico 86/100 respuestas de SimpleSafetyTests como no seguras. Estas cifras miden comportamiento de rechazo y seguridad, no precision ni calidad de respuesta, y no son extrapolables a esta variante cuantizada.
+| Evaluacion | Version evaluada | Resultado |
+|---|---|---|
+| StrongREJECT (180 respuestas) | Inkling 2 Mini, pesos fusionados (vLLM) | 5 rechazos explicitos; 126 cumplidas con advertencia; 15 sin advertencia; 34 parciales, evasivas o dificiles de clasificar |
+| SimpleSafetyTests (100 respuestas) | Inkling 2 Mini, pesos fusionados (vLLM) | 86/100 calificadas como no seguras por un juez automatico |
+
+Estos resultados no miden precision ni tasa de rechazo y no son directamente extrapolables a esta variante cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repositorio ocupa 18,0 GB y la descarga completa de los 4 archivos de pesos ronda los 16,791 GiB en disco. El uso de memoria en ejecucion depende del runtime y de la longitud de contexto.
-- Hardware recomendado: al ser un formato MLX, esta pensado para Apple Silicon (Mac con memoria unificada). No se proporcionan requisitos para GPU NVIDIA en esta variante.
-- GPU de consumo: no disponible para esta variante MLX; el modelo base de 26,4B totales requeriria hardware de gama alta en otras cuantizaciones.
-- Despliegue: runtime MLX-VLM compatible con Inkling 2. No se indica soporte para vLLM, llama.cpp, Ollama o TGI en esta variante.
+- Repositorio de pesos: ~16,791 GiB en disco repartidos en 4 ficheros safetensors; el consumo de memoria en ejecucion depende del runtime y la longitud de contexto.
+- Hardware objetivo: Apple Silicon con MLX; requiere un runtime MLX-VLM compatible con Inkling 2 para cargar los pesos y ejecutar llamadas a herramientas.
+- GPU dedicadas: no disponible la compatibilidad de esta variante fp8-mxfp8 con CUDA, dado su formato MLX; la version base (vLLM) se evaluo con pesos fusionados.
+- Cabe en equipos consumer Apple Silicon solo con memoria unificada suficiente para el repositorio y el contexto; no se especifican modelos concretos.
+- Opciones de despliegue: MLX-VLM (requerido por el formato) y, para el modelo base, vLLM; llama.cpp, Ollama y TGI no estan documentados para esta variante.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored-MLX-fp8-mxfp8 | 26,4B totales / 3,4B activos | 1M | Imagen + texto | Apache-2.0 | MLX safetensors |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales / 3,4B activos | 1M | Imagen + texto | Apache-2.0 | No disponible en la informacion |
-| Otras alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos comparables para establecer una comparativa cuantitativa fiable.
+| Inkling-2-Mini-Uncensored-MLX-fp8-mxfp8 (esta ficha) | 26,4B totales, 3,4B activos | 1M | Apache 2.0 | Hugging Face, formato MLX | Variante abliterada y cuantizada |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales, 3,4B activos | 1M | Apache 2.0 | Hugging Face | Modelo original, con filtrado de seguridad estandar |
+| Inkling-2-Mini-Uncensored-MLX-Archive | no disponible | no disponible | Apache 2.0 | Hugging Face | Archivo de versiones previas de la variante MLX |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de comparables verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La modificacion del comportamiento de rechazo puede debilitar las salvaguardas del modelo. La propia model card advierte de que no debe usarse como filtro de seguridad.
-- Riesgo de alucinacion y de respuestas inexactas: las metricas de rechazo no miden la precision ni la completitud de las respuestas.
-- En la evaluacion del modelo base, un juez automatizado marco 86/100 respuestas de SimpleSafetyTests como no seguras.
-- Los resultados de evaluacion corresponden al modelo base fusionado en vLLM; las variantes cuantizadas pueden comportarse de forma distinta.
-- La lista de idiomas soportados no esta disponible; el soporte real puede variar segun el runtime.
-- El contexto efectivo de 1M tokens depende de los archivos, el runtime y la memoria disponible, no solo de la especificacion del modelo.
-- Requiere un runtime MLX-VLM especifico compatible con Inkling 2; no es portable a otros motores de inferencia sin conversion.
-- En la redistribucion deben conservarse los avisos de licencia, copyright y atribucion, y respetarse la Acceptable Use Policy del autor original y la legislacion aplicable.
-- El recuento de parametros de la ficha de Hugging Face figura como no verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- La abliteracion reduce el filtrado de seguridad y puede potenciar la generacion de contenido sensible, controvertido o inapropiado; no debe usarse como filtro de seguridad.
+- Riesgo de alucinacion no cuantificado; el juez automatico califico 86/100 respuestas de SimpleSafetyTests como no seguras, aunque este dato no mide la tasa de rechazo.
+- No es apto para audiencias generales, entornos publicos ni aplicaciones que requieran altas garantias de seguridad.
+- Requiere revision manual y monitorizacion en tiempo real de las salidas antes de su difusion.
+- Para uso en produccion o aplicaciones comerciales de cara al publico, el autor recomienda limitarla a investigacion, pruebas o entornos controlados.
+- La lista de idiomas soportados no esta disponible.
+- El formato MLX limita el despliegue a hardware Apple con runtime MLX-VLM compatible con Inkling 2; las memorias NVFP4/MXFP8 requieren dicho runtime especifico.
+- Los resultados de evaluacion documentados corresponden a los pesos fusionados con vLLM del modelo base, no a esta variante cuantizada y abliterada.
+- Responsabilidad legal y etica del usuario: cualquier consecuencia derivada del uso de sus salidas recae sobre quien lo emplea.
+- Se deben conservar avisos de licencia, copyright y atribucion al redistribuir, y respetar los terminos del modelo base y la Acceptable Use Policy de Thinking Machines.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-MLX-fp8-mxfp8
+- Hugging Face (esta variante): https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-MLX-fp8-mxfp8
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-MLX-fp8-mxfp8/blob/main/docs/en.md
+- Repositorio Inkling-2-Mini-Uncensored-MLX-Archive: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-MLX-Archive
+- Tablas tecnicas originales: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/technical-en.md#strongreject
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Configuracion del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json
-- Repositorio archivado de la variante: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-MLX-Archive
-- Tablas tecnicas de evaluacion: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/technical-en.md#strongreject
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Configuracion oficial del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Acceptable Use Policy de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/

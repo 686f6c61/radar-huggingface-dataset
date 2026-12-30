@@ -1,101 +1,103 @@
 # psp-dada/Qwen3-VL-4B-Instruct-Doc-RL-Teacher
 
 ## Resumen
-`Qwen3-VL-4B-Instruct-Doc-RL-Teacher` es un modelo multimodal de tipo image-text-to-text especializado en comprensión de documentos e infografías (charts), publicado bajo el usuario `psp-dada`. Se obtiene mediante ajuste fino con GRPO a partir de `Qwen/Qwen3-VL-4B-Instruct` usando los conjuntos OpenMMReasoner-RL-74K, ChartQA e InfographicVQA durante 160 pasos de entrenamiento.
-Su propósito principal es servir como "teacher" (profesor) en el marco Uni-OPD, un método de destilación on-policy que consolida las capacidades de varios expertos en un estudiante único, presentado en el artículo arXiv 2605.03677, aceptado en ICLR 2027.
-Es relevante porque está pensado para generar supervisión distribuida en pipelines de destilación multimodal, no tanto como asistente generalista. La ficha refleja los datos publicados por el autor en la model card y en Hugging Face; los benchmarks disponibles son cuatro (AI2D, ChartQA, DocVQA, InfoVQA).
+
+`psp-dada/Qwen3-VL-4B-Instruct-Doc-RL-Teacher` es un modelo multimodal de 4.000 millones de parametros especializado en comprension de documentos e infografias, publicado por el usuario psp-dada como parte del proyecto Uni-OPD (ICLR 2027). Se obtiene por ajuste fino del modelo base `Qwen/Qwen3-VL-4B-Instruct` mediante GRPO (Group Relative Policy Optimization) sobre los conjuntos OpenMMReasoner-RL-74K, ChartQA e InfographicVQA, en 160 pasos de entrenamiento.
+
+Su proposito principal no es la inferencia directa, sino actuar como "profesor" (teacher) de refuerzo dentro de un marco de destilacion on-policy (OPD) que consolida el conocimiento de varios expertos en un unico modelo estudiante, tanto para LLM como para modelos multimodales. El modelo mejora las metricas del modelo base en cuatro benchmarks de documentos y graficos: AI2D (82,5 frente a 81,7), ChartQA (76,4 frente a 73,5), DocVQA (95,1 frente a 94,9) e InfoVQA (81,6 frente a 79,8), con una media de 83,9 frente a 82,5.
+
+Es relevante porque Baviera, pero la gracia es que demuestra la viabilidad de la destilacion de multiples profesores guiada por: equilibrio de dificultad offline, equilibrio de correccion online y calibracion de margenes desde la perspectiva del profesor, en dominios que cubren cinco areas y dieciseis benchmarks, y se distribuye con licencia Apache 2.0, lo que facilita su reutilizacion en pipelines de investigacion abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL (transformer multimodal image-text-to-text) |
-| Parametros totales | no disponible (el nombre sugiere 4B, recuento sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal Qwen3-VL (image-text-to-text) |
+| Parametros totales | no disponible (el recuento de parametros de la ficha del hub no esta verificado; el nombre indica 4B) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (según etiquetas); otras cuantizaciones no disponibles |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | bf16 (no se han publicado otros tipos en la informacion disponible) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 8,9 GB |
-| Modelo base | Qwen/Qwen3-VL-4B-Instruct |
-| Datasets de entrenamiento | OpenMMReasoner/OpenMMReasoner-RL-74K, HuggingFaceM4/ChartQA, InfographicVQA |
-| Pasos de entrenamiento | 160 |
-| Region | us |
-| Compatible con endpoints | sí |
+| Formato de pesos | safetensors (repositorio de 8,9 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura Qwen3-VL, un transformer multimodal que procesa pares imagen-texto y produce texto. El ajuste se realiza desde `Qwen/Qwen3-VL-4B-Instruct` mediante GRPO (Group Relative Policy Optimization) sobre una mezcla de tres conjuntos: OpenMMReasoner-RL-74K, ChartQA e InfographicVQA, donde el prompt es una imagen junto con una pregunta textual. El entrenamiento se prolonga 160 pasos.
 
-Se trata de un fine-tuning de dominio (documento e infografía) para Convertirse en el "teacher" del marco Uni-OPD. Uni-OPD propone dos ingredientes clave: (a) balanceo de dificultad de datos offline y filtrado online de aciertos/fallos; y (b) calibración de márgenes del teacher guiada por resultado (outcome). El modelo publicado es uno de los profesores especializados que alimentan ese flujo de destilación multimodal. El autor no publica detalles adicionales sobre tamaño de lotes, temperatura, número de muestras por prompt, curriculum de datos ni reparto exacto de tokens de entrenamiento.
+El modelo hereda la arquitectura del familia Qwen3-VL, un transformer multimodal con codificador de imagen y decodificador de lenguaje, orientado a tareas de image-text-to-text. El ajuste fino se realizo por GRPO sobre los conjuntos OpenMMReasoner-RL-74K, ChartQA e InfographicVQA, durante 160 pasos de entrenamiento. El repositorio declara el uso de SGLang para desplegarlo como servidor de profesor en el marco de distilacion on-policy Uni-OPD.
+
+Uni-OPD, el marco en el que se enmarca este modelo, aborda dos cuellos de botella de la distilacion on-policy: la exploracion insuficiente de estados informativos generados por el estudiante y la fiabilidad de la supervision del profesor sobre los rollouts del estudiante. Para ello propone tres componentes: (1) equilibrio de dificultad offline que re-muestrea prompts de dificultad media; (2) equilibrio de correccion online que filtra y remodela lotes de rollouts para mantener proporciones equilibradas entre trayectorias correctas e incorrectas; y (3) calibracion de margenes guiada por resultado (outcome-guided margin calibration), usando la recompensa final como ancla global para calibrar los margenes por token del profesor. El articulo reporta resultados en 5 dominios y 16 benchmarks, incluidos escenarios de un solo profesor, multi-profesor, strong-to-weak y destilacion cross-modal (texto y multimodal).
 
 ## Capacidades
-- Comprensión multimodal de documentos e infografías: responde a preguntas sobre imágenes, tablas, gráficos e infografías (ChartQA, InfoVQA, DocVQA, AI2D).
-- Respuesta a preguntas sobre diagramas de ciencias (AI2D), gráficos de barras/líneas (ChartQA), documentos corporativos (DocVQA) y visualizaciones explicativas (InfoVQA).
-- Generación de texto en inglés asociada a la imagen.
-- Capacidad de actuar como profesor (teacher) en pipelines de destilación on-policy (registro en `teacher_server_list.json` y uso con SGLang en el repositorio Uni-OPD).
-- Soporte multimodal con entrada imagen + texto; el modelo no declara soporte de audio ni de vídeo.
-- No incluye de forma explícita soporte de tool calling ni de agentes; no se documenta.
-- Thinking mode/etiquetas think: no disponible.
-- Multilingüismo: limitado a inglés según la model card.
+
+- Comprension de documentos e infografias con razonamiento multimodal (image-text-to-text).
+- Interpretacion de graficos y tablas (ChartQA e InfoVQA como dominios de entrenamiento).
+- Generacion de texto y razonamiento sobre contenido visual.
+- Capacidad de servir como profesor de recompensa/rollout en pipelines de distilacion on-policy (por ejemplo, con SGLang y el framework `miles`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales adicionales (modo thinking, audio, video): no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Destilación on-policy multimodal: usar el modelo como `teacher` en Uni-OPD para generar supervisión distribuida sobre rollouts del estudiante; se sirve con SGLang (`--tp 1`) y se registra en `teacher_server_list.json`.
-- Evaluación automática de tablas y gráficos extraídos de informes: el modelo responde preguntas concretas sobre imágenes de charts para validar extracciones automáticas (por ejemplo, contrastar tablas extraídas con OCR con la pregunta original).
-- Asistentes sobre documentación de empresa: responder preguntas sobre informes anuales, fichas de producto o manuales escaneados en inglés, aprovechando que está afinado en DocVQA.
-- Extracción de datos de infografías: resolver consultas sobre porcentajes, tendencias y categorías en infografías (InfoVQA) y gráficos (ChartQA).
-- Generación de preguntas de evaluación: crear ítems sobre diagramas de ciencias (estilo AI2D) a partir de imágenes, como parte de datasets docentes.
-- Benchmarking y referencia comparativa: como punto de control afinado para comparar en tareas de razonamiento gráfico frente al base `Qwen3-VL-4B-Instruct` y otros modelos de la familia Qwen3-VL.
-- Producción con API local: usar `transformers` o servidores SGLang/vLLM-compatible para inferencia image-text-to-text con salida bf16.
+
+- Extraccion de informacion estructurada de documentos: el modelo permite obtener campos, tablas y relaciones a partir de documentos visuales. Es adecuado porque ha sido ajustado especificamente en tareas de DocVQA, donde mantiene 95,1 de precision.
+- Interpretacion automatica de graficos y paneles de control: extraccion de valores de series y tendencias en graficos ChartQA/InfoVQA. Es adecuado por el ajuste especifico sobre esos dominios y la mejora de +2,9 puntos en ChartQA respecto al modelo base.
+- Entrenamiento de estudiantes multimodales por distilacion on-policy: actua como profesor en Uni-OPD para guiar el ajuste de modelos mas pequenos o distintos, via SGLang como servidor OPD. Es adecuado por su rol explicitamente disenado dentro de este marco.
+- Automatizacion de lectura de facturas, formularios y documentos administrativos: el modelo puede responder preguntas concretas sobre el contenido visual y textual de documentos.
+- Evaluacion de pipelines de extraccion documental: puede usarse como referencia (teacher) para puntuar respuestas de otro sistema en entornos de destilacion con recompensa por resultado.
+- Asistente de analisis de informes: dado un infografia o documento, el modelo puede responder preguntas de negocio o tecnicas con base en la imagen.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados están en la model card (referidos a este teacher frente al estudiante base):
+Datos publicados por el autor en la model card:
 
-| Modelo | AI2D | ChartQA | DocVQA | InfoVQA | Avg. |
-|---|---:|---:|---:|---:|---:|
-| Qwen3-VL-4B-Instruct (base) | 81,7 | 73,5 | 94,9 | 79,8 | 82,5 |
-| Qwen3-VL-4B-Instruct-Doc-RL-Teacher | 82,5 | 76,4 | 95,1 | 81,6 | 83,9 |
+| Modelo | AI2D | ChartQA | DocVQA | InfoVQA | Media |
+|---|---|---|---|---|---|
+| `Qwen3-VL-4B-Instruct` (Base Student) | 81,7 | 73,5 | 94,9 | 79,8 | 82,5 |
+| `Qwen3-VL-4B-Instruct-Doc-RL-Teacher` (este modelo) | 82,5 | 76,4 | 95,1 | 81,6 | 83,9 |
 
-No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K u otros benchmarks de texto) en la información disponible.
+Mejoras respecto al modelo base: +0,8 en AI2D, +2,9 en ChartQA, +0,2 en DocVQA y +1,8 en InfoVQA.
 
 ## Requisitos de hardware
-- VRAM aproximada: el repositorio pesa 8,9 GB; en bf16 la carga necesita ese orden de memoria más margen para estados y imágenes, por encima de 8,9 GB de VRAM. En cuantizaciones de menor precisión (no publicadas por el autor) el consumo sería menor.
-- GPU recomendadas: GPU con al menos 16 GB de VRAM (por ejemplo RTX 4090) para inferencia en bf16 ajustada; A100/H100 para despliegue de mayor volumen.
-- Compatibilidad con GPU de consumo: sí es posible con GPUs de 16-24 GB, aunque el tamaño del repo (8,9 GB) implica cargas de bf16 y estados adicionales; conviene probar e ir con precaución.
-- Opciones de despliegue: `transformers` (biblioteca declarada); SGLang (el autor documenta `python -m sglang.launch_server --model-path ... --tp 1`); otros servidores compatibles con modelos Qwen3-VL y OpenAI-compatible (vLLM, TGI) no están documentados para este checkpoint.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada: no disponible (el recuento de parametros no esta verificado en el hub; el nombre indica 4B y los pesos se distribuyen en bf16, con un repositorio de 8,9 GB).
+- GPU recomendadas: no disponible. Por el uso indicado en la model card, el despliegue del profesor con SGLang usa `--tp 1` (tensor parallelism de 1), lo que sugiere que puede ejecutarse en una unica GPU de mayor capacidad.
+- Cabe en GPU de consumo: no disponible de forma explicita; los pesos en bf16 (8,9 GB) requieren al menos ese espacio de memoria, pero no se ha publicado un requisito de VRAM verificado.
+- Opciones de despliegue: SGLang (`python -m sglang.launch_server --model-path ... --host 0.0.0.0 --port 30005 --tp 1`) y transformers. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (media AI2D/ChartQA/DocVQA/InfoVQA) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-4B-Instruct-Doc-RL-Teacher (este) | 4B (por nombre) | no disponible | Avg. 83,9 en 4 benchmarks | Apache 2.0 | Hugging Face |
-| Qwen3-VL-4B-Instruct (base) | 4B (por nombre) | no disponible | Avg. 82,5 en los mismos benchmarks | Apache 2.0 | Hugging Face |
-| Otros Qwen3-VL (no listados en la informacion) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Qwen3-VL-4B-Instruct` | no disponible | no disponible | 82,5 | Apache 2.0 (por herencia del base) | Hugging Face |
+| `Qwen3-VL-4B-Instruct-Doc-RL-Teacher` | no disponible (nombre indica 4B) | no disponible | 83,9 | Apache 2.0 | Hugging Face, ModelScope |
+| Otros modelos de la coleccion Uni-OPD | no disponible | no disponible | no disponible | no disponible | Hugging Face / ModelScope |
 
-Solo se dispone del base inmediatamente comparable, que es también el punto de partida. No hay resultados publicados de modelos alternativos específicos de documento/gráfico en la información disponible.
+No se dispone de informacion sobre otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Modelo de inglés: la etiqueta de idioma es `en`; no se ha declarado soporte de otros idiomas.
-- Afinado a un dominio concreto (documento, gráfico, infografía). Fuera de esas tareas el comportamiento esperado es el del base sin mejoras; puede degradar en otras tareas visuales.
-- Riesgo de alucinación en preguntas sobre visualizaciones densas (tablas subyacentes, series superpuestas) o imágenes de baja resolución; no es un OCR determinista.
-- El recuento de parámetros "4B" procede del nombre del repositorio y de la taxonomía del modelo base; Hugging Face marca el conteo como no verificado. No se debe inferir VRAM exacta a partir de él.
-- La model card abunda en referencias a un artículo con fecha futura (arXiv 2605.03677) y a aceptación en ICLR 2027; conviene verificar la referencia antes de citarla externamente.
-- Solo se han publicado 0 descargas y 0 "likes" al momento del alta; es un checkpoint recién publicado sin uso comunitario verificado.
-- La licencia declarada es Apache 2.0, pero el autor no detalla licencia de los conjuntos de datos de entrenamiento; conviene revisar sus condiciones (OpenMMReasoner, ChartQA, InfographicVQA) antes de un uso comercial intensivo.
-- No se documentan mitigaciones de seguridad, filtros de contenido ni pruebas de sesgo; en producción conviene añadir capas de guardrails.
+
+- Solo entrenado y evaluado en ingles; el soporte multilingue no esta disponible.
+- Es un modelo especializado en documentos y graficos, no en conversacion general ni en otras tareas de razonamiento visual fuera de su dominio.
+- La longitud de contexto no esta documentada; no se puede asumir una ventana larga sin comprobarla.
+- Solo se distribuye en bf16; no hay versiones cuantizadas oficiales, lo que condiciona el despliegue en GPUs con poca VRAM.
+- Disenado principalmente como profesor (teacher) en pipelines de distilacion on-policy; su uso directo en produccion puede documentarse con cautela porque la model card no especifica alineacion adicional tipo RLHF o DPO fuera del GRPO de dominio.
+- Riesgo de alucinacion en OCR y lectura de cifras: no se reportan tasas de error ni pruebas de robustez ante documentos degradados.
+- No se documentan sesgos conocidos ni limitaciones sobre documentos en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base `Qwen/Qwen3-VL-4B-Instruct`.
+- El recuento de parametros en el hub no esta verificado; cualquier estimacion de VRAM a partir del mismo debe tratarse como aproximada.
+- El repositorio del modelo tiene solo 29 descargas y 0 likes en el momento de la consulta; es un modelo de investigacion reciente (creado el 2026-12-26) y sin validacion extendida de terceros.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/psp-dada/Qwen3-VL-4B-Instruct-Doc-RL-Teacher
-- Paper Uni-OPD: https://arxiv.org/pdf/2605.03677
-- Repositorio GitHub Uni-OPD: https://github.com/WenjinHou/Uni-OPD
-- Licencia en GitHub: https://github.com/WenjinHou/Uni-OPD/blob/main/LICENSE
-- Imagen teaser: https://github.com/WenjinHou/Uni-OPD/raw/main/docs/figures/teaser.png
-- Framework: https://github.com/WenjinHou/Uni-OPD/raw/main/docs/figures/framework.png
+
+- Modelo en Hugging Face: https://huggingface.co/psp-dada/Qwen3-VL-4B-Instruct-Doc-RL-Teacher
+- Articulo: https://arxiv.org/pdf/2605.03677
+- Discusion del articulo en Hugging Face: https://huggingface.co/papers/2605.03677
+- Repositorio de codigo: https://github.com/WenjinHou/Uni-OPD
+- Licencia del repositorio: https://github.com/WenjinHou/Uni-OPD/blob/main/LICENSE
+- Coleccion Uni-OPD en Hugging Face: https://huggingface.co/collections/psp-dada/uni-opd
+- Coleccion Uni-OPD en ModelScope: https://www.modelscope.cn/collections/pspdada/Uni-OPD
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Dataset OpenMMReasoner: https://huggingface.co/datasets/OpenMMReasoner/OpenMMReasoner-RL-74K
+- Dataset OpenMMReasoner-RL-74K: https://huggingface.co/datasets/OpenMMReasoner/OpenMMReasoner-RL-74K
 - Dataset ChartQA: https://huggingface.co/datasets/HuggingFaceM4/ChartQA
-- Dataset InfographicVQA: no disponible (referenciado en la model card sin enlace propio)

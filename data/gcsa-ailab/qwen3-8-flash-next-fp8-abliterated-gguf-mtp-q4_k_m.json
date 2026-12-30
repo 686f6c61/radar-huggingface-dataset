@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M",
   "created_at": "2026-12-16T11:09:20.000Z",
-  "updated_at": "2026-12-16T11:33:40.000Z",
+  "updated_at": "2026-12-30T03:14:53.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 119,
+  "downloads_30d": 123,
   "trending_score": 0,
   "parameters": 3885113088,
   "parameters_human": "3.89B",
@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "如何评价OpenCode Go上线Muse Spark 1.2 Contributor模型？",
+      "url": "https://www.zhihu.com/question/2073441132617511490",
+      "snippet": "先看最新数据，截止回答的时候，deepseek v4 flash 用量是36b，mimo-v2.5是8.4b，gpt-luna 是2.2b，muse spark 非常强势，7.9b。 …"
+    }
+  ]
 }

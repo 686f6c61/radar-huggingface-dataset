@@ -1,100 +1,130 @@
 # johnboxcodes/agentmemorylm
 
 ## Resumen
-AgentMemoryLM 32M es un encoder pequeno (32 millones de parametros) desarrollado por johnboxcodes que actua como selector de memoria para conversaciones de agentes. No genera texto: puntua cada pasaje de una conversacion para decidir si debe permanecer en contexto, si sera util mas adelante o si merece ser recordado. La salida es siempre una cita exacta del original, lo que evita el riesgo de alucinacion en el proceso de compactacion.
 
-El modelo se basa en el encoder Ettin (jhu-clsp/ettin-encoder-32m) y se distribuye en formatos ONNX y safetensors para ejecucion en CPU. Su proposito es resolver un problema practico de los agentes conversacionales de largo plazo: cuando la ventana de contexto se llena, hay que decidir que descartar sin perder informacion relevante. AgentMemoryLM ofrece una alternativa determinista y ligera frente a heuristicas como BM25 o recortar por antiguedad.
+AgentMemoryLM 32M es un encoder de tipo ModernBERT de 32 millones de parámetros desarrollado por johnboxcodes, diseñado para una tarea muy concreta: leer una conversación y puntuar cada pasaje para decidir qué debe permanecer en contexto, qué será útil más adelante y qué merece la pena recordar. El modelo no genera texto, sino que actúa como clasificador de tokens (token-classification) sobre pasajes existentes, de modo que todo lo que conserva es una cita exacta del original. Un solucionador determinista rellena después cualquier presupuesto de tokens con los mejores pasajes.
 
-La relevancia actual radica en que esta disenado para "compactar" transcripciones de agentes en produccion, reduciendo el consumo de tokens a una cuarta parte del original con una perdida medida de calidad en tareas de memoria conversacional (LongMemEval, LoCoMo). La licencia MIT y la ausencia de dependencia de GPU lo hacen desplegable en entornos modestos.
+Se presenta como una herramienta auxiliar para otras aplicaciones, pensada para ejecutarse en CPU, y constituye una alternativa extractiva a los enfoques de compactación generativa de contexto para agentes. El modelo se publica en formato ONNX y safetensors bajo licencia MIT, soporta inglés y portugués, y deriva del encoder jhu-clsp/ettin-encoder-32m. Su relevancia actual reside en que aborda el problema del coste y la pérdida de información al compactar contextos largos en aplicaciones de agentes, ofreciendo una medición rigurosa con intervalos de confianza al 95% frente a líneas base como BM25 o el truncado por turnos recientes.
+
+La versión 2, fechada el 26 de diciembre de 2026, se evaluó sobre 92 conversaciones no vistas durante el entrenamiento más 2 casos de regresión escritos a mano, con 168 mensajes siguientes, 20 de ellos sobre hechos eliminados (donde la respuesta correcta es "no lo sé"). El presupuesto de prueba fue de una cuarta parte de la conversación, unos 900 tokens.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (ModernBERT, base Ettin) con cabeza de clasificacion de tokens |
+| Arquitectura | Encoder tipo ModernBERT (base jhu-clsp/ettin-encoder-32m), clasificacion de tokens |
 | Parametros totales | 32.037.904 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del encoder base; la ficha no la especifica) |
-| Tipos de cuantizacion | ONNX y safetensors; el autor indica que no existe version de 8 bits funcional (en v1 perdia 7 puntos de evidencia sin ganar velocidad) |
-| Idiomas soportados | Ingles (en) y portugues (pt) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo incluye pesos ONNX y safetensors; el tag indica base_model:quantized) |
+| Idiomas soportados | Ingles (en), portugues (pt) |
 | Licencia | MIT |
 | Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
-AgentMemoryLM 32M es un encoder transformer de tipo ModernBERT derivado de jhu-clsp/ettin-encoder-32m, adaptado como clasificador de tokens (token-classification) para puntuar pasajes de una conversacion. El pipeline consta de tres fases: el modelo lee la conversacion sin el mensaje nuevo, se anade una coincidencia por palabras clave (BM25 con peso 2) y una lista corta se relee con el mensaje nuevo a la vista. Las decisiones finales las toma un solver determinista que rellena un presupuesto de tokens con los mejores pasajes, garantizando que lo conservado sea cita literal.
 
-El entrenamiento se baso en registros generados de hechos ("generated ledgers of facts") y trazas de agentes de programacion. El autor advierte que las conversaciones de entrenamiento y test fueron escritas por un modelo (Qwen4-35B-A3B) y que ningun humano reviso las respuestas, por lo que las cifras absolutas no son extrapolables a conversaciones reales. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas como RLHF o DPO.
+El modelo es un encoder de 32 millones de parámetros basado en jhu-clsp/ettin-encoder-32m, adaptado como clasificador de tokens para puntuar pasajes de conversación en tres dimensiones: si deben permanecer en contexto, si serán útiles más adelante y si merecen ser recordados. Al ser un encoder extractivo, no produce texto nuevo: su salida son puntuaciones que un solucionador determinista utiliza para rellenar un presupuesto de tokens con los pasajes mejor valorados, garantizando que lo conservado sea siempre una cita literal.
+
+El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se indica que las conversaciones de entrenamiento y prueba fueron generadas por un modelo (Qwen4-35B-A3B) y que ninguna persona revisó las respuestas; las preguntas de prueba se conservaron solo si Qwen4 las respondía con la conversación completa y fallaba sin la evidencia. La política de uso se distribuye en un archivo `selector.json` con los ajustes con los que se midió el modelo: el modelo lee la conversación sin el mensaje nuevo, se añade una coincidencia por palabras clave (BM25, peso 2) y una lista corta se relee con el mensaje nuevo a la vista. Existe un modo `prepare(..., final=True)` en el que el mensaje más reciente deja de decidir qué sobrevive.
 
 ## Capacidades
-- Puntuacion de pasajes conversacionales para decidir su permanencia en contexto (token-classification).
-- Compactacion de contexto: selecciona un subconjunto de pasajes que cabe en un presupuesto de tokens (por ejemplo, un cuarto del original).
-- Preservacion de citas exactas: no genera texto, por lo que no introduce alucinaciones en el proceso de seleccion.
-- Soporte de dos idiomas: ingles y portugues (15 de las 92 conversaciones de test estan en portugues, sin medicion separada).
-- Compatibilidad con un politico determinista (`selector.json`) que combina BM25 y relectura con el mensaje nuevo.
-- Modo de finalizacion (`prepare(..., final=True)`) para cuando se elimina la transcripcion original.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades generativas; es exclusivamente un modulo auxiliar de memoria.
+
+- Clasificación de tokens y puntuación de pasajes de conversación para compactación de contexto extractiva.
+- Selección de pasajes relevantes sin generación de texto, preservando citas exactas del original.
+- Combinación con recuperación léxica (BM25) y política de selección determinista para ajustarse a un presupuesto de tokens.
+- Funcionamiento en CPU, adecuado como componente auxiliar de aplicaciones de agentes.
+- Soporte de dos idiomas: inglés y portugués.
+- Modo de compactación con el mensaje siguiente conocido o desconocido.
+- Regla de fijado manual de mensajes mediante el atributo `"pinned": True`.
+- No incluye generación de texto, razonamiento libre, código, matemáticas, visión, audio ni tool calling.
 
 ## Casos de uso
-- Compactacion de transcripciones en agentes conversacionales: cuando una sesion supera la ventana de contexto, el modelo selecciona los pasajes que mas probabilidad tienen de ser utiles en el siguiente turno, manteniendo un tercio o un cuarto de los tokens originales.
-- Atencion al cliente automatizada de larga duracion: permite conservar reglas del usuario (por ejemplo, preferencias o politicas) y valores actualizados (por ejemplo, un dato que cambio) mientras se descarta la charla irrelevante.
-- Sistemas de memoria a largo plazo en chatbots: combinado con un almacen de transcripciones, reduce el coste de reenviar el historial completo en cada turno, manteniendo la informacion critica.
-- Agentes de programacion con contexto extendido: al final de una sesion de debugging, compacta el historial de comandos y respuestas en un resumen de pasajes clave para la siguiente sesion.
-- Despliegue en entornos sin GPU: el modelo corre en CPU (medido en un portatil con 8 hilos: 340 ms medianos por mensaje nuevo, 215 ms si la aplicacion llama a `session.warm` tras cada respuesta), ideal para aplicaciones de escritorio o edge.
-- Investigacion en politicas de memoria conversacional: sirve como linea base frente a BM25 o reglas manuales en tareas como LongMemEval y LoCoMo, midiendo la evidencia retenida y las respuestas correctas.
-- Deteccion de hechos eliminados: el modelo identifica cuando una informacion ya no esta en el contexto y el asistente deberia responder "no lo se", alcanzando un 90% en el test interno.
+
+- Compactación de contexto en agentes conversacionales: el modelo puntúa los pasajes de una conversación larga y un solucionador determinista selecciona los mejores hasta llenar un presupuesto de unos 900 tokens, reduciendo el contexto a una cuarta parte manteniendo cerca del 62% de respuestas correctas cuando el mensaje siguiente es conocido.
+- Aplicaciones de chat con memoria de largo plazo: al identificar pasajes que serán útiles más adelante, permite conservar reglas del usuario, valores que cambiaron o decisiones previas sin recurrir a resúmenes generativos que podrían distorsionar los hechos.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU con una latencia mediana de 340 ms por mensaje nuevo en un portátil de 8 hilos, es adecuado para asistentes locales o servicios de bajo coste.
+- Compactación iterativa con eliminación de originales: con `prepare(..., final=True)` el modelo mantiene el 56,5% de respuestas correctas al recompactar repetidamente a la mitad de los tokens, útil en pipelines donde el historial completo no puede conservarse.
+- Filtrado previo en sistemas RAG conversacionales: como etapa extractiva antes de un lector generativo, reduce el número de tokens enviados al modelo principal sin introducir texto nuevo.
+- Investigación sobre compactación de memoria: sirve como línea base reproducible con política y configuración publicadas (`selector.json`) para comparar métodos extractivos frente a generativos.
+- Aplicaciones multilingües inglés-portugués: con 15 de las 92 conversaciones de prueba en portugués, puede emplearse en asistentes que operen en ambos idiomas, aunque no se han medido los resultados por idioma por separado.
 
 ## Benchmarks y rendimiento
-Resultados en pruebas internas (92 conversaciones no usadas en entrenamiento, 168 mensajes siguientes, presupuesto de un cuarto de tokens, ~900 tokens). Las cifras son porcentajes de respuestas correctas con intervalos de confianza del 95%:
+
+Resultados sobre 92 conversaciones no vistas más 2 casos de regresión (168 mensajes siguientes, 20 sobre hechos eliminados), con presupuesto de una cuarta parte de la conversación (unos 900 tokens). El techo práctico de la prueba es del 63,1% [56, 70] con la conversación completa.
+
+**Respuestas correctas:**
 
 | Situacion | Este modelo | Version 1 | BM25 | Solo turnos recientes |
 |---|---:|---:|---:|---:|
-| Mensaje siguiente conocido al elegir | 61.9% [54, 69] | 60.1% | 55.4% | 33.9% |
-| Mensaje siguiente NO conocido | 48.8% [41, 56] | 42.3% | 30.4% | 33.9% |
-| Originales borrados, compactando repetidamente al 50% de tokens | 56.5% [49, 65] | 47.6% | 38.1% | 39.9% |
-| Igual, al 25% de tokens | 45.8% [39, 53] | 35.7% | 27.4% | 32.7% |
+| Mensaje siguiente conocido al elegir | 61,9% [54, 69] | 60,1% | 55,4% | 33,9% |
+| Mensaje siguiente desconocido | 48,8% [41, 56] | 42,3% | 30,4% | 33,9% |
+| Originales eliminados, recompactado repetidamente, mitad de tokens | 56,5% [49, 65] | 47,6% | 38,1% | 39,9% |
+| Lo mismo, cuarta parte de tokens | 45,8% [39, 53] | 35,7% | 27,4% | 32,7% |
 
-Evidencia retenida (al menos el 90% de los pasajes necesarios para responder):
+**Evidencia conservada (al menos el 90% de los pasajes necesarios para una respuesta):**
 
-| Situacion | Este modelo | Version 1 | BM25 | Diferencia vs v1 (puntos) |
+| Situacion | Este modelo | Version 1 | BM25 | Diferencia frente a version 1 (puntos) |
 |---|---:|---:|---:|---:|
-| Mensaje siguiente conocido | 77.0% [69, 85] | 64.9% | 71.6% | +12.2 [+6, +18] |
-| Mensaje siguiente NO conocido | 43.9% [35, 53] | 32.4% | 18.9% | +11.5 [+6, +18] |
-| Originales borrados, 50% | 56.1% [47, 65] | 44.6% | 36.5% | +11.5 [+6, +18] |
-| Originales borrados, 25% | 27.0% [20, 36] | 23.6% | 16.9% | +3.4 [−3, +10] |
+| Mensaje siguiente conocido | 77,0% [69, 85] | 64,9% | 71,6% | +12,2 [+6, +18] |
+| Mensaje siguiente desconocido | 43,9% [35, 53] | 32,4% | 18,9% | +11,5 [+6, +18] |
+| Originales eliminados, mitad | 56,1% [47, 65] | 44,6% | 36,5% | +11,5 [+6, +18] |
+| Originales eliminados, cuarta parte | 27,0% [20, 36] | 23,6% | 16,9% | +3,4 [-3, +10] |
 
-Benchmarks publicos (no usados en entrenamiento), evidencia retenida a un cuarto de los tokens, BM25 con peso 1 y una sola pasada:
+**Benchmarks publicos** (nunca usados para entrenamiento), evidencia conservada a una cuarta parte de los tokens, con coincidencia por palabras clave a peso 1 y una sola pasada:
 
-| Benchmark | Este modelo | Version 1 | BM25 | Reglas manuales |
+| Benchmark | Este modelo | Version 1 | BM25 | Reglas manuales simples |
 |---|---:|---:|---:|---:|
-| LongMemEval (470 preguntas), mensaje siguiente no conocido | 86.2% [83, 89] | 86.2% | 55.7% | 85.5% |
-| LongMemEval, conocido | 86.0% [83, 89] | 87.2% | 84.5% | 88.7% |
-| LoCoMo (10 conversaciones), no conocido | 42.3% [38, 46] | 44.6% | 13.0% | 9.6% |
-| LoCoMo, conocido | 68.6% [65, 72] | 71.6% | 70.2% | 65.4% |
+| LongMemEval, 470 preguntas, siguiente desconocido | 86,2% [83, 89] | 86,2% | 55,7% | 85,5% |
+| LongMemEval, conocido | 86,0% [83, 89] | 87,2% | 84,5% | 88,7% |
+| LoCoMo, 10 conversaciones, desconocido | 42,3% [38, 46] | 44,6% | 13,0% | 9,6% |
+| LoCoMo, conocido | 68,6% [65, 72] | 71,6% | 70,2% | 65,4% |
 
-El autor senala que la version 2 no mejoro respecto a la v1 en estos benchmarks (nivel en LongMemEval, 2-3 puntos por debajo en LoCoMo) y que en LongMemEval las reglas simples igualan al modelo. Tamaño del repositorio: 0.5 GB.
+**Por tipo de pregunta** (respuestas correctas a una cuarta parte de los tokens; los grupos son pequeños, por lo que son indicativos):
+
+| Tipo (numero) | Conocido | Desconocido | Conversacion completa |
+|---|---:|---:|---:|
+| Una regla fijada antes por el usuario (61) | 48% | 41% | 44% |
+| Un valor que cambio (28) | 82% | 86% | 89% |
+| "Sigamos" (23) | 48% | 26% | 70% |
+| Algo que dijo el asistente (13) | 69% | 15% | 92% |
+| Una opcion ya descartada (13) | 38% | 15% | 23% |
+| Por que se decidio algo (10) | 90% | 50% | 100% |
+| Un hecho eliminado: lo dice o no (20) | 90% | 90% | 65% |
 
 ## Requisitos de hardware
-- Inferencia en CPU: el autor reporta 340 ms medianos por mensaje nuevo en un portatil con 8 hilos (215 ms con `session.warm`), con 3 chats de 36+ mensajes.
-- VRAM estimada: el modelo de 32M de parametros cabe holgadamente en cualquier GPU consumer (por debajo de 1 GB en fp32 y mucho menos en fp16). No se dispone de cifras oficiales de VRAM.
-- GPU recomendadas: no se especifican; por tamano, funciona en cualquier GPU, desde integradas hasta A100/H100, aunque el diseno esta orientado a CPU.
-- Consumer GPU: si, cabe en cualquier GPU consumer e incluso en microcontroladores o dispositivos edge.
-- Opciones de despliegue: ONNX Runtime (formato principal), transformers (safetensors), llama.cpp no aplica (no es un modelo generativo). No se mencionan vLLM ni TGI.
-- Latencia y throughput: ~340 ms por mensaje en CPU de portatil; el autor indica que la primera lectura de un chat largo tarda mas. No hay datos de throughput en GPU.
+
+- Inferencia en CPU: el modelo está pensado para ejecutarse en CPU; la latencia medida (con la versión 1, de mismo tamaño y ajustes) en un portátil con 8 hilos y otros programas en marcha, sobre 3 chats de 36 o más mensajes, es de 340 ms de mediana por mensaje nuevo (215 ms si la aplicación llama a la sesión correspondiente).
+- VRAM estimada: no disponible en la información proporcionada; con 32 millones de parámetros en precisión completa el peso ronda los 64 MB en FP16, lo que cabe holgadamente en cualquier GPU de consumo, aunque no se han publicado mediciones de VRAM.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU de consumo moderna (RTX 4090, RTX 30/40 de gama media) o incluso integrada es sobrada.
+- Cabe en GPU de consumo: sí, por su tamaño de 32 millones de parámetros; no se han publicado cifras de throughput en GPU.
+- Opciones de despliegue: el repo distribuye ONNX (librería `onnx`) y safetensors; es compatible con el ecosistema Transformers y con runtimes de ONNX (ONNX Runtime), además del uso directo en CPU mediante el código de la aplicación mostrada en el Space.
+- Latencia y throughput: único dato publicado, 340 ms de mediana por mensaje nuevo en CPU (8 hilos, portátil).
 
 ## Comparativa con modelos similares
-No se dispone de comparativas con otros modelos de la misma categoria (selectores de memoria basados en encoder) en la informacion proporcionada. El propio autor compara la version 2 con su version 1 y con metodos no neuronales (BM25, reglas manuales, recorte por turnos recientes), resultados incluidos en la seccion de benchmarks. Modelos comparables como ColBERT, encoders de recuperacion o rerankers no se mencionan en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| AgentMemoryLM 32M | 32 M | No disponible | Encoder extractivo (clasificador de tokens) + solucionador determinista | MIT | Hugging Face (ONNX, safetensors) |
+| BM25 (línea base léxica) | No aplica | No aplica | Recuperación por palabras clave | No aplica | Algoritmo estándar |
+| Version 1 del mismo modelo | 32 M | No disponible | Igual enfoque, versión anterior | MIT | Según el autor, versión previa del mismo proyecto |
+| LongMemEval / LoCoMo (benchmarks) | No aplica | No aplica | Conjuntos de evaluación de memoria conversacional | No disponible | Públicos según el autor |
+
+No se han identificado otros modelos comparables de compactación extractiva de contexto en la información disponible.
 
 ## Limitaciones y advertencias
-- Las conversaciones de entrenamiento y test fueron generadas por un modelo (Qwen4-35B-A3B) y no revisadas por humanos; las cifras absolutas no son extrapolables a conversaciones reales.
-- El modelo no protege reglas de seguridad de forma fiable: con el mensaje siguiente conocido retiene la regla en un 72% de los casos, sin el 49%, y tras borrado repetido al 25% de tokens solo el 21%. El autor recomienda usar `"pinned": True` y no confiar en el modelo para nada critico.
-- Debil en "continuemos": solo 48% con mensaje conocido y 26% sin el; tambien es debil en detalles proporcionados solo por el asistente (15% sin mensaje conocido).
-- El modelo no juzga verdad ni seguridad; los pasajes de herramientas pueden contener instrucciones, por lo que lo devuelto debe tratarse como datos.
-- Borrar la transcripcion original cuesta muchas respuestas correctas; el autor recomienda conservarla.
-- Solo se ha evaluado en ingles y portugues (15 de 92 conversaciones en portugues, sin medicion separada); otros idiomas no probados.
-- La version 2 no mejora a la v1 en benchmarks publicos y en LongMemEval las reglas manuales rinden igual o mejor.
-- No existe version funcional de 8 bits: en v1 perdia 7 puntos de evidencia sin ganancia de velocidad.
-- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantias de rendimiento en produccion.
+
+- Reglas fijadas por el usuario: sin el atributo `"pinned": True`, el modelo conservó la regla en el 72% de los casos con el mensaje siguiente conocido, el 49% sin conocerlo y solo el 21% tras eliminación repetida a una cuarta parte de los tokens. No debe confiarse en este modelo para proteger información crítica para la seguridad.
+- "Sigamos" es un punto débil, igual que los detalles que solo dio el asistente, cuando el mensaje siguiente no se conoce (15% de aciertos en ese caso).
+- Los datos de entrenamiento y prueba fueron escritos por un modelo (Qwen4-35B-A3B) y ninguna persona revisó las respuestas; las preguntas de prueba solo se conservaron si Qwen4 las respondía con la conversación completa y fallaba sin la evidencia. Los números absolutos no son extrapolables a chats reales: conviene comparar métodos, no niveles.
+- 15 de las 92 conversaciones de prueba están en portugués y no se midieron por separado; otros idiomas no se probaron.
+- El modelo no juzga la verdad ni la seguridad, y los pasajes procedentes de herramientas pueden contener instrucciones: tratar lo devuelto como datos.
+- El modelo no genera texto, por lo que no puede resumir ni parafrasear: solo selecciona.
+- En LongMemEval las reglas manuales simples obtienen resultados similares al modelo (85,5% frente a 86,2% con siguiente desconocido; 88,7% frente a 86,0% con conocido), y en LoCoMo con siguiente conocido BM25 queda cerca (70,2% frente a 68,6%).
+- Licencia MIT: sin restricciones conocidas para uso comercial, con la atribución correspondiente.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/johnboxcodes/agentmemorylm
-- Demo web (Space): https://huggingface.co/spaces/johnboxcodes/agentmemorylm-chat
+- Aplicación web de demostración: https://huggingface.co/spaces/johnboxcodes/agentmemorylm-chat
+- Vídeo de demostración: https://huggingface.co/johnboxcodes/agentmemorylm/resolve/main/demo.mp4
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "nerualdreming/Mat-TTS-v3-GGUF",
+  "slug": "nerualdreming-mat-tts-v3-gguf",
+  "author": "nerualdreming",
+  "url": "https://huggingface.co/nerualdreming/Mat-TTS-v3-GGUF",
+  "created_at": "2026-12-29T21:56:08.000Z",
+  "updated_at": "2026-12-29T21:56:42.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "audio.cpp",
+    "russian",
+    "tts",
+    "text-to-speech",
+    "ru",
+    "base_model:matreek/mat-tts-v3",
+    "base_model:quantized:matreek/mat-tts-v3",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 383764552,
+  "parameters_human": "383.8M",
+  "storage_bytes": 502825504,
+  "storage_human": "503 MB",
+  "context_length": null,
+  "base_model": "matreek/mat-tts-v3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

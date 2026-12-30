@@ -2,112 +2,101 @@
 
 ## Resumen
 
-`gemma-4-26B-A4B-it-GSQ-W4A16` es una cuantización mixta de precisión del modelo multimodal `google/gemma-4-26B-A4B-it` de Google DeepMind, publicada por el usuario asf0 el 25 de diciembre de 2026. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 30 capas, 128 expertos enrutados más un MLP compartido y atención híbrida deslizante/global, diseñado para tareas de imagen-texto a texto con soporte conversacional.
+`asf0/gemma-4-26B-A4B-it-GSQ-W4A16` es una cuantizacion mixta de precision del modelo multimodal `google/gemma-4-26B-A4B-it`, publicada por el usuario asf0 el 25 de diciembre de 2026. El modelo base es un transformer disperso de tipo Mixture-of-Experts con 26B de parametros totales y 4B activos por token, disenado para tareas de image-text-to-text (entrada de imagen y texto, salida de texto).
 
-La aportación principal de esta ficha es que consigue reducir el peso en disco de 49 GB (BF16) a 19,1 GB —un 61 % menos— y la VRAM en vLLM de 49,26 GiB a 18,23 GiB, lo que permite ejecutar el modelo completo dentro de una GPU de 24 GB. Todo ello manteniendo una fidelidad cercana a la FP8 oficial: la divergencia KL BOS a 2048 tokens es de 0,4759 frente a 0,4546 de FP8, y en GSM8K emparejado (n=250) obtiene 242/250 (96,8 %), ligeramente por encima del BF16 de referencia (240/250, 96,0 %, p = 0,625).
+La cuantizacion emplea el metodo GSQ-RCO v4.5 sobre el formato estandar `compressed-tensors` `pack-quantized`: los expertos enrutados se cuantizan a W4A16 con granularidad de grupo 64, las proyecciones densas alineadas a 128 pasan a W8A16-g128 y el resto del backbone permanece en BF16. El resultado son 17,9 GiB de pesos en disco (54,8 GB de repositorio completo), lo que permite ejecutar el modelo en vLLM upstream sin kernels personalizados, con soporte para NVIDIA Marlin, AMD ROCm y GPUs de memoria unificada.
 
-Es relevante ahora porque demuestra que una cuantización W4A16/W8A16 estándar de `compressed-tensors` (`pack-quantized`), sin kernels personalizados, puede competir con FP8 en un MoE multimodal, abriendo el despliegue en GPUs de consumo y en GPUs AMD unificadas como Strix Halo.
+Su relevancia practica radica en que reduce el peso de un modelo MoE multimodal de 26B a un tamano manejable en hardware de consumo y en plataformas integradas como AMD Strix Halo, manteniendo, segun el autor, una precision equivalente al BF16 en GSM8K (240/250 en ambos casos, McNemar p = 1.0000).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (hybrid sliding/global attention; 30 capas, 128 expertos enrutados + shared MLP) |
-| Parametros totales | 26B (según nombre del modelo; recuento de parámetros sin verificar por el autor) |
-| Parametros activos | 4B (A4B, según nombre del modelo) |
-| Longitud de contexto | 262 144 tokens (según ejemplo de `--max-model-len` en la model card) |
-| Tipos de cuantizacion | Compressed-tensors pack-quantized: W4A16-g32 (uint4b8), W8A16-g64 y W8A16-g128 (uint8b128), BF16 en capas sensibles |
+| Arquitectura | Transformer MoE (30 capas, 128 expertos enrutados + MLP denso), multimodal image-text-to-text |
+| Parametros totales | 26B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | 4B (A4B, segun nombre del modelo) |
+| Longitud de contexto | No disponible en la model card (el ejemplo de despliegue usa `--max-model-len 131072`) |
+| Tipos de cuantizacion | W4A16-g64 (expertos enrutados), W8A16-g128 (proyecciones densas alineadas a 128), BF16 (backbone no alineado, `mlp.down_proj` = 2112) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (derivada; licencia upstream en ai.google.dev/gemma/docs/gemma_4_license) |
-| Formato de pesos | safetensors (compressed-tensors) |
-| Pipeline | image-text-to-text (multimodal imagen + texto) |
-| Tamano del repo | 35,7 GB |
-| Base model | google/gemma-4-26B-A4B-it |
+| Licencia | gemma |
+| Formato de pesos | safetensors, `compressed-tensors` `pack-quantized` (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 30 capas y 128 expertos enrutados por capa más un MLP compartido; la attention alterna entre mecanismos deslizantes y globales (híbridos). La cuantización GSQ-W4A16 realizada por asf0 aplica tres etapas sobre esa estructura:
+El modelo base `google/gemma-4-26B-A4B-it` es un transformer de 30 capas con 128 expertos enrutados y un MLP denso, con capacidades multimodales de entrada imagen y texto. La cuantizacion de asf0 se aplico en tres etapas documentadas en la model card: (1) GPTQ con correccion de degradacion sobre 512 secuencias x 1024 tokens de calibracion, con `--intra-actorder`, `--cd-passes 3` y `--swiglu-w-balance`; (2) normalizacion de varianza RCO, que promueve las 5 capas MoE con mayores valores atipicos a W8A16-g128; y (3) QAD (quantization-aware distillation) de 160 pasos con KL sobre 65 bins en cola, que alcanza `val_kl = 0.47045` y cuyos factores se pliegan en tensores BF16 `weight_scale` estandar.
 
-1. **Backbone denso en alta precisión**: las 180 proyecciones densas alineadas a 128 (`qkv_proj` incluyendo capas globales con `k_eq_v=True`, `o_proj`, `gate_up_proj` compartidos) se promueven a W8A16-g128; las 30 capas `mlp.down_proj` compartidas no alineadas a 128 (`intermediate_size = 2112`) se mantienen en BF16 (+0,36 GiB).
-2. **Etapa 1 — GPTQ dinámico con suavizado SwiGLU**: los 30 × 128 expertos MoE enrutados se calibran sobre 256 secuencias de 1024 tokens de múltiples dominios (WikiText-103, código Python, GSM8K, Wikipedia en inglés) con suavizado diagonal en `up`/`down` de SwiGLU, Hessianas con shrinkage empírico bayesiano y escalas dinámicas agrupadas estáticamente.
-3. **Etapa 2 — RCO con normalización de varianza**: se ordenan las capas MoE por error relativo de salida normalizado y se promueven las 5 más sensibles (L24–L28, 640 expertos) a W8A16-g64.
-4. **Etapa 3 — KL-QAD con cola exacta**: con las rejillas enteras congeladas, se ajustan durante 160 pasos todas las escalas densas, los pesos de RMSNorm y las escalas factorizadas (rango 4) de los 3.840 expertos enrutados frente a log-probabilidades top-64 del profesor BF16 caché, añadiendo una caja de probabilidad de cola residual.
-
-Se mantienen intactos en BF16: `vision_tower`, `embed_vision`, `embed_tokens`, `lm_head`, los `mlp.down_proj` compartidos y el router MoE. No se menciona en la información proporcionada si hubo RLHF o DPO en el entrenamiento del modelo base.
+El backbone denso se mantiene integramente en W8A16-g128 o BF16, de modo que el modelo resultante es un checkpoint `compressed-tensors` estandar, sin operadores ni kernels propios. El autor indica que funciona directamente en vLLM upstream, tanto en NVIDIA (Marlin) como en AMD ROCm y GPUs de memoria unificada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Procesamiento multimodal imagen-texto (`pipeline_tag: image-text-to-text`): codificador visual en BF16 intacto.
-- Razonamiento y matemáticas: se ha evaluado en GSM8K con modo de razonamiento desactivado.
-- Tool calling y function calling con `--enable-auto-tool-choice` y parser `gemma4`.
-- Soporte de agentes y razonamiento multi-paso: parser de razonamiento `gemma4` (`--reasoning-parser gemma4`); la model card menciona "etiquetas think" en la configuración del parser, pero no detalla más.
-- Decodificación especulativa mediante MTP con el modelo asistente `google/gemma-4-26B-A4B-it-assistant`.
-- Capacidad de contexto largo: hasta 262 144 tokens en vLLM.
-- Idiomas: no disponibles.
+- Generacion de texto conversacional (etiqueta `conversational`).
+- Comprension de imagen y texto combinados (pipeline `image-text-to-text`).
+- Razonamiento con modo de pensamiento configurable mediante `--reasoning-parser gemma4` (no especifica el contenido de las etiquetas think).
+- Llamada a herramientas y funciones con `--enable-auto-tool-choice --tool-call-parser gemma4`.
+- Arquitectura MoE con 4B de parametros activos, que reduce el coste por token frente a un denso de 26B.
+- Uso en agentes y razonamiento multi-paso mediante tool calling y parser de razonamiento.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Despliegue en GPU de consumo de 24 GB**: con 18,23 GiB de VRAM en vLLM, el modelo multimodal completo cabe en una RTX 4090 o similar con margen para el KV caché, algo imposible en BF16 (49,26 GiB) o FP8 (26,18 GiB).
-- **Atención al cliente multimodal**: el modelo acepta imágenes y texto con contexto de 262 144 tokens, útil para conversaciones largas que adjuntan capturas o documentos.
-- **Automatización con agentes y tool calling**: los parsers `gemma4` para tool y reasoning en vLLM permiten integrar el modelo en flujos de agentes multi-paso sin código propio.
-- **Generación y revisión de código asistida por capturas**: al mantener el `vision_tower` en BF16, puede interpretar capturas de errores o interfaces y combinar la salida con código, con degradación mínima del razonamiento (GSM8K 96,8 %).
-- **Procesamiento documental en el borde (edge)**: despliegue en GPUs AMD Strix Halo (Radeon 8060S) con 43,0 tok/s en decodificación y 2 142 tok/s en prefill usando el fork `ghcr.io/asf0/strix-vllm:latest`, adecuado para entornos con memoria unificada.
-- **Evaluación e investigación de cuantización MoE**: como caso de estudio de W4A16 con KL-QAD y RCO sobre MoE multimodal, replicable con `compressed-tensors` estándar.
-- **Búsqueda aumentada de bajo coste**: con `--speculative-config` MTP y `num_speculative_tokens=4`, se puede reducir la latencia de decodificación en tareas de recuperación donde el modelo consume fragmentos largos.
+- Atencion al cliente multimodal: el modelo acepta imagenes y texto, de modo que puede leer capturas, documentos o fotos del producto junto al historial conversacional y responder en un unico turno, apoyandose en tool calling para consultar sistemas internos.
+- Analisis de documentos escaneados: extraccion de datos estructurados de facturas, albaranes o tickets a partir de imagenes, con salida JSON forzada por el parser de herramientas.
+- Asistente de codigo con soporte de herramientas: integrado via vLLM en un IDE o pipeline de CI/CD, el modelo puede invocar funciones externas (ejecucion de tests, consulta de repositorio) usando `--tool-call-parser gemma4`.
+- Agente de automatizacion de escritorio o navegador: al aceptar imagenes, el modelo puede interpretar capturas de pantalla del entorno y decidir la siguiente accion, aprovechando su arquitectura MoE para reducir latencia.
+- Despliegue en hardware de consumo o integrado: con 17,9 GiB de pesos en disco, es viable en una GPU de 24 GB o en una plataforma de memoria unificada como AMD Strix Halo, para prototipado local de asistentes multimodales.
+- Evaluacion de calidad de modelos cuantizados: investigadores que comparan cuantizaciones de un mismo base pueden reproducir las metricas declaradas (BOS-KLD y GSM8K) y usar este checkpoint como linea base de referencia.
+- Orquestacion de agentes con razonamiento extendido: el modo thinking y el parser de razonamiento permiten separar la traza de razonamiento de la respuesta final en pipelines de agentes de varios pasos.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (vLLM V1, WikiText-2 retenido con `depth=2048` y `<bos>`, más GSM8K emparejado con `n=250` y modo de razonamiento desactivado):
+Evaluado por el autor en vLLM V1 sobre WikiText-2 held-out (`depth=2048` con BOS), GSM8K emparejado (`n=250`, greedy, thinking off):
 
-| Checkpoint | Disco | VRAM (vLLM) | BOS-KLD @ 2k (↓) | p95 KLD (↓) | Top-1 vs BF16 (↑) | GSM8K emparejado (n=250) |
-|---|---:|---:|---:|---:|---:|---:|
-| `gemma-4-26B-A4B-it` (BF16 ref) | 49 GB | 49,26 GiB | 0,00000 | 0,000 | 100,0 % | 240/250 (96,0 %) |
-| `gemma-4-26B-A4B-it-FP8-dynamic` | 27 GB | 26,18 GiB | 0,45458 | 2,421 | 78,50 % | 243/250 (97,2 %) |
-| `gemma-4-26B-A4B-it-AWQ-4bit` | 17 GB | 17,55 GiB | 0,92744 | 4,343 | 68,98 % | 243/250 (97,2 %) |
-| `GSQ-W4A16` (v1 baseline) | 16 GB | 15,48 GiB | 0,82642 | 3,236 | 63,54 % | 244/250 (97,6 %) |
-| `GSQ-W4A16` (MoE v4, este modelo) | 19,1 GB | 18,23 GiB | 0,47592 (stock) / 0,47735 (strix) | 2,221 (strix) | 77,69 % | 242/250 (96,8 %) |
+| Metrica | Valor |
+|---|---|
+| `libstrix` BOS-KLD @ 2k | 0.42252 (78,50 % top-1) |
+| Stock vLLM BOS-KLD @ 2k (`STRIX_DISABLE=all`) | 0.44616 (78,50 % top-1) |
+| GSM8K emparejado frente a BF16 (240/250) | 240/250 (96,0 %), +2/-2, McNemar p = 1.0000 |
 
-Notas adicionales de la model card:
-- GSM8K emparejado frente a BF16: 242/250 frente a 240/250, con 4 problemas discordantes (solo BF16 = 1, solo GSQ = 3), McNemar bilateral exacto p = 0,6250.
-- Reducción de BOS-KLD del −48,7 % y de error de cola p95 del −48,9 % frente a AWQ-4bit, con +8,71 puntos de acuerdo top-1.
-- No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la información disponible.
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM en inferencia**: 18,23 GiB en vLLM V1 (modelo cargado); 49,26 GiB en BF16 de referencia.
-- **GPUs recomendadas**: NVIDIA con 24 GB o más (Marlin en vLLM), AMD ROCm y GPUs de memoria unificada (Strix Halo, Radeon 8060S).
-- **Cabe en consumer GPU**: sí, en una GPU de 24 GB (por ejemplo RTX 4090) con 18,23 GiB de peso y margen para KV caché; el KV caché configurable con `int8_per_token_head` en el fork de Strix.
-- **Opciones de despliegue**: vLLM upstream (pack-quantized, sin kernels personalizados); fork `ghcr.io/asf0/strix-vllm:latest` para Strix Halo. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- **Rendimiento medido (AMD Strix Halo, Radeon 8060S)**: 43,0 tok/s en decodificación (`depth=2048`, +61,7 % frente a vLLM stock 26,6) y 2 142 tok/s en prefill (2,18× frente a 982 de vLLM stock).
-- **Flags de rendimiento en Strix**: `--attention-backend=TRITON_ATTN --mm-encoder-attn-backend=TRITON_ATTN --kv-cache-dtype=int8_per_token_head`, `STRIX_LM_HEAD_W8=w4rescore` y `STRIX_DRAFT_HEAD_W4=128`.
+- Peso en disco de los pesos cuantizados: 17,9 GiB en vLLM; la receta de Strix Halo indica 20,38 GiB de pesos y 76,14 GiB de KV cache para 2,40M tokens.
+- VRAM estimada para inferencia: aproximadamente 20-24 GB de pesos mas la KV cache; con `--max-model-len 131072` la KV cache escapara a GPUs de 24 GB, por lo que conviene reducir `max-model-len` o usar cuantizacion de KV.
+- GPU recomendadas: NVIDIA A100/H100 para produccion; RTX 4090 (24 GB) viable con contexto reducido; AMD ROCm y GPUs de memoria unificada (Strix Halo) soportadas.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con contexto acotado y sin cuantizar el KV cache.
+- Opciones de despliegue: vLLM upstream (NVIDIA Marlin, ROCm, memoria unificada), formato `compressed-tensors` compatible con transformers; no se menciona soporte para llama.cpp/Ollama porque GGUF no es el formato distribuido.
+- Throughput declarado en AMD Strix Halo (2k): 2.120 tok/s de prefill y 43,1 tok/s de decode con `libstrix`; 957 tok/s de prefill y 26,6 tok/s de decode con vLLM estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BOS-KLD @ 2k | Top-1 vs BF16 | GSM8K (n=250) | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---:|---|---|
-| `GSQ-W4A16` (este modelo) | 26B totales / 4B activos (según nombre) | 262 144 (según model card) | 0,47592 | 77,69 % | 242/250 | Apache 2.0 | HF (71 descargas, 0 likes) |
-| `gemma-4-26B-A4B-it` BF16 | 26B totales / 4B activos | No disponible | 0,00000 | 100,0 % | 240/250 | Apache 2.0 | HF (Google) |
-| `gemma-4-26B-A4B-it-FP8-dynamic` | 26B totales / 4B activos | No disponible | 0,45458 | 78,50 % | 243/250 | Apache 2.0 | HF |
-| `gemma-4-26B-A4B-it-AWQ-4bit` | 26B totales / 4B activos | No disponible | 0,92744 | 68,98 % | 243/250 | Apache 2.0 | HF |
-| `GSQ-W4A16` v1 baseline | 26B totales / 4B activos | No disponible | 0,82642 | 63,54 % | 244/250 | Apache 2.0 | No disponible |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| `asf0/gemma-4-26B-A4B-it-GSQ-W4A16` | 26B / 4B (segun nombre) | 131.072 en el ejemplo de despliegue; no confirmado en model card | gemma | safetensors, compressed-tensors | Cuantizacion W4A16/W8A16 mixta, 17,9 GiB en disco |
+| `google/gemma-4-26B-A4B-it` (base) | 26B / 4B | No disponible | gemma | safetensors BF16 | Modelo original sin cuantizar; mayor huella de memoria |
+| GPTQ/AWQ W4A16 convencionales de gemma-4-26B-A4B-it | 26B / 4B | No disponible | gemma | safetensors | Cuantizacion uniforme, normalmente sin capas promovidas a W8 |
+| Otros modelos de 26B MoE con vision (familia cerrada) | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+
+No disponible: no se dispone de datos de benchmarks de los modelos comparables ni de sus cifras de contexto para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no se documentan sesgos específicos en la información disponible; el modelo hereda los del modelo base `google/gemma-4-26B-A4B-it`.
-- **Alucinación**: como todo modelo generativo, existe riesgo de alucinación; no hay evaluaciones de factualidad en la model card.
-- **Idiomas**: la tarjeta no declara lista de idiomas; la calibración incluyó Wikipedia en inglés, código Python, GSM8K y, según se indica, francés y español.
-- **Licencia**: la model card declara Apache 2.0 con `license_link` a `https://ai.google.dev/gemma/docs/gemma_4_license`; conviene revisar esa licencia upstream de Gemma 4 para uso comercial, ya que la ficha de HF muestra `license:apache-2.0` mientras el enlace apunta a la licencia de Gemma.
-- **Recuento de parámetros**: el número 26B/4B proviene del nombre del modelo; la plataforma indica que el recuento de parámetros no está verificado, por lo que no debe usarse para estimar VRAM.
-- **Fidelidad**: el top-1 frente a BF16 se queda en 77,69 %, inferior al 100 % de BF16; hay una pérdida medible de precisión respecto al modelo original, aunque el KLD se acerca al de FP8.
-- **Compatibilidad**: el despliegue está orientado a vLLM upstream y al fork de Strix Halo; el soporte en otros runtimes (llama.cpp, Ollama, TGI) no está documentado.
-- **Estado del repositorio**: 71 descargas y 0 likes en el momento de la consulta, con tan solo dos días de antigüedad (creado el 25 de diciembre de 2026); el ecosistema de usuarios y validación externa es aún limitado.
+- Licencia `gemma`: sujeta a la Gemma Terms of Use de Google, con clausulas de uso aceptable y obligaciones de atribucion; conviene revisarlas antes de uso comercial.
+- Contribucion de terceros: el checkpoint no lo publica Google, sino un usuario comunitario (asf0), con 94 descargas y 0 likes, lo que indica una validacion externa limitada.
+- Precision de la cuantizacion: los expertos enrutados en W4A16 pueden degradar tareas sensibles a la precision numerica, especialmente con contextos largos o entradas de imagen; el autor solo reporta BOS-KLD y GSM8K.
+- Recuento de parametros sin verificar: el ID del modelo sugiere 26B totales y 4B activos, pero no hay verificacion formal en la informacion proporcionada.
+- Contexto no documentado: aunque el ejemplo de despliegue usa `131072`, no se confirma en la model card la longitud de contexto soportada ni el comportamiento mas alla de 2k tokens en las metricas.
+- Idiomas: no se especifican los idiomas soportados, por lo que no se puede garantizar calidad multilingue.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion; como todo LLM de gran escala, requiere validacion en dominios sensibles.
+- Rendimiento dependiente de hardware: las cifras de throughput de Strix Halo provienen de `libstrix`, que no es vLLM upstream; en vLLM estandar el decode baja a 26,6 tok/s.
+- Riesgo de dependencias: la receta Strix Halo usa un Docker y un binario especificos; el despliegue estandar en vLLM es el camino recomendado para portabilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/asf0/gemma-4-26B-A4B-it-GSQ-W4A16
+- Hugging Face: https://huggingface.co/asf0/gemma-4-26B-A4B-it-GSQ-W4A16
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Modelo asistente para decodificación especulativa: google/gemma-4-26B-A4B-it-assistant (referenciado en la model card)
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Repositorio del fork de Strix: https://github.com/asf0/libstrix
-- Imagen del fork de vLLM: ghcr.io/asf0/strix-vllm:latest
+- Terminos de la licencia Gemma: https://ai.google.dev/gemma/terms
+- Repositorio y documentacion de vLLM: https://github.com/vllm-project/vllm
+- Formato `compressed-tensors`: https://github.com/neuralmagic/compressed-tensors
+- Paper de GPTQ (base del metodo de cuantizacion): https://arxiv.org/abs/2210.17323

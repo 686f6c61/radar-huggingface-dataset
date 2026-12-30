@@ -2,90 +2,108 @@
 
 ## Resumen
 
-El modelo `Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF` es una cuantizacion GGUF en Q8_0 del modelo base `Qwen/Qwen4-35B-A3B`, desarrollado por el usuario Beer-Gut-Boomer. Se trata de una variante "uncensored" destinada a ejecucion local sobre GPUs de arquitectura Pascal (compute capability 6.1), especificamente orientada a tarjetas GP102 como la Quadro P6000, Tesla P40 o GTX 1080 Ti, que no soportan los kernels nativos de los formatos optimizados para arquitecturas mas recientes.
+Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF es una cuantizacion GGUF en Q8_0 realizada por el usuario Beer-Gut-Boomer a partir del modelo base Qwen/Qwen4-35B-A3B, un modelo Mixture-of-Experts (MoE) de la familia Qwen4 con 35B de parametros totales declarados en el nombre y aproximadamente 3B activos por token. La particularidad de esta version no es el modelo en si, sino el publico al que se dirige: GPU NVIDIA Pascal con nucleo GP102 y capacidad de computo sm_61 (Quadro P6000, Tesla P40, GTX 1080 Ti, Titan Xp), una arquitectura sin Tensor Cores de FP16/BF16 y con unidades DP4A INT8 de alto rendimiento.
 
-La relevancia de esta publicacion radica en que ofrece una via practica para ejecutar un modelo de mezcla de expertos (MoE) de gran tamano en hardware legacy, combinando la cuantizacion Q8_0 (que mantiene una degradacion de precision baja respecto a los pesos originales) con herramientas de inferencia adaptadas a sm_61. El repositorio ha registrado 3.583 descargas y el modelo base esta bajo licencia Apache 2.0, lo que permite uso comercial siempre que se respeten los terminos de la misma.
+El autor ha eliminado deliberadamente cualquier tensor BF16, FP16, de cuantizacion de tabla LUT (IQ*) o de ancho de bits impar (Q3_K, Q5_K), dejando un formato lineal Q8_0 con normas y routers en F32 para que el modelo cargue sin errores y sin caidas de rendimiento en sm_61. El paquete incluye tres artefactos: dos shards de pesos Q8_0 de 55,90 GiB en total, un sidecar de decodificacion especulativa DFlash2 en Q8_0 (0,40 GiB, K=7) y el proyector de vision mmproj en F16 (0,84 GiB).
+
+El pipeline declarado es image-text-to-text, por lo que el modelo conserva capacidad multimodal entrada-texto/imagen. La licencia es Apache 2.0 en el modelo base y en el drafter, aunque esta re-cuantizacion anade el aviso de "Uncensored" y el detalle tecnico de la optimizacion para Pascal. El repositorio ocupa 61,4 GB y acumula 4178 descargas con fecha de actualizacion de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en el modelo Qwen4-35B-A3B; cuantizacion Q8_0 para Pascal (sm_61) |
-| Parametros totales | 35B (segun el identificador del modelo; el entorno de Hugging Face advierte de que el recuento no esta verificado) |
-| Parametros activos | A3B (aproximadamente 3B activos, segun el identificador) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); disponibles tambien variantes para Pascal y GP102 segun los tags |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Qwen4 |
+| Parametros totales | 35B (segun el nombre del modelo; recuento no verificado por el autor) |
+| Parametros activos | aproximadamente 3B (A3B en el nombre; no verificado) |
+| Longitud de contexto | 81.920 tokens (contexto de trabajo documentado por el autor); 32.768 en modo think |
+| Tipos de cuantizacion | Q8_0 lineal, con normas, routers y tensores SSM en F32; sidecar DFlash2 en Q8_0; proyector de vision en F16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0) |
+| Formato de pesos | GGUF v3 (2 shards principales + sidecar de decodificacion especulativa + mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, `Qwen/Qwen4-35B-A3B`, es una arquitectura de mezcla de expertos con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste de computo en inferencia frente a un modelo denso de tamano comparable. La variante publicada en este repositorio es una cuantizacion GGUF en Q8_0 optimizada para GPUs Pascal (compute capability 6.1), e incluye en sus tags referencias a kernels y librerias especificas para esa familia de tarjetas (GP102, sm_61, Quadro P6000, Tesla P40, GTX 1080 Ti), asi como las siglas SFNX y DFlash2 para el soporte de decodificacion.
+El modelo base es un transformer de arquitectura MoE de la familia Qwen4, con 35B de parametros totales y aproximadamente 3B activos por token, lo que reduce mucho el coste por token activado frente a un denso del mismo tamano. El modelo base incorpora ademas componentes SSM segun la lista de tipos conservados en F32 durante la requantizacion, y un modo de razonamiento con etiquetas think limitado a un presupuesto de 32.768 tokens.
 
-El autor ha etiquetado la variante como "Uncensored", lo que implica una modificacion deliberada de los pesos o del comportamiento generativo para reducir las restricciones de seguridad del modelo base. No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni la aplicacion de tecnicas de RLHF o DPO. El entorno no incluye informacion sobre innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.) mas alla de las mencionadas en los tags.
+Esta version concreta no recoge datos de entrenamiento nuevos del autor: es una cuantizacion de la variante "Uncensored" de Qwen4-35B-A3B (qwen4exp segun la model card). La innovacion tecnica de esta release es la requantizacion lineal pura para sm_61, clasificada como Tier-1 ("Pascal Requant Only"): conversion directa a Q4_K, Q4_1, Q6_K y Q8_0 con normas y routers en F32, sin matriz de calibracion I-Matrix en FP64 ni adaptadores LoRA/DoRA. Se incluye como sidecar un drafter DFlash2 de decodificacion especulativa en Q8_0 con K=7, derivado de RadixArk/Qwen4-35B-A3B-Dflash2. El motor de inferencia multi-GPU sFNX procede de una fuente derivada de johnfink8/sfnx. No se documentan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general, segun el tag `conversational`.
-- Generacion de codigo: el modelo base esta orientado a tareas de programacion y el autor reporta resultados en LiveCodeBench y en una suite local de codigo.
-- Razonamiento matematico: el autor reporta resultados en AIME 2024.
-- Razonamiento multi-paso y agentes: el modelo base Qwen4-35B-A3B esta disenado para tareas de razonamiento, aunque no se detallan capacidades especificas de tool calling o function calling en la informacion disponible.
-- Capacidades multilingues: no disponibles; el campo de idiomas aparece vacio en la ficha de Hugging Face.
-- Modo "uncensored": el autor ha eliminado o reducido las restricciones de seguridad, lo que permite respuestas sin rechazos en temas sensibles.
-- Compatibilidad con endpoints y despliegues conversacionales (tag `endpoints_compatible`).
+- Generacion de texto conversacional multirrazo y multi-turno.
+- Razonamiento matematico avanzado, con evaluacion declarada en AIME 2024.
+- Generacion de codigo en varios lenguajes, evaluada con LiveCodeBench y una suite local.
+- Capacidad multimodal de entrada texto e imagen (pipeline image-text-to-text), con proyector de vision mmproj incluido.
+- Modo de razonamiento extendido con etiquetas think y presupuesto de hasta 32.768 tokens.
+- Decodificacion especulativa mediante el sidecar DFlash2 (K=7), pensada para acelerar la generacion sobre Pascal.
+- Contexto amplio de hasta 81.920 tokens declarado por el autor.
+- Uso orientado a GPU Pascal GP102 con unidades DP4A INT8 y sin Tensor Cores FP16/BF16.
+- Soporte de tool calling, function calling y comportamiento de agente: no disponible explicitamente en la informacion proporcionada.
+- Capacidades de audio u otras modalidades distintas de imagen y texto: no disponibles.
 
 ## Casos de uso
 
-- Asistencia en programacion sobre hardware legacy: el modelo puede ejecutarse en tarjetas como la Tesla P40 o la GTX 1080 Ti, y su rendimiento en LiveCodeBench (73,3% de pass@1 segun el autor) lo hace util para autocompletado y generacion de codigo en entornos sin acceso a GPUs modernas.
-- Generacion de codigo sin filtros en entornos de investigacion: la variante "uncensored" permite explorar respuestas fuera de las restricciones por defecto, util en estudios sobre comportamiento de modelos y alineacion.
-- Razonamiento matematico en local: el autor reporta un 90% de acierto en AIME 2024 (9/10), lo que respalda su uso para problemas de competicion y ejercicios avanzados en entornos con recursos limitados.
-- Prototipado de asistentes conversacionales: el modelo puede integrarse en pipelines conversacionales mediante los formatos GGUF y las herramientas de inferencia compatibles.
-- Investigacion sobre sesgos y censura: al haberse modificado las restricciones, resulta adecuado para analizar diferencias de comportamiento entre modelos alineados y no alineados.
-- Inferencia en entornos con GPUs Pascal para validacion de pipelines: permite probar un modelo MoE de 35B en hardware que de otro modo no soportaria las variantes optimizadas para Ampere o superiores.
+- Estaciones de trabajo con Quadro P6000 o Tesla P40: el modelo esta requantizado para cargar y ejecutarse en sm_61 sin tensores BF16/FP16 y sin tablas LUT, de modo que un equipo de GPU heredada puede servir un MoE de 35B sin recurrir a hardware Ampere o superior.
+- Asistencia y analisis de codigo en local: la capacidad de generacion de codigo evaluada en LiveCodeBench y en una suite local de 20 problemas lo hace util para revision de diffs, generacion de tests y refactorizacion sin depender de APIs externas.
+- Razonamiento matematico y resolucion de problemas: con un 90 % declarado en AIME 2024 (9/10) puede emplearse para tutorizacion tecnica, comprobacion de derivaciones y generacion de problemas similares en entornos de investigacion.
+- Procesamiento de documentos con imagen y texto: al conservar el proyector de vision mmproj en F16, puede extraer informacion de capturas, diagramas y paginas escaneadas junto con texto para clasificacion o resumen.
+- Despliegue en un cluster de GPU Pascal sin driver moderno de Tensor Cores: el modelo se presenta como compatible con driver 580 LTS y CUDA 12.6 a 12.9 (por debajo de 13.0), lo que permite reutilizar flotas antiguas para tareas de razonamiento y codigo.
+- Aceleracion de la generacion con drafter DFlash2: el sidecar de decodificacion especulativa K=7 permite reducir la latencia por token en generacion autoregresiva, segun se declara en el dossier de ingenieria del autor.
+- Investigacion sobre cuantizacion y rendimiento en arquitecturas legacy: al estar documentados los tiers de optimizacion (Tier-1 a Tier-4), sirve como caso de estudio reproducible para medir el impacto de la requantizacion lineal frente a formatos con I-Matrix.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor del modelo son los siguientes (ninguno de ellos verificado por terceros):
+Los resultados siguientes son los declarados por el autor en el model-index del repositorio; no estan verificados por un tercero.
 
-| Tarea | Dataset | Metrica | Resultado |
+| Benchmark | Metrica | Resultado | Notas |
 |---|---|---|---|
-| Generacion de codigo | LiveCodeBench v5_v6 (N=30 estratificado) | Pass@1 | 73,3% (22/30) |
-| Generacion de codigo | LiveCodeBench v5_v6 (N=30 estratificado) | Final Verified Pass | 90% (27/30; 10/10 Easy, 10/10 Medio, 7/10 Hard) |
-| Razonamiento matematico | AIME 2024 (N=10) | Accuracy | 90% (9/10) |
-| Suite local de codigo | coding_eval_v1 (N=20, T=0.6) | Pass Rate | 75% (15/20; 20/20 resolubles segun la nota del autor) |
+| LiveCodeBench v5_v6 (N=30 estratificado) | Pass@1 | 73,3 % | 22/30; no verificado |
+| LiveCodeBench v5_v6 (N=30 estratificado) | Final Verified Pass | 90 % | 27/30: 10/10 Easy, 10/10 Med, 7/10 Hard; no verificado |
+| AIME 2024 (N=10) | Accuracy | 90 % | 9/10; no verificado |
+| coding_eval_v1 (N=20, T=0,6) | Pass Rate | 75 % | 15/20; los 20/20 son resolubles en varias semillas; no verificado |
 
-No se han publicado resultados adicionales de benchmarks en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible. El autor declara, ademas, un rendimiento de 160-209 tokens/s en Pure Q8_0 con el motor sFNX sobre GP102, extremo no acompanado de metodologia de medicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa en la ficha; el tamano del repositorio es de 61,4 GB en Q8_0, lo que da una referencia aproximada del espacio necesario en disco. La VRAM real dependera de la longitud de contexto y del backend.
-- GPU recomendadas por el autor: tarjetas Pascal con compute capability 6.1 y GP102, entre ellas Quadro P6000, Tesla P40 y GTX 1080 Ti.
-- GPU consumer: el modelo esta disenado especificamente para GPUs consumer y de estacion de trabajo de la generacion Pascal; con Q8_0 y 35B totales/3B activos, el espacio en VRAM puede requerir combinaciones de varias tarjetas segun el backend.
-- Opciones de despliegue: formatos GGUF compatibles con llama.cpp y backends derivados; el autor menciona soporte para kernels especificos de Pascal (SFNX, DFlash2).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 61,4 GB y los dos shards principales suman 55,90 GiB en Q8_0, por lo que la inferencia requiere en torno a 56-60 GiB de VRAM util para cargar los pesos en memoria.
+- GPU recomendadas por el autor: GP102 sm_61, es decir, Quadro P6000, Tesla P40, GTX 1080 Ti y Titan Xp; la tier documentada cubre 11-48 GB por GPU y asume despliegue multi-GPU.
+- Cabe en consumer GPU: no cabe una sola GTX 1080 Ti (11 GB); se necesita agregar varias GPU Pascal, una configuracion tipo multi-GPU GP102.
+- Opciones de despliegue: el autor proporciona un motor multi-GPU sFNX derivado de johnfink8/sfnx para GP102; al tratarse de GGUF v3 tambien seria en principio cargable en llama.cpp o en Ollama siempre que el backend soporte sm_61 y los cuantizados Q8_0; el drafter DFlash2 se carga como sidecar de decodificacion especulativa.
+- Latencia y throughput: el autor declara 160-209 tokens/s en Pure Q8_0 sobre GP102 con sFNX; no se documenta la latencia ni la metodologia exacta para obtener esa cifra.
+- Restricciones de software: driver 580 LTS (o nvdriver P2P) y CUDA 12.6 a 12.9, siempre inferior a 13.0; cualquier backend que introduzca tensores BF16/FP16 o IQ* puede romper la carga o penalizar el rendimiento en sm_61.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF | 35B (MoE, ~3B activos) | no disponible | 73,3% pass@1 en LiveCodeBench v5_v6; 90% en AIME 2024 | Apache 2.0 | Acceso restringido (gated) |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B (MoE, ~3B activos) | no disponible | no disponible | Apache 2.0 | Publico |
-| Cuantizaciones GGUF convencionales de Qwen4-35B-A3B | 35B (MoE) | no disponible | no disponible | Apache 2.0 | Publico |
+| Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF (este) | 35B totales / ~3B activos (no verificado) | 81.920 | LiveCodeBench Pass@1 73,3 %, AIME 2024 90 % | Apache 2.0 | GGUF Q8_0 para sm_61; HF 4178 descargas |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / ~3B activos | no disponible | no disponible en la informacion | Apache 2.0 | Pesos originales en HF |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter de decodificacion especulativa | no disponible | no disponible en la informacion | Apache 2.0 | HF; usado como sidecar Q8_0 en esta release |
+| Modelos densos de ~32-35B en GGUF Q8_0 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de modelos comparables adicionales en la informacion proporcionada.
+La comparativa se limita a los modelos enlazados por el autor; no se dispone en la informacion proporcionada de resultados comparables para terceros en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como modelo cuantizado y modificado ("uncensored"), el riesgo de respuestas incorrectas o inventadas es mayor.
-- Sesgos conocidos: no disponibles; la modificacion "uncensored" puede incrementar la probabilidad de respuestas sesgadas o inapropiadas en temas sensibles.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados en la ficha.
-- Restricciones de licencia: el modelo se distribuye bajo Apache 2.0, que permite uso comercial y modificacion; sin embargo, el modelo base tambien es Apache 2.0 y se debe verificar el cumplimiento de sus terminos. El repositorio es de acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
-- Caveats para produccion: los benchmarks son declarados por el autor y no han sido verificados; el foco en GP102/Pascal limita la portabilidad a otras arquitecturas; la ausencia de datos sobre contexto, idiomas y latencia dificulta su evaluacion en entornos productivos.
-- El entorno de Hugging Face advierte de que el recuento de parametros no esta verificado, por lo que el tamano real de los pesos debe contrastarse antes de planificar despliegues.
+- Recuento de parametros no verificado: el autor advierte que el recuento declarado no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Sesgos conocidos: no disponible; la etiqueta Uncensored sugiere una salida menos filtrada, pero no se documenta el alcance del ajuste.
+- Riesgo de alucinacion: inherente a modelos generativos; los benchmarks declarados no verificados no eliminan este riesgo en produccion.
+- Idioma: la información de idiomas soportados no esta disponible, por lo que no se garantiza calidad en castellano.
+- Restriccion de plataforma: el cuantizado esta optimizado para sm_61; sobre arquitecturas modernas con Tensor Cores el rendimiento puede ser inferior a otras cuantizaciones Q8_0 no restringidas.
+- Dependencia de versiones: requiere driver 580 LTS y CUDA 12.6-12.9 (<13.0); fuera de ese rango puede fallar la carga.
+- Requisitos de hardware: Q8_0 de 35B exig­e alrededor de 56-60 GiB de VRAM total; no es viable en una unica GPU de consumo.
+- Decodificacion especulativa: el sidecar DFlash2 K=7 asume coherencia con el drafter; discrepancias de version pueden degradar la calidad.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la atribucion a Qwen/Qwen4-35B-A3B, RadixArk/Qwen4-35B-A3B-Dflash2 y johnfink8/sfnx.
+- Marco de despliegue: el motor sFNX derivado es una pieza externa a mantener por el autor; no se documentan garantias de soporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Drafter especulativo: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor multi-GPU sFNX: https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race
+- Dossier de benchmarks: https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race/blob/main/docs/QWEN4_35B_SFNX_DFLASH2_Z420_DOSSIER.md
+- Guia de arquitectura sm_61: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/index.html
+- Coleccion Tier: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp102-flagship-tier-1148-gb-6b28a1b89c724b64abd44f31
+- Suite completa sm_61: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Pipeline FP64 (guia): https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/training.html

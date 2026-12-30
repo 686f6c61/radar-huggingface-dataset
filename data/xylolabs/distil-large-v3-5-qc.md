@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Xylolabs/distil-large-v3.5-QC es una version cuantizada en binarios de contexto QNN de distil-whisper/distil-large-v3.5, orientada a la inferencia de reconocimiento automatico del habla (ASR) sobre la NPU Hexagon de Qualcomm. El modelo original distil-large-v3.5 es un destilado de Whisper large-v3.5 que mantiene las capacidades de transcripcion y traduccion del original pero con una fraccion de los parametros y del coste computacional.
+Xylolabs/distil-large-v3.5-QC es una version cuantizada de distil-whisper/distil-large-v3.5, el modelo de reconocimiento automatico del habla (ASR) destilado de Whisper large-v3. El autor, Xylolabs, ha convertido los pesos originales de PyTorch a binarios de contexto QNN (Qualcomm Neural Network) ejecutables sobre la NPU Hexagon de Qualcomm mediante ONNX Runtime con el ejecution provider QNN.
 
-La publicacion resulta relevante para desarrolladores que despliegan ASR en plataformas edge con NPU de Qualcomm, como la QCS6490 DragonWing, donde un modelo de Whisper en tamano completo es inviable. El paquete integra el encoder de 32 capas y el decoder de 2 capas en precision W8A16 y se distribuye con un script de ejecucion especifico para onnxruntime-qnn, lo que simplifica la puesta en marcha frente a la conversion manual de modelos.
+El modelo conserva la arquitectura encoder-decoder de Whisper destilado (32 capas en el encoder y 2 en el decoder) y cuantiza ambos bloques a W8A16, es decir, pesos en 8 bits y activaciones en 16 bits. La cuantizacion habilita la ejecucion en hardware de bajo consumo como el QCS6490 DragonWing, donde el binario ocupa 1.134,9 MB y alcanza un factor de tiempo real (RTF) de 0,211 para ventanas de 30 segundos.
+
+Su relevancia practica esta en el despliegue de ASR en dispositivos edge con NPU Qualcomm sin GPU dedicada: permite transcripcion en tiempo real de audio en ingles con un consumo de memoria de 171 MB y temperaturas de 48,5 °C en el SoC de referencia, algo que los pesos originales en punto flotante no permiten en ese hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper, destilado) |
+| Arquitectura | Whisper destilado, encoder-decoder transformer (32 capas encoder, 2 capas decoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | ventana de audio de 30 s (log-mel) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventana de audio de 30 s (log-mel), segun benchmark |
 | Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits) |
 | Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | binarios de contexto QNN para Qualcomm Hexagon NPU (ONNX Runtime QNN) |
+| Formato de pesos | binarios de contexto QNN sobre ONNX Runtime (onnxruntime-qnn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base distil-whisper/distil-large-v3.5 es una destilacion de Whisper large-v3.5 con encoder de 32 capas y decoder de 2 capas. El paquete de Xylolabs no reentrena el modelo: convierte ambos componentes a bindings QNN con precision W8A16 para su ejecucion en la NPU Hexagon (segun el autor, la version de referencia es el commit 728a7691f3ff del modelo base). El repositorio ocupa 1,3 GB y el binario medido en la QCS6490 es de 1.134,9 MB.
+El modelo hereda la arquitectura de distil-whisper/distil-large-v3.5: un encoder de 32 capas que procesa espectrogramas log-mel de 30 segundos y un decoder de 2 capas que genera tokens de transcripcion. La destilacion de Whisper reduce las capas del decoder de 32 a 2 respecto de Whisper large-v3, lo que baja sustancialmente el coste de decodificacion manteniendo el encoder completo. Xylolabs ha cuantizado ambos bloques a W8A16 para generar binarios QNN ejecutables en el Hexagon HTP.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovacion practica de este repositorio es el empaquetado QNN y el script run_whisper_qc.py, que automatiza la inferencia de ASR sobre el acelerador de Qualcomm.
+No se describen en la informacion disponible los datos de entrenamiento originales del modelo base (composicion del dataset, numero de tokens, uso de RLHF o DPO). La cuantizacion es post-entrenamiento y no altera los pesos originales, segun la nota del changelog que indica que los pesos permanecen sin cambios tras la actualizacion del script de ejecucion.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles sobre ventanas de 30 s.
-- Transcripcion de audio con el pipeline automatic-speech-recognition.
-- Decodificacion autoregresiva token a token en el decoder (2 capas).
-- Ejecucion acelerada sobre NPU Hexagon de Qualcomm via onnxruntime-qnn (HTP v68 en la QCS6490).
-- Soporte de modo `burst` en la plataforma DragonWing segun los benchmarks del autor.
-- No se documentan capacidades de traduccion multilingue, tool calling, agentes, vision ni audio adicionales.
+- Reconocimiento automatico del habla (ASR) para audio en ingles, con ventanas de 30 segundos.
+- Transcripcion de audio a texto con el pipeline automatic-speech-recognition.
+- Ejecucion sobre NPU Qualcomm Hexagon via onnxruntime-qnn.
+- No dispone de capacidades de generacion de texto general, razonamiento, codigo ni tool calling: es un modelo especifico de ASR.
+- Soporte multilingue limitado al ingles (en).
+- Uso mediante script CLI (`run_whisper_qc.py`) con parametros `--wav` y `--language`.
 
 ## Casos de uso
 
-- Transcripcion local en dispositivos edge con NPU Qualcomm: el encoder de 32 capas y el decoder de 2 capas procesan ventanas de 30 s con un RTF de 0,211 en QCS6490, lo que permite transcripcion en tiempo real en hardware de bajo consumo (48,5 °C y 171 MB de RSS).
-- Sistemas de notas por voz en terminales industriales: el paquete QNN se integra mediante onnxruntime-qnn sin recompilar el modelo, util en equipos con memoria restringida.
-- Subtitulado y transcripcion de reuniones en ingles en dispositivos portatiles: la ventana de 30 s y el throughput de 31,62 tokens/s del decoder permiten transcripciones por bloques con latencia acotada.
-- Pipelines de accesibilidad en kioscos o paneles: la licencia MIT y el formato ONNX permiten incrustar el modelo en aplicaciones comerciales sin restricciones de redistribucion.
-- Evaluacion de ASR en cajas de desarrollo DragonWing: el repositorio XylolabsInc/npu-benchmarks y el binario de 1.134,9 MB facilitan la comparativa de precision y latencia con otras variantes cuantizadas.
-- Prototipado rapido con agentes de codigo: el prompt de inicio rapido permite a un agente de programacion instalar y ejecutar el modelo en minutos via pip y hf download.
+- Transcripcion en tiempo real en dispositivos edge: el modelo puede procesar ventanas de 30 s con RTF de 0,211 en QCS6490, lo que permite transcripcion continua en dispositivos sin GPU.
+- Asistentes de voz en hardware embebido: integracion de ASR local en dispositivos con NPU Qualcomm para reducir dependencia de la nube.
+- Subtitulado de audio en ingles en dispositivos moviles: el tamano de 1,13 GB y el consumo de 171 MB de memoria permiten ejecucion en plataformas moviles Qualcomm.
+- Procesamiento de llamadas y reuniones en ingles: transcripcion por lotes o en streaming usando el script CLI sobre NPU.
+- Aplicaciones industriales de audio: reconocimiento de comandos o transcripcion en entornos con SoC Qualcomm (QCS6490 DragonWing y similares).
+- Prototipado de pipelines ASR en edge: validacion de precision W8A16 frente a los pesos originales para decidir despliegue en produccion.
 
 ## Benchmarks y rendimiento
 
-El autor publica un unico punto de medida sobre QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, ventana log-mel de 30 s):
+Resultados publicados en la model card, medidos sobre QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, ventana log-mel de 30 s):
 
 | Hardware | Precision | Binario | Encoder (30 s) | Decoder (AR=1, tokens/s) | RTF 30 s | RSS / Temp |
-|---|---|---|---:|---:|---:|---|
+|---|---|---:|---:|---:|---:|---|
 | QCS6490 DragonWing | W8A16 | 1.134,9 MB | 5.275 ms | 31,62 | 0,211 | 171 MB / 48,5 °C |
 
-No se han publicado en la informacion disponible resultados de benchmarks de calidad (WER, MMLU, etc.) ni comparativas con otras cuantizaciones.
+No se han publicado resultados de benchmarks de calidad (WER, MMLU, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pensado para NPU Qualcomm Hexagon (HTP v68 en QCS6490 DragonWing); no se documenta ejecucion en GPU generica.
-- Memoria residente medida: 171 MB de RSS durante la inferencia en QCS6490.
-- Tamano del binario QNN: 1.134,9 MB (W8A16).
-- Latencia del encoder para 30 s de audio: 5.275 ms; decoder a 31,62 tokens/s con AR=1.
-- No cabe en GPU consumer por el formato: requiere onnxruntime-qnn y NPU Hexagon.
-- Opciones de despliegue: onnxruntime + onnxruntime-qnn, numpy, tokenizers<1 y huggingface-hub; script incluido run_whisper_qc.py.
+- NPU Qualcomm Hexagon HTP v68 (probado en QCS6490 DragonWing); no se indican otros SoC compatibles.
+- Memoria: 171 MB de RSS en el benchmark sobre QCS6490, con un binario de 1.134,9 MB en disco.
+- No se especifica VRAM para GPU; el modelo esta orientado exclusivamente a NPU Qualcomm mediante onnxruntime-qnn.
+- Necesario `fastrpc` 1.0.7 en la placa y `fastrpc-dev` (`sudo apt install fastrpc-dev`).
+- Despliegue mediante `onnxruntime` y `onnxruntime-qnn`, con Python, `numpy`, `tokenizers<1` y `huggingface-hub`.
+- Latencia y throughput: encoder de 30 s en 5.275 ms; decoder a 31,62 tokens/s con AR=1; RTF de 0,211.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Precision | Plataforma | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/distil-large-v3.5-QC | no disponible | 30 s | W8A16 QNN | NPU Hexagon | MIT |
-| distil-whisper/distil-large-v3.5 | no disponible | 30 s | fp32/fp16 | GPU/CPU | MIT |
-| Whisper large-v3.5 | no disponible | 30 s | fp32/fp16 | GPU/CPU | MIT |
-
-La comparativa queda limitada porque la informacion proporcionada no incluye conteos de parametros ni resultados de WER para ninguno de los modelos. La diferencia principal del paquete QC es el formato QNN especifico para NPU Qualcomm y el script de ejecucion asociado.
+| Xylolabs/distil-large-v3.5-QC | no disponible | 30 s audio | RTF 0,211 en QCS6490 | MIT | Hugging Face, ONNX Runtime QNN |
+| distil-whisper/distil-large-v3.5 | no disponible | 30 s audio | no disponible | MIT | Hugging Face, PyTorch |
+| Whisper large-v3 | no disponible | 30 s audio | no disponible | MIT | Hugging Face, PyTorch |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (etiqueta `en`), por lo que no es adecuado para transcripcion en castellano u otros idiomas.
-- La cuantizacion W8A16 puede degradar la calidad de transcripcion frente al modelo base en float; no se han publicado metricas de WER para cuantificar la perdida.
-- El modelo esta atado a la NPU Hexagon y a onnxruntime-qnn; no es portable a GPU o CPU sin reconvertir.
-- Ventana de audio fija de 30 s: audios mas largos requieren segmentacion y gestion de contexto entre bloques.
-- La model card declara que el proyecto es independiente y no esta afiliado ni respaldado por Qualcomm; las marcas Dragonwing y Hexagon pertenecen a Qualcomm.
-- Licencia MIT heredada del modelo base con NOTICE adicional; revisar el NOTICE antes de redistribuir.
-- Riesgo de alucinacion inherente a los modelos Whisper, especialmente con audio ruidoso o silencios, no evaluado en la informacion disponible.
-- El numero de descargas (74) y likes (0) sugiere adopcion temprana; el repositorio se creo el 19 de diciembre de 2026.
+- Solo soporta ingles; no cubre otros idiomas.
+- Es un modelo de ASR: no genera texto libre ni resuelve tareas de razonamiento.
+- La cuantizacion W8A16 puede degradar la precision frente a los pesos originales en punto flotante; no se publican metricas de WER comparativas.
+- Requiere hardware Qualcomm Hexagon; no se indica compatibilidad con GPU o CPU.
+- El script de ejecucion se actualizo el 2026-12-29: si la NPU rechaza un fichero de pesos, termina con error; la version anterior podia colgar la placa.
+- Restricciones de licencia: MIT, con aviso de que es un proyecto comunitario no afiliado ni respaldado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon son de Qualcomm Incorporated.
+- Uso comercial permitido por la licencia MIT, pero sujeto a las patentes y condiciones de uso del hardware Qualcomm.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/distil-large-v3.5-QC
 - Modelo base: https://huggingface.co/distil-whisper/distil-large-v3.5
-- Guia de ejecucion: https://modelzoo.xylolabs.com/m/distil-large-v3.5-qc/
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/distil-large-v3.5-qc/
 - Repositorio de benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio Tensix BFP GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del proyecto: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,58 +2,54 @@
 
 ## Resumen
 
-KrynexAI-1.5-250M-Instruct-Mobile es un modelo de lenguaje causal de tipo Llama, con 229.688.064 parámetros reales (etiquetado comercialmente como "250M"), publicado por KrynexLabs. Según la model card, el repositorio no contiene un modelo entrenado desde cero por KrynexLabs, sino una versión cuantizada y espejo del modelo SupraLabs/Supra2.1-Ultra, que fue entrenado por SupraLabs sobre una única GPU A100 SXM con aproximadamente 40.400 millones de tokens. La relevancia actual del modelo radica en su orientación a despliegue en dispositivo (on-device) y edge, con pesos en bfloat16 y ficheros GGUF para inferencia local en hardware modesto.
+KrynexAI-1.5-250M-Instruct-Mobile es un modelo de lenguaje causal de 250 millones de parametros publicado por KrynexLabs, distribuido en formato Transformers con pesos safetensors en bfloat16. No es un entrenamiento original: la model card indica explicitamente que se trata de una version cuantizada y espejo del modelo base SupraLabs/Supra2.1-Ultra, sobre el que KrynexLabs ha aplicado un ajuste fino de instrucciones mediante LoRA fusionado en los pesos principales. Su orientacion es la inferencia en dispositivo ("on-device", "edge-ai"), con un tamano que permite ejecucion local en CPU o en GPU de gama media.
 
-La arquitectura es un transformer decoder-only clásico de estilo Llama: 32 capas, dimensión oculta de 768, MLP SwiGLU con tamaño intermedio de 1920, 12 cabezas de atención con dimensión de cabeza 64 y 4 cabezas KV mediante GQA. Emplea embeddings atados (tied embeddings), RoPE con theta 10.000 y una longitud de contexto de 2.048 tokens. El vocabulario es de 49.152 entradas y los idiomas declarados son inglés, francés y chino.
+El modelo sigue una arquitectura tipo Llama con 32 capas, dimension oculta de 768, 12 cabezas de atencion con GQA de 4 cabezas KV y vocabulario de 49.152 tokens. La ventana de contexto es de 2.048 tokens, una cifra reducida que limita su uso a tareas acotadas. El ajuste de instrucciones se realizo con LoRA de rango 8 sobre las proyecciones de atencion en las 32 capas, con un conjunto sintetico propio de 1.848 ejemplos de chat en ingles y ruso, entrenado con un entrenador LoRA en NumPy sobre CPU durante aproximadamente 4,2 horas.
 
-El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial y modificación con atribución. Su tamaño reducido y su ventana de contexto corta lo sitúan en la categoría de SLM (small language model) para tareas de chat ligero, clasificación, extracción y generación asistida en entornos con recursos limitados, no para razonamiento complejo ni contextos largos.
+Su relevancia actual radica en que ocupa el nicho de modelos pequenos, permisivos en licencia (Apache 2.0) y ejecutables sin GPU dedicada, utiles para prototipado rapido de asistentes conversacionales y despliegues embebidos. No obstante, sus resultados en benchmarks de conocimiento general son modestos (HellaSwag 37,18 en acc_norm, ARC-Challenge 26,28), lo que lo sitúa lejos de modelos frontera y lo hace apropiado solo para tareas de baja exigencia cognitiva.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (causal LM) |
-| Parámetros totales | 229.688.064 (etiquetado como 250M) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer causal tipo Llama (SwiGLU, RoPE, GQA, embeddings atados) |
+| Parametros totales | 250M (segun model card; recuento no verificado) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | GGUF (disponible en el repo); ONNX anunciado como "próximamente"; pesos originales en bfloat16 |
-| Idiomas soportados | Inglés (en), francés (fr), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16) y GGUF |
+| Tipos de cuantizacion | bfloat16 en los pesos publicados; las cuantizaciones GGUF previas fueron retiradas del repositorio |
+| Idiomas soportados | en, fr, zh (segun metadatos de la ficha); el conjunto de ajuste fino fue en EN/RU; la model card lista en, ru, fr, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (Transformers); adaptador LoRA separado en PEFT |
 
-Detalles adicionales de configuración: 32 capas, hidden size 768, intermediate size 1920, 12 cabezas de atención (head dim 64), 4 cabezas KV (GQA), vocabulario de 49.152, RoPE theta 10.000, activación SiLU con MLP SwiGLU, embeddings atados, precisión bfloat16. Tamaño del repositorio: 2,4 GB.
+Especificaciones adicionales de arquitectura: 32 capas, hidden size 768, intermediate size 1.920, 12 cabezas de atencion con head dim 64, 4 cabezas KV (GQA), vocabulario 49.152, RoPE theta 10.000, activacion SiLU (SwiGLU), embeddings atados, precision bfloat16. Ajuste LoRA: r = 8, alpha = 16 (escala 2,0), modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj` en las 32 capas, 1.310.720 parametros entrenables (~0,5 %). Plantilla de chat: `<|im_start|>role\n...<|im_end|>\n`, con parada en `<|im_end|>` (id 2).
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Llama estándar: un transformer decoder-only con normalización previa, atención multi-cabeza con GQA (4 cabezas KV frente a 12 cabezas de consulta, lo que reduce el coste de caché KV en inferencia), MLP SwiGLU con activación SiLU y embeddings atados entre entrada y salida. El contexto máximo es de 2.048 tokens y la posición se codifica con RoPE de theta 10.000.
+El modelo es un transformer decoder-only de arquitectura Llama con normalizacion por capa no especificada en la informacion disponible, MLP SwiGLU, atencion con query grouped attention de 4 cabezas KV frente a 12 de consulta, y embeddings de entrada y salida atados. El modelo base SupraLabs/Supra2.1-Ultra fue entrenado por SupraLabs sobre unos 40,4 mil millones de tokens, segun se indica en la model card, usando datasets publicos como HuggingFaceFW/fineweb-edu, mlfoundations/dclm-baseline-1.0 y HuggingFaceTB/finemath. KrynexLabs no ha entrenado el modelo base, sino que ha partido de sus pesos.
 
-Según la model card, el entrenamiento original (realizado por SupraLabs, no por KrynexLabs) consumió aproximadamente 40.400 millones de tokens sobre una única A100 SXM, con datasets declarados: HuggingFaceFW/fineweb-edu, mlfoundations/dclm-baseline-1.0 y HuggingFaceTB/finemath. No se documentan en la información disponible detalles sobre fases de alineación (RLHF, DPO o SFT), composición exacta del dataset ni innovaciones técnicas adicionales. El repositorio de KrynexLabs es explícitamente una cuantización y espejo del modelo original, con los safetensors originales intactos y ficheros GGUF generados para facilitar el despliegue.
+El ajuste de instrucciones se realizo con LoRA sobre las proyecciones de atencion de todas las capas, con un dataset sintetico propio de 1.848 ejemplos de chat en ingles y ruso, generado con un script (`dataset/generator.py`, semilla 20261229) y respuestas verificadas programaticamente; no se usaron datos de instruccion externos. El entrenamiento se llevo a cabo con un entrenador LoRA en NumPy sobre CPU, con 583 pasos de optimizador, 1.167 ejemplos efectivos y 107.188 tokens, alcanzando una perdida de validacion de 0,78 en 8 ejemplos reservados durante aproximadamente 4,2 horas. El adaptador resultante se fusiono en `model.safetensors` y tambien se distribuye por separado en la carpeta `lora/` en formato PEFT. La model card no detalla el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto causal y conversación multi-turno (pipeline text-generation, tag conversational).
-- Instrucción y chat: el nombre incluye "Instruct", aunque la model card no detalla el formato de prompt ni plantilla de chat.
-- Razonamiento básico y respuesta a preguntas simples, limitado por su tamaño de 229M parámetros.
-- Capacidades matemáticas elementales, con dataset finemath en el entrenamiento; el benchmark Arithmark-v3 reporta 38,00 de precisión.
-- Multilingüe limitado a inglés, francés y chino.
-- Despliegue en dispositivo y edge: pesos ligeros, GGUF disponible y compatibilidad con text-generation-inference y endpoints.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generacion de texto en modo chat con plantilla de roles (`system`, `user`, `assistant`) y parada en etiqueta especial de fin de turno.
+- Instrucciones de seguimiento basico: el conjunto de ajuste cubre instruction following, matematicas, logica, manipulacion de cadenas, reescritura, formato JSON/CSV, clasificacion, resumenes, codigo, hechos y QA anclado.
+- Conversaciones multi-turno cortas en ingles y ruso segun el conjunto de ajuste fino.
+- Capacidad multilingue declarada en cuatro idiomas (en, fr, zh en metadatos; ru y fr en la model card); el entrenamiento de instrucciones solo cubre EN y RU.
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento extendido, vision ni audio.
 
 ## Casos de uso
 
-- Asistentes de chat ligeros en móvil y dispositivos empotrados: con 229M parámetros y pesos GGUF, el modelo puede ejecutarse en CPU o GPU integrada para conversaciones cortas de hasta 2.048 tokens, sin depender de la nube.
-- Autocompletado y generación de texto en editores locales: su baja latencia y reducido consumo de memoria permiten integrarlo en aplicaciones de escritorio para sugerencias de redacción en inglés, francés o chino.
-- Clasificación y extracción de información: puede usarse como generador de etiquetas o respuestas cortas en pipelines de procesamiento de documentos, aprovechando su tamaño para procesar lotes grandes en hardware modesto.
-- Prototipado rápido y pruebas de concepto: sirve como modelo de referencia para validar pipelines de transformers, TGI o llama.cpp antes de escalar a modelos mayores, gracias a su licencia Apache 2.0 y formato estándar.
-- Filtrado y moderación de contenido en edge: al poder ejecutarse localmente, es adecuado para preclasificar texto en dispositivos sin enviar datos a servidores externos.
-- Educación y experimentación: su tamaño permite fine-tuning y experimentos de investigación en una sola GPU consumer, útil para estudiar comportamiento de SLM y técnicas de cuantización.
-- Traducción asistida simple entre inglés, francés y chino en entornos con recursos limitados, aunque sin garantías de calidad frente a modelos mayores.
+- Asistente local de respuestas cortas en aplicaciones de escritorio o moviles: el modelo puede procesar una pregunta y devolver una respuesta concisa con menos de 250 millones de parametros, lo que permite ejecutarlo en CPU en segundos y sin conexion.
+- Clasificacion y formateo de texto estructurado: su conjunto de ajuste incluye tareas de conversion a JSON/CSV y clasificacion, por lo que puede integrarse en pipelines que normalizan registros o etiquetan entradas con categorias predefinidas.
+- Resumenes breves de documentos de hasta 2.048 tokens: util para generar titulares o sumarios de notas, correos o parrafos, donde la ventana corta no es limitante.
+- Prototipado y evaluacion de arquitecturas de bajo coste en investigacion: al ser Apache 2.0 y ligero, sirve como banco de pruebas para estudiar ajuste con LoRA, tecnicas de cuantizacion o comparativas de tokenizadores sin requerir GPU.
+- Educacion y demos de inferencia local: su reducido tamano permite ejecutar el ejemplo de chat de la model card en portatiles o en entornos sin CUDA, facilitando talleres y tutoriales de Transformers.
+- Asistente embebido en herramientas CLI o bots ligeros de dominio acotado: para tareas de reescritura de frases, normalizacion de cadenas o generacion de respuestas predefinidas en ingles y ruso.
+- Tareas de QA anclado de baja complejidad: su entrenamiento con "grounded QA" permite plantear preguntas cuya respuesta aparece en un contexto corto aportado por el desarrollador.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación de 0 shots):
-
-| Benchmark | Shots | acc | acc_norm | Aleatorio |
+| Benchmark | Shots | acc | acc_norm | Random |
 |---|---|---|---|---|
 | HellaSwag | 0 | 31,64 | 37,18 | 25,0 |
 | PIQA | 0 | 65,78 | 64,91 | 50,0 |
@@ -62,43 +58,45 @@ Resultados publicados en la model card (evaluación de 0 shots):
 | Arithmark-v3 | 0 | 38,00 | 38,20 | no disponible |
 | Open SLM leaderboard's II | no disponible | 20,64 | no disponible | no disponible |
 
-Los resultados son coherentes con un modelo de 229M parámetros: cercanos al azar en ARC-Challenge (26,28 frente a 25,0) y moderados en PIQA y ARC-Easy. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+Nota de la model card: estas cifras corresponden al modelo base (previas al ajuste de instrucciones), por lo que no reflejan el comportamiento del modelo tras el LoRA. No se han publicado resultados de benchmarks del modelo ajustado en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, aproximadamente 0,46 GB solo para pesos (229,7M × 2 bytes), más caché KV y overhead; en GGUF Q4, alrededor de 0,15-0,2 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo original se entrenó en una A100 SXM, pero para inferencia basta con hardware mucho menor.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (GTX 1050 Ti en adelante, RTX 3050, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: transformers (código de ejemplo en la model card), llama.cpp y Ollama mediante los ficheros GGUF, text-generation-inference (tag text-generation-inference) y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por tamaño, se espera inferencia en tiempo real en CPU moderna y muy rápida en GPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: con 250 millones de parametros en bfloat16 (2 bytes por parametro), el peso ocupa aproximadamente 0,5 GB; sumando activaciones y cache KV para 2.048 tokens con 4 cabezas KV y 32 capas, la huella se mantiene por debajo de 1 GB en fp16/bf16.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluidas RTX 3060, RTX 4060, RTX 4090, T4, A100 y H100. El modelo base de SupraLabs se entreno en una A100 SXM, pero para inferencia no se requiere esa clase de hardware.
+- Cabida en GPU de consumo: si, en cualquier GPU consumer moderna; incluso en iGPU o CPU mediante cuantizacion adicional no incluida en el repositorio.
+- Opciones de despliegue: Transformers nativo (ejemplo oficial en la model card), PEFT para cargar el adaptador LoRA separado, text-generation-inference (tag `text-generation-inference`), endpoints compatibles; tambien es probable su ejecucion con llama.cpp/Ollama si se convierte a GGUF, aunque el repositorio ha retirado las cuantizaciones GGUF previas.
+- Latencia y throughput estimados: no publicados en la informacion disponible. El entrenamiento LoRA en CPU empleo unas 4,2 horas para 1.167 ejemplos, lo que da una idea del orden de magnitud del coste en CPU, pero no hay datos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Notas |
-|---|---|---|---|---|---|
-| KrynexAI-1.5-250M-Instruct-Mobile | 229,7M | 2.048 | Apache 2.0 | en, fr, zh | Cuantización de Supra2.1-Ultra; GGUF disponible |
-| SupraLabs/Supra2.1-Ultra | 229,7M (según repo base) | 2.048 (según model card) | Apache 2.0 | no disponible | Modelo original del que deriva este repositorio |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 | Apache 2.0 | en (principalmente) | SLM de referencia para edge; datos no verificados en esta ficha |
-| Qwen2.5-0.5B (Alibaba) | 494M | 32.768 | Apache 2.0 | multilingüe amplio | Mayor tamaño y contexto; datos no verificados en esta ficha |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento de referencia |
+|---|---|---|---|---|
+| KrynexAI-1.5-250M-Instruct-Mobile | 250M | 2.048 | Apache-2.0 | HellaSwag 37,18 (acc_norm), ARC-Challenge 26,28 |
+| SupraLabs/Supra2.1-Ultra (modelo base) | 250M | no disponible en la informacion | Apache-2.0 segun la model card | misma familia; los benchmarks listados son del base |
+| SmolLM-360M (referencia externa) | 360M | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
 
-La comparativa con SmolLM-135M y Qwen2.5-0.5B se ofrece como referencia de categoría; los datos de esos modelos no proceden de la información proporcionada y deben verificarse en sus respectivas model cards. Frente a Supra2.1-Ultra, este repositorio no aporta un modelo distinto, sino una distribución cuantizada del mismo.
+No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones verificadas de modelos comparables de terceros, por lo que la comparativa con alternativas queda limitada al modelo base de SupraLabs y a referencias externas no verificadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una cuantización y espejo de SupraLabs/Supra2.1-Ultra; los safetensors originales pertenecen a SupraLabs y KrynexLabs solo añade ficheros GGUF.
-- Riesgo elevado de alucinación y de respuestas incoherentes en tareas de razonamiento: con 229M parámetros y resultados cercanos al azar en ARC-Challenge, no es fiable para matemáticas complejas, código o razonamiento multi-paso.
-- Contexto muy limitado (2.048 tokens): no apto para documentos largos, conversaciones extensas ni recuperación aumentada con muchos fragmentos.
-- Cobertura idiomática restringida a inglés, francés y chino; el castellano no está declarado como idioma soportado.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse con fineweb-edu, dclm-baseline y finemath, puede heredar sesgos de esas fuentes web y matemáticas.
-- La model card no especifica plantilla de chat, formato de prompt de instrucción ni detalles de alineación, lo que dificulta reproducir el comportamiento "Instruct" en producción.
-- La licencia Apache 2.0 permite uso comercial con atribución, pero debe conservarse la atribución a SupraLabs como autor original del modelo base.
-- El repositorio mezcla pesos originales y cuantizaciones; conviene verificar la integridad de los ficheros GGUF antes de desplegar en producción.
+- Capacidad cognitiva baja: los resultados del modelo base (HellaSwag 37,18, ARC-Challenge 26,28, PIQA 64,91) estan cerca de azar en tareas de sentido comun y razonamiento, por lo que no es fiable en tareas de conocimiento complejo.
+- Riesgo de alucinacion alto en preguntas factuales, dado el tamano del modelo y el conjunto de ajuste sintetico y muy reducido (1.848 ejemplos).
+- Ventana de contexto muy limitada (2.048 tokens): no admite conversaciones largas ni documentos extensos.
+- Cobertura multilingue incoherente: los metadatos listan en, fr, zh, mientras que la model card y el ajuste fino cubren en y ru; el frances y el chino no tienen datos de ajuste de instrucciones declarados, y el chino aparece en metadatos pero no en la model card.
+- Restriccion de licencia: Apache-2.0 permite uso comercial, pero exige mantener la atribucion; los pesos originales pertenecen a SupraLabs y no deben presentarse como un modelo nuevo.
+- Modelo derivado: el repositorio es una cuantizacion y espejo del modelo base SupraLabs/Supra2.1-Ultra con un LoRA fusionado; la model card advierte explicitamente de que no es un entrenamiento original.
+- Cuantizaciones GGUF retiradas: el repositorio ya no sirve cuantizaciones GGUF y las previas estaban basadas en pesos anteriores al ajuste fino; los desplegadores que necesiten GGUF deben reconvertir desde safetensors.
+- Precision: publicacion solo en bfloat16; para CPU sin soporte de bf16 el desarrollador debera convertir a float16 o float32.
+- No hay evidencia de soporte de tool calling, agentes, vision ni razonamiento multi-paso, por lo que no debe usarse como sustituto de modelos mayores en estos escenarios.
+- El recuento de parametros de Hugging Face no esta verificado y no debe usarse para inferir la VRAM; las estimaciones de memoria se basan en el dato de 250M de la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-1.5-250M-Instruct-Mobile
-- Modelo base original: https://huggingface.co/SupraLabs/Supra2.1-Ultra
-- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset dclm-baseline-1.0: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
-- Dataset finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base SupraLabs/Supra2.1-Ultra: https://huggingface.co/SupraLabs/Supra2.1-Ultra
+- Dataset syntetico de instruct (carpeta `dataset/` del repositorio): https://huggingface.co/KrynexLabs/KrynexAI-1.5-250M-Instruct-Mobile/tree/main/dataset
+- Adaptador LoRA (formato PEFT, carpeta `lora/`): https://huggingface.co/KrynexLabs/KrynexAI-1.5-250M-Instruct-Mobile/tree/main/lora
+- Dataset HuggingFaceFW/fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset mlfoundations/dclm-baseline-1.0: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
+- Dataset HuggingFaceTB/finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath

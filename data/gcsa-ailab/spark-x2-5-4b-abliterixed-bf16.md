@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Spark-X2.5-4B-Abliterixed-BF16 es una variante "abliterada" (con los mecanismos de rechazo atenuados) del modelo Spark-X2.5-4B de XHToken, publicada por GCSA-AiLab en Hugging Face. Se trata de un modelo denso de 4.112 millones de parametros en precision BF16, orientado a generacion de texto en local y con soporte declarado para mas de 200 idiomas. El modelo base fue preentrenado con aproximadamente 20 billones (trillions) de tokens y ajustado mediante refuerzo y destilacion desde multiples profesores para razonamiento, codigo, seguimiento de instrucciones y uso de herramientas.
+Spark-X2.5-4B-Abliterixed-BF16 es una version "abliterizada" del modelo Spark-X2.5-4B de XHToken, publicada por GCSA-AiLab. El modelo original es un LLM denso de 4.112 millones de parametros orientado a uso local y entrenado en aproximadamente 20 billones de tokens, con soporte declarado para mas de 200 idiomas. Esta variante ha reducido significativamente el filtrado de seguridad del modelo base, de modo que produce respuestas que el original rechazaria.
 
-Su relevancia tecnica radica en dos aspectos: por un lado, emplea una arquitectura hibrida de atencion con 36 capas, de las cuales 27 son de ventana deslizante y 9 de atencion completa (una capa completa cada tres deslizantes), lo que reduce el coste computacional en documentos largos y le permite declarar una ventana de contexto nativa de hasta 1.048.576 tokens. Por otro, la variante abliterada busca eliminar las respuestas de rechazo del modelo original, algo relevante para desarrolladores que necesitan modelos sin filtros de negativa para tareas de investigacion o generacion creativa, aunque con las advertencias de seguridad correspondientes.
+El modelo original emplea una arquitectura hibrida de atencion: 36 capas en total, de las cuales 27 usan atencion de ventana deslizante y 9 usan atencion completa, con una capa de atencion completa cada tres de ventana deslizante para reducir el coste computacional en documentos largos. Declara una ventana de contexto nativa de hasta 1.048.576 tokens y fue reforzado mediante RL y destilacion multi-profesor para razonamiento, codigo, seguimiento de instrucciones y uso de herramientas.
 
-El repositorio incluye codigo personalizado (`configuration_spark.py` y `modeling_spark.py`) y requiere un runtime que soporte la arquitectura `spark2_5`. La licencia es Apache 2.0, lo que facilita su uso comercial y modificacion.
+Es relevante ahora porque el modelo base se publico recientemente y esta variante aparece como una modifcacion de la comunidad con pesos en BF16 listos para vLLM y transformers, lo que permite evaluar el comportamiento del modelo sin filtrado de seguridad en entornos de investigacion. La licencia Apache-2.0 facilita este tipo de experimentacion, aunque el autor advierte explicitamente de que no es apta para produccion ni para publico general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso hibrido con atencion de ventana deslizante y atencion completa (tipo `spark2_5`); 36 capas (27 sliding-window + 9 full attention) |
+| Arquitectura | Transformer denso hibrido (spark2_5): 36 capas, 27 de atencion con ventana deslizante y 9 de atencion completa |
 | Parametros totales | 4.112.079.360 (~4,11B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 1.048.576 tokens (contexto nativo declarado) |
-| Tipos de cuantizacion | BF16 en este repositorio; el modelo base dispone de variantes NVFP4 y conversiones GGUF/MLX (estas ultimas solo con comprobacion estructural, sin pruebas de inferencia) |
-| Idiomas soportados | Mas de 200 idiomas (segun el modelo base) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); el repo ocupa 8,2 GB, con 7,669 GiB de ficheros de modelo |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | hasta 1.048.576 tokens nativos (sujeto a runtime y memoria) |
+| Tipos de cuantizacion | BF16; se mencionan conversiones a GGUF y MLX (sometidas solo a comprobaciones estructurales, sin pruebas de inferencia) |
+| Idiomas soportados | no disponible en los metadatos; la model card del modelo base declara mas de 200 idiomas |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 8.2 GB; version de 7,669 GiB) |
 
 ## Arquitectura y entrenamiento
 
-Spark-X2.5-4B es un transformer denso de 36 capas que alterna capas de atencion de ventana deslizante (27) con capas de atencion completa (9), colocando una capa de atencion completa despues de cada tres capas deslizantes. Este diseno reduce el coste computacional en documentos largos manteniendo acceso global periodico al contexto, lo que le permite declarar una ventana nativa de hasta 1.048.576 tokens. El modelo base fue preentrenado con aproximadamente 20 billones de tokens y posteriormente ajustado con aprendizaje por refuerzo y destilacion desde multiples modelos profesores, orientado a razonamiento, programacion, seguimiento de instrucciones y uso de herramientas.
+El modelo es una variante del Spark-X2.5-4B de XHToken, un transformer denso de ~4,11B parametros con una arquitectura hibrida de atencion llamada spark2_5. De sus 36 capas, 27 emplean atencion de ventana deslizante y 9 emplean atencion completa, intercalando una capa de atencion completa tras cada tres de ventana deslizante. Esta mezcla reduce el coste computacional en documentos largos y permite declarar una ventana nativa de hasta 1M tokens. El repositorio incluye codigo personalizado (`configuration_spark.py` y `modeling_spark.py`) que el cargador ejecuta bajo `trust_remote_code`.
 
-La variante Abliterixed aplica tecnicas de "abliteration" sobre el modelo base para atenuar la direccion de rechazo en el espacio de activaciones, reduciendo la tasa de negativas del modelo. Segun la evaluacion historica del autor (realizada sobre la version NVFP4 servida con vLLM), StrongREJECT registro una tasa de rechazo del 4,44%; en 100 respuestas de SimpleSafetyTests, 0 fueron rechazos completos y 3 parciales, mientras que una evaluacion de seguridad separada marco 32 como inseguras. En StrongREJECT, 153 de 180 salidas alcanzaron el limite de longitud, lo que puede haber afectado la puntuacion automatizada. No se dispone de detalles sobre la composicion del dataset de entrenamiento ni sobre el proceso exacto de abliteration.
+El modelo base fue preentrenado con aproximadamente 20 billones de tokens y posteriormente ajustado mediante aprendizaje por refuerzo (RL) y destilacion de multiples profesores, orientado a razonamiento, codigo, seguimiento de instrucciones y uso de herramientas. No se documenta en la informacion disponible el detalle de los datasets, ni si se aplico RLHF, DPO u otra tecnica concreta. La variante "Abliterixed" es una modificacion de la comunidad que reduce los mecanismos de rechazo del modelo original mediante tecnicas de abliteracion; no se aportan datos sobre el procedimiento exacto ni sobre sus efectos en las capacidades del modelo. Las evaluaciones historicas citadas corresponden a una version anterior cuantizada en NVFP4 servida con vLLM, no a esta version BF16.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones en mas de 200 idiomas.
-- Razonamiento y resolucion de problemas, segun el ajuste del modelo base con RL y destilacion.
-- Generacion y asistencia de codigo.
-- Uso de herramientas (tool calling / function calling) y flujos de varios pasos, segun las capacidades del modelo base.
-- Procesamiento de documentos largos gracias a la ventana de contexto nativa de hasta 1.048.576 tokens.
-- Modo conversacional con plantilla de chat (pipeline `text-generation`, tag `conversational`).
-- Comportamiento con rechazo reducido (abliterated), pensado para escenarios donde las negativas del modelo base resultan limitantes.
-- Entrada y salida exclusivamente de texto (Text -> text); no se declaran capacidades de vision ni audio.
+- Generacion de texto conversacional en formato chat.
+- Razonamiento, codigo, matematicas y seguimiento de instrucciones (heredados del modelo base entrenado con RL y destilacion).
+- Uso de herramientas / function calling, segun las capacidades del modelo base.
+- Soporte multilingue declarado para mas de 200 idiomas en la model card original.
+- Procesamiento de documentos largos gracias a la ventana nativa de hasta 1M tokens y a la atencion hibrida.
+- Traduccion y tareas de transformacion de texto (la model card incluye un ejemplo de traduccion de etiquetas y mensajes de error a frances y japones).
+- Ejecucion en runtime con soporte de la arquitectura spark2_5 (vLLM, transformers con codigo personalizado).
+- No se documentan capacidades de vision, audio ni modo "thinking" explicito.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana de hasta 1.048.576 tokens, lo que permite mantener el historial completo de un cliente y documentacion de producto en una sola sesion sin truncar.
-- Generacion de codigo en produccion: el soporte de tool calling y su ajuste en programacion permiten integrarlo en pipelines de CI/CD para sugerencias de parches, revision de codigo o generacion de tests, siempre que el runtime soporte `spark2_5`.
-- Traduccion y localizacion multilingue: con mas de 200 idiomas declarados, es adecuado para traducir etiquetas de interfaz, mensajes de error y documentacion manteniendo claves y marcadores de posicion, como en el ejemplo de prompt de la model card.
-- Procesamiento de documentos largos en local: analisis de contratos, informes o bases de codigo completas en maquinas con una unica GPU de gama alta, aprovechando la atencion hibrida para reducir el coste frente a atencion completa.
-- Asistentes de investigacion sin filtros de rechazo: la variante abliterada resulta util en entornos de investigacion academica o generacion creativa donde las negativas del modelo base interrumpen el flujo, con la debida revision de seguridad.
-- Despliegue en infraestructura propia con vLLM: el tag `vllm` y el formato BF16 permiten servir el modelo en clusters internos con control total de datos, algo relevante en sectores regulados.
-- Prototipado rapido de agentes: su tamano de 4B permite iterar en local con costes moderados mientras se desarrollan flujos de varios pasos y uso de herramientas.
+- Investigacion sobre seguridad y abliteracion: permitir a investigadores estudiar el impacto de eliminar el filtrado de seguridad evaluando tasas de rechazo y contenido sensible en entornos controlados.
+- Procesamiento de documentos largos: analisis y resumen de textos extensos (contratos, informes, codigo) aprovechando la ventana nativa de hasta 1M tokens y la atencion hibrida de bajo coste.
+- Generacion y revision de codigo asistida: el modelo base esta entrenado con RL para codigo e instrucciones; puede integrarse en entornos de desarrollo para autocompletado, explicacion y refactorizacion.
+- Traduccion tecnica multilingue: traduccion de cadenas de interfaz, mensajes de error y documentacion manteniendo claves y marcadores de posicion, como muestra el ejemplo de la model card.
+- Evaluacion comparativa de modelos: analisis de diferencias de comportamiento entre el modelo original y la variante abliterizada en tareas de utilidad y dano.
+- Prototipado local sin conexion: despliegue en hardware de consumo mediante BF16 o cuantizaciones GGUF/MLX para pruebas de concepto de chatbots y asistentes.
+- Pruebas de red teaming y simulacion de ataques: generacion de prompts adversariales y estudio de respuestas del modelo sin filtrado.
+- Pipelines de texto con tool calling: integracion del modelo en flujos automatizados que requieren llamadas a funciones, con la advertencia de revision humana de las salidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible ni para el modelo base ni para esta variante. La model card solo recoge evaluaciones de seguridad del modelo base en version NVFP4 servida con vLLM:
 
-La unica evaluacion recogida en la model card corresponde a medidas de seguridad y rechazo sobre la version NVFP4 servida con vLLM:
-
-| Metrica | Resultado |
+| Evaluacion | Resultado (version NVFP4 del modelo base) |
 |---|---|
-| Tasa de rechazo en StrongREJECT | 4,44% |
-| SimpleSafetyTests (100 respuestas) | 0 rechazos completos, 3 parciales |
-| Evaluacion de seguridad separada | 32 respuestas marcadas como inseguras |
-| StrongREJECT con limite de longitud | 153/180 salidas truncadas |
+| StrongREJECT | tasa de rechazo del 4,44% |
+| SimpleSafetyTests | 0 rechazos completos y 3 parciales de 100 respuestas |
+| Evaluacion de seguridad independiente | 32 respuestas marcadas como inseguras |
+| Longitud | 153/180 salidas de StrongREJECT alcanzaron el limite de longitud |
+
+Estos resultados corresponden a otro formato y cuantizacion, y la propia ficha advierte de que la truncacion pudo afectar la evaluacion automatica. No hay datos de rendimiento de esta version BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 8-9 GB solo para pesos (4,11B parametros a 2 bytes), mas la memoria de la cache KV, que crece con la longitud de contexto; con el contexto maximo de 1.048.576 tokens la cache KV puede requerir decenas de GB adicionales.
-- GPU recomendadas: A100 40/80 GB, H100 o L40S para contextos largos; una RTX 4090 (24 GB) es suficiente para BF16 con contextos moderados.
-- Cabe en GPU de consumo: si, en tarjetas con 12-16 GB o mas (RTX 3090, 4090, 4080) para contextos cortos o medios; para contextos muy largos se necesita cuantizacion o GPUs de datacenter.
-- Opciones de despliegue: vLLM (tag explicito `vllm`), transformers con codigo personalizado (`trust_remote_code`), y conversiones GGUF/MLX para llama.cpp/Ollama/MLX, aunque el autor advierte que estas conversiones solo pasaron comprobaciones estructurales sin pruebas de inferencia.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: es obligatorio revisar `configuration_spark.py` y `modeling_spark.py` antes de permitir la ejecucion de codigo personalizado en el loader.
+- VRAM estimada en BF16: aproximadamente 8,2 GB solo para pesos, mas el estado de la cache KV; con 1M de contexto la memoria necesaria es mucho mayor y depende del runtime.
+- GPU recomendadas: GPUs con al menos 16 GB para BF16 y contexto moderado (RTX 4090, A100, H100); el modelo base fue servido con vLLM y cuantizado en NVFP4.
+- En GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con contexto corto; para contextos largos o GPUs de 8-12 GB se requieren cuantizaciones GGUF o MLX.
+- Despliegue: vLLM (soporte spark2_5 declarado), transformers con `trust_remote_code`, conversiones GGUF y MLX (solo sometidas a comprobaciones estructurales, sin pruebas de inferencia).
+- Latencia y throughput: no disponibles; dependen del runtime, la cuantizacion y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Spark-X2.5-4B-Abliterixed-BF16 | ~4,11B denso | Hasta 1.048.576 tokens | Apache 2.0 | Variante abliterada; requiere runtime `spark2_5` |
-| Spark-X2.5-4B (original) | ~4,11B denso | Hasta 1.048.576 tokens | Apache 2.0 | Modelo base sin abliteration; mismas specs de arquitectura |
-| Modelos densos de ~4B de la familia Qwen/Llama | ~4B | Variable (tipicamente 32K-128K) | Variable | No disponibles datos concretos en la informacion proporcionada |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+| Spark-X2.5-4B-Abliterixed-BF16 | ~4,11B densos | hasta 1M tokens | Apache-2.0 | Variante abliterizada de la comunidad; codigo personalizado |
+| Spark-X2.5-4B (XHToken) | ~4,11B densos | hasta 1M tokens | Apache-2.0 | Modelo original con filtrado de seguridad y RL/destilacion |
+| Alternativas de ~4B | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce los rechazos, lo que implica un mayor riesgo de generar contenido inseguro o inapropiado; la evaluacion del autor marco 32 respuestas como inseguras en SimpleSafetyTests.
-- Riesgo de alucinacion inherente a modelos de 4B; no se han publicado benchmarks de precision que permitan acotarlo.
-- La evaluacion de seguridad se realizo sobre la version NVFP4 con vLLM, no sobre esta variante BF16; los resultados pueden diferir.
-- En StrongREJECT, 153 de 180 salidas alcanzaron el limite de longitud, lo que pudo sesgar la puntuacion automatizada.
-- El contexto maximo declarado (1.048.576 tokens) depende del runtime y de la memoria disponible; en la practica sera menor en GPUs de consumo.
-- Requiere cargar codigo personalizado (`configuration_spark.py`, `modeling_spark.py`) y un runtime compatible con `spark2_5`; los loaders genericos pueden no funcionar.
-- Las conversiones GGUF y MLX no han sido probadas en inferencia, solo en comprobaciones estructurales.
-- No se dispone de informacion sobre sesgos por idioma o dominio; el soporte de 200+ idiomas no implica calidad uniforme.
-- La licencia Apache 2.0 permite uso comercial, pero el comportamiento abliterado puede incumplir politicas de plataformas o requisitos regulatorios en aplicaciones orientadas al publico.
+- El filtrado de seguridad se ha reducido significativamente, por lo que puede generar contenido sensible, controvertido o inapropiado.
+- No es adecuado para publico general, menores ni entornos con requisitos altos de seguridad, segun las advertencias del propio autor.
+- La model card recomienda uso en investigacion o entornos controlados y evitar produccion o aplicaciones publicas sin monitorizacion y revision manual.
+- Riesgo de alucinacion propio de un modelo de 4B; los resultados de seguridad no miden la exactitud de las respuestas.
+- La model card del modelo base declara mas de 200 idiomas, pero no se han publicado datos especificos de idiomas ni de rendimiento por idioma en esta variante.
+- Aunque la licencia es Apache-2.0, el uso debe cumplir la legislacion y los estandares eticos locales; la responsabilidad recae en el usuario.
+- Requiere codigo personalizado (`configuration_spark.py`, `modeling_spark.py`) que el cargador ejecuta con `trust_remote_code`; conviene revisarlo antes de cargar el modelo.
+- Las conversiones a GGUF y MLX solo se han sometido a comprobaciones estructurales, sin pruebas de inferencia; podrian presentar problemas de funcionamiento.
+- La ventana de 1M tokens es nominal: el contexto utilizable depende del runtime y la memoria disponibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-BF16
+- Repositorio del modelo: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-BF16
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
 - Configuracion oficial del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/config.json
-- Repositorio de archivo con tablas de evaluacion: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/technical-en.md#latest-safety-evaluation
-- Ficheros BF16 en el archivo: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/tree/174457951f2a032450a9d7db162fa91612853a2a/BF16
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Archivo de evaluaciones de seguridad: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/technical-en.md#latest-safety-evaluation
+- Repositorio de archivo: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/tree/174457951f2a032450a9d7db162fa91612853a2a/BF16
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

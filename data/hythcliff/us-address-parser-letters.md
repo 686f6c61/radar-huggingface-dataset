@@ -1,96 +1,95 @@
 # Hythcliff/us-address-parser-letters
 
 ## Resumen
-`Hythcliff/us-address-parser-letters` es un modelo de clasificación de tokens (token classification) desarrollado por Juntao Simon Zhang para extraer las componentes de una dirección postal estadounidense. Detecta número de vía, nombre de vía, tipo de vía, dirección cardinal, ciudad y su comportamiento ante ruido, unidades, apartados postales (PO boxes) y nombres comerciales. Es un fine-tune del modelo `google/canine-s`, que trabaja sobre caracteres (CANINE, Character-level Architecture for Neural Information, encoder de 132 millones de parámetros) en lugar de subpalabras, lo que le permite leer "letra a letra" y tolerar espacios ausentes o erratas tipográficas.
 
-La relevancia actual es doble: los modelos de geocodificación y normalización de direcciones suelen fallar ante direcciones mal formateadas o sin espacios (típicas de bases de datos heredadas y de linkages con fuentes distintas), y el enfoque a nivel de carácter de CANINE funciona razonablemente bien en ese caso. Es un modelo pequeño (0.5 GB de repo, 132M parámetros) y de despliegue sencillo, orientado a pipelines de limpieza de datos.
+US address parser (letters) es un modelo de clasificación de tokens basado en CANINE, fine-tuneado por Juntao Simon Zhang (Hythcliff) a partir de `google/canine-s`, para extraer campos estructurados de direcciones postales de Estados Unidos (número, nombre y tipo de vía, dirección y ciudad). El problema que resuelve es el parseo fiable de direcciones en formatos sucios o no normalizados: nombres de empresa antepuestos, apartamentos, apartados postales, ausencia de espacios o erratas.
 
-El entrenamiento partió de 313 518 direcciones de todos los estados, DC y Puerto Rico, con cuatro variantes alteradas por dirección, y fue evaluado sobre 2000 direcciones con calles no vistas durante el entrenamiento. No es un modelo generativo: devuelve etiquetas por carácter, no texto libre.
+La particularidad técnica es que CANINE opera directamente sobre caracteres, sin tokenización por subpalabras, de modo que el modelo etiqueta una etiqueta BIO por letra y tolera espacios ausentes, abreviaturas y nombres comerciales. El checkpoint tiene 132.091.403 parámetros y un tamaño de repositorio de 0,5 GB.
+
+Es relevante para pipelines de geocodificación, normalización de datos y deduplicación de registros en el contexto estadounidense, con 313.518 direcciones de entrenamiento y una licencia Apache 2.0 que permite uso comercial. El modelo es de publicación reciente (diciembre de 2026) y con muy poca adopción todavía (46 descargas, 0 likes).
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CANINE (encoder transformer a nivel de carácter) |
-| Parametros totales | 132.091.403 (según metadatos del Hub) |
+| Arquitectura | CANINE (transformer sin tokenizador de subpalabras, clasificación de tokens por carácter) |
+| Parametros totales | 132.091.403 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 256 caracteres por petición en el ejemplo del autor (entrada limitada a 254 en el código de ejemplo) |
-| Tipos de cuantizacion | no disponible (pesos safetensors; se podría cuantizar con herramientas estándar) |
-| Idiomas soportados | inglés (en) |
-| Licencia | no disponible (el modelo base `google/canine-s` es Apache 2.0 según la model card, pero la licencia de este fine-tune no está declarada) |
+| Longitud de contexto | 256 caracteres de entrada en el ejemplo de uso (`max_length=256`); el model card trunca la dirección a 254 caracteres |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento) |
+| Idiomas soportados | en (únicamente inglés, direcciones de Estados Unidos) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `google/canine-s`, un codificador transformer preentrenado a nivel de carácter, y se afina para clasificación de secuencias etiquetando cada letra de la dirección con un esquema B/I/E/S-O (prefijo B-, I-, etc. y campo correspondiente, p. ej. `B-STREET_NO`, `I-STREET_NAME`). La entrada se procesa en mayúsculas y se trunca a 254 caracteres; el código de ejemplo llama al tokenizador con `padding="max_length", max_length=256`, y descarta la primera etiqueta (`[1:len(text)+1]`) para alinear mencionar salida con la entrada.
 
-El entrenamiento usó 313 518 direcciones procedentes de todos los estados, el distrito de Columbia y Puerto Rico, y generó cuatro copias alteradas de cada una (espacios eliminados, erratas, unidades, apartados postales, nombres comerciales) para una sola pasada (one pass). Las direcciones provienen de la National Address Database (US Department of Transportation) y de calles de los ficheros TIGER/Line de 2023 (US Census Bureau).
+El modelo es un `AutoModelForTokenClassification` que parte de `google/canine-s` (CANINE-small, Apache 2.0). CANINE es un transformer que recibe caracteres Unicode en lugar de tokens de subpalabras: la entrada es la secuencia de letras, y la salida es una etiqueta BIO por letra (`B-`/`I-` sobre los campos STREET_NO, STREET_NAME, STREET_TYPE, STREET_DIR y CITY). En el ejemplo del autor se introduce el texto en mayúsculas y con padding fijo a 256, y luego se reconstruyen los campos recorriendo las etiquetas letra a letra.
+
+Entrenamiento: 313.518 direcciones de todos los estados, DC y Puerto Rico, cada una con cuatro copias alteradas (espacios ausentes, erratas, unidades, apartados postales y nombres de empresa), en una sola pasada. Las fuentes son el National Address Database del US Department of Transportation y las calles de los ficheros TIGER/Line 2023 del US Census Bureau; ninguna de las dos agencias respalda el modelo. No se documenta RLHF ni DPO; el modelo card no menciona técnicas de alineación por preferencias.
 
 ## Capacidades
-- Clasificación de tokens a nivel de carácter para direcciones postales de EE. UU.
-- Extracción de campos: número de vía (`STREET_NO`), nombre de vía (`STREET_NAME`), tipo de vía (`STREET_TYPE`), dirección cardinal (`STREET_DIR`) y ciudad (`CITY`) según el ejemplo de la model card.
-- Tolerancia a direcciones sin espacios, erratas tipográficas, unidades posteriores a la vía, apartados postales y nombres comerciales.
-- Procesa texto en inglés, en mayúsculas (el autor indica que fue entrenado con mayúsculas; el ejemplo aplica `address.upper()`).
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de etiquetado, no un modelo conversacional.
-- No hay capacidades de visión, audio ni generación de texto libre.
-- No dispone de modo "pensamiento" (thinking mode) ni de etiquetas think.
+
+- Extracción de campos de dirección de EE. UU.: número de vía (STREET_NO), nombre (STREET_NAME), tipo (STREET_TYPE), dirección (STREET_DIR) y ciudad (CITY).
+- Robustez ante ruido de formato: direcciones sin espacios, erratas, ausencia de tipo de vía, unidades tras la calle, apartados postales y nombres de empresa antepuestos.
+- Procesamiento a nivel de carácter: no requiere tokenizador de subpalabras y permite reconstruir los campos recorriendo las etiquetas por letra.
+- Clasificación de tokens mediante etiquetas BIO con `id2label` en la configuración del modelo.
+- Funciona con `AutoTokenizer` y `AutoModelForTokenClassification` de transformers, e incluye la etiqueta `endpoints_compatible` del Hub.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio; el modelo es exclusivamente de extracción de entidades para direcciones estadounidenses.
 
 ## Casos de uso
-- Normalización de direcciones en bases de datos heredadas: el modelo tokeniza por carácter, por lo que puede separar campos en direcciones con espacios ausentes o erratas (el 92,6% de acierto completo con espacios eliminados en las pruebas del autor).
-- Limpieza previa a geocodificación: extraer `STREET_NO`, `STREET_NAME`, `STREET_TYPE`, `STREET_DIR` y `CITY` antes de enviarlas a un geocodificador para mejorar la precisión de coordenadas.
-- Enriquecimiento de CRM o registros comerciales: al tolerar nombres comerciales y unidades, puede localizar la parte de dirección dentro de cadenas que incluyen razones sociales.
-- Procesado de listados con apartados postales: el autor reporta 99,1% de acierto completo en la categoría PO box, lo que lo hace adecuado para datasets que mezclan direcciones físicas y buzones.
-- Pipelines de validación en lotes: al ser un modelo de 132M de parámetros con salida determinista (argmax por carácter), encaja en procesos por lotes con CPU o GPU modesta.
-- Prototipado y analítica de datos: para proyectos de investigación de geocodificación o limpieza de direcciones sin necesidad de servicios externos.
-- Verificación de formatos con estado y código postal: el ejemplo devuelve `CITY` sin incluir estado ni ZIP; la model card advierte que un estado de dos letras sin coma ni ZIP puede absorberse en la ciudad (`SALEM OR`), por lo que conviene retirar estado y código postal antes.
+
+- Normalización de direcciones en bases de datos de clientes: el modelo extrae los campos por carácter, lo que permite estructurar registros escritos a mano o con espacios inconsistentes antes de pasarlos a un geocodificador.
+- Geocodificación previa a la consulta: separar número, calle, dirección y ciudad permite construir la consulta canónica que espera un servicio de geocodificación y reduce fallos por formato.
+- Deduplicación de registros: comparar los campos extraídos (por ejemplo, coincidencia de `STREET_NO` + `STREET_NAME` normalizados) permite identificar el mismo domicilio expresado con abreviaturas o nombres de empresa distintos.
+- Limpieza de listas de envío y apartados postales: la puntuación documentada para PO box (99,1 %) y nombre de empresa (98,6 %) lo hace adecuado para depurar listados de correo antes de un envío.
+- Procesamiento de formularios y texto legal: al leer letras y no subpalabras, tolera direcciones sin espacios o con erratas frecuentes en documentos escaneados y transcritos.
+- Validación de direcciones en pipelines de e-commerce o logística: el parseo en campos permite contrastar la dirección con una fuente maestra y marcar registros incompletos o mal formados antes de la entrega.
+- Enriquecimiento de datos públicos: sobre datos de tipo TIGER/NATIONAL ADDRESS, aplicar el modelo para separar componentes de direcciones no estructuradas en datasets de investigación.
 
 ## Benchmarks y rendimiento
-El autor publica el porcentaje de direcciones con todas las partes correctas sobre 2000 direcciones con calles fuera del entrenamiento. No hay comparación con otros modelos en la información disponible.
 
-| Escenario | Acierto completo (%) |
+Porcentaje de direcciones con todos los campos correctos, sobre 2.000 direcciones con calles excluidas del entrenamiento (según el model card):
+
+| Escenario | Precisión |
 |---|---|
-| Limpio (Clean) | 98,6 |
-| Coma antes del estado | 98,8 |
-| Espacios ausentes | 92,6 |
-| Errata tipográfica (Typo) | 98,2 |
-| Sin tipo de vía | 92,5 |
-| Unidad tras la vía | 98,8 |
-| Apartado postal (PO box) | 99,1 |
-| Nombre comercial (Business name) | 98,6 |
-| Texto de tipos no entrenados | 93,4 |
+| Limpio | 98,6 % |
+| Coma antes del estado | 98,8 % |
+| Espacios ausentes | 92,6 % |
+| Errata | 98,2 % |
+| Sin tipo de vía | 92,5 % |
+| Unidad tras la calle | 98,8 % |
+| Apartado postal | 99,1 % |
+| Nombre de empresa | 98,6 % |
+| Textos de tipos no entrenados | 93,4 % |
 
-Notas del autor: las alteraciones de prueba fueron construidas y, por tanto, se espera un rendimiento menor en listados reales. No se han publicado números de MMLU, HumanEval ni GSM8K, que no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor advierte de que las alteraciones de las pruebas son sintéticas, por lo que el rendimiento en listas reales será inferior.
 
 ## Requisitos de hardware
-- VRAM estimada: con 132M parámetros en fp16, aproximadamente 0,3 GB de pesos (más overhead de activaciones y batch, del orden de 0,5–1 GB en GPU); en fp32, unos 0,5 GB. En CPU es viable con lotes pequeños.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; RTX 3060, RTX 4090, A100 y H100 son más que suficientes. En la práctica, una GPU consumer de gama media o entrada basta.
-- Cabe sobradamente en GPU consumer (p. ej. RTX 3050, RTX 3060, RTX 4060) y también en CPU.
-- Opciones de despliegue: la model card usa `transformers` con `AutoModelForTokenClassification` y `AutoTokenizer`; también puede servirse con vLLM o TGI (es compatible con endpoints según las etiquetas del Hub) y para CPU con ONNX/quantización propia. Para CANINE no se reporta uso con llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; con 132.091.403 parámetros en precisión de entrenamiento (fp32) rondaría algo más de 0,5 GB solo de pesos, más las activaciones para secuencias de 256 caracteres.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cualquier GPU de consumo con unos pocos GB de VRAM debería ser suficiente.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de parámetros, aunque no hay mediciones publicadas.
+- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles del Hub (`endpoints_compatible`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de resultados de comparación del autor frente a otros parsers de direcciones. A continuación se comparan alternativas plausibles en el mismo nicho (parsers/clasificadores de direcciones en inglés) usando datos públicos de las tarjetas de modelos de Hugging Face:
 
-| Modelo | Parámetros | Enfoque | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Hythcliff/us-address-parser-letters` | 132M | Clasificación de tokens a nivel de carácter (CANINE) | Hasta 254 caracteres | No disponible | Hugging Face (este repo) |
-| `google/canine-s` | 132M | Encoder a nivel de carácter; no es un parser de direcciones | 2048 tokens/bytes | Apache 2.0 | Hugging Face |
-| Parsers basados en BERT/DeBERTa (p. ej. `dslim/bert-base-NER` u otros fine-tunes de direcciones) | 110M–184M | Token classification a nivel de subpalabras | 512 tokens | Depende del modelo (MIT/Apache en muchos casos) | Hugging Face |
-
-La diferencia principal frente a los enfoques basados en subpalabras es la tokenización por carácter: el modelo de CANINE no depende de que los espacios estén bien delimitados y procesa erratas letra a letra, pero requiere relleno a longitud fija (el ejemplo usa 256) y tiene un contexto efectivo de caracteres, no de tokens de subpalabra.
+No se han proporcionado modelos comparables en la información disponible. La única referencia interna es el modelo base `google/canine-s`, del que este checkpoint es un fine-tune. Se puede señalar como alternativa de la misma familia a los modelos basados en BERT para NER de direcciones, pero no hay datos de rendimiento comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia no declarada para este fine-tune: aunque el modelo base `google/canine-s` es Apache 2.0, el autor no especifica la licencia del modelo derivado; en producción hay que asumir la necesidad de solicitar autorización o aclaración al autor antes de uso comercial.
-- Sesgo de formato: entrenado con texto en mayúsculas (`address.upper()`), por lo que conviene normalizar la entrada.
-- Limitación de longitud: la entrada se trunca a 254 caracteres en el ejemplo (el modelo admite 256 con relleno), por lo que direcciones o cadenas más largas, con nombre comercial y unidad extensos, se cortan.
-- Confusión documentada: un estado de dos letras sin coma ni código postal puede leerse como parte de la ciudad (`SALEM OR`); el autor recomienda eliminar estado y ZIP antes de llamar al modelo.
-- Rendimiento inferior con tipos de texto no vistos en entrenamiento (93,4%) y con espacios ausentes (92,6%) o sin tipo de vía (92,5%).
-- Las pruebas se hicieron sobre datos alterados de forma producida y no sobre listados reales, por lo que la precisión en producción puede ser menor.
-- No cubre direcciones fuera de EE. UU., ni textos multilingües (solo `en`).
-- No es un modelo generativo: no corrige ni inventa campos; si un campo no está presente, no aparece en la salida.
-- No se ha publicado información sobre latencia, throughput ni versiones cuantizadas.
-- Los organismos de origen de los datos (US Department of Transportation y US Census Bureau) no avalan este modelo, según la propia model card.
+
+- La entrada debe pasarse en mayúsculas: el autor indica que el modelo se entrenó con capitales y su ejemplo aplica `.upper()`.
+- Se trunca la dirección a 254 caracteres (padding fijo a 256), por lo que direcciones muy largas pierden información.
+- Un estado de dos letras sin coma ni código postal puede leerse como parte de la ciudad (ejemplo del autor: "SALEM OR"); recomienda eliminar estado y código postal antes de pasar la dirección.
+- El modelo solo cubre direcciones de EE. UU. y está entrenado únicamente en inglés; no soporta otros países ni idiomas.
+- Las métricas se obtuvieron con alteraciones sintéticas; el propio autor advierte de que el rendimiento en listas reales será menor.
+- El conjunto de entrenamiento combina datos del US DOT y del US Census Bureau; ninguna de las dos agencias respalda el modelo y sus créditos de datos siguen aplicando.
+- Adopción muy baja (46 descargas, 0 likes) y publicación reciente: no hay evidencia de uso en producción ni validación independiente.
+- Licencia Apache 2.0: permite uso comercial, pero exige conservar el aviso de copyright y la licencia; se debe revisar el archivo `LICENSE`.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Hythcliff/us-address-parser-letters
 - Modelo base: https://huggingface.co/google/canine-s
-- National Address Database (US Department of Transportation): https://www.transportation.gov/gis/national-address-database
-- TIGER/Line 2023 (US Census Bureau): https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+- National Address Database (US Department of Transportation): no se proporciona enlace en la información disponible
+- 2023 TIGER/Line files (US Census Bureau): no se proporciona enlace en la información disponible

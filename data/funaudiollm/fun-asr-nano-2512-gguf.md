@@ -1,105 +1,76 @@
 # FunAudioLLM/Fun-ASR-Nano-2512-GGUF
 
 ## Resumen
+Fun-ASR-Nano-2512-GGUF es la version cuantizada en formato GGUF del modelo de reconocimiento automatico del habla Fun-ASR-Nano-2512, desarrollado por FunAudioLLM (proyecto FunASR). Se trata de un modelo de ASR multilingue offline pensado para transcribir grabaciones WAV sin conexion, distribuidas como archivos GGUF independientes para el runtime audio.cpp. Resuelve el problema de ejecutar transcripcion de voz local en CPU o GPU sin depender de servicios en la nube, manteniendo pesos ligeros (unos 1 GB en Q8_0).
 
-Fun-ASR-Nano-2512-GGUF es la distribucion en formato GGUF del modelo de reconocimiento automatico del habla Fun-ASR-Nano-2512, desarrollado por FunAudioLLM (el equipo de audio de Qwen/Alibaba). El modelo original vive en `FunAudioLLM/Fun-ASR-Nano-2512-hf` y esta version esta empaquetada para el runtime `audio.cpp`, una alternativa ligera a llama.cpp orientada a modelos de audio que permite ejecutar transcripcion offline en CPU y GPU.
+La publicacion en GGUF facilita su despliegue en equipos de consumo y en plataformas variadas mediante audio.cpp, un runtime portatil con backend CPU y CUDA. El modelo se ofrece en dos cuantizaciones (Q8_0 y F16) y se deriva del checkpoint fuente FunAudioLLM/Fun-ASR-Nano-2512-hf. Su relevancia actual radica en la demanda creciente de ASR local multilingue con huella de memoria reducida y sin flujos de streaming, orientado a casos de uso offline.
 
-El modelo resuelve transcripcion de voz offline multilingue a partir de ficheros WAV, sin necesidad de servicios en la nube. Su relevancia practica esta en el tamano: el fichero Q8_0 ocupa 1,045,334,432 bytes (aproximadamente 1,05 GB) y el F16 1,675,708,832 bytes (aproximadamente 1,68 GB), lo que lo hace viable en portatiles y equipos de sobremesa sin GPU dedicada. Cada GGUF embebe configuracion del modelo, configuracion del procesador, tokenizer, chat template y la especificacion del paquete de modelo de audio.cpp.
-
-El repositorio acumula 66.879 descargas y 12 likes, con un tamano total de 2,7 GB. La licencia es la FunASR Model Open Source License Agreement v1.1, que debe revisarse antes de uso comercial o redistribucion.
+El modelo tiene 12 likes y 68.303 descargas en Hugging Face, y la licencia es FunASR Model Open Source License Agreement v1.1, que debe revisarse antes de uso comercial o redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de ASR con encoder, adaptador y decoder; detalles de arquitectura no publicados en la informacion disponible) |
-| Parametros totales | no disponible (no se indica el numero de parametros; el peso F16 es de 1,68 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Modelo de ASR multimodal (codificador de audio + adaptador + decodificador) segun el checkpoint base; detalles internos no disponibles |
+| Parametros totales | No disponibles (tamano del repo 2,7 GB; Q8_0 ocupa 1.045.334.432 bytes y F16 1.675.708.832 bytes) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q8_0 y F16 |
-| Idiomas soportados | multilingue (la model card no enumera los idiomas concretos) |
-| Licencia | funasr-model-license-1.1 (FunASR Model Open Source License Agreement v1.1) |
-| Formato de pesos | GGUF (generado con `audiocpp_gguf`), con checkpoint original en safetensors |
+| Idiomas soportados | Multilingue (la model card menciona chino mandarin e ingles; no se detalla lista completa) |
+| Licencia | FunASR Model Open Source License Agreement v1.1 (funasr-model-license-1.1) |
+| Formato de pesos | GGUF (audio.cpp) |
 
 ## Arquitectura y entrenamiento
+Fun-ASR-Nano-2512 se deriva del checkpoint FunAudioLLM/Fun-ASR-Nano-2512-hf, que combina un codificador de audio, un adaptador y un decodificador, segun se deduce de la model card al describir el proceso de inferencia y la carga de pesos del decodificador en BF16 en CUDA. Los archivos GGUF embeben configuracion del modelo, configuracion del procesador, tokenizador, plantilla de chat y la especificacion del paquete de modelo de audio.cpp.
 
-La informacion disponible indica que el modelo es un sistema de ASR compuesto por encoder, adaptador y decoder: en CUDA, audio.cpp mantiene los pesos del encoder y del adaptador en Q8_0 nativo y carga los pesos del decoder en BF16 por defecto para obtener logits estables, con la opcion de sesion `fun_asr_nano.decoder_weight_type` para sobrescribir ese comportamiento. No se publican detalles sobre el tipo de backbone (transformer, convolucional o hibrido), el numero de capas ni las dimensiones internas.
-
-Tampoco se documentan en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card se centra en el proceso de conversion y despliegue: los GGUF se generaron con el conversor `audiocpp_gguf` a partir del checkpoint `model.safetensors` fijado a la revision `854d88f94205cd17d2afdb24332130d86fbe654a`, y ambos formatos se validaron con `audiocpp_gguf --inspect` y con transcripcion completa de audio de referencia en CPU y en NVIDIA H100 con CUDA.
+No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas concretas del entrenamiento. El conversor audiocpp_gguf se uso para generar los pesos, verificados con audio.cpp --inspect y pruebas de transcripcion completa en CPU y en NVIDIA H100 CUDA.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla (ASR) offline sobre ficheros WAV, con la tarea `--task asr` y la familia `--family fun_asr_nano`.
-- Soporte multilingue declarado en las etiquetas del repositorio; la model card incluye ejemplos en mandarin.
-- Salida de texto plano a fichero mediante `--text-out`.
-- Ejecucion en backend CPU y backend CUDA.
-- Inferencia en Apple silicon con audio.cpp v0.9.9 y backend CPU (ejemplo verificado en la model card).
-- No expone salida en streaming ni marcas de tiempo (timestamps) segun la model card.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, deteccion de emociones ni tool calling.
+- Transcripcion automatica del habla (ASR) offline de archivos WAV.
+- Soporte multilingue (chino mandarin e ingles demostrados en la model card).
+- Inferencia en CPU y GPU (CUDA) mediante audio.cpp.
+- Carga de pesos en Q8_0 y F16, con opcion de mantener decodificador en BF16 en CUDA para logits estables.
+- No expone salida en streaming ni marcas de tiempo (timestamps).
+- No se documentan capacidades de tool calling, vision, audio general ni agentes.
 
 ## Casos de uso
-
-- Transcripcion de reuniones en equipos sin GPU: con el fichero Q8_0 de 1,05 GB y `audiocpp_cli --backend cpu`, un portatil puede transcribir grabaciones WAV sin conexion a internet ni coste por API.
-- Subtitulado offline de material audiovisual: el flujo recomendado es convertir el audio con FFmpeg a 16 kHz mono (`ffmpeg -i zh.mp3 -ar 16000 -ac 1 zh.wav`) y transcribir con `audiocpp_cli`; para SRT se indica la ruta alternativa `llama-funasr-cli` con encoder y decoder separados del repositorio `Fun-ASR-Nano-GGUF`.
-- Procesamiento por lotes en servidores con GPU: en CUDA el modelo mantiene encoder y adaptador en Q8_0 y el decoder en BF16, lo que permite encadenar transcripciones de muchos ficheros en un H100 sin degradar la estabilidad de los logits.
-- Aplicaciones de escritorio y edge con audio.cpp: al ser un unico fichero GGUF autocontenido (configuracion, processor, tokenizer y chat template embebidos), se integra en binarios nativos distribuibles sin dependencias de Python.
-- Archivado y busqueda de grabaciones historicas: transcripcion local de un fondo de audio para indexar contenido, evitando enviar material sensible a servicios externos.
-- Validacion de pipelines de ASR en CI: los SHA256 publicados de ambos ficheros permiten fijar artefactos reproducibles y comprobar que la transcripcion de un WAV de referencia coincide con la salida esperada.
-- Demos y prototipado rapido: el Space `FunAudioLLM/Fun-ASR-Nano` permite probar el checkpoint original en el navegador antes de descargar 1,05 GB de pesos.
+- Transcripcion local de notas de voz y grabaciones: el modelo permite convertir WAV a texto en un portatil con audio.cpp en CPU, util para entornos sin conexion o con requisitos de privacidad, dado su tamano Q8_0 de ~1 GB.
+- Subtitulado y transcripcion en contexto multilingue: para grabaciones en chino mandarin o ingles, el modelo ofrece transcripcion directa sin red; aunque no genera marcas de tiempo, la guia enlaza a una variante con runtime FunASR para SRT.
+- Automatizacion de pipelines de transcripcion en CI: la invocacion por linea de comandos de audiocpp_cli con --task asr y --family fun_asr_nano permite integrar transcripciones en workflows reproducibles.
+- Investigacion de ASR en CPU/GPU: el repo proporciona pesos GGUF y un conversor reproducible, adecuado para experimentos academicos de evaluacion de ASR con presupuesto limitado.
+- Procesamiento por lotes en servidores sin GPU: el backend CPU y el tamano reducido permiten ejecutar transcripciones en paralelo en nodos de CPU.
+- Demo interactiva y verificacion: los Spaces de Hugging Face enlazados permiten comparar la transcripcion de muestras en mandarin e ingles contra la ejecucion local Q8_0.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta comparaciones cualitativas de transcripcion sobre dos clips concretos:
-
-| Ruta de inferencia | Transcripcion del clip `zh.mp3` |
-|---|---|
-| Q8_0 en Apple silicon, audio.cpp v0.9.9 | 开饭时间早上九点至下午五点。 |
-| Space de Fun-ASR-Nano, chino seleccionado | 开饭时间：早上九点至下午五点。 |
-
-Como referencia adicional, sobre el clip `sample.wav` de SenseVoice en Apple silicon con backend CPU y audio.cpp v0.9.9, la salida guardada fue: 我想问我在滨海新区有房.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM para inferencia: aproximadamente 1,05 GB para Q8_0 y aproximadamente 1,68 GB para F16, segun el tamano de los ficheros publicados; en CUDA el decoder se carga en BF16, por lo que el consumo real sera algo superior al del fichero Q8_0.
-- GPU recomendadas: la model card cita validacion en NVIDIA H100 con CUDA; no se especifican otros modelos de GPU.
-- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras GPU de consumo, aunque el tamano del fichero Q8_0 (1,05 GB) queda muy por debajo de la VRAM de cualquier GPU de consumo moderna.
-- CPU: ejecucion verificada en Apple silicon con backend CPU; no se detallan requisitos minimos de CPU ni de memoria del sistema.
-- Opciones de despliegue: `audiocpp_cli` (audio.cpp) con backend CPU o CUDA, y `llama-funasr-cli` con el runtime FunASR usando encoder y decoder separados. Existen binarios precompilados en las releases de audio.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: Q8_0 ~1,05 GB de pesos; F16 ~1,68 GB de pesos. En CUDA, audio.cpp carga el decodificador en BF16 por defecto, lo que aumenta el uso de memoria respecto al solo Q8_0.
+- GPU recomendadas: NVIDIA H100 usada en verificacion de CUDA; otras no especificadas.
+- Cabe en GPU de consumo: si, al tratarse de pesos de ~1-2 GB, aunque no se proporcionan modelos concretos de consumer GPU validados.
+- Opciones de despliegue: audio.cpp (audiocpp_cli) con backends CPU y CUDA; runtime alternativo llama-funasr-cli con encoder y decodificador separados (repo Fun-ASR-Nano-GGUF).
+- Latencia y throughput: no disponibles; la model card solo documenta transcripciones de una muestra de 6 segundos en Apple silicon con backend CPU.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Fun-ASR-Nano-2512-GGUF | no disponible | no disponible | funasr-model-license-1.1 | GGUF (Q8_0, F16) | ASR offline multilingue, runtime audio.cpp |
-| Fun-ASR-Nano-2512-hf | no disponible | no disponible | funasr-model-license-1.1 | safetensors | Checkpoint original del que derivan estos GGUF |
-| Fun-ASR-Nano-GGUF (encoder/decoder separados) | no disponible | no disponible | no disponible | GGUF | Variante para `llama-funasr-cli`, con soporte de subtitulos SRT |
+No disponible: la informacion proporcionada no incluye modelos comparables con datos de parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
-
-- La model card indica explicitamente que Fun-ASR-Nano solo ofrece ASR offline multilingue: no expone salida en streaming ni timestamps.
-- La entrada se documenta para ficheros WAV; en el ejemplo se recomienda remuestrear a 16 kHz mono con FFmpeg, pero no se detallan otros formatos admitidos.
-- No se enumeran los idiomas soportados; las etiquetas indican "multilingual" pero los ejemplos publicados son en mandarin, por lo que el rendimiento en castellano no esta verificado en la informacion disponible.
-- No hay datos publicados de sesgos, tasa de alucinacion ni calidad por dominio (ruido, acentos, solapamiento de hablantes).
-- La licencia FunASR Model Open Source License Agreement v1.1 es una licencia propia con condiciones adicionales; debe revisarse antes de uso comercial o redistribucion de los pesos.
-- En CUDA, el decoder se carga en BF16 por defecto para estabilidad de logits, lo que incrementa el consumo respecto al tamano del fichero Q8_0; cambiar `fun_asr_nano.decoder_weight_type` puede afectar a la calidad de la salida.
-- El repositorio depende de la version de audio.cpp: el ejemplo verificado usa v0.9.9; versiones distintas pueden cambiar el comportamiento.
-- El repositorio ocupa 2,7 GB, aunque solo es necesario descargar uno de los dos ficheros GGUF.
+- Modelo solo de ASR offline; no ofrece streaming ni timestamps.
+- Idiomas documentados limitados a mandarin e ingles en ejemplos; la lista completa no esta disponible.
+- La licencia FunASR Model Open Source License Agreement v1.1 debe revisarse antes de uso comercial o redistribucion.
+- Los pesos en CUDA mantienen el decodificador en BF16 por defecto, lo que puede afectar el uso de memoria.
+- Riesgo de alucinacion en transcripciones no cuantificado; no hay benchmarks publicados.
+- Los archivos GGUF dependen del runtime audio.cpp; no son directamente compatibles con otros motores sin conversion adicional.
+- El checkpoint fuente esta fijado a una revision concreta; cambios en la fuente requeririan regenerar los GGUF.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-GGUF
-- Modelo base: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf
-- Space de demostracion: https://huggingface.co/spaces/FunAudioLLM/Fun-ASR-Nano
+- Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-GGUF
+- Checkpoint fuente: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf
 - Repositorio Fun-ASR: https://github.com/QwenAudio/Fun-ASR
-- Repositorio audio.cpp: https://github.com/0xShug0/audio.cpp
 - Releases de audio.cpp: https://github.com/0xShug0/audio.cpp/releases
-- Guia de audio.cpp para Fun-ASR-Nano: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/fun_asr_nano.md
-- Guia de despliegue en CPU y GPU: https://www.funasr.com/en/deploy/audio-cpp.html
-- Guia de despliegue en chino: https://www.funasr.com/deploy/audio-cpp.html
-- Variante encoder/decoder separados: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF
-- Fichero Q8_0: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-GGUF/resolve/ce72677f84900f0dc57f498ace253bfb3c9155b6/fun-asr-nano-2512-q8_0.gguf
-- Audio de ejemplo en mandarin: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512/resolve/ed5c98c5b042d340472622e03ae56e40ff752bb2/example/zh.mp3
-- Audio de ejemplo de SenseVoice: https://raw.githubusercontent.com/QwenAudio/SenseVoice/253be9f4d23d33b515931baf7b6ea57540577c55/runtime/llama.cpp/tests/sample.wav
+- Guia de despliegue audio.cpp: https://www.funasr.com/en/deploy/audio-cpp.html
+- Guia en chino: https://www.funasr.com/deploy/audio-cpp.html
+- Guia de audio.cpp para Nano: https://github.com/0xShug0/audio.cpp/blob/main/docs/models/fun_asr_nano.md
+- Space demo (mandarin): https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-zh
+- Space demo (ingles): https://funaudiollm-fun-asr-nano.hf.space/?demo=nano-en
+- Repo Fun-ASR-Nano-GGUF (encoder/decoder separados): https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-GGUF

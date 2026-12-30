@@ -2,111 +2,119 @@
 
 ## Resumen
 
-`m92/docling-layout-heron-101-onnx` es una exportación a ONNX FP32 del modelo de detección de layout documental `docling-project/docling-layout-heron-101`, basado en RT-DETRv2 con backbone ResNet-101 y 76,4 millones de parámetros. Lo publica el usuario `m92` y su función es localizar y clasificar regiones estructurales en páginas de documento (texto, tablas, títulos, listas, cabeceras, formularios, etc.) sobre 17 etiquetas canónicas de Docling.
+`m92/docling-layout-heron-101-onnx` es una exportación a ONNX en precisión FP32 del modelo de detección de layout documental `docling-project/docling-layout-heron-101`, publicado por el usuario m92 el 26 de diciembre de 2026. El modelo original emplea la arquitectura RT-DETRv2 con backbone ResNet-101 y 76,4 millones de parámetros, y está entrenado para localizar y clasificar 17 tipos de regiones en páginas de documentos (texto, tablas, títulos, figuras, encabezados, pies de página, fórmulas, código, casillas, etc.).
 
-El problema que resuelve es doble: por un lado, permite ejecutar el detector de layout de Docling sin depender de PyTorch, usando únicamente ONNX Runtime; por otro, integra en un único grafo `model.onnx` de 292,6 MB tanto el detector feed-forward como el post-procesado top-300 con pérdida focal. La exportación declara paridad prácticamente exacta con el modelo original sobre 29 PDFs de prueba (IoU medio de 0,999994) y una aceleración de 4,38× en inferencia con `batch=1` en CPU.
+La relevancia de esta variante radica en que elimina la dependencia de PyTorch en tiempo de inferencia: todo el detector, incluido el post-procesado top-300 con pérdida focal, se empaqueta en un único `model.onnx` de 292,6 MB (opset 17, eje de lote dinámico) que se integra directamente en `OnnxRuntimeObjectDetectionEngine` de Docling. El autor reporta una aceleración de 4,38× frente a PyTorch en CPU (1872,22 ms frente a 8192,43 ms por página con lote 1 y 4 hilos) con paridad prácticamente exacta en 29 de 29 PDFs de prueba.
 
-Es relevante ahora porque los pipelines de extracción documental (PDF a Markdown, RAG sobre documentos, digitalización de formularios) necesitan componentes de layout ligeros y desplegables en entornos sin GPU ni stack de PyTorch. La licencia Apache 2.0 y un contrato de entrada/salida compatible con `OnnxRuntimeObjectDetectionEngine` lo hacen apto para integración directa en producción.
+El modelo está pensado para pipelines de análisis de documentos (Docling y equivalentes) que necesitan detectar estructura de página antes de aplicar OCR o extracción de contenido, con licencia Apache 2.0 y sin datos de calibración ni cuantización: es una conversión pura de FP32.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RT-DETRv2 con backbone ResNet-101 (`RTDetrV2ForObjectDetection`) |
+| Arquitectura | RT-DETRv2 (ResNet-101), `RTDetrV2ForObjectDetection` |
 | Parametros totales | 76,4 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, entrada de imagen 640 × 640 RGB) |
-| Tipos de cuantizacion | solo FP32 (sin calibración ni cuantización) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada fija 640 × 640 RGB) |
+| Tipos de cuantizacion | FP32 (sin cuantización; no se usó calibración) |
+| Idiomas soportados | no disponible (modelo visual independiente del idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX FP32 (opset 17), fichero `model.onnx` de 292,6 MB |
-| Clases | 17 etiquetas de layout de Docling (`id2label` en `config.json`) |
-| Entrada | `images` float32 `[batch, 3, 640, 640]` y `orig_target_sizes` int64 `[batch, 2]` |
-| Salida | `labels` int64 `[batch, 300]`, `boxes` float32 `[batch, 300, 4]`, `scores` float32 `[batch, 300]` |
-| Batch dinámico | verificado para `batch=1` y `batch=4` |
-| Tamaño del repositorio | 0,3 GB |
+| Formato de pesos | ONNX (opset 17), archivo `model.onnx` de 292,6 MB; repo de 0,3 GB |
+
+Datos adicionales de la ficha del modelo: 17 clases canónicas de layout de Docling, post-procesado top-300 con pérdida focal incluido en el grafo, eje de lote dinámico verificado para lote 1 y lote 4.
+
+Contrato de entrada y salida ONNX:
+
+| Tensor | Dtype | Forma | Notas |
+|---|---|---|---|
+| `images` | float32 | `[batch, 3, 640, 640]` | RGB redimensionado bilinealmente, reescalado por 1/255 |
+| `orig_target_sizes` | int64 | `[batch, 2]` | `[ancho, alto]` originales (orden compatible con Docling) |
+| `labels` | int64 | `[batch, 300]` | Índice de clase 0..16 |
+| `boxes` | float32 | `[batch, 300, 4]` | `[x1, y1, x2, y2]` en píxeles de la imagen original |
+| `scores` | float32 | `[batch, 300]` | Confidencias sigmoideas ordenadas de forma descendente |
+
+Etiquetas de clase (`id2label`): 0 `caption`, 1 `footnote`, 2 `formula`, 3 `list_item`, 4 `page_footer`, 5 `page_header`, 6 `picture`, 7 `section_header`, 8 `table`, 9 `text`, 10 `title`, 11 `document_index`, 12 `code`, 13 `checkbox_selected`, 14 `checkbox_unselected`, 15 `form`, 16 `key_value_region`.
 
 ## Arquitectura y entrenamiento
 
-El detector subyacente es RT-DETRv2, un transformer de detección en tiempo real con decodificador DETR y backbone ResNet-101. La exportación conserva el grafo completo y añade el post-procesado top-300 con pérdida focal dentro del propio `model.onnx`, de modo que las salidas ya vienen ordenadas por puntuación descendente y en coordenadas de la imagen original gracias a `orig_target_sizes`.
+El modelo subyacente es un detector de objetos de la familia RT-DETR v2 con backbone ResNet-101 y cabeza de detección de consultas de 300 elementos. La exportación mantiene el grafo de alimentación completa del detector más el post-procesado de selección top-300 con puntuaciones sigmoideas de pérdida focal, de modo que la salida ya viene filtrada y ordenada por confianza. Se exportó desde el commit `2e4993cf6bb2` del modelo upstream `docling-project/docling-layout-heron-101` (SHA-256 de `model.safetensors`: `c11fe1df2087f29c...`), con opset 17 y sin cuantización ni datos de calibración.
 
-La exportación se hizo desde `docling-project/docling-layout-heron-101` en el commit `2e4993cf6bb211112084a2f80938f26138008917`, con el tensor `model.safetensors` de checksum SHA-256 que comienza por `c11fe1df2087f29c`. No se usaron datos de calibración ni cuantización: es FP32 puro con opset 17. El preprocesado redimensiona bilinealmente a 640 × 640, aplica `do_rescale: true` (división por 255) y `do_normalize: false`. Detalle importante: `orig_target_sizes` espera el orden `[width, height]`, a diferencia de `post_process_object_detection` de Hugging Face, que usa `[height, width]`. No se dispone de información sobre el conjunto de datos, número de tokens, composición del dataset ni fases de entrenamiento o ajuste del modelo upstream.
+No se dispone en la información proporcionada de detalles del corpus de entrenamiento del modelo original (número de páginas, composición del dataset, uso de RLHF o ajuste posterior), ni de innovaciones de entrenamiento más allá de la arquitectura RT-DETRv2 y la pérdida focal mencionada en la documentación del export. La preconfiguración de imagen conserva `do_rescale: true` y `do_normalize: false` del modelo upstream, por lo que `AutoImageProcessor` genera exactamente el tensor `float32` esperado por `model.onnx`.
 
 ## Capacidades
 
-- Detección de objetos de layout documental en 17 clases: `caption`, `footnote`, `formula`, `list_item`, `page_footer`, `page_header`, `picture`, `section_header`, `table`, `text`, `title`, `document_index`, `code`, `checkbox_selected`, `checkbox_unselected`, `form`, `key_value_region`.
-- Salida de hasta 300 detecciones por imagen con etiqueta, caja delimitadora en píxeles de la imagen original y puntuación de confianza sigmoide (pérdida focal).
-- Ejecución sin PyTorch mediante ONNX Runtime (`CPUExecutionProvider` y otros proveedores de ORT).
-- Batch dinámico, verificado para `batch=1` y `batch=4`.
-- Compatible con `OnnxRuntimeObjectDetectionEngine` de Docling, con contrato de entrada y salida coincidente.
-- Sin capacidades de generación de texto, razonamiento, código, matemáticas ni tool calling: es un detector puramente visual.
-- No se declara soporte multilingüe (es un modelo de visión; los idiomas no aplican o no están disponibles en la información).
+- Detección de 17 clases de regiones de layout documental: texto, títulos, encabezados de sección, tablas, figuras, pies de página, listas, fórmulas, código, índice, formularios, casillas marcadas y sin marcar, notas al pie y regiones clave-valor.
+- Localización de cajas delimitadoras en coordenadas de la imagen original (`orig_target_sizes`), lista para recortes posteriores.
+- Procesamiento por lotes dinámico, verificado para lotes de 1 y 4 páginas.
+- Inferencia sin PyTorch: ejecutable únicamente con ONNX Runtime (CPU).
+- Integración directa con Docling (`OnnxRuntimeObjectDetectionEngine`) como etapa de análisis de layout.
+- Salida determinista ordenada por confianza con umbral configurable (por ejemplo, 0,3 o 0,5).
+- No es un modelo de lenguaje: no genera texto, no hace razonamiento, tool calling, agentes ni traducción. El identificador del documento no corresponde al "Heron" del fabricante francés; es un detector visual.
 
 ## Casos de uso
 
-- Extracción de estructura PDF a Markdown en pipelines de Docling: el modelo identifica títulos, párrafos, listas, tablas y figuras antes de la conversión, permitiendo que el conversor reconstruya el orden de lectura y aplique el serializador adecuado a cada bloque.
-- Despliegue en servidores sin GPU: al estar en ONNX FP32 y funcionar con `CPUExecutionProvider` en 1,87 s por página con 4 hilos, encaja en servicios de ingestión documental que no tienen acceso a aceleradores.
-- Indexación para RAG sobre documentos: la detección de `section_header`, `title`, `table` y `caption` permite trocear el contenido en fragmentos semánticamente coherentes antes de generar embeddings, en lugar de cortar por número de caracteres.
-- Digitalización de formularios y documentos administrativos: las clases `form`, `checkbox_selected`, `checkbox_unselected` y `key_value_region` permiten localizar casillas y pares clave-valor para su posterior OCR u verificación.
-- Detección de tablas y figuras para análisis científico: las clases `table`, `picture`, `formula` y `caption` aíslan regiones que después se envían a modelos especializados de reconocimiento de tablas o descripción de imágenes.
-- Priorización y enrutado de documentos: clasificar la estructura de una página (presencia de `table`, `document_index`, `code`, etc.) para decidir qué pipeline procesar, por ejemplo enviar páginas con tablas a un extractor tabular y las de texto plano al OCR estándar.
-- Aplicaciones de accesibilidad o reflow: extraer las cajas y etiquetas de cada región para reordenar el contenido de un PDF en una vista móvil o en audio, aprovechando que las coordenadas se devuelven en píxeles de la imagen original.
+- Digitalización de archivos PDF en masa: el modelo detecta regiones de texto, tablas y figuras en cada página antes de aplicar OCR o extracción de contenido, sirviendo como etapa de segmentación en un pipeline Docling. Su coste de 1,87 s por página en CPU permite procesar lotes grandes sin GPU.
+- Extracción de tablas y figuras para informes financieros: al detectar la región `table` o `picture` con cajas precisas, el pipeline puede recortar y aplicar después un modelo de reconocimiento de tablas o un extractor de imágenes para generar activos estructurados.
+- Indexación semántica de documentos regulatorios: los encabezados (`section_header`, `title`) y el índice (`document_index`) permiten reconstruir la jerarquía del documento y segmentar por sección antes de pasar los textos a un modelo de embeddings.
+- Procesamiento de formularios y encuestas: las clases `form`, `checkbox_selected`, `checkbox_unselected` y `key_value_region` permiten identificar campos y valores en formularios escaneados, alimentando un motor de extracción de datos estructurados.
+- Análisis de artículos académicos: las clases `formula`, `caption`, `footnote` y `section_header` ayudan a separar ecuaciones, pies de figura y citas del cuerpo del texto, lo que resulta útil antes de aplicar un modelo de comprensión de documentos científicos.
+- Despliegue en entornos sin PyTorch o de recursos limitados: el paquete ONNX de 292,6 MB y el uso exclusivo de ONNX Runtime permiten integrar el detector en contenedores ligeros, servicios en CPU o pipelines CI/CD de QA de documentos sin instalar el stack de PyTorch.
+- Validación automática de maquetación: comparar las regiones detectadas con la estructura esperada de una plantilla para detectar desbordamientos, regiones vacías o páginas mal compuestas en un flujo editorial.
 
 ## Benchmarks y rendimiento
 
-Evaluación de paridad entre PyTorch y ONNX declarada por el autor sobre los 29 PDFs de `docling/tests/data/pdf` (primera página de cada uno), en CPU con 4 hilos y `ORT_ENABLE_ALL`:
+Los datos publicados por el autor corresponden a paridad funcional y latencia en CPU (4 hilos, `ORT_ENABLE_ALL`) sobre los 29 PDFs de `docling/tests/data/pdf` (primera página de cada PDF), comparando PyTorch frente a ONNX:
 
 | Metrica | Resultado |
 |---|---|
-| Coincidencia de número de detecciones (`thr=0.3`) | 29/29 |
-| Coincidencia de número de detecciones (`thr=0.5`) | 29/29 |
+| Coincidencia de recuento de detecciones (`thr=0.3`) | 29/29 |
+| Coincidencia de recuento de detecciones (`thr=0.5`) | 29/29 |
 | Coincidencia exacta de etiquetas ordenadas (`thr=0.3`) | 29/29 |
 | Coincidencia exacta de etiquetas ordenadas (`thr=0.5`) | 29/29 |
 | IoU medio (`thr=0.3`) | 0,999994 |
 | Diferencia máxima absoluta de puntuación (`thr=0.3`) | 1,963e-04 |
 | Diferencia máxima de caja (`thr=0.3`) | 0,0057 px |
-| Diferencia máxima absoluta de puntuación (300 queries) | 7,190e-04 |
-| Latencia `batch=1` (PyTorch a ONNX) | 8192,4 ms a 1872,2 ms (4,38×) |
-| Latencia `batch=4` (PyTorch a ONNX) | 27516,5 ms a 6649,6 ms (4,14×) |
+| Diferencia máxima absoluta de puntuación (300 consultas) | 7,190e-04 |
+| Latencia `batch=1` (PyTorch → ONNX) | 8192,4 ms → 1872,2 ms (4,38×) |
+| Latencia `batch=4` (PyTorch → ONNX) | 27516,5 ms → 6649,6 ms (4,14×) |
 
-No se han publicado resultados de benchmarks estándar (mAP, mIoU sobre datasets externos) en la información disponible. Las diferencias de caja en el top-300 pueden reflejar intercambios de orden entre consultas de baja puntuación por empates en precisión FP32, según indica el propio autor.
+No se han publicado resultados de benchmarks estándar de detección de layout (por ejemplo, mAP sobre DocLayNet o PubLayNet) en la información disponible. Las métricas completas por página están en `parity_report.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente. Con 76,4 M de parámetros en FP32 y un grafo ONNX de 292,6 MB, el consumo de memoria es del orden de unos pocos cientos de MB más las activaciones de una imagen de 640 × 640.
-- GPU recomendadas: no disponibles en la documentación. El autor solo reporta cifras en CPU con 4 hilos y `ORT_ENABLE_ALL`.
-- Cabida en GPU de consumo: previsiblemente cualquier GPU con 1-2 GB de memoria, aunque no hay medición publicada que lo confirme.
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider` (verificado en el README) y otros proveedores de ORT no documentados; integración con Docling mediante `OnnxRuntimeObjectDetectionEngine`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este modelo.
-- Latencia y throughput: 1872,2 ms por página con `batch=1` y 6649,6 ms con `batch=4` en CPU de 4 hilos. No se publican cifras en GPU.
+- VRAM estimada: no disponible de forma explícita; el paquete es FP32 de 292,6 MB, por lo que la huella en memoria suele situarse en el orden del gigabyte cuando se ejecuta en memoria principal o GPU.
+- GPU recomendadas: no se especifican en la información disponible; el autor valida el rendimiento en CPU con 4 hilos, que es el escenario de referencia (1,87 s por página con lote 1).
+- Cabe en GPU de consumo: no disponible; no se han publicado pruebas en RTX 4090, A100 o H100 para esta variante ONNX.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider` verificado), con `providers` sustituibles por ejecutores CUDA o TensorRT; integración directa con Docling (`OnnxRuntimeObjectDetectionEngine`). No requiere PyTorch en tiempo de inferencia.
+- Latencia y throughput: 1,87 s por página a lote 1 en CPU de 4 hilos; 6,65 s para un lote de 4 páginas. El throughput en GPU no está documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Entrada | Formato | Licencia |
+| Modelo | Arquitectura y parametros | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `m92/docling-layout-heron-101-onnx` | 76,4 M | RT-DETRv2 ResNet-101 | 640 × 640 | ONNX FP32 | Apache 2.0 |
-| `docling-project/docling-layout-heron-101` | 76,4 M | RT-DETRv2 ResNet-101 | 640 × 640 | safetensors (PyTorch) | Apache 2.0 |
-| `docling-layout-heron` (otras variantes de Heron del proyecto Docling) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `m92/docling-layout-heron-101-onnx` | RT-DETRv2 + ResNet-101, 76,4 M | 640 × 640 RGB | 17 clases de layout, top-300 | Apache 2.0 | ONNX Runtime, integrado en Docling |
+| `docling-project/docling-layout-heron-101` | RT-DETRv2 + ResNet-101, 76,4 M | 640 × 640 RGB | 17 clases de layout | no disponible en la ficha | PyTorch, Hugging Face Transformers |
+| Otros detectores de layout de Docling (por ejemplo, variantes Heron anteriores) | no disponible | no disponible | layout documental | no disponible | no disponible |
+| Detectores generales de objetos COCO (YOLO, RT-DETR) | similares en arquitectura, clases distintas | resoluciones variadas | clases genéricas, no layout | según modelo | no son equivalentes |
 
-La comparación con otros detectores de layout (por ejemplo, modelos de DocLayNet) no está disponible en la información proporcionada. Los datos sobre las demás variantes de la familia Heron y sus diferencias de backbone o de tamaño no se detallan en la model card.
+La comparación cuantitativa con alternativas de detección de layout no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de detección de regiones: no genera texto, no responde a instrucciones y no tiene capacidades de razonamiento ni de tool calling.
-- Solo se ofrece FP32: no hay versiones cuantizadas (INT8, FP16) publicadas en el repositorio, lo que limita la reducción de huella y el rendimiento si no existen otras fuentes.
-- Orden de `orig_target_sizes` distinto al de Hugging Face: espera `[width, height]`, no `[height, width]`. Reutilizar código de post-procesado estándar de transformers puede producir cajas erróneas o desalineadas.
-- Preprocesado específico: redimensión bilineal a 640 × 640, reescalado a [0, 1] pero sin normalización (`do_normalize: false`). Aplicar normalización estándar de ImageNet degradaría las detecciones.
-- Latencia moderada en CPU: 1,87 s por página en 4 hilos. Para volúmenes grandes de documentos conviene validar throughput en el hardware objetivo o disponer de un proveedor de ejecución acelerado.
-- Sin datos de evaluación externa: los únicos números publicados son de paridad con el modelo PyTorch, no de precisión sobre DocLayNet u otros datasets, por lo que la calidad real de detección debe validarse en el dominio de aplicación.
-- Sesgos y alucinaciones: no hay información específica sobre sesgos del modelo. Al ser un detector, el riesgo de "alucinación" equivale al de falsos positivos con puntuaciones bajas; el post-procesado top-300 siempre devuelve 300 consultas, por lo que es necesario aplicar un umbral (0,3 o 0,5 en los ejemplos del autor).
-- No se declaran idiomas soportados ni limitaciones de idioma; el rendimiento puede depender de la tipografía y del idioma del documento, aunque no hay datos al respecto.
-- Licencia Apache 2.0: permite uso comercial, pero las etiquetas y convenciones provienen de Docling y podrían requerir coherencia con la versión de Docling utilizada.
-- Repositorio recién creado y sin descargas ni likes: no hay validación comunitaria ni soporte de terceros confirmado.
+- Es un modelo de detección visual, no de lenguaje: no genera texto, no responde preguntas y no comprende contenido semántico más allá de la clase de región.
+- La información no incluye detalles de sesgos del conjunto de entrenamiento del modelo original ni de posibles sesgos de idioma o tipo de documento.
+- Riesgo de alucinación: en detección de objetos se traduce en falsos positivos o cajas mal localizadas; se recomienda filtrar por umbral de confianza (el autor usa 0,3 y 0,5) y revisar muestras.
+- La resolución de entrada está fijada en 640 × 640; los documentos con texto muy pequeño o denso pueden requerir pre- procesado o segmentación previa.
+- La salida está limitada a 300 regiones por página; páginas con más elementos pueden sufrir omisiones.
+- Licencia Apache 2.0: permitido el uso comercial con atribución, pero se debe conservar el aviso de licencia y verificar la licencia del modelo upstream `docling-project/docling-layout-heron-101` antes de redistribuir.
+- El orden de `orig_target_sizes` es `[ancho, alto]` para compatibilidad con Docling, distinto de la convención `[alto, ancho]` de `post_process_object_detection` de Hugging Face Transformers; el uso mixto puede producir cajas mal escaladas.
+- La exportación es FP32 sin cuantizar; no hay variantes INT8 disponibles y no se ha validado en GPU.
+- El repositorio tiene un tamaño de 0,3 GB y no reporta idiomas; no está orientado a entrada de texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/m92/docling-layout-heron-101-onnx
 - Modelo base: https://huggingface.co/docling-project/docling-layout-heron-101
-- Commit upstream: `2e4993cf6bb211112084a2f80938f26138008917`
-- Artículo referenciado (arXiv): https://arxiv.org/abs/2509.11720
-- Informe de paridad citado en el repositorio: `parity_report.json`
-- Scripts de exportación y verificación citados: `export_layout_onnx.py`, `verify_parity.py`, `inference_example.py`
+- Referencia arXiv citada en los tags: arxiv:2509.11720
+- Repositorio de Docling (proyecto upstream): no disponible en la información proporcionada
+- Paper de RT-DETRv2: no disponible en la información proporcionada

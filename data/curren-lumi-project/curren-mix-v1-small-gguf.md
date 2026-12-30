@@ -1,83 +1,87 @@
 # Curren-Lumi-Project/curren-mix-v1-small-gguf
 
 ## Resumen
-curren-mix-v1-small-gguf es un modelo de conversión kana-kanji para japonés, almacenado en formato GGUF y publicado por Curren-Lumi-Project. Es un ajuste fino de Miwa-Keita/zenz-v3.2-small orientado al método de entrada Mozlumi, la IME desarrollada por el mismo proyecto, y está entrenado para producir la conversión correcta a partir de lecturas con errores de tecleo introducidas mediante entrada por flicks de 12 teclas o romaji QWERTY en móvil.
 
-El modelo tiene 95.058.432 parámetros completos según los metadatos del Hub, un tamaño de repositorio de 0,1 GB y un único archivo cuantizado en Q5_K_M para llama.cpp. Está pensado específicamente para japonés y resuelve el problema de los errores tipográficos en la lectura cuando se usan teclados de móvil, manteniendo el texto objetivo en japonés correcto.
+Curren mix v1 small es un modelo de conversion kana-kanji para el metodo de entrada japones Mozlumi (en su version movil, "Mozlumi mobile"), desarrollado por Curren Lumi Project como un ajuste fino de Miwa-Keita/zenz-v3.2-small. Su proposito concreto es corregir errores de mecanografiado tipicos de la entrada por flick (teclado 12 teclas) y por romaji, tareas que en un IME japones real degradan la precision de la conversion si el modelo base no esta adaptado a ese ruido de entrada.
 
-Su relevancia actual es acotada: no es un modelo de propósito general, sino un componente de inferencia especializado para una IME concreta. Aun así, ofrece un caso de uso claro de ajuste fino sobre una arquitectura compacta para una tarea de entrada de texto con latencia estricta y despliegue local. La ficha se basa en la información disponible del Hub y de la model card; no hay datos públicos de benchmarks.
+El modelo tiene 95.058.432 parametros (aproximadamente 95 millones) y se distribuye como un unico fichero GGUF cuantizado a Q5_K_M pensado para llama.cpp, con un tamano de repositorio de 0,1 GB. Solo cubre el idioma japones y reutiliza el formato de prompt del modelo base de la familia zenz v3, por lo que no introduce cambios en la interfaz de inferencia respecto a sus predecesores.
 
-## Especificaciones técnicas
+Su relevancia practica es acotada pero clara: permite ejecutar en un telefono Android un modelo de conversion de al menos decenas de millones de parametros sin depender de un servidor, lo cual es inusual en IMEs japoneses de codigo abierto y lo hace interesante para quien necesite un sistema de entrada privado y offline. La licencia CC BY-SA 4.0, heredada del modelo base, condiciona su reutilizacion comercial.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ajustado a partir de zenz-v3.2-small; arquitectura exacta no indicada en la información disponible) |
+| Arquitectura | no disponible (modelo base de la familia zenz v3; arquitectura no detallada en la informacion disponible) |
 | Parametros totales | 95.058.432 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_K_M (GGUF); el autor indica que los pesos entrenados se pasaron a F16 antes de cuantizar a Q5_K_M |
-| Idiomas soportados | japonés (ja) |
+| Tipos de cuantizacion | Q5_K_M (unico fichero publicado: `curren-mix-v1-small-Q5_K_M.gguf`) |
+| Idiomas soportados | japones (ja) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
-La información disponible no detalla la arquitectura interna del modelo. Se sabe que parte de Miwa-Keita/zenz-v3.2-small, revisión `2f5133077880a21e1da9f347b42c32b96d829fb4`, y que Curren-Lumi-Project realizó un ajuste fino sobre él. El modelo mantiene el tokenizador y la configuración del GGUF del modelo base.
 
-El conjunto de entrenamiento se construyó a partir de las primeras 1,5 millones de líneas de la parte Wikipedia y de la parte llm-jp-corpus-v3 del dataset Miwa-Keita/zenz-v2.5-dataset. En la mitad de los ejemplos se introdujo un error de tecleo en la lectura manteniendo el texto de salida correcto; de esos errores, la mitad corresponde a entrada flick de 12 teclas (tecla contigua, orientación equivocada, flicks cortos convertidos en pulsaciones y viceversa, olvido o exceso de dakuten/handakuten/mayasúsculas, borrado o duplicado de un carácter, intercambios y escrituras fonéticas de «は・づ・ぢ») y la otra mitad a errores de romaji QWERTY con el mismo método que Curren v2 small. Además, se sobrerrepresentaron hasta el 15% del total las frases que el modelo base convertía bien pero que el modelo en entrenamiento fallaba, y se excluyeron del entrenamiento las frases y lecturas empleadas en la evaluación de Mozlumi.
+La informacion disponible no detalla la arquitectura interna del modelo: se indica unicamente que deriva de Miwa-Keita/zenz-v3.2-small, un modelo de conversion kana-kanji, y que mantiene el mismo formato de prompt que la familia zenz v3. El numero de parametros (95.058.432, del orden de 95 millones) situa al modelo en la gama de modelos pequenos ejecutables en dispositivos moviles o en CPU.
 
-El ajuste se realizó durante 1 época, con tasa de aprendizaje 3e-5 y tamaño de lote 64. Las tablas de flicks y de romaji usadas para generar errores provienen de Mozc (licencia BSD 3-Clause). El formato de prompt es el de la familia zenz v3: `\uEE02{contexto previo}\uEE00{lectura en katakana}\uEE01`, seguido de la salida; cuando no hay contexto previo, el contenido tras `\uEE02` queda vacío.
+El entrenamiento consistio en un ajuste fino supervisado realizado por Curren Lumi Project sobre el modelo base, orientado especificamente a la correccion de erratas en entrada flick y romaji. Los datos provienen de una parte procesada de Miwa-Keita/zenz-v2.5-dataset; el autor indica que la porcion procedente de Wikipedia esta bajo CC BY-SA 4.0 y la procedente de llm-jp-corpus-v3 bajo ODC-BY y las condiciones de uso de Common Crawl. Ademas, se usaron datos derivados de Mozc (licencia BSD 3-Clause) para preparar el entrenamiento. No se informa del numero de tokens de entrenamiento, de la composicion exacta del dataset ni de si se aplico RLHF o DPO.
 
 ## Capacidades
-- Conversión kana-kanji en japonés a partir de lecturas en katakana.
-- Corrección de errores de tecleo generados por entrada flick de 12 teclas o por romaji QWERTY, manteniendo el texto objetivo correcto.
-- Uso del contexto previo de la frase mediante el formato de prompt de zenz v3 para desambiguar conversiones.
-- Tarea restringida a japonés; no se documentan otras lenguas.
-- No se documentan tool calling, function calling, soporte de agentes, razonamiento multi-paso, capacidades multimodales ni modo de pensamiento.
-- Capacidad de generación de candidatos de conversión; la model card advierte de que el modelo fue entrenado para corregir errores y puede sustituir palabras raras o jerga por palabras comunes.
+
+- Conversion kana-kanji para japonés: transforma lecturas en hiragana/katakana en texto con kanji, sobre el formato de prompt heredado de zenz v3.
+- Correccion de erratas de entrada: ajuste especifico para corregir errores de tecleo en modalidad flick (12 teclas) y en romaji.
+- Integracion en metodo de entrada (IME): pensado para su uso dentro del cliente Mozlumi en Android.
+- Ejecucion local y offline mediante llama.cpp en formato GGUF.
+- Uso como modelo compatible con endpoints: el repositorio esta marcado como `endpoints_compatible`.
+- Capacidades de razonamiento general, codigo, matematicas, vision, tool calling y agentes: no disponibles; el modelo esta restringido a la tarea de conversion de entrada.
 
 ## Casos de uso
-- Método de entrada japonés en móvil (Mozlumi para Android): el modelo recibe la lectura en katakana junto con el contexto previo y devuelve la conversión a kanji, lo que permite integrar la corrección de errores de tecleo directamente en el flujo de composición de la IME.
-- Escritura con teclado flick de 12 teclas: una lectura generada con errores como teclas contiguas, orientación equivocada o falta de dakuten se convierte en el texto previsto sin que el usuario tenga que corregir manualmente la lectura.
-- Escritura con romaji QWERTY en pantalla táctil: los errores de introducción propios de la escritura en móvil se corrigen durante la conversión a kana-kanji, manteniendo el texto objetivo.
-- Composición de frases con desambiguación por contexto: el prompt permite pasar el texto previo en `\uEE02`, de modo que la conversión pueda resolver palabras homófonas según el contexto de la frase.
-- Despliegue local en dispositivo o servidor ligero: el archivo Q5_K_M para llama.cpp ocupa aproximadamente 0,1 GB, lo que facilita su integración en aplicaciones móviles o servicios de baja capacidad.
-- Evaluación y sustitución de módulos de conversión en una IME: al conservar el formato de prompt de zenz v3, puede compararse frente al modelo base sin rediseñar la interfaz de entrada.
-- Generación de candidatos de conversión en entornos de asistencia de escritura: la IME puede mostrar la salida como candidato y situarla en primera posición solo cuando haya confianza, según documenta el proyecto.
+
+- Metodo de entrada japones en Android: el modelo se integra en Mozlumi mobile para convertir lecturas en kanji mientras el usuario escribe con flick o romaji; su tamano (95 millones de parametros y Q5_K_M de ~0,1 GB en el repositorio) permite inferencia en el propio dispositivo sin conexion a la red.
+- Correccion de erratas en tiempo real: al estar entrenado para reparar errores de tecleo, puede procesarse la cadena escrita antes de la conversion, de modo que "きょうわはれ" se convierta en "今日は晴れ" sin que el usuario reescriba la palabra.
+- Ampliacion a teclados alternativos: el formato de prompt compatible con zenz v3 permite sustituir el modelo en cualquier IME japones ya compatible con zenz, ganando correccion de erratas sin cambiar la capa de integracion.
+- Sistemas de entrada para dispositivos con recursos limitados: el modelo cabe en un repositorio de 0,1 GB y en cuantizacion Q5_K_M, lo que permite desplegarlo en terminales de baja memoria o en ordenadores sin GPU dedicada usando llama.cpp.
+- Entornos con requisitos de privacidad: al ejecutarse en local, las cadenas de texto introducidas por el usuario no salen del dispositivo, adecuado para entornos corporativos o personales con restricciones de envio de datos a terceros.
+- Evaluacion comparativa de IMEs de codigo abierto: sirve como referencia para comparar el efecto del ajuste por correccion de erratas frente al modelo base zenz-v3.2-small en metricas de precision de conversion sobre entradas ruidosas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repositorio ocupa 0,1 GB y el archivo Q5_K_M contiene un modelo de 95.058.432 parámetros; no se proporcionan cifras de VRAM medidas.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no se indica hardware concreto; por el tamaño y la cuantización Q5_K_M, el modelo está pensado para despliegue ligero, aunque no se aportan cifras de consumo.
-- Opciones de despliegue: llama.cpp (el autor publica el GGUF específicamente para llama.cpp); no se documentan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Formato de uso: es necesario respetar el formato de prompt `\uEE02{contexto}\uEE00{lectura}\uEE01`, incluidos los caracteres especiales, para que la salida sea un texto convertido válido.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; el fichero Q5_K_M publicado ocupa dentro de un repositorio de 0,1 GB, y con 95 millones de parametros en 5 bits la carga en memoria es del orden de decenas de megabytes, muy por debajo de 1 GB.
+- GPU recomendadas: no disponible; por tamano, no requiere GPU dedicada y caberia en cualquier GPU consumer, aunque no se han publicado pruebas concretas.
+- Cabe en consumer GPU: si, por tamano del fichero cuantizado (del orden de decenas o cientos de MB en todo el repositorio), aunque no hay datos especificos por modelo de tarjeta.
+- Caben alternativas en CPU y moviles: el autor indica que el modelo se usa en la version Android de Mozlumi, por lo que es viable en CPU de telefono.
+- Opciones de despliegue: llama.cpp es el formato objetivo (GGUF Q5_K_M); el autor no menciona vLLM, Ollama ni TGI. El repositorio esta marcado como `endpoints_compatible`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Uso |
-|---|---|---|---|---|---|---|
-| Curren-Lumi-Project/curren-mix-v1-small-gguf | 95.058.432 | no disponible | japonés | CC BY-SA 4.0 | GGUF Q5_K_M | Conversión kana-kanji con corrección de errores de tecleo en móvil |
-| Miwa-Keita/zenz-v3.2-small | no disponible en la información | no disponible | japonés | CC BY-SA 4.0 | no disponible | Modelo base para conversión kana-kanji |
-| Curren-Lumi-Project/curren-v2-small-gguf | no disponible en la información | no disponible | japonés | no disponible en la información | GGUF | Ajuste anterior del proyecto con método de generación de errores de romaji |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Curren mix v1 small (GGUF) | 95.058.432 | no disponible | Conversion kana-kanji con correccion de erratas | CC BY-SA 4.0 | GGUF en Hugging Face, 127 descargas |
+| Miwa-Keita/zenz-v3.2-small | no disponible en la informacion | no disponible | Conversion kana-kanji (modelo base) | CC BY-SA 4.0 | Hugging Face (referenciado como base) |
+| Otros modelos de conversion kana-kanji equivalentes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Sesgos y errores heredados del modelo base zenz-v3.2-small y del dataset zenz-v2.5-dataset, según declara el propio autor.
-- Riesgo de normalización excesiva: como está entrenado para corregir errores de tecleo, puede transformar palabras poco frecuentes o jerga en palabras comunes. En Mozlumi se compensa mostrando la salida como candidato y colocándola en primer lugar solo cuando hay confianza.
-- Cobertura lingüística limitada al japonés; no se han documentado capacidades en otros idiomas.
-- Longitud de contexto no disponible; no debe asumirse una ventana amplia.
-- Licencia CC BY-SA 4.0: las obras derivadas deben compartirse con la misma licencia, con atribución y bajo condiciones de ShareAlike. El autor indica que el modelo es una adaptación de Miwa-Keita/zenz-v3.2-small.
-- Condiciones de los datos: la parte Wikipedia de zenz-v2.5-dataset es CC BY-SA 4.0; la parte llm-jp-corpus-v3 se rige por ODC-BY y las condiciones de uso de Common Crawl; las tablas de flicks y romaji proceden de Mozc (BSD 3-Clause).
-- No se documentan benchmarks ni métricas de calidad publicadas, por lo que no hay evidencia pública cuantificada de mejora frente al modelo base.
-- El modelo está diseñado para el formato de prompt con caracteres especiales de zenz v3; su uso fuera de ese formato no está documentado.
-- No se documenta soporte de tool calling, agentes ni multimodalidad; no debe emplearse para esas funciones.
+
+- El ajuste por correccion de erratas puede sustituir palabras raras o jerga por palabras mas frecuentes; el autor lo advierte explicitamente.
+- Hereda los sesgos y errores del modelo base zenz-v3.2-small y de los datos de entrenamiento, incluidos los de Wikipedia, llm-jp-corpus-v3 y Mozc.
+- Cobertura linguistica limitada al japones; no es un modelo generalista y no debe usarse para generacion de texto libre, codigo o tareas fuera de la conversion de entrada.
+- No se dispone de datos sobre longitud de contexto, promt exacto ni tolerancia a entradas largas; cualquier integracion debe validarse empiricamente.
+- Licencia CC BY-SA 4.0: obliga al reconocimiento de autor, permite uso comercial, pero impone que las obras derivadas se distribuyan bajo la misma licencia; ademas, el modelo base es tambien CC BY-SA 4.0, por lo que las condiciones se arrastran.
+- Los datos de entrenamiento combinan licencias distintas (CC BY-SA 4.0, ODC-BY, condiciones de Common Crawl y BSD 3-Clause de Mozc); quien lo reutilice debe verificar el cumplimiento de todas ellas.
+- Modelo con muy poca traccion (127 descargas, 0 likes en el momento de la consulta): no hay evidencia publica de calidad en produccion, ni benchmarks ni evaluaciones por terceros.
+- El repo se actualizo por ultima vez el 29 de diciembre de 2026, dos dias despues de su creacion; conviene verificar la estabilidad del fichero y su SHA-256 publicado.
 
 ## Enlaces
-- [Curren-Lumi-Project/curren-mix-v1-small-gguf en Hugging Face](https://huggingface.co/Curren-Lumi-Project/curren-mix-v1-small-gguf)
-- [Modelo base Miwa-Keita/zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small)
-- [Dataset Miwa-Keita/zenz-v2.5-dataset](https://huggingface.co/datasets/Miwa-Keita/zenz-v2.5-dataset)
-- [Curren v2 small (modelo previo del proyecto)](https://huggingface.co/Curren-Lumi-Project/curren-v2-small-gguf)
-- [Mozlumi para móvil (repositorio GitHub)](https://github.com/Curren-Lumi-Project/mozlumi-mobile)
-- [Mozlumi para ordenador (repositorio GitHub)](https://github.com/Curren-Lumi-Project/mozlumi)
+
+- Modelo en Hugging Face: https://huggingface.co/Curren-Lumi-Project/curren-mix-v1-small-gguf
+- Modelo base: https://huggingface.co/Miwa-Keita/zenz-v3.2-small
+- Dataset de entrenamiento: https://huggingface.co/datasets/Miwa-Keita/zenz-v2.5-dataset
+- Mozlumi (version movil): https://github.com/Curren-Lumi-Project/mozlumi-mobile
+- Mozlumi (version PC): https://github.com/Curren-Lumi-Project/mozlumi
+- Busqueda web: los resultados devueltos corresponden a marcas de relojes ("Curren Watches"), sin relacion alguna con este modelo; no se ha encontrado documentacion adicional.

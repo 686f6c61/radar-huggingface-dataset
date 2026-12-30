@@ -2,85 +2,96 @@
 
 ## Resumen
 
-PhiJEPA ViT-B/16 es un modelo de visión por computador publicado por el grupo OIST-MLDS-Unit (Okinawa Institute of Science and Technology, Machine Learning and Data Science Unit) en Hugging Face. El nombre y la referencia de licencia apuntan al repositorio PhiJEPA en GitHub, lo que sugiere un modelo basado en la familia de arquitecturas JEPA (Joint Embedding Predictive Architecture), en este caso con un backbone Vision Transformer de tamaño Base y parches de 16x16 píxeles. El modelo se publica con la licencia "oist-licence", de tipo "other" en los metadatos de Hugging Face.
+PhiJEPA ViT-B/16 es un codificador visual auto-supervisado desarrollado por OIST-MLDS-Unit dentro del marco PhiJEPA, una variante de Simple I-JEPA (Joint Embedding Predictive Architecture) que anade vistas corrompidas y dos etapas de prediccion en el espacio latente. El modelo se publica como un ViT-B/16 de 86 millones de parametros en el codificador, preentrenado sobre ImageNet-1K (solo imagenes de entrenamiento, sin etiquetas) durante 400 epocas a 224 px.
 
-La model card pública no aporta información sobre el entrenamiento, los datos utilizados ni las tareas para las que se ha validado el checkpoint. La relevancia de esta ficha es, por tanto, documentar de forma rigurosa qué se sabe y qué no se sabe, y advertir a los desarrolladores de que la información disponible es mínima: no constan descargas ni "likes", el pipeline no está declarado y no se han publicado métricas de rendimiento en la información proporcionada. Cualquier evaluación en producción debe partir de una validación propia.
-
-El interés de la arquitectura JEPA radica en el aprendizaje autosupervisado en el espacio de representaciones, evitando la reconstrucción píxel a píxel que usan los autoencoders enmascarados. Aun así, al no haber documentación técnica asociada al checkpoint en la model card, no es posible confirmar detalles del preentrenamiento ni de las cabezas de tarea incluidas.
+Su relevancia radica en que mejora de forma medible a I-JEPA y DSeq-JEPA en tareas de segmentacion y clasificacion con caracteristicas congeladas, manteniendo el coste de un ViT-B/16. El repositorio incluye tanto el codificador EMA teacher (el usado en todas las evaluaciones) como el checkpoint completo con codificador estudiante, teacher, predictor CA3 y cabeza CA1. El pipeline declarado es extraccion de caracteristicas de imagen y la libreria es PyTorch puro (PyTorch y torchvision).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16) con enfoque JEPA segun el nombre del checkpoint; detalles no disponibles |
-| Parametros totales | no disponible (el sufijo "vitb16" sugiere backbone ViT-Base con parches 16x16, pero no se confirma en la informacion) |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (la model card no declara idiomas) |
-| Licencia | oist-licence (metadato "other"; texto en https://github.com/oist/PhiJEPA/blob/main/LICENSE) |
-| Formato de pesos | no disponible |
+| Arquitectura | Vision Transformer (ViT-B/16) con encoder JEPA, predictor CA3 de 1 bloque y cabeza CA1 (MLP token-wise) |
+| Parametros totales | 86M en el codificador ViT-B/16; el checkpoint completo incluye estudiante, teacher, predictor y CA1 (no se detalla el total exacto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada de imagen; cualquier resolucion divisible por 16, entrenado a 224 px) |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32) |
+| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | oist-license (other), enlace en https://github.com/oist/PhiJEPA/blob/main/LICENSE |
+| Formato de pesos | PyTorch .pth (state_dict con claves "model" y "config") |
+| Tarea (pipeline) | image-feature-extraction |
+| Tamano del repositorio | 1.1 GB |
+| Fecha de creacion | 2026-12-27 |
+| Fecha de actualizacion | 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura más allá del nombre del checkpoint. El sufijo "vitb16" apunta a un Vision Transformer de la variante Base con parches de 16x16 píxeles, lo que en la práctica suele corresponder a del orden de 86 millones de parámetros para el backbone estándar de ViT; sin embargo, no se confirma el número exacto ni la configuración de cabezas adicionales. El prefijo "phijepa" y el enlace de licencia al repositorio PhiJEPA sugieren que el modelo se enmarca en el paradigma JEPA, que entrena un codificador para predecir representaciones de regiones enmascaradas de la imagen en lugar de reconstruir píxeles.
+PhiJEPA parte de Simple I-JEPA, un JEPA de un solo codificador, y le anade dos mecanismos. Primero, el estudiante codifica un contexto disperso de la imagen (25 % de los parches) bajo una corrupcion fotometrica aleatoria. Segundo, el predictor CA3 predice los tokens del teacher EMA de los parches objetivo bajo una corrupcion independiente, y la cabeza CA1, un MLP token-wise de dos capas con anchura oculta 2048, mapea cada prediccion de CA3 a los tokens del teacher correspondientes a la imagen limpia.
 
-No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el uso de técnicas de ajuste supervisado o preferencias, ni sobre innovaciones concretas (decodificación especulativa, atención lineal u otras). Tampoco se indica si el checkpoint es únicamente un codificador preentrenado o si incluye cabezas para clasificación, detección o segmentación. La model card no publica resultados de evaluación ni detalles del procedimiento de preentrenamiento.
+El preentrenamiento usa ImageNet-1K (solo imagenes de entrenamiento) a 224 px con RandomResizedCrop(0.2, 1) y flip horizontal, durante 400 epocas con 40 de warm-up y decaimiento coseno. El batch efectivo es de 8192 (512 × 4 de acumulacion × 4 GPU), con AdamW (betas 0.9 y 0.95), weight decay 0.1, clipping de gradiente 3.0 y learning rate base 1.5e-4 (peak 4.8e-3). El momentum del teacher sigue 0.99 / 0.999 / 0.9999 en la primera mitad, tercer cuarto y ultimo cuarto de las actualizaciones. La corrupcion se aplica con probabilidad p = 1 y el peso de la perdida CA1 es 0.5. El entrenamiento se ejecuto en 4 × H100 con autocast bf16 (predictor en fp32). El ViT-B/16 usa 12 bloques y anchura 768; el predictor tiene 1 bloque y 16 cabezas.
 
 ## Capacidades
 
-- No hay descripción explícita de capacidades en la model card.
-- Por la nomenclatura (ViT-B/16 con enfoque JEPA), se espera que el modelo actúe como codificador de imágenes útil para extracción de características y tareas de visión como clasificación o transferencia lineal; esta expectativa no está confirmada por el autor.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de visión sin documentación de interfaz de texto).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (la model card no declara idiomas).
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión o audio): no disponibles. No se cita ninguna etiqueta think en la información proporcionada.
+- Extraccion de caracteristicas visuales densas y globales: devuelve tokens de parche de dimension 768 tras la LayerNorm final.
+- Aprendizaje auto-supervisado sin etiquetas: util para representaciones reutilizables en tareas descendentes.
+- Segmentacion lineal con caracteristicas congeladas sobre VOC y ADE20K.
+- Clasificacion con attentive probe sobre ImageNet-1K.
+- Soporte de resolucion variable: cualquier imagen con dimensiones divisibles por 16.
+- No dispone de generacion de texto, tool calling, agentes, capacidades multilingues, vision-lenguaje ni audio.
 
 ## Casos de uso
 
-- Extracción de características para clasificación de imágenes: si el checkpoint contiene un codificador ViT-B/16 entrenado con objetivos de tipo JEPA, podría usarse para congelar el backbone y entrenar un clasificador lineal o una cabeza ligera sobre las representaciones, reduciendo el coste de entrenamiento frente a un ajuste completo.
-- Búsqueda por similitud y recuperación de imágenes: los embeddings del codificador podrían indexarse en un motor vectorial para búsquedas por vecino más cercano; aplicable en catálogos visuales, archivos digitales o detección de duplicados, siempre que se valide la calidad de los embeddings.
-- Preentrenamiento para visión médica o científica: el contexto del laboratorio OIST y la naturaleza autosupervisada de las arquitecturas JEPA sugieren un uso como inicialización para dominios con pocas etiquetas; requiere validación específica antes de producción.
-- Control de calidad industrial: con un backbone congelado y un conjunto de imágenes etiquetadas de defectos, se podría entrenar una cabeza de clasificación para inspección visual en línea, y monitorizar la deriva de los embeddings como señal de anomalía.
-- Investigación en aprendizaje autosupervisado: el checkpoint podría servir como referencia reproducible para comparar objetivos JEPA frente a autoencoders enmascarados (MAE) u otros métodos de visión, reentrenando o evaluando sobre datasets propios.
-- Clasificación de bajo coste en el borde si se exporta a formato ONNX o TensorRT, aunque no se dispone de datos de cuantización ni de latencia que permitan estimar su viabilidad.
+- Extraccion de características para clasificacion de imagenes: congelar el codificador y entrenar una sonda ligera (attentive probe o regresion logistica) sobre los tokens de parche para tareas de clasificacion con pocas etiquetas.
+- Segmentacion semantica lineal: congelar el codificador y entrenar una cabeza lineal con BatchNorm sobre caracteristicas de imagen completa a 448 px, como en los resultados de VOC y ADE20K.
+- Recuperacion de imagenes por similitud: usar los tokens de parche o un pooling de los mismos como embedding para busqueda visual por vecino mas cercano en catalogos de producto o bancos de imagenes.
+- Preentrenamiento base para modelos de mundo visual: el modelo esta disenado explicitamente para representaciones robustas usadas como entrada de world models en aprendizaje por refuerzo o planificacion.
+- Etiquetado asistido y clustering no supervisado: agrupar imagenes no etiquetadas en colecciones cientificas (por ejemplo, datasets de biologia o sensores remotos) usando los embeddings antes de anotar manualmente.
+- Deteccion y analisis con bajo presupuesto de anotacion: entrenar cabezas ligeras sobre las caracteristicas congeladas para tareas de vision en dominios donde obtener miles de etiquetas es caro.
+- Integracion en pipelines de datos: procesar lotes de imagenes en PyTorch puro (sin dependencias de modelos de lenguaje) para generar features offline que alimenten clasificadores posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados con caracteristicas congeladas del ultimo bloque, segun el paper. VOC y ADE20K: segmentacion lineal (BatchNorm + cabeza lineal) sobre caracteristicas de imagen completa a 448 px, mIoU en validacion. ImageNet: attentive probe, top-1.
+
+| Modelo | Preentrenamiento | VOC mIoU | ADE20K mIoU | ImageNet attentive (%) |
+|---|---|---|---|---|
+| PhiJEPA ViT-B/16 (este modelo) | 400 ep., 1 bloque predictor | 69.3 | 30.7 | 75.6 |
+| PhiJEPA ViT-L/16 | 400 ep., 4 bloques predictor | 74.7 | 35.4 | 79.1 |
+| PhiJEPA ViT-H/16 | 400 ep., 4 bloques predictor | 75.9 | 36.7 | 80.5 |
+| I-JEPA ViT-B/16 | reentrenado con codigo oficial, 600 ep. | 61.4 | 25.4 | 73.7 |
+| DSeq-JEPA ViT-B/16 | checkpoint publico, 600 ep. | 63.8 | 28.3 | 75.8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa no confirmada por el autor, un backbone ViT-Base con entrada de 224x224 y precisión fp32 requiere del orden de 0,4-1 GB de VRAM por lote pequeño, y menos en fp16; estas cifras son estimaciones generales de la familia ViT-B y no proceden de la documentación del modelo.
-- GPU recomendadas: no disponible en la información proporcionada. Cualquier GPU con memoria suficiente para un ViT-Base, como una RTX 4090 o una A100/H100 para lotes grandes, es un punto de partida razonable pero sin validación oficial.
-- ¿Cabe en GPU de consumo? Muy probablemente sí, si se confirma un backbone ViT-Base y se usa fp16, pero no hay datos oficiales que lo certifiquen.
-- Opciones de despliegue: no disponibles. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (que además no son motores orientados a visión JEPA). Tampoco se indican formatos de pesos; habría que inspeccionar el repositorio y exportar a ONNX si procede.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia del codificador ViT-B/16 (86M parametros, float32): aproximadamente 0,35 GB de pesos; con activaciones a 224 px y lotes pequenos, cabe holgadamente en GPUs de consumo de 8 GB o mas.
+- Checkpoint completo (estudiante, teacher, predictor y CA1): 742 MB en float32; cabe en GPUs de consumo como RTX 3060/4060 de 12 GB o superiores.
+- Entrenamiento: el paper uso 4 × H100 con batch efectivo 8192; no se reportan tiempos de entrenamiento ni latencia/throughput de inferencia.
+- Despliegue: el codigo oficial requiere solo PyTorch y torchvision; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un codificador visual).
+- No se proporcionan datos de latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OIST-MLDS-Unit/phijepa-vitb16 | no disponible (sugiere ViT-B/16) | no aplica | no disponible | oist-licence (other) | Hugging Face, sin descargas registradas |
-| I-JEPA ViT-B/16 (Meta) | orden de ViT-Base (no confirmado aquí) | no aplica | no disponible en esta ficha | otros términos (no confirmado aquí) | no confirmado aquí |
-| MAE ViT-B/16 | orden de ViT-Base (no confirmado aquí) | no aplica | no disponible en esta ficha | otros términos (no confirmado aquí) | no confirmado aquí |
-
-No se dispone de datos oficiales para establecer una comparativa cuantitativa con alternativas JEPA o de autoenmascaramiento. La tabla anterior solo señala familias conceptualmente próximas y no debe interpretarse como una comparación validada.
+| Modelo | Parametros (encoder) | Contexto / entrada | VOC mIoU | ADE20K mIoU | ImageNet attentive (%) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| PhiJEPA ViT-B/16 | 86M | imagen, divisible por 16 (224 px entrenamiento) | 69.3 | 30.7 | 75.6 | oist-license | Hugging Face (este repo) |
+| I-JEPA ViT-B/16 | 86M (ViT-B/16) | imagen | 61.4 | 25.4 | 73.7 | no disponible en la informacion | reentrenado por los autores para la comparativa |
+| DSeq-JEPA ViT-B/16 | 86M (ViT-B/16) | imagen | 63.8 | 28.3 | 75.8 | no disponible en la informacion | checkpoint publico |
+| PhiJEPA ViT-L/16 | no detallado (ViT-L/16) | imagen | 74.7 | 35.4 | 79.1 | oist-license | Hugging Face (OIST-MLDS-Unit/phijepa-vitl16) |
+| PhiJEPA ViT-H/16 | no detallado (ViT-H/16) | imagen | 75.9 | 36.7 | 80.5 | oist-license | Hugging Face (OIST-MLDS-Unit/phijepa-vith16) |
 
 ## Limitaciones y advertencias
 
-- Información documental mínima: la model card no describe arquitectura, datos de entrenamiento, tareas evaluadas ni interfaz de uso; cualquier despliegue exige una evaluación propia.
-- Sesgos conocidos: no disponibles. Si el modelo se entrenó con datos no documentados, pueden existir sesgos de dominio, geográficos o de representación que no es posible auditar con la información dada.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsas afinidades en espacios de representación o de comportamiento no previsto si se usa fuera del dominio de entrenamiento; no hay documentación que lo acote.
-- Limitaciones de contexto o idioma: al ser un modelo de visión, la ventana de contexto textual no aplica; no se declara cobertura de idiomas ni de dominios visuales.
-- Restricciones de licencia: la licencia "oist-licence" (other) remite a https://github.com/oist/PhiJEPA/blob/main/LICENSE. No se han verificado los términos de uso comercial; es obligatorio revisar el texto completo antes de cualquier uso en producción.
-- Mantenimiento: el modelo se creó y actualizó el 2026-12-27, sin descargas ni "likes" registrados; no hay señal de soporte activo ni de versiones corregidas.
-- Ausencia de benchmarks: no se han publicado métricas que permitan comparar rendimiento con alternativas; no debe asumirse calidad por la reputación del laboratorio.
-- Formatos y cuantización desconocidos: la ausencia de información sobre pesos y cuantizaciones complica la planificación de hardware y la integración en pipelines.
+- Alucinacion no aplica en el sentido generativo, pero las representaciones pueden degradarse fuera de la distribucion de ImageNet-1K (dominios medicos, satelite, etc.).
+- Sesgos: hereda los sesgos de ImageNet-1K en cuanto a composicion de clases y demografia de las imagenes de entrenamiento.
+- No soporta texto ni idiomas; es exclusivamente un codificador visual.
+- La licencia oist-license (other) debe revisarse antes de uso comercial; ademas, los pesos se entrenaron con ImageNet-1K, por lo que los usuarios deben cumplir tambien los terminos de acceso de ImageNet.
+- La entrada debe tener dimensiones divisibles por 16; los resultados publicados corresponden a evaluaciones a 448 px con caracteristicas congeladas, no a fine-tuning completo.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- El checkpoint corresponde a la epoca 399 del run del paper; no se publican variantes cuantizadas ni conversiones a otros formatos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OIST-MLDS-Unit/phijepa-vitb16
-- Licencia (según la model card): https://github.com/oist/PhiJEPA/blob/main/LICENSE
-- Repositorio PhiJEPA: https://github.com/oist/PhiJEPA
-- No se han encontrado otros enlaces (paper, blog, demo o repositorio adicional) en la información proporcionada.
+- Paper (arXiv): https://arxiv.org/abs/2611.27516
+- Codigo: https://github.com/oist/PhiJEPA
+- Licencia: https://github.com/oist/PhiJEPA/blob/main/LICENSE
+- Otros tamanos: https://huggingface.co/OIST-MLDS-Unit/phijepa-vitl16 y https://huggingface.co/OIST-MLDS-Unit/phijepa-vith16

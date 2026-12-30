@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Vecburn/VecitAI-Mini-0.1B-GGUF",
+  "slug": "vecburn-vecitai-mini-0-1b-gguf",
+  "author": "Vecburn",
+  "url": "https://huggingface.co/Vecburn/VecitAI-Mini-0.1B-GGUF",
+  "created_at": "2026-12-30T02:43:00.000Z",
+  "updated_at": "2026-12-30T02:54:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "vecitai",
+    "text-generation",
+    "en",
+    "base_model:Vecburn/VecitAI-Mini-0.1B",
+    "base_model:quantized:Vecburn/VecitAI-Mini-0.1B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 99011328,
+  "parameters_human": "99.0M",
+  "storage_bytes": 2477733792,
+  "storage_human": "2.5 GB",
+  "context_length": 512,
+  "base_model": "Vecburn/VecitAI-Mini-0.1B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

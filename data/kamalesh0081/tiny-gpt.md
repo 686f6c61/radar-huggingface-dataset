@@ -2,59 +2,54 @@
 
 ## Resumen
 
-tiny-gpt es un modelo de lenguaje de tipo GPT de 18,88 millones de parametros entrenado integramente desde cero por Kamalesh0081 en PyTorch, sin codigo de `transformers` ni pesos preentrenados. Incluye todas las etapas escritas a mano: tokenizador BPE a nivel de byte, arquitectura, optimizadores AdamW y Muon, bucle de entrenamiento, SFT, DPO/GRPO, cache KV, cuantizacion int8 y el bucle de agente. Su objetivo no es competir con modelos de produccion, sino servir como proyecto educativo reproducible de un pipeline completo de LLM.
+tiny-gpt es un modelo de lenguaje de 18,88 millones de parámetros desarrollado por Kamalesh0081, construido íntegramente desde cero en PyTorch sin reutilizar código de `transformers` ni pesos preentrenados. Incluye tokenizador BPE propio de 16.384 tokens, optimizadores AdamW y Muon, bucle de entrenamiento, SFT, DPO/GRPO, caché KV, cuantización int8 y bucle de agente, todo escrito a mano y entrenado en GPUs Kaggle T4 gratuitas.
 
-El modelo combina 1.000 millones de tokens de TinyStories (32,7 %) y FineWeb-Edu (67,3 %), seguido de SFT sobre 37.112 conversaciones y 200 pasos de GRPO centrados en recompensas de llamadas a herramientas. Soporta cuatro herramientas integradas (calculadora, conversion de unidades, fecha y busqueda de hechos) mediante un protocolo propio basado en `<|tool_call|>` y etiquetas de cierre personalizadas.
+El modelo está diseñado como proyecto educativo para demostrar el ciclo completo de entrenamiento de un LLM: preentrenamiento sobre 1.000 millones de tokens (32,7 % TinyStories y 67,3 % FineWeb-Edu), ajuste supervisado con 37.112 conversaciones sintéticas y 200 pasos de GRPO orientados a recompensas de llamadas a herramientas. Emplea una arquitectura transformer de 8 capas, anchura 384, atención con consultas agrupadas (6 cabezas de consulta y 2 de clave-valor), embeddings rotatorios, SwiGLU, pre-RMSNorm y QK-norm, con una ventana de contexto de 1.024 tokens.
 
-Es relevante ahora por su transparencia y bajo coste: se entreno en 2,3 horas sobre dos GPU Kaggle T4 y se distribuye bajo licencia MIT, lo que permite inspeccionar y reutilizar cada componente para investigacion educativa sobre entrenamiento, alineamiento con RL y agentes de herramientas en modelos muy pequenos.
+Es relevante ahora como referencia didáctica de bajo coste computacional: cabe en CPU, pesa 72 MB en fp32 y 18 MB en int8, y demuestra técnicas modernas (GRPO, Muon, atención con consultas agrupadas) en un modelo reproducible con licencia MIT. No obstante, el propio autor advierte de que no es un asistente útil: llama a cuatro herramientas, mantiene conversaciones breves, escribe historias simples y comete errores factuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only GPT con pre-RMSNorm, embeddings rotatorios (RoPE), SwiGLU, grouped-query attention (GQA) y QK-norm, sin sesgos |
-| Parametros totales | 18,88 M (embedding y cabeza de salida atados) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only con pre-RMSNorm, embeddings rotatorios, SwiGLU, atencion con consultas agrupadas (GQA) y QK-norm, sin sesgos |
+| Parametros totales | 18,88 M (embedding y cabeza de salida compartidos) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | fp32 (72 MB) e int8 en carga (18 MB, misma calidad medida) |
+| Tipos de cuantizacion | fp32 (72 MB) e int8 en tiempo de carga (18 MB, misma calidad medida) |
 | Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `model.pt` (`{"model": state_dict, "config": {...}}`, compatible con `torch.load(..., weights_only=True)`) y `config.json`; tokenizador en `tokenizer.json` |
-
-Detalles de forma: 8 capas, ancho 384, 6 cabezas de consulta y 2 cabezas key-value, tokenizador BPE a nivel de byte propio con 16.384 tokens en el vocabulario.
+| Formato de pesos | `model.pt` (state_dict de PyTorch + config), `config.json`, `tokenizer.json`; no compatible con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only clasico con optimizaciones modernas: normalizacion RMS previa a cada subcapa, embeddings rotatorios para posicion, activacion SwiGLU en las MLP, atencion grouped-query con 6 cabezas de consulta y 2 de key-value, y QK-norm. No hay sesgos en las proyecciones y los pesos del embedding de entrada estan atados con la cabeza de salida, lo que reduce el recuento de parametros. La inferencia puede ejecutarse por completo en CPU y se distribuye un cache KV propio.
+El modelo sigue una arquitectura transformer decoder-only de 8 capas y anchura 384, con 6 cabezas de consulta y 2 cabezas de clave-valor (atencion con consultas agrupadas), embeddings rotatorios, normalizacion pre-RMSNorm, activacion SwiGLU, QK-norm y sin terminos de sesgo. Los embeddings de entrada y la cabeza de salida estan atados, lo que reduce el recuento de parametros a 18,88 millones. El tokenizador es un BPE a nivel de bytes propio con 16.384 tokens, que incluye tokens especiales de chat y de llamada a herramienta.
 
-El entrenamiento se organiza en tres fases. La fase de preentrenamiento consumio 1.000 millones de tokens con una mezcla del 32,7 % de TinyStories y un 67,3 % de FineWeb-Edu, usando Muon y AdamW con un schedule warmup-stable-decay durante 2,3 horas en dos T4. La perdida de validacion medida fue de 0,533 bits por byte en historias y 1,162 bits por byte en texto web. La fase de SFT se realizo sobre 37.112 conversaciones sinteticas (dialogos con herramientas, peticiones de historias de TinyStoriesInstruct y chat cotidiano de SmolTalk), aplicando la perdida unicamente en los turnos del asistente. La fase final aplico 200 pasos de GRPO con recompensas de llamada de herramienta, siendo esta la version publicada.
-
-El protocolo de herramientas es textual: el modelo emite `<|tool_call|>{"name": ..., "arguments": {...}}<|end|>` y un bucle agente en `agent/loop.py` ejecuta la llamada y devuelve el resultado al contexto. Las cuatro herramientas son calculadora, conversion de unidades, fecha y una busqueda de hechos integrada de escassa cobertura.
+El preentrenamiento consume 1.000 millones de tokens mezclando TinyStories (32,7 %) y FineWeb-Edu (67,3 %), con una programacion de tasa de aprendizaje warmup-stable-decay y los optimizadores Muon y AdamW, completandose en 2,3 horas sobre dos T4. Las bits por byte de validacion fueron 0,533 en historias y 1,162 en texto web. El ajuste supervisado emplea 37.112 conversaciones (dialogos sinteticos de herramientas, peticiones de historias de TinyStoriesInstruct y chat cotidiano de SmolTalk), calculando la perdida solo sobre los turnos del asistente. Finalmente, se aplican 200 pasos de GRPO (optimizacion de politica relativa a grupo) con recompensas basadas en llamadas a herramientas; esta es la version publicada. Las conversaciones de SFT son publicas en Kaggle.
 
 ## Capacidades
 
-- Generacion de texto en ingles, con vocabulario de 16.384 tokens y ventana de 1.024 tokens.
-- Llamada a cuatro herramientas mediante un formato textual especifico: `calculator`, `convert`, `date` y `search` (hechos pequeno integrado).
-- Ejecucion dentro de un bucle agente multi-paso implementado en `agent/loop.py`.
-- Conversacion breve de uso cotidiano y generacion de microrrelatos simples.
-- Escritura de codigo: no disponible documentada; el modelo no esta entrenado de forma especifica para programacion.
-- Razonamiento matematico: limitado a lo que cubre la herramienta de calculadora; no hay cadena de pensamiento ni modo thinking.
-- Multilingue: solo ingles.
-- Vision y audio: no disponibles.
+- Generacion de texto en ingles y narracion de historias sencillas.
+- Llamada a herramientas (tool calling) con formato `<|tool_call|>{"name": ..., "arguments": {...}}<|end|>`, gestionado por `agent/loop.py`.
+- Cuatro herramientas integradas: `calculator`, conversion de unidades, `date` y una busqueda factual pequena integrada.
+- Conversacion multiturno en ventana de 1.024 tokens con etiquetas de chat especiales.
+- Razonamiento de varios pasos limitado a traves del bucle de agente.
+- Soporte de inferencia en CPU, con opcion de pesos int8.
+- No soporta vision, audio ni otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Aprendizaje de pipelines completos de LLM: el propio autor lo describe como proyecto educativo; sirve para estudiar tokenizador BPE propio, bucle de entrenamiento, SFT, GRPO, cache KV, int8 y bucle de agente sobre un modelo que cabe en cualquier portatil.
-- Experimentacion con RL de bajo coste: 200 pasos de GRPO sobre un modelo de 18,88 M con recompensas programaticas permiten probar rapidamente variantes de recompensa o de curriculum en una GPU T4 o incluso en CPU por la anchura de 384 y 8 capas.
-- Prototipado de agentes con tool calling educativo: integrar el bucle `agent/loop.py` en un cuaderno para ensenar como se disena un protocolo textual de llamada a herramientas y como se realimenta el resultado.
-- Evaluacion comparativa de cuantizacion: comparar manualmente `model.pt` fp32 (72 MB) con int8 en carga (18 MB) usando los conjuntos de evaluacion publicados en la model card, para medir la degradacion en un modelo pequeno.
-- Generacion de historias muy cortas en aplicaciones de demostracion: los datos de TinyStories permiten respuestas narrativas simples, utiles para tutoriales de interfaz de chat sin coste de API.
-- Investigacion sobre fallos de generalizacion en frases nuevas: la model card documenta tasas de exito del 67,6-68,5 % en formulaciones no vistas, convirtiendolo en un corpus util para estudiar como el SFT con plantillas sinteticas sobreajusta a la redaccion.
-- Ensenanza de infraestructura de inferencia: el plan pendiente de kernels C++/Rust y kernels int8 fusionados, mas las metricas PyTorch ya disponibles, permiten disenar ejercicios de optimizacion de inferencia con un modelo de 18,88 M.
+- Aprendizaje y docencia de entrenamiento de LLMs: sirve para estudiar de forma completa el ciclo preentrenamiento, SFT y GRPO con un modelo que cabe en un T4 y cuyo codigo es enteramente propio.
+- Experimentacion con llamadas a herramientas en entornos controlados: el bucle de agente ejecuta el calculo y devuelve el resultado, ideal para investigar recompensas de GRPO sobre herramientas.
+- Evaluacion de tecnicas de optimizacion: comparar Muon frente a AdamW, GQA frente a atencion multicabeza completa, o efectos de int8 frente a fp32 con un modelo de 18,9 M de parametros.
+- Generacion de cuentos cortos y prototipos narrativos: entrenado con TinyStories, puede producir historias simples de una o varias frases.
+- Agente educativo en prototipos de demostracion web: el Space `tiny-gpt-demo` permite probar chat y llamadas a herramientas sin instalacion.
+- Pruebas de despliegue ligero en CPU: 18 MB en int8 hacen viable integrar el modelo en entornos sin GPU para pruebas de integracion de bucle de agente.
+- Investigacion sobre fallos de alineacion: sus tasas conocidas de llamada erronea y de invocacion de herramientas innecesarias lo convierten en caso de estudio para analizar comportamiento de agentes pequenos.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la model card son las tasas de exito por turno de llamada a herramienta (proporcion de turnos cuyo resultado es correcto, con una semilla, sobre historias de conversacion fijas):
+El autor publica una evaluacion propia de llamadas a herramientas (proporcion de turnos con resultado correcto, una semilla, sobre historias de conversacion fijas):
 
 | Conjunto | Solo SFT | SFT + GRPO (modelo publicado) |
 |---|---|---|
@@ -63,49 +58,41 @@ Los unicos resultados publicados en la model card son las tasas de exito por tur
 | Tras una historia, formulaciones vistas | 86,6 % | 95,3 % |
 | Tras una historia, formulaciones nuevas | 50,6 % | 64,9 % |
 
-Ademas, la model card indica que en formulaciones nuevas la tasa de respuestas correctas en texto plano cayo del 77,8 % al 60,9 % tras GRPO (el modelo tiende a llamar a herramientas cuando deberia responder solo).
-
-Perdida de validacion de preentrenamiento: 0,533 bits por byte en historias y 1,162 bits por byte en texto web. No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+Ademas, se reportan bits por byte de validacion del preentrenamiento: 0,533 en historias y 1,162 en texto web. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 72 MB con pesos fp32 y 18 MB con int8 en carga; la model card indica que una CPU es suficiente y no se requiere GPU.
-- GPU recomendadas: el entrenamiento se realizo en dos Kaggle T4; cualquier GPU con al menos 1 GB de VRAM basta para inferencia; no hay necesidades de H100 o RTX 4090.
-- Cabe en GPU consumer: si, en cualquier GPU consumer actual (y tambien en CPU, que es el uso recomendado en la documentacion).
-- Despliegue: no funciona con `transformers` porque usa codigo propio; se ejecuta mediante `scripts/chat.py` del repositorio y un servidor HTTP esta planificado pero no construido. No hay soporte anunciado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El plan pendiente de kernels C++/Rust e int8 fusionados confirma que el int8 actual ahorra memoria pero no acelera en PyTorch.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (pesos de 72 MB) y menos de 0,5 GB en int8 (18 MB), mas la cache KV para 1.024 tokens.
+- GPU recomendadas: no requiere GPU; es funcional en CPU. En GPU, cualquier tarjeta con al menos 1 GB de VRAM es suficiente (T4, RTX 3060, RTX 4090, A100, H100).
+- Cabe en cualquier GPU de consumo, incluso integradas, por su tamano.
+- Opciones de despliegue: script propio `scripts/chat.py` (con `--int8` para pesos int8); no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no usa pesos ni arquitectura de `transformers`.
+- Latencia y throughput estimados: no disponible. El autor indica que la cuantizacion int8 reduce memoria pero no aporta velocidad en PyTorch, y esta pendiente de kernels fusionados en C++/Rust.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kamalesh0081/tiny-gpt | 18,88 M | 1.024 tokens | MIT | Hugging Face + GitHub, formato PyTorch propio |
-| GPT-2 small (referencia) | 124 M | 1.024 tokens | MIT | Hugging Face, `transformers` |
-| TinyStories-1M | 1 M | no disponible | MIT (Small LMs) | Hugging Face, `transformers` |
-| SmolLM-135M | 135 M | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Distribucion | Notas |
+|---|---|---|---|---|---|
+| tiny-gpt (Kamalesh0081) | 18,88 M | 1.024 | MIT | Hugging Face + propio codigo PyTorch | Preentrenado, SFT y GRPO desde cero; tool calling integrado |
+| TinyStories (~10-33 M) | ~10-33 M | 256-1.024 | CDLA-Sharing-1.0 (datos) | Hugging Face | Entrenado solo en TinyStories; generacion de cuentos |
+| SmolLM-135M | 135 M | 2.048 | Apache-2.0 | Hugging Face, compatible con `transformers` | Mas grande y con soporte estandar de despliegue |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache-2.0 | Hugging Face, vLLM/llama.cpp | Mucho mayor tamano y contexto; mejor rendimiento general |
 
-Comparativa de rendimiento cuantitativo: no disponible, ya que los unicos datos publicados de tiny-gpt son las tasas de llamada a herramienta, que ninguno de los modelos alternativos documenta en la misma metrica. tiny-gpt se distingue de los tres por incorporar tool calling, un protocolo de agente y un entrenamiento de SFT + GRPO; y se distingue de GPT-2 small por pesar 6,5 veces menos y usar un codebase completamente propio.
+La ventaja de tiny-gpt es la trazabilidad total del entrenamiento y un coste minino de despliegue; sus alternativas de mayor tamano ofrecen mejor calidad y compatibilidad con herramientas estandar.
 
 ## Limitaciones y advertencias
 
-- El autor lo describe explicitamente como proyecto educativo, no como asistente util. Llamadas a herramientas en redacciones nuevas fallan aproximadamente 1 de cada 3 veces.
-- Tendencia a invocar herramientas cuando procede responder en texto plano: el propio GRPO empeora este aspecto segun la model card (del 77,8 % al 60,9 % en redacciones nuevas).
-- Respuestas factuales poco fiables; las historias pierden el hilo narrativo.
-- Solo ingles; no hay soporte multilingue.
-- Sin filtrado de seguridad ni alineamiento mas alla de SFT + GRPO; no debe usarse en casos con impacto real.
-- Riesgo de alucinacion alto en preguntas factuales; la herramienta `search` es de cobertura limitada.
-- Contexto corto (1.024 tokens), lo que limita conversaciones de mas de unos pocos turnos con historial extenso.
-- El codigo de inferencia es propio y no se integra con el ecosistema `transformers`; no hay todavia servidor HTTP ni soporte LangChain.
-- Licencia MIT para pesos y codigo, pero los datos de entrenamiento conservan sus licencias: TinyStories y TinyStoriesInstruct (CDLA-Sharing-1.0), FineWeb-Edu (ODC-BY 1.0) y SmolTalk (Apache-2.0). La mitigacion de esas obligaciones en usos derivados debe revisarse antes de redistribuir.
-- Repositorio con 0 descargas y 1 like en Hugging Face; no existe validacion comunitaria independiente de las metricas publicadas.
-- Los kernels optimizados en C++ y Rust estan planificados pero no implementados, por lo que no hay rendimiento de inferencia medido que compita con el ecosistema de alto rendimiento.
+- Sesgos conocidos: entrenado sin filtrado de seguridad ni alineacion; datos de FineWeb-Edu, SmolTalk y TinyStories pueden introducir sesgos no medidos.
+- Alta tasa de error en formulaciones nuevas: aproximadamente 1 de cada 3 turnos de herramienta falla con frases distintas a las de entrenamiento.
+- Llama a herramientas cuando deberia responder en texto: GRPO agravo este comportamiento (las respuestas correctas en texto plano cayeron del 77,8 % al 60,9 % en formulaciones nuevas).
+- Riesgo elevado de alucinacion: las respuestas factuales no son fiables y las historias pierden el hilo.
+- Limitacion de idioma y contexto: solo ingles y 1.024 tokens de ventana.
+- Restricciones de licencia: los pesos y el codigo son MIT, pero los datos conservan sus licencias (TinyStories y TinyStoriesInstruct CDLA-Sharing-1.0, FineWeb-Edu ODC-BY 1.0, SmolTalk Apache-2.0); conviene revisarlas en uso derivado.
+- No usar en produccion ni en aplicaciones con consecuencias reales; el propio autor lo describe como proyecto de aprendizaje y no como asistente util.
+- No es compatible con `transformers`, vLLM ni llama.cpp, lo que limita su integracion en infraestructura estandar.
 
 ## Enlaces
 
-- Pagina en Hugging Face: https://huggingface.co/Kamalesh0081/tiny-gpt
-- Repositorio de codigo, decisiones de diseno y experimentos: https://github.com/KAMALESH0081/tiny-gpt
-- Conversaciones SFT publicas: https://www.kaggle.com/datasets/kamal2026/tinygpt-sft-conversations
-- Datos de preentrenamiento: https://huggingface.co/datasets/roneneldan/TinyStories
-- Datos de instrucciones de historias: https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct
-- Datos web: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Datos de chat cotidiano: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Modelo en Hugging Face: https://huggingface.co/Kamalesh0081/tiny-gpt
+- Demo en navegador: https://huggingface.co/spaces/Kamalesh0081/tiny-gpt-demo
+- Codigo y experimentos: https://github.com/KAMALESH0081/tiny-gpt
+- Dataset de conversaciones SFT: https://www.kaggle.com/datasets/kamal2026/tinygpt-sft-conversations

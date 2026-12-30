@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Zen Pro (`zenlm/zen-pro`) es un preset de dominio de 8.190.735.360 parámetros (~8,2 B) publicado por Zen LM, proyecto co-desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation. Es un modelo de generación de texto en inglés, empaquetado para la librería `transformers` y con licencia Apache-2.0, que la documentación describe como un preset de pesos compartidos (*shared-weight domain preset*).
+Zen Pro es un punto de control de 8B de parametros de la familia Zen LM, co-desarrollado por Hanzo AI, Inc. (San Francisco) y Zoo Labs Foundation, una entidad sin animo de lucro estadounidense 501(c)(3). El modelo se publica como un unico repositorio canonico de pesos que sirve a siete presets de dominio (Pro, Finance, Legal, Medical, Multilingual, SQL y Translate), todos compartiendo exactamente los mismos pesos y diferenciandose unicamente mediante el system prompt.
 
-El aviso de la model card es relevante para cualquier evaluación: `zen-pro`, `zen-finance`, `zen-legal`, `zen-medical`, `zen-multilingual`, `zen-sql` y `zen-translate` son presets construidos sobre el mismo checkpoint base de 8B, no siete modelos entrenados de forma independiente. Para modelos propios del proyecto, la documentación remite a Zen 7 (`zenlm/zen7`) y Zen 6 (`zenlm/zen6`).
+Con 8.190.735.360 parametros y pesos en safetensors distribuidos en cuatro shards (16,4 GB de repositorio), Zen Pro esta etiquetado como qwen3 en los metadatos del Hub y se distribuye bajo licencia Apache-2.0. El factor relevante ahora es el empaquetado: en lugar de duplicar 98,3 GB de pesos identicos en siete repositorios separados, el autor concentra la distribucion en un solo punto de control y resuelve el comportamiento especializado por dominio a traves de instrucciones de sistema.
 
-Su interés práctico se limita a un caso concreto: una base de 8B con licencia permisiva, etiquetada como conversacional y compatible con endpoints, para despliegues ligeros en inglés. La ficha pública no documenta arquitectura interna, longitud de contexto, datos de entrenamiento ni benchmarks, por lo que esas dimensiones quedan como "no disponible" y deben verificarse antes de cualquier uso en producción.
+La relevancia practica reside en su caracter generalista con preset de dominio, su licencia permisiva sin restricciones comerciales conocidas y su integracion directa con `transformers` y TGI. El modelo esta declarado para ingles y multilingue, aunque la lista de idiomas del Hub solo consigna `en`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag de la librería: qwen3; documentación de transformador más allá de eso no disponible) |
-| Parametros totales | 8.190.735.360 (~8,2 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; el repositorio usa safetensors (se asume compatibilidad estándar con cuantización de transformers, no confirmada por el autor) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only de la familia Qwen3 (etiqueta `qwen3` en metadatos); detalles de atencion y capas no disponibles |
+| Parametros totales | 8.190.735.360 (aproximadamente 8,2 mil millones) |
+| Parametros activos | No aplica: no es un modelo MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio solo publica safetensors en precision completa; no se ofrecen GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | Ingles declarado en el campo `language`; la model card menciona `multilingual` y un preset Multilingual, pero no enumera idiomas concretos |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 16,4 GB) |
+| Formato de pesos | Safetensors en 4 shards; repositorio de 16,4 GB; tambien compatible con `endpoints_compatible` y TGI |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura: únicamente etiqueta el modelo con `qwen3` y `transformers` y lo declara de tipo `text-generation`. El recuento de pesos completos registrado en los metadatos del Hub es de 8.190.735.360 parámetros, coherente con un modelo denso de ~8B, y el repositorio ocupa 16,4 GB, lo que corresponde aproximadamente a pesos en bfloat16/float16 (unos 2 bytes por parámetro).
+Zen Pro es un transformer decoder-only de aproximadamente 8,2 mil millones de parametros, etiquetado como `qwen3` en los metadatos del Hub, lo que sugiere que los pesos derivan de la arquitectura Qwen3. La model card no documenta detalles de configuracion como numero de capas, cabezas de atencion, tipo de atencion (estandar o de ventana deslizante), dimensiones del feed-forward ni vocabulario. Tampoco se describe ningun componente hibrido, MoE o SSM: es un modelo denso convencional.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF, DPO u otras etapas de alineamiento, ni sobre innovaciones técnicas (atención lineal, decodificación especulativa o modo de razonamiento). El aviso de "shared-weight domain preset" indica que este checkpoint comparte pesos con otras variantes de dominio del mismo catálogo, pero no detalla el procedimiento de ajuste aplicado (fine-tuning, prompting de sistema u otro) para dar lugar a la variante "pro".
+No hay informacion publicada sobre el entrenamiento: ni numero de tokens, ni composicion del corpus, ni si hubo ajuste con RLHF, DPO o SFT posterior. El punto de control se distribuye como un repositorio unico que sirve siete perfiles de dominio (Pro, Finance, Legal, Medical, Multilingual, SQL y Translate), y el autor afirma explicitamente que los siete presets comparten los mismos pesos, seleccionandose el comportamiento mediante el system prompt en lugar de mediante pesos especializados. La innovacion tecnica destacable es, por tanto, de empaquetado y distribucion, no de arquitectura. Los metadatos confirman que los pesos pueden cargarse con `AutoModelForCausalLM` y `AutoTokenizer` y que existen plantillas de chat aplicables con `apply_chat_template`.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según el pipeline y la etiqueta `conversational`.
-- Compatibilidad con la librería `transformers` mediante `AutoModelForCausalLM` y `AutoTokenizer`, con carga estándar (`torch_dtype="auto"`, `device_map="auto"`).
-- Etiqueta `endpoints_compatible`, orientada a su despliegue en endpoints gestionados compatibles con el formato de la API de text-generation.
-- Soporte de tool calling / function calling: no disponible en la documentación.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
-- Capacidades multilingües: no disponibles; la model card declara únicamente inglés.
-- Capacidades de visión, audio, modo de pensamiento o razonamiento explícito: no disponibles.
+- Generacion de texto en ingles y, segun el autor, capacidad multilingue a traves del preset Multilingual.
+- Razonamiento general, redaccion y analisis bajo el preset Pro por defecto.
+- Analisis de documentos financieros, terminologia financiera y analisis de presentaciones y memorias, mediante el preset Finance.
+- Extraccion de clausulas, resumen de documentacion legal y organizacion de notas de cumplimiento mediante el preset Legal.
+- Sintesis de literatura biomedica y terminologia clinica mediante el preset Medical.
+- Razonamiento sobre esquemas relacionales y generacion de SQL limpio y de solo lectura mediante el preset SQL.
+- Traduccion fiel e idiomatica entre pares de idiomas mediante el preset Translate.
+- Conversaciones multi-turno mediante plantilla de chat, con roles de sistema y usuario.
+- Compatibilidad declarada con text-generation-inference y endpoints compatibles, lo que habilita integrarlo como servicio.
+- No se documentan capacidades de tool calling, uso de agentes, razonamiento multi-paso explicito, modo de pensamiento, vision, audio ni ejecucion de codigo. Tampoco se describen modos de decodificacion especulativa.
 
 ## Casos de uso
 
-- Chatbot de asistencia en inglés para dominios internos: el modelo puede servir como back-end de conversaciones multi-turno mediante `transformers` o un endpoint compatible; su tamaño de 8B permite desplegarlo en una sola GPU consumer. La ventana de contexto real debe validarse empíricamente porque el autor no la publica.
-- Primer punto de integración en pipelines de `transformers`: el script de arranque publicado (`AutoModelForCausalLM.from_pretrained`) permite incluirlo en prototipos de generación de texto y evaluación con licencia Apache-2.0, sin negociación de términos propietarios.
-- Generación de texto para prototipado de producto: para equipos que necesitan un modelo en inglés con licencia permisiva y pesos en safetensors, sirve como tarea de referencia antes de escalar a un modelo propio del proyecto como Zen 7.
-- Redacción de borradores en inglés en flujos de contenido: resúmenes, paráfrasis y primeros borradores en un punto final compatible con text-generation, con revisión humana previa a publicación.
-- Comparación dentro del catálogo Zen LM: al ser un preset de pesos compartidos, puede usarse como línea base para medir la diferencia funcional frente a `zen-finance`, `zen-legal`, `zen-medical`, `zen-sql` o `zen-translate` sobre el mismo backbone de 8B.
-- Laboratorio de cuantización y despliegue: un checkpoint de 8,2 B con licencia Apache-2.0 y licencia permisiva es una muestra razonable para medir memoria, latencia y compatibilidad con servidores de inferencia, siempre que se documenten los resultados obtenidos, dado que el autor no los publica.
+- Generacion de SQL sobre esquemas reales: cargando el preset SQL, el modelo recibe el DDL o la descripcion del esquema y produce consultas estandar y de solo lectura, lo que encaja en herramientas internas de BI y asistencia a analistas que necesitan consultas correctas sin acceso de escritura.
+- Analisis de documentacion financiera: con el preset Finance, el modelo resumira informes anuales, memorias y notas sobre metricas sin emitir recomendaciones personalizadas de inversion, util para equipos de back office que hacen extraccion cerca de material regulatorio.
+- Revision preliminar de contratos: el preset Legal permite extraer clausulas y organizar notas de cumplimiento antes de la revision por un jurista humano, un caso viable porque los 8B caben en una unica GPU consumer y el coste por documento es bajo.
+- Sintesis de literatura biomedica: el preset Medical orienta la tarea hacia terminologia clinica y resumenes orientativos de articulos, con la advertencia de que no se ofrece diagnostico ni tratamiento; encaja en plataformas internas de busqueda bibliografica.
+- Traduccion documental: el preset Translate cubre la traduccion de pasajes escritos preservando tono y formato, adecuado para pipelines de localizacion de contenido que ya son compatibles con transformers.
+- Asistente conversacional general y atencion al cliente: mediante la plantilla de chat, el modelo sostiene conversaciones por turnos en ingles, con la ventaja de una licencia Apache-2.0 que no exige permiso adicional para uso comercial; la ventana de contexto no esta documentada, por lo que habria que medirla antes de fijar politicas de memoria.
+- Evaluacion rapida en produccion: dado que el autor ofrece un unico repositorio de pesos para siete presets, un equipo puede levantar una sola instancia en TGI con `endpoints_compatible` y cambiar de perfil por system prompt en lugar de mantener siete despliegues, reduciendo huella de memoria y coste operativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye datos de MMLU, HumanEval, GSM8K ni otras evaluaciones, y tampoco cifras de latencia o throughput. El recuento de descargas (140) y de likes (0) en el Hub no constituye una medida de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: alrededor de 16 a 17 GB solo para pesos, más memoria para la caché KV y los estados de activación; el repositorio de safetensors ocupa 16,4 GB, lo que confirma el orden de magnitud.
-- GPU de centro de datos: A100 (40/80 GB) y H100 (80 GB) permiten cargar bloques de fp16 con margen amplio; L40S (48 GB) también con holgura.
-- GPU consumer: un checkpoint de ~8,2 B en fp16 no cabe cómodamente en una RTX 4090 (24 GB) si se requiere contexto largo o lotes amplios; en cuantizaciones de 8 bits o inferiores (no publicadas por el autor) el encaje en 24 GB y en tarjetas de 16 GB se vuelve plausible y debe medirse.
-- Opciones de despliegue: `transformers` (soporte declarado), text-generation-inference (etiqueta del Hub), endpoints compatibles; vLLM, llama.cpp u Ollama no están confirmados por la documentación, y no hay ficheros GGUF en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 16,4 GB solo para pesos, mas la memoria del cache KV; con contexto moderado conviene presupuestar 18-22 GB.
+- En cuantizacion no oficial, estimaciones orientativas para 8,2B: alrededor de 5-6 GB en 4 bits y 9-10 GB en 8 bits. Ninguna cuantizacion GGUF esta publicada por el autor, asi que estos valores son calculos de referencia, no datos verificados.
+- GPU recomendadas: una A100 40 GB, H100 o L40S cubre la precision completa con holgura; una RTX 4090 (24 GB) o RTX A6000 (48 GB) son aptas para bf16 con contexto por confirmar; GPUs consumer de 16 GB (RTX 4060 Ti, RTX 4070 Ti Super en configuración) solo son viables con cuantizacion.
+- Despliegue: es opcion directa `transformers` con `device_map="auto"`, y el repositorio declara compatibilidad con `text-generation-inference` y endpoints compatibles. vLLM, llama.cpp, Ollama y TGI no estan confirmados en la documentacion; solo TGI esta explicitamente referenciado en los tags.
+- Latencia y throughput: no disponibles. No hay datos publicados de tokens por segundo, tiempo a primer token ni memoria del cache KV.
+- Multiples presets: al compartir los mismos pesos, los siete perfiles de dominio pueden servirse desde una unica instancia cambiando el system prompt, lo que evita multiplicar el consumo de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| zenlm/zen-pro | ~8,2 B | no disponible | no disponible | Apache-2.0 | Hugging Face, 140 descargas |
-| zenlm/zen7 | no disponible | no disponible | no disponible | no disponible | Hugging Face (citado como modelo principal) |
-| zenlm/zen6 | no disponible | no disponible | no disponible | no disponible | Hugging Face (citado como modelo principal) |
-| Otros presets del mismo backbone (`zen-finance`, `zen-legal`, etc.) | ~8,2 B (pesos compartidos) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Zen Pro (zenlm/zen-pro) | 8,19B densos | No disponible | Apache-2.0 | Hub: safetensors, transformers; 198 descargas | Siete presets de dominio sobre un unico repositorio |
+| Qwen3 8B | ~8B densos (la etiqueta `qwen3` sugiere relacion arquitectonica) | No disponible en esta ficha | Apache-2.0 (estandar de la familia Qwen3) | Ampliamente disponible con cuantizaciones GGUF | Base de referencia plausible; no se ha verificado relacion de pesos |
+| Llama 3.1 8B Instruct | 8,03B densos | No disponible en esta ficha | Licencia comunitaria de Meta | Hub con cuantizaciones multiples | Requiere aceptar terminos comunitarios; no es Apache-2.0 |
+| Mistral 7B Instruct | 7,24B densos | No disponible en esta ficha | Apache-2.0 | Hub con cuantizaciones GGUF | Menor numero de parametros y sin presets de dominio documentados |
 
-La propia documentación advierte de que los presets comparten pesos con el mismo checkpoint base de 8B; compararlos entre sí mide, como mucho, la capa de ajuste o de configuración, no modelos independientes. Fuera del catálogo Zen LM no se han aportado modelos comparables en la información disponible.
+La comparacion solo es estructural: no hay benchmarks publicados de Zen Pro que permitan contrastar calidad frente a Qwen3 8B, Llama 3.1 8B o Mistral 7B. El dato verificable es que Zen Pro declara Apache-2.0, igual que Qwen3 y Mistral, mientras Llama 3.1 impone terminos comunitarios. La ventaja diferencial espanada es el empaquetado de siete dominios en un repositorio unico.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado de forma independiente: comparte pesos con seis presets hermanos, según el aviso oficial; no debe presentarse como un modelo diferenciado en evaluaciones comparativas.
-- Ausencia total de benchmarks publicados: sin MMLU, HumanEval, GSM8K ni evaluaciones de seguridad, no hay evidencia cuantitativa de calidad frente a alternativas de 8B.
-- Idiomas: solo inglés declarado; el uso en castellano u otros idiomas no está respaldado por la documentación.
-- Longitud de contexto desconocida: cualquier diseño que dependa de ventanas largas requiere medición previa; no se debe asumir el contexto típico de la familia Qwen3 solo por la etiqueta.
-- Riesgo de alucinación: no se documentan mecanismos de mitigación, etapas de alineamiento ni tasas de error medidas; en producción se recomienda validación de salidas y citas.
-- Sesgos: no disponible; no se publica información sobre datos de entrenamiento ni auditorías.
-- Licencia Apache-2.0: permite uso comercial, modificación y redistribución con atribución y conservación del NOTICE; conviene revisar `LICENSE` y `NOTICE` del repositorio antes de redistribuir.
-- Trazabilidad: la model card mezcla información de producto (organización, cargos, enlaces) con la ficha técnica y no incluye detalles de arquitectura ni de entrenamiento, lo que dificulta la reproducibilidad.
-- Cuantizaciones y formatos alternativos (GGUF, AWQ, GPTQ) no están publicados; cualquier cifra de VRAM o latencia en esos formatos deberá obtenerse mediante pruebas propias.
+- Sesgos conocidos: no documentados; el autor no describe evaluaciones de sesgo ni analisis de datos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de tasa de alucinacion. En los presets Finance, Legal y Medical las salidas deben tratarse como borradores, y la propia model card advierte de que no se ofrece asesoramiento de inversion, legal ni medico; conviene anadir revision humana y filtros de salida.
+- Contexto: no disponible; no se puede dimensionar la longitud maxima de entrada y hay que medirla empiricamente antes de disenar workflows de documentos largos.
+- Idiomas: el campo `language` del Hub solo recoge `en`; el soporte multilingue se declara en la model card pero sin listado de idiomas ni evaluaciones. Para espanol u otras lenguas hay que validar calidad antes de produccion.
+- Cuantizaciones: no hay GGUF, AWQ, GPTQ ni instrucciones de cuantizacion oficiales, lo que dificulta el despliegue en GPUs consumer o en entornos con llama.cpp y Ollama.
+- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion; deben conservarse los archivos `LICENSE` y `NOTICE` del repositorio. No se han identificado clausulas adicionales, pero los terminos aplicables de la familia Qwen3, si los pesos derivan de ella, no se detallan en la model card y conviene verificarlos.
+- Licencia y atribucion: la ficha data de 2026-02-27 con actualizacion de 2026-12-27; el modelo tiene 198 descargas y 0 likes, por lo que existe poca validacion de la comunidad.
+- Empaquetado de dominios: los siete presets son instrucciones de sistema, no pesos especializados; el rendimiento en cada dominio dependera sensiblemente de la calidad del prompt y no esta avalado por evaluaciones publicadas.
+- Advertencia de produccion: no hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si existio alineacion; el riesgo de comportamiento impredecible en entradas adversariales y de fuga de datos de entrenamiento es desconocido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zenlm/zen-pro
-- Colección Zen Pro 8B: https://huggingface.co/collections/zenlm/zen-pro-8b-language-model
-- Zen 7: https://huggingface.co/zenlm/zen7
+- Coleccion Zen Pro 8B: https://huggingface.co/collections/zenlm/zen-pro-8b-language-model
+- Zen 7 (modelo independiente de referencia): https://huggingface.co/zenlm/zen7-35b-a3b
 - Zen 6: https://huggingface.co/zenlm/zen6
-- Sitio del proyecto: https://zenlm.io
-- Documentación: https://docs.zenlm.io
+- Sitio de Zen LM: https://zenlm.io
+- Documentacion: https://docs.zenlm.io
 - Blog: https://blog.zenlm.io
-- Publicaciones: https://papers.zenlm.io
+- Articulos: https://papers.zenlm.io
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo

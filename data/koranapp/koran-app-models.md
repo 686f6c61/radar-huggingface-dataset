@@ -2,93 +2,95 @@
 
 ## Resumen
 
-KoranApp/koran-app-models es un repositorio de modelos de reconocimiento automático del habla (ASR) en árabe orientado a la recitación del Corán, publicado por el desarrollador KoranApp. El artefacto principal es `quran-letters-int8-v1.onnx`, una copia sin modificar del modelo cuantizado a int8 de `mrmuminov/quran-fastconformer-ctc-ar`, que a su vez deriva de `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0`. El objetivo es que una aplicación móvil descargue el modelo una sola vez y realice la inferencia completamente en el dispositivo, sin depender de la nube.
+KoranApp/koran-app-models es un repositorio de modelos de reconocimiento automático del habla (ASR) en árabe orientados a una aplicación de aprendizaje del Corán. El repositorio lo publica el usuario KoranApp y agrupa varios artefactos en formato ONNX, además de dos binarios heredados en formato GGML para whisper.cpp. El modelo principal es `quran-letters-int8-v1.onnx` (174 MB), una copia sin modificar del `model_int8.onnx` de mrmuminov/quran-fastconformer-ctc-ar, que a su vez deriva de NVIDIA stt_ar_fastconformer_hybrid_large_pcd_v1.0.
 
-El modelo emplea una arquitectura FastConformer híbrida con cabeza CTC, especializada en árabe y ajustada al dominio de la recitación coránica. El repositorio incluye además dos artefactos antiguos en formato ggml para whisper.cpp (variantes q5_0 y q8_0 de modelos Whisper ajustados al Corán), marcados como obsoletos. La relevancia actual reside en su enfoque de ASR offline en dispositivo para una tarea de nicho con requisitos de privacidad y latencia estrictos, distribuido bajo licencia CC BY 4.0.
+Además del modelo principal de transcripción, el repositorio incluye tres modelos complementarios de pronunciación —Muaalem (126 MB), Tilawa (26 MB) y Tajweed (26 MB)— que permiten evaluar la recitación a nivel de letras, fluidez y reglas de tartil. La propuesta es un conjunto de modelos ligeros y cuantizados a int8 que se descargan una sola vez y se ejecutan completamente en el dispositivo, sin depender de servicios en la nube.
 
-## Especificaciones técnicas
+La relevancia del repositorio es de nicho pero muy específica: cubre un caso de uso religioso y educativo en árabe clásico coránico, un dominio con muy pocas herramientas abiertas. La licencia del modelo principal es CC BY 4.0, y el repositorio convive con licencias heterogéneas (MIT, Apache-2.0 y Quran Muaalem License 1.1) en los modelos de pronunciación.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrida con CTC (según modelo base NVIDIA) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | FastConformer CTC (híbrido, según la base NVIDIA stt_ar_fastconformer_hybrid_large_pcd_v1.0) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (ONNX); q5_0 y q8_0 en los artefactos ggml obsoletos |
-| Idiomas soportados | árabe (ar) |
-| Licencia | CC BY 4.0 (artefacto ONNX); Apache-2.0 (artefactos ggml obsoletos) |
-| Formato de pesos | ONNX (int8); ggml (q5_0, q8_0) en los artefactos obsoletos |
-| Tamaño del repositorio | 1.0 GB |
-| Tamaño del artefacto principal | 174 MB (`quran-letters-int8-v1.onnx`) |
-| Pipeline | automatic-speech-recognition |
-| SHA-256 (ONNX int8) | `acfecea696b8ab2e99cf40cd7463bc3a4e323a4771dd7e54db372d076d51a97c` |
+| Tipos de cuantizacion | int8 (ONNX); en los binarios heredados GGML: q5_0 y q8_0 |
+| Idiomas soportados | árabe (ar), orientado a árabe coránico |
+| Licencia | CC BY 4.0 (modelo principal); MIT, Apache-2.0 y Quran Muaalem License 1.1 en modelos secundarios |
+| Formato de pesos | ONNX (principal y modelos de pronunciación); GGML (binarios heredados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo principal es una FastConformer híbrida con decodificación CTC, heredada de `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0` y ajustada al dominio coránico por mrmuminov en `quran-fastconformer-ctc-ar` (versión `8610bef`). La variante distribuida aquí es una copia sin cambios del archivo `onnx/model_int8.onnx`, cuantizada a int8 para reducir el tamaño y facilitar la inferencia en dispositivo. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste con RLHF o DPO.
+El modelo principal es un FastConformer con cabeza CTC, tomado tal cual del export ONNX int8 publicado por mrmuminov, derivado de NVIDIA stt_ar_fastconformer_hybrid_large_pcd_v1.0. FastConformer es una variante de Conformer que reduce la complejidad de atención y el coste computacional frente a Conformer clásico, lo que lo hace apto para inferencia en dispositivo. El modelo original de NVIDIA se entrenó con datos de habla árabe de dominio amplio; el ajuste/filtrado para recitación coránica corresponde a la versión de mrmuminov, aunque el repositorio no detalla el dataset, el número de tokens ni si hubo etapas de ajuste fino adicionales.
 
-Los artefactos obsoletos corresponden a modelos Whisper convertidos a ggml para whisper.cpp: `quran-turbo-q5_0-v1.bin` deriva de `baristiran/whisper-turbo-quran` (basado en OpenAI Whisper large-v3-turbo, MIT) y `quran-small-q8_0-v1.bin` deriva de `deepdml/whisper-small-ar-quran-mix-norm` (basado en Whisper small, MIT). En ambos casos solo se modificó el formato y la cuantización, manteniendo los pesos originales.
+Los tres modelos de pronunciación tienen orígenes distintos y sus modificaciones están documentadas en la model card: Muaalem FastConformer base v1 (obadx) se convirtió a ONNX con salida por letra y se redondeó a int8; Tilawa v6 (yazinsai) se adaptó envolviendo el paso de streaming en un bucle para procesar la grabación completa en una sola llamada; y HisnLabs Tajweed v2 se reexportó desde pesos fp32 a ONNX e int8. Para Tajweed se aplica además la Quran Muaalem License 1.1 porque el modelo original se entrenó a partir de Muaalem v3.2. No hay información sobre datos de entrenamiento, número de parámetros exactos ni proceso de alineación forzada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en árabe, orientado específicamente a la recitación del Corán.
-- Decodificación CTC sobre arquitectura FastConformer híbrida.
-- Inferencia completamente offline en dispositivo tras una única descarga del modelo.
-- Ejecución mediante runtime ONNX para el artefacto principal.
-- Ejecución mediante whisper.cpp para los artefactos ggml obsoletos.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá del ASR.
-- Capacidad multilingüe limitada al árabe según la metadata del repositorio.
+- Reconocimiento automático de voz en árabe, con especialización en recitación coránica.
+- Salida a nivel de letras (modelo Muaalem) para verificar la pronunciación fonética.
+- Detección de fluidez en la recitación (modelo Tilawa).
+- Evaluación de reglas de tartil y tajweed (modelo Tajweed).
+- Ejecución local en dispositivo tras una descarga única, sin llamadas a la red.
+- Inferencia por lotes sobre una grabación completa en un único paso (Tilawa y Muaalem modificados para ello).
+- No se documenta soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Monolingüe en árabe; no se anuncia cobertura multilingüe.
 
 ## Casos de uso
 
-- Aplicaciones móviles de aprendizaje del Corán: el modelo se descarga una vez (174 MB) y permite reconocer la recitación del usuario sin conexión, lo que es adecuado para entornos con conectividad limitada o requisitos de privacidad.
-- Verificación de recitación en tiempo real: la arquitectura CTC y el tamaño reducido en int8 permiten ejecutar la inferencia en el dispositivo con baja latencia, facilitando la retroalimentación inmediata al usuario.
-- Evaluación de pronunciación de letras coránicas: el nombre del artefacto (`quran-letters-int8-v1`) sugiere un ajuste orientado a la identificación de letras, útil en ejercicios de aprendizaje guiado.
-- Transcripción offline de sesiones de recitación: permite generar transcripciones de audio almacenadas localmente sin enviar datos a servidores externos.
-- Integración en aplicaciones educativas sin backend: al no requerir infraestructura de servidor, reduce costes operativos y simplifica el despliegue.
-- Procesamiento por lotes en dispositivo de grabaciones de recitación: el formato ONNX es compatible con runtimes de inferencia locales que permiten procesar varios audios en el propio dispositivo.
-- Migración desde whisper.cpp: los artefactos ggml obsoletos permiten a aplicaciones existentes basadas en whisper.cpp mantener compatibilidad mientras se adopta el modelo ONNX principal.
+- Corrección de recitación en una app móvil de aprendizaje: la app descarga `quran-letters-int8-v1.onnx` y transcribe la recitación del usuario en local; el modelo de letras (Muaalem) permite señalar errores de pronunciación sobre la transcripción previa y evitar enviar audio a servidores.
+- Evaluación de tajweed en tiempo real: combinando el modelo Tajweed con la transcripción principal se pueden marcar pasajes donde no se aplican las reglas de prolongación o de articulación, útil para un módulo de retroalimentación automática dentro de la app.
+- Detección de fluidez y cortes: el modelo Tilawa, empaquetado como escaneo de la grabación completa en una sola llamada, sirve para puntuar continuidad y pausas en la recitación de un versículo.
+- Verificación de memorización (hikmah): el usuario recita un pasaje de memoria y la app compara la salida CTC con el texto esperado; los errores de palabra detectados alimentan un informe de repetición.
+- Investigación sobre habla árabe coránica: los modelos y sus SHA-256 documentados permiten reproducir experimentos sobre ASR en árabe clásico con una línea base pequeña (174 MB en int8) que se ejecuta en portátil o móvil.
+- Integración en una aplicación offline en dispositivos con recursos limitados: los artefactos ONNX int8 (174, 126, 26 y 26 MB) caben en el almacenamiento de un smartphone y permiten inferencia local sin GPU dedicada.
+- Retroalimentación educativa multi-señal: el sistema puede combinar las salidas de los cuatro modelos sobre la misma grabación para emitir una evaluación en tres niveles (letras, fluidez, tajweed) sobre una única pasada de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye WER, CER ni comparativas numéricas frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el artefacto ONNX int8 ocupa 174 MB en disco; la memoria en tiempo de ejecución depende del runtime y de la longitud del audio, pero es compatible con dispositivos de gama media.
-- GPU recomendadas: no disponible; el modelo está diseñado para inferencia en dispositivo (CPU/NPU/GPU móvil) mediante ONNX Runtime.
-- Compatibilidad con GPU de consumo: viable en GPU de consumo gracias al tamaño reducido en int8, aunque no se especifican modelos concretos.
-- Opciones de despliegue: ONNX Runtime (artefacto principal); whisper.cpp (artefactos ggml obsoletos). No se documenta soporte para vLLM, Ollama ni TGI, al tratarse de un modelo ASR y no de un LLM.
-- Latencia y throughput: no disponibles.
+- El modelo principal pesa 174 MB en int8, lo que implica un consumo de VRAM/RAM inferior a 1 GB durante la inferencia; ejecuta en CPU y en móvil sin GPU dedicada.
+- Los modelos de pronunciación añaden 126 MB (Muaalem), 26 MB (Tilawa) y 26 MB (Tajweed) en int8; el conjunto completo ronda los 350 MB en disco.
+- GPU recomendadas: no disponible (no se documentan requisitos específicos). Dado el tamaño, cualquier GPU consumer reciente es suficiente si se ejecuta con una rubrica ONNX Runtime.
+- Cabe sin problema en GPU consumer: RTX 3060, RTX 4060, RTX 4090 y superiores, así como en CPUs de portátil con cuantización int8.
+- Opciones de despliegue: ONNX Runtime (formato nativo de los modelos principales y de pronunciación) y whisper.cpp para los binarios heredados GGML `quran-turbo-q5_0-v1.bin` y `quran-small-q8_0-v1.bin`.
+- Latencia y throughput estimados: no disponibles; la model card solo indica que la inferencia corre completamente en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KoranApp/koran-app-models (ONNX int8) | FastConformer CTC | 174 MB | Árabe | CC BY 4.0 | Hugging Face |
-| mrmuminov/quran-fastconformer-ctc-ar | FastConformer CTC | no disponible | Árabe | no disponible | Hugging Face |
-| nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0 | FastConformer híbrida | no disponible | Árabe | CC BY 4.0 | Hugging Face |
-| baristiran/whisper-turbo-quran | Whisper large-v3-turbo | no disponible | Árabe | MIT (base) | Hugging Face |
-| deepdml/whisper-small-ar-quran-mix-norm | Whisper small | no disponible | Árabe | MIT (base) | Hugging Face |
-
-Los modelos comparables son los propios orígenes del repositorio; no se dispone de datos de benchmarks para establecer una comparación cuantitativa de rendimiento.
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| KoranApp/koran-app-models | FastConformer CTC + 3 modelos auxiliares | no disponible | no disponible | sin benchmarks publicados | CC BY 4.0 / mixta | Hugging Face (0 descargas, 0 likes) |
+| mrmuminov/quran-fastconformer-ctc-ar | FastConformer CTC | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| NVIDIA stt_ar_fastconformer_hybrid_large_pcd_v1.0 | FastConformer híbrido | large (no se indica cifra exacta) | no disponible | no disponible en esta ficha | CC BY 4.0 | Hugging Face |
+| OpenAI Whisper large-v3-turbo (base de `quran-turbo`) | Encoder-decoder transformer | 809 M (versión estándar) | 30 s de audio | no disponible para la versión coránica | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en árabe y en el dominio de la recitación coránica; su rendimiento fuera de ese dominio no está documentado.
-- No se han publicado benchmarks, por lo que el rendimiento real frente a alternativas no puede verificarse con datos.
-- El artefacto principal es una copia sin modificar de un modelo de terceros; los derechos de los modelos originales pertenecen a sus autores.
-- Los artefactos ggml están marcados como obsoletos y no se recomienda su uso en nuevos desarrollos.
-- La licencia CC BY 4.0 exige atribución; los artefactos ggml tienen licencia Apache-2.0, distinta de la del artefacto principal.
-- No se documentan sesgos conocidos ni tasas de alucinación específicas.
-- Al ser un modelo ASR, no ofrece capacidades de generación de texto, razonamiento ni tool calling.
+- El propio autor advierte explícitamente de que el modelo puede cometer errores y no sustituye a un profesor autorizado; el Corán se transmite por vía oral (mushafahah) y la salida automática debe tratarse solo como apoyo.
+- El modelo está ajustado al árabe coránico; su rendimiento en árabe dialectal, MSA general o habla con ruido de fondo no está documentado.
+- No hay benchmarks publicados, por lo que no se puede comparar objetivamente su precisión con alternativas como Whisper o los modelos base de NVIDIA y obadx.
+- El repositorio mezcla licencias: CC BY 4.0 para `quran-letters-int8-v1.onnx`, MIT para Tilawa, Apache-2.0 (con obligación adicional de Quran Muaalem License 1.1) para Tajweed y Apache-2.0 para los binarios GGML heredados. Cualquier uso comercial debe revisar cada fichero por separado y cumplir la licencia más restrictiva aplicable.
+- El repositorio no documenta la versión del commit de origen de todos los modelos (solo se cita `8610bef` para el modelo principal), lo que dificulta la trazabilidad completa de las adaptaciones.
+- Los binarios GGML están marcados como obsoletos y no se recomienda su uso en nuevos desarrollos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de uso en producción.
+- No se indican parámetros exactos, ventana de audio soportada ni requisitos de muestreo, por lo que la integración requiere probar y validar el pipeline ASR completo antes de desplegar.
 
 ## Enlaces
 
-- https://huggingface.co/KoranApp/koran-app-models
-- https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar
-- https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0
-- https://huggingface.co/baristiran/whisper-turbo-quran
-- https://huggingface.co/deepdml/whisper-small-ar-quran-mix-norm
-- https://creativecommons.org/licenses/by/4.0/
-- https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio en Hugging Face: https://huggingface.co/KoranApp/koran-app-models
+- Modelo base principal: https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar
+- Modelo base de NVIDIA: https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0
+- Muaalem FastConformer base v1: https://huggingface.co/obadx/muaalem-fastconformer-base-v1
+- Muaalem v3.2: https://huggingface.co/obadx/muaalem-model-v3_2
+- Tilawa v6: https://github.com/yazinsai/tilawa
+- HisnLabs Tajweed v2: https://huggingface.co/Hisnlabs/tajweed-v2
+- Whisper Turbo Quran: https://huggingface.co/baristiran/whisper-turbo-quran
+- Whisper Small Arabic Quran mix norm: https://huggingface.co/deepdml/whisper-small-ar-quran-mix-norm
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

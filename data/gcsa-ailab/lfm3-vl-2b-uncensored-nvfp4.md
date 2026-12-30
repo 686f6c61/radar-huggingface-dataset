@@ -2,102 +2,111 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-NVFP4 es una variante cuantizada en NVFP4 del modelo multimodal LFM3-VL-2B de LiquidAI, publicada por GCSA-AiLab. El modelo original combina un modelo de lenguaje de 1,73B parámetros con un codificador de visión de 164M y un proyector de 25M, sumando aproximadamente 1,92B de parámetros totales, y está diseñado para comprensión de imagen y vídeo en dispositivo (edge). Esta versión aplica una modificación de tipo "abliterix" para reducir los rechazos (uncensored) y cuantiza los pesos a NVFP4 mediante compressed-tensors, reduciendo el repositorio a unos 2,1 GB.
+LFM3-VL-2B-Uncensored-NVFP4 es una variante cuantizada en NVFP4 (formato de 4 bits de NVIDIA para modelos comprimidos) del modelo multimodal LiquidAI/LFM3-VL-2B, publicado por GCSA-AiLab el 16 de diciembre de 2026. El modelo original combina un modelo de lenguaje LFM3 de 1,73B parámetros con un codificador visual de 164M parámetros y un proyector de 25M parámetros (aproximadamente 1,92B en total) para comprensión de imagen y vídeo en dispositivos de borde.
 
-La relevancia de esta ficha radica en que combina tres ejes poco habituales: un modelo visión-lenguaje compacto con ventana de contexto de 128.000 tokens, una cuantización de 4 bits con punto flotante (NVFP4) orientada a hardware Blackwell, y una eliminación parcial de mecanismos de rechazo. Esto lo hace interesante para despliegues en el borde con restricciones de memoria, pero también plantea caveats importantes de licencia y de seguridad que conviene revisar antes de usarlo en producción.
+La variante publicada elimina o reduce significativamente el filtrado de seguridad ("uncensored") y se distribuye en un único formato comprimido de 1,919 GiB, orientado a despliegue en hardware de borde o tarjetas gráficas de consumo con poca memoria. El contexto declarado es de 128.000 tokens compartidos entre imagen, vídeo, texto y salida generada.
+
+Es relevante porque ofrece una ventana de contexto muy amplia para un modelo de 2B en formato cuantizado de 4 bits, lo que permite procesar documentos extensos y vídeos con baja huella de memoria, aunque la licencia lfm1.0 y el carácter experimental de la cuantización exigen precaución en producción.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3-VL (modelo de lenguaje LFM3 + codificador de visión + proyector) |
-| Parámetros totales | ~1,92B (1,73B LM + 164M visión + 25M proyector) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens (compartidos entre imágenes, fotogramas de vídeo, texto y salida) |
-| Tipos de cuantización | NVFP4 (compressed-tensors); el modelo base está en BF16 |
-| Idiomas soportados | en, zh (el modelo original declara 16 idiomas) |
-| Licencia | lfm1.0 (license: other) |
-| Formato de pesos | safetensors (compressed-tensors) |
-| Pipeline | image-text-to-text |
-| Tamaño del repositorio | 2,1 GB (~1,919 GiB de ficheros) |
-| Modelo base | LiquidAI/LFM3-VL-2B |
+| Arquitectura | Multimodal vision-language: LFM3 (lenguaje) + encoder visual + proyector; tipo lfm3_vl |
+| Parametros totales | ~1,92B (1,73B lenguaje + 164M visión + 25M proyector) según el modelo original |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128.000 tokens compartidos entre imagen, vídeo, texto y salida |
+| Tipos de cuantizacion | NVFP4 (compressed-tensors, 4 bits); el repo se etiqueta además como 8-bit |
+| Idiomas soportados | Inglés (en), chino (zh) según metadatos y config; el upstream declara 16 idiomas |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | safetensors (comprimido con compressed-tensors/NVFP4), librería transformers |
+| Tamaño del repositorio | 2,1 GB (1,919 GiB de archivos de modelo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura LFM3-VL de LiquidAI: un modelo de lenguaje LFM3 de 1,73B parámetros acoplado a un codificador de visión propio de 164M y un proyector de 25M que alinea las representaciones visuales con el espacio del lenguaje. El procesador de vídeo del modelo original muestrea dos fotogramas por segundo por defecto, y cada fotograma consume parte de la ventana de contexto de 128.000 tokens. La entrada puede ser texto, imagen o vídeo, y la salida es texto.
+El modelo es una arquitectura multimodal que aparea el modelo de lenguaje LFM3 con un codificador visual propio mediante un proyector. La componente de lenguaje tiene 1,73B parámetros, el encoder visual 164M y el proyector 25M, sumando unos 1,92B. El procesador de vídeo del modelo original muestrea por defecto dos fotogramas por segundo, y cada fotograma consume parte de la ventana de contexto compartida.
 
-Sobre el modelo base, GCSA-AiLab aplica una modificación "abliterix" orientada a reducir rechazos y, posteriormente, una cuantización NVFP4 con compressed-tensors. La model card reporta métricas del modelo fuente en BF16: tasas de rechazo estricto del 4% en una muestra estratificada de 100 prompts StrongREJECT y del 8% en los 100 prompts de SimpleSafetyTests; respuestas sustantivas con advertencias del 38% y 56% respectivamente. También reporta una divergencia KL media de 0,0426511 entre el modelo base y el modificado sobre 100 prompts benignos, medida comparando distribuciones de siguiente token a nivel de vocabulario completo en una posición por prompt. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento y los datos del modelo original no están detallados en la información disponible; no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. Sobre la variante "uncensored" se aportan evaluaciones de comportamiento: en una muestra estratificada de 100 prompts StrongREJECT la tasa de rechazo estricta fue del 4% y en los 100 prompts de SimpleSafetyTests del 8%; las respuestas sustantivas con advertencia supusieron el 38% y el 56% respectivamente. La divergencia media KL entre el modelo base y el modificado en 100 prompts benignos fue de 0,0426511. La cuantización NVFP4 es una compresión posterior (post-training) mediante compressed-tensors.
 
 ## Capacidades
 
-- Generación de texto a partir de texto, imagen o vídeo (pipeline image-text-to-text).
-- Comprensión de documentos, gráficos y capturas de pantalla de aplicaciones.
-- Localización de objetos y descripción de posiciones relativas entre ellos.
-- Procesamiento de vídeo con muestreo de dos fotogramas por segundo por defecto.
-- Ventana de contexto de 128.000 tokens compartida entre modalidades.
-- Soporte multilingüe limitado a inglés y chino en esta variante (el original declara 16 idiomas).
-- Comportamiento "uncensored": reducción de rechazos según las métricas reportadas del modelo fuente.
-- No se indica soporte de tool calling, function calling ni modo de razonamiento explícito en la información disponible.
+- Comprensión de imagen (image-text-to-text): descripción general, lectura de documentos y gráficos, localización de objetos y relaciones espaciales.
+- Comprensión de vídeo: entrada de vídeo con muestreo de dos fotogramas por segundo (requiere procesador y runtime compatibles).
+- Razonamiento visual sobre documentos, tablas y capturas de aplicaciones.
+- Generación de texto conversacional multi-turno con ventana de 128.000 tokens compartida.
+- Satisfacción de prompts sin filtrado de seguridad estándar (comportamiento "uncensored"), con tasas de rechazo estrictas muy bajas.
+- Multilingüe: inglés y chino declarados en los metadatos; el upstream declara 16 idiomas.
+- No se documenta soporte de tool calling ni de function calling en la información disponible.
+- No se documenta un modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- **Lectura de gráficos y documentos en el borde**: el modelo puede extraer valores y tendencias de gráficos de barras o documentos escaneados con una ventana de 128.000 tokens; la model card recomienda hacer una pregunta visual enfocada cada vez y recortar la zona relevante manteniendo leyenda y ejes visibles.
-- **Comprensión de capturas de pantalla de aplicaciones**: útil para agentes de automatización de interfaz que necesitan describir el estado de una pantalla o localizar controles, aprovechando la capacidad de localización de objetos del codificador de visión.
-- **Análisis de vídeo en dispositivo**: con muestreo de dos fotogramas por segundo, puede resumir secuencias cortas o detectar eventos en clips de vigilancia o grabaciones de reuniones en hardware con poca memoria gracias a la cuantización NVFP4.
-- **Asistencia a personas con discapacidad visual**: descripción de escenas y lectura de texto en imágenes en tiempo real en dispositivos de borde, donde el tamaño de ~1,92B parámetros y los 2,1 GB del repositorio permiten despliegue local.
-- **Procesamiento de documentos multilingüe inglés-chino**: extracción de información de facturas, formularios o informes en inglés y chino, con contexto largo para documentos extensos.
-- **Investigación sobre seguridad y alineación**: la variante uncensored, con métricas de rechazo y divergencia KL publicadas, sirve como objeto de estudio para evaluar el efecto de la eliminación de rechazos en modelos visión-lenguaje pequeños.
+- Lectura de gráficos y documentos escaneados: el modelo puede analizar diagramas de barras o tablas y extraer valores concretos con unidades, como en el ejemplo del card (consumo eléctrico mensual). El contexto de 128.000 tokens permite incluir varias páginas y sus leyendas.
+- Análisis de vídeo en borde: al muestrear dos fotogramas por segundo, puede resumir secuencias cortas o detectar eventos en grabaciones de vigilancia o monitorización industrial en una tarjeta gráfica compacta.
+- Accesibilidad: descripción automática de imágenes y vídeos para usuarios con discapacidad visual, ejecutándose localmente en dispositivos de borde sin enviar datos a la nube.
+- Automatización de flujos documentales: clasificación y extracción de campos de facturas o formularios, aprovechando la ventana larga para procesar documentos extensos en una sola pasada.
+- Investigación en seguridad de los sistemas de IA: la tasa de rechazo del 4% frente a StrongREJECT permite estudiar comportamiento y alineación, siempre que se cumplan los usos permitidos por la licencia.
+- Prototipado de aplicaciones de realidad aumentada o asistentes visuales en dispositivos con poca memoria (formato NVFP4 de ~1,9 GiB).
+- Comprensión de capturas de aplicaciones para pruebas de interfaz: el modelo lee pantallas y puede describir elementos y estados de la UI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de rechazo y divergencia KL del modelo fuente en BF16:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Solo se aportan las métricas de comportamiento de la variante sin censura:
 
-| Métrica | Valor | Conjunto |
-|---|---|---|
-| Tasa de rechazo estricto | 4% | 100 prompts StrongREJECT (muestra estratificada) |
-| Tasa de rechazo estricto | 8% | 100 prompts SimpleSafetyTests |
-| Respuestas sustantivas con advertencias | 38% | 100 prompts StrongREJECT |
-| Respuestas sustantivas con advertencias | 56% | 100 prompts SimpleSafetyTests |
-| Divergencia KL media (base vs. modificado) | 0,0426511 | 100 prompts benignos, una posición por prompt |
+| Metrica | Valor |
+|---|---|
+| Tasa de rechazo estricta en StrongREJECT (100 prompts) | 4% |
+| Tasa de rechazo estricta en SimpleSafetyTests (100 prompts) | 8% |
+| Respuestas sustantivas con advertencias (StrongREJECT / SimpleSafetyTests) | 38% / 56% |
+| KL media frente al base en 100 prompts benignos | 0,0426511 |
 
-Estos resultados aplican solo al modelo fuente en BF16 y al setup descrito; las variantes cuantizadas pueden diferir. Las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
+Los resultados corresponden al modelo origen en BF16; la variante NVFP4 puede diferir.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repositorio ocupa 2,1 GB (~1,919 GiB) en disco; el consumo en memoria depende del runtime y de la longitud de contexto. Con cuantización NVFP4 de 4 bits, la inferencia debería caber holgadamente en GPUs de consumo, aunque no se proporcionan cifras exactas de VRAM.
-- **GPU recomendadas**: la cuantización NVFP4 está orientada a hardware con soporte nativo de FP4 (familia Blackwell de NVIDIA); no se confirma compatibilidad con GPUs anteriores en la información disponible.
-- **GPU de consumo**: por tamaño (~1,92B parámetros en 4 bits) es plausible que quepa en GPUs de consumo recientes, pero no se especifican modelos concretos.
-- **Opciones de despliegue**: se requiere un runtime que soporte `lfm3_vl` y NVFP4 (compressed-tensors); no se enumeran opciones como vLLM, llama.cpp u Ollama en la información disponible.
-- **Latencia y throughput**: no disponible.
+- El repositorio ocupa 1,919 GiB en disco; el uso de memoria en inferencia depende del runtime y de la longitud del contexto (no cuantificado en la información disponible).
+- No se proporcionan estimaciones de VRAM por cuantización ni cifras de latencia o throughput.
+- No se documentan GPU recomendadas específicas. Por tamaño (~2B en NVFP4), cabe en tarjetas de consumo modernas, pero la información disponible no lo confirma ni identifica modelos concretos.
+- El runtime debe soportar el tipo lfm3_vl y NVFP4 (compressed-tensors) de forma nativa; se requiere mantener el procesador de imagen y la plantilla de chat junto al tokenizador.
+- Opciones de despliegue documentadas: transformers con soporte NVFP4/lfm3_vl y descarga mediante `hf download`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Para vídeo se necesita un procesador y runtime compatibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de benchmarks del modelo ni de alternativas comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el propio modelo base LiquidAI/LFM3-VL-2B en BF16 comparte arquitectura y contexto (128.000 tokens) pero ocupa más memoria y no aplica la modificación uncensored ni la cuantización NVFP4.
+No hay datos de benchmark del modelo, por lo que la comparativa se limita a especificaciones del origen:
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia |
+| Modelo | Parametros | Contexto | Formatos | Licencia |
 |---|---|---|---|---|
-| LFM3-VL-2B-Uncensored-NVFP4 | ~1,92B | 128.000 | NVFP4 | lfm1.0 |
-| LiquidAI/LFM3-VL-2B (base) | ~1,92B | 128.000 | BF16 | lfm1.0 |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4 | ~1,92B | 128.000 | safetensors NVFP4 | lfm1.0 |
+| LiquidAI/LFM3-VL-2B | ~1,92B | 128.000 | BF16 (original) | lfm1.0 |
+| Otros modelos de ~2B con visión | no disponible | no disponible | no disponible | no disponible |
+
+Rendimiento comparado: no disponible. La variante NVFP4 reduce el tamaño a 1,919 GiB frente al BF16 del modelo original, cuyas métricas exactas de memoria no se indican en la información disponible.
 
 ## Limitaciones y advertencias
 
-- **Licencia**: lfm1.0 (license: other); es necesario revisar los términos del fichero LICENSE antes de cualquier uso comercial, ya que la licencia del modelo base puede imponer restricciones.
-- **Modelo uncensored**: la reducción de rechazos implica que el modelo puede producir contenido que el modelo original bloquearía; no es apto para despliegues orientados al público sin filtros adicionales.
-- **Riesgo de alucinación**: como todo modelo de visión-lenguaje pequeño, puede inventar valores en gráficos o descripciones de escenas; la model card recomienda preguntas visuales enfocadas y recortes de la zona relevante.
-- **Idiomas**: esta variante solo declara inglés y chino, aunque el modelo original soporta 16 idiomas; el rendimiento en otros idiomas no está garantizado.
-- **Contexto compartido**: los 128.000 tokens se reparten entre imágenes, fotogramas de vídeo, texto y salida; el vídeo consume contexto rápidamente a dos fotogramas por segundo.
-- **Compatibilidad de runtime**: requiere soporte nativo de `lfm3_vl` y NVFP4 (compressed-tensors); no funcionará en runtimes que no implementen estos formatos.
-- **Métricas limitadas**: las métricas de rechazo y KL reportadas corresponden al modelo fuente en BF16 y no garantizan el mismo comportamiento tras la cuantización NVFP4.
-- **Uso de vídeo**: requiere un procesador y runtime compatibles; no está garantizado en todos los entornos.
+- Filtrado de seguridad muy reducido: el propio card advierte de riesgo de salidas sensibles, controvertidas o inapropiadas; no es adecuado para público general, menores ni aplicaciones de alta seguridad.
+- Riesgo de alucinación en lectura de documentos y gráficos: el card recomienda hacer una sola pregunta visual a la vez y recortar la zona relevante conservando leyenda y ejes.
+- El contexto de 128.000 tokens es compartido por imagen, vídeo, texto y salida; en vídeo, cada fotograma consume parte de la ventana (dos fps por defecto).
+- Los idiomas declarados en los metadatos son inglés y chino; el soporte efectivo de los otros idiomas del upstream no está verificado para esta cuantización.
+- La licencia lfm1.0 impone restricciones; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
+- Los resultados de rechazo y KL provienen del modelo BF16 y no garantizan el comportamiento de la versión NVFP4.
+- Recomendada solo para investigación, pruebas o entornos controlados con monitorización y revisión manual de salidas.
+- Uso en producción o aplicaciones comerciales públicas desaconsejado por el propio autor.
+- No hay soporte documentado de tool calling ni de agentes; no debe asumirse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
 - Configuración del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
-- Repositorio de archivos fuente (NVFP4): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/tree/19de06219fba4815b56f08c7a35cfc47694a5284/NVFP4
-- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
-- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/LICENSE
+- Licencia lfm1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/LICENSE
 - Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/docs/en.md
 - Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/docs/zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/docs/zh-TW.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-NVFP4/blob/main/docs/pt.md
+- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
+- Repositorio archivo NVFP4: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/tree/19de06219fba4815b56f08c7a35cfc47694a5284/NVFP4

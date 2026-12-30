@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "P1O2/Mist",
+  "slug": "p1o2-mist",
+  "author": "P1O2",
+  "url": "https://huggingface.co/P1O2/Mist",
+  "created_at": "2026-12-30T01:17:56.000Z",
+  "updated_at": "2026-12-30T01:18:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "shard4",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 981016,
+  "parameters_human": "981016",
+  "storage_bytes": 1964928,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

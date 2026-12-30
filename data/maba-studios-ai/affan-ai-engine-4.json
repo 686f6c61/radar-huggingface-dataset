@@ -5,7 +5,7 @@
   "author": "MABA-Studios-AI",
   "url": "https://huggingface.co/MABA-Studios-AI/Affan-AI-Engine-4",
   "created_at": "2026-12-29T08:08:26.000Z",
-  "updated_at": "2026-12-29T08:10:17.000Z",
+  "updated_at": "2026-12-29T10:21:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,16 +28,18 @@
     "text-generation",
     "en",
     "license:apache-2.0",
-    "region:us"
+    "endpoints_compatible",
+    "region:us",
+    "imatrix"
   ],
   "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 2130210,
-  "storage_human": "2 MB",
-  "context_length": null,
+  "parameters": 27854794240,
+  "parameters_human": "27.85B",
+  "storage_bytes": 8973309402,
+  "storage_human": "9.0 GB",
+  "context_length": 1048576,
   "base_model": null,
   "formats": [
     "gguf"

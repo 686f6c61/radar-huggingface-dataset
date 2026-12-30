@@ -2,85 +2,85 @@
 
 ## Resumen
 
-Multi-Object Diffusion Transformer 2M v0.1 es un modelo compacto de difusion basado en transformer, desarrollado desde cero por Krishna Kant (investigacion independiente), orientado a la generacion sintetica de imagenes geometricas de 64 x 64 RGB con exactamente dos objetos. No es un generador texto-a-imagen de proposito general, sino un banco de pruebas para estudiar generalizacion composicional y el efecto del condicionamiento espacial en modelos de difusion.
+Multi-Object Diffusion Transformer 2M v0.1 es un modelo de difusion basado en transformer, desarrollado por Krishna Kant como investigacion independiente, entrenado desde cero para la generacion de imagenes geometricas estructuradas de dos objetos sobre fondo sintetico a 64 x 64 pixeles RGB. No es un generador texto-a-imagen de proposito general: es un banco de pruebas controlado para estudiar el condicionamiento espacial en modelos de difusion.
 
-El modelo cuenta con 2.060.928 parametros, 4 capas, 6 cabezas de atencion y una dimension de embedding de 192, con parches de 8 x 8 pixeles y 1.000 pasos de difusion (50 pasos DDIM en inferencia). Su interes actual reside en que el autor publica una evaluacion comparativa rigurosa con 22.464 generaciones y tres semillas independientes, que contrasta cuatro variantes de condicionamiento con el mismo numero de parametros.
+El modelo tiene 2.060.928 parametros, 4 capas, 6 cabezas de atencion y dimension de embedding de 192, con patches de 8 x 8 y 1.000 pasos de difusion (50 pasos DDIM en inferencia). Se distribuye en tres checkpoints independientes (semillas 1307411, 1307412 y 1307413), cada uno en un fichero SafeTensors FP32 de 7,87 MiB, sin ensemble entre ellos.
 
-Los resultados muestran que el condicionamiento espacial (unbound y object-bound) alcanza un 100 % de acierto en el endpoint principal, frente al 97,57 % del condicionamiento global y el 85,07 % del prefix-only. La variante object-bound no mejora a la unbound, por lo que el autor desplego la unbound. Todos los checkpoints se distribuyen en SafeTensors FP32 de 7,87 MiB bajo licencia Apache 2.0.
+Su relevancia es metodologica: el autor compara cuatro variantes de condicionamiento con el mismo numero de parametros sobre 22.464 generaciones evaluadas, y documenta que el condicionamiento espacial sin vinculo (unbound spatial conditioning) alcanza un 100 % de acierto en el endpoint principal de pares joint-split, frente al 85,07 % del condicionamiento prefix-only. Publicado el 25 de diciembre de 2026 y actualizado el 29 de diciembre de 2026, el repositorio registra 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) con condicionamiento espacial no ligado (unbound) |
+| Arquitectura | Diffusion transformer (DiT) con condicionamiento espacial unbound |
 | Parametros totales | 2.060.928 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de difusion sobre imagenes, no de texto) |
-| Tipos de cuantizacion | No disponible; checkpoints en FP32 |
-| Idiomas soportados | No disponible (sin componente textual) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoints publicados en FP32) |
+| Idiomas soportados | No disponibles (modelo de generacion de imagen, sin interfaz de texto) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | SafeTensors (FP32, 7,87 MiB por checkpoint) |
 
-Especificaciones adicionales de arquitectura:
+Especificaciones adicionales declaradas en la model card:
 
 | Parametro | Valor |
 |---|---|
 | Resolucion de imagen | 64 x 64 RGB |
-| Capas / cabezas / dim. de embedding | 4 / 6 / 192 |
-| Tamano de parche | 8 x 8 |
-| Condicionamiento | Espacial no ligado (unbound spatial conditioning) |
+| Capas / cabezas / dimension de embedding | 4 / 6 / 192 |
+| Tamano de patch | 8 x 8 |
 | Pasos de difusion / pasos DDIM | 1.000 / 50 |
-| Objetivo de entrenamiento | MSE sobre x0 |
+| Objetivo de entrenamiento | Error cuadratico medio sobre x0 |
 | Optimizador | AdamW |
 | Learning rate / weight decay | 0,0003 / 0,01 |
 | Batch / pasos de entrenamiento | 64 / 30.000 |
 | Precision de entrenamiento | Pesos FP32, autocast BF16 en CUDA |
 | Datos de entrenamiento | Imagenes geometricas generadas proceduralmente |
-| Inicializacion preentrenada | Ninguna (entrenado desde cero) |
-| Checkpoints | 3 semillas (1307411, 1307412, 1307413), no forman un ensemble |
+| Inicializacion preentrenada | Ninguna |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un diffusion transformer de 2.060.928 parametros entrenado desde cero, sin inicializacion preentrenada, sobre imagenes geometricas generadas proceduralmente. Opera sobre imagenes de 64 x 64 RGB divididas en parches de 8 x 8, con 4 capas transformer, 6 cabezas de atencion y dimension de embedding de 192. El proceso de difusion usa 1.000 pasos de entrenamiento y 50 pasos DDIM en inferencia, con un objetivo de error cuadratico medio sobre la prediccion de x0.
+El modelo es un diffusion transformer compacto entrenado desde cero, sin inicializacion preentrenada. Procesa imagenes de 64 x 64 RGB divididas en patches de 8 x 8, con 4 capas de transformer, 6 cabezas de atencion y dimension de embedding de 192. El condicionamiento es espacial y no ligado (unbound spatial conditioning): las apariencias de los objetos se asocian a campos espaciales sin vincular cada embedding a un objeto concreto. La difusion usa 1.000 timesteps durante el entrenamiento y 50 pasos DDIM en inferencia, con objetivo de error cuadratico medio sobre la prediccion de x0.
 
-La innovacion tecnica evaluada es el esquema de condicionamiento: el experimento compara cuatro variantes con identico numero de parametros (prefix-only, condicionamiento global, condicionamiento espacial no ligado y condicionamiento espacial ligado a objetos) para determinar si asociar explicitamente embeddings de apariencia con campos espaciales individuales mejora la generalizacion composicional conjunta frente al pooling de apariencia. Se entrenaron tres semillas independientes por arquitectura hasta 30.000 pasos y se evaluaron 22.464 generaciones en total con muestreo DDIM de 50 pasos en CPU FP32. No se menciona uso de RLHF, DPO ni tecnicas de alineacion.
+El entrenamiento se realizo durante 30.000 pasos con batch de 64, optimizador AdamW, learning rate de 0,0003, weight decay de 0,01 y autocast BF16 sobre CUDA con pesos en FP32. Los datos son imagenes geometricas generadas proceduralmente, no datos naturales. El autor publica tres semillas independientes (1307411, 1307412, 1307413), cada una con su checkpoint, y aclara explicitamente que no forman un ensemble y que la semilla 1307411 es la predeterminada sin que ello implique superioridad.
+
+La innovacion evaluada es el diseno del condicionamiento: el experimento compara cuatro arquitecturas con el mismo numero de parametros (prefix-only, global conditioning, unbound spatial conditioning y object-bound spatial conditioning) bajo tres semillas y checkpoints bloqueados a 30.000 pasos. El contraste principal fue nulo: las dos variantes espaciales empataron en 288/288 pares, por lo que el condicionamiento object-bound no demostro mejora sobre el unbound.
 
 ## Capacidades
 
 - Generacion de imagenes sinteticas de 64 x 64 RGB con exactamente dos objetos geometricos por imagen.
 - Formas soportadas: circulo, cuadrado, triangulo y rombo.
 - Colores soportados: rojo, verde, azul y amarillo.
-- Condicionamiento espacial por objeto: cada objeto se define con forma, color, coordenadas x e y y radio en pixeles.
-- Restricciones geometricas validadas en el runtime: radios entre 6 y 10; cada centro debe cumplir `radio <= coordenada < 64 - radio`; la distancia de Chebyshev entre centros debe ser al menos la suma de radios mas 4 pixeles.
-- Generacion determinista en CPU con semilla configurable; tres semillas de entrenamiento disponibles.
-- No soporta texto a imagen, tool calling, agentes, razonamiento multi-paso, vision de entrada ni capacidades multilingues.
+- Control posicional explicito por objeto: forma, color, coordenada x, coordenada y y radio en pixeles.
+- Restricciones geometricas aplicadas en el runtime: radios entre 6 y 10; cada centro debe cumplir radio <= coordenada < 64 - radio; distancia de Chebyshev entre centros al menos la suma de radios mas cuatro pixeles.
+- Inferencia determinista en CPU en el entorno probado, con paridad exacta frente a la referencia standalone.
+- Ejecucion en CPU (con hilos configurables de PyTorch) y en GPU NVIDIA CUDA.
+- No soporta texto-a-imagen, tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Generacion de datasets sinteticos etiquetados: el modelo produce pares objeto-apariencia con parametros exactos de posicion, forma, color y radio, lo que permite crear conjuntos de validacion para tareas de deteccion y conteo sin anotacion manual.
-- Banco de pruebas para investigacion en generalizacion composicional: su evaluacion publicada de 22.464 generaciones y tres semillas lo hace adecuado como fixture reproducible para comparar esquemas de condicionamiento en difusion.
-- Pruebas de regresion en pipelines de difusion: el runtime valida restricciones geometricas y ofrece paridad numerica documentada en CPU, util para verificar cambios en kernels, exportacion o cuantizacion.
-- Prototipado rapido en CPU: con 9,5 imagenes por segundo a batch 1 en CPU de cuatro hilos, permite generar lotes pequenos en portatiles sin GPU.
-- Generacion masiva en GPU para aumentacion de datos: a batch 32 alcanza 222 imagenes por segundo con 61,4 MiB de VRAM pico en una RTX 5070, adecuado para producir cientos de miles de imagenes en una sola tarjeta.
-- Ensenanza de modelos de difusion: la arquitectura de 2M parametros, los checkpoints de 7,87 MiB y el codigo de inferencia autocontenido permiten estudiar el ciclo completo de entrenamiento, muestreo DDIM y condicionamiento espacial en un entorno de clase.
-- Validacion de cuantizacion y portabilidad: al ser un modelo muy pequeno con salidas verificables pixel a pixel, sirve para medir la degradacion numerica de tecnicas de cuantizacion o de cambio entre dispositivos.
+- Generacion de datos sinteticos etiquetados para entrenar o depurar modelos de vision: el runtime acepta una escena JSON con forma, color y coordenadas exactas, de modo que cada imagen generada lleva su anotacion perfecta sin etiquetado manual.
+- Pruebas de regresion de pipelines de difusion: al ser determinista en CPU y con salida reproducible, sirve como fixture verificable para detectar cambios no deseados en una implementacion de sampling DDIM.
+- Investigacion sobre condicionamiento espacial: el codigo y los cuatro conjuntos de resultados permiten replicar la comparativa entre condicionamiento prefix-only, global y espacial con el mismo presupuesto de parametros.
+- Benchmarking de hardware de inferencia: con 2,06 M de parametros y 41-61 MiB de VRAM pico asignada, es util para medir el escalado de throughput por batch entre CPU y GPU sin que el modelo sature la memoria.
+- Validacion de portabilidad numerica entre dispositivos: el autor documenta las diferencias CPU-GPU (188 de 24.576 pixeles RGB con diferencia maxima de 1 nivel en un canal de 8 bits), lo que convierte al modelo en una sonda para estudiar no determinismo en kernels de difusion.
+- Docencia y prototipado de diffusion transformers: la arquitectura de 4 capas y la API de escenas JSON permiten explicar el flujo completo (patching, embedding de timestep, condicionamiento, muestreo DDIM) en un coste computacional minimo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion comparativa de arquitecturas (tres semillas, checkpoints bloqueados a 30.000 pasos, CPU FP32, 50 pasos DDIM, 22.464 generaciones):
+Evaluacion comparativa de arquitecturas (cuatro variantes con el mismo numero de parametros, tres semillas, checkpoints a 30.000 pasos, FP32 en CPU, 50 pasos DDIM, 22.464 generaciones en total):
 
-| Arquitectura | Precision pareada en joint-split | Imagenes superadas (todas las particiones) |
+| Arquitectura | Precision emparejada joint-split | Imagenes superadas (todas las divisiones) |
 |---|---:|---:|
 | Prefix-only | 85,07 % | 5.102 / 5.616 |
-| Condicionamiento global | 97,57 % | 5.569 / 5.616 |
-| Condicionamiento espacial unbound | 100 % | 5.616 / 5.616 |
-| Condicionamiento espacial object-bound | 100 % | 5.614 / 5.616 |
+| Global conditioning | 97,57 % | 5.569 / 5.616 |
+| Unbound spatial conditioning | 100 % | 5.616 / 5.616 |
+| Object-bound spatial conditioning | 100 % | 5.614 / 5.616 |
 
-El endpoint primario comprende 96 pares joint-split por semilla (288 por arquitectura). Las dos variantes espaciales superaron 288/288 pares; el contraste primario entre unbound y object-bound fue de cero puntos porcentuales.
+El endpoint primario comprende 96 pares joint-split por semilla (288 por arquitectura); las dos variantes espaciales superaron 288/288 pares y el contraste primario fue de cero puntos porcentuales. Unbound fue la variante seleccionada para despliegue tras la evaluacion.
 
-Rendimiento de inferencia (RTX 5070, FP32, TF32 desactivado, 50 pasos DDIM; CPU con cuatro hilos de PyTorch; tres semillas, dos calentamientos y cinco iteraciones medidas por semilla y batch):
+Rendimiento de inferencia (RTX 5070, FP32, TF32 desactivado, 50 pasos DDIM; CPU con cuatro hilos de PyTorch; tres semillas, dos calentamientos y cinco iteraciones medidas por semilla y batch; 90 llamadas cronometradas y 945 imagenes por dispositivo):
 
-| Batch | Imagenes/s en CPU | Imagenes/s en GPU | Aceleracion a mismo batch | VRAM pico asignada (MiB) |
+| Batch | Imagenes/s en CPU | Imagenes/s en GPU | Aceleracion en el mismo batch | VRAM pico asignada (MiB) |
 |---:|---:|---:|---:|---:|
 | 1 | 9,566 | 8,464 | 0,885x | 41,625 |
 | 2 | 11,838 | 16,810 | 1,420x | 42,254 |
@@ -89,48 +89,47 @@ Rendimiento de inferencia (RTX 5070, FP32, TF32 desactivado, 50 pasos DDIM; CPU 
 | 16 | 17,570 | 123,471 | 7,027x | 51,094 |
 | 32 | 16,878 | 222,121 | 13,160x | 61,415 |
 
-El batch 32 fue la mejor configuracion de throughput medida en GPU, no un optimo global demostrado. La VRAM reservada pico fue de 92 MiB. Las mediciones del asignador excluyen el contexto CUDA, el driver y otros procesos; los tiempos excluyen la codificacion de imagen, la escritura en disco y el hash de salida.
+El batch 32 fue la mejor configuracion probada en GPU, sin que se afirme que sea un optimo global. La VRAM reservada pico fue de 92 MiB. Las mediciones del allocator excluyen el contexto CUDA, el driver y otros procesos; los tiempos excluyen la codificacion de imagen, la escritura en disco y el hashing de salida, por lo que no son latencia de aplicacion de extremo a extremo. En batch 1, la CPU fue mas rapida que la GPU. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a la naturaleza de este modelo.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 41,6 MiB asignados a batch 1 y 61,4 MiB a batch 32 en FP32 sobre RTX 5070; VRAM reservada pico de 92 MiB. El contexto CUDA y el driver anaden consumo no contabilizado en esas cifras.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA y al menos 1 GiB de VRAM libre; el autor midio sobre una RTX 5070. No se han publicado mediciones en A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: si, el modelo cabe en practicamente cualquier GPU de consumo, e incluso en CPU con cuatro hilos a unas 9,5 imagenes por segundo a batch 1.
-- Opciones de despliegue: runtime propio de PyTorch incluido en el repositorio (`inference.py`), con entorno probado Python 3.12.10, PyTorch 2.11.0+cu128, NumPy 2.5.5, Pillow 13.0.0 y SafeTensors 0.8.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de este tipo).
-- Latencia y throughput: a batch 32 en GPU, 222 imagenes/s (unos 4,5 ms por imagen en regimen agregado); a batch 1 en CPU, 9,566 imagenes/s (unos 104 ms por imagen).
-- Nota de rendimiento: en batch 1 la CPU fue mas rapida que la GPU (0,885x), por lo que para generacion de una sola imagen conviene usar CPU o aumentar el batch en GPU.
+- VRAM estimada para inferencia: 41,6 MiB (batch 1) a 61,4 MiB (batch 32) de memoria asignada pico en el allocator de PyTorch, con 92 MiB de VRAM reservada pico. Los pesos en FP32 ocupan 7,87 MiB por checkpoint.
+- GPU recomendadas: el autor solo publica mediciones sobre una RTX 5070. Los requisitos reales son minimos, por debajo de 1 GiB de VRAM en cualquier GPU NVIDIA compatible con CUDA; de hecho, el modelo funciona nativamente en CPU con un rendimiento comparable por debajo de batch 2.
+- Cabe en cualquier GPU consumer: si, incluidas GPUs integradas o de gama muy baja. No requiere descarga de pesos en cuantizacion porque no se publican variantes cuantizadas.
+- Opciones de despliegue: runtime PyTorch propio incluido en el repositorio (`inference.py` y `requirements.txt`), con flag `--device cpu|cuda`, `--steps`, `--threads`, `--seed` y `--scene-file`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; el modelo no es un modelo de lenguaje, sino un DiT con API personalizada de escenas.
+- Entorno probado: Python 3.12.10, PyTorch 2.11.0+cu128, NumPy 2.5.5, Pillow 13.0.0 y SafeTensors 0.8.0.
+- Latencia y throughput estimados: 9,566 imagenes/s en CPU (batch 1) y hasta 222,121 imagenes/s en RTX 5070 (batch 32) con 50 pasos DDIM. Por debajo de batch 2 la CPU es mas rapida que la GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas frente a otros modelos de difusion en la informacion proporcionada. La unica comparativa disponible es interna, entre las cuatro variantes de condicionamiento del propio experimento:
+| Modelo | Parametros | Resolucion / dominio | Condicionamiento | Licencia | Estado |
+|---|---|---|---|---|---|
+| Multi-Object Diffusion Transformer 2M v0.1 | 2.060.928 | 64 x 64 RGB, escenas geometricas de dos objetos | Espacial unbound con escena JSON explicita | Apache 2.0 | Tres checkpoints FP32 publicados; 0 descargas |
+| Variantes del propio estudio (prefix-only, global, object-bound) | 2.060.928 (identico) | 64 x 64 RGB, mismo dominio | Prefix, global y espacial ligado a objeto | Apache 2.0 | Implementadas y evaluadas; los pesos solo se publican para la variante unbound |
+| Generadores texto-a-imagen de proposito general | No disponible | NATURAL, resoluciones altas | Texto | Variable | No comparables: el autor indica explicitamente que este modelo no es un generador texto-a-imagen general |
 
-| Variante | Parametros | Precision pareada joint-split | Imagenes superadas | Licencia |
-|---|---:|---:|---:|---|
-| Prefix-only | 2.060.928 | 85,07 % | 5.102 / 5.616 | Apache 2.0 |
-| Condicionamiento global | 2.060.928 | 97,57 % | 5.569 / 5.616 | Apache 2.0 |
-| Condicionamiento espacial unbound (desplegada) | 2.060.928 | 100 % | 5.616 / 5.616 | Apache 2.0 |
-| Condicionamiento espacial object-bound | 2.060.928 | 100 % | 5.614 / 5.616 | Apache 2.0 |
-
-Comparativa con modelos de proposito general (Stable Diffusion, SDXL, FLUX y similares): no disponible.
+No se dispone en la informacion proporcionada de modelos alternativos de terceros comparables en parametros, dominio y tarea; la unica comparativa documentada es la interna del propio autor entre sus cuatro variantes.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo genera imagenes de 64 x 64 RGB con exactamente dos objetos; no acepta prompts de texto ni produce escenas arbitrarias.
-- Catalogo cerrado: solo cuatro formas (circulo, cuadrado, triangulo, rombo) y cuatro colores (rojo, verde, azul, amarillo).
-- Restricciones geometricas estrictas: radios entre 6 y 10, centros dentro de `radio <= coordenada < 64 - radio` y distancia de Chebyshev minima igual a la suma de radios mas 4 pixeles; las entradas fuera de rango no son validas.
-- Ejemplos no representativos: las imagenes de muestra son fixtures sinteticos verificados, no una muestra representativa de entradas arbitrarias.
-- Semilla por defecto sin superioridad demostrada: la semilla 1307411 es la predeterminada, pero el autor indica explicitamente que no es una afirmacion de superioridad, y los tres checkpoints no forman un ensemble.
-- Paridad entre dispositivos incompleta: las salidas en CPU y GPU no son identicas bit a bit; en seis imagenes fixture difirieron 188 de 24.576 pixeles RGB, con una diferencia maxima de un nivel en 8 bits. No se establece paridad general entre dispositivos.
-- Tolerancia de permutacion de slots: dos de los tres checkpoints cumplieron la tolerancia original de 1e-5 en el forward FP32 ante permutacion de slots de objeto; los diagnosticos de mayor precision redujeron las diferencias, y el texto disponible sobre este punto esta truncado.
-- Sesgos: no se documentan sesgos demograficos (el dominio es geometrico), pero el modelo hereda las limitaciones de su generador procedural de datos, no descrito en detalle.
-- Riesgo de alucinacion: no aplica en el sentido de texto, pero si puede producir objetos con forma o color incorrectos fuera de la distribucion de entrenamiento.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el modelo es una pieza de investigacion y no esta validado para aplicaciones de produccion.
-- Estado del repositorio: 0 descargas, 1 like y tamano de repo de 0,0 GB reportado, lo que sugiere un artefacto muy reciente o escasamente difundido; verificar la integridad de los ficheros antes de integrarlo.
+- Dominio cerrado y muy restringido: exactamente dos objetos por imagen, cuatro formas y cuatro colores. Cualquier entrada fuera de ese espacio no esta soportada.
+- Resolucion fija de 64 x 64 RGB; no hay variantes de mayor resolucion publicadas.
+- El modelo es de investigacion; el propio autor lo declara como no apto para generacion texto-a-imagen de proposito general.
+- Riesgo de extrapolacion erronea: los resultados del 100 % en el endpoint joint-split corresponden a un benchmark propio de 96 pares por semilla, no a una evaluacion general de calidad.
+- Paridad numerica entre dispositivos no garantizada: el autor documenta 188 de 24.576 pixeles RGB distintos entre CPU y GPU, con diferencia maxima de 1 nivel en un canal de 8 bits, en seis imagenes fixture. No establece paridad general CPU-GPU.
+- Dos de los tres checkpoints cumplieron la tolerancia original de 1e-5 en permutacion de slots de objeto en propagacion FP32; con mayor precision las diferencias se reducen, pero se indica que la tolerancia original no se cumplio en todos los casos.
+- El benchmark GPU-segun el autor es mas lento que la CPU en batch 1 (factor 0,885x), lo que hay que tener en cuenta al elegir dispositivo para inferencia de baja concurrencia.
+- Las cifras de rendimiento no son latencia end-to-end: excluyen codificacion de imagen, escritura en disco, hashing, contexto CUDA y sobrecarga de driver.
+- No hay resultados de benchmarks estandar ni metadatos de idioma, porque no aplican a este modelo.
+- Licencia Apache 2.0: permite uso comercial, pero la ausencia de evaluacion en dominios reales desaconseja su uso en produccion fuera de tareas sinteticas controladas.
+- El autor advierte que la seleccion de unbound spatial conditioning sobre object-bound no demuestra superioridad universal, solo la ausencia de diferencias en su benchmark.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Krishna1710/multi-object-diffusion-transformer-2m-v0.1
-- Metodologia de benchmark (referenciada en la model card): benchmarks/README.md del repositorio
-- Resultados agregados CPU/GPU (referenciados en la model card): benchmarks/cpu_gpu_comparison.csv del repositorio
-- Ejemplos de escenas: examples/scenes.json del repositorio
-- Checkpoints: seed_1307411/model.safetensors, seed_1307412/model.safetensors, seed_1307413/model.safetensors
+- Modelo en Hugging Face: https://huggingface.co/Krishna1710/multi-object-diffusion-transformer-2m-v0.1
+- Metodologia de benchmark (referencia en la model card): benchmarks/README.md
+- Resultados agregados CPU/GPU (referencia en la model card): benchmarks/cpu_gpu_comparison.csv
+- Escenas de ejemplo (referencia en la model card): examples/scenes.json
+- Salidas de ejemplo por semilla (referencia en la model card): examples/generated_samples/
+- Script de inferencia (referencia en la model card): inference.py
+- Dependencias (referencia en la model card): requirements.txt

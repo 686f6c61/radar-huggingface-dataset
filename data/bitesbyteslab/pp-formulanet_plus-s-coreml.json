@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bitsbyteslab/PP-FormulaNet_plus-S-CoreML",
+  "renamed_at": "2026-12-30T02:52:22.829Z",
   "benchmarks": [],
   "sources": []
 }

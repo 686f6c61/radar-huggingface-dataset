@@ -1,104 +1,94 @@
 # WaveCut/Hy4.1-flash-OrbitQuant-STQ-2.4bit-NInfer-all
 
 ## Resumen
+Hy4.1-flash-OrbitQuant-STQ-2.4bit-NInfer-all es una versión cuantizada en 2,4 bits por peso (2,7 bits de media en el modelo de texto completo) de tencent/Hy4.1-flash, publicada por WaveCut. Se trata de un modelo MoE de 220.000 millones de parámetros originales del que se conserva una fracción en precisión reducida, con los expertos enrutados a 2,4 bits y la tabla Engram de 63.000 millones de parámetros mantenida aparte (23,26 GiB, leída desde disco). El repo ocupa 149,3 GB e incluye además el modelo borrador DFly2.1 para decodificación especulativa.
 
-Hy4.1-flash-OrbitQuant-STQ-2.4bit-NInfer-all es una cuantizacion mixta del modelo Tencent Hy4.1-flash, un transformer de tipo MoE con 220.000 millones de parametros totales, publicada por el usuario WaveCut. El paquete comprime el modelo de texto completo hasta 74,6 GB, con los expertos enrutados a 2,4 bits por peso y el conjunto del modelo de texto a 2,7 bits de media, e incluye ademas el modelo borrador DFly2.1 para decodificacion especulativa.
+La cuantización es propia: OrbitQuant es el cuantizador del autor y STQ es el formato de pesos con codificación trellis del proyecto sushi. Todas las partes se derivaron de los pesos originales, no de otra cuantización. El modelo está pensado para ejecutarse en una única GPU NVIDIA de 24 GB (RTX 4090) con parte del modelo en memoria de host, y es relevante porque permite servir un MoE de 220B en hardware de consumo con un error medido inferior al de alternativas de tamaño similar como EXL3 2.25 (1,6 veces más error según el autor).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 220B en una unica GPU NVIDIA de 24 GB, apoyandose en memoria host y en lectura desde SSD para la tabla Engram (63.000 millones de parametros). No obstante, el artefacto solo funciona con el runtime NInfer-all, lo que limita su portabilidad frente a formatos como GGUF o safetensors.
+El punto crítico es la dependencia del runtime: los pesos usan el formato propietario .ninfer y solo funcionan con NInfer-all 2026-12-27.1 o superior, disponible para Linux y Windows y como imagen Docker (ghcr.io/iamwavecut/ninfer-all:cuda13.4, con cuda12.9 para Pascal y Volta).
 
-Se trata de un repositorio de cuantizacion, no de un modelo base: la arquitectura, el entrenamiento y las capacidades subyacentes son las de tencent/Hy4.1-flash, y esta version no documenta cambios en el comportamiento del modelo mas alla de la perdida introducida por la compresion.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con tabla Engram (herencia de tencent/Hy4.1-flash) |
-| Parametros totales | 220B (modelo original); 63B en la tabla Engram |
+| Arquitectura | MoE con tabla Engram (base tencent/Hy4.1-flash) |
+| Parametros totales | 220B en el modelo original; 63B corresponden a la tabla Engram |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | OrbitQuant STQ (trellis-coded), precision mixta: 2,4 bits en expertos, 2,7 bits de media en el modelo de texto |
-| Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (etiquetada como "other") |
-| Formato de pesos | .ninfer (formato propietario de NInfer-all); 46,26 GiB el modelo con borrador y 23,26 GiB la tabla Engram |
-| Tamano del repo | 149,3 GB |
-| Libreria | ninfer |
-| Modelo base | tencent/Hy4.1-flash |
+| Tipos de cuantizacion | OrbitQuant STQ, 2,4 bits por peso en expertos y 2,7 bits de media en el modelo de texto |
+| Idiomas soportados | no disponible (la model card no los lista) |
+| Licencia | other (tencent-hy-license) |
+| Formato de pesos | .ninfer (formato propietario de NInfer-all), safetensors no disponible |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer MoE: la mayoría de los 220.000 millones de parámetros está en expertos enrutados, de los que el modelo selecciona unos pocos por token. Además incorpora una tabla Engram de 63.000 millones de parámetros donde el modelo busca secuencias cortas de tokens, un mecanismo de memoria de n-gramas o patrones. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF, DPO u otras fases de alineamiento.
 
-El modelo subyacente es un transformer MoE en el que la mayor parte de los 220B parametros reside en expertos enrutados, de los que el modelo selecciona unos pocos por token, mas una tabla Engram de 63B que funciona como mecanismo de busqueda de secuencias cortas de tokens. Esta cuantizacion no reentrena nada: todos los componentes se derivan directamente de los pesos originales, no de otra cuantizacion previa.
-
-La innovacion tecnica del paquete es la combinacion de OrbitQuant (el cuantizador del autor) con STQ, el formato de pesos trellis-coded del proyecto sushi, aplicado en precision mixta. Ademas se incluye DFly2.1 como modelo borrador para decodificacion especulativa: el borrador propone tokens siguientes y el modelo principal verifica cada propuesta, acelerando la generacion con una perdida medida equivalente. El autor advierte que las respuestas pueden diferir de las no especulativas, porque los pasos simples y las propuestas verificadas redondean de forma distinta; en su prueba, cinco de seis respuestas greedy se desviaron en algun punto.
+La innovación técnica de esta ficha es la cuantización: los expertos se almacenan a 2,4 bits por peso mediante STQ, el formato de pesos con codificación trellis del proyecto sushi, generado con el cuantizador OrbitQuant del propio autor. La tabla Engram va en un archivo separado de 23,26 GiB que permanece en disco y se lee a demanda, lo que reduce la huella en VRAM. El paquete incluye DFly2.1 como modelo borrador: predice los siguientes tokens y el modelo principal verifica cada propuesta, acelerando la generación con la misma pérdida medida. El autor advierte que los pasos simples y las propuestas verificadas redondean de forma distinta, por lo que una respuesta greedy suele divergir en algún punto de la versión sin borrador (cinco de seis casos en su prueba).
 
 ## Capacidades
-
-- Generacion de texto (pipeline text-generation).
-- Razonamiento y codigo: capacidades heredadas de tencent/Hy4.1-flash, no documentadas en esta ficha.
-- Decodificacion especulativa mediante el modelo borrador DFly2.1 incluido en el repositorio.
-- Ejecucion con parte del modelo en memoria host y la tabla Engram en disco.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el autor solo indica que el paquete es "for text".
+- Generación de texto: pipeline declarado text-generation, orientado a texto.
+- Decodificación especulativa integrada mediante el modelo borrador DFly2.1 incluido en los archivos.
+- Razonamiento, código, matemáticas y capacidades de agentes: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible.
+- Capacidades multilingües: no disponible (idiomas no listados).
+- Visión o audio: no disponible; el paquete se describe explícitamente como versión "for text".
 
 ## Casos de uso
-
-- Inferencia local de un MoE de 220B en una sola GPU de 24 GB: el caso principal del paquete, pensado para RTX 4090 con 64 GB de RAM y 75 GB de SSD, donde el modelo completo no cabria de otra forma.
-- Servidores de generacion de texto en produccion con presupuesto de VRAM ajustado: el runtime NInfer-all expone un servidor (`ninfer-serve`) que carga el modelo y la tabla Engram por separado.
-- Despliegue en contenedor: la imagen `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal y Volta) permite empaquetar el modelo y el runtime en un entorno reproducible.
-- Evaluacion de cuantizacion agresiva: util para investigadores que quieran medir la perdida de un esquema de 2,4 bits frente a alternativas como EXL3 2.25 o Sushi STQ 2.25.
-- Experimentos de decodificacion especulativa: el par modelo principal + DFly2.1 permite estudiar el compromiso entre velocidad y fidelidad de las respuestas.
-- Prototipado en estaciones de trabajo Linux o Windows con una GPU consumer y RAM abundante, sin necesidad de clusters multi-GPU.
+- Servicio de generación de texto en una sola RTX 4090: el modelo ocupa 46,26 GiB en el archivo principal más la tabla Engram en disco, con 51 GiB de RAM de servidor planificados. Permite atender peticiones de texto de un MoE de 220B en un único equipo consumer con 24 GB de VRAM.
+- Despliegue en estaciones de trabajo con dos GPU de 24 GB: la model card indica que funciona en una tarjeta y es más rápido en dos, lo que encaja en equipos de desarrollo con dos RTX 4090 o similares.
+- Evaluación comparativa de cuantizaciones: el autor publica métricas de error frente a otras cinco versiones comprimidas de hasta 112 GB, por lo que el modelo sirve para reproducir estudios de impacto de la cuantización a 2,4 bits sobre un MoE grande.
+- Entornos contenedorizados con Docker: la imagen ghcr.io/iamwavecut/ninfer-all:cuda13.4 (o cuda12.9 para Pascal y Volta) permite levantar el servidor NInfer-all sin instalación manual, útil para despliegues reproducibles.
+- Prototipado de decodificación especulativa: al incluir DFly2.1 junto al modelo principal, se puede medir directamente el efecto del borrador sobre latencia y divergencia de salida respecto a la generación sin borrador.
+- Investigación sobre formatos de pesos trellis: al usar STQ del proyecto sushi sobre pesos originales (no sobre otra cuantización), resulta adecuado para estudiar la pérdida de calidad de formatos alternativos a GGUF o EXL3.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks comparativos en la información disponible. El autor aporta únicamente métricas de error de reconstrucción frente a otras cuantizaciones:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta comparativas de error de cuantizacion:
-
-| Comparativa | Resultado reportado |
+| Comparación | Resultado declarado |
 |---|---|
-| Frente a EXL3 2.25 (mismo tamano) | 1,6 veces menos error |
-| Frente a Sushi STQ 2.25 (38 GB mas grande) | Nivel equivalente |
-| Frente a la release anterior 2bit del autor | Error 0,58x en respuestas del modelo y 0,81x en texto externo; 6,3 GB mas pequeno |
+| Frente a EXL3 2.25 (mismo tamaño) | Este modelo es más preciso; EXL3 2.25 presenta 1,6 veces más error |
+| Frente a Sushi STQ 2.25 (38 GB mayor) | A la par en precisión sobre otro texto |
+| Frente a la release anterior de WaveCut (2bit) | 6,3 GB más pequeño con borrador; error 0,58 veces en respuestas propias y 0,81 en otro texto |
 | GGUF y MLX | No medidos como modelos completos |
 
-## Requisitos de hardware
+El conjunto de comparación son cinco versiones comprimidas de hasta 112 GB, dos de ellas del propio autor.
 
-- VRAM: 24 GB de GPU NVIDIA como minimo; el modelo pesa 46,26 GiB y la tabla Engram 23,26 GiB, que permanece en disco.
-- RAM: 64 GB recomendados; el servidor ocupa 51 GiB. Con menos RAM, la tabla Engram se lee del SSD con mas frecuencia y puede ralentizarse.
-- Almacenamiento: 75 GB en SSD.
-- GPU probadas: solo RTX 4090, en una maquina con 385 GB de RAM. No hay datos de A100, H100 ni otras tarjetas.
-- Escalado: funciona en una tarjeta de 24 GB y es mas rapido con dos.
-- Despliegue: exclusivamente NInfer-all 2026-12-27.1 o posterior, en Linux o Windows, o via Docker (`cuda13.4`; `cuda12.9` para Pascal y Volta). No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+## Requisitos de hardware
+- VRAM: 24 GB de GPU NVIDIA como mínimo; archivo principal de 46,26 GiB en GPU/memoria de host con parte en RAM del sistema.
+- Disco: 75 GB en SSD; el repo completo ocupa 149,3 GB. La tabla Engram (23,26 GiB) permanece en disco.
+- RAM del sistema: 64 GB recomendados; el servidor consume 51 GiB. Con menos RAM la tabla Engram se lee del SSD con más frecuencia, lo que puede ralentizar la inferencia.
+- GPU recomendadas: RTX 4090 (única probada por el autor, en una máquina con 385 GB de memoria). El requisito declarado es cualquier NVIDIA con 24 GB; dos GPU mejoran la velocidad. No hay datos para A100, H100 ni otras tarjetas.
+- Opciones de despliegue: exclusivamente NInfer-all 2026-12-27.1 o posterior (binarios Linux/Windows o Docker ghcr.io/iamwavecut/ninfer-all:cuda13.4 y cuda12.9). No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se espera mejora con la decodificación especulativa DFly2.1, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Formato / runtime | Licencia |
-|---|---|---|---|---|
-| Hy4.1-flash-OrbitQuant-STQ-2.4bit-NInfer-all | 220B (MoE) | 74,6 GB (46,26 + 23,26 GiB) | .ninfer / NInfer-all | tencent-hy-license |
-| Hy4.1-flash-OrbitQuant-STQ-2bit-NInfer-all (release anterior) | 220B (MoE) | ~80,9 GB | .ninfer / NInfer-all | tencent-hy-license |
-| EXL3 2.25 | no disponible | mismo tamano que esta release | EXL3 | no disponible |
-| Sushi STQ 2.25 | no disponible | 38 GB mayor que esta release | STQ | no disponible |
-| tencent/Hy4.1-flash (original) | 220B (MoE) | no disponible | safetensors (presumible) | tencent-hy-license |
+| Modelo | Parámetros | Tamaño | Error de cuantización (según autor) | Licencia | Runtime |
+|---|---|---|---|---|---|
+| Este modelo (OrbitQuant STQ 2.4bit) | 220B (base) | 46,26 GiB + 23,26 GiB Engram | Referencia | tencent-hy-license | NInfer-all |
+| EXL3 2.25 | 220B (base) | Mismo tamaño que este modelo | 1,6 veces el de este modelo | no disponible | no disponible |
+| Sushi STQ 2.25 | 220B (base) | 38 GB mayor | A la par en otro texto | no disponible | sushi |
+| Release anterior WaveCut (2bit) | 220B (base) | 6,3 GB mayor (con borrador) | 0,58/0,81 del error actual | tencent-hy-license | NInfer-all |
+
+Los idiomas, contexto y benchmarks de razonamiento de las alternativas no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Dependencia total de NInfer-all: el formato .ninfer no es compatible con vLLM, llama.cpp, Ollama ni TGI, y la model card indica explicitamente "Runs only on NInfer-all".
-- La decodificacion especulativa altera las respuestas: el autor reporta que cinco de seis respuestas greedy se desviaron de la version sin borrador.
-- Perdida de precision por cuantizacion a 2,4 bits en expertos y 2,7 bits de media; el error solo se compara contra otras cuantizaciones, no contra el modelo original en benchmarks.
-- Requisitos de sistema estrictos: 24 GB de VRAM, 64 GB de RAM y 75 GB de SSD; con menos RAM el rendimiento puede degradarse por lecturas de disco.
-- Solo se ha probado en RTX 4090; no hay validacion en GPUs de datacenter.
-- Licencia tencent-hy-license: es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial; la model card no detalla restricciones.
-- Sin datos de sesgos, alucinacion, idiomas soportados ni contexto maximo en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
-- El autor solicita patrocinadores para costear las GPU de pruebas, lo que sugiere un proyecto mantenido por una sola persona.
+- Licencia tencent-hy-license: es una licencia "other" con condiciones propias; hay que revisar el archivo LICENSE antes de cualquier uso comercial.
+- Dependencia total del runtime NInfer-all: los pesos .ninfer no cargan en vLLM, llama.cpp, Ollama ni otros motores estándar.
+- Requiere 64 GB de RAM recomendados y SSD de 75 GB; por debajo, la lectura de la tabla Engram desde disco puede degradar la latencia.
+- La decodificación especulativa con DFly2.1 altera la salida respecto a la generación greedy sin borrador (divergencia en cinco de seis casos de la prueba del autor).
+- Sin datos publicados de contexto, idiomas, sesgos, riesgo de alucinación ni benchmarks estándar; no verificable por terceros con la información disponible.
+- El proyecto depende de financiación del autor para alquiler de GPU, según la propia model card, lo que supone un riesgo de mantenimiento.
+- No es compatible con técnicas de cuantización adicionales basadas en safetensors/GGUF: el formato es específico y no convertible con las herramientas habituales.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Hy4.1-flash-OrbitQuant-STQ-2.4bit-NInfer-all
+- Repositorio en Hugging Face: https://huggingface.co/WaveCut/Hy4.1-flash-OrbitQuant-STQ-2.4bit-NInfer-all
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Release anterior 2bit: https://huggingface.co/WaveCut/Hy4.1-flash-OrbitQuant-STQ-2bit-NInfer-all
-- Runtime NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
+- Release anterior (2bit): https://huggingface.co/WaveCut/Hy4.1-flash-OrbitQuant-STQ-2bit-NInfer-all
+- Runtime NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Últimas releases: https://github.com/iamwavecut/ninfer-all/releases/latest
 - Release 2026-12-27.1: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-27.1
-- Guia Hy4-Flash en NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/hy4-flash.html
+- Guía Hy4-Flash en NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/hy4-flash.html
 - Cuantizador OrbitQuant: https://github.com/iamwavecut/OrbitQuant
 - Proyecto sushi (formato STQ): https://github.com/beamivalice/sushi
-- Contacto del autor: https://selit.ski/#contact
+- Contacto del autor (patrocinio): https://selit.ski/#contact

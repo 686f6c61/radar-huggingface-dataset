@@ -1,99 +1,91 @@
 # seslen-tr/seslen-tts
 
 ## Resumen
+Seslen TTS es un modelo de síntesis de voz (text-to-speech) en turco desarrollado por el proyecto seslen-tr. Se distribuye como grafo ONNX y funciona con ONNX Runtime sin depender de PyTorch, lo que permite inferencia en CPU. Ofrece 16 voces (adultas, jóvenes, mayores, infantiles y de dibujos animados) combinables con 9 emociones, e incorpora acento léxico turco y entonación interrogativa correctos.
 
-Seslen TTS es un modelo de síntesis de voz (text-to-speech) en turco desarrollado por seslen-tr, diseñado para ejecutarse íntegramente en CPU mediante ONNX Runtime, sin dependencias de PyTorch. Se basa en una arquitectura StyleTTS2 destilada como estudiante a partir de datos generados por VoxCPM2, con voces diseñadas (no de personas reales) y soporte para 16 voces y 9 emociones, incluyendo voces adultas, juveniles, de personas mayores, infantiles y de personajes de dibujos animados.
+El modelo es un estudiante StyleTTS2 destilado a partir de datos generados por VoxCPM2 (voces diseñadas, no personas reales). Los ficheros de pesos suman unos 325 MB para el sistema principal (`metin.onnx` de 78 MB y `ses.onnx` de 247 MB) más un reconocedor opcional de autoverificación de 356 MB; el repositorio completo ocupa 1,0 GB, incluyendo ejemplos de audio. La salida es audio a 24 kHz.
 
-El modelo resuelve la síntesis de voz en turco con acentuación léxica correcta e entonación interrogativa adecuada, un aspecto especialmente relevante en una lengua de acento fijo como el turco. Su principal valor diferencial es que puede desplegarse en entornos sin GPU, lo que lo hace accesible para aplicaciones de producción con requisitos de cómputo modestos. El repositorio ocupa aproximadamente 1,0 GB e incluye los pesos en formato ONNX junto con un paquete Python (`seslen-tts`) que gestiona la normalización de texto, la prosodia y el control de velocidad y pausas.
+Su relevancia actual radica en ser una alternativa abierta para TTS en turco con despliegue ligero en CPU, licencia CC BY-SA 4.0 y un paquete Python propio (`seslen-tts`) que resuelve la normalización de texto (horas, números y abreviaturas) y la entonación. La versión de pesos está congelada desde la 0.3.0; las mejoras posteriores (hasta 0.3.20) se concentran en código de preparación de texto, melodía, velocidad, pausas y autoverificación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (estudiante destilado de VoxCPM2), con codificador de texto + PL-BERT turco + predictor de duración y decodificador iSTFTNet |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | Pesos ONNX en precisión nativa; el reconocedor opcional de autoverificación está en 8 bits |
-| Idiomas soportados | Turco (tr) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX (`metin.onnx`, `ses.onnx`), vectores de estilo en NPZ (`stiller.npz`), JSON de configuración |
+| Arquitectura | StyleTTS2 destilado con decodificador iSTFTNet; codificador de texto con PL-BERT en turco y predictor de duración |
+| Parámetros totales | No disponible (los artefactos ONNX pesan 78 MB el codificador de texto y 247 MB el decodificador; no se publica el número de parámetros) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible para los modelos principales; el reconocedor opcional de autoverificación se publica en ONNX a 8 bits |
+| Idiomas soportados | Turco (código `tr`) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | ONNX (`metin.onnx`, `ses.onnx`, `denetim.onnx`) más `stiller.npz` (vectores de estilo) y ficheros JSON de configuración |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la familia StyleTTS2 orientada a la síntesis con estilo y emoción controlables. El flujo se divide en dos redes ONNX: `metin.onnx` agrupa el codificador de texto, el modelo PL-BERT para turco y el predictor de duración, que recibe la secuencia de tokens y un vector de estilo de 256 dimensiones y produce alineamiento, embeddings de texto y duración; `ses.onnx` es el decodificador iSTFTNet, que a partir de las características alineadas, el vector de estilo, la información de tono y la melodía interrogativa genera la forma de onda a 24 kHz. Los estilos de las 16 voces × 9 emociones se almacenan como vectores de 256 dimensiones en `stiller.npz`.
 
-El modelo sigue la arquitectura StyleTTS2 en su variante estudiante, destilada a partir de datos sintéticos generados con VoxCPM2. El pipeline se divide en dos grafos ONNX: `metin.onnx` (78 MB), que integra el codificador de texto, un modelo PL-BERT para turco y el predictor de duración, y `ses.onnx` (247 MB), que contiene el decodificador iSTFTNet encargado de convertir las características alineadas, el vector de estilo, el tono y la entonación interrogativa en audio a 24 kHz.
-
-Los vectores de estilo (`stiller.npz`) codifican 16 voces multiplicadas por 9 emociones en vectores de 256 dimensiones, lo que permite seleccionar tanto la identidad de la voz como su tono emocional de forma independiente. El modelo incluye además un reconocedor CTC opcional (`denetim.onnx`, 356 MB, 8 bits) basado en `mpoyraz/wav2vec2-xls-r-300m-cv8-turkish` (Apache-2.0), entrenado con XLS-R 300M y Common Voice 8.0 en turco, que permite autoverificar la salida generada. No se han publicado detalles sobre el número de tokens de entrenamiento ni sobre la composición exacta del dataset.
+El entrenamiento parte de destilación: es un estudiante StyleTTS2 entrenado con datos generados por VoxCPM2, es decir, voces diseñadas sintéticamente y no grabaciones de personas reales. No se detallan en la información disponible el número de tokens de audio, la composición del dataset ni si se emplearon técnicas de refuerzo o preferencias como RLHF o DPO. Como módulo de control de calidad, el repositorio incluye un reconocedor CTC en turco para autoverificación (`denetim.onnx`), derivado de `mpoyraz/wav2vec2-xls-r-300m-cv8-turkish` (XLS-R 300M con Common Voice 8.0 en turco, licencia Apache 2.0), convertido a ONNX y cuantizado a 8 bits.
 
 ## Capacidades
-
-- Síntesis de voz en turco con 16 voces diferenciadas (adultas, juveniles, mayores, infantiles y personajes de dibujos animados).
-- Control de 9 emociones por voz mediante vectores de estilo de 256 dimensiones.
-- Acentuación léxica correcta en turco y entonación interrogativa adecuada.
-- Normalización automática de texto: horas, números y abreviaturas se convierten a su forma hablada.
-- Control de velocidad, pausas y prosodia a través del paquete `seslen-tts`.
-- Ejecución en CPU con ONNX Runtime, sin necesidad de PyTorch ni GPU.
-- Modo de autoverificación opcional mediante reconocedor CTC en turco.
-- Soporte de instalación sin conexión mediante la variable de entorno `SESLEN_TTS_MODEL` o el parámetro `Seslen(klasor="...")`.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de visión o audio de entrada.
+- Síntesis de voz en turco a 24 kHz a partir de texto plano, con 16 voces diferenciadas por edad y tipo (adulta, joven, mayor, infantil y personajes de dibujos animados).
+- Control de emoción explícito mediante estilos: 9 emociones por voz, seleccionables por frase (por ejemplo, neutral, curiosidad, alegría, entusiasmo, enfado, aviso).
+- Prosodia turca: acento léxico correcto y entonación interrogativa; la melodía puede seleccionarse automáticamente según el texto.
+- Normalización de texto integrada en el paquete: horas (por ejemplo, 10:30), números y abreviaturas se convierten en su forma hablada.
+- Ajustes de velocidad, pausas y melodía a través del paquete Python `seslen-tts` (a partir de la versión 0.3.20).
+- Autoverificación opcional mediante reconocimiento de voz CTC en turco para validar el audio generado.
+- Inferencia en CPU con ONNX Runtime, sin necesidad de PyTorch.
+- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades de agente: es exclusivamente un modelo de texto a voz.
 
 ## Casos de uso
-
-- Atención al cliente automatizada en turco: el modelo permite generar respuestas habladas con voces adultas y tono neutro o empático, adecuadas para sistemas de IVR y asistentes telefónicos que se ejecutan en servidores sin GPU.
-- Audiolibros y narración de contenidos: las voces de persona mayor y los estilos de cuento (como el de Fatma, con estilo de fábula automático) permiten narrar textos largos con entonación adecuada y acentuación léxica correcta en turco.
-- Contenido infantil y educativo: las voces infantiles (Elif, Can, Ece) y los personajes de dibujos animados (Pıtırcık, Fırfır, Kara) facilitan la creación de materiales didácticos y cuentos interactivos.
-- Sistemas de megafonía y anuncios automatizados: la normalización integrada de horas, números y abreviaturas permite generar avisos como "Randevunuz yarın saat 10:30'da" sin preprocesado manual del texto.
-- Accesibilidad y lectores de pantalla: al ejecutarse en CPU con ONNX Runtime, puede integrarse en aplicaciones de escritorio o dispositivos de bajo consumo para leer texto en turco con voces naturales.
-- Doblaje y prototipado de vídeo: la combinación de 16 voces y 9 emociones permite generar borradores de locución para vídeos explicativos o contenidos de redes sociales antes de contratar voces humanas.
-- Sistemas de autoverificación de audio: el reconocedor CTC opcional permite comprobar la inteligibilidad de la salida generada en pipelines de control de calidad.
+- Atención al cliente telefónica en turco: un bot puede responder con voces adultas estables (Ayşe, Nehir) y cambiar de emoción según el estado de la conversación; al ejecutarse en CPU con ONNX Runtime, se integra en servidores sin GPU junto al resto de la lógica del IVR.
+- Anuncios y avisos automáticos: Serdar o Ayşe encajan en avisos institucionales o anuncios de llegada; la normalización de horas y números permite leer tal cual horarios («toplantı saat 14:00'te») sin preprocesado adicional.
+- Audiolibros y cuentacuentos infantiles: Fatma (voz de abuela) aplica automáticamente un estilo de narración de cuentos, y las voces infantiles (Elif, Can, Ece) o de personajes (Koca, Pıtırcık, Fırfır, Kara) cubren diálogos de personajes con emociones distintas por frase.
+- Accesibilidad y lectura de contenidos: convertir artículos, avisos o correos en audio para personas con discapacidad visual o para escucha en movilidad; la velocidad ajustable y las pausas configurables mejoran la comprensión de textos largos.
+- Contenido para redes y vídeo corto: generación de locuciones con cambios de emoción (por ejemplo, Zeynep con entusiasmo a alegría y luego curiosidad) en un pipeline por lotes ejecutado en CPU para abaratar costes de producción.
+- Integración en aplicaciones de estudio de idiomas: los 16 perfiles de voz permiten practicar comprensión auditiva con distintos hablantes y edades, y el reconocedor CTC opcional puede comprobar que el audio sintetizado se reconoce correctamente antes de entregarlo.
+- Sistemas embebidos o entornos sin GPU: el peso total del sistema principal (unos 325 MB en ONNX) y la ausencia de PyTorch permiten ejecutar la síntesis en máquinas modestas o en despliegues offline, apuntando el paquete a una carpeta local mediante la variable `SESLEN_TTS_MODEL` o el parámetro `Seslen(klasor="...")`.
 
 ## Benchmarks y rendimiento
+La model card incluye evaluaciones de calidad percibida mediante UTMOS para parte de las voces:
 
-La model card incluye mediciones UTMOS por voz (escala de calidad percibida de síntesis de voz):
-
-| Voz | Perfil | UTMOS |
+| Voz | Descripción | UTMOS |
 |---|---|---|
-| nehir | mujer joven, clara y viva | 3,08 |
-| ege | hombre joven, grave y cálido | 3,82 |
-| ayse | mujer adulta, transmite confianza | 4,01 |
-| serdar | hombre adulto, autoritario pero cercano | 3,46 |
-| zeynep | chica joven | no disponible |
+| Nehir | Mujer joven, clara y vivaz | 3,08 |
+| Ege | Hombre joven, grave y cálido | 3,82 |
+| Ayşe | Mujer adulta, voz de confianza | 4,01 |
+| Serdar | Hombre adulto, autoritario pero cercano | 3,46 |
 
-No se han publicado resultados de benchmarks adicionales (como MOS subjetivo, WER de reconocimiento o comparativas con otros sistemas TTS) en la información disponible.
+No se han publicado en la información disponible valores de UTMOS para el resto de las voces ni resultados de otras métricas (MOS por panel humano, WER del reconocedor sobre audio sintetizado, latencia o throughput). Tampoco se han publicado comparaciones con otros sistemas TTS en turco.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecutarse en CPU con ONNX Runtime.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier CPU moderna.
-- Cabe en GPU de consumo: sí, aunque no es necesario; los pesos ONNX (78 MB + 247 MB) son ligeros.
-- Opciones de despliegue: ONNX Runtime (vía el paquete Python `seslen-tts`), con soporte de instalación sin conexión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- El reconocedor opcional de autoverificación añade 356 MB en 8 bits y solo se carga si se solicita (`Seslen(denetim=True)`).
+- VRAM: no aplica de forma obligatoria; el modelo está pensado para inferencia en CPU con ONNX Runtime. No se publica el consumo de memoria RAM del proceso.
+- Huella en disco: unos 325 MB para el sistema principal (`metin.onnx` 78 MB y `ses.onnx` 247 MB, más ficheros de estilo y configuración); 356 MB adicionales si se activa el reconocedor de autoverificación; 1,0 GB de repositorio completo con los audios de ejemplo.
+- GPU: no se especifican GPU recomendadas ni se documenta un camino de ejecución en GPU. Cualquier tarjeta consumer (RTX 4090, etc.) queda fuera de las recomendaciones publicadas; el caso de uso declarado es CPU.
+- Despliegue: paquete Python `seslen-tts` sobre ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no están orientados a modelos TTS. Se admite instalación offline apuntando a una carpeta local de ficheros.
+- Latencia y throughput: no disponibles. No hay cifras de tiempo real ni de factores de velocidad en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Voces/Emociones | Ejecución en CPU | Licencia |
+| Modelo | Tipo | Tamaño / formato | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Seslen TTS | Turco | StyleTTS2 (ONNX) | 16 voces × 9 emociones | Sí (ONNX Runtime) | CC-BY-SA-4.0 |
-| VoxCPM2 | Multilingüe | TTS neuronal | no disponible | no disponible | no disponible |
-| Otros TTS turcos open source | Turco | no disponible | no disponible | no disponible | no disponible |
+| Seslen TTS | StyleTTS2 destilado, ONNX en CPU | 325 MB principales (78 MB + 247 MB) | Solo turco | CC BY-SA 4.0 | Hugging Face (`seslen-tr/seslen-tts`) y paquete `seslen-tts` |
+| VoxCPM2 | Generador de datos del modelo | No disponible | No disponible | No disponible | No disponible en la información |
+| wav2vec2-xls-r-300m-cv8-turkish (mpoyraz) | Reconocedor CTC en turco (usado como autoverificación) | XLS-R 300M, ONNX 8 bits | Turco | Apache 2.0 | Hugging Face |
 
-No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría.
+No se dispone de datos públicos en la información proporcionada para comparar Seslen TTS con otros sistemas TTS en turco (por ejemplo, modelos multilingües de gran tamaño) en parámetros, contexto, licencia o calidad. La fila de mpoyraz no es un TTS sino el reconocedor incluido como módulo de control de calidad, y se incluye por su relación directa con el repositorio.
 
 ## Limitaciones y advertencias
-
-- Las voces son diseñadas por el autor y no corresponden a personas reales; no se ha documentado el proceso de consentimiento ni la procedencia de los datos de entrenamiento más allá de la generación con VoxCPM2.
-- El modelo solo soporta turco; no hay capacidades multilingües.
-- La licencia CC-BY-SA-4.0 exige atribución y compartir igual, lo que puede restringir el uso comercial en productos propietarios.
-- Riesgo de alucinación o artefactos de pronunciación en palabras poco frecuentes, extranjerismos o nombres propios no cubiertos por la normalización.
-- El reconocedor de autoverificación es opcional y añade 356 MB; su precisión no está documentada.
-- No se han publicado métricas subjetivas (MOS) ni comparativas con sistemas comerciales.
-- La calidad percibida varía entre voces (UTMOS de 3,08 a 4,01 en las voces medidas), por lo que conviene evaluar cada voz en el caso de uso concreto.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- Las voces están diseñadas y son sintéticas: el modelo destila datos de VoxCPM2 y no clona ni representa a personas reales; no hay soporte documentado de clonación de voz.
+- Monolingüe: solo turco. Texto en otros idiomas o con caracteres ajenos al alfabeto turco puede producir lecturas erróneas.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribución y compartir derivados bajo la misma licencia; conviene revisar obligaciones si se distribuye el modelo o adaptaciones. El reconocedor opcional tiene licencia Apache 2.0, distinta del modelo principal.
+- Calidad variable entre voces: hay diferencias apreciables de UTMOS (3,08 en Nehir frente a 4,01 en Ayşe), por lo que conviene validar la voz elegida en el caso de uso concreto.
+- No se publican métricas formales de calidad, latencia ni throughput; las afirmaciones de rendimiento en producción deben medirse en el entorno objetivo.
+- No hay evidencia publicada sobre sesgos por género, edad o acento más allá de las descripciones de las voces, ni sobre el comportamiento del modelo ante texto ambiguo, siglas poco frecuentes o extranjerismos.
+- La información sobre el entrenamiento (volumen de datos, composición, posible alineamiento con preferencias) no está disponible, lo que dificulta evaluar riesgos de artefactos o comportamientos indeseados.
+- El repositorio muestra 0 descargas y 2 likes en el momento de la consulta, con creación en octubre de 2026 y última actualización en diciembre de 2026; el ecosistema es joven y requiere fijar versiones del paquete (`seslen-tts` ≥ 0.3.20) para reproducir la calidad de lectura.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/seslen-tr/seslen-tts
-- Repositorio GitHub: https://github.com/seslen-tr/seslen-tts
-- Changelog: https://github.com/seslen-tr/seslen-tts/blob/main/CHANGELOG.md
-- Reconocedor CTC base: `mpoyraz/wav2vec2-xls-r-300m-cv8-turkish` (Apache-2.0)
+- Repositorio del paquete Python: https://github.com/seslen-tr/seslen-tts
+- Changelog del paquete: https://github.com/seslen-tr/seslen-tts/blob/main/CHANGELOG.md
+- Ejemplos de audio en el repositorio: https://huggingface.co/seslen-tr/seslen-tts/resolve/main/ornekler/ayse.wav (y el resto de ficheros `ornekler/*.wav`)
+- Reconocedor CTC de referencia (sugerido en la model card): `mpoyraz/wav2vec2-xls-r-300m-cv8-turkish` (sin URL directa proporcionada)

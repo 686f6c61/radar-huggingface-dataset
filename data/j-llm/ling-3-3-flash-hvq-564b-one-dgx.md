@@ -2,94 +2,107 @@
 
 ## Resumen
 
-`j-llm/Ling-3.3-flash-hVQ-564B-one-dgx` es una cuantización vectorial (hVQ) experimental del modelo base `inclusionAI/Ling-3.3-flash`, publicada por el usuario `j-llm`. No se trata de un modelo entrenado de forma independiente, sino de una compresión con pérdida de los pesos lógicos de ~564,47B de elementos del modelo original, reducidos a 115,9112 GB (107,9507 GiB), con un promedio efectivo de 1,6428 bits por peso (BPW).
+Ling-3.3-flash-hVQ-564B-one-dgx es un paquete experimental de generación de texto publicado por el usuario j-llm que adapta el checkpoint MoE disperso Ling-3.3-flash (564B parámetros lógicos) de inclusionAI para ejecutarse en una única NVIDIA DGX Spark (GB10, ARM64, sm_121a). El modelo conserva los 34.816 expertos enrutados del original y los comprime mediante cuantización vectorial híbrida (hVQ, apoyo DQV3) hasta 115,91 GB (107,95 GiB), un 79,55 % menos que los 566,68 GB de los shards FP8 originales, con 1,6428 bits efectivos por peso.
 
-La compresión se aplica a las 68 capas MoE, cada una con 512 expertos enrutados (34.816 estructuras de experto, sin poda de ningún experto), manteniendo ~24,96B de parámetros activos por token. El objetivo declarado es permitir la ejecución en una única máquina NVIDIA DGX Spark (arquitectura GB10 `sm_121a` y ARM64) mediante un runtime nativo propio.
+La propuesta es inusual: en lugar de reducir el número de expertos, agrupa cada 8 pesos de experto enrutado y los codifica con un índice de libro de códigos (12 bits en las capas L04–63 y 13 bits en L64–71). El repositorio incluye su propio runtime nativo en C/C++ y CUDA/PTX con NEON para ARM64, CUDA Graphs y decodificación especulativa. Está etiquetado como experimental y su propia model card advierte de que la comprobación de paridad numérica frente a una referencia en Python falló, por lo que las cifras de tareas son diagnósticas y la retención de precisión frente al FP8 no se ha medido.
 
-Es relevante ahora porque demuestra una vía de compresión agresiva (cercana a 1,5 BPW en el banco de expertos) para modelos MoE de gran escala, aunque el propio autor la marca como "experimental Stage-1" y sin validar con los cargadores estándar: requiere un runtime personalizado (`ling33-hvq-run`) y los benchmarks end-to-end están pendientes (TBD). Hoy solo tiene 0 descargas y 0 likes.
+Es relevante ahora porque demuestra una vía práctica de llevar modelos MoE de escala de cientos de miles de millones de parámetros a hardware de escritorio o de borde con 128 GB de memoria unificada, a costa de un ciclo de evaluación aún incompleto y de un formato de pesos propietario que exige el runtime incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas MoE (68 capas MoE, 512 expertos enrutados por capa) y cuantización vectorial hVQ (DQV3) |
-| Parametros totales | ~564,47B elementos de peso lógicos en el modelo base |
-| Parametros activos | ~24,96B por token |
-| Longitud de contexto | No disponible (el contexto de 1M del base no se conserva de forma verificada en Stage 1) |
-| Tipos de cuantizacion | Cuantización vectorial hVQ/DQV3 a 12 bits (K=4096, capas L04..L63) y 13 bits (K=8192, capas L64..L71); 1,6428 BPW promedio total, 1,5216 BPW en banco de expertos, 1,500/1,625 BPW de índice de código |
-| Idiomas soportados | en, ja, zh |
+| Arquitectura | Transformer MoE disperso con cuantizacion vectorial hVQ (DQV3); 72 capas, de ellas 68 capas MoE |
+| Parametros totales | 564.465.283.888 elementos logicos de peso (excluyendo tensores de escala FP8) |
+| Parametros activos | Aproximadamente 24,96B por token |
+| Longitud de contexto | Configuracion de runtime verificada de 8.192 tokens; la longitud nativa del modelo base no se indica en la informacion disponible |
+| Tipos de cuantizacion | hVQ: indice de 12 bits por vector 8D (4.096 entradas) en L04–63 y 13 bits por vector 8D (8.192 entradas) en L64–71; tronco, embeddings, indexers y pesos de vision en precision mixta; 1,6428 BPW efectivos (1,5216 BPW solo en el banco enrutado) |
+| Idiomas soportados | Ingles (en), japones (ja) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | Artefactos propios divididos en 4 ficheros principales de peso + JSON de metadatos (11,7570 GB) + 68 capas MoE (104,1542 GB); fichero mayor 10,04 GB; sin safetensors ni GGUF estándar |
+| Formato de pesos | 72 ficheros de pesos comprimidos propietarios hVQ (115.911.049.168 bytes) mas metadatos ling33_core_quant_meta.json; tamano total del repo 115,9 GB; no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de tipo transformer con 68 capas de mezcla de expertos y 512 expertos enrutados por capa, totalizando 34.816 estructuras de experto. La versión publicada por `j-llm` no reentrena esos pesos: aplica una cuantización vectorial con pérdida (hVQ, kernel DQV3) sobre el banco de expertos, manteniendo intacto el enrutado conceptual (Top-8 MoE por defecto en decodificación de texto) y sin podar expertos.
+El modelo base es inclusionAI/Ling-3.3-flash, un MoE disperso de 564B parametros logicos con 34.816 expertos enrutados repartidos en 68 capas MoE (72 capas en total) y unos 24,96B parametros activos por token. Sobre ese checkpoint, j-llm aplica una cuantizacion vectorial propia: los pesos de los expertos enrutados se agrupan en vectores de 8 dimensiones y cada vector se sustituye por el indice de una entrada de libro de codigos. Las 60 capas L04–63 usan codigos de 12 bits con 4.096 entradas (91,0123 GB) y las 8 capas L64–71 usan codigos de 13 bits con 8.192 entradas (13,1419 GB). El tronco con precision mixta, embeddings, indexers, pesos de vision y metadatos ocupan 11,7570 GB y se conservan en los 72 ficheros.
 
-La asignación de bits es heterogénea: 60 capas (L04..L63) usan índices de 12 bits con libro de códigos K=4096 y 8 capas (L64..L71) usan 13 bits con K=8192, más escalas y libros de códigos. El autor reporta tres definiciones de BPW para evitar ambigüedad: 1,6428 BPW global, 1,5216 BPW restringido a expertos y 1,500/1,625 BPW de solo índice. No se indica en la información disponible el volumen de tokens, la composición del dataset ni si el modelo base usó RLHF o DPO.
+El payload incluye un runtime nativo escrito en C/C++ y CUDA que usa rutinas NEON de ARM64 para cargar y reempaquetar pesos, kernels CUDA/PTX para el computo de expertos, CUDA Graphs para decodificacion y decodificacion especulativa cuando hay un draft disponible. No se detallan en la informacion proporcionada los datos de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO; se trata de un procedimiento de cuantizacion post-entrenamiento sobre el modelo base, no de un entrenamiento nuevo. La comprobacion de paridad numerica del runtime nativo v4.0 frente a una referencia en Python con los mismos pesos comprimidos resultó fallida, lo que queda reconocido por el autor.
 
 ## Capacidades
 
-- Generación de texto y conversación en modo chat (pipeline `text-generation`, `conversational`), en inglés, japonés y chino.
-- Decodificación Top-8 MoE explícita en el runtime nativo.
-- Validación e inspección de pesos sin decodificación GPU mediante `--inspect-only --json`.
-- Descarga reanudable y carga por capa gracias al troceado personalizado de ~1,5–1,6 GB por fichero.
-- Capacidades NO verificadas en Stage 1: contexto de 1M, visión/multimodal/vídeo, tool calling, decodificación especulativa, extensión "CoE" en bucle y memoria condicional "Engram".
+- Generacion de texto en ingles, japones y chino.
+- Conversacion multi-turno con ventana de contexto configurable (verificada hasta 8.192 tokens en runtime).
+- Razonamiento de tipo code/funciones, segun las tareas reportadas en la model card: programacion, llamadas a funciones y chat.
+- Soporte de tool calling / function calling: el autor incluye llamadas a funciones entre las tareas de evaluacion de velocidad.
+- Pesos de vision incluidos en el paquete, aunque la model card indica que las entradas de imagen no se han verificado.
+- Decodificacion especulativa con draft opcional y CUDA Graphs para acelerar el decode.
+- Capacidades agenticas de varios pasos: no verificadas ni evaluadas en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación de compresión extrema de MoE en hardware único: servir el modelo comprimido en una DGX Spark (GB10, ARM64) para medir si la compresión a ~1,5 BPW del banco de expertos mantiene calidad razonable frente al base `inclusionAI/Ling-3.3-flash`.
-- Investigación replicable sobre cuantización vectorial (hVQ/DQV3): el repo incluye `engine/` y un comando `make -C engine ling33-hvq-run` que permite reconstruir el binario y ejecutar pruebas de paridad Python-vs-Nativo (16×16) y comparar libros de códigos 12-bit/13-bit.
-- Medición de ancho de banda y latencia de kernels en GB10 `sm_121a`: el microbenchmark aislado de DQV3 (190,97 GB/s a 12-bit, 181,74 GB/s a 13-bit) sirve como test de rendimiento de kernels de cuantización sobre Blackwell.
-- Despliegue experimental de inferencia de chat en entornos internos con pocos recursos de almacenamiento: el paquete completo ocupa 115,9112 GB y requiere ≥120 GB libres, por debajo del límite recomendado de 200 GB de Hugging Face Hub.
-- Auditoría de contratos de sesión y verificación de integridad de artefactos: `--inspect-only --json` permite validar los ficheros de peso sin necesidad de GPU antes de entrar en producción.
-- Estudio de rendimiento de memoria de host: las pruebas previstas miden `VmHWM` y deltas de `pswpin`/`pswpout` en `/proc/vmstat` para evaluar el intercambio (swap) durante inferencia de un modelo de ~116 GB.
+- Inferencia local en un DGX Spark o hardware GB10 de 128 GB: el paquete esta pensado para ejecutar el MoE completo en una maquina sin cluster multigpu, usando el runtime incluido.
+- Generacion de codigo en entornos sin conexion: el modelo base puntua bien en tareas de programacion (se citan 731/945 aciertos en seleccion multiple en una mezcla de tareas), y el paquete puede integrarse en pipelines local de asistencia a programadores.
+- Asistente conversacional en japones, chino e ingles con contexto moderado: util donde los casos de uso no superan los 8.192 tokens y se prioriza mantener el modelo completo por privacidad de datos.
+- Evaluacion e investigacion de cuantizacion vectorial: el repositorio incluye metadatos de cuantizacion, ficheros SHA-256 y un benchmark end-to-end, util para reproducir tecnicas de compresion a bits efectivos inferiores a 2.
+- Prototipos de tool calling y function calling en scripting local: la decodificacion especulativa permite acelerar respuestas cortas en tareas de eleccion y generacion estructurada.
+- Despliegue de demostracion en hardware de borde con ARM64 (NEON) y GPU integrada: al no depender de frameworks generales, el runtime es un ejemplo de despliegue ligero para equipos con memoria unificada.
+- Enseñanza y reproducion de tecnicas de codificacion de libros: el paquete sirve de base para comparar codificacion de 12 y 13 bits en capas profundas frente a capas superficiales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que los resultados del modelo base `inclusionAI/Ling-3.3-flash` no se heredan y que la evaluación Gate A está en curso (TBD): WikiText-2 (16.384 tokens), ARC-C (N=200), MMLU-Pro (14×20, 0-shot), JMMLU (53×5), JCommonsenseQA (N=200), HumanEval+ (164), 20 prompts de chat EN/JA/ZH y paridad 16×16 Python-vs-Nativo.
+La model card no publica benchmarks de modelos de referencia (MMLU, HumanEval, GSM8K) con puntuaciones formales; conserva unicamente cifras medicas internas de la implementacion:
 
-Sí existen mediciones preliminares de desarrollo, que no son resultados de leaderboard ni end-to-end `tok/s`:
-
-| Medición | Valor |
+| Medida | Resultado |
 |---|---|
-| Prototipo Python de decodificación (72 capas, DGX Spark GB10, prompt corto) | 2,95–2,96 tok/s |
-| Microbenchmark DQV3 aislado 12-bit K=4096 (GB10) | 190,97 GB/s (7,73× frente a kernel ingenua) |
-| Microbenchmark DQV3 aislado 13-bit K=8192 (GB10) | 181,74 GB/s (8,58× frente a kernel ingenua) |
+| Peso total del paquete | 115,91 GB / 107,95 GiB |
+| Bits efectivos por peso | 1,6428 BPW (1,5216 BPW en el banco enrutado) |
+| Decode mediano, entrada 128 tokens (v4.1) | 31,92 tok/s |
+| Decode mediano, entrada 1.024 tokens (v4.1) | 13,63 tok/s |
+| Prefill p50, entrada 128 tokens | 182,14 tok/s |
+| Prefill p50, entrada 1.024 tokens | 221,11 tok/s |
+| Tokens draft aceptados / propuestos | 276/276 (entrada 128); 8/50 (entrada 1.024) |
+| Rendimiento en tarea real (364 peticiones, v4.0, incluye prefill) | 14,07 tok/s de salida |
+| Tiempo de carga del modelo | Aproximadamente 96,35 s |
+| Evaluacion de seleccion multiple (4 tareas, en y ja/zh, few-shot=0) | 731/945 (77,35 %) |
+
+Las cifras son diagnosticas segun el propio autor y no demuestran una mejora sobre un despliegue FP8. La prueba de paridad numerica frente a la referencia Python fallo, y la retencion de precision frente al FP8 esta sin medir.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el paquete pesa 115,9112 GB (107,9507 GiB) con cuantización hVQ nativa; el almacenamiento libre requerido antes de descargar y compilar es ≥120 GB.
-- GPU objetivo declarada: NVIDIA DGX Spark GB10 (`sm_121a`) con ARM64 y CUDA Toolkit.
-- La información disponible no confirma compatibilidad con A100, H100, RTX 4090 ni otras GPUs; el runtime no se ha validado con cargadores estándar.
-- Opciones de despliegue: binario nativo `engine/runtime/ling33-hvq-run` compilado con `make -C engine ling33-hvq-run`; NO validado con Transformers, llama.cpp, Ollama, vLLM ni SGLang.
-- Latencia y throughput: prototipo Python 2,95–2,96 tok/s (prompt corto, B=1); throughput nativo E2E TBD (medición de `B=1` con entrada 128/1024 y salida ≥128 pendiente).
+- GPU/equipo objetivo: NVIDIA DGX Spark con GB10, ARM64 y sm_121a, probado con CUDA 13.0.88 y GCC 13.3.0; requiere al menos 120 GB de disco libre para descargar y compilar.
+- Memoria: dado el paquete de 115,91 GB, se necesita memoria unificada o VRAM del orden de 108 GiB o mas; se mencionan 12 paginas de swap-in y 129 de swap-out durante las pruebas, es decir, no hay margen cero.
+- GPU recomendadas: DGX Spark (unidad de memoria unificada). No se reportan pruebas en A100, H100, RTX 4090 ni otras GPU de consumidor; no disponible.
+- Opciones de despliegue: solo el runtime nativo incluido en el repo (ling33-hvq-run), construido con make; el autor pide usar el runtime incluido para este formato de pesos. No hay soporte declarado de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; el throughput reportado ronda los 14 tok/s de salida en tarea real y hasta 31,92 tok/s en decode corto.
+- Se recomienda detener otras tareas GPU grandes durante la carga; el modelo tarda unos 96 s en cargar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros listos | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `j-llm/Ling-3.3-flash-hVQ-564B-one-dgx` | ~564,47B lógicos, ~24,96B activos, 115,9112 GB en disco | No disponible (1M no verificado) | Benchmarks TBD; prototipo ~2,96 tok/s | MIT | Hugging Face (0 descargas) |
-| `inclusionAI/Ling-3.3-flash` (base) | Base original sin comprimir; tamaño exacto no disponible en la información | No disponible | El autor no lo hereda para la versión hVQ | MIT (según la ficha del modelo derivado) | Hugging Face |
-| `j-llm/Ling-3.3-flash-hVQ-564B-looped-one-dgx` (planificado) | Reutiliza base hVQ con extensión CoE en bucle | No disponible | No disponible (Stage-2 futuro) | MIT (previsible) | Planificado, no publicado |
+| Ling-3.3-flash-hVQ-564B-one-dgx | 564,5B totales / ~24,96B activos | 8.192 (runtime) | Decode 13,63–31,92 tok/s en DGX Spark; 77,35 % en seleccion multiple | MIT | Hugging Face, runtime incluido |
+| inclusionAI/Ling-3.3-flash (FP8) | 564,5B totales / ~24,96B activos | no disponible | no disponible | no disponible en la fuente | Hugging Face, 566,68 GB en 53 shards FP8 |
+| Modelos MoE de ~24B activos con GGUF (p. ej. alternativas tipo Mixtral/Mixtral 8x22B) | ~141B totales / ~39B activos | no disponible | no disponible | no disponible | GGUF, llama.cpp y vLLM |
 
-No se ofrecen otros modelos comparables del mismo tamaño o tarea en la información disponible.
+Los dos primeros son el mismo modelo en dos formatos; el FP8 requiere 566,68 GB y varias GPU, mientras que hVQ ocupa 115,91 GB en un solo DGX Spark, a cambio de una precision sin medir y un runtime propietario. No hay en la informacion proporcionada datos comparativos de modelos de terceros de la misma categoria, por lo que la comparacion con otras alternativas queda no disponible.
 
 ## Limitaciones y advertencias
 
-- Etapa experimental Stage-1: es una cuantización con pérdida (no un modelo nuevo ni un checkpoint de 1T); puede degradar calidad frente al base.
-- Runtime personalizado obligatorio (`ling33-hvq-run`); no se ha validado con Transformers, llama.cpp, Ollama, vLLM ni SGLang, lo que impide su integración directa en pilas estándar de producción.
-- Benchmarks nativos end-to-end y de calidad (Gate A) aún TBD; el autor no hereda ni reclama resultados del modelo base.
-- Capacidades del base no conservadas ni verificadas en Stage 1: contexto de 1M, visión/multimodal/vídeo, tool calling, decodificación especulativa, CoE bucle y memoria condicional Engram.
-- Riesgo de alucinación no cuantificado para esta versión comprimida; sin datos de evaluación no se puede acotar.
-- Licencia MIT declarada en la ficha, pero conviene revisar la ficha del modelo base por si aplica alguna restricción adicional de uso comercial (no disponible en la información proporcionada).
-- Soporte lingüístico documentado limitado a inglés, japonés y chino.
-- Rendimiento preliminar bajo: 2,95–2,96 tok/s solo en prototipo Python y prompt corto; los microbenchmarks de kernel no son `tok/s` end-to-end.
-- Repositorio con tamaño de 101,3 GB informado frente a 115,9112 GB declarados; conviene verificar la integridad al descargar (el autor menciona la subida en curso).
-- Almacenamiento requerido ≥120 GB libres; el límite oficial de fichero de Hugging Face Hub es 500 GB (recomendado <200 GB), según el propio autor.
+- Checkpoint experimental: la comprobacion de paridad numerica del runtime nativo v4.0 frente a una referencia en Python con los mismos pesos comprimidos fallo; los resultados de tareas son diagnosticos.
+- La retencion de precision frente al modelo original en FP8 no esta medida, ya que el FP8 no se evaluo en las mismas condiciones.
+- El formato de pesos es propietario y solo funciona con el runtime incluido; no hay compatibilidad declarada con vLLM, llama.cpp, Ollama, TGI ni safetensors/GGUF.
+- Solo se ha verificado la generacion de texto en 72 capas y hasta 8.192 tokens de contexto; la entrada de imagen y los contextos mas largos estan fuera de la evaluacion pese a que los pesos de vision estan presentes.
+- El modelo solo declara tres idiomas: ingles, japones y chino. El comportamiento en castellano no se ha evaluado.
+- La evaluacion de seleccion multiple se realizo sin ejemplos (few-shot=0) y con cuatro muestras; no hay datos de otras tareas (codigo, matemáticas, razonamiento) formales.
+- El rendimiento medido se obtiene con prompts sinteticos deterministas y batch 1; la aceptacion del draft cae drasticamente con entradas de 1.024 tokens (8/50), por lo que la ganancia de la decodificacion especulativa depende del caso.
+- El sistema registro intercambio (swap) durante carga e inferencia, por lo que el margen de memoria es ajustado.
+- Riesgos habituales de modelos generativos: alucinacion y sesgos del corpus de entrenamiento del modelo base, no descritos en la informacion disponible.
+- Licencia MIT: permite uso comercial sin restricciones declaradas, pero al tratarse de un paquete de terceros conviene revisar los terminos del modelo base de inclusionAI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/j-llm/Ling-3.3-flash-hVQ-564B-one-dgx
+- Hugging Face del modelo: https://huggingface.co/j-llm/Ling-3.3-flash-hVQ-564B-one-dgx
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.3-flash
-- Repo planificado Stage-2 (CoE en bucle): `j-llm/Ling-3.3-flash-hVQ-564B-looped-one-dgx` (sin URL disponible en la información)
-- No se han proporcionado papers, blogs, repositorios de código independientes ni demos adicionales en la información disponible.
+- Runtime de ejemplo (v4.0): https://huggingface.co/j-llm/Ling-3.3-flash-hVQ-564B-one-dgx/blob/8b0c4d166218be194d112aeb279bae31ba7ac254/engine/runtime/ling33_cli.cu
+- Instrucciones de runtime: https://huggingface.co/j-llm/Ling-3.3-flash-hVQ-564B-one-dgx/blob/main/engine/runtime/README_RUNTIME.md
+- Registro de mediciones: https://huggingface.co/j-llm/Ling-3.3-flash-hVQ-564B-one-dgx/blob/main/measurements/results.json
+- Otros enlaces (papers, blogs, demos): no disponible

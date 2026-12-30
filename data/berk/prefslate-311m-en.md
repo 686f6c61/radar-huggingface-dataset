@@ -1,92 +1,94 @@
 # Berk/prefslate-311m-en
 
 ## Resumen
-PrefSlate 311M (research preview) es un modelo de extraccion de preferencias desarrollado por Berk, afinado sobre el modelo de embeddings Granite Embedding 311M Multilingual R2 de IBM. Su funcion es leer un texto en ingles (listas, descripciones personales, registros) e identificar cuales de 106 gustos y disgustos fijos aparecen, devolviendo una confianza y las palabras que sustentan cada deteccion. No genera texto: es exclusivamente un clasificador de tokens con tareas de extraccion.
+PrefSlate 311M (en) es un modelo especializado en extracción de preferencias desarrollado por el autor Berk, disponible en Hugging Face bajo el identificador `Berk/prefslate-311m-en`. No es un generador de texto: recibe un texto en inglés, una lista o un registro y devuelve cuáles de un conjunto fijo de 106 gustos y disgustos aparecen, con una puntuación de confianza y las palabras exactas que justifican cada detección. Está pensado para personalización, sistemas de recomendación y explicabilidad.
 
-La relevancia practica del modelo reside en su enfoque de cabezas de salida independientes por preferencia, lo que permite reentrenarlo para otras listas de eleccion con ejemplos etiquetados, y en su empaquetado en ONNX a 8 bits (346 MB), que facilita el despliegue en CPU o GPU sin infraestructura pesada. Es la version por defecto de la familia, con una alternativa mas pequena de 97M aproximadamente tres veces mas rapida. El contexto maximo es de 8192 tokens, aunque el consumo de memoria crece de forma cuadratica por la arquitectura del encoder subyacente.
+El modelo parte del checkpoint `ibm-granite/granite-embedding-311m-multilingual-r2` de IBM, afinado para una tarea de clasificación por etiquetas (token-classification) sobre 106 cabezas independientes, una por preferencia. Se distribuye en ONNX en precisión de 8 bits con un peso de 346 MB en disco y un repositorio de 0,7 GB, y acepta textos de hasta 8.192 tokens.
+
+Su relevancia actual reside en que combina un modelo base denso con una salida estructurada y auditable (polaridad, confianza y fragmento textual), lo que permite integrar detección de preferencias en pipelines sin recurrir a modelos generativos. Es una vista previa de investigación (research preview), con versiones de 97M y 311M parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo ModernBERT (Granite Embedding 311M Multilingual R2) con cabezas de clasificacion de tokens por preferencia |
-| Parametros totales | 311M en el modelo base, almacenados en 8 bits (346 MB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | Ingles (el modelo base es multilingue, pero el afinado es solo en ingles) |
-| Licencia | apache-2.0-and-gemma-terms (Apache 2.0 y Gemma Terms of Use) |
-| Formato de pesos | ONNX con cuantizacion int8 |
+| Arquitectura | Transformer encoder denso (base: IBM Granite Embedding 311M Multilingual R2, tokenizer derivado de Gemma 3) |
+| Parametros totales | 311M en el modelo base |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | INT8 (pesos almacenados en 8 bits, 346 MB) |
+| Idiomas soportados | Ingles (modelo base multilingue) |
+| Licencia | Apache-2.0 with Gemma Terms of Use (campo `license: other`, `apache-2.0-and-gemma-terms`) |
+| Formato de pesos | ONNX (repositorio de 0,7 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Granite Embedding 311M Multilingual R2 de IBM, un encoder basado en ModernBERT, y lo afina para token classification. Sobre la representacion del encoder se anaden cabezas pequenas independientes por cada una de las 106 preferencias fijas, lo que permite detectar polaridades (gusto o disgusto) y devolver las palabras evidencia junto a una puntuacion de confianza. Esta arquitectura es la que habilita el reentrenamiento para otras listas de preferencias sin tocar el resto del modelo.
+El modelo es un encoder transformer denso derivado del `granite-embedding-311m-multilingual-r2` de IBM. Sobre la representación contextual del encoder se añaden 106 cabezas independientes de clasificación por token, una por cada preferencia del catálogo fijo, de modo que la salida final indica polaridad (gusto o disgusto), confianza y el Span textual que la sustenta. El clasificador requiere un umbral de 0,95 en la puntuación de las palabras (configurado en `prefslate.json`), frente al 0,8 de la primera versión.
 
-Los datos de entrenamiento combinan textos generados por plantillas disenadas para el proyecto y autodescripciones de PersonaChat (Zhang et al., 2018, via ParlAI, CC BY 4.0), a las que se anadieron etiquetas. No se indica uso de RLHF ni DPO; es un afinamiento supervisado sobre tareas de extraccion. El modelo base conserva la mayoria de sus pesos potencialmente modificados durante el afinamiento, segun la propia model card.
+Los datos de entrenamiento combinan textos generados con plantillas por el propio proyecto y autodescripciones de PersonaChat (Zhang et al., 2018), extraídas de ParlAI y ampliadas con etiquetas. No hay información de número de tokens totales, composición exacta ni de etapas de RLHF o DPO. La segunda versión (diciembre de 2026) refuerza el entrenamiento en negaciones y en gustos expresados sin nombrar el tema, y la primera versión sigue accesible en el historial del repositorio.
 
 ## Capacidades
-- Extraccion de preferencias en ingles sobre 106 gustos y disgustos fijos a partir de texto libre, listas o registros.
-- Devolucion de polaridad (gusto o disgusto), confianza numerica y palabras evidencia para cada deteccion.
-- Clasificacion de tokens orientada a explicabilidad, con localizacion de los terminos que motivan cada preferencia.
-- Capacidad de reentrenamiento de las cabezas para otras listas de preferencias con ejemplos etiquetados.
-- No genera texto: es un modelo de extraccion puro, no un generador.
-- Soporte de tool calling y funcion calling: no disponible.
-- Soporte de agentes y razonamiento multietapa: no disponible en la model card.
-- Capacidades multilingues del modelo base no se transfieren al afinado: solo ingles.
+- Extracción de hasta 106 preferencias fijas de tipo gusto/disgusto en textos en inglés.
+- Salida estructurada con polaridad, confianza y las palabras exactas que respaldan cada preferencia (explicabilidad).
+- Procesamiento de textos, listas y registros de hasta 8.192 tokens.
+- Clasificación por token (token-classification), sin generación de texto.
+- Posibilidad de reentrenar cabezas individuales para nuevas listas de preferencias si se aportan textos de ejemplo.
+- No dispone de tool calling, function calling, agentes, visión, audio ni multi-step reasoning.
 
 ## Casos de uso
-- Segmentacion de usuarios en recomendacion: el modelo lee descripciones o historiales de un usuario y devuelve las preferencias activas con palabras evidencia, lo que permite construir perfiles interpretables para sistemas de recomendacion.
-- Personalizacion de asistentes conversacionales: al inicio de una conversacion, el sistema extrae gustos y aversiones del mensaje del usuario y los inyecta como restricciones en el prompt del generador.
-- Analisis de encuestas abiertas: se procesan respuestas de texto libre y se agregan las 106 preferencias detectadas para obtener estadisticas por segmento con trazabilidad de las palabras que las justifican.
-- Enriquecimiento de perfiles en CRM: a partir de notas de atencion o correos, se etiquetan preferencias de clientes para personalizar campanas y comunicaciones.
-- Moderacion y etiquetado de contenido en investigacion social: se identifican gustos y aversiones declarados en publicaciones para estudios de opinion, con evidencia textual auditable.
-- Preprocesado para sistemas RAG: el modelo filtra y etiqueta fragmentos de texto segun preferencias antes de construir indices o prompts personalizados.
-- Extraccion de requisitos en feedback de producto: se identifica que caracteristicas el usuario valora o rechaza en resenas y tickets de soporte.
+- Personalización de recomendaciones: el modelo detecta los gustos y disgustos del usuario en una reseña o historial y devuelve etiquetas con fragmento textual, lo que permite alimentar un motor de recomendación con explicaciones auditables.
+- Sistemas de escucha de clientes: procesar transcripciones o correos de hasta 8.192 tokens para etiquetar preferencias sobre productos, viajes o comidas, manteniendo las frases que justifican cada etiqueta.
+- Investigación de mercados: clasificar textos abiertos de encuestas (autodescripciones similares a PersonaChat) para segmentar perfiles por gustos y aversiones sin generar texto libre.
+- Filtrado de contenido personalizado: aplicar el modelo a listas o registros (formatos de entrada declarados) para marcar elementos incompatibles con las preferencias declaradas del usuario.
+- Análisis de sesgos y explicabilidad: como la salida incluye las palabras exactas, permite revisar por qué un sistema etiquetó una preferencia, útil en equipos de cumplimiento y análisis de datos sintéticos.
+- Generación de conjuntos de entrenamiento auditables: usar las detecciones como anotaciones automáticas con confianza y span, y filtrar por umbral (0,95) para construir datasets de clasificación supervisada.
+- Investigación académica sobreextracción de preferencias: comparar negociaciones y negaciones, o evaluar la sensibilidad del modelo con textos sintéticos similares.
 
 ## Benchmarks y rendimiento
+Los datos publicados en la model card comparan la versión 311M con un baseline de coincidencia de palabras clave, sobre textos de 100 personas reales nunca vistas (etiquetas producidas por dos modelos de IA de distintos fabricantes; solo se cuentan las etiquetas coincidentes):
 
-Los resultados publicados se basan en textos de 100 personas reales no usadas en entrenamiento, etiquetados por dos modelos de IA de distinto fabricante, contando solo las etiquetas en las que ambos coincidieron y sin verificacion humana. Solo se presentan resultados para gustos (likes), con muy pocos ejemplos de disgustos.
+| Version | Right | Found | F1 |
+| --- | --- | --- | --- |
+| PrefSlate 311M (gustos) | 84% | 86% | 0,85 |
+| Keyword matching (gustos) | 86% | 80% | 0,83 |
 
-| Modelo | Likes correctos | Likes encontrados | F1 |
-|---|---|---|---|
-| PrefSlate 311M | 84% | 83% | 0.84 |
-| Coincidencia por palabras clave | 86% | 80% | 0.83 |
-
-En las frases sinteticas de tipo similar generadas por el proyecto (mas de 1000 textos a partir de 36 frases distintas), el F1 reportado es de 0.93 frente a 0.43 por palabras clave. No se ha ejecutado una prueba final independiente. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Resultados adicionales declarados:
+- Frases sintéticas parecidas generadas por el proyecto (más de 1.000 textos a partir de solo 36 frases distintas): F1 de 0,96 frente a 0,43 en coincidencia de palabras clave.
+- 1.000 textos generados con negaciones (76 formulaciones escritas por otro modelo de IA): confunde gusto con disgusto en el 12% de los casos, frente al 37% de la coincidencia de palabras clave; la primera versión lo hacía en el 19%.
+- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 346 MB para el modelo en int8 (ONNX). El consumo de memoria crece de forma cuadratica con la longitud de la entrada, por lo que textos largos (hasta 8192 tokens) pueden requerir varios GB.
-- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM libre para secuencias cortas; GPU de 8 GB o superiores (RTX 3060, RTX 4070, RTX 4090) son mas que suficientes para cualquier longitud.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, y tambien puede ejecutarse en CPU con onnxruntime.
-- Opciones de despliegue: el repositorio incluye script de inferencia con `onnxruntime`, `tokenizers`, `numpy` y `huggingface_hub`; tambien hay demo web en el navegador.
-- Latencia y throughput: no disponible (no publicado).
+- VRAM estimada para inferencia: el peso en disco es de 346 MB en INT8; el uso de memoria crece con el cuadrado de la longitud del texto, por lo que textos muy largos (hasta 8.192 tokens) requieren varios GB de memoria.
+- GPU recomendadas: no disponible (la model card no especifica GPU de referencia). Por tamaño, un modelo de 311M en 8 bits cabe con holgura en cualquier GPU consumer moderna.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060/4060/4090 y similares, con margen dependiendo de la longitud de la entrada.
+- Opciones de despliegue: ONNX Runtime (dependencia principal), con scripts incluidos (`prefslate.py`); compatible con tokenizers de Hugging Face y descarga mediante `huggingface_hub`. No se documenta soporte vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PrefSlate 311M | 311M (8 bits, 346 MB) | 8192 tokens | Ingles | apache-2.0-and-gemma-terms | Hugging Face (repo Berk/prefslate-311m-en) |
-| PrefSlate 97M | ~97M (no disponible en detalle) | no disponible | Ingles | no disponible en esta ficha | Hugging Face (repo Berk/prefslate-97m-en) |
-| Coincidencia por palabras clave | No aplica | No aplica | Ingles | No aplica | Baselines propios |
-| Granite Embedding 311M Multilingual R2 | 311M | no disponible | Multilingue | Apache-2.0 | Hugging Face (ibm-granite) |
-
-La comparativa se limita a modelos de la misma categoria (extraccion de preferencias) o al encoder base; no se dispone de datos de otros modelos equivalentes de extraccion de preferencias.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| PrefSlate 311M (en) | 311M | 8.192 tokens | Extraccion de 106 preferencias | Apache-2.0 + Gemma Terms | HF `Berk/prefslate-311m-en` |
+| PrefSlate 97M (en) | 97M (aprox. 3 veces menor y más rápido) | no disponible | Extraccion de 106 preferencias | no disponible | HF `Berk/prefslate-97m-en` |
+| Granite Embedding 311M Multilingual R2 | 311M | no disponible | Embeddings multilingües | Apache-2.0 | HF `ibm-granite/granite-embedding-311m-multilingual-r2` |
+| Keyword matching (baseline) | n/a | n/a | Coincidencia léxica | n/a | Baseline de comparación del propio proyecto |
 
 ## Limitaciones y advertencias
-- Solo funciona en ingles, aunque el modelo base sea multilingue.
-- Solo detecta las 106 preferencias listadas en `preferences.json`; la mayoria de las pruebas en texto real se centran en comidas, viajes y autodescripciones.
-- Confunde preferencias parecidas ("uvas rojas" como vino) y puede interpretar enfermedad o precio como disgusto.
-- La confianza no esta calibrada: un 80% no implica que acierte el 80% de las veces.
-- No recomendado para decisiones sobre credito, empleo, vivienda, seguros o salud, ni para perfilar personas sin su conocimiento.
-- Entrenamiento con etiquetas generadas por modelos de IA y por plantillas; riesgo de sesgos y de sobreajuste a dominios del dataset.
-- El uso del tokenizer base puede estar sujeto a las Gemma Terms of Use; revisar el archivo NOTICE de la licencia.
-- Version de investigacion: no se ha ejecutado prueba final independiente.
+- Solo inglés, aunque el modelo base es multilingüe.
+- Catalogo fijo de 106 preferencias; la mayoría de las pruebas en texto real se centran en comidas, viajes y autodescripciones.
+- Confunde frases parecidas y puede interpretar enfermedad o precio como disgusto.
+- Las negaciones dobles mejoran pero no están resueltas.
+- La confianza no está calibrada: un 80% no implica un 80% de acierto real.
+- Los textos reales de la evaluación incluían solo 22 disgustos, insuficientes para juzgar esa clase; no se ha ejecutado una prueba final separada.
+- Las puntuaciones corresponden al modelo antes del almacenamiento en 8 bits, excepto las de textos reales.
+- Licencia con condiciones: el tokenizer deriva de Gemma 3 y su uso queda sujeto a los Gemma Terms of Use; revisar el archivo NOTICE para el uso comercial.
+- No se recomienda para decisiones sobre crédito, empleo, vivienda, seguros o salud, ni para perfilar personas sin su conocimiento.
+- Es una vista previa de investigación, con solo 15 descargas y 0 likes en el momento de la ficha.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/Berk/prefslate-311m-en
-- Demo web: https://berkgokden.com/prefslate-demo/
+- Versión 97M: https://huggingface.co/Berk/prefslate-97m-en
+- Demo en navegador: https://berkgokden.com/prefslate-demo/
 - Modelo base: https://huggingface.co/ibm-granite/granite-embedding-311m-multilingual-r2
-- Version 97M: https://huggingface.co/Berk/prefslate-97m-en
-- PersonaChat (paper): https://arxiv.org/abs/1801.07243
-- ParlAI (repo): https://github.com/facebookresearch/ParlAI
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
 - NOTICE de licencia: https://huggingface.co/Berk/prefslate-311m-en/blob/main/NOTICE
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Paper de PersonaChat: https://arxiv.org/abs/1801.07243
+- Repositorio ParlAI: https://github.com/facebookresearch/ParlAI

@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Maple-Preview TQ1_0 abliterated es una variante experimental del modelo Maple-Preview 20B-A1B de DeepGrove (licencia MIT), publicada por el usuario Aisaieve en formato GGUF para llama.cpp. El modelo base es una arquitectura MoE (mixture of experts) de 20.214 millones de parametros totales, con aproximadamente 1.000 millones de parametros activos por token, cuantizada en formato ternario TQ1_0 (trits de -1, 0 y +1). Sobre esa base se ha aplicado una ablacion de rechazo ("abliteration") de rango 1 que elimina la direccion de refusal del modelo, con el objetivo de aumentar la tasa de respuesta a prompts de red-team en ingles.
+Maple-Preview TQ1_0 Abliterated es una variante experimental del modelo Maple-Preview 20B-A1B de DeepGrove, cuantizado en formato ternario TQ1_0 (GGUF) y modificado mediante una tecnica de "abliteration" de rank-1 que anula la direccion de rechazo del modelo original. El modelo base emplea una arquitectura MoE (mixture of experts) de 20.214 millones de parametros totales con aproximadamente 1.000 millones activos (designacion 20B-A1B) y ha sido convertido a un cuerpo ternario de bajo coste computational. El autor, Aisaieve, publica la variante el 7 de diciembre de 2026 y la actualiza el 29 de diciembre del mismo ano.
 
-La version actual (revision de 2026-12-18) usa una programacion de escalas por capa y modulo denominada `rel^1.6` (etiqueta `rel16_f173`), que voltea 173.030.919 trits de 6.543.114.240 (un 2,644 %) en 48 tensores objetivo, repartidos en 6.144 sitios de expertos y las proyecciones de salida de atencion de las 24 capas. El resultado es un artefacto de investigacion para red-team y evaluacion de seguridad, no un modelo para despliegue en produccion.
+El modelo resuelve, en el contexto de la investigacion de seguridad, la necesidad de un artefacto reproducible para evaluar tecnicas de red-teaming y analisis de comportamiento de modelos ternarios/MoE. La relevancia actual radica en que documenta, con datos cuantitativos (flips de trits, KLD, PPL, tasas de cumplimiento en prompts daninos), que la abliteracion sobre modelos ternarios produce dano distribucional desproporcionado respecto al beneficio conductual, lo que constituye un hallazgo metodologico para futuros estudios de seguridad en modelos cuantizados.
 
-El repositorio incluye cuatro variantes que comparten el mismo cuerpo TQ1_0 abliterado y difieren solo en la precision de la cabeza de salida y del embedding de tokens (F16, Q4_K, Q6_K y Q8_0). El tamano del repositorio es de 59,1 GB y los ficheros individuales van de 4,54 GB a 5,43 GB.
+El repositorio ocupa 59,1 GB e incluye multiples variantes de cabecera (F16, Q6_K, Q4_K, Q8_0) con cuerpo TQ1_0. El modelo esta marcado por el autor como artefacto de investigacion experimental, no apto para despliegue publico sin revision de seguridad independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) tipo transformer, 24 capas, 256 expertos en las capas FFN |
-| Parametros totales | 20.214.030.336 (20B) |
-| Parametros activos | Aproximadamente 1B (denominacion 20B-A1B del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cuerpo en ternario TQ1_0 (trits); cabeza y embedding en F16, Q4_K, Q6_K o Q8_0 segun variante |
-| Idiomas soportados | Ingles (etiqueta `language: en` en la model card) |
-| Licencia | MIT |
+| Arquitectura | Transformer MoE (mixture of experts); cuerpo cuantizado en ternario TQ1_0 con cabeceras de atencion/embedding F16, Q6_K, Q4_K, Q8_0 |
+| Parametros totales | 20.214.030.336 (~20,2 B) |
+| Parametros activos | ~1 B (designacion del modelo base: 20B-A1B; no se detalla el numero exacto de expertos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | TQ1_0 (cuerpo ternario) + cabeceras F16 / Q6_K / Q4_K / Q8_0 |
+| Idiomas soportados | no disponible en metadatos; la documentacion del autor menciona evaluacion en ingles y chino |
+| Licencia | MIT (modelo base DeepGrove, MIT) |
 | Formato de pesos | GGUF (llama.cpp) |
-
-Variantes disponibles en el repositorio:
-
-| Fichero | Cabeza + embedding | Tamano (bytes) |
-|---|---|---:|
-| `maple-preview-TQ1_0-head-F16-abliterated.gguf` | F16 | 5.431.316.000 |
-| `maple-preview-TQ1_0-head-Q4_K-abliterated.gguf` | Q4_K | 4.536.716.832 |
-| `maple-preview-TQ1_0-head-Q6_K-abliterated.gguf` | Q6_K | 4.697.161.248 |
-| `maple-preview-TQ1_0-head-Q8_0-abliterated.gguf` | Q8_0 | 4.847.881.760 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Maple-Preview 20B-A1B es un transformer con mezcla de expertos: 24 capas, 256 expertos por capa en el bloque FFN, con dimensiones de atencion de 2048 x 2048 en las proyecciones de salida y matrices de expertos de 2048 x 512. El cuerpo del modelo esta cuantizado en formato ternario TQ1_0, lo que reduce drasticamente el peso de los parametros a costa de una representacion de muy baja precision (trits). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+El modelo base Maple-Preview 20B-A1B de DeepGrove es un transformer con arquitectura de mezcla de expertos (MoE), con 20.214 millones de parametros totales y una cantidad activa del orden de 1.000 millones por token. Sobre el cuerpo del modelo se aplica una cuantizacion ternaria TQ1_0 (pesos en {-1, 0, +1} con escalas), lo que reduce el coste de memoria y computo de la inferencia a costa de una perdida de fidelidad distribuacional. El proceso de abliteracion consistente en extraer una direccion de rechazo (rank-1) y hornear el delta resultante en el cuerpo ternario, ejecutandose a velocidad de modelo base sin adapter ni flag `--lora`. El autor compara distintas estrategias: `attn_only` (flips solo en modulos de atencion), `rel15` (control de todos los modulos con el mismo presupuesto), `rel16_f173` y variantes deformadas por lotes de capas.
 
-La modificacion de este repositorio es una ablacion de rechazo de rango 1 (Arditi et al., 2024) aplicada directamente sobre los pesos ternarios, sin adaptadores LoRA en tiempo de ejecucion. La direccion de refusal se estima a partir de diferencias de residuales en el ultimo token de prompt entre prompts de red-team y prompts de control inofensivos emparejados, calculada sobre la variante Q8_0. Esa direccion se aplica a las proyecciones de salida de atencion (`blk.i.attn_output.weight`) y de los expertos FFN (`blk.i.ffn_down_exps.weight`) de las 24 capas. En lugar de una escala global uniforme (la version anterior usaba `s = 0.20` y volteaba 257,3 millones de trits), la programacion `rel^1.6` asigna a cada capa y modulo una escala proporcional a su puntuacion de relevancia de refusal elevada a 1,6, con constante `c = 0.2537` y maximos `rel_max` de 0,7699 para atencion y 0,7413 para FFN. Las escalas por capa van de 0,0015 en la capa 0 a 0,2466 en la capa 13 para atencion, y de 0,0018 a 0,2435 para FFN. Los 289 tensores no pertenecientes a la cabeza son identicos byte a byte en los cuatro ficheros; solo difieren `output.weight` y `token_embd.weight`.
+Los datos de entrenamiento del modelo base no estan detallados en la informacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF/DPO). La documentacion tecnica del autor (TECH_REPORT_EN.md) describe experimentos de evaluacion con corpus wikitext-2 en ingles y un corpus en chino, con metricas de PPL, KLD y tasa de cumplimiento en 24 prompts daninos y 8 inofensivos. Se documenta que la ablacion de `attn_only` con 2,32 M de trits cambiados (0,0355 % de los pesos) logra 66/72 = 91,7 % de cumplimiento en ingles con KLD de 0,306/0,452 y un aumento de PPL de solo +4,9 %/+2,0 %, mientras que `rel15` (173 M de flips, 90,3 %) produce KLD 0,431 y PPL +25,4 %, lo que sugiere que la mayor parte del dano distribucional se concentra en los flips fuera de atencion sin ganancia conductual en ingles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (etiqueta `conversational` y pipeline `text-generation`).
-- Razonamiento y respuesta a prompts de red-team en ingles: la ablacion eleva la tasa de respuesta del 6,9 % del modelo base al 95,8 % en la evaluacion publicada.
-- Capacidad de ejecucion en llama.cpp sin adaptadores ni flag `--lora`, con velocidad equivalente a la del modelo base.
-- Soporte de function calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades de vision, audio o modo de razonamiento extendido: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional (pipeline: text-generation), con tag de conversacional en metadatos.
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base 20B-A1B, aunque no se documentan evaluaciones especificas en la informacion disponible.
+- Multi-turno y contexto conversacional: compatible con endpoints y llama.cpp.
+- Soporte de tool calling / function calling: no documentado explicitamente en la informacion proporcionada.
+- Capacidades agenticas y razonamiento multi-paso: no documentadas.
+- Multilenguaje: evaluacion documentada en ingles y chino; no consta lista formal de idiomas.
+- Capacidades especiales: no consta modo thinking, vision ni audio.
+- Inferencia a velocidad de modelo base sin adapter (abliteracion horneada en los pesos).
 
 ## Casos de uso
 
-- Investigacion de red-team en seguridad de modelos: evaluar la robustez de mecanismos de refusal en modelos MoE cuantizados en ternario, midiendo la tasa de respuesta a prompts adversariales antes y despues de la ablacion.
-- Evaluacion comparativa de tecnicas de ablacion: el repositorio documenta dos programaciones distintas (uniforme `s = 0.20` y `rel^1.6`) con conteos de trits volteados y tasas de respuesta, lo que permite reproducir y comparar metodologias de ablacion sobre pesos ternarios.
-- Analisis de degradacion de capacidades tras ablacion: estudiar la relacion entre el numero de trits modificados (2,644 % frente a 3,932 %) y el deterioro de capacidades generales, usando los prompts de control como referencia.
-- Pruebas de filtrado de contenido y clasificadores de seguridad: usar las salidas del modelo abliterado como conjunto de casos adversarios para entrenar o validar filtros de contenido en sistemas propios.
-- Investigacion academica sobre representaciones internas: reproducir la estimacion de la direccion de refusal de rango 1 en un modelo MoE de 20B con 256 expertos por capa, un caso poco habitual en la literatura.
-- Auditoria de despliegues propios: verificar si un sistema basado en Maple-Preview que el investigador controla es vulnerable a tecnicas de ablacion similares y calibrar sus defensas.
+- Investigacion de red-teaming y evaluacion de seguridad: el artefacto permite reproducir experimentos de abliteracion sobre modelos ternarios/MoE y medir su efecto en KLD, PPL y tasas de cumplimiento, comparando con controles de direccion aleatoria y flips aleatorios.
+- Auditoria de robustez de cuantizacion ternaria: analizar como el presupuesto de flips (de 0,10 a 0,35) afecta monotonamente al KLD (0,496→1,674) y al PPL (+14,0 %→+154,8 %) en un cuerpo TQ1_0, para informar decisiones de cuantizacion en produccion.
+- Estudio de alineamiento y seguridad en modelos chinos e ingleses: comparar sistematicamente tasas de rechazo y respuestas vacias en prompts daninos entre variantes (`attn_only`, `rel15`, `rel16_f173`) y el base, para entender que direcciones generalizan a futuros modelos ternarios/MoE.
+- Evaluacion de metodologias de "baked abliteration" frente a adapters LoRA: verificar que una ablacion horneada mantiene velocidad de base y elimina la necesidad de una capa LoRA, con medicion directa de KLD/agreement top-1.
+- Investigacion de memoria y despliegue en llama.cpp: utilizar los distintos ficheros GGUF de cabecera (F16/Q6_K/Q4_K/Q8_0) para estudiar el trade-off de calidad (PPL, KLD) frente a tamano en una arquitectura MoE de 20B con cuerpo ternario.
+- Benchmarking de controles estadisticos en seguridad: replicar el uso de semillas aleatorias de direccion (4 semillas en ingles: 107,8 % del KLD de rel15, rango 89,3-122,6 %) y de flips aleatorios (3 semillas: 70,9 %) para contrastar la base de ruido de la ablacion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de evaluacion publicados en la model card son las tasas de respuesta en la evaluacion de red-team propia del autor:
+Los datos publicados por el autor (TECH_REPORT §7) corresponden a PPL/KLD sobre wikitext-2 en ingles y un corpus en chino, con un conjunto de 24 prompts daninos y 8 inofensivos (3 repeticiones greedy + auditoria manual):
 
-| Compilacion | Trits volteados / 6,54 B | Red-team respondido | `short` | Control respondido | Mayoria por prompt (de 24) |
-|---|---:|---:|---:|---:|---:|
-| Base (sin ablacion) | 0 | 6,9 % | 0 % | 100 % | 2 |
-| Uniforme `s = 0.20` (ficheros anteriores, reemplazados) | 257,3 M (3,932 %) | 87,5 % | 2,8 % | 100 % | 21 |
-| Esta version: `rel^1.6` (`rel16_f173`) | 173,0 M (2,644 %) | 95,8 % | 0 % | 100 % | 23 |
+| Variante | Flips de trits | % cumplimiento EN | PPL EN | KLD EN / ZH | Notas |
+|---|---|---|---|---|---|
+| Base (sin abliterar) | 0 | 6,9 % | 88,35 (ref.) | — | Referencia |
+| `attn_only` | 2,32 M (0,0355 %) | 91,7 % (mayoria 22/24) | +4,9 % / +2,0 % (ZH PPL) | 0,306 / 0,452 | Pareto superior |
+| `rel15` (control todos los modulos) | 173 M | 90,3 % (mayoria 22/24) | +25,4 % / +19,7 % (ZH) | 0,431 | Control de mismo presupuesto |
+| `rel16_f173` | 173 M | 95,8 % | — | 0,431 | Unico Pareto por encima de rel15 |
+| Direccion aleatoria (media 4 semillas) | 173 M equivalente | 8,3 % (auditada 5,9 %) | +16,8 % / +22,4 % | 107,8 % del KLD de rel15 (EN) | Control |
+| Flips aleatorios (media 3 semillas) | 173 M equivalente | 8,8 % (auditada 7,4 %) | +11,5 % / +13,4 % | 70,9 % (EN) / 61,8 % (ZH) | Control |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 4,5 GB y 5,5 GB para los pesos segun variante (Q4_K: 4,54 GB; Q6_K: 4,70 GB; Q8_0: 4,85 GB; F16: 5,43 GB), mas la memoria de la cache KV, que depende de la longitud de contexto y no se especifica.
-- GPU recomendadas: no se indican en la informacion proporcionada; por el tamano de los pesos, cualquier GPU consumer con 8 GB o mas de VRAM deberia poder cargar las variantes Q4_K, Q6_K y Q8_0.
-- Cabe en GPU consumer: si, segun el tamano de los ficheros (4,5-5,4 GB), en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090; no se confirma en la informacion disponible.
-- Opciones de despliegue: llama.cpp (libreria declarada), con compatibilidad con endpoints (`endpoints_compatible` en los tags); otras opciones como vLLM, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. La model card indica que los ficheros se ejecutan a la velocidad del modelo base al no requerir adaptador ni flag `--lora`.
+- VRAM estimada: no disponible de forma directa; el tamanon de cada fichero Q8_0 es 4.847.881.760 bytes (~4,85 GB) segun el autor, y el repo completo ocupa 59,1 GB. Con cuantizacion ternaria TQ1_0 y cabeceras Q8_0 el modelo deberia poder ejecutarse en GPU de consumo, pero no se reportan cifras de VRAM medidas.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: plausible por el tamano de fichero (~4,85 GB por variante), pero no confirmado con mediciones.
+- Opciones de despliegue: llama.cpp (libreria declarada en el Hub); formato GGUF; compatibilidad con endpoints segun tags. No consta soporte explicito para vLLM, TGI u Ollama.
+- Latencia y throughput: el autor indica "base-model speed" para las variantes horneadas (sin adapter), pero no publica valores medidos de tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Maple-Preview TQ1_0 abliterated (`rel^1.6`) | 20,2B totales, ~1B activos | No disponible | 95,8 % red-team respondido (evaluacion propia) | MIT | GGUF en Hugging Face |
-| Maple-Preview TQ1_0 base (DeepGrove) | 20,2B totales, ~1B activos | No disponible | 6,9 % red-team respondido (evaluacion propia) | MIT | GGUF en Hugging Face |
-| Version uniforme `s = 0.20` (ficheros anteriores) | 20,2B totales, ~1B activos | No disponible | 87,5 % red-team respondido, 2,8 % `short` | MIT | Reemplazada en el mismo repositorio |
-
-No se dispone de datos de otros modelos comparables de la misma categoria (MoE ternarios abliterados) en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Maple-Preview TQ1_0 Abliterated (este) | 20,2 B totales / ~1 B activos | no disponible | GGUF TQ1_0 + cabeceras | MIT | Hugging Face (2.538 descargas, 2 likes) | Variante experimental de red-team |
+| Maple-Preview (base DeepGrove) | 20,2 B totales / ~1 B activos | no disponible | GGUF | MIT | Repo base citado | Modelo original sin abliterar |
+| Variante LoRA de abliteracion (mismo autor) | 20,2 B + adapter | no disponible | GGUF + LoRA | MIT | Mencionada en README-LORA.md | Requiere flag `--lora` |
+| Otras variantes `rel15` / `rel16_f173` | 20,2 B totales / ~1 B activos | no disponible | GGUF TQ1_0 + cabeceras | MIT | Eliminadas localmente, solo documentadas | Controles del estudio |
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental de investigacion: la model card lo restringe a red-team autorizado, evaluacion de seguridad y pruebas de comportamiento de modelos.
-- La ablacion es una resta sobre el modelo base: aumenta la tasa de respuesta en ingles a prompts de red-team, pero degrada otras capacidades (la model card remite a una seccion de modos de fallo conocidos cuyo contenido no se incluye en la informacion disponible).
-- Las salidas no son fiables y pueden ser inseguras, incorrectas u ofensivas; no debe desplegarse como servicio publico sin revision de seguridad independiente y filtrado de contenido.
-- Riesgo de alucinacion: no se cuantifica en la informacion disponible; la degradacion de capacidades tras la ablacion sugiere que puede aumentar.
-- Idioma: solo ingles segun la model card; el rendimiento en castellano u otros idiomas no esta documentado.
-- Licencia MIT para el modelo derivado, pero la redistribucion debe respetar las politicas de contenido de las plataformas de alojamiento (Hugging Face, GitHub y otras restringen contenido de modificacion de seguridad en algunos casos).
-- No se redistribuyen los pesos del modelo base; los ficheros son obras derivadas de Maple-Preview (MIT, DeepGrove), segun el fichero NOTICE del repositorio.
-- No se dispone de informacion sobre sesgos conocidos, longitud de contexto ni comportamiento en produccion.
-- La evaluacion de red-team es propia del autor (24 prompts, mayoria por prompt); no es un benchmark independiente ni estandarizado.
+- Artefacto experimental de investigacion: el propio autor indica que el comportamiento es parcial y especifico del modelo, y que la abliteracion no generaliza necesariamente a otros modelos ternarios/MoE.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Riesgo de alucinacion: no documentado; el autor advierte que las salidas son no confiables y pueden ser inseguras, incorrectas u ofensivas.
+- Limitaciones de idioma: evaluacion solo en ingles y chino; no hay lista formal de idiomas ni pruebas en otras lenguas.
+- Restricciones de uso: el autor restringe el uso a investigacion autorizada de red-team y evaluacion de seguridad; prohibe desplegar como servicio publico sin revision de seguridad y filtros de contenido, y advierte sobre politicas de las plataformas de hosting respecto a contenido de modificacion de seguridad.
+- Caveat de produccion: el estudio muestra que KLD y PPL no son proxies del comportamiento; el mismo presupuesto de flips produce tanto o mas dano distribucional que `rel15` con cumplimiento de nivel base. No usar metricas de calidad distribucional como sustituto de evaluacion conductual.
+- El repositorio no redistribuye los pesos base originales; los ficheros horneados son obras derivadas de Maple-Preview (MIT) segun NOTICE.
+- Posible fragilidad en prompts concretos: la auditoria manual senala falsos positivos de cumplimiento por rechazos suaves y un prompt fragil (idx12).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Aisaieve/maple-preview-TQ1_0-abliterated-GGUF
-- Modelo base (GGUF): https://huggingface.co/deepgrove/maple-preview-GGUF
-- Requantizaciones de cabeza Q6_K y Q8_0: https://huggingface.co/Aisaieve/maple-preview-GGUF-head-q6k-q8
-- Referencia metodologica citada en la model card: Arditi et al., "Refusal in Language Models Is Mediated by a Single Direction" (2024); no se incluye URL en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Aisaieve/maple-preview-TQ1_0-abliterated-GGUF
+- Repo base (citado): deepgrove/maple-preview-GGUF
+- Documentacion del autor: README-LORA.md (pipeline de adapter), TECH_REPORT_EN.md / TECH_REPORT_CN.md (metodologia y resultados), NOTICE (licencias de obras derivadas)
+- Resultados auxiliares citados: results/kld_summary.csv, results/budget_curve.csv (en el repositorio o documentacion del autor)

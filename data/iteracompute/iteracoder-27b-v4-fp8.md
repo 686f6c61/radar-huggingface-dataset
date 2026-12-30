@@ -2,100 +2,114 @@
 
 ## Resumen
 
-IteraCoder-27B-v4-FP8 es la version cuantizada en FP8 de IteraCoder-27B-v4, un modelo de IteraCompute orientado a generacion de codigo, razonamiento y uso de herramientas, construido sobre Qwen/Qwen3.8-27B como modelo base. El modelo original sigue un pipeline de adaptacion en tres fases (rsLoRA+ SFT, ORPO y RLVR online con GRPO) y esta pensado para tareas de programacion agente y conversacional.
+IteraCoder-27B-v4-FP8 es la version cuantizada en FP8 con bloques de 128x128 del modelo IteraCoder-27B-v4, publicado por IteraCompute el 27 de diciembre de 2026. Se trata de un modelo multimodal de generacion de texto y razonamiento sobre imagenes y texto, orientado especificamente a programacion y uso de herramientas (tool calling), derivado a su vez del modelo base Qwen/Qwen3.8-27B. Con 27.781.427.952 parametros, el repositorio ocupa 31,3 GB en formato safetensors y se distribuye bajo licencia Apache-2.0.
 
-Esta version concreta aplica cuantizacion FP8 por bloques de 128x128, reduciendo el peso del checkpoint a 29,10 GiB (un 43,8 % menos que en BF16) con una fidelidad declarada de 31,55 dB de SQNR. Segun la model card, mantiene un 91,67 % de Pass@1 en su bateria de evaluacion, lo que sugiere una perdida minima de calidad frente al modelo padre.
+La relevancia de esta version cuantizada radica en que reduce el peso en disco un 43,8 % respecto a BF16 (29,10 GiB) manteniendo, segun el autor, una calidad de reconstruccion de 31,55 dB de SQNR, y recorta un 61,4 % los tokens consumidos dentro de las etiquetas think, lo que se traduce en una velocidad anunciada de 1,95x. El modelo esta preparado para servirse con vLLM y SGLang y declara compatibilidad con motores de inferencia de codigo abierto.
 
-Su relevancia practica radica en que permite desplegar un modelo de 27.781 millones de parametros en infraestructura con menos memoria de GPU sin recurrir a cuantizacion de 4 bits, usando formatos nativos de aceleracion en vLLM y SGLang. El pipeline declarado es image-text-to-text, por lo que el modelo base tambien acepta entradas multimodales.
+El pipeline declarado en el Hub es image-text-to-text, de modo que el modelo no solo genera codigo, sino que puede procesar entradas con imagenes, algo relevante para tareas de UI a codigo o lectura de diagramas, aunque la model card no detalla en profundidad estas capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.8-27B (familia qwen3_5 en los tags del Hub); detalles internos no disponibles |
-| Parametros totales | 27.781.427.952 (27,78 B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 blockwise 128x128 (este checkpoint); el modelo base dispone de GGUF Q4_K_M, Q6_K y Q8_0 en la familia IteraCoder |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 31,3 GB) |
+| Arquitectura | Transformers con atencion por ventana de contexto estandar; la etiqueta del Hub indica `qwen3_5`, derivada del modelo base Qwen/Qwen3.8-27B (detalle interno de capas no disponible) |
+| Parametros totales | 27.781.427.952 (27,8 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 con bloques de 128x128 (esta version); BF16 para el modelo base no cuantizado |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers; tamano del repositorio 31,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 27,78 mil millones de parametros derivado de Qwen/Qwen3.8-27B, adaptado en dos pasos por IteraCompute: primero con IteraCoder-27B-v4 como base mediante un pipeline de tres etapas declarado en su ecosistema (rsLoRA+ SFT, ajuste con ORPO y refuerzo online GRPO-RLVR sobre un conjunto de tareas verificables). No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni la longitud de contexto maxima.
+El modelo es una cuantizacion FP8 blockwise de IteraCoder-27B-v4, que a su vez parte de Qwen/Qwen3.8-27B. La cuantizacion aplica bloques de 128x128 con una perdida de calidad medida de 31,55 dB de SQNR y una reduccion del 43,8 % respecto a BF16 (29,10 GiB frente a los 31,3 GB del repositorio). Segun la informacion proporcionada, el pipeline de ajuste del modelo original es de tres etapas: SFT + ORPO + KL-RLVR, lo que combina aprendizaje supervisado, optimizacion por preferencias sin recompensa explicita y refuerzo con interpolacion KL. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni detalles sobre el uso de datos multimodales.
 
-La innovacion de esta ficha concreta es la cuantizacion: cuantizacion FP8 por bloques de 128x128 que reduce el checkpoint a 29,10 GiB (-43,8 % frente a BF16) con 31,55 dB de SQNR. Segun la model card, esta cuantizacion se ha validado con 91,67 % de Pass@1 en una evaluacion determinista de 36 tareas. El autor publica ademas un cuantizador open source de FP8 128x128, NVFP4 y MXFP4.
+La innovacion tecnica destacada por el autor es el control del presupuesto de razonamiento: el modelo consume un promedio de 134,5 tokens dentro de las etiquetas think bajo un limite estricto de 768 tokens de salida, frente a los 348,5 del modelo base Qwen3.8-27B y a los 392,5 de Qwen3.5-27B, con una tasa de cierre de las etiquetas think del 94,4 %. El autor presenta ademas un diagnostico interno de 36 tareas con decodificacion determinista greedy en NF4, ejecutado sobre NVIDIA L4 y Tesla T4.
 
 ## Capacidades
 
-- Generacion de codigo y razonamiento sobre problemas de programacion, con enfasis en tareas de evaluacion Pass@1 y SWE.
-- Razonamiento matematico y algoritmico (la familia declara resultados de tipo 91,7 % en Math para versiones previas).
-- Tool calling y function calling, con los tags tool-use y conversational.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento extendido mediante etiquetas think, presente en la familia IteraCoder; no se informa del soporte especifico de este checkpoint.
-- Entrada multimodal image-text-to-text segun el pipeline declarado, heredada del modelo base Qwen3.8-27B; el grado real de soporte multimodal no esta detallado.
-- Despliegue optimizado para vLLM y SGLang, con FP8 nativo.
+- Generacion de codigo en Python y tareas de ingenieria de software (el diagnostico interno incluye 12 tareas de Python SWE).
+- Razonamiento matematico y algoritmico (12 tareas de algo-math en el diagnostico interno).
+- Uso de herramientas (tool calling) con 91,7 % de acierto en las 12 tareas de tool-use del diagnostico interno.
+- Modo de razonamiento explicito mediante etiquetas think, con control de presupuesto y promedio de 134,5 tokens de pensar.
+- Conversaciones multi-turno: el tag conversational indica soporte de dialogo, aunque no se detalla la ventana de contexto util.
+- Capacidades multimodales image-text-to-text en la etiqueta del pipeline, sin detalle en la model card sobre tareas concretas (OCR, UI a codigo, descripcion de imagenes, etc.).
+- Despliegue orientado a agentes: la model card menciona agentes y skills de terceros (repositorios IteraBot y agent-skills-mcp).
 
 ## Casos de uso
 
-- Generacion de codigo asistida en IDE: el modelo puede completar funciones y explicar codigo dentro de un flujo conversacional, con contexto de razonamiento y etiquetas think para depuracion paso a paso.
-- Agentes de programacion multi-paso: el soporte de tool calling y el pipeline RLVR orientado a tareas verificables lo hacen adecuado para agentes que ejecutan tests, editan archivos y corrigen errores en bucle.
-- Revision de codigo automatizada en CI/CD: se puede integrar en pipelines para analizar diffs, detectar regresiones y sugerir parches antes de fusionar una PR.
-- Migracion y refactorizacion de codigo: el modelo puede reescribir modulos entre lenguajes o frameworks manteniendo el comportamiento, apoyandose en razonamiento intermedio.
-- Generacion de tests unitarios: util para crear pruebas a partir de firmas y especificaciones, reduciendo el tiempo de cobertura en proyectos grandes.
-- Asistente conversacional tecnico para desarrolladores: gestiona consultas sobre documentacion, APIs y errores con soporte de conversacion de varios turnos.
-- Razonamiento sobre capturas o diagramas (si se confirma el soporte multimodal): interpretar pantallas de error o diagramas de arquitectura y generar explicaciones o codigo asociado.
+- Asistente de programacion en el IDE: el modelo completa y revisa codigo con un presupuesto de razonamiento acotado (134,5 tokens avg), lo que permite respuestas rapidas sin truncar, un requisito tipico de autocompletado asistido.
+- Servicio de tool calling para agentes: el 91,7 % en el benchmark interno de tool-use permite integrarlo como capa de seleccion de funciones en un agente multi-paso que decide que API invocar.
+- Atencion tecnica automatizada con capturas: al tener pipeline image-text-to-text, puede interpretar pantallazos de errores o de consola y responder con pasos de depuracion.
+- Automatizacion de tareas de data science: las 12 tareas de Python SWE y 12 de algoritmo-math del diagnostico interno apuntan a un modelo util para generar scripts de analisis, transformacion o test sobre datos.
+- Despliegue self-hosted con vLLM o SGLang: la cuantizacion FP8 blockwise y los 31,3 GB permiten servirlo en una sola GPU con `--gpu-memory-utilization 0.90` como indica la propia model card.
+- Integracion en pipelines de CI/CD: un modelo de 27,8 B con cuantizacion FP8 y latencia anunciada de 1,95x frente a BF16 sirve para revision de diffs y generacion de tests en ventanas de presupuesto fijo (<=768 tokens).
+- Generacion de informes tecnicos con imagenes de diagramas: el soporte image-text-to-text permite describir o resumir arquitecturas visuales en documentacion tecnica.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Valor | Notas |
-|---|---|---|
-| Pass@1 (bateria determinista de 36 tareas) | 91,67 % | Datos declarados en la model card para esta version FP8 |
-| SQNR de cuantizacion | 31,55 dB | Fidelidad de la cuantizacion FP8 frente a BF16 |
-| Reduccion de peso | -43,8 % (29,10 GiB) | Frente a BF16 |
+Diagnostico interno del autor, `IteraCoder-36-Deterministic-Eval-v1`: 36 tareas, decodificacion greedy, 4-bit NF4, presupuesto de salida <=768 tokens, NVIDIA L4 / Tesla T4, plantilla de chat propia de cada modelo.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo | Parametros | Licencia | Pass@1 <=768t | Tool-Use (12) | Python SWE (12) | Algo Math (12) | Cierre de etiquetas think | Media de tokens think |
+|---|---|---|---|---|---|---|---|---|
+| IteraCoder-27B-v4 | 27B | Apache-2.0 | 91,67 % | 91,7 % | 91,7 % | 91,7 % | 94,4 % | 134,5t |
+| Qwen2.5-Coder-32B | 32B | Apache-2.0 | 88,89 % | 100,0 % | 83,3 % | 83,3 % | 100,0 % | 0,0t |
+| Mistral-Small-24B | 24B | Apache-2.0 | 86,11 % | 100,0 % | 83,3 % | 75,0 % | 100,0 % | 0,0t |
+| Mistral-Small-3.1-24B | 24B | Apache-2.0 | 83,33 % | 100,0 % | 75,0 % | 75,0 % | 100,0 % | 0,0t |
+| Qwen3.5-27B | 27B | Apache-2.0 | 66,67 % | 100,0 % | 50,0 % | 50,0 % | 77,8 % | 392,5t |
+| Qwen3.8-27B (Base) | 27B | Apache-2.0 | 63,89 % | 91,7 % | 16,7 % | 83,3 % | 77,8 % | 348,5t |
+| DeepSeek-R1-Distill-32B | 32B | MIT | 47,22 % | 100,0 % | 0,0 % | 41,7 % | 55,6 % | 566,1t |
+| Qwen3-32B | 32B | Apache-2.0 | 44,44 % | 100,0 % | 8,3 % | 25,0 % | 44,4 % | 547,3t |
+
+Nota del autor: esta tabla mide fiabilidad de completado bajo un presupuesto estricto de 768 tokens y disciplina de cierre de etiquetas think, no los maximos de razonamiento sin restricciones. No se han publicado resultados de EvalPlus, BFCL v3 ni LiveCodeBench en la informacion disponible; la model card remite a su seccion de benchmarks de terceros sin incluir los numeros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 29,10 GiB para los pesos en FP8, mas margen para KV cache y activaciones; con --gpu-memory-utilization 0.90 el autor sugiere configuraciones de 40-48 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S 48 GB o similares con soporte FP8. En RTX 4090 (24 GB) no cabe en FP8 completa; para consumer se recomienda la version GGUF del modelo base (15,84 GiB en Q4_K_M).
-- Opciones de despliegue: vLLM (comando oficial con --dtype bfloat16 --gpu-memory-utilization 0.90), SGLang; para cuantizaciones GGUF del modelo base, llama.cpp, Ollama y LM Studio.
-- Latencia y throughput: no disponibles para esta version FP8; la familia declara mejoras de velocidad de hasta 1,54x en variantes previas.
+- VRAM para inferencia: con pesos FP8 ocupa aproximadamente 29,10 GiB (31,3 GB en disco), por lo que se recomienda una GPU con al menos 40 GB para dejar margen a la cache KV; con `--gpu-memory-utilization 0.90` en vLLM encaja en una A100 40 GB o H100.
+- GPU recomendadas: A100 40/80 GB, H100/H200, L40S de 48 GB; en GPUs consumer de 24 GB no caben los pesos FP8 completos.
+- Opcion consumer: la model card de IteraCompute menciona una version GGUF del IteraCoder-9B-v3 que cabe en 8 GB (5,43 GiB); para esta version de 27B FP8 no se indica conversión GGUF ni version para 24 GB.
+- Despliegue: `vllm serve IteraCompute/IteraCoder-27B-v4-FP8 --dtype bfloat16 --gpu-memory-utilization 0.90`; tambien compatible con SGLang, segun los tags. No se menciona soporte con llama.cpp ni Ollama.
+- Latencia y throughput: el autor anuncia 1,95x de mejora frente a BF16, sin detallar tokens por segundo ni latencia absoluta. El diagnostico de los peers se ejecuto en NVIDIA L4 y Tesla T4 con cuantizacion 4-bit NF4.
+- El transformador requiere cargar pesos FP8 y ejecutar la capa de atencion en bfloat16 segun el comando de vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Formato |
+| Modelo | Parametros | Contexto | Benchmark interno <=768t | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IteraCoder-27B-v4-FP8 | 27,78 B | No disponible | 91,67 % Pass@1 (36 tareas) | Apache 2.0 | safetensors FP8 |
-| IteraCoder-27B-v3 | 27 B | No disponible | 86,1 % Pass@1; 91,7 % Math | Apache 2.0 | GGUF / safetensors |
-| IteraCoder-9B-v2 | 9 B | No disponible | 91,7 % Pass@1; 5,43 GiB Q4_K_M | Apache 2.0 | GGUF |
-| Qwen/Qwen3.8-27B (base) | 27 B aprox. | No disponible | No disponible | No disponible en la informacion | safetensors |
+| IteraCoder-27B-v4-FP8 | 27,8 B | no disponible | 91,67 % Pass@1 | Apache-2.0 | Hugging Face (76 descargas) |
+| Qwen2.5-Coder-32B | 32 B | 131.072 tokens (no verificable en esta informacion) | 88,89 % | Apache-2.0 | Hugging Face |
+| Mistral-Small-24B | 24 B | 128k tokens (no verificable en esta informacion) | 86,11 % | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B | 27 B | no disponible | 63,89 % | Apache-2.0 | Hugging Face |
+| DeepSeek-R1-Distill-32B | 32 B | no disponible | 47,22 % | MIT | Hugging Face |
+
+Nota: las longitudes de contexto de los modelos comparados no figuran en la informacion proporcionada; la tabla las cita solo como referencia general y deben verificarse en sus respectivas fichas antes de tomar decisiones de despliegue.
 
 ## Limitaciones y advertencias
 
-- Modelo publicado con 0 descargas y 0 likes en el momento de la consulta; validacion externa limitada.
-- La evaluacion Pass@1 de 91,67 % proviene de la propia model card y de una bateria determinista de 36 tareas, no de benchmarks estandar verificables de forma independiente.
-- No se informa de la longitud de contexto maxima, lo que limita la planificacion de despliegues con prompts largos.
-- Idiomas soportados no disponibles; el comportamiento en castellano no esta garantizado.
-- Riesgo de alucinacion en codigo generado sin ejecucion ni tests; se recomienda validacion en pipelines.
-- El soporte multimodal heredado del modelo base no esta documentado en detalle; no asumir capacidades de vision sin pruebas.
-- Licencia Apache 2.0 permisiva para uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8-27B.
-- La cuantizacion FP8 puede degradar tareas sensibles a precision; la model card reporta 31,55 dB de SQNR, pero no hay evaluaciones por tarea frente a BF16.
+- Sesgos conocidos: no se documentan en la model card; al derivar de Qwen3.8-27B hereda los sesgos y distribucion de datos del modelo base.
+- Riesgo de alucinacion: no se reportan datos de calibracion o evaluacion de fidelidad; el diagnostico interno mide aciertos en tareas de codigo, no alucinaciones.
+- La comparativa principal es interna y del propio autor (36 tareas, NF4, presupuesto de 768 tokens); no hay un benchmark publico independiente reproducido en la informacion disponible, por lo que los 91,67 % no equivalen a resultados de EvalPlus o LiveCodeBench.
+- La model card aparece truncada en el texto proporcionado; no se detallan context window, idiomas, ni la composicion del pipeline SFT + ORPO + KL-RLVR.
+- El rendimiento con presupuesto <=768t no refleja el razonamiento largo sin restriccion: el modelo puede ser inferior a las variantes sin thinking controlado en tareas abiertas.
+- Aunque la licencia es Apache-2.0, el modelo base Qwen3.8-27B y el modelo intermedio IteraCoder-27B-v4 declaran tambien Apache-2.0 en esta ficha; conviene revisar los terminos exactos de cada eslabon antes de uso comercial.
+- La cuantizacion FP8 introduce perdida frente a BF16 (31,55 dB SQNR); para aplicaciones que exijan maxima precision conviene validar con el modelo base.
+- Solo se reportan 76 descargas; la guia y estandares de la version cuantizada aun son recientes (publicada el 27 de diciembre de 2026).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IteraCompute/IteraCoder-27B-v4-FP8
-- Modelo base: https://huggingface.co/IteraCompute/IteraCoder-27B-v4
-- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Plataforma IteraCompute: https://iteracompute.com/
-- Catalogo de modelos: https://iteracompute.com/models/
+- Modelo en Hugging Face: https://huggingface.co/IteraCompute/IteraCoder-27B-v4-FP8
+- Modelo base no cuantizado: https://huggingface.co/IteraCompute/IteraCoder-27B-v4
+- Modelo original upstream: https://huggingface.co/Qwen/Qwen3.8-27B
+- Catalogo de modelos IteraCompute: https://iteracompute.com/models/
+- Plataforma API de IteraCompute: https://iteracompute.com/
 - Documentacion de API: https://iteracompute.com/docs.html
-- IteraBot: https://iteracompute.com/harness/
-- Repositorio de cuantizacion y toolkits: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Repositorio de pipeline IteraCoder: https://github.com/IteraCompute/iteracoder-4b-adaptive
-- Skills de agentes: https://github.com/IteraCompute/agent-skills-mcp
-- Coleccion familia IteraCoder: https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-family-08b-2b-4b-9b-27b-6b18fca94c0b2c3f98c28deb
-- Coleccion cuantizaciones NVFP4/MXFP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Organizacion IteraCompute: https://huggingface.co/IteraCompute
+- Enrutado automatico: https://iteracompute.com/auto/
+- Precios: https://iteracompute.com/pricing/
+- IteraBot (asistente de escritorio): https://iteracompute.com/harness/
+- Repositorio de releases de IteraBot: https://github.com/IteraCompute/IteraBot-Releases
+- Toolkit de cuantizacion qwen4-35b-a3b-quant: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Pipeline iteracoder-4b-adaptive: https://github.com/IteraCompute/iteracoder-4b-adaptive
+- Skills y MCP de agentes: https://github.com/IteraCompute/agent-skills-mcp
+- IteraCoder-9B-v3 (9B): https://huggingface.co/IteraCompute/IteraCoder-9B-v3
+- IteraCoder-4B-v4 (4B): https://huggingface.co/IteraCompute/IteraCoder-4B-v4

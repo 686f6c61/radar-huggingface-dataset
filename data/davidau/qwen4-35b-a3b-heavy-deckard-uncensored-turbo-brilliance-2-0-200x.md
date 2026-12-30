@@ -1,96 +1,101 @@
 # DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
 
 ## Resumen
+Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x es un ajuste fino del modelo MoE Qwen/Qwen4-35B-A3B realizado por DavidAU. El modelo base tiene aproximadamente 35.000 millones de parámetros totales con unos 3.000 millones activos por token (según la nomenclatura A3B), y este derivado añade un sistema propietario de "Turbo Brilliance 2.0" que organiza la interacción en multitud de modos de razonamiento e instruct, además de constructos de personalidad.
 
-Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x es un fine-tune del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario DavidAU en Hugging Face. Se trata de una variante "uncensored" y "abliterated" orientada a eliminar los mecanismos de rechazo del modelo original, combinada con el sistema propietario "Turbo Brilliance 2.0 200x" que el autor describe como un conjunto de modos de instrucción y razonamiento (54 modos instruct, 54 de razonamiento bajo, 54 de razonamiento alto y 54 de razonamiento Xhigh) más una capa de "constructos" de IA (15 AI Constructs, 5 Super AI Constructs, 21 AGI Constructs) que se inyectan en el prompt para especializar el comportamiento del modelo.
+El modelo elimina los mecanismos de rechazo del modelo base ("uncensored" y "abliterated") y se orienta a usos de generación creativa, rol, razonamiento y desarrollo. Declara un contexto máximo de un millón de tokens, aunque la propia model card advierte que el uso práctico de QA_K_M con 100.000 tokens consume unos 23,3 GB de VRAM más el módulo ngram de 14 GB en RAM o SSD.
 
-El modelo conserva la arquitectura Mixture of Experts del Qwen4-35B-A3B original (35B parámetros totales, 3B activos) y, según el autor, mantiene una ventana de contexto máxima de 1 millón de tokens. El repositorio ocupa 113,7 GB en safetensors en bfloat16, con pesos completos de 56.823.261.843 parámetros según los metadatos del Hub.
-
-Es relevante porque ejemplifica una tendencia creciente de fine-tunes comunitarios sobre modelos MoE de última generación que buscan eliminar restricciones de seguridad y añadir capas de personalización mediante prompts estructurados, aunque con una documentación técnica y unas garantías de calidad muy limitadas.
+Es relevante por su volumen de descargas y por la combinación de un modelo MoE moderno con un sistema de control de modos en el prompt, pero también por el riesgo asociado: es un derivado de terceros, sin evaluación independiente publicada, con licencia apache-2.0 heredada del modelo base y nombres de versión internos inconsistentes (la card menciona "2.0" y "2.01").
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; tag `qwen4_moe` |
-| Parámetros totales | 56.823.261.843 (metadatos del Hub); el nombre del modelo indica 35B-A3B |
-| Parámetros activos | 3B (según el nombre del modelo, no confirmado en la model card) |
-| Longitud de contexto | Máximo 1 millón de tokens (según el autor); 100K tokens con Q4_K_M ocupa 23,3 GB de VRAM |
-| Tipos de cuantización | El autor menciona Q4_K_M; el repositorio está en BF16 (114 GB, incluyendo 41 GB de BF16 ngram) |
-| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
+| Arquitectura | Mixture of Experts (qwen4_moe, basada en transformers); detalles internos de atención no disponibles |
+| Parámetros totales | 56.823.261.843 según metadatos del Hub (modelo base denominado 35B-A3B) |
+| Parámetros activos | no disponible (no se indica cifra concreta; el nombre del base sugiere ~3B) |
+| Longitud de contexto | Hasta 1.000.000 de tokens (máximo declarado por el autor); uso práctico de 100.000 tokens en cuantización Q4_K_M |
+| Tipos de cuantización | BF16 (pesos con ngram separado de 41 GB), GGUF Q4_K_M y otras derivadas de llama.cpp/Ollama; no se listan más |
+| Idiomas soportados | 16: ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16) |
+| Formato de pesos | safetensors (BF16) y GGUF; también compatible con el pipeline image-text-to-text de transformers |
 | Pipeline | image-text-to-text |
-| Librería | transformers |
 | Tamaño del repositorio | 113,7 GB |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Método de entrenamiento | Fine-tune con Unsloth sobre "Heavy Deckard Datasets" (5 datasets propios) |
+| Fecha de creación / actualización | 11 de diciembre de 2026 / 29 de diciembre de 2026 |
+| Descargas / likes | 1.435 / 44 |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de Qwen/Qwen4-35B-A3B, un modelo MoE de la familia Qwen 4 con módulo de visión, ya que está registrado con pipeline image-text-to-text. La arquitectura interna (número de expertos, top-k de enrutamiento, dimensiones de capas, tipo de atención) no se detalla en la información disponible.
 
-El modelo hereda la arquitectura Mixture of Experts del Qwen4-35B-A3B original: un transformer con capas MoE donde solo una fracción de los parámetros (3B según el nombre) se activa por token. El autor describe el proceso como un "light tune" sobre el modelo base, realizado con Unsloth en hardware local bajo Linux, utilizando cinco datasets propios denominados "Heavy Deckard Datasets". No se especifica el número de tokens de entrenamiento, la composición de los datasets ni si se emplearon técnicas de RLHF o DPO.
+El autor indica que el ajuste se realizó con Unsloth sobre "Heavy Deckard Datasets", cinco conjuntos de datos propios y artesanales, mediante entrenamiento local en Linux for Windows. Se describe como un ajuste ligero que afecta al razonamiento, la salida y el "carácter" del modelo, complementado con el sistema "Turbo Brilliance 2.0" que el autor presenta como un refuerzo de rendimiento y de desbloqueo del potencial del modelo base. La model card menciona además:
 
-La innovación principal que reclama el autor es el sistema "Turbo Brilliance 2.0 200x", que no es un cambio arquitectónico sino una capa de prompting estructurado: modos de instrucción y razonamiento (54 + 54 + 54 + 54) y "constructos" de IA (15 AI Constructs, 5 Super AI Constructs, 21 AGI Constructs) que se inyectan en el prompt para especializar el modelo antes de que genere tokens. El autor afirma que cada constructo ocupa entre 2.000 y 4.000 tokens de instrucciones de precisión, y que los AGI Constructs pueden alcanzar 6.000-8.000 tokens. También menciona un sistema de ayuda interactiva que se activa escribiendo "help" en el chat. No hay evidencia técnica publicada de que estos mecanismos mejoren el rendimiento medible del modelo.
+- 27 modos de razonamiento, 27 de instruct y 9 de Xhigh dentro de Turbo Brilliance.
+- 15 constructos de IA (de 2.000 a 4.000+ tokens cada uno), 5 constructos "Super AI" y 21 constructos "AGI" creados dinámicamente.
+- Un sistema de ayuda interactiva activado escribiendo "help" en el chat.
+- Instrucciones de control de modo en el prompt o vía API, compatible con protocolos estándar de vLLM según el autor.
+
+No se han publicado detalles sobre composición exacta de los datasets, número de tokens de entrenamiento, uso de RLHF, DPO ni la metodología concreta de "abliteration".
 
 ## Capacidades
-
-- Generación de texto, razonamiento y modo "thinking" (etiquetas think), con modos de razonamiento bajo, alto y Xhigh seleccionables mediante prompt.
-- Generación de código (el autor incluye un "Coder AI Construct").
-- Escritura creativa, ficción, roleplay y generación de historias en múltiples géneros.
-- Soporte de tool calling, function calling y agentes (tags `tools`, `agents`, `harness`).
-- Capacidades multilingües en 16 idiomas (ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi).
-- Pipeline image-text-to-text, lo que sugiere capacidades de visión, aunque la model card no detalla el soporte multimodal.
-- Comportamiento "uncensored" y "abliterated": el autor afirma que se han eliminado los mecanismos de rechazo del modelo base.
-- Sistema de "constructos" de IA y AGI que especializan el comportamiento del modelo según la tarea.
+- Generación de texto y razonamiento multimodal (image-text-to-text) según el pipeline declarado.
+- Modos conmutables de razonamiento: instruct (sin tokens de razonamiento), low reasoning, high reasoning y Xhigh reasoning, seleccionables en el prompt o por API.
+- Etiquetas think para gestionar el modo de razonamiento del modelo.
+- Generación de código y asistencia técnica en el modo "coder" y mediante los constructos de IA.
+- Escritura creativa, ficción, narrativa de todos los géneros y roleplay, con constructos de personaje de 2.000 a 4.000+ tokens.
+- Constructos AGI y Super AI que combinan personalidades, habilidades y estilos de razonamiento según el prompt.
+- Soporte de tool calling, agentes y harness (etiquetado y apuntado en la card; sin benchmarks que lo verificen).
+- Multilingüismo en 16 idiomas (incluido español).
+- Comportamiento "uncensored"/abliterated, sin mecanismos de rechazo del modelo base.
 
 ## Casos de uso
-
-- Escritura creativa y narrativa: el modelo está orientado a la generación de ficción, historias y roleplay, con modos de instrucción que permiten ajustar el estilo y el género sin necesidad de reentrenamiento.
-- Atención al cliente automatizada: la ventana de contexto de hasta 1 millón de tokens permite gestionar conversaciones multi-turno muy largas y mantener el historial completo de la interacción.
-- Generación de código en producción: el soporte de tool calling y el "Coder AI Construct" permiten integrarlo en pipelines de CI/CD para generación y revisión de código, aunque la falta de benchmarks hace recomendable validar su calidad antes de usarlo en producción.
-- Agentes autónomos y razonamiento multi-paso: los modos de razonamiento y los constructos de tipo "Agent AI Construct" están diseñados para tareas que requieren planificación y uso de herramientas.
-- Asistencia educativa: el "Universal Teacher AI Construct" está pensado para explicar conceptos y tutorizar, aprovechando los modos de razonamiento alto para problemas complejos.
-- Investigación sobre alineación y seguridad: al ser una variante "abliterated", puede usarse para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar con el modelo base.
-- Generación de contenido multilingüe: los 16 idiomas soportados permiten usarlo en aplicaciones de traducción, resumen o generación de contenido en mercados internacionales.
+- Atención al cliente automatizada: el modelo se puede desplegar con vLLM o llama.cpp en modo instruct (sin tokens de razonamiento) para mantener conversaciones multi-turno con hasta 100.000 tokens de contexto efectivos en Q4_K_M, con menor latencia al no generar razonamiento intermedio.
+- Generación de código en producción: si el soporte de tool calling se confirma en pruebas propias, podría integrarse en pipelines de CI/CD para generación de tests, revisión y explicación de código, eligiendo el modo "coder" o los constructos de programador.
+- Escritura creativa y ficción a escala: el modelo ofrece constructos de personaje y estilos narrativos de 2.000 a 4.000+ tokens, útiles en pipelines para escribir capítulos largos con coherencia de personaje mantenida en ventanas de contexto amplias.
+- Asistente de investigación y análisis documental: con contexto declarado de hasta 1M de tokens y 16 idiomas, permite resumir y extraer conclusiones de grandes volúmenes de documentos en bucle de razonamiento Xhigh, aunque el coste de memoria limita el despliegue a máquinas con suficiente VRAM/RAM.
+- Prototipado de agentes: el modo "Agent AI Construct" y el soporte de harness permiten construir agentes de larga duración (multi-step) con planificación intermedia; requiere evaluar en pruebas propias la fiabilidad de tool calling, ya que no hay benchmarks publicados.
+- Docencia y tutoría: el constructo "Universal Teacher AI Construct" está pensado para explicar materias paso a paso; adecuado para prototipos educativos, siempre que se audite la precisión con datasets propios debido al riesgo de alucinación.
+- Generación multimodal inicial: al ser pipeline image-text-to-text, se puede usar como punto de partida para pruebas de descripción de imágenes y razonamiento visual, aunque no se detallan métricas de su calidad.
+- Redacción sin restricciones en dominios de ficción y creatividad: el ajuste abliterated evita rechazos en narrativa sensible, útil en prototipos editoriales con supervisión humana.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El autor menciona una velocidad de "más de 200 t/s (Q4KM)" y afirma que el modelo es "ULTIMATE SOTA", pero no aporta tablas de MMLU, HumanEval, GSM8K ni comparativas cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona "más de 200 t/s (Q4_K_M)" como cifra orientativa del autor, pero no aporta protocolo ni hardware de medición, ni comparativas con el modelo base o alternativas.
 
 ## Requisitos de hardware
-
-- VRAM estimada: Q4_K_M con 100K de contexto ocupa 23,3 GB de VRAM, con el "ngram" (14 GB) cargado en SSD o RAM; el repositorio completo en BF16 ocupa 113,7 GB.
-- GPU recomendadas: no especificadas por el autor; por tamaño, una RTX 4090 (24 GB) podría ejecutar la cuantización Q4_K_M con contexto reducido, y para contexto largo o BF16 se requerirían A100/H100 con 80 GB o configuraciones multi-GPU.
-- Cabe en GPU de consumo: sí, en cuantización Q4_K_M con contexto moderado en GPUs de 24 GB o superiores.
-- Opciones de despliegue: el autor menciona LM Studio, Unsloth, Ollama y vLLM; el repositorio usa la librería transformers con safetensors.
-- Latencia y throughput: el autor afirma más de 200 t/s en Q4_K_M, sin especificar hardware ni condiciones de medición.
+- VRAM estimada para inferencia (Q4_K_M): ~23,3 GB con 100.000 tokens de contexto según la model card, más el módulo ngram de ~14 GB que puede residir en RAM o SSD. Los pesos BF16 originales ocupan 114 GB (incluidos 41 GB de ngram BF16).
+- GPU recomendadas: no indicadas por el autor. Por tamaño y contexto, se requeriría al menos una GPU con 24 GB (RTX 4090, L40S) para Q4_K_M con contexto reducido, y configuraciones multi-GPU (2xA100 40 GB, H100) para contextos largos o BF16.
+- Compatibilidad con GPU de consumo: sí en quantizaciones bajas (Q4_K_M o inferiores); con contexto largo queda muy ajustado en GPUs de 24 GB.
+- Despliegue: llama.cpp, Ollama, LM Studio, Unsloth y vLLM son mencionados por el autor como compatibles; también transformers por el pipeline image-text-to-text.
+- Latencia y throughput: el autor declara "más de 200 t/s (Q4_K_M)" sin hardware de referencia.
+- El repositorio de 113,7 GB exige almacenamiento y ancho de banda considerables para descargar pesos completos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x | 35B-A3B (56,8B en metadatos) | 1M tokens (según autor) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B-A3B | No disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-| Otros fine-tunes "uncensored" de Qwen | No disponible | No disponible | Variable | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | ~35B-A3B según nombre; 56,8B totales en metadatos del derivado | Hasta 1M declarado para el derivado | no disponible | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x (este) | 56,8B totales en metadatos; activos no disponibles | 1.000.000 tokens declarados | no disponible | Apache 2.0 | Hugging Face (DavidAU) |
+| Otros derivados de Qwen4-35B-A3B | no disponible | no disponible | no disponible | Apache 2.0 (heredada) | no disponible |
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas publicadas para establecer una comparación de rendimiento con alternativas.
+No se conocen en la información proporcionada otros modelos directamente comparables de terceros ajustados sobre Qwen4-35B-A3B. La comparación se limita al modelo base y a una entrada genérica para la categoría.
 
 ## Limitaciones y advertencias
-
-- El modelo es "uncensored" y "abliterated": se han eliminado los mecanismos de rechazo, lo que implica un riesgo elevado de generar contenido dañino, ilegal o sesgado sin filtros. No es apto para aplicaciones orientadas al público sin una capa de moderación adicional.
-- No hay benchmarks publicados que respalden las afirmaciones del autor sobre rendimiento, calidad o velocidad; las afirmaciones de "SOTA" y "200 t/s" no están verificadas.
-- La model card no documenta la composición de los datos de entrenamiento ni el número de tokens, lo que dificulta evaluar sesgos y riesgos de contaminación.
-- El sistema "Turbo Brilliance" y los "constructos" son mecanismos de prompting propietarios sin documentación técnica reproducible ni evidencia de mejora medible.
-- La ventana de contexto de 1 millón de tokens es una afirmación del autor no verificada; el uso real de contextos muy largos requiere hardware considerable.
-- El tamaño del repositorio (113,7 GB en BF16) y la inclusión de un "ngram" de 41 GB complican el despliegue en entornos con recursos limitados.
-- La licencia Apache 2.0 permite uso comercial, pero el carácter "uncensored" puede entrar en conflicto con políticas de uso aceptable de plataformas y con normativas de contenido.
-- El pipeline image-text-to-text sugiere capacidades de visión, pero no hay documentación sobre su funcionamiento ni su calidad.
+- Sesgos: al derivar de Qwen4-35B-A3B y eliminarse los mecanismos de rechazo ("uncensored"/"abliterated"), pueden aflorar sesgos y contenido inapropiado en prompts ambiguos; debe filtrarse y supervisarse en producción.
+- Riesgo de alucinación: no hay benchmarks ni evaluaciones externas. La model card es de naturaleza promocional y presenta afirmaciones no verificables ("SOTA", "AGI constructs", "200x").
+- Sistema propietario de prompts: los modos Turbo Brilliance y constructos se aplican a través de prompts y tokens de sistema; su comportamiento podría degradarse si se cambia el template de chat, y no hay documentación técnica formal.
+- Contexto declarado de 1M de tokens: no se acompaña de pruebas de calidad a esa longitud; el coste de memoria y la degradación por longitud no están documentados.
+- Inconsistencia de versión: la ficha menciona "2.0" y "2.01" en la model card, y varios nombres de build alternativos ("Q4KM", "2.01", "Heavy Deckard"), lo que complica la trazabilidad.
+- Licencia: Apache 2.0 heredada del base; uso comercial permitido, pero al estar "abliterated" conviene revisar las condiciones de los datasets de ajuste, no detallados.
+- Tool calling y agentes: mencionados como capacidades, pero sin benchmarks ni instrucciones de formato; requiere pruebas propias antes de uso en producción.
+- Modelo multimodal: el pipeline es image-text-to-text, pero la card no documenta la calidad de la visión ni ejemplos de evaluación.
+- Tamaño y costes de despliegue: 113,7 GB de repositorio y 14 GB de ngram adicional complican la inferencia en entornos limitados.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
+- Modelo en Hugging Face: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
 - Perfil del autor: https://huggingface.co/DavidAU
 - Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Modelos del autor en tendencia: https://huggingface.co/models?sort=trending&search=DavidAU
-- FAQs del autor: https://huggingface.co/DavidAU/support
+- Modelos tendencia del autor: https://huggingface.co/models?sort=trending&search=DavidAU
+- Preguntas frecuentes y soporte: https://huggingface.co/DavidAU/support
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio de Unsloth (mencionado en tags): https://github.com/unslothai/unsloth
+- Repositorio de vLLM (mencionado en la card): https://github.com/vllm-project/vllm
+- Repositorio de llama.cpp (formato GGUF): https://github.com/ggerganov/llama.cpp

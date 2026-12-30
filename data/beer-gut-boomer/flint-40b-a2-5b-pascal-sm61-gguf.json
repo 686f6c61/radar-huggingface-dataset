@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 681,
+  "downloads_30d": 1059,
   "trending_score": 0,
   "parameters": 39785287456,
   "parameters_human": "39.79B",
@@ -57,6 +57,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (N=100, 0-shot, T=0.6, 32K Thinking ON,",
+      "metric": "GSM8K (95/100, 95% Wilson CI [88.8, 97.8])",
+      "value": 95
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (N=100, 0-shot, T=0.6, 32K Thinking ON,",
+      "metric": "MMLU-Pro (69/100, 95% Wilson CI [59.4, 77.2])",
+      "value": 69
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval (N=50, 0-shot, T=0.6, 32K Thinking ON,",
+      "metric": "HumanEval (47/50, 95% Wilson CI [83.8, 97.9])",
+      "value": 94
+    }
+  ],
   "sources": []
 }

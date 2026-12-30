@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "VixoStudio/WinLLM-Ember-1.0-GGUF",
+  "slug": "vixostudio-winllm-ember-1-0-gguf",
+  "author": "VixoStudio",
+  "url": "https://huggingface.co/VixoStudio/WinLLM-Ember-1.0-GGUF",
+  "created_at": "2026-12-29T20:32:17.000Z",
+  "updated_at": "2026-12-29T20:33:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "winllm",
+    "llama.cpp",
+    "text-generation",
+    "ru",
+    "en",
+    "base_model:huihui-ai/Qwen2.5-0.5B-Instruct-abliterated-v3",
+    "base_model:quantized:huihui-ai/Qwen2.5-0.5B-Instruct-abliterated-v3",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 352160032,
+  "storage_human": "352 MB",
+  "context_length": 32768,
+  "base_model": "huihui-ai/Qwen2.5-0.5B-Instruct-abliterated-v3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

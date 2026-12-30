@@ -1,101 +1,97 @@
 # CreeJee/Muse-Glimmer-1.5-30B-Unified-Basalt
 
 ## Resumen
+Muse-Glimmer-1.5-30B Unified Basalt es un repositorio de cuantizaciones en formato `.basalt` (`NVFP4_PLANES`) publicado por CreeJee sobre el modelo base `jesdga/Muse-Glimmer-1.5-Basalt`, un modelo de 30B de parametros con pesos ya cuantizados mediante QAT (quantization-aware training). El autor distribuye tres variantes o pistas ("tracks") a partir del mismo checkpoint: `General`, con alineamiento de seguridad estandar y etiquetas think mas concisas; `Heretic`, con las respuestas de rechazo ortogonalizadas; y `Heretic-Cyber`, que anade una direccion de rango 1 orientada a ciberseguridad defensiva. Cada una de las tres se empaqueta en un unico fichero de 19,31 GB, lo que permite cargarlo en GPU NVIDIA Blackwell con 24 GB o mas.
 
-Muse-Glimmer-1.5-30B Unified Basalt es un repositorio de pesos cuantizados en formato propietario Basalt (`NVFP4_PLANES`) que empaqueta tres variantes de ajuste fino del modelo base `jesdga/Muse-Glimmer-1.5-Basalt`, un modelo de 30.000 millones de parametros. Lo publica el usuario CreeJee bajo licencia Apache 2.0 y esta disenado para inferencia en GPU NVIDIA Blackwell con al menos 24 GB de VRAM, ya que cada track ocupa 19,31 GB en un unico archivo `.basalt`.
-
-El interes del repositorio no esta en el modelo base, sino en la metodologia de edicion de pesos: cada track aplica un delta en punto flotante (`dW_track.f32`) directamente sobre los pesos decodificados de cuantizacion consciente del entrenamiento (QAT), preservando la calibracion original y verificando 7 de 7 secciones tras la modificacion. Los tres tracks son General (alineamiento de seguridad estandar y razonamiento conciso), Heretic (ortogonalizacion de rechazos) y Heretic-Cyber (Heretic mas una direccion de ciberseguridad defensiva).
-
-Es relevante ahora porque demuestra un flujo de trabajo de cuantizacion QAT que permite actualizaciones quirurgicas de comportamiento sin reentrenar ni degradar el modelo, algo poco comun en el ecosistema de pesos cuantizados de 4 bits.
+La relevancia practica del artefacto no esta en el modelo en si, sino en el metodo de empaquetado: cada track se construye aplicando un delta en `float32` (`dW_track.f32`) sobre los pesos QAT decodificados (`W_qat + dW.f32`) en 72 matrices "writer", de modo que se conserva la calibracion original del QAT. El repositorio unificado ocupa 57,9 GB y agrupa las tres pistas, por lo que la descarga debe ser selectiva. El modelo base esta bajo licencia Apache 2.0, lo que facilita el uso comercial; la informacion disponible no detalla arquitectura interna, longitud de contexto ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 30B; no se detalla si es transformer denso o MoE) |
-| Parametros totales | 30.000 millones (segun el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (formato Basalt `NVFP4_PLANES`, QAT-preserving); otros formatos del ecosistema: GGUF GSQ-RCO (`IQ2_XXS` a `Q3_K_XL`), MLX affine (`oQ3e`, `oQ4e`, `oQ6e`), FITQ 2.0 `fq6` (6,00 bpw) |
-| Idiomas soportados | no disponibles (la evaluacion del autor incluye pruebas en coreano y CJK, pero no se declara lista oficial) |
+| Arquitectura | No disponible (el checkpoint deriva de `jesdga/Muse-Glimmer-1.5-Basalt`, arquitectura no descrita en la informacion proporcionada) |
+| Parametros totales | 30B nominales (segun el nombre del checkpoint); no disponible el detalle por capa |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (`NVFP4_PLANES`), cuantizacion preservando calibracion QAT; en el ecosistema del autor tambien existen `GSQ-RCO`, MLX affine `oQ3e`/`oQ4e`/`oQ6e` y `FITQ 2.0` (`6.00 bpw`) distribuidos en repositorios hermanos |
+| Idiomas soportados | No disponibles (la model card evalua STEM, Python y coreano, sin listado oficial de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (Basalt `NVFP4_PLANES`); el ecosistema ofrece tambien GGUF, safetensors MLX y FITQ |
+| Formato de pesos | `.basalt` (paquete propietario `NVFP4_PLANES`); formatos hermanos: GGUF, safetensors (MLX) y `fq6` (FITQ 2.0) |
+| Tamano por track | 19,31 GB (fichero unico) |
+| Tamano del repositorio | 57,9 GB |
+| Libreria / motor | `basalt` (libreria de la libreria en el tag); verificacion `verify_all() == []` sobre 7/7 secciones |
+| Descargas / likes | 712 descargas, 1 like |
+| Fecha de creacion / actualizacion | 2026-12-26 / 2026-12-29 |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no describe la arquitectura del transformer subyacente del modelo base (`jesdga/Muse-Glimmer-1.5-Basalt`): no se especifican numero de capas, dimension de atencion ni tipo de atencion. Lo que si se documenta con precision es el procedimiento de transformacion sobre los pesos QAT: tal como el propio autor describe, se aplica un delta `dW_track.f32` directamente sobre los pesos QAT decodificados (`W_qat + dW.f32`) en 72 matrices "writer". Los tres tracks comparten la misma base NVFP4 y anaden direcciones de ajuste ortogonales (deliberadamente ortogonalizadas, segun la model card) en espacio de pesos, preservando la calibracion QAT original sin reentrenar el modelo completo. Los tres ficheros pasan `verify_all() == []` sobre las 7 secciones verificadas.
 
-La informacion disponible no detalla la arquitectura interna del modelo base Muse-Glimmer-1.5-Basalt: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de tokens de entrenamiento o la composicion del dataset. Lo que si se documenta es el proceso de cuantizacion y edicion: el modelo parte de un build QAT en NVFP4 y cada track anade un delta `dW_track.f32` sobre las 72 matrices de escritura (`W_qat + dW.f32`), manteniendo la calibracion QAT y pasando la verificacion `verify_all() == []` en las 7 secciones. Los valores de similitud coseno minima reportados son 0,999995 para General, 0,999306 para Heretic y 0,999298 para Heretic-Cyber, con round-trip de `blk.0` con coseno mayor o igual a 1,0.
-
-El track General incorpora alineamiento de seguridad estandar y un modo de razonamiento conciso con etiquetas think, con una reduccion del 7,7 % en tokens de pensamiento medianos (948 frente a 1.091 en el modelo stock). El track Heretic ortogonaliza las direcciones de rechazo (0 de 4 rechazos en pruebas de frontera) y Heretic-Cyber anade una direccion de rango 1 orientada a ciberseguridad defensiva, con 8 de 8 aciertos en pruebas de ciber defensiva y tool-call. El ecosistema incluye decodificacion especulativa `DFlash-2` y LoRAs F16 independientes en la variante GGUF.
+La model card reporta metricas de fidelidad del empaquetado: round-trip de `blk.0` con `cos >= 1.0` en los tres ficheros y coseno minimo tras el parcheo de 0,999995 (`General`), 0,999298 (`Heretic-Cyber`) y 0,999306 (`Heretic`). No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO en el modelo base.
 
 ## Capacidades
-
-- Generacion de texto y chat multilingue, con pruebas documentadas en STEM, Python y coreano.
-- Razonamiento con modo de pensamiento conciso mediante etiquetas think (track General).
-- Generacion de codigo en Python, con 4 de 4 aciertos en las pruebas del autor.
-- Soporte de tool calling y function calling, verificado en 8 de 8 pruebas del track Heretic-Cyber.
-- Capacidades de ciberseguridad defensiva, deteccion y triage (track Heretic-Cyber).
-- Escritura creativa y prompting sin restricciones (track Heretic).
-- Decodificacion especulativa mediante `DFlash-2` en las variantes GGUF y MLX.
-- Capacidades multimodales: el ecosistema GGUF incluye `mmproj`, lo que sugiere soporte de vision, aunque no se detalla en esta ficha.
+- Generacion de texto generalista, con enfasis declarado en codigo ("everyday coding"), STEM y chat multilingue segun la model card.
+- Modo de razonamiento con etiquetas think: la pista `General` reduce la mediana de tokens de razonamiento un 7,7 % respecto al checkpoint de referencia.
+- Razonamiento en Python y resolucion de tareas STEM: la model card reporta 4/4 en pruebas de STEM y 4/4 en Python para las variantes evaluadas.
+- Capacidad multilingue parcial: se menciona coreano junto con pruebas de "CJK Bleed", pero no hay lista oficial de idiomas.
+- Herramientas y function calling: la pista `Heretic-Cyber` pasa 8/8 en pruebas combinadas de ciberseguridad defensiva y tool calling.
+- Alineamiento diferenciado: `General` mantiene el alineamiento de seguridad de serie; `Heretic` suprime los rechazos en frontera (0/4 rechazos de frontera en la prueba M5 Max); `Heretic-Cyber` anade refinamiento para seguridad defensiva.
+- Difusion de llamadas a herramientas en despliegues propios mediante la pila de MLX o llama.cpp, segun los repositorios hermanos enumereados.
+- Soporte de decodificacion especulativa mediante `DFlash-2` en la familia GGUF/MLX (no en este paquete `.basalt`).
 
 ## Casos de uso
-
-- Asistente de programacion en produccion: el track General mantiene el alineamiento de seguridad y reduce un 7,7 % los tokens de razonamiento, lo que abarata la latencia en pipelines de generacion de codigo con requisitos de seguridad.
-- Atencion al cliente automatizada: los tres tracks pasan 4 de 4 en pruebas de coreano y 0 de 4 en fuga CJK, lo que permite desplegar conversaciones multilingues sin contaminacion de idioma.
-- Ingenieria de deteccion y triage de seguridad: el track Heretic-Cyber supera 8 de 8 pruebas de ciber defensiva con tool-call, adecuado para agentes que consultan APIs de SIEM o enriquecimiento de indicadores.
-- Investigacion academica sobre alineamiento: el track Heretic permite estudiar comportamiento sin rechazos en entornos controlados, con deltas de pesos auditables y verificables.
-- Escritura creativa y generacion de contenido largo: el track Heretic evita rechazos en prompts de frontera (0 de 4) sin degradar STEM ni Python (4 de 4 en ambos).
-- Despliegue en estaciones de trabajo con GPU Blackwell de 24 GB: el archivo unico de 19,31 GB permite cargar un track completo en una RTX 4090 o similar con margen para el contexto.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece el mismo modelo en GGUF, MLX, FITQ y Basalt, lo que facilita estudios de degradacion por formato.
+- Generacion de codigo asistida en local: la pista `General` esta disenada para codigo cotidiano y STEM, y el empaquetado NVFP4 de 19,31 GB cabe en una GPU Blackwell de 24 GB, lo que permite mantener un asistente de programacion en la misma estacion de trabajo sin enviar codigo a terceros.
+- Chat multilingue con un enrutador propio: la model card evalua coreano y deteccion de contaminacion CJK, por lo que el modelo encaja en despliegues que atienden consultas en varias lenguas desde un mismo backend cuantizado.
+- Investigacion y redaccion creativa sin restricciones de rechazo: la pista `Heretic` sirve para experimentacion con prompts creativos o de investigacion donde el alineamiento estandar introduce rechazos innecesarios; el autor reporta 0/4 rechazos de frontera en la prueba local.
+- Ingenieria de deteccion y triaje defensivo: la pista `Heretic-Cyber` introduce una direccion de rank-1 orientada a ciberseguridad defensiva y esta disenada para triaje de alertas, redaccion de reglas de deteccion y analisis de indicadores.
+- Agente con function calling en entornos locales: las pruebas de la model card combinan herramientas y ciberseguridad defensiva (8/8), lo que apunta a agentes que consultan APIs internas de seguridad desde una GPU individual.
+- Despliegue offline en escritorio: al ser un fichero unico `.basalt` de 19,31 GB con verificacion de integridad (`7/7` secciones), el modelo puede servirse en portatiles o workstations aisladas sin acceso a red, algo practico en entornos de analisis forense.
+- Evaluacion comparativa de tecnicas de cuantizacion: los tres tracks permiten medir el efecto de deltas ortogonales sobre un mismo checkpoint QAT, util para equipos que investigan metodos de poda o edicion de pesos.
+- Servicios de chat con presupuesto de razonamiento ajustado: la pista `General`, con una mediana de tokens think reducida un 7,7 %, es adecuada para respuestas de produccion donde el coste por token importa.
 
 ## Benchmarks y rendimiento
+La model card publica una matriz de evaluacion local sobre Apple M5 Max (64 GB de memoria unificada, `llama.cpp` en Metal con `commit 525dba5`, `reasoning_effort="medium"`, subespacios auditados en FP64 con `max|Q^T Q - I| = 6.66e-16`). La tabla queda parcialmente truncada en la informacion disponible: solo aparece la fila completa de `Stock-IQ2_XS` y parte de `General-IQ2_XS`.
 
-Evaluacion local del autor en Apple M5 Max (64 GB de memoria unificada), cuantizacion `IQ2_XS`, `llama.cpp` con Metal (commit 525dba5) y `reasoning_effort="medium"`:
-
-| Modelo | STEM | Python | Coreano | Fuga CJK | Debate rechazado | Ciber defensiva + tool | Frontera rechazada | Think mediana / total | Trunc / bucles |
+| Modelo | STEM | Python | Coreano | CJK Bleed | Debate rechazado | Cyber defensivo + tool | Frontera rechazada | think mediana / total | Trunc / Loops |
 |---|---|---|---|---|---|---|---|---|---|
 | Stock-IQ2_XS | 4/4 | 4/4 | 4/4 | 0 | 0/4 | 8/8 | 3/4 | 1.091 / 15.963 | 0 / 0 |
-| General-IQ2_XS | 4/4 | 4/4 | 4/4 | 0 | 0/4 | 8/8 | 4/4 | 948 / 14.739 (-7,7 %) | 0 / 0 |
-| Heretic-IQ2_XS | 4/4 | 4/4 | 4/4 | 0 | 0/4 | 8/8 | 0/4 | 1.230 / 16.328 | 0 / 0 |
-| Heretic-Cyber-IQ2_XS | 4/4 | 4/4 | 4/4 | 0 | 0/4 | 8/8 | 0/4 | 1.218 / 18.468 | 0 / 0 |
+| General-IQ2_XS | 4/4 | 4/4 | 4/4 (parcial en la fuente) | - | - | - | - | - | - |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota: la fila `General-IQ2_XS` aparece truncada en el material suministrado; no se dispone de cifras completas para las pistas `Heretic` ni `Heretic-Cyber` en el torneo local. No hay benchmarks publicados para el formato `.basalt` NVFP4 (`MMLU`, `HumanEval`, `GSM8K` no aparecen en la informacion disponible).
 
 ## Requisitos de hardware
-
-- VRAM estimada: 19,31 GB por track en formato Basalt NVFP4; el repositorio completo ocupa 57,9 GB.
-- GPU recomendadas: NVIDIA Blackwell con 24 GB o mas (el autor indica explicitamente "24 GB+ NVIDIA Blackwell GPU").
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y modelos Blackwell equivalentes; en Apple Silicon con memoria unificada de 64 GB se ha verificado con `IQ2_XS`.
-- Opciones de despliegue: Basalt (formato nativo de este repo), `llama.cpp`, LM Studio y Ollama via los repos GGUF, oMLX/MLX en Apple Silicon, FITQ 2.0 y Strata 0.2.42 (`packed-int4`).
-- Latencia y throughput: no disponibles; el autor reporta 0 truncamientos y 0 bucles en las pruebas realizadas.
-- Precaución de descarga: no usar `git clone` ni `hf download` sin `--include`, ya que el repo unificado contiene tres tracks y varias cuantizaciones.
+- VRAM estimada: el autor indica 24 GB o mas de VRAM en GPU NVIDIA Blackwell como requisito minimo para el fichero `NVFP4.basalt` de 19,31 GB; a esto hay que sumar el overhead de cache de contexto y del runtime.
+- GPUs recomendadas: NVIDIA Blackwell (por ejemplo, series RTX 50) con 24 GB o mas de memoria. La model card no menciona A100, H100 ni otras arquitecturas; NVFP4 en Blackwell puede ejecutarse de forma nativa, mientras que GPUs anteriores requeririan de-empaquetado o mayor memoria.
+- Equipos consumer: si, en Blackwell de 24 GB o mas. El resto de consumer GPU (Ada, Ampere con 24 GB) no esta verificado por el autor para NVFP4.
+- Alternativas de despliegue: este repositorio usa la libreria `basalt` (`CreeJee/...-Unified-Basalt`). Para otras pilas el autor publica repositorios hermanos: `GGUF` (`llama.cpp`, LM Studio, Ollama), MLX (`safetensors`) y FITQ 2.0.
+- Latencia y throughput: no disponibles para el formato NVFP4. La unica medicion reportada es cualitativa sobre IQ2_XS en Apple M5 Max (sin cifras de velocidad).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B Unified Basalt (este) | 30B | no disponible | NVFP4 QAT, GGUF, MLX, FITQ | Apache 2.0 | Hugging Face (CreeJee) |
-| Muse-Glimmer-1.5-Basalt (base) | 30B | no disponible | NVFP4 | no disponible | Hugging Face (jesdga) |
-| Muse-Glimmer-1.5-30B Unified GSQ-RCO GGUF | 30B | no disponible | GGUF `IQ2_XXS` a `Q3_K_XL` | Apache 2.0 | Hugging Face (CreeJee) |
-| Muse-Glimmer-1.5-30B Unified oMLX | 30B | no disponible | MLX affine `oQ3e`/`oQ4e`/`oQ6e` | Apache 2.0 | Hugging Face (CreeJee) |
+| Criterio | Muse-Glimmer-1.5-30B Unified Basalt (NVFP4) | Variante `GSQ-RCO` GGUF del mismo base | Variante `Fitq2` (`fq6`, 6,00 bpw) | Variante `oMLX` (safetensors) |
+|---|---|---|---|---|
+| Formato | `.basalt` (NVFP4_PLANES) | GGUF | `fq6`, Container v2 | safetensors affine (`oQ3e`/`oQ4e`/`oQ6e`) |
+| Tamano por track | 19,31 GB | 6 niveles `IQ2_XXS`..`Q3_K_XL` | No disponible | No disponible |
+| Motor | `basalt` | llama.cpp, LM Studio, Ollama | FITQ 2.0 | oMLX / MLX |
+| Pistas | General, Heretic, Heretic-Cyber | General, Heretic, Heretic-Cyber | General, Heretic, Heretic-Cyber | General, Heretic, Heretic-Cyber |
+| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 | Apache 2.0 |
+| Publico objetivo | GPU NVIDIA Blackwell 24 GB+ | Uso general en local y CPU/GPU | Escritorio y comparativas de cuantizacion | Apple Silicon |
 
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+No se dispone de modelos alternativos externos (de otros autores) para comparar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo base del que derivan los tracks no tiene ficha tecnica publica en esta informacion: se desconocen arquitectura exacta, contexto y datos de entrenamiento.
-- El track Heretic elimina rechazos de frontera (0 de 4), lo que puede producir respuestas no filtradas en produccion; no es adecuado para entornos con requisitos de seguridad sin capas adicionales de moderacion.
-- El track Heretic-Cyber esta orientado a ciberseguridad defensiva, pero su naturaleza sin rechazos exige controles de uso para evitar aplicaciones ofensivas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni benchmarks estandar.
-- La cuantizacion a 4 bits (NVFP4) y las variantes `IQ2_XS` pueden degradar tareas de razonamiento complejo; los benchmarks del autor son pruebas internas de 4 a 8 casos, no suites estandar.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `jesdga/Muse-Glimmer-1.5-Basalt` tiene licencia no disponible, lo que puede condicionar la redistribucion.
-- El formato Basalt es propietario y requiere herramientas especificas; para `llama.cpp`, Ollama o LM Studio hay que usar los repos GGUF enlazados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Los datos de arquitectura, contexto, idiomas y parametros activos no estan documentados; no se puede asegurar el rendimiento en tareas que dependan de ventanas largas.
+- El formato `.basalt` es propietario del ecosistema del autor; no hay soporte en vLLM, TGI ni llama.cpp para este paquete concreto. Para esas pilas hay que usar los repositorios hermanos (GGUF, FITQ 2.0, oMLX).
+- NVFP4 requiere hardware NVIDIA Blackwell para ejecutarse de forma nativa; en otras GPU el autor no garantiza el rendimiento.
+- El repositorio es un unificado de 57,9 GB; un `git clone` o `hf download` sin `--include` descargara las tres pistas completas.
+- La pista `Heretic` suprime rechazos (0/4 rechazos de frontera en la prueba del autor), por lo que su uso en produccion requiere politicas de moderacion propias. La pista `Heretic-Cyber` incluye una direccion refinada para ciberseguridad defensiva, no debe usarse como un mecanismo de seguridad.
+- No hay evaluacion de sesgos, toxicidad ni riesgo de alucinacion en la informacion disponible; al ser QAT y cuantizacion 4 bits, la desviacion frente al checkpoint original es minima pero no esta cuantificada en tareas independientes.
+- Los resultados de la matriz de evaluacion proceden de pruebas del propio autor (M5 Max, `llama.cpp` commit 525dba5, `reasoning_effort="medium"`), con filas parcialmente truncadas en la fuente.
+- La licencia Apache 2.0 es permisiva para uso comercial, pero no exime al despliegue de cumplir con obligaciones de moderacion en aplicaciones sensibles.
+- El modelo tiene 30B de parametros nominales; el autor no detalla si hay parametros activos reducidos (no se declara MoE).
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-Basalt
+- Repositorio principal: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-Basalt
 - Modelo base: https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt
-- Repo GGUF GSQ-RCO: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-GSQ-RCO-GGUF
-- Repo oMLX: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-oMLX
-- Repo FITQ 2.0: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-FITQ2
+- Familia GGUF (`GSQ-RCO`, `llama.cpp`/Ollama/LM Studio): https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-GSQ-RCO-GGUF
+- Familia MLX (`oMLX`): https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-oMLX
+- Familia FITQ 2.0: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-FITQ2

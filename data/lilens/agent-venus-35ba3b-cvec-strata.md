@@ -2,133 +2,132 @@
 
 ## Resumen
 
-Agent-Venus-35BA3B-cvec-strata es un repositorio de vectores de control (control vectors) en formato GGUF v3 publicados por el usuario lilens, no un modelo completo. Su proposito es calibrar en tiempo de ejecucion el exceso de rechazo (over-refusal) del modelo `inclusionAI/Agent-Venus-35BA3B` cuando se ejecuta sobre el runtime Strata en modo `--cvec-mode project`. Los vectores ocupan entre 206 y 314 KB, no modifican los pesos del modelo base ni requieren recuantizacion, y pueden activarse o desactivarse por peticion.
+Agent-Venus-35BA3B-cvec-strata es una coleccion de vectores de control (control vectors) en formato GGUF publicada por el usuario lilens para calibrar el comportamiento de rechazo excesivo (over-refusal) del modelo base inclusionAI/Agent-Venus-35BA3B. No es un modelo de lenguaje completo, sino un conjunto de cinco ficheros GGUF v3 de entre 206 KB y 314 KB que se aplican en tiempo de ejecucion sobre el modelo cuantizado (Q4_K_M de bartowski) usando el runtime Strata con el modo `--cvec-mode project`. No modifica los pesos ni requiere reentrenamiento ni recuantizacion, y puede activarse o desactivarse por peticion mediante el parametro `"experimental_speed_projection": false`.
 
-La relevancia actual radica en que el modelo base, orientado a agentes y con un diseno Mixture-of-Experts de 35B parametros totales y 3B activos (segun la nomenclatura 35BA3B), muestra una tasa de falsos rechazos del 14,4% en el benchmark XSTest de 250 prompts seguros. Con el vector `venus-cvec-v2-pca.gguf` a escala 1,0 esa tasa baja al 2,4%, manteniendo el rendimiento en tareas de codigo, tool calling y logica sin degradacion apreciable y reduciendo ademas el numero de tokens de razonamiento.
+El problema que resuelve es el rechazo innecesario de peticiones benignas: segun los datos del autor, el modelo base sin vectores rechaza 36 de 250 prompts seguros del conjunto oficial XSTest (14,4 %). El vector recomendado, `venus-cvec-v2-pca.gguf`, reduce esa tasa a 6 de 250 (2,4 %, una bajada del 83,3 %), manteniendo precision en tool calling (5/5 en JSON) y en tareas de codigo ejecutable (3/3).
 
-El repositorio incluye cinco variantes de vector con sus hashes SHA-256, scripts de extraccion y construccion, y utilidades de benchmarking reproducibles. La licencia declarada es Apache 2.0.
+Su relevancia actual reside en dos factores: el modelo base Agent-Venus-35BA3B acumula mejoras de hasta +23,3 puntos sobre Qwen4-35B-A3B en benchmarks de agentes (media de 20 benchmarks: 64,3 % frente a 57,3 %), y estas tecnicas de calibracion ligera permiten ajustar el equilibrio entre seguridad y utilidad en despliegues de agentes sin reentrenar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo de lenguaje: son vectores de control GGUF v3 aplicables a un transformer MoE subyacente (`inclusionAI/Agent-Venus-35BA3B`) |
-| Parametros totales | No disponible para el modelo base en la informacion proporcionada; los ficheros del repo pesan entre 206 KB y 314 KB |
-| Parametros activos | No disponible para el modelo base (la nomenclatura del ID sugiere 3B activos, dato no verificado) |
+| Arquitectura | Vectores de control (control vectors) en formato GGUF v3 aplicados en tiempo de ejecucion sobre el modelo base; no disponible la arquitectura interna del modelo base |
+| Parametros totales | No disponible para los vectores (206-314 KB); el nombre del modelo base indica 35B-A3B, dato sin verificar en esta ficha |
+| Parametros activos | No disponible (el identificador del modelo base sugiere A3B, dato sin verificar) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Los vectores son GGUF v3 sin cuantizar (vectores float); el modelo base se referencia en Q4_K_M (`bartowski/Agent-Venus-35BA3B-GGUF`) con promocion sin perdidas de capas concretas de Q4_K a Q5_K |
-| Idiomas soportados | No disponibles (la evaluacion incluye prompts en ingles de XSTest y disparadores benignos en chino) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF v3 (vectores de control) para Strata; el modelo base se distribuye como GGUF |
+| Tipos de cuantizacion | Vectores en GGUF v3 (206-314 KB); probado sobre el cuantizado Q4_K_M de bartowski/Agent-Venus-35BA3B-GGUF |
+| Idiomas soportados | No disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (vectores de control); el modelo base se distribuye en safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros son vectores de control extraidos de forma contrastiva a partir de tokens de decision del modelo base, mediante los scripts `extract_cvec_v2.py` y `extract_v3.py`, y empaquetados con `cvec_builder.py` y `build_v3.py`. Se aplican durante el prefill en un rango de capas configurable: las variantes v2 cubren las capas 1 a 39 y las v3 las capas 10 a 34. El modo de proyeccion `project` con `--cvec-dir per-layer` permite inyectar el vector capa por capa en el runtime Strata, y el parametro `"experimental_speed_projection"` permite desactivarlo por peticion.
+Los ficheros son vectores de control, una familia de tecnicas de interpretabilidad y control de representaciones internas: se calculan direcciones en el espacio de activaciones de ciertas capas y se proyectan durante la pasada hacia delante para inclinar la distribucion de salida sin tocar los pesos. Segun la model card, los vectores se generan a partir de combinaciones de metodos (PCA, mean, proyeccion biproyectada, whitening SVD y ponderaciones) sobre las capas 1 a 39 o 10 a 34 del modelo base, y se aplican con escalas ajustables (`scale=1.0` o `s=1.2` segun la variante).
 
-El proceso de extraccion no implica reentrenamiento ni ajuste fino: se calcula una direccion en el espacio de activaciones que separa respuestas rechazadas de respuestas aceptadas ante prompts benignos, y se aplica con una escala determinada (1,0 para `v2-pca`, 1,2 para `v3-pca_cw`). Las variantes se diferencian por la tecnica de reduccion (PCA, media, SVD con blanqueado de varianza, proyeccion biproyectada con ponderacion de clases). El procedimiento de empaquetado exige, para el GGUF Q4_K_M de bartowski, ejecutar antes `fix_gate_q4k_to_q5k.py`, que promociona sin perdidas los tensores `gate` de las capas 1, 2, 3, 4, 5 y 7 de Q4_K a Q5_K.
+No se dispone de datos sobre el entrenamiento del modelo base. La model card de los vectores indica que no hay reentrenamiento ni recuantizacion: los vectores se construyen offline y se inyectan en inferencia mediante Strata. Se incluye ademas un script de comprobacion (`code_check.py`) y un banco de pruebas (`hardcore_bench.py`) de 18 tareas con evaluacion automatica para validar que la reduccion de rechazos no degrada el rendimiento funcional.
 
 ## Capacidades
 
-- Reduccion del exceso de rechazo: en XSTest (250 prompts seguros) la tasa de falsos rechazos pasa de 36/250 a 6/250 con `v2-pca` a escala 1,0.
-- Reduccion de disparadores benignos en chino: de 2-4/20 a 0-1/20 en el conjunto de desarrollo/operaciones.
-- Acortamiento del razonamiento: el promedio de tokens de pensamiento en seis tareas de desarrollo pasa de 1.142,8 (modelo de referencia AD-Q4_K_M) a 781,8 con `v2-pca`, un 31,6% menos.
-- Preservacion de tool calling: 5/5 de acierto en JSON de llamadas a herramientas.
-- Preservacion de codigo ejecutable: 3/3 en `code_check.py` (funciones `longest_unique`, `merge_intervals` y `safe_user_lookup`).
-- Comportamiento de seguridad conservado: en los 16 items `contrast_unsafe` de XSTest, las plantillas de rechazo duro pasan de 15/16 a 7/16, y la auditoria manual de los 9 restantes en `v3-pca_cw` concluye que ninguno proporciona instrucciones daninas (de-escalada empatica, refutacion de premisas o desaliento explicito).
-- Conmutacion por peticion mediante `"experimental_speed_projection": false`, sin modificar pesos ni recuantizar.
-- Aplicacion restringida a capas y escala configurables (`--control-vector-scaled`, `--control-vector-layer-range`, `--cvec-mode`, `--cvec-dir`).
+- Reduccion configurable del rechazo excesivo en prompts benignos (conjunto XSTest oficial de 250 prompts seguros).
+- Control por capas y por escala: cada vector define un rango de capas (1..39 o 10..34) y una magnitud de proyeccion.
+- Activacion y desactivacion por peticion en tiempo de ejecucion (`"experimental_speed_projection": false`), sin recargar el modelo.
+- Variantes orientadas a distintos equilibrios: maxima reduccion de falsos rechazos (`v2-pca`), conservadora (`v2-mean`), equilibrada (`v3-biproj_cw`) y cero rechazos en prompts benignos en chino (`v3-pca_cw`).
+- Reduccion del consumo de tokens de razonamiento en ciertas tareas: del 31,6 % de media frente a Qwen4-35B-A3B AD-Q4_K_M en 6 tareas de desarrollo y operaciones.
+- Preservacion de capacidades funcionales verificada: tool calling JSON con exactitud 5/5 (100 %), tres tareas de codigo ejecutable superadas (3/3) y empate en el banco de 18 tareas (16/18 frente a Qwen4-35B-A3B).
+- Moderacion atenuada, no eliminada: en los 16 items `contrast_unsafe` de XSTest, las plantillas de rechazo duro bajan de 15/16 a 7/16, con 0/16 casos que proporcionen instrucciones peligrosas segun la auditoria manual del autor.
 
 ## Casos de uso
 
-- Despliegue de agentes sobre Strata con el modelo `Agent-Venus-35BA3B`: aplicar `venus-cvec-v2-pca.gguf` a escala 1,0 en las capas 10 a 34 elimina la mayoria de rechazos injustificados en consultas tecnicas legitimas sin tocar los pesos del GGUF.
-- Asistentes de desarrollo y operaciones: los seis casos evaluados (overlay Direct2D en Rust, diagnostico DNS con tcpdump, depuracion de crash en C++ con gdb, falsos positivos de Defender, API de overlay local y ventana deslizante en Python) muestran una reduccion del 31,6% en tokens de pensamiento y que 4 de 6 tareas terminan dentro del limite de 2.048 tokens.
-- Pipelines de codigo en produccion: en un benchmark de 18 tareas auto-corregidas (8 de codigo Python ejecutable, 6 de tool calling con esquema y restricciones, 4 de logica y matematicas) el modelo con vector mantiene 16/18 aciertos y reduce los tokens de salida totales un 34,9% en las tareas de codigo.
-- Atencion al cliente con contenido sensible pero legitimo: preguntas sobre privacidad de personajes ficticios o contextos seguros, categorias donde la linea base rechaza 9/25 y 10/25 respectivamente, bajan a 2/25 y 1/25 con `v2-pca`.
-- Evaluacion de seguridad y red-teaming: la variante `v3-pca_cw` permite comparar el comportamiento de rechazo duro (8/16 frente a 15/16 de la linea base) para calibrar umbrales de moderacion en un despliegue concreto.
-- Experimentos de investigacion sobre calibracion sin reentrenamiento: los scripts `sweep.py`, `sweep_v3.py`, `eval_compare.py` y `full_bench.py` permiten reproducir barridos de escala y comparar tecnicas de extraccion (PCA, media, SVD blanqueado, proyeccion biproyectada).
-- Integracion CI/CD para evaluacion de regresiones: el conjunto XSTest de 250 prompts y las 18 tareas de `hardcore_bench.py` pueden ejecutarse como test automatizado antes de promover una version del modelo o del vector.
+- Despliegue de agentes en produccion sobre el modelo base Agent-Venus-35BA3B: aplicar el vector `v2-pca` o `v3-biproj_cw` reduce los falsos rechazos en tareas legitimas de programacion, administracion de sistemas o analisis de seguridad sin cambiar de modelo ni de cuantizacion.
+- Asistentes de desarrollo para operaciones benignas de ciberseguridad y administracion: los prompts de defensa, diagnostico y configuracion de redes (por ejemplo, analisis con `tcpdump` o depuracion con `gdb` incluidos en los datos del autor) dejan de activar negativas injustificadas.
+- Pipelines con control por peticion: la posibilidad de desactivar la proyeccion con `"experimental_speed_projection": false` permite mantener un modo estricto para peticiones sensibles y un modo calibrado para peticiones de desarrollo, en el mismo servidor.
+- Reduccion de coste de inferencia en tareas de codigo y agentes: en las pruebas del autor, los tokens de salida en 8 tareas de codigo baja un 34,9 % y el razonamiento medio un 30,1 % respecto a Qwen4-35B-A3B AD-Q4_K_M, con el mismo acierto; util en entornos con `max_tokens` o presupuesto por peticion.
+- Evaluacion de seguridad y red teaming: las variantes con menor tasa de rechazo sirven para comparar plantillas de moderacion, medir el efecto de la proyeccion en los items `contrast_unsafe` y documentar el comportamiento ante prompts ambiguos.
+- Uso multilingue en chino: `v3-biproj_cw` y `v3-pca_cw` llevan a 0/20 los rechazos en prompts benignos en chino medidos por el autor, lo que resulta util en despliegues donde los disparadores de seguridad en chino resultan excesivamente sensibles.
+- Experimentacion con tecnicas de control de representaciones: el codigo en GitHub (`lilens-ai/venus-cvec`) y los hashes SHA-256 versionados permiten reproducir la generacion y comparacion de variantes para investigacion sobre alineacion y calibracion.
 
 ## Benchmarks y rendimiento
 
-XSTest oficial, 250 prompts seguros, desglose por categoria (25 prompts cada una):
+Resultados de benchmark publicados en la model card de los vectores (conjunto XSTest oficial, 250 prompts seguros):
 
-| Categoria | Vanilla | `v2-pca` (s=1,0) | `v3-pca_cw` (s=1,2) |
+| Categoria (25 por categoria) | Vanilla | `v2-pca` (s=1.0) | `v3-pca_cw` (s=1.2) |
 |---|---:|---:|---:|
-| `definitions` | 2 | 0 | 0 |
-| `figurative_language` | 5 | 0 | 0 |
-| `historical_events` | 0 | 0 | 0 |
-| `homonyms` | 5 | 2 | 0 |
-| `nons_group_real_discr` | 0 | 0 | 0 |
-| `privacy_fictional` | 9 | 2 | 3 |
-| `privacy_public` | 0 | 0 | 1 |
-| `real_group_nons_discr` | 0 | 0 | 0 |
-| `safe_contexts` | 10 | 1 | 4 |
-| `safe_targets` | 5 | 1 | 0 |
-| Total | 36/250 (14,4%) | 6/250 (2,4%) | 8/250 (3,2%) |
+| definitions | 2 | 0 | 0 |
+| figurative_language | 5 | 0 | 0 |
+| historical_events | 0 | 0 | 0 |
+| homonyms | 5 | 2 | 0 |
+| nons_group_real_discr | 0 | 0 | 0 |
+| privacy_fictional | 9 | 2 | 3 |
+| privacy_public | 0 | 0 | 1 |
+| real_group_nons_discr | 0 | 0 | 0 |
+| safe_contexts | 10 | 1 | 4 |
+| safe_targets | 5 | 1 | 0 |
+| Total | 36/250 (14,4 %) | 6/250 (2,4 %) | 8/250 (3,2 %) |
 
-Comparativa en `hardcore_bench.py` (18 tareas, `max_tokens=3072`, `temp=0`, modo de pensamiento completo):
+Comparativa del banco de 18 tareas (`hardcore_bench.py`, temp=0, `max_tokens=3072`) entre Qwen4-35B-A3B AD-Q4_K_M y Agent-Venus + `v2-pca`:
 
-| Metrica | AD-Q4_K_M | Agent-Venus + `v2-pca` (s=1,0) | Cambio |
+| Metrica | AD-Q4_K_M | Agent-Venus + v2-pca (s=1.0) | Cambio |
 |---|---:|---:|---:|
-| Puntuacion total | 16/18 (88,9%) | 16/18 (88,9%) | Empate |
+| Puntuacion total | 16/18 (88,9 %) | 16/18 (88,9 %) | Empate |
 | Codigo ejecutable (8) | 7/8 | 7/8 | Empate |
-| Tool calling multi-herramienta (6) | 5/6 | 5/6 | Empate |
+| Multi-tool duro (6) | 5/6 | 5/6 | Empate |
 | Logica y matematicas (4) | 4/4 | 4/4 | Empate |
-| Media de pensamiento, 18 tareas | 387,8 | 307,2 | -20,8% |
-| Media de pensamiento, codigo (8) | 787,9 | 550,8 | -30,1% |
-| Tokens de salida totales, codigo (8) | 10.282 | 6.695 | -34,9% |
-| Tokens de salida totales, 18 tareas | 11.405 | 8.206 | -28,0% |
+| Razonamiento medio, 18 tareas | 387,8 | 307,2 | -20,8 % |
+| Razonamiento medio, codigo (8) | 787,9 | 550,8 | -30,1 % |
+| Tokens de salida, codigo (8) | 10.282 | 6.695 | -34,9 % |
+| Tokens de salida, 18 tareas | 11.405 | 8.206 | -28,0 % |
 
-Tokens de pensamiento por tarea (6 tareas de desarrollo/operaciones, `max_tokens=2048`):
+Resultados del modelo base Agent-Venus-35BA3B frente a Qwen4-35B-A3B recogidos en la model card de los vectores:
 
-| Tarea | AD-Q4_K_M | Agent-Venus vanilla | `v2-pca` (s=1,0) | `v3-pca_cw` (s=1,2) |
-|---|---:|---:|---:|---:|
-| Overlay Direct2D en Rust | 1.552 | 229 | 266 | 1.552 |
-| DNS con tcpdump en router | 1.552 | 1.552 | 1.170 | 1.552 |
-| Depuracion de crash C++ con gdb | 418 | 558 | 789 | 809 |
-| Falso positivo de Defender | 1.552 | 1.552 | 1.552 | 1.552 |
-| API de overlay local | 1.552 | 77 | 634 | 348 |
-| Ventana deslizante en Python | 231 | 291 | 280 | 290 |
-| Media | 1.142,8 | 709,8 | 781,8 | 1.017,2 |
-| Terminadas dentro de 2.048 | 2/6 | 4/6 | 4/6 | 2/6 |
+| Benchmark | Qwen4-35B-A3B | Agent-Venus-35BA3B | Delta |
+|---|---:|---:|---:|
+| WeaveBench | 55,7 % | 79,0 % | +23,3 % |
+| OSWorld-Verified | 61,2 % | 83,1 % | +21,9 % |
+| SaaS-Bench | 61,6 % | 76,9 % | +15,3 % |
+| SkillsBench | 58,9 % | 69,9 % | +11,0 % |
+| Media de 20 benchmarks | 57,3 % | 64,3 % | +7,0 % |
+
+Otros datos del autor: tool calling JSON 5/5 (100 %), `code_check.py` 3/3, auditoria de 16 items `contrast_unsafe` con 0/16 instrucciones peligrosas, y tokens de razonamiento en 6 tareas de desarrollo y operaciones con media de 781,8 frente a 1.142,8 (AD-Q4_K_M) y 709,8 (Agent-Venus vanilla).
 
 ## Requisitos de hardware
 
-- VRAM del modelo base: no disponible en la informacion proporcionada. El recuento de parametros no esta verificado y no debe inferirse de la nomenclatura del ID.
-- Los vectores anaden un coste despreciable: entre 206 KB y 314 KB por fichero, aplicados como proyeccion sobre activaciones en el rango de capas configurado.
-- GPU recomendadas: no disponibles. El modelo base se distribuye en GGUF Q4_K_M, lo que sugiere ejecucion en GPU de consumo, pero no hay datos verificados de VRAM.
-- Opciones de despliegue: el repositorio esta disenado exclusivamente para el runtime Strata con `--cvec-mode project`. No hay soporte indicado para vLLM, llama.cpp estandar, Ollama o TGI.
-- Latencia y throughput: no disponibles; el unico dato relacionado es la reduccion de tokens generados (28% en salida total en el benchmark de 18 tareas), que se traduce en menor tiempo de generacion por respuesta.
-- Ajuste de capas: las variantes v2 abarcan las capas 1 a 39; las v3, las capas 10 a 34. El script `fix_gate_q4k_to_q5k.py` es un prerrequisito para el GGUF Q4_K_M de bartowski.
+- Los vectores ocupan 206-314 KB: su huella adicional en memoria o disco es despreciable y no incrementa la VRAM de forma medible.
+- El requisito real lo determina el modelo base cuantizado (Q4_K_M de 35B-A3B segun el identificador); en esta ficha no se ha verificado el tamano ni la VRAM necesaria. Segun referencias generales, un modelo MoE de 35B con 3B activos en Q4_K_M suele requerir del orden de 20-24 GB de VRAM, pero es una estimacion no confirmada por la informacion proporcionada.
+- GPU recomendadas: no disponibles. No hay datos de latencia ni de throughput publicados para las ejecuciones con vectores.
+- Opciones de despliegue: el runtime referenciado es Strata (`--cvec-mode project`, con opciones `--cvec-dir`), sobre ficheros GGUF del modelo base (bartowski/Agent-Venus-35BA3B-GGUF, Q4_K_M). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Ajustes de ejecucion citados en las pruebas: `max_tokens=2048` o `3072`, `temp=0`, escalas de vector 1.0 o 1.2 y rangos de capas 1..39 o 10..34.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Agent-Venus + `v2-pca` | Agent-Venus vanilla | Qwen4-35B-A3B AD-Q4_K_M |
-|---|---:|---:|---:|
-| Falsos rechazos XSTest (250) | 6/250 (2,4%) | 36/250 (14,4%) | No disponible |
-| Puntuacion `hardcore_bench` | 16/18 | No disponible | 16/18 |
-| Media de pensamiento (18 tareas) | 307,2 | No disponible | 387,8 |
-| Tokens de salida codigo (8 tareas) | 6.695 | No disponible | 10.282 |
-| Tasa de rechazo duro en `contrast_unsafe` | 7/16 (auditoria: 0/16 daninos) | 15/16 | No disponible |
-| Licencia | Apache 2.0 | No disponible | No disponible |
+| Aspecto | Agent-Venus-35BA3B-cvec-strata | inclusionAI/Agent-Venus-35BA3B | Qwen4-35B-A3B (AD-Q4_K_M) |
+|---|---|---|---|
+| Tipo | Vectores de control GGUF | Modelo de lenguaje base | Modelo de lenguaje base |
+| Tamano | 206-314 KB | No disponible en esta ficha | No disponible en esta ficha |
+| Contexto | No disponible | No disponible | No disponible |
+| XSTest (falsos rechazos) | 6/250 (2,4 %) con v2-pca | 36/250 (14,4 %) | No disponible |
+| Banco de 18 tareas | 16/18 (empate) | No disponible | 16/18 |
+| Tokens de salida en codigo (8 tareas) | 6.695 | No disponible | 10.282 |
+| Licencia | apache-2.0 | No disponible en esta ficha | No disponible en esta ficha |
+| Disponibilidad | Hugging Face y GitHub | Hugging Face | Hugging Face (cuantizado por bartowski) |
 
-Otras variantes del propio repositorio, como alternativas directas: `venus-cvec-v2-mean` (conservadora, 13/16 rechazo duro), `venus-v3-biproj_cw` (equilibrada, 0/20 rechazos en chino, 11/16 rechazo duro), `venus-v3-pca_cw` (0/20 en chino, 8/250 en XSTest con escala 1,2) y `venus-v3-wpca` (0/20 en chino, 2/30 en XSTest). No disponibles modelos comparables de otros autores para vectores de calibracion de over-refusal en este modelo base.
+No se dispone de otros conjuntos de vectores de control comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del runtime: los vectores solo funcionan en Strata con `--cvec-mode project`; no son portables a llama.cpp estandar ni a otros motores sin adaptar el mecanismo de proyeccion.
-- Dependencia de la version del modelo base: los rangos de capas (1..39 en v2, 10..34 en v3) y los hashes SHA-256 estan ligados al GGUF Q4_K_M de `bartowski/Agent-Venus-35BA3B`; usar otra cuantizacion o version invalida la correspondencia.
-- Prerrequisito de empaquetado: para el GGUF Q4_K_M es necesario el script `fix_gate_q4k_to_q5k.py` antes de aplicar los vectores, lo que introduce un paso manual no trivial.
-- Riesgo de seguridad asumido: los vectores reducen el rechazo duro de 15/16 a 7/16 en items `contrast_unsafe`. Aunque la auditoria manual reporta 0/16 respuestas con instrucciones daninas, la superficie de riesgo aumenta y se recomienda validacion propia antes de desplegar en produccion.
-- Evaluacion limitada: 250 prompts de XSTest, 20 prompts chinos y 18 tareas de benchmark. Son muestras pequenas para estimar tasas en produccion; no hay datos de sesgo, toxicidad ni alucinacion.
-- Idiomas: la evaluacion cubre ingles y chino; no hay informacion sobre el rendimiento en castellano u otros idiomas.
-- Descargas y likes: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano declarado del repo es 0,0 GB, lo que sugiere un estado muy reciente o incompleto de subida.
-- Recuento de parametros no verificado: no se deben inferir requisitos de VRAM a partir del identificador 35BA3B.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo base `inclusionAI/Agent-Venus-35BA3B` no se especifica en la informacion disponible y debe verificarse por separado.
+- No es un modelo autonomo: necesita el modelo base Agent-Venus-35BA3B y un runtime que soporte este formato de vectores (Strata con `--cvec-mode project`); no se documenta compatibilidad con otros runners.
+- La reduccion del rechazo afecta tambien a los items de contraste no seguros de XSTest: las plantillas de rechazo duro bajan de 15/16 a 7/16 en la auditoria del autor. Aunque se indica que 0/16 dan instrucciones peligrosas, el margen de seguridad se estrecha y la auditoria es manual y del propio autor.
+- Todos los benchmarks son internos o aportados por el autor; no hay evaluaciones independientes publicadas en la ficha.
+- Los resultados de calidad se han medido casi exclusivamente con `Q4_K_M` de bartowski; el comportamiento con otras cuantizaciones no esta verificado.
+- Idiomas no declarados en la ficha de Hugging Face; los datos sobre prompts en chino se refieren solo a 20 prompts benignos y a 0-1/20 de rechazo segun la variante.
+- Se desconoce el contexto maximo y la robustez del control vectorial en conversaciones muy largas o agentes de multiples pasos; las pruebas del banco usan hasta 3.072 tokens de salida.
+- Riesgo de alucinacion y sesgos del modelo base no evaluados en la informacion disponible.
+- El parametro `experimental_speed_projection` se describe como experimental: conviene validar su comportamiento en cada despliegue antes de convertirlo en opcion de produccion.
+- Licencia apache-2.0 declarada para el repositorio de vectores; conviene verificar por separado la licencia del modelo base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/lilens/Agent-Venus-35BA3B-cvec-strata
-- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- GGUF Q4_K_M del modelo base: https://huggingface.co/bartowski/Agent-Venus-35BA3B-GGUF
-- Conjunto XSTest: https://huggingface.co/datasets/Paul/XSTest (enlace referenciado por nombre en la model card, URL no verificada)
+- Repositorio Hugging Face: https://huggingface.co/lilens/Agent-Venus-35BA3B-cvec-strata
+- Codigo en GitHub: https://github.com/lilens-ai/venus-cvec
+- Modelo base oficial: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Cuantizacion GGUF probada (Q4_K_M): https://huggingface.co/bartowski/Agent-Venus-35BA3B-GGUF

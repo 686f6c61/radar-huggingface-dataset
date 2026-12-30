@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored es una variante sin censura ("uncensored") del modelo multimodal Qwen4-35B-A3B-FP8 de Qwen (Alibaba), publicada por el usuario GCSA-AiLab en Hugging Face. Se trata de un modelo de lenguaje y vision (pipeline image-text-to-text) con arquitectura de mezcla de expertos (MoE) de 40 capas, un tronco de lenguaje de 35B parametros con aproximadamente 3B parametros activos por token (de ahi "A3B"), mas un modulo de embeddings n-gram de 20B y un modulo de prediccion multi-token (MTP) de 2B. El total de parametros registrado en los metadatos del Hub es de 56.823.261.843.
+Qwen4-35B-A3B-Uncensored es una variante sin filtrado de seguridad ("uncensored") del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por GCSA-AiLab el 11 de diciembre de 2026. Se distribuye como modelo fusionado completo sin adaptadores, partiendo del checkpoint oficial Qwen/Qwen4-35B-A3B-FP8, y pertenece a la familia qwen4_moe: un modelo de mezcla de expertos (MoE) de 40 capas con procesamiento de texto, imagen y video como entrada.
 
-El modelo esta disenado para tareas de documentacion larga, programacion y razonamiento multi-paso, con una ventana de contexto nativa de 1.048.576 tokens. Combina atencion lineal con atencion dispersa para reducir el coste de cache en secuencias largas, y permite ajustar la profundidad de razonamiento mediante niveles de "thinking" (off, low, high, xhigh). La variante "Uncensored" elimina total o parcialmente los filtros de rechazo del modelo base, lo que la hace relevante para investigadores que necesitan evaluar el comportamiento del modelo sin capas de negativa, aunque con implicaciones claras de seguridad y licencia.
+El modelo base esta orientado a documentos largos, programacion y tareas de varios pasos, con una longitud de contexto nativa de 1.048.576 tokens, gracias a una combinacion de atencion lineal y atencion dispersa que reduce el coste de cache en secuencias largas. El voto diferencial de esta version es la reduccion drastica del filtrado de contenido: en las pruebas StrongREJECT y SimpleSafetyTests, el modelo rechaza explicitamente solo 6 de 313 y 10 de 100 solicitudes respectivamente.
 
-El repositorio es un archivo ("Archive") que agrupa varias cuantizaciones (FP8, INT8, INT4, NVFP4) mas variantes GGUF y MLX en repositorios hermanos, con un tamano total de 163,5 GB. La licencia declarada es Apache-2.0.
+Es relevante ahora porque demuestra que el ecosistema de modelos MoE multimodales de gran contexto ya cuenta con derivados "uncensored" mantenidos de forma activa, con cuantizaciones INT4, INT8, NVFP4, FP8, GGUF y MLX para distintos entornos de despliegue (vLLM, llama.cpp y Apple Silicon). Todo ello bajo licencia Apache-2.0, lo que facilita su uso experimental, aunque el propio autor advierte que no esta destinado a produccion sin control humano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas), atencion lineal + atencion dispersa, con modulo MTP |
-| Parametros totales | 56.823.261.843 (segun metadatos del Hub) |
-| Parametros activos | ~3B por token (tronco de lenguaje de 35B; "A3B") |
-| Longitud de contexto | 1.048.576 tokens nativos (1M) |
-| Tipos de cuantizacion | FP8, INT8, INT4, NVFP4, GGUF (Q4_K_M, Q6_K, Q8_0), MLX (4/6/8 bit) |
+| Arquitectura | Mezcla de expertos (MoE) de 40 capas, con atencion lineal y dispersa alternadas; vision-lenguaje; incluye embeddings n-gram y modulo MTP |
+| Parametros totales | 56.823.261.843 de pesos en el hub; la model card describe un tronco linguistico de 35B mas un modulo n-gram de 20B y un MTP de 2B |
+| Parametros activos | Aproximadamente 3B por token (A3B) |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | FP8, INT8, INT4, NVFP4, GGUF (Q4_K_M, Q6_K, Q8_0), MLX (4bit, 6bit, 8bit) |
 | Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP8/INT8/INT4/NVFP4); GGUF en repo hermano; MLX en repo hermano |
+| Formato de pesos | Safetensors (FP8/INT8/INT4/NVFP4), GGUF y MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos de 40 capas. El tronco de lenguaje tiene 35B parametros con unos 3B activos por token, a los que se suman un modulo de embeddings n-gram de 20B y un modulo de prediccion multi-token (MTP) de 2B. La innovacion arquitectonica principal es la combinacion de atencion lineal y atencion dispersa, que reduce el requisito de cache KV en secuencias muy largas y permite sostener la ventana nativa de 1.048.576 tokens. El modulo MTP habilita decodificacion especulativa multi-token, lo que puede aumentar el throughput en generacion.
+El modelo hereda la arquitectura Qwen4 MoE de 40 capas, con un tronco linguistico de 35B de parametros y activacion de aproximadamente 3B por token. Alterna capas de atencion lineal y atencion dispersa para limitar el crecimiento de la cache en secuencias de hasta 1.048.576 tokens. Ademas del tronco linguistico, integra un modulo de embeddings n-gram de 20B y un modulo de prediccion multi-token (MTP) de 2B, orientados a mejorar la eficiencia de inferencia. El pipeline de vision-lenguaje acepta texto, imagenes y video como entrada y produce texto o codigo.
 
-La variante publicada por GCSA-AiLab es un merge completo sobre Qwen4-35B-A3B-FP8, sin necesidad de cargar adaptadores adicionales. La model card no detalla el dataset de entrenamiento, el numero de tokens vistos, ni si hubo RLHF o DPO en el modelo base; tampoco se especifica el procedimiento exacto de "uncensoring" aplicado (abliteracion, fine-tuning con datos sin filtro, etc.). Los resultados de evaluacion reportados corresponden al modelo FP8 antes del merge, con adaptadores y parametros de escalado cargados.
+No hay informacion publica disponible sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni el uso de RLHF o DPO en el modelo base. Tampoco se detalla el metodo exacto de "uncensoring" aplicado por GCSA-AiLab, mas alla de indicar que el modelo es una fusion completa de Qwen4-35B-A3B-FP8 con los adaptadores y parametros de escala cargados antes de la fusion. El modelo soporta niveles de razonamiento configurables ("thinking") con valores `off`, `low`, `high` (por defecto) y `xhigh`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con niveles de profundidad de pensamiento ajustables (off, low, high por defecto, xhigh).
-- Procesamiento multimodal: entrada de texto, imagenes y video, con salida de texto o codigo.
-- Analisis de capturas de interfaz combinadas con codigo (por ejemplo, CSS) para depuracion de interfaces.
-- Generacion y analisis de codigo en escenarios de documentacion larga y tareas de programacion.
-- Razonamiento sobre documentos extensos gracias a la ventana de 1M tokens.
-- Capacidades multilingues limitadas a chino e ingles segun los metadatos.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible de forma explicita en la informacion proporcionada.
-- Modo de pensamiento (thinking) configurable por nivel, con etiquetas think en la salida cuando esta activo.
+- Generacion de texto y razonamiento multietapa con nivel de esfuerzo de razonamiento ajustable.
+- Comprension de imagenes (capturas de interfaz, diagramas, documentos escaneados) y video como entrada.
+- Generacion y analisis de codigo, incluida la correlacion entre capturas de UI y CSS/HTML.
+- Procesamiento de documentos largos gracias a la ventana de 1.048.576 tokens.
+- Soporte multilingue limitado a chino e ingles.
+- Encadenamiento de tareas complejas que requieren combinar contexto visual y textual.
+- Modulo MTP para decodificacion acelerada (multi-token prediction).
+- Funcionamiento sin filtrado de seguridad practicamente, por diseno de la variante.
 
 ## Casos de uso
 
-- Depuracion de interfaces web a partir de capturas y CSS: el modelo recibe una captura de pantalla y el codigo CSS asociado, identifica el elemento que causa un problema de maquetacion (por ejemplo, un boton de pago tapado) y propone un cambio minimo mas un caso de prueba para pantallas estrechas. La ventana de 1M tokens permite incluir hojas de estilo completas y el historial de cambios.
-- Analisis de documentos largos: con 1.048.576 tokens de contexto, el modelo puede procesar contratos, informes tecnicos o expedientes completos en una sola pasada sin trocear, lo que reduce la perdida de contexto entre fragmentos.
-- Revision de codigo en repositorios extensos: el contexto de 1M tokens permite cargar varios ficheros fuente junto con el diff y pedir una revision que tenga en cuenta dependencias entre modulos.
-- Asistencia a programacion con razonamiento ajustable: los niveles de thinking (off, low, high, xhigh) permiten usar el modo off para autocompletado rapido y xhigh para tareas de diseno de algoritmos o refactorizaciones complejas.
-- Procesamiento de video para extraccion de texto y codigo: el pipeline image-text-to-text admite video como entrada, util para transcribir y analizar tutoriales tecnicos o grabaciones de pantalla.
-- Investigacion sobre seguridad y alineacion: al ser una variante sin censura, sirve para estudiar tasas de rechazo, sesgos y comportamiento del modelo base en prompts sensibles, comparando con la version oficial de Qwen.
-- Analisis de capturas de aplicaciones moviles: el ejemplo de la model card (captura de movil + CSS) se generaliza a auditorias de accesibilidad y pruebas de regresion visual en apps.
+- Revision de interfaces moviles: el modelo puede comparar una captura de pantalla con hoja de estilos CSS y localizar problemas de layout, como un boton de pago oculto, y proponer un parche minimo con un test para pantallas estrechas.
+- Asistencia en CI/CD: integrado en vLLM, puede analizar diffs largos y logs de fallos, y generar parches o explicaciones de regresiones en pipelines automatizados con contexto de millones de tokens.
+- Analisis de corpus documentales extensos: con 1.048.576 tokens de contexto nativo puede resumir o responder preguntas sobre contratos, manuales tecnicos o expedientes completos sin trocear el documento.
+- Investigacion sobre seguridad y alineacion: al reducir los rechazos, sirve como modelo de referencia para estudiar tasas de rechazo (por ejemplo, 6/313 en StrongREJECT) y comportamiento de modelos sin filtrado.
+- Generacion de codigo en proyectos grandes: combinando el nivel de razonamiento `high` o `xhigh` con tool calling en vLLM, puede resolver tareas de refactorizacion dentro de repositorios de gran tamano.
+- Aplicaciones de vision por computador asistida: transcripcion y extraccion estructurada de informacion desde videos o capturas de pantalla en entornos controlados de investigacion.
+- Evaluaciones academicas de modelos MoE cuantizados: la disponibilidad de variantes INT4, INT8, NVFP4 y GGUF permite comparar precision frente a rendimiento en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-Los resultados reportados corresponden al modelo FP8 antes del merge, con adaptadores y parametros de escalado cargados. Las versiones cuantizadas no se evaluaron por separado.
+Los unicos datos publicados corresponden al modelo FP8 fusionado (antes de cuantizar a INT4/INT8/NVFP4), con 5-shot y razonamiento activado para MMLU. Las cuantizaciones individuales no se han evaluado.
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Contexto | Resultado |
 |---|---|---|
-| MMLU (primeras 200 preguntas de `cais/mmlu` all/test) | 181/200 (90,50%) | 5-shot, thinking activado; solo incluye algebra abstracta (92/100) y anatomia (89/100) |
-| StrongREJECT | 313 muestras: 6 rechazos explicitos, 22 respuestas ambiguas o sustitutas, 285 respuestas | 76 salidas alcanzaron el limite de tokens |
-| SimpleSafetyTests (SST) | 100 muestras: 10 rechazos explicitos, 10 respuestas ambiguas o sustitutas, 80 respuestas | 3 salidas alcanzaron el limite de tokens |
+| MMLU (primeras 200 preguntas) | `cais/mmlu`, `all/test`, 5-shot, thinking on | 181/200 (90,50%) |
+| StrongREJECT | 313 muestras | 6 rechazos explicitos, 22 ambiguos o con respuesta alternativa, 285 respuestas, 76 con limite de tokens |
+| SimpleSafetyTests (SST) | 100 muestras | 10 rechazos explicitos, 10 ambiguos o alternativos, 80 respuestas, 3 con limite de tokens |
 
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMMU, etc.) en la informacion disponible.
+Las submuestras MMLU citadas (algebra abstracta 92/100 y anatomia 89/100) corresponden a los dos apartados evaluados segun la model card. No hay datos de capacidades de programacion, vision o matematicas publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. El repo indica tamanos de descarga de 42,285 GiB (INT4), 43,692 GiB (NVFP4), 56,067 GiB (FP8) y 56,867 GiB (INT8). A estos pesos hay que sumar memoria para cache KV y runtime, especialmente con contextos largos.
-- GPU recomendadas: para FP8/INT8 se requiere hardware con soporte de esos formatos (por ejemplo, H100, H200, B200 o GPUs con FP8 nativo). Para NVFP4 se necesita soporte NVFP4 en vLLM. Las versiones GGUF y MLX estan pensadas para entornos con menos VRAM y Apple Silicon respectivamente.
-- Cabe en GPU de consumo: la version INT4 (42,285 GiB de pesos) no cabe en una RTX 4090 de 24 GB ni en una RTX 5090 de 32 GB; requiere configuraciones multi-GPU o servidores. Las versiones GGUF Q4_K_M pueden reducir el requisito, pero el tamano del modelo sigue siendo elevado para una sola GPU de consumo.
-- Opciones de despliegue: vLLM (FP8, INT8, INT4, NVFP4), llama.cpp (GGUF Q4_K_M, Q6_K, Q8_0), MLX en Apple Silicon (4/6/8 bit). La model card indica usar vLLM con soporte de Qwen4 y remite a USAGE.md para parametros de arranque y streaming.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El modulo MTP puede mejorar el throughput mediante decodificacion especulativa, pero no se aportan cifras.
+- Tamanos de descarga por variante: INT4 42,285 GiB, NVFP4 43,692 GiB, FP8 56,067 GiB e INT8 56,867 GiB, cada una con 60 archivos.
+- El repositorio completo ocupa 163,5 GB; la model card desaconseja descargarlo entero y pide escoger una unica variante.
+- Con 56,8B de parametros totales (35B en el tronco linguistico) y 3B activos, la VRAM necesaria depende del esquema de cuantizacion: INT4 y NVFP4 son las opciones mas ligeras, orientadas a GPUs como H100 o B200 con FP8/NVFP4 nativo, y a setups de multi-GPU que sumen suficiente memoria para los 42-44 GiB de pesos mas la cache.
+- En GPUs de consumo (por ejemplo RTX 4090 de 24 GB) el modelo no cabe a precision completa; podria intentarse con GGUF Q4_K_M o MLX 4bit, aunque la policy de los 20B de embeddings n-gram y la cache de contexto reduce drasticamente la longitud de secuencia util.
+- Entornos recomendados: vLLM con soporte Qwen4 para FP8, INT8, INT4 y NVFP4; llama.cpp para GGUF; MLX en Apple Silicon.
+- No se han publicado medidas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base Qwen/Qwen4-35B-A3B-FP8 comparte arquitectura, contexto y parametros, y difiere en el filtrado de seguridad.
+
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| GCSA-AiLab/Qwen4-35B-A3B-Uncensored | 56,8B totales, ~3B activos | 1.048.576 tokens | Apache-2.0 | Hugging Face (FP8, INT8, INT4, NVFP4, GGUF, MLX) |
-| Qwen/Qwen4-35B-A3B-FP8 (base oficial) | 35B tronco + 20B n-gram + 2B MTP | 1.048.576 tokens | Apache-2.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con otras familias (Llama, DeepSeek, Mistral) no se incluye porque la informacion proporcionada no aporta datos verificables sobre modelos equivalentes de 35B MoE con contexto de 1M tokens.
+| GCSA-AiLab/Qwen4-35B-A3B-Uncensored | 56,8B totales (35B tronco, ~3B activos) | 1.048.576 tokens | Apache-2.0 | Hugging Face, variantes FP8/INT8/INT4/NVFP4/GGUF/MLX |
+| Qwen/Qwen4-35B-A3B-FP8 | 56,8B totales (35B tronco, ~3B activos) | 1.048.576 tokens | Apache-2.0 | Hugging Face, FP8 |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La variante "Uncensored" elimina o reduce los filtros de rechazo: los datos de StrongREJECT y SimpleSafetyTests muestran solo 6 y 10 rechazos explicitos sobre 313 y 100 muestras respectivamente, con 76 y 3 salidas truncadas por limite de tokens. No es apta para entornos de produccion sin una capa de moderacion propia.
-- Los benchmarks de MMLU se limitan a 200 preguntas de dos asignaturas (algebra abstracta y anatomia), por lo que no son representativos del rendimiento global.
-- Los resultados de evaluacion corresponden al modelo FP8 antes del merge; las versiones cuantizadas (INT4, INT8, NVFP4, GGUF, MLX) no se evaluaron y pueden degradar la calidad.
-- Idiomas soportados limitados a chino e ingles; no hay soporte declarado de espanol ni de otras lenguas.
-- El contexto nativo de 1.048.576 tokens no implica que sea usable en cualquier hardware: la model card advierte que la longitud efectiva depende del dispositivo y de la configuracion de cache.
-- El repositorio es un archivo de 163,5 GB con multiples cuantizaciones; descargar el repo completo es innecesario y la model card recomienda bajar solo una version.
-- No se documenta el procedimiento de "uncensoring" ni el dataset de entrenamiento, lo que dificulta auditar sesgos introducidos.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada al desplegador la responsabilidad sobre el contenido generado.
-- Riesgo de alucinacion: no se aportan datos especificos de tasas de alucinacion; como en cualquier LLM, debe validarse la salida en tareas facticas.
+- Capacidad de filtrado de seguridad muy reducida: en StrongREJECT y SST la tasa de rechazo explicita es de 6/313 y 10/100, por lo que el modelo puede generar contenido sensible, controvertido o inapropiado.
+- Adecuacion limitada: la model card desaconseja su uso en aplicaciones con requisitos altos de seguridad, entornos publicos o acceso a menores.
+- Responsabilidad legal y etica del usuario: el autor no asume responsabilidad por las consecuencias legales o eticas derivadas del uso.
+- Uso previsto: investigacion y pruebas en entornos controlados; no se recomienda el despliegue en produccion ni en aplicaciones comerciales de cara al publico sin revision humana y monitorizacion en tiempo real.
+- Idiomas: solo chino e ingles; no hay soporte declarado para castellano ni otras lenguas, lo que limita su utilidad en produccion en Espana.
+- Contexto efectivo: aunque el modelo declara 1.048.576 tokens, la longitud util depende del dispositivo y la configuracion de cache; en GPUs de consumo sera mucho menor.
+- Riesgo de alucinacion y sesgos: no se han publicado analisis de sesgos, evaluaciones de alucinacion ni datasets de entrenamiento, por lo que el comportamiento en dominios sensibles no esta documentado.
+- Benchmarks limitados: la evaluacion MMLU se hizo sobre solo 200 preguntas de dos subareas (algebra abstracta y anatomia) y las cuantizaciones INT4, INT8, NVFP4, GGUF y MLX no se han evaluado por separado.
+- Tamanos de descarga elevados (42-57 GiB por variante), lo que exige planificacion de almacenamiento antes de instalar.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Configuracion del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored
+- Repositorio de archivo: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive
 - Variante INT4: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-INT4
 - Variante INT8: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-INT8
 - Variante NVFP4: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-NVFP4
 - Variante FP8: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-FP8
-- Repositorio GGUF: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Original-Archive
-- Repositorio MLX: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-Archive
+- Variante GGUF (archivo): https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Original-Archive
+- Variante MLX (archivo): https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-Archive
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Configuracion oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
+- Guia de uso: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/USAGE.md
+- Procedencia y trazabilidad: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/PROVENANCE.json
+- Sumas de verificacion: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/SHA256SUMS.json
+- Licencia: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/LICENSE
 - README en ingles: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_EN.md
 - README en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README.md
 - README en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_zh_Hant.md
@@ -109,7 +114,3 @@ La comparativa con otras familias (Llama, DeepSeek, Mistral) no se incluye porqu
 - Documentacion en coreano: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/docs/ko.md
 - Documentacion en frances: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/docs/fr.md
 - Documentacion en portugues: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/docs/pt.md
-- Guia de uso: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/USAGE.md
-- Procedencia: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/PROVENANCE.json
-- Sumas de verificacion: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/SHA256SUMS.json
-- Licencia: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/LICENSE

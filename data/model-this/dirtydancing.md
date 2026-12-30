@@ -2,48 +2,47 @@
 
 ## Resumen
 
-dirtydancing es un adaptador LoRA publicado por el usuario model-this sobre el modelo base Lightricks/LTX-2.3, un modelo de generacion de video. El adaptador esta entrenado para inducir en la generacion un estilo concreto que el autor describe como "some dirty dancing, mostly a tease", activado mediante la palabra disparadora `dirtydancing`. Se distribuye bajo la licencia ltx-community, que hereda del modelo base de Lightricks.
+`model-this/dirtydancing` es un adaptador LoRA de la librería diffusers (0,4 GB en el repositorio) entrenado sobre el modelo base `Lightricks/LTX-2.3`, un modelo de generación de vídeo de Lightricks. El adaptador se publica con la etiqueta `lora` y está pensado para inyectar un estilo o concepto concreto en las generaciones del modelo base, sin necesidad de reentrenar ni redistribuir los pesos completos.
 
-El repositorio tiene cero descargas y cero likes en el momento de la consulta y no incluye model card tecnica detallada: no se documentan parametros, arquitectura propia, datos de entrenamiento, ni resultados de evaluacion. Al tratarse de un LoRA, sus parametros son los del adaptador, no los del modelo completo; el modelo base LTX-2.3 es el que determina la arquitectura, la resolucion y el contexto de generacion.
+Según la model card, el concepto entrenado es "Some dirty dancing, mostly a tease", es decir, movimientos de baile sensual. La activación se realiza mediante la palabra de disparo (`trigger word`) `dirtydancing` con un peso o fuerza recomendada de `1.0`. El repositorio se creó el 27 de diciembre de 2026 y tiene 26 descargas y 0 likes en el momento de redactar esta ficha.
 
-Su relevancia es limitada y experimental: es un ajuste de estilo de un unico autor sobre un modelo de video reciente, util para quien quiera reproducir ese efecto concreto con LTX-2.3, pero sin garantias de calidad, soporte ni documentacion.
+Su relevancia práctica es acotada: se trata de un LoRA comunitario, no de un modelo de propósito general, por lo que su interés está en demostrar el flujo de adaptación de LTX-2.3 mediante diffusers y en servir como ejemplo de personalización ligera de generación de vídeo con licencia `ltx-community` heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Lightricks/LTX-2.3 (arquitectura del modelo base no disponible en la informacion proporcionada) |
-| Parametros totales | No disponible (adaptador LoRA; tamano del adaptador no documentado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | ltx-community (license: other, license_name: ltx-community) |
-| Formato de pesos | No disponible (repositorio de adaptador LoRA; no se detalla el formato de los ficheros) |
+| Arquitectura | LoRA sobre LTX-2.3 (modelo de difusión para vídeo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | ltx-community (`other`, enlace a `LICENSE` en el repo) |
+| Formato de pesos | safetensors (librería diffusers), 0.4 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA (Low-Rank Adaptation) que se aplica sobre el modelo base Lightricks/LTX-2.3. La model card solo declara el campo `base_model: Lightricks/LTX-2.3` y las etiquetas `lora` y `ltx-2.3`; no se especifica el rango, los modulos objetivo, el numero de pasos de entrenamiento, el dataset ni el metodo de ajuste. Tampoco se documenta si hubo etapas de RLHF, DPO o filtrado de datos.
+El artefacto es un LoRA (Low-Rank Adaptation) diseñado para cargarse sobre `Lightricks/LTX-2.3`, un modelo base de generación de vídeo de la familia LTX de Lightricks. La model card no detalla la arquitectura del modelo base, el tipo de adaptadores (atención, proyecciones cruzadas, etc.) ni la configuración de entrenamiento (rank, alpha, learning rate, pasos, número de vídeos). Tampoco indica si se entrenó mediante DreamBooth, captions automáticas o texto libre.
 
-La unica informacion de uso es operativa: palabra disparadora `dirtydancing` y fuerza o peso recomendado de `1.0`. No se describen innovaciones tecnicas adicionales ni se indica si el adaptador afecta a capas de atencion, a proyecciones especificas o a modulos de texto.
+No se dispone de información sobre el número de tokens, la composición del dataset, el uso de RLHF/DPO (no aplicable en generación de vídeo por difusión) ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. El único hiperparámetro documentado es el peso recomendado de aplicación (`strength` 1.0) y la palabra de disparo `dirtydancing`.
 
 ## Capacidades
 
-- Generacion de video condicionada por texto mediante el modelo base LTX-2.3, con el estilo aprendido por el adaptador.
-- Activacion del estilo mediante la palabra disparadora `dirtydancing` en el prompt.
-- Ajuste de intensidad del efecto mediante el peso del LoRA (el autor sugiere 1.0).
-- No se documentan capacidades de tool calling, function calling, agentes o razonamiento multi-paso.
-- No se documentan capacidades multilingues ni de audio.
-- Compatible con el ecosistema de inferencia de LTX-2.3 en la medida en que el modelo base lo permita; no se detalla en la informacion disponible.
+- Generación de vídeo a partir de texto o prompt dentro del pipeline del modelo base `Lightricks/LTX-2.3` (el LoRA no es un modelo independiente).
+- Aplicación de un estilo/concepto de movimiento de baile sensual mediante la palabra de disparo `dirtydancing`.
+- Compatibilidad con la librería `diffusers`, que permite cargarlo y componerlo con el modelo base.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni multilingüismo propias del LoRA.
+- No se documentan modos especiales (thinking, audio, visión) más allá de las del modelo base.
 
 ## Casos de uso
 
-- Generacion de clips de video con un estilo de baile concreto: se invoca el modelo base LTX-2.3 junto con el adaptador y se incluye `dirtydancing` en el prompt para obtener el efecto entrenado.
-- Prototipado creativo de escenas musicales: util para pruebas rapidas de estilo en proyectos de video corto antes de invertir en un ajuste propio.
-- Investigacion sobre LoRA en modelos de video: sirve como ejemplo de adaptador de estilo de un unico autor para comparar tecnicas de ajuste ligero.
-- Pruebas de composicion de adaptadores: puede combinarse experimentalmente con otros LoRA de LTX-2.3 para evaluar interferencias de estilo, siempre que el pipeline del modelo base lo soporte.
-- Demos internas de generacion de video: para equipos que ya despliegan LTX-2.3 y quieren anadir una variante de estilo sin reentrenar el modelo completo.
-- Evaluacion de robustez de la palabra disparadora: permite estudiar como responde LTX-2.3 a un trigger especifico con peso 1.0 frente a otros valores.
+- Generación de clips de baile en vídeos creativos: aplicar el LoRA sobre LTX-2.3 con el prompt que incluya `dirtydancing` para producir clips con ese estilo de movimiento, útil en animación publicitaria o contenido de redes sociales.
+- Prototipado de sistemas de personalización de vídeo: servir como ejemplo mínimo (0,4 GB) para validar pipelines de carga de LoRA sobre LTX-2.3 en proyectos de investigación de difusión.
+- Composición de adaptadores: combinarlo con otros LoRA de LTX-2.3 para estudiar el efecto de la superposición de conceptos en generación de vídeo.
+- Pruebas de control de estilo y estabilidad: evaluar cómo varía la generación al cambiar el `strength` alrededor de 1.0 (por debajo atenúa el efecto, por encima suele degradar la coherencia temporal).
+- Demos docentes sobre LoRA en modelos de difusión de vídeo: ilustra con un caso real el concepto de adaptador de bajo rango y palabra de disparo.
+- Investigación sobre sesgos y contenido sensible en modelos de difusión: el propio ejemplo permite estudiar cómo se transfieren conceptos sexualizados en modelos open source y qué salvaguardas son necesarias.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; dependera del modelo base Lightricks/LTX-2.3 y de la resolucion y duracion del video generado.
-- GPU recomendadas: no disponible; el autor no indica requisitos.
-- Compatibilidad con GPU de consumo: no disponible; al ser un LoRA, el requisito real lo marca LTX-2.3.
-- Opciones de despliegue: no se documentan en la model card; el adaptador debe cargarse con el pipeline compatible con LTX-2.3.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para el LoRA solo: inferior a 1 GB (peso del repositorio: 0,4 GB). La VRAM real de inferencia vendrá determinada por el modelo base `Lightricks/LTX-2.3` y por la resolución y duración del vídeo, datos no disponibles.
+- GPU recomendadas: no disponibles; dependen del modelo base LTX-2.3 (se recomienda consultar su ficha antes de dimensionar hardware).
+- Compatibilidad con GPU consumer: no confirmada en la información proporcionada.
+- Opciones de despliegue: `diffusers` (indicado por el campo `library_name: diffusers`); no consta soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un LoRA de difusión de vídeo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| dirtydancing (model-this) | LoRA sobre LTX-2.3 | No disponible | No disponible | No disponible | ltx-community | Hugging Face, 0 descargas |
-| Lightricks/LTX-2.3 | Modelo base de video | No disponible en la informacion | No disponible | No disponible | ltx-community | Hugging Face (referenciado como base) |
-| Otros LoRA de LTX-2.3 | Adaptadores de estilo | No disponible | No disponible | No disponible | Variable | No disponible en la informacion |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `model-this/dirtydancing` | no disponible | no disponible | sin benchmarks publicados | ltx-community | HF, 26 descargas |
+| `Lightricks/LTX-2.3` (modelo base) | no disponible | no disponible | no disponible | no disponible | HF |
+| Otros LoRA de LTX-2.3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento ni de parametros en la informacion proporcionada.
+No se dispone de suficientes datos para una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin documentacion tecnica: no hay datos de entrenamiento, dataset, rango del LoRA ni evaluacion de calidad.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion independiente.
-- Contenido potencialmente sensible: la tematica sugerida por el nombre y la descripcion puede no ser apta para todos los entornos; conviene revisar las politicas de contenido antes de usarlo en produccion.
-- Licencia ltx-community: es una licencia "other" con condiciones propias del modelo base; hay que leer el fichero LICENSE antes de cualquier uso comercial o distribucion.
-- Dependencia total del modelo base: cualquier limitacion de LTX-2.3 (resolucion, duracion, idiomas, sesgos) se hereda.
-- Riesgo de alucinacion visual y artefactos: no hay evaluacion publicada sobre fidelidad del movimiento ni coherencia temporal.
-- No se documentan idiomas soportados ni el comportamiento con prompts en castellano.
-- El peso recomendado es 1.0; valores distintos no estan evaluados.
+- Se trata de un LoRA comunitario sin benchmarks ni evaluación publicada; su calidad y consistencia no están garantizadas más allá de la descripción de la model card.
+- El contenido entrenado es de carácter sexualizado ("dirty dancing"), con riesgo de producir material sensible o inapropiado; conviene aplicar moderación y salvaguardas en despliegues reales.
+- La licencia `ltx-community` (etiqueta `other`, con `LICENSE` en el repositorio) condiciona el uso; debe revisarse antes de cualquier uso comercial, ya que las restricciones del modelo base pueden transferirse al adaptador.
+- No funciona de forma autónoma: requiere cargar el modelo base LTX-2.3 y cumplir sus requisitos de VRAM y contexto.
+- Riesgo de alucinación y sesgos propios del modelo base no cuantificados en la información disponible.
+- El repositorio es muy reciente (diciembre de 2026) y tiene muy poca adopción (26 descargas, 0 likes), por lo que no hay evidencia comunitaria de estabilidad.
+- No se documentan idiomas soportados derivados del prompting; la model card no incluye ejemplos de prompts de referencia más allá de "Some dirty dancing, mostly a tease".
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/model-this/dirtydancing
-- Modelo base referenciado: https://huggingface.co/Lightricks/LTX-2.3
-- Licencia: fichero LICENSE del repositorio (https://huggingface.co/model-this/dirtydancing/blob/main/LICENSE)
+- Modelo base: https://huggingface.co/Lightricks/LTX-2.3
+- Licencia (`LICENSE` en el repositorio): https://huggingface.co/model-this/dirtydancing/blob/main/LICENSE
+- Documentación de LoRA en diffusers: https://huggingface.co/docs/diffusers/training/lora

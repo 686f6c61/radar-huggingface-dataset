@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Zen Translator es un modelo de traducción multilingüe desarrollado por Hanzo AI, Inc. (San Francisco) y Zoo Labs Foundation, presentado bajo el paraguas del proyecto Zen LM. Según su model card, soporta más de 100 pares de idiomas y está pensado para pipelines de traducción, incluyendo un componente experimental de voz. El repositorio ocupa 2,6 GB y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribución más allá de las condiciones estándar de dicha licencia.
+Zen Translator es un conjunto de pesos experimentales para traduccion de voz (spoken translation) publicado por Zen LM, proyecto co-desarrollado por Hanzo AI (San Francisco) y Zoo Labs Foundation. El repositorio contiene los artefactos `flow.pt`, `hift.pt` y `llm.pt` junto con los ficheros de configuracion y tokenizador, y se distribuye bajo etiqueta de pipeline `translation` y licencia Apache 2.0.
 
-El modelo declara 7.000 millones de parámetros y una arquitectura denominada "Zen MoDE", si bien la model card no ofrece detalles técnicos sobre qué implica exactamente esa denominación ni sobre el entrenamiento realizado. El pipeline declarado en Hugging Face es `translation` y la librería es `transformers`, con etiquetas que lo asocian al ecosistema Hanzo/Zen y a la traducción multilingüe. El autor advierte explícitamente de que el repositorio contiene componentes y código de un pipeline de voz experimental y recomienda utilizar Zen Translate para traducción de texto independiente.
+La arquitectura declarada por el autor es "Zen Speech Translation", compuesta por un modulo flow basado en CosyVoice2, un vocoder HiFT y un modelo de lenguaje. El autor afirma soporte para mas de 100 pares de idiomas, aunque el campo `language` de la model card solo declara `en`. El repositorio ocupa 2,6 GB.
 
-El interés actual del modelo reside en su combinación de tamaño (7B), licencia permisiva y cobertura declarada de más de 100 pares lingüísticos, aunque la documentación pública es muy escasa: no hay datos de entrenamiento, benchmarks ni detalles de despliegue. Con solo 60 descargas y 1 like en el momento de la consulta, se trata de un modelo recién publicado y poco validado por la comunidad.
+Conviene destacar su naturaleza experimental. La propia model card advierte que estos pesos son de traduccion de voz y que, para traduccion de texto, debe usarse el preset Translate de `zenlm/zen-pro`. El atractivo actual del modelo es su licencia permisiva (Apache 2.0) y la existencia de un endpoint compatible con la API de chat de Hanzo, que permite probarlo sin despliegue propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zen MoDE (según model card; detalles no disponibles) |
-| Parametros totales | 7B |
+| Arquitectura | Zen Speech Translation (CosyVoice2 flow + HiFT + LLM) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | etiqueta `en` en Hugging Face; la model card declara soporte para más de 100 pares de idiomas |
+| Idiomas soportados | `en` declarado en la model card; el autor afirma mas de 100 pares de idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 2,6 GB, librería `transformers`; no se especifica cuantización ni formato explícito) |
+| Formato de pesos | PyTorch (`.pt`) + ficheros de configuracion y tokenizador |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo emplea una arquitectura llamada "Zen MoDE" con 7.000 millones de parámetros. No se aporta información sobre si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con attention linear u otra variante; tampoco se detalla el número de capas, dimensión de hidden states, número de cabezas de atención ni si incorpora decodificación especulativa.
+El modelo se presenta como un sistema de traduccion de voz con tres componentes: un modulo flow derivado de CosyVoice2, un vocoder neuronal HiFT y un LLM. Esta combinacion es la tipica de los pipelines de traduccion de voz extremo a extremo actuales, donde el modulo flow transforma representaciones acusticas, el vocoder sintetiza la forma de onda y el LLM aporta la parte textual.
 
-No hay datos públicos sobre el corpus de entrenamiento (número de tokens, composición, idiomas de origen), ni sobre procesos de alineación como RLHF, DPO o instruction tuning. Tampoco se describe el funcionamiento del componente de voz experimental mencionado en la model card, más allá de señalar que el repositorio incluye "speech components and code".
+No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). Tampoco se especifican los parametros de cada submodulo ni el contexto maximo.
 
 ## Capacidades
 
-- Traducción multilingüe: la model card declara soporte para más de 100 pares de idiomas, con pipeline `translation`.
-- Traducción de texto en el ecosistema `transformers`.
-- Componente experimental de voz y pipeline de traducción hablada (según la advertencia de la model card).
-- Acceso vía API compatible con chat completions en `api.hanzo.ai` (modelo `zen-translator`).
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en las etiquetas de Hugging Face).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (etiquetas think).
-- No se documentan capacidades de visión, audio más allá del componente experimental citado, matemáticas ni generación de código.
+- Traduccion de voz (spoken translation) segun la model card; los pesos son de voz, no de traduccion de texto.
+- Soporte declarado de mas de 100 pares de idiomas, aunque el campo de idioma solo lista `en`.
+- Integracion con API compatible con chat completions (`api.hanzo.ai/v1/chat/completions`, modelo `zen-translator`).
+- Pensado para ejecutarse con la libreria `transformers`.
+- Soporte de tool calling, agentes, vision o modo thinking: no disponible.
+- Multilingue en texto: no documentado; para texto se remite a `zenlm/zen-pro`.
 
 ## Casos de uso
 
-- Traducción de documentación técnica: el modelo se puede invocar mediante la API de chat completions de Hanzo o cargarlo con `transformers` para traducir fichas, guías y README entre los pares de idiomas declarados en la model card.
-- Localización de contenido web: para sitios con múltiples idiomas, permite procesar lotes de cadenas y traducirlas en pipelines batch utilizando el pipeline `translation` de `transformers`.
-- Atención al cliente multilingüe: integrándolo en una plataforma de soporte, puede traducir mensajes entrantes y respuestas salientes entre los más de 100 pares de idiomas indicados por el autor.
-- Preprocesado de datasets multilingües para investigación: útil para normalizar y alinear corpus en distintos idiomas antes de entrenar modelos propios, siempre que se valide la calidad de la traducción mediante muestreo manual.
-- Traducción en pipelines de voz experimentales: la model card señala que el repositorio contiene componentes de voz, por lo que puede emplearse en prototipos de traducción hablada dentro de ese pipeline, asumiendo su carácter experimental.
-- Prototipos internos en entornos con licencia permisiva: al estar bajo Apache 2.0, es apto para pruebas de concepto dentro de productos comerciales sin obligaciones de copyleft, siempre que se supervise la calidad.
+- Traduccion de audio a audio en laboratorio: los pesos (`flow.pt`, `hift.pt`, `llm.pt`) permiten montar un pipeline funcional con CosyVoice2 y evaluar calidad de voz traducida antes de invertir en un sistema propio.
+- Prototipado de subtitulado y locucion multilingue: usando el endpoint compatible con chat completions de Hanzo se puede probar el modelo sin infraestructura GPU propia (con credito inicial de 5 USD).
+- Investigacion academica en traduccion de voz: la licencia Apache 2.0 permite publicar resultados sobre un checkpoint abierto, algo poco comun en esta categoria.
+- Pruebas comparativas frente a soluciones propietarias (por ejemplo, APIs de traduccion de voz cerradas) bajo condiciones controladas.
+- Integracion en demos internas de atencion al cliente que requieran cambio de idioma en audio, siempre con revisión humana por ser un modelo experimental.
+- Benchmarking de pipelines CosyVoice2+HiFT para equipos que ya utilizan esa arquitectura y quieren reutilizar los pesos como punto de partida.
+
+No se recomienda su uso directo en produccion sin validacion, dado el aviso explicito del autor de que son pesos experimentales.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio pesa 2,6 GB, aunque la model card declara 7B de parámetros; esa discrepancia sugiere pesos posiblemente cuantizados, pero no se confirma en la documentación.
-- VRAM estimada: no disponible de forma oficial. Como referencia general para un modelo de 7B, la inferencia en fp16 requiere del orden de 14-16 GB de VRAM; en cuantizaciones de 8 bits o 4 bits el requisito baja aproximadamente a 8 GB y 4-6 GB respectivamente, aunque el modelo no documenta formatos GGUF ni cuantizaciones soportadas.
-- GPU recomendadas: no disponibles en la documentación. Para un 7B en fp16 encajarían GPUs con 16 GB o más, como RTX 4080/4090, A10G, L4, A100 o H100.
-- Cabe en GPU de consumo si se dispone de cuantización adecuada; sin embargo, el autor no publica versiones GGUF ni confirma compatibilidad con `llama.cpp` u Ollama.
-- Opciones de despliegue: la model card propone el uso vía API en `api.hanzo.ai` y la librería `transformers`. No menciona vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- Tamaño del repositorio: 2,6 GB en disco para los pesos en `.pt` (no cuantizados).
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamaño de los artefactos, se requiere al menos una GPU con 8-16 GB para cargar el pipeline completo, cifra orientativa y no confirmada por el autor.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; probablemente factible en RTX 3090/4090 si el pipeline cabe en 24 GB, pero sin datos oficiales.
+- Opciones de despliegue: `transformers` (libreria declarada); compatibilidad con vLLM, llama.cpp u Ollama no documentada, dado que los pesos son `.pt` y no GGUF/safetensors.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zen Translator | 7B | no disponible | >100 pares según model card | Apache 2.0 | Hugging Face, API Hanzo |
-| Zen Translate | no disponible | no disponible | no disponible | no disponible | Hugging Face (recomendado por el autor para texto) |
-| Otros modelos de traducción 7B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han aportado modelos comparables en la informacion disponible. Como referencia de categoria, los sistemas de traduccion de voz como SeamlessM4T (Meta) o los pipelines CosyVoice2 cubren la misma tarea, pero no hay datos para comparar parametros, contexto, rendimiento ni licencia de manera rigurosa en esta ficha.
 
-No se dispone de datos comparativos de rendimiento ni de especificaciones detalladas de modelos alternativos en la información proporcionada. La única referencia interna es Zen Translate, que el propio autor recomienda para traducción de texto independiente frente al componente de voz experimental del repositorio actual.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zenlm/zen-translator | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face + API Hanzo |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Documentación muy escasa: no hay detalles de entrenamiento, benchmarks, longitud de contexto ni requisitos de inferencia, lo que dificulta evaluar el rendimiento real.
-- Carácter experimental del pipeline de voz: la model card advierte explícitamente de que el repositorio contiene componentes de voz experimentales y recomienda usar Zen Translate para texto.
-- Inconsistencia de metadatos: Hugging Face lista el idioma como `en`, mientras la model card afirma más de 100 pares de idiomas; la cobertura real debe validarse empíricamente.
-- Discrepancia de tamaño: el repo pesa 2,6 GB frente a los 7B declarados, lo que sugiere cuantización u otra configuración no documentada.
-- Ausencia de benchmarks y de validación comunitaria (60 descargas, 1 like), con riesgo elevado de alucinación en idiomas poco representados si no se supervisa.
-- Sin información sobre sesgos lingüísticos o culturales introducidos por el corpus de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repositorio para cumplir con los requisitos de atribución.
+- Modelo marcado por el propio autor como experimental: no se recomienda su uso en produccion sin evalúacion previa.
+- Solo contiene pesos de traduccion de voz; para traduccion de texto hay que usar `zenlm/zen-pro` (preset Translate).
+- El campo `language` de la model card solo declara `en`, lo cual entra en tension con la afirmacion de mas de 100 pares de idiomas: conviene validar idiomas disponibles empiricamente.
+- No se han publicado benchmarks ni evaluaciones de calidad (BLEU, COMET, MOS, etc.).
+- Riesgo de alucinacion y errores de traduccion no cuantificado.
+- No hay informacion sobre sesgos, seguridad o filtrado de contenido.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de evaluaciones hacen prudente una revision legal y tecnica antes de desplegar.
+- Dependencia de una arquitectura concreta (CosyVoice2 flow + HiFT) que condiciona el entorno de ejecucion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen-translator
-- Colección Zen Translator Spoken Translation: https://huggingface.co/collections/zenlm/zen-translator-spoken-translation
-- Modelo Zen Translate (recomendado para texto): https://huggingface.co/zenlm/zen-translate
-- Sitio del proyecto Zen LM: https://zenlm.io
-- Documentación: https://docs.zenlm.io
-- Blog: https://blog.zenlm.io
-- Papers: https://papers.zenlm.io
+- Coleccion Zen Translator: https://huggingface.co/collections/zenlm/zen-translator-spoken-translation
+- Zen LM: https://zenlm.io
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Consola de API Hanzo: https://console.hanzo.ai
+- Documentacion Zen LM: https://docs.zenlm.io
+- Blog Zen LM: https://blog.zenlm.io
+- Papers Zen LM: https://papers.zenlm.io
+- Consola API Hanzo: https://console.hanzo.ai
+- Modelo complementario para texto: https://huggingface.co/zenlm/zen-pro

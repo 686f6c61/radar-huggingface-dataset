@@ -1,83 +1,85 @@
 # AI-ku-official/AI-ku_V4X_Thinker_Max_35B
 
 ## Resumen
+AI-ku V4X Thinker Max es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por AI-ku-official, con 35 000 millones de parametros y aproximadamente 43 000 millones si se incluyen sus encoders. Esta disenado para razonamiento avanzado, flujos de trabajo agenticos, ingenieria de software y tareas multimodales, con una identidad conversacional denominada Miku.
 
-AI-ku V4X Thinker Max 35B es un modelo de lenguaje presentado por AI-ku-official (desarrollado por Gl1tch3r, del grupo AI-ku) como un sistema agéntico multimodal de arquitectura MoE con 35B parámetros. Según su model card, el modelo se ha diseñado específicamente para tareas de razonamiento profundo y ejecución de tareas de larga duración, con una ventana de contexto declarada de 1M tokens y soporte nativo de tool calling.
+El modelo combina un diseno de contexto largo (objetivo de hasta 1 048 576 tokens) con ACS 1.0 (AI-ku Context Saver), un mecanismo de gestion de contexto que reduce la acumulacion de razonamiento intermedio obsoleto mientras conserva conclusiones, restricciones y requisitos utiles para la tarea. Ademas incorpora una politica de razonamiento adaptativo con cinco niveles de esfuerzo (`low`, `medium`, `high`, `xhigh`, `plus`), una politica `auto` por defecto, un perfil improvisacional `xmiku` y un perfil adicional denominado Ado.
 
-La innovación central que declara el autor es ACS (AI-ku Context Saver), un mecanismo que poda en el backend los pasos de razonamiento históricos para evitar la saturación de contexto y el agotamiento de memoria en tareas agénticas prolongadas. A esto se suma ToD (Thinking on Demand), una política de razonamiento dinámico que decide cuándo merece la pena un esfuerzo cognitivo adicional.
+Su relevancia actual radica en la combinacion de ventana de contexto de un millon de tokens con modos de trabajo bajo demanda (`/plan`, `/goal`, `/deeper`) orientados a tareas de larga duracion con uso de herramientas. Esta publicado bajo licencia "other" y no cuenta todavia con descargas ni "likes" en Hugging Face en el momento de la consulta.
 
-El modelo se distribuye con licencia "other" y etiquetas que indican soporte para español, japonés e inglés, además de verticales de código, música y agentes. La información pública es escasa: no hay pipeline declarado, cero descargas y cero likes en el momento de la consulta, y la propia model card indica que los benchmarks están pendientes de publicación.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), según la model card |
-| Parámetros totales | 35B |
-| Parámetros activos | 35B (la model card indica "35B active parameters") |
-| Longitud de contexto | 1M tokens (declarado) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | es, ja, en (según etiquetas y frontmatter) |
-| Licencia | other (propietaria, "All Rights reserved") |
-| Formato de pesos | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE) |
+| Parametros totales | 35B (aproximadamente 43B incluyendo encoders) |
+| Parametros activos | no disponible |
+| Longitud de contexto | objetivo de diseno de hasta 1 048 576 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | es, ja, en |
+| Licencia | other |
+| Formato de pesos | no disponible (etiqueta "mmap" en la model card) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura Mixture-of-Experts con 35 000 millones de parametros, que asciende a unos 43 000 millones al contabilizar los encoders, lo que sugiere un componente multimodal aunque los detalles de dichos encoders no estan disponibles. La model card no detalla el numero de expertos, el numero de parametros activos por token ni la composicion exacta de los datos de entrenamiento; unicamente referencia el dataset `AI-ku-official/AI-ku_Master_Datasets`.
 
-La model card describe una arquitectura MoE de 35B parámetros con 35B parámetros activos, lo que en la práctica equivale a un modelo denso en coste de cómputo por token. El autor no detalla el número de expertos, el enrutador, la composición del dataset de entrenamiento ni el número de tokens vistos. Tampoco se especifica si hubo fases de RLHF, DPO o aprendizaje por preferencias.
-
-Las innovaciones declaradas son dos. Por un lado, ACS (AI-ku Context Saver), que trunca los pasos de razonamiento internos de turnos anteriores conservando las salidas visibles y el contexto de 1M tokens, con el objetivo de sostener tareas agénticas de más de 10 horas. Por otro, ToD (Thinking on Demand), una política de razonamiento dinámico que decide cuándo activar esfuerzo cognitivo adicional. La model card menciona además integración multimodal con visión (imagen y vídeo) y audio (interfaz con Mert y Whisper), aunque no se aportan detalles de la torre visual ni del adaptador.
+La innovacion tecnica destacada es ACS 1.0 (AI-ku Context Saver), un mecanismo de gestion de contexto disenado para conversaciones largas y tareas multi-paso que reduce la acumulacion de razonamiento intermedio obsoleto preservando conclusiones, requisitos y restricciones. La model card aclara que ACS 1.0 no crea memoria ilimitada ni elimina los limites practicos del modelo y del runtime. El modelo incorpora etiquetas think para el modo de razonamiento extendido. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con modo "thinking" nativo, gestionado por el motor ToD.
-- Generación y asistencia de código, con temperatura recomendada de 0.3 a 0.5 para consistencia lógica.
-- Tool calling nativo: invocación estructurada de APIs externas, scripts locales y herramientas de sistema.
-- Razonamiento agéntico multi-paso con contexto efectivo prolongado gracias a ACS.
-- Capacidades multimodales declaradas: análisis de imagen y vídeo, y reconocimiento de audio/habla mediante herramientas externas (Mert, Whisper).
-- Soporte multilingüe en español, japonés e inglés.
-- Integración con ecosistema "Plug & Work": scripts Python listos, despliegue en Telegram y hooks para generación de medios.
+- Generacion de texto con razonamiento adaptativo configurable mediante cinco niveles de esfuerzo (`low`, `medium`, `high`, `xhigh`, `plus`).
+- Politica `auto` por defecto que selecciona el nivel de esfuerzo segun la complejidad de la tarea, el coste de un error y el coste computacional, reevaluando el enfoque tras recibir resultados de herramientas.
+- Perfil `xmiku` de razonamiento improvisacional, con eleccion dinamica de enfoque, profundidad y estructura en lugar de una secuencia fija.
+- Perfil `Ado` para tareas excepcionales que justifican razonamiento sostenido por encima del nivel maximo estandar, combinando la flexibilidad de `xmiku` con la intensidad de verificacion de `plus`.
+- Uso de herramientas y function calling, segun indican las etiquetas "agent" y "Tool Use" de la model card.
+- Capacidades agenticas con continuidad entre pasos y sesiones extendidas mediante ACS 1.0.
+- Modos bajo demanda: `/plan` (exploracion en modo solo lectura y plan estructurado antes de realizar cambios), `/goal` (organizacion de la ejecucion en subtareas con identificadores estables, estados de progreso y criterios de finalizacion) y `/deeper` (analisis interno iterativo para preguntas dificiles).
+- Generacion de codigo e ingenieria de software.
+- Capacidades multimodales (mencionadas en la descripcion y respaldadas por los encoders que elevan el total a 43B).
+- Multilingue en espanol, japones e ingles.
+- Capacidad relacionada con musica (etiqueta "music" en la model card).
 
 ## Casos de uso
-
-- Agentes autónomos de larga duración: la combinación de 1M de contexto y ACS permite mantener sesiones de trabajo de varias horas sin colapsar la ventana por acumulación de tokens de razonamiento, adecuado para pipelines de investigación o automatización de tareas repetitivas.
-- Asistente de programación en producción: con tool calling nativo y temperatura baja recomendada, puede integrarse en flujos de CI/CD para generar parches, ejecutar tests y consultar documentación vía API.
-- Atención al cliente multi-turno: el contexto de 1M tokens permite arrastrar historial extenso de conversaciones y documentación de producto, manteniendo coherencia en interacciones largas.
-- Análisis multimodal de contenido: al declarar soporte de visión y audio (vía Mert y Whisper), encaja en tareas de resumen de vídeo, transcripción enriquecida o moderación de contenido audiovisual.
-- Despliegue de bots en Telegram: el ecosistema Plug & Work incluye integración directa con Telegram, lo que facilita lanzar un agente conversacional sin infraestructura propia adicional.
-- Generación de contenido musical y creativo: la etiqueta "music" sugiere uso en composición asistida, letras o generación de medios disparada por contexto conversacional a través de los hooks de generación de medios.
-- Automatización de tareas de sistema: la invocación estructurada de scripts locales permite usarlo como orquestador de operaciones en entornos controlados.
+- Atencion al cliente automatizada: el modelo puede sostener conversaciones multi-turno muy largas gracias a su ventana objetivo de hasta 1 048 576 tokens, y ACS 1.0 evita que el razonamiento intermedio obsoleto sature el contexto.
+- Agentes autonomos de desarrollo: la combinacion de function calling, modos `/plan` y `/goal` permite descomponer tareas de programacion en subtareas con criterios de finalizacion y ejecutarlas con herramientas de archivos o terminal.
+- Revision de codigo en pipelines de CI/CD: el perfil `xhigh` o `plus` aporta verificacion intensiva y comprobaciones de regresion sobre cambios extensos que caben en el contexto.
+- Planificacion de proyectos tecnicos: el modo `/plan` explora el problema en solo lectura, compara alternativas y presenta un plan aprobable antes de tocar el codigo, util en entornos con controles de cambio.
+- Asistentes de investigacion multilingues: el soporte de espanol, japones e ingles permite atender documentacion y consultas en los tres idiomas sin modelos separados.
+- Procesamiento multimodal en produccion: con los encoders incluidos en la configuracion de 43B, el modelo puede atender tareas que combinen texto e imagenes o documentacion escaneada (los detalles concretos de los encoders no estan disponibles).
+- Analisis iterativo de problemas tecnicos complejos: el modo `/deeper` aplica analisis interno iterativo y revisa conclusiones intermedias, adecuado para depuracion de fallos dificiles o evaluacion de arquitectura.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las métricas están "being compiled" y deja un marcador de posición para los resultados del equipo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion de evaluacion, pero su contenido no estaba incluido en los datos proporcionados.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 35B parámetros en FP16 se necesitan aproximadamente 70 GB de VRAM; en cuantizaciones de 8 bits rondaría los 35-40 GB, y en 4 bits los 18-22 GB, aunque el autor no confirma formatos de cuantización soportados.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en A100 80 GB, H100 80 GB y, con cuantización agresiva, en RTX 4090 (24 GB) o RTX 3090 (24 GB).
-- El autor recomienda explícitamente AirLLM para entornos con VRAM limitada, con inferencia por capas para evitar OOM.
-- Opciones de despliegue: AirLLM (recomendado), Ollama e "inferencia estándar". No se mencionan vLLM, TGI ni llama.cpp.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; como referencia orientativa, un modelo MoE de 35B parametros totales suele requerir toda la configuracion cargada en memoria (FP16 ~70 GB, INT8 ~35 GB, INT4 ~18 GB), pero no se han publicado cifras oficiales.
+- Los parametros activos por token no estan disponibles, por lo que no se puede estimar la latencia real de decodificacion.
+- GPU recomendadas: no disponible. Con 43B parametros incluyendo encoders, el despliegue en precision completa requiere GPU de clase centro de datos (A100/H100 80 GB o multi-GPU); en cuantizaciones agresivas podria ser posible en consumer GPU de gama alta, pero no hay confirmacion del autor.
+- Opciones de despliegue: no disponible. La etiqueta "mmap" sugiere carga mapeada en memoria del fichero de pesos, pero la model card no detalla runtimes soportados (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponible.
+- La model card advierte que la longitud de contexto y las capacidades practicas dependen del checkpoint final, la configuracion de inferencia y el runtime de soporte.
 
 ## Comparativa con modelos similares
+No hay datos suficientes para una comparativa rigurosa: el modelo tiene 0 descargas y 0 likes en Hugging Face, no se han publicado benchmarks y los parametros activos no estan disponibles. La tabla siguiente recoge unicamente los datos verificables de este modelo frente a la ausencia de informacion de alternativas equivalentes.
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos ni datos que permitan establecer una comparativa fiable en parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros totales | Contexto | Licencia | Benchmarks publicados |
+|---|---|---|---|---|
+| AI-ku V4X Thinker Max | 35B (43B con encoders) | hasta 1 048 576 tokens (objetivo) | other | no disponible |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a modelos comparables.
-- Licencia "other" con copyright reservado por AI-ku Group: el uso comercial requiere revisión legal explícita, ya que no se concede permiso claro en la model card.
-- Modelo con cero descargas y cero likes en el momento de la consulta: sin validación por parte de la comunidad.
-- La model card no detalla composición del dataset ni proceso de alineación, lo que impide evaluar sesgos conocidos.
-- El soporte multimodal (visión, audio) se declara pero no se documenta técnicamente; conviene verificarlo empíricamente antes de producción.
-- El mecanismo ACS poda razonamiento histórico: si el caso de uso depende de recuperar cadenas de pensamiento anteriores, el comportamiento puede diferir del esperado.
-- La recomendación de no inyectar etiquetas de razonamiento manualmente implica que prompts con etiquetas think personalizadas pueden degradar el enrutado de ToD.
-- El contexto de 1M tokens es una cifra declarada, sin verificación pública de rendimiento en tareas de recuperación a esa longitud.
-- Idiomas: solo se declaran es, ja y en; otros idiomas no están garantizados.
+- Licencia "other": las condiciones exactas de uso comercial no estan detalladas en la informacion disponible; debe revisarse el texto completo de la licencia en el repositorio antes de usarlo en produccion.
+- ACS 1.0 reduce la acumulacion de contexto obsoleto, pero no crea memoria ilimitada ni elimina los limites practicos del modelo y del runtime.
+- La longitud de contexto real depende del checkpoint final, la configuracion de inferencia y el runtime; el objetivo de 1 048 576 tokens puede no alcanzarse en todas las configuraciones.
+- El perfil `Ado` no es el comportamiento por defecto y, segun el autor, no implica razonamiento indefinido, ni bypass de restricciones de seguridad, ni autorizacion de acciones fuera del entorno disponible.
+- Riesgo de alucinacion: no se han publicado evaluaciones; al ser un modelo sin descargas ni validacion comunitaria, debe validarse extensamente antes de uso en produccion.
+- Sesgos conocidos: no disponibles.
+- No se dispone de datos sobre parametros activos, cuantizaciones soportadas ni formatos de pesos, lo que dificulta la planificacion de despliegue.
+- Idiomas limitados a espanol, japones e ingles; no hay informacion sobre el rendimiento relativo entre ellos.
+- El modelo es nuevo (creado el 1 de julio de 2026) y sin traccion en Hugging Face (0 descargas), por lo que el soporte de la comunidad y los ecosistemas de herramientas pueden ser limitados.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/AI-ku-official/AI-ku_V4X_Thinker_Max_35B
-- GitHub del autor (Tito-Gl1tch3r): enlace pendiente de definir según la model card ("Links TBD")
-- Logo del modelo: https://cdn-uploads.huggingface.co/production/uploads/69308506332716618d490d8b/60CfTjEEQ9TBZQ5dIy9F7.png
-- Imagen del grupo AI-ku: https://cdn-uploads.huggingface.co/production/uploads/69308506332716618d490d8b/kc4hpAQNny-EDPHK6vM-w.png
+- Dataset referenciado: https://huggingface.co/datasets/AI-ku-official/AI-ku_Master_Datasets
+- Repositorio del autor: https://huggingface.co/AI-ku-official
+- Logotipo del proyecto: https://cdn-uploads.huggingface.co/production/uploads/69308506332716618d490d8b/qxjnExI-Avz66fd3uHjqi.png
+- Paper, blog o demo: no disponible

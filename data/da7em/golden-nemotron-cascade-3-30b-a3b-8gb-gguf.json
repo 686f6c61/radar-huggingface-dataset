@@ -5,7 +5,7 @@
   "author": "Da7em",
   "url": "https://huggingface.co/Da7em/Golden-Nemotron-Cascade-3-30B-A3B-8GB-GGUF",
   "created_at": "2026-12-29T17:11:59.000Z",
-  "updated_at": "2026-12-29T18:58:08.000Z",
+  "updated_at": "2026-12-29T23:32:03.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 31577940288,

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-El modelo `gurbani-kirtan-listening-model` es una copia de respaldo, sin modificaciones, de un modelo de reconocimiento automático del habla (ASR) para panyabí (`pa`) especializado en kirtan gurbani, es decir, la recitación cantada de escrituras sij. No lo ha entrenado el autor de esta ficha (`MedRise`): el modelo original es `Gurbani-AI-sevadaar/sttm-asr-conformer-v3`, publicado inicialmente como `surindersinghssj/indicconformer-pa-v3-kirtan`, y deriva de la base `ai4bharat/indicconformer_stt_pa_hybrid_ctc_rnnt_large` de AI4Bharat.
+`gurbani-kirtan-listening-model` es una copia sin modificar del modelo de reconocimiento automático del habla `Gurbani-AI-sevadaar/sttm-asr-conformer-v3`, publicada por el usuario MedRise bajo licencia Apache 2.0. Está orientado a la transcripción de lengua punyabí (`pa`) en el contexto de la escucha de kirtan gurbani, es decir, la recitación y el canto devocional sikh.
 
-El artefacto distribuido es un único fichero ONNX (`indicconformer-pa-ctc.onnx`) en su variante CTC cuantizada a int8, de 137.677.311 bytes (unos 131 MiB), con licencia Apache 2.0 y etiquetado para la tarea `automatic-speech-recognition`. Su relevancia es práctica: garantiza que una aplicación que dependa de este reconocedor siga funcionando aunque la página original se mueva o cambie, y ofrece un despliegue ligero en entornos ONNX Runtime sin necesidad de GPU.
+El modelo se distribuye en formato ONNX (tamaño de repositorio aproximado de 0,1 GB) y se etiqueta con el pipeline `automatic-speech-recognition`. La model card no aporta información técnica adicional más allá de la declaración de licencia y de la referencia al modelo original; todos los detalles de arquitectura, entrenamiento y rendimiento deben consultarse en el repositorio de origen.
 
-La ficha se limita a lo que consta en la información disponible: es un reconocedor de voz en panyabí orientado a audio cantado, no un modelo de texto generativo ni multimodal.
+Su relevancia es limitada pero específica: cubre un nicho lingüístico y cultural poco representado en los sistemas ASR comerciales, y lo hace con pesos en formato ONNX, lo que facilita su despliegue en entornos de inferencia ligeros sin depender del ecosistema de PyTorch.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Conformer híbrido CTC/RNN-T (variante de AI4Bharat IndicConformer); el fichero distribuido es la salida CTC en ONNX |
-| Parámetros totales | No disponible (la model card no indica el recuento; el tamaño de la base es `large` dentro de IndicConformer) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no se especifica la ventana de audio máxima) |
-| Tipos de cuantización | int8 (variante CTC cuantizada incluida en el repo); no se documentan otras |
-| Idiomas soportados | Panyabí (`pa`) |
+| Arquitectura | no disponible (el nombre del modelo original sugiere Conformer, dato no confirmado en la información proporcionada) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | punyabí (`pa`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`indicconformer-pa-ctc.onnx`, 137.677.311 bytes, SHA-256 `f02eb87b75e1e6495900184597c3922306840fb903f255b7b0915dfcfd6e35cb`) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como una copia sin modificar de un reconocedor basado en la arquitectura Conformer de AI4Bharat, en su configuración híbrida CTC/RNN-T (`indicconformer_stt_pa_hybrid_ctc_rnnt_large`). El fichero servido corresponde a la cabeza CTC en formato ONNX y cuantizado a int8, lo que reduce el peso a unos 131 MiB frente a los pesos de precisión completa de la base. No se documenta en la información disponible la longitud de las capas, el número de cabezas de atención ni el tamaño exacto del vocabulario gurmukhi.
+La información proporcionada no detalla la arquitectura interna del modelo. El identificador del modelo original (`sttm-asr-conformer-v3`) apunta a un modelo de tipo Conformer, habitual en tareas de reconocimiento automático del habla, pero no se dispone de confirmación explícita ni de datos sobre número de capas, dimensión de los estados ocultos o mecanismo de atención.
 
-Tampoco se detallan las condiciones de entrenamiento del modelo original: número de horas de audio, composición del dataset, uso de aumento de datos o ajuste fino específico sobre kirtan gurbani. La única traza de linaje es la cadena de derivación: base IndicConformer en panyabí de AI4Bharat, ajuste publicado como `surindersinghssj/indicconformer-pa-v3-kirtan` y reempaquetado como `Gurbani-AI-sevadaar/sttm-asr-conformer-v3`. La copia de `MedRise` se realizó el 2026-12-17 con el propósito explícito de asegurar la disponibilidad del artefacto.
+Tampoco se han publicado en la información disponible datos sobre el corpus de entrenamiento (horas de audio, composición del dataset, proceso de anotación), ni sobre si se aplicó algún tipo de ajuste fino supervisado o técnicas de aumento de datos. El único dato operativo relevante es que el repositorio contiene una copia sin modificar de los pesos originales del proyecto Gurbani-AI-sevadaar.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en panyabí (`pa`) con salida en escritura gurmukhi.
-- Transcripción de audio cantado (kirtan gurbani) además de habla convencional, según el propósito declarado del modelo original.
-- Inferencia mediante ONNX Runtime a partir de un único fichero int8, apta para CPU.
-- No se documenta soporte de puntuación, diarización de hablantes, detección de actividad de voz ni marcas de tiempo por palabra.
-- No dispone de tool calling, modo de razonamiento, capacidades de agente ni procesamiento multimodal (visión o audio generativo).
-- El alcance lingüístico se limita al panyabí; no se declaran capacidades multilingües.
+- Reconocimiento automático del habla en punyabí (`pa`), orientado a recitación y canto gurbani.
+- Transcripción de audio a texto mediante el pipeline `automatic-speech-recognition`.
+- Ejecución en formato ONNX, compatible con runtimes de inferencia que no requieren PyTorch.
+- No se documentan capacidades de generación de texto, razonamiento, código o matemáticas: el modelo es exclusivamente ASR.
+- No se documenta soporte de tool calling, function calling ni comportamiento de agente.
+- No se documenta modo de razonamiento ni etiquetas think.
+- Capacidades multilingües: no disponibles; solo se declara punyabí.
 
 ## Casos de uso
 
-- Subtitulado de retransmisiones de kirtan: el modelo transcribe en gurmukhi el audio de sesiones grabadas o en directo, permitiendo generar subtítulos para vídeos de gurdwaras y canales de difusión.
-- Archivado y búsqueda de grabaciones: convertir horas de kirtan en texto indexable para localizar composiciones, shabads o fragmentos concretos por búsqueda textual.
-- Aplicaciones móviles de escucha devocional: el fichero ONNX int8 de unos 131 MiB se integra en apps que ejecutan ONNX Runtime en el dispositivo, sin depender de servicios en la nube.
-- Generación de transcripciones para estudios y traducción posterior: obtener la transcripción panyabí como paso previo a pipelines de traducción o anotación académica.
-- Accesibilidad para personas sordas o con dificultad auditiva en ceremonias retransmitidas, mediante subtítulos generados en tiempo casi real si la latencia del entorno lo permite.
-- Continuidad de servicio en producción: al ser una copia de respaldo verificable por SHA-256, permite fijar el artefacto en un despliegue y evitar roturas si la página original cambia o desaparece.
-- Evaluación comparativa de ASR en panyabí cantado: servir como referencia reproducible en experimentos con ONNX Runtime frente a otros reconocedores.
+- Transcripción de grabaciones de kirtan en gurdwaras: el modelo puede procesar audio de recitación devocional y convertirlo en texto punyabí, lo que facilita archivar y buscar sesiones largas de kirtan.
+- Subtitulado de vídeos y directos de kirtan: permite generar subtítulos automáticos en punyabí para retransmisiones de ceremonias sikh, reduciendo el trabajo manual de transcripción.
+- Indexación de archivos de audio históricos: digitalizar colecciones de grabaciones gurbani y hacerlas consultables por texto para investigadores y comunidades.
+- Asistencia a la comprensión en entornos educativos: apoyar a estudiantes de punyabí o de tradición sikh con transcripciones de referencia de recitaciones y textos.
+- Despliegue en dispositivos de bajo consumo: al distribuirse en ONNX, puede integrarse en aplicaciones de escritorio o servidores ligeros mediante ONNX Runtime, sin necesidad de GPUs de gran tamaño.
+- Creación de herramientas comunitarias de búsqueda: indexar transcripciones para localizar versos o pasajes concretos dentro de un corpus de kirtan.
+- Evaluación comparativa de ASR multilingüe: servir como baseline específico para medir el rendimiento de sistemas generalistas en punyabí y en dominio religioso.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en modo CPU; el fichero int8 ocupa 137.677.311 bytes (unos 131 MiB), por lo que la huella en memoria es del orden de unos cientos de MiB incluyendo el runtime y los buffers de audio.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX pequeño, cualquier GPU con soporte de ONNX Runtime (por ejemplo, GTX 1650 o superiores) puede ejecutarlo, aunque el caso natural es CPU.
-- Cabe holgadamente en GPU de consumo e incluso en dispositivos móviles y sistemas embebidos.
-- Opciones de despliegue: ONNX Runtime (Python, C++, Java, JavaScript y móvil). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un reconocedor ASR de este formato.
-- Latencia y throughput: no disponibles; dependen del hardware, de la duración del audio y de la implementación de preprocesado.
+- VRAM estimada para inferencia: no disponible; con un repositorio de 0,1 GB, el modelo es muy ligero, pero no se detalla la memoria necesaria ni la cuantización empleada.
+- GPU recomendadas: no disponible.
+- Ejecución en GPU de consumo: no disponible, aunque el tamaño del repositorio indica que sería viable en hardware modesto; no hay confirmación de requisitos mínimos.
+- Opciones de despliegue: ONNX Runtime es la opción directa dada la naturaleza del formato. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Cuantización / formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `MedRise/gurbani-kirtan-listening-model` | ASR Conformer CTC (copia) | Panyabí | int8, ONNX | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| `Gurbani-AI-sevadaar/sttm-asr-conformer-v3` | ASR Conformer (original ajustado a kirtan) | Panyabí | No disponible | Apache 2.0 según el autor original | Hugging Face |
-| `surindersinghssj/indicconformer-pa-v3-kirtan` | ASR Conformer (publicación inicial) | Panyabí | No disponible | No disponible | Hugging Face |
-| `ai4bharat/indicconformer_stt_pa_hybrid_ctc_rnnt_large` | ASR Conformer híbrido CTC/RNN-T | Panyabí y otros idiomas índicos | Pesos de precisión completa (no detallado) | No disponible en la información proporcionada | Hugging Face |
+| MedRise/gurbani-kirtan-listening-model | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (ONNX) |
+| Gurbani-AI-sevadaar/sttm-asr-conformer-v3 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas ASR en punyabí de código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada no incluye datos de benchmarks ni de otros modelos comparables en punyabí, por lo que no es posible ofrecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es una copia de terceros sin modificar: los méritos y posibles defectos corresponden a los autores originales, y cualquier corrección debe buscarse en el repositorio de origen.
-- Solo cubre panyabí; el audio en otros idiomas o con mezcla de idiomas no está soportado.
-- Al ser un modelo CTC int8, la precisión puede ser inferior a la de la variante de precisión completa o a la cabeza RNN-T de la base híbrida; no se han publicado métricas que lo cuantifiquen.
-- No se documentan sesgos, tasas de error (WER/CER) ni comportamiento con acentos, ruido de fondo o múltiples voces simultáneas.
-- Riesgo de transcripciones erróneas en términos técnicos o nombres propios del gurbani; conviene revisión humana en usos editoriales o religiosos.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda conservar la atribución a los autores originales y citar el modelo base.
-- El repositorio no tiene descargas ni likes y fue creado y actualizado el mismo día (2026-12-26), por lo que no existe validación comunitaria del artefacto; verificar el SHA-256 antes de desplegar.
-- No se documenta el preprocesado de audio esperado (frecuencia de muestreo, normalización), lo que puede provocar errores de integración si se asume otra configuración.
+- Sesgos known: no se documentan sesgos específicos, pero al ser un modelo entrenado en un dominio concreto (gurbani), su rendimiento fuera de ese dominio lingüístico y acústico es incierto.
+- Riesgo de alucinación: los modelos ASR pueden producir transcripciones incorrectas o inventar palabras cuando el audio es ruidoso; no se han publicado tasas de error (WER/CER).
+- Limitaciones de idioma: solo se declara punyabí (`pa`); no hay soporte documentado para otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, con obligación de conservar avisos de licencia y atribución. El repositorio es una copia sin modificar del modelo original, por lo que las obligaciones de atribución se aplican a los autores originales.
+- Caveat para producción: la model card no incluye información sobre preprocesado de audio, tasa de muestreo esperada ni formato de entrada exacto; además, el repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria.
+- La fecha de creación es el 26 de diciembre de 2026, por lo que el modelo es muy reciente y no hay evidencia pública de calidad en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MedRise/gurbani-kirtan-listening-model
-- Modelo original: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v3
-- Publicación inicial: https://huggingface.co/surindersinghssj/indicconformer-pa-v3-kirtan
-- Modelo base: https://huggingface.co/ai4bharat/indicconformer_stt_pa_hybrid_ctc_rnnt_large
+- Modelo original (referenciado en la model card): https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v3

@@ -5,7 +5,7 @@
   "author": "Beer-Gut-Boomer",
   "url": "https://huggingface.co/Beer-Gut-Boomer/Cascade-3-30B-A3B-Pascal-sm61-GGUF",
   "created_at": "2026-12-28T08:53:12.000Z",
-  "updated_at": "2026-12-29T01:45:00.000Z",
+  "updated_at": "2026-12-29T05:48:08.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 15,
-  "downloads_30d": 0,
+  "downloads_30d": 594,
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",

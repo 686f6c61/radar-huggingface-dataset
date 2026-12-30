@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "rispectrum/Hand",
+  "slug": "rispectrum-hand",
+  "author": "rispectrum",
+  "url": "https://huggingface.co/rispectrum/Hand",
+  "created_at": "2026-12-29T22:44:32.000Z",
+  "updated_at": "2026-12-29T23:03:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "keypoint-detection",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "computer-vision",
+    "hand-pose-estimation",
+    "hand-keypoints",
+    "3d-hand-pose",
+    "hand-object-interaction",
+    "egocentric-vision",
+    "research",
+    "keypoint-detection",
+    "en",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 850375,
+  "storage_human": "850375 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "calligraphy 和 chirography 的区别是什么？ - 知乎",
+      "url": "https://www.zhihu.com/question/35477659",
+      "snippet": "Calligraphy: beautiful handwriting one does with a special pen or brush; the art of producing this 书法；书法艺术 可能看上去他们的释 …"
+    }
+  ]
+}

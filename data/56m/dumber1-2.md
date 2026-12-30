@@ -1,83 +1,87 @@
 # 56m/Dumber1.2
 
 ## Resumen
+Dumber1.2 es un modelo de lenguaje experimental publicado por el usuario 56m en Hugging Face el 26 de diciembre de 2026. La model card lo etiqueta con la arquitectura "looped_llama", una variante de transformer Llama con mecanismo de bucles; los metadatos del Hub indican 2.140.096 parámetros totales, lo que lo sitúa en la categoría de modelos extremadamente pequeños, orientados a pruebas de concepto más que a uso en producción. No se documentan capacidades conversacionales ni de razonamiento en la información disponible.
 
-Dumber1.2 es un modelo de lenguaje publicado en Hugging Face por el usuario 56m el 26 de diciembre de 2026. La model card es practicamente vacia: unicamente declara una licencia personalizada (`dumber-community-license-1.0`) y no aporta descripcion, datos de entrenamiento ni resultados. Los metadatos del Hub indican que se trata de un modelo con arquitectura declarada como `looped_llama` y codigo personalizado (`custom_code`), lo que apunta a una variante experimental de LLaMA con capas reutilizadas en bucle.
+El modelo se distribuye en formato safetensors con código personalizado (require custom_code) y bajo una licencia propia denominada dumber-community-license-1.0, de la que no se detallan condiciones en los metadatos. Cuenta con 199 descargas y 0 likes en el momento de la publicación, lo que refleja su carácter reciente y escasamente adoptado.
 
-El dato mas relevante es su tamano: los metadatos del Hub cifran los parametros de los pesos completos en 2.140.096 (2,14 M), lo que lo sitúa en la gama muy pequena, propia de modelos de juguete o prototipos de investigacion, y el tamano del repositorio figura como 0.0 GB. Se publica en formato safetensors junto a codigo propio necesario para instanciar la arquitectura.
+Su relevancia ahora es limitada: se trata de un experimento arquitectónico (bucles en bloques Llama) con un tamaño de 2,1 millones de parámetros que, según los benchmarks publicados, rinde cerca o por debajo del nivel de azar en tareas de razonamiento común, lo que confirma su naturaleza de prototipo de investigación.
 
-Su relevancia practica es limitada: no hay pipeline declarado, no se indican idiomas ni hay documentacion tecnica que permita evaluar calidad o idoneidad para tareas reales. Se incluye aqui por completitud del catalogo de modelos open source y como referencia de arquitecturas looped.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | looped_llama (variante de LLaMA con bucle, segun tag del Hub; requiere `custom_code`) |
-| Parametros totales | 2.140.096 (2,14 M; metadatos del Hub) |
-| Parametros activos | no disponible |
+| Arquitectura | looped_llama (transformer Llama con bucles, código personalizado) |
+| Parámetros totales | 2.140.096 (2,14 M) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | dumber-community-license-1.0 (campo `license: other`, con enlace a LICENSE) |
-| Formato de pesos | safetensors |
+| Licencia | dumber-community-license-1.0 (licencia propia, "other") |
+| Formato de pesos | safetensors con custom_code |
 
 ## Arquitectura y entrenamiento
+La model card clasifica el modelo como "looped_llama", lo que implica un transformer basado en Llama en el que algún bloque se aplica de forma iterativa (bucle) en lugar de una pila estándar de capas. No se proporciona el número de capas, dimensiones de atención, número de cabezas ni la configuración del bucle (número de iteraciones o método de compartición de pesos).
 
-La etiqueta `looped_llama` sugiere una arquitectura derivada de LLaMA en la que las capas se aplican de forma repetida (recursiva o en bucle) antes de producir la salida, con implementacion no estandar que obliga a cargar codigo personalizado (`custom_code`, `trust_remote_code`). No hay informacion en la model card sobre el numero de bloques, dimensiones de atencion, mecanismo de atencion, funcion de activacion ni sobre si se emplean tecnicas como atencion lineal o decodificacion especulativa.
-
-Tampoco se documentan datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni procedimiento de alineacion (RLHF, DPO o similares), ni si el modelo es base o ha pasado por instrucciones. El tamano declarado (2,14 M de parametros) es coherente con un experimento arquitectonico de laboratorio mas que con un modelo de produccion, pero se desconoce por completo el regimen de entrenamiento.
+No hay información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de alineamiento como RLHF o DPO. Tampoco se describe ningún método de decodificación especulativa, atención lineal u otra innovación técnica más allá de la propia arquitectura con bucles.
 
 ## Capacidades
-
-- Generacion de texto a nivel estructural: la arquitectura es un decoder transformer tipo LLaMA, por lo que teoricamente produce texto autorregresivo, aunque no hay evidencia publicada de calidad.
-- Razonamiento, codigo, matematicas o vision: no disponible; no se declara ninguna de estas capacidades.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los idiomas soportados figuran como no disponibles.
-- Modo "thinking" u otras capacidades especiales: no disponible; la model card no menciona etiquetas think ni otros modos.
+- Generación de texto básica: no se documenta ningún ejemplo de uso ni plantilla de prompt en la información disponible.
+- Tool calling / function calling: no disponible.
+- Razonamiento agéntico o multi-paso: no disponible; los benchmarks disponibles sugieren rendimiento débil en tareas de razonamiento.
+- Capacidades multilingües: no disponibles (los idiomas no están documentados).
+- Capacidades especiales (modo pensamiento, visión, audio): no disponibles.
+- Completado de tareas de opción múltiple evaluadas: ARC, HellaSwap y PIQA, con resultados cercanos al azar.
 
 ## Casos de uso
-
-- Investigacion sobre arquitecturas looped: el modelo sirve como referencia minima y reproducible para estudiar el comportamiento de un LLaMA con capas reutilizadas, cargando el codigo propio con `trust_remote_code` y comparando frente a un transformer estandar de tamano equivalente.
-- Prototipado de pipelines de carga personalizada: util para validar en entorno aislado como funciona la integracion de `custom_code` con `transformers` antes de llevarla a modelos mayores.
-- Docencia y experimentacion academica: su huella de 2,14 M parametros permite ejecutarlo en CPU y observar los efectos del bucle de capas en un aula o notebook sin requisitos de GPU.
-- Pruebas de cuantizacion y empaquetado: comprobar si convertidores y utilidades de exportacion (safetensors a otros formatos) manejan modelos con codigo personalizado, aunque no se documentan formatos cuantizados.
-- Analisis de licencias: estudio de como se aplican licencias comunitarias personalizadas en repositorios sin documentacion tecnica.
-- No se recomienda su empleo en atencion al cliente, generacion de codigo en produccion, agentes ni tareas multilingues: no existe informacion que respalde ninguna de esas capacidades.
+- Investigación sobre arquitecturas con bucles: el modelo sirve para estudiar el efecto de reutilizar bloques transformer en modelos diminutos, comparando su rendimiento frente a configuraciones estándar del mismo tamaño de parámetros.
+- Docencia y divulgación: con 2,14 M de parámetros, puede ejecutarse en cualquier portátil y usarse en clase para ilustrar cómo se diseña y publica un modelo en Hugging Face con código personalizado.
+- Pruebas de infraestructura de despliegue: útil como modelo de juguete para validar pipelines de carga con custom_code y safetensors antes de pasar a modelos grandes.
+- Evaluación de licencias poco habituales: la licencia dumber-community-license-1.0 permite a equipos jurídicos o de open source examinar un caso práctico de licencia propia no estándar.
+- Reproducción de benchmarks pequeños: los datos de ARC, HellaSwap y PIQA con 0-shot permiten reproducir una evaluación lm-eval-harness ligera sin apenas requisitos de cómputo.
+- Generación de texto de prueba en demos: puede integrarse en prototipos de interfaz para verificar el flujo de inferencia, aunque no se recomienda para respuestas de calidad por su bajo rendimiento en los benchmarks.
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card (evaluación 0-shot, filtro "none"):
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Tarea | Métrica | Valor | StdErr |
+|---|---|---|---|
+| ARC Challenge | acc | 0,1664 | ± 0,0109 |
+| ARC Challenge | acc_norm | 0,2133 | ± 0,0120 |
+| ARC Easy | acc | 0,3085 | ± 0,0095 |
+| ARC Easy | acc_norm | 0,3110 | ± 0,0095 |
+| HellaSwap | acc | 0,2732 | ± 0,0044 |
+| HellaSwap | acc_norm | 0,2773 | ± 0,0045 |
+| PIQA | acc | 0,5609 | ± 0,0116 |
+| PIQA | acc_norm | 0,5441 | ± 0,0116 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los valores de ARC Challenge acc_norm (0,21) y ARC Easy (0,31) frente a una línea base aleatoria (0,25 en ARC Easy) o de referencia de modelos comerciales evidencian un rendimiento muy bajo, coherente con los 2,14 M de parámetros.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 2,14 M de parametros, el peso en float32 ocupa aproximadamente 8,6 MB; en float16 unos 4,3 MB; cabe con holgura en cualquier dispositivo, incluida CPU.
-- GPU recomendadas: no se requiere GPU; cualquier GPU consumer (por ejemplo, series GTX/RTX) o incluso una CPU moderna es suficiente para la inferencia. La ausencia de datos sobre contexto impide estimar memoria del KV cache.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer y en CPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la unica via documentada implicitamente por el tag `custom_code`. No hay constancia de compatibilidad con vLLM, llama.cpp, Ollama o TGI, y la ausencia de confirmacion de GGUF dificulta llama.cpp/Ollama.
-- Latencia y throughput estimados: no disponibles; no hay datos de benchmark ni de hardware de referencia.
+- VRAM estimada para inferencia: inferior a 1 GB incluso en FP32 (2,14 M × 4 bytes ≈ 8,6 MB de pesos), más los buffers del código personalizado.
+- GPU recomendadas: cualquier GPU, incluso integradas; A100, H100 o RTX 4090 son completamente innecesarias.
+- Cabe en cualquier tarjeta consumer GPU y en CPU sin problema.
+- Opciones de despliegue: al usar código personalizado (custom_code), Hugging Face Transformers con `trust_remote_code=True` es la vía natural; la exportación a GGUF, vLLM, Ollama o TGI no está documentada ni garantizada.
+- Latencia y throughput: no disponibles; por el tamaño, la inferencia en CPU es prácticamente instantánea, pero se desconoce la velocidad efectiva del bucle interno.
 
 ## Comparativa con modelos similares
+No se han documentado modelos comparables de arquitectura looped_llama en la información proporcionada. A título orientativo y con datos no disponibles para el caso concreto, el modelo se sitúa en el rango de parámetros de modelos de prueba como los del tutorial de nanoGPT (por debajo de 10 M), pero no se dispone de una comparativa detallada ni de resultados publicados de esos modelos en las mismas tareas.
 
-No disponible. No se aportan modelos comparables de la misma arquitectura ni del mismo regimen de entrenamiento; los referentes habituales de gama muy pequena (por ejemplo, modelos tipo nanoGPT o micro-LLM de investigacion) no aparecen citados en la informacion proporcionada, por lo que no se incluyen datos de comparacion.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos de rendimiento |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 56m/Dumber1.2 | 2,14 M | no disponible | dumber-community-license-1.0 | Hugging Face, 0 descargas | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Dumber1.2 (56m) | 2,14 M | no disponible | ARC-C acc_norm 0,21; PIQA acc 0,56 | dumber-community-license-1.0 | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; no hay documentacion de dataset ni de evaluacion de sesgos.
-- Riesgo de alucinacion: alto por extrapolacion, dado que con 2,14 M de parametros y sin datos de entrenamiento publicados no cabe esperar fiabilidad factual.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas son desconocidos, por lo que no se puede garantizar el funcionamiento en un idioma concreto ni en conversaciones largas.
-- Restricciones de licencia: la licencia `dumber-community-license-1.0` es personalizada y el repositorio solo enlaza al archivo LICENSE; deben revisarse los terminos exactos antes de cualquier uso comercial, ya que no se conocen sus clausulas.
-- Codigo personalizado: la carga requiere ejecutar codigo del repositorio (`custom_code`), lo que implica riesgo de seguridad en entornos no aislados.
-- Cero adopcion verificable: 0 descargas y 0 likes en el Hub en la fecha de publicacion, sin pipeline declarado ni model card descriptiva.
-- Idoneidad para produccion: no se recomienda su uso en produccion; carece de benchmarks, de documentacion de entrenamiento y de garantias de calidad.
+- Rendimiento muy bajo: ARC Challenge acc_norm 0,21 y ARC Easy acc_norm 0,31 indican que el modelo apenas supera o iguala el azar en razonamiento común; no es apto para respuestas fiables.
+- Riesgo de alucinación alto: con 2,14 M de parámetros y sin alineamiento documentado, la generación de texto carece de coherencia factual.
+- Idiomas no documentados: se desconoce si el entrenamiento cubre castellano, inglés u otros idiomas.
+- Contexto no especificado: no se indica la longitud máxima de secuencia, lo que impide conocer si admite conversaciones multi-turno.
+- Licencia: dumber-community-license-1.0 es una licencia propia con condiciones no publicadas en los metadatos; es obligatorio revisar el archivo LICENSE antes de cualquier uso comercial o redistribución.
+- Código personalizado: requiere `trust_remote_code=True` en Transformers, lo que implica ejecutar código del autor del repositorio; conviene auditar ese código antes de cargarlo.
+- No apto para producción: la ausencia de evaluación en tareas de generación abierta, instrucciones, código o matemáticas desaconseja su uso fuera de experimentación.
+- Repo de 0,0 GB y escasa tracción (199 descargas, 0 likes): no hay comunidad ni soporte que avale el mantenimiento.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/56m/Dumber1.2
-- Licencia (referenciada en el repositorio): https://huggingface.co/56m/Dumber1.2/blob/main/LICENSE
-- Otros enlaces (papers, blog, repositorio de codigo, demo): no disponibles en la informacion proporcionada.
+- Licencia (referenciada en el repo): archivo LICENSE dentro del propio repositorio de Hugging Face
+- Paper, blog, demo o repositorio adicionales: no disponibles en la información proporcionada

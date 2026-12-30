@@ -2,100 +2,105 @@
 
 ## Resumen
 
-chronochem es un navegador de retrosíntesis offline desarrollado por el usuario dimpablo, construido sobre embeddings congelados de MoLFormer-XL. No es un modelo de lenguaje generativo al uso, sino un sistema de recuperación y navegación química que descompone cada molécula en una esfera base de scaffold (B en S^127) y una fibra de estequiometría y entorno (F en R^64), unidas mediante una conexión bilineal de Ehresmann.
+chronochem es un navegador de retrosíntesis offline denominado Quasimetric Causal Fiber Bundle Retrosynthesis Navigator (QCFB), desarrollado por el usuario dimpablo. No es un modelo de lenguaje generativo al uso: combina embeddings congelados de MoLFormer-XL con una esfera de andamiaje base compacta B en S^127, una fibra estoicométrica y de entorno F en R^64, una conexión bilineal de Ehresmann Γ(db, f) y un Interval Quasimetric Embedding (IQE) cuyas lemas de asimetría están verificados formalmente en Lean 4 puro.
 
-Su innovación principal es el uso de un Interval Quasimetric Embedding (IQE) con asimetría controlada, cuyas propiedades matemáticas están verificadas formalmente en Lean 4 (lemas de cono de inclusión, coborde de Hodge, criterio de reversibilidad y telescopado de caminos). Esta asimetría permite distinguir direccionalmente rutas sintéticas hacia objetivos, algo que las métricas simétricas clásicas no capturan.
+El sistema resuelve la búsqueda de rutas sintéticas plausibles entre moléculas (por ejemplo, de un compuesto de partida disponible en stock a un producto objetivo) sobre un monolito binario autocontenido `.qcfb` de 65,6 MB que indexa 144.140 moléculas canónicas, 13.645 de ellas en stock. La relevancia actual radica en que permite consultas interactivas de retrosíntesis sin SQLite ni PyTorch en tiempo de consulta, usando `mmap`, y con garantías matemáticas verificadas en Lean 4 sobre la asimetría de la cuasimetría utilizada para puntuar rutas.
 
-El proyecto incluye un monolito binario autocontenido de 65,6 MB (formato `.qcfb`) con 144.140 moléculas canónicas, 13.645 de ellas en stock, consultable mediante mmap sin PyTorch ni SQLite en tiempo de consulta. Está publicado con licencia MIT y soporta inglés, ruso y chino.
+El proyecto está en versión temprana (repositorio v0.1.0, creado el 27 de diciembre de 2026), con 0 descargas y 0 likes en Hugging Face en la información disponible, y se distribuye bajo Business Source License 1.1 en lugar de una licencia de código abierto estándar.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema de navegación geométrica (fibrado causal quasimétrico QCFB) sobre encoder químico MoLFormer-XL congelado, espacio base B en S^127 y fibra F en R^64 |
-| Parámetros totales | No disponible (el componente entrenable es el IQE y la conexión Γ/Φ; el encoder MoLFormer-XL está congelado) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje con ventana de contexto; opera sobre moléculas individuales y caminos de longitud variable) |
-| Tipos de cuantización | No disponible; el monolito `.qcfb` se distribuye en binario autocontenido; los residuos Lean 4 se reportan en `float32` |
-| Idiomas soportados | Inglés, ruso, chino (interfaz CLI y documentación) |
-| Licencia | MIT |
-| Formato de pesos | Monolito binario `.qcfb` (65,6 MB, mmap) y código Python instalable vía `pip install -e .` |
+| Arquitectura | Embeddings congelados de MoLFormer-XL + esfera de andamiaje B en S^127 + fibra F en R^64 (conexión bilineal de Ehresmann Γ) + Interval Quasimetric Embedding (IQE) |
+| Parametros totales | No disponible (no se reportan parámetros del modelo; sí el tamaño del monolito binario: 65,6 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de contexto; opera sobre búsqueda en el índice de 144.140 moléculas) |
+| Tipos de cuantizacion | No disponible (el monolito `.qcfb` es un binario autocontenido; la demo usa `float32` en los residuos Lean 4) |
+| Idiomas soportados | En, ru, zh (interfaz CLI y documentación en inglés, ruso y chino simplificado) |
+| Licencia | BSL-1.1 (Business Source License 1.1) |
+| Formato de pesos | Monolito binario propio `.qcfb` (con `mmap`), verificado con `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El sistema se articula como un fibrado causal: cada molécula se proyecta a un punto en una esfera base B de dimensión 127 (scaffold) y a una fibra F de dimensión 64 (estequiometría y entorno químico). Una conexión bilineal de Ehresmann Γ(db, f) modela el transporte entre fibras a lo largo de caminos en la base. Sobre esta estructura se define una métrica cuasimétrica intervalar (IQE) cuya asimetría d_IQE(u,v) − d_IQE(v,u) = Φ(u) − Φ(v) está formalmente demostrada en Lean 4.
+chronochem construye un espacio de representación jerárquico en el que cada molécula se descompone en una coordenada base b en una esfera de andamiaje B de dimensión 127 (S^127) y una coordenada de fibra f en R^64 que codifica información estoicométrica y de entorno. Sobre ese fibrado se define una conexión bilineal de Ehresmann Γ(db, f) que permite paralelizar el transporte entre fibras a lo largo de una ruta sintética. La puntuación de rutas utiliza un Interval Quasimetric Embedding (IQE) que introduce asimetría direccional: la distancia de A a B no tiene por qué coincidir con la de B a A, lo que encaja con la naturaleza direccional de una retrosíntesis.
 
-Los datos de entrenamiento no se detallan en la documentación disponible; se menciona que el corpus del monolito contiene 144.140 moléculas canónicas (13.645 en stock) y que los benchmarks se evalúan sobre 120 árboles PaRoutes n1 de dos pasos no vistos, con un pool de 1.650 candidatos. Se han verificado formalmente cuatro lemas en Lean 4 (`formal/iqe_asymmetry.lean`): cono de inclusión, coborde de Hodge, criterio de reversibilidad y telescopado de caminos, con residuos L2 de 2,38e-6 y deriva L4 de 1,91e-6 en float32. No se reporta uso de RLHF ni DPO.
+La parte formal del proyecto reside en cuatro lemas verificados en Lean 4 (`formal/iqe_asymmetry.lean`): la inclusion cone (d_k(u, v) = 0 si y solo si I_k(u) ⊆ I_k(v)), el Hodge coboundary (la diferencia de distancias IQE en ambos sentidos es igual a Φ(u) − Φ(v)), el criterio de reversibilidad (d_IQE(u, v) = d_IQE(v, u) si y solo si Φ(u) = Φ(v)) y el path telescoping (los ciclos cerrados tienen asimetría total nula; en caminos abiertos c → x → a, la penalización no lineal de cono hinge(x) = ReLU(Φ(c) − Φ(x)) + ReLU(Φ(x) − Φ(a)) es la que guía la navegación). Los residuos en `float32` de la verificación Lean 4 son L2-err = 2,38 × 10^-6 y L4-drift = 1,91 × 10^-6.
+
+No hay información disponible sobre el número de tokens, la composición del dataset ni el uso de RLHF/DPO. Sí se indica que las variantes `v2`, `v3` y `v4` se evalúan sobre 120 árboles n1 de PaRoutes en dos pasos no vistos, con un pool de 1650 moléculas, y que `v4` congela B y añade Gamma/Phi.
 
 ## Capacidades
 
-- Navegación de retrosíntesis: encuentra rutas sintéticas desde moléculas de partida (from) hasta objetivos (to) en un pool de 144k moléculas.
-- Búsqueda direccional asimétrica: la métrica IQE distingue el sentido de una ruta sintética (forward vs. reverse), con penalización no lineal `hinge(x)` que evita los artefactos del telescopado lineal en caminos abiertos.
-- Cálculo de descriptores de scaffold y estequiometría mediante el fibrado base/fibra.
-- Filtrado en dos etapas opcional (prefilter) con `--prefilter 2048` para consultas sub-segundo, manteniendo el modo de escaneo completo exacto por defecto.
-- Gestión de biblioteca de moléculas: añadir compuestos y marcarlos como stock (`--add`, `--stock`).
-- Interfaz interactiva REPL (`--repl`) con comandos `/fast`, `/exact`, `/lang`, `/top`, `/help`, `/q`.
-- Verificación formal: los lemas de asimetría están demostrados en Lean 4 puro.
-- Multilingüe en la interfaz: inglés, ruso y chino.
-- Operación completamente offline sin dependencias de PyTorch ni SQLite en tiempo de consulta.
+- Búsqueda de rutas de retrosíntesis entre moléculas sobre un índice de 144.140 compuestos (13.645 en stock).
+- Búsqueda de puentes (bridge search) entre un compuesto de partida y un objetivo, con parámetros de penalización `--sb`, `--sg` y `--sh`.
+- Añadido de moléculas al stock desde la CLI (`--add ... --stock`).
+- Scan exacto completo por defecto (`--prefilter 0`) y prefiltrado opcional de dos etapas (`--prefilter 2048`) para consultas interactivas.
+- Modo demostración (`--demo`) y modo REPL interactivo (`--repl`) con comandos `/fast`, `/exact`, `/lang`, `/top` y `/help`.
+- Interfaz multilingüe en inglés, ruso y chino simplificado.
+- Navegación offline con `mmap` sin SQLite ni PyTorch en tiempo de consulta.
+- No dispone de generación de texto, tool calling, visión, audio ni razonamiento general: es un buscador especializado en química.
 
 ## Casos de uso
 
-- Planificación retrosintética asistida: dado un compuesto objetivo (por ejemplo, `BrCCCCCCOCCCCC#Cc1cnccn1`), el sistema recupera rutas candidatas de dos pasos hacia moléculas en stock, priorizando las que tienen menor penalización de asimetría.
-- Diseño de librerías focalizadas: se pueden añadir moléculas propias con `--add` y marcarlas como stock para evaluar si un conjunto comercial cubre los objetivos de un proyecto de discovery.
-- Integración en pipelines de quimioinformática offline: al funcionar con un monolito de 65,6 MB consultable por mmap, encaja en entornos air-gapped o de laboratorio sin acceso a red ni GPU dedicada.
-- Exploración de rutas con restricciones de entorno: la fibra estequiométrica de 64 dimensiones permite filtrar candidatos por compatibilidad de condiciones y reactivos, útil para tamizar rutas por viabilidad práctica.
-- Docencia e investigación en métricas químicas: los lemas Lean 4 y el código verificable sirven como base reproducible para estudiar métricas asimétricas en espacios moleculares.
-- Evaluación comparativa de algoritmos de retrosíntesis: el benchmark PaRoutes n1 de 120 árboles y pool de 1.650 permite medir R@1, R@5, R@10 y MRR frente a otros métodos.
+- Planificación de rutas sintéticas en laboratorio: dado un producto objetivo, el sistema devuelve las mejores rutas de dos pasos hacia compuestos de partida disponibles en stock, con puntuación IQE y penalización de cono para filtrar intermediarios con Φ fuera del intervalo c → a.
+- Búsqueda de puentes entre compuestos: para dos moléculas dadas (`--from` y `--to`), chronochem identifica intermediarios plausibles que conecten ambas, algo útil para diseñar síntesis convergentes o para explorar análogos estructurales.
+- Filtrado de intermediarios en pipelines de química computacional: la penalización hinge(x) = ReLU(Φ(c) − Φ(x)) + ReLU(Φ(x) − Φ(a)) descarta intermedios con asimetría fuera del cono esperado, reduciendo falsos positivos antes de enviar candidatos a métodos DFT o a síntesis real.
+- Verificación offline en entornos aislados: el monolito `.qcfb` de 65,6 MB se puede distribuir con `SHA256SUMS` y ejecutarse sin red ni dependencias pesadas, adecuado para laboratorios con acceso restringido a internet.
+- Exploración interactiva con REPL: los comandos `/fast`, `/exact` y `/top` permiten consultar el índice de 144k moléculas con tiempos de ~0,59 s en búsqueda de stock y ~1,59 s en búsqueda de puente con prefiltro de 2048 (datos del autor).
+- Integración en proyectos que requieran verificación formal: las lemas de IQE en Lean 4 permiten auditar las garantías de asimetría en pipelines que exijan propiedades matemáticamente demostradas, más allá de heurísticas de ML.
+- Añadir compuestos propios al catálogo: `chronochem --add 'CC(=O)Oc1ccccc1C(=O)O' --stock` incorpora nuevas moléculas al stock para considerarlas en búsquedas posteriores.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 120 árboles PaRoutes n1 de dos pasos no vistos, pool=1.650:
+Resultados del autor sobre 120 árboles n1 de PaRoutes de dos pasos no vistos, con pool = 1650:
 
-| Modelo | USPTO `fwd<rev` | AUC | Φ(a > b > c) vs rev | R@1 | R@5 | R@10 | MRR (med) |
+| Modelo | USPTO `fwd<rev` | AUC | Φ(a > b > c) (vs rev) | R@1 | R@5 | R@10 | MRR (med) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| v2 (baseline) | 57,7% | 0,8851 | 28,3% (10,0%) | 45,0% | 75,0% | 81,7% | 0,5858 (2) |
-| v3 (unfrozen B) | 76,0% | 0,9263 | 49,2% (5,0%) | 45,0% | 70,8% | 78,3% | 0,5735 (2) |
-| v4 (frozen B + Γ/Φ) | 76,0% | 0,9196 | 55,8% (5,0%) | 48,3% | 76,7% | 81,7% | 0,6081 (2) |
+| `v2` (baseline) | 57.7% | 0.8851 | 28.3% (10.0%) | 45.0% | 75.0% | 81.7% | 0.5858 (2) |
+| `v3` (B sin congelar) | 76.0% | **0.9263** | 49.2% (5.0%) | 45.0% | 70.8% | 78.3% | 0.5735 (2) |
+| **`v4` (B congelado + Gamma/Phi)** | **76.0%** | 0.9196 | **55.8%** (5.0%) | **48.3%** | **76.7%** | **81.7%** | **0.6081 (2)** |
 
-Residuos Lean 4 en float32: L2-err = 2,38e-6, L4-drift = 1,91e-6.
+Residuos en `float32` de la verificación Lean 4: L2-err = 2,38 × 10^-6, L4-drift = 1,91 × 10^-6. El framework de evaluación son los árboles n1 de PaRoutes de dos pasos con 120 árboles y pool de 1650 moléculas.
+
+No se han publicado resultados de benchmarks con estándares generales (MMLU, HumanEval, GSM8K y similares), ya que no es un modelo de lenguaje generalista.
 
 ## Requisitos de hardware
 
-- Inferencia CPU-only: el monolito `.qcfb` opera por mmap sin GPU obligatoria; 65,6 MB de almacenamiento y memoria proporcional al mapeo.
-- Escaneo completo exacto (`--prefilter 0`) sobre 144k moléculas: consulta en el orden de segundos según la documentación (medidos ~1,59 s para bridge y ~0,59 s para stock en su test).
-- Prefiltro de dos etapas (`--prefilter 2048`): consultas sub-segundo manteniendo los mismos top-3 hits en las pruebas reportadas.
-- GPU recomendadas: no disponibles ni necesarias; el sistema no requiere CUDA en tiempo de consulta.
-- Despliegue: binario CLI `qcfb-nav` instalado con `pip install -e .`; no requiere vLLM, Ollama ni TGI.
-- Compatibilidad con consumer GPU/CPU: sí, funciona en CPU estándar; no se reportan requisitos mínimos de RAM.
+- VRAM estimada: no disponible. El monolito `.qcfb` es de 65,6 MB y la demo se ejecuta en `float32`, por lo que la memoria de trabajo debería ser del orden de cientos de MB tanto en CPU como en GPU; el autor no publica cifras.
+- GPU recomendadas: no disponible. El sistema está diseñado para ejecutarse offline con `mmap` y sin PyTorch en tiempo de consulta, por lo que no requiere GPU dedicada.
+- ¿Cabe en GPU de consumo? No aplica en el sentido de inferencia de LLM, aunque sí cabría en cualquier GPU por el tamaño del monolito; se puede ejecutar en CPU.
+- Opciones de despliegue: CLI propia (`chronochem`) instalada con `pip install -e .`, modo `--demo`, modo REPL con `--repl`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor reporta ~1,59 s en búsqueda de puente y ~0,59 s en búsqueda de stock con prefiltro de 2048 y los mismos top-3 que el scan exacto; el scan exacto completo (`--prefilter 0`) es el comportamiento por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| chronochem v4 | Fibrado causal quasimétrico + IQE | 65,6 MB (monolito) | No aplica (pool 144k) | R@1 48,3%, AUC 0,9196 en PaRoutes n1 | MIT | HF + GitHub Releases |
-| chronochem v3 | Ídem, con B descongelado | No disponible | No aplica | R@1 45,0%, AUC 0,9263 | MIT | Mismo proyecto |
-| chronochem v2 | Baseline sin Γ/Φ | No disponible | No aplica | R@1 45,0%, AUC 0,8851 | MIT | Mismo proyecto |
-| Otros planificadores retrosintéticos (Retro* etc.) | No disponibles en la información proporcionada | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se proporcionan modelos comparables en la información disponible. chronochem es una herramienta especializada de navegación retrosintética combinada con verificación formal en Lean 4, y no se ofrecen datos frente a alternativas como herramientas de retrosíntesis clásicas o modelos de lenguaje químicos.
 
-No se dispone de comparativas externas publicadas en la información consultada más allá de las tres variantes internas del propio proyecto.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| chronochem (v4) | No disponible (monolito 65,6 MB) | No aplica (índice de 144.140 moléculas) | R@1 48,3%, R@5 76,7%, R@10 81,7%, AUC 0,9196 | BSL-1.1 | Hugging Face y GitHub Releases v0.1.0 |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un sistema de recuperación/navegación sobre un pool cerrado de 144k moléculas; no genera moléculas ni rutas fuera de ese conjunto.
-- El benchmark evalúa rutas de dos pasos (n1 trees) con pool de 1.650; no se reporta rendimiento en horizontes sintéticos más largos.
-- Rendimiento en idiomas de interfaz limitado a en/ru/zh; no hay validación de calidad de la interfaz en castellano.
-- El escaneo exacto por defecto tarda segundos; el prefilter rápido es una aproximación opcional cuyos top-K coincide en su test pero no está garantizado en todos los casos.
-- Los lemas Lean 4 verifican propiedades matemáticas del IQE, no la calidad empírica de las rutas químicas devueltas.
-- Licencia MIT permisiva; el modelo base MoLFormer-XL subyacente tiene atribuciones propias documentadas en `NOTICE`, que conviene revisar antes de uso comercial.
-- Riesgo de sesgo derivado de la composición del corpus PaRoutes/USPTO subyacente no cuantificado en la documentación.
-- No se publican parámetros totales del componente entrenable ni detalles de entrenamiento (tokens, composición del dataset), lo que limita la reproducibilidad completa.
+- El proyecto está en versión v0.1.0, con 0 descargas y 0 likes en Hugging Face en la información disponible; se trata de un artefacto muy reciente sin evaluación externa.
+- No es un modelo de lenguaje: no genera texto ni realiza razonamiento general, por lo que no debe evaluarse con benchmarks estándar de LLM.
+- Licencia BSL-1.1: restringe el uso comercial salvo licencia adicional; el autor pide contactar para licenciamiento comercial. No es una licencia de código abierto aprobada por OSI en sentido estricto.
+- El autor admite que el scan exacto completo (`--prefilter 0`) es lo predeterminado, y que el prefiltro (`--prefilter 2048`) es una opción explícita que en su prueba dio los mismos top-3 pero podría alterar resultados en otros casos.
+- Los benchmarks se reportan sobre un conjunto pequeño y específico (120 árboles n1 de PaRoutes de dos pasos, pool 1650), por lo que la generalización a otras rutas o catálogos no está demostrada.
+- Depende de los embeddings congelados de MoLFormer-XL para la parte química; no se documentan limitaciones de cobertura de espacio químico ni sesgos del dataset.
+- Idiomas de interfaz limitados a en, ru y zh; las etiquetas `lean4`, `quasimetric` y `fiber-bundle` indican que el público esperado es técnico y matemático.
+- No se han publicado cifras de sesgo, alucinación ni robustez fuera de las métricas de recuperación reportadas.
+- La API, los formatos de fichero y los parámetros de penalización pueden cambiar sin aviso al tratarse de una versión 0.1.0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimpablo/chronochem
-- Repositorio GitHub: https://github.com/pigeondoves/chronochem
-- Release v0.1.0 (binario bundle): https://github.com/pigeondoves/chronochem/releases/tag/v0.1.0
-- README en ruso: docs/README.ru.md (dentro del repositorio)
-- README en chino simplificado: docs/README.zh-CN.md (dentro del repositorio)
-- Formalización Lean 4: `formal/iqe_asymmetry.lean` (dentro del repositorio)
+- Hugging Face: https://huggingface.co/dimpablo/chronochem
+- GitHub: https://github.com/pigeondoves/chronochem
+- GitHub Releases v0.1.0: https://github.com/pigeondoves/chronochem/releases/tag/v0.1.0
+- Documentación en ruso: docs/README.ru.md
+- Documentación en chino simplificado: docs/README.zh-CN.md
+- Lemas Lean 4: formal/iqe_asymmetry.lean
+- Licencia: LICENSE
+- Atribuciones de datasets y modelo: NOTICE
+- Contacto del autor: Telegram @pigeondoves, email dimpablo@yandex.ru

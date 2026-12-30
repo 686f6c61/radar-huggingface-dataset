@@ -2,104 +2,99 @@
 
 ## Resumen
 
-Sub-LAser state-tag-v1 es un adaptador LoRA (QLoRA, r=16) sobre el modelo base google/gemma-4-E2B-it, desarrollado por AUVR como componente del sistema LAser de gestión de estado conversacional. No es un modelo de chat autónomo ni puede cargarse de forma independiente: su única función es clasificar cada cláusula de un diálogo mediante tres clasificaciones binarias independientes (done, todo, constraints) que después un código de ensamblado (`tools/state_tags.py`) utiliza para comprimir el estado de conversaciones largas.
+Sub-LAser state-tag-v1 es un adaptador LoRA (PEFT) publicado por AUVR sobre el modelo base `google/gemma-4-E2B-it`. No es un modelo de chat autonómo: su única función es clasificar cada cláusula de una conversación en tres categorías independientes —resultado ya entregado por el asistente (`done`), tarea pendiente del usuario (`todo`) y restricción fijada por el usuario (`constraints`)— para comprimir el estado de conversaciones largas antes de pasar al siguiente turno.
 
-El problema que resuelve es concreto: en diálogos multi-turno extensos, el contexto se satura y se pierde el hilo de lo ya entregado, lo pendiente y las restricciones fijadas por el usuario. En lugar de generar un JSON completo (con el riesgo de que un fallo de formato invalide toda la ronda), el adaptador emite un único carácter (是/否) por cláusula y por pregunta, y la lógica de negocio se encarga de la deduplicación, la sobrescritura y el presupuesto de longitud.
+El adaptador se entrenó con QLoRA (r=16, alpha=16, dropout=0.05) sobre la versión cuantizada en 4 bits del modelo base y ocupa unos 110 MiB en `adapter_model.safetensors`. La inferencia no genera texto libre: se realiza una única pasada hacia delante y se leen los logits del último token para decidir entre `是` y `否`, lo que elimina el riesgo de salida mal formada en JSON.
 
-Es relevante ahora por su enfoque de "compresión de estado" desacoplada del modelo generador: permite mantener contexto útil en ventanas limitadas con un coste de inferencia mínimo (una pasada forward, sin decodificación) y con un adaptador de apenas 110 MiB que cabe en GPUs de 8 GB. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y está orientado exclusivamente a chino.
+Su relevancia es acotada pero concreta: demuestra un patrón de compresión de estado mediante clasificadores binarios especializados y baratos (8 GB de VRAM) en lugar de pedir a un LLM general que reescriba el resumen de la conversación. Está orientado exclusivamente a chino y requiere el código de ensamblaje del repositorio LAser para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (QLoRA) sobre transformer decoder-only (Gemma 4 E2B) |
-| Parametros totales | no disponible (adaptador de ~110 MiB; el base es google/gemma-4-E2B-it) |
-| Parametros activos | no disponible (el base no se documenta como MoE en la informacion proporcionada) |
-| Longitud de contexto | no disponible (la entrada se construye con la clausula anterior de 80 caracteres + clausula actual + una pregunta) |
-| Tipos de cuantizacion | base cargado en 4 bits (unsloth/gemma-4-E2B-it-bnb-4bit); adaptador en safetensors |
-| Idiomas soportados | chino (zh); ingles no evaluado sistematicamente |
-| Licencia | Apache 2.0 (adaptador y base Gemma 4 E2B); codigo LAser bajo MIT |
-| Formato de pesos | safetensors (adapter_model.safetensors), configuracion PEFT en adapter_config.json |
+| Arquitectura | Transformer decoder-only (base Gemma 4 E2B) con adaptador LoRA/PEFT |
+| Parametros totales | No disponible (adaptador de ~110 MiB sobre el modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la entrada se compone de system prompt + oración previa de 80 caracteres + cláusula actual) |
+| Tipos de cuantizacion | Base cargada en 4 bits (`unsloth/gemma-4-E2B-it-unsloth-bnb-4bit`); adaptador en safetensors |
+| Idiomas soportados | Chino (zh) únicamente |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16, alpha 16 y dropout 0.05, entrenado con QLoRA sobre el modelo base google/gemma-4-E2B-it cargado en cuantizacion de 4 bits (unsloth/gemma-4-E2B-it-bnb-4bit). La innovacion no esta en la arquitectura del transformer subyacente, sino en el planteamiento de la tarea: en lugar de generar texto estructurado, el modelo recibe un prompt con una definicion de sistema (las tres preguntas), la clausula anterior (hasta 80 caracteres) y la clausula actual junto con una de las tres preguntas, y se realiza una unica pasada forward tomando los logits del ultimo token para decidir entre 是 (si) y 否 (no), sin fase de decodificacion.
+El adaptador se aplica mediante PEFT sobre `google/gemma-4-E2B-it` cargado en 4 bits con la conversión de Unsloth. El entrenamiento es QLoRA con rango 16, alpha 16 y dropout 0.05. La tarea es de clasificación binaria triple: para cada cláusula se construye un prompt cuyo mensaje de sistema define las tres preguntas, y el mensaje de usuario incluye la oración anterior (hasta 80 caracteres), la cláusula actual y una de las tres preguntas. La salida se obtiene leyendo los logits del último token correspondiente a `是` o `否`, sin decodificación generativa.
 
-El entrenamiento se realizo sobre datos de conversaciones multi-turno en chino; la model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque remite al repositorio GitHub `PTAVUR/sub-LAser` para la documentacion de datos y codigo de entrenamiento. No se menciona el uso de RLHF o DPO. La evaluacion se realizo sobre 52 sesiones escritas a mano con 246 entradas gold, con umbrales especificos por campo (done 0.10, todo 0.95, constraints 0.05). El diseno prioriza deliberadamente la exhaustividad sobre la precision: la salida se usa como contexto y omitir un elemento (especialmente un todo) es mas costoso que incluir uno de mas, que luego se recorta por presupuesto.
+No se publica información sobre el número de tokens de entrenamiento ni sobre la composición del dataset. El autor indica que el adaptador se evalúa sobre un conjunto de 52 conversaciones multi-turno escritas a mano con 246 anotaciones gold, pero ese conjunto no se distribuye en el repositorio. La lógica de deduplicación, sobrescritura por correcciones del usuario, revocaciones y recorte por presupuesto de longitud reside fuera del modelo, en `tools/state_tags.py`, de modo que el adaptador no produce JSON y no puede fallar por formato.
 
 ## Capacidades
 
-- Clasificacion binaria de clausulas en tres etiquetas independientes: done (resultado ya entregado por el asistente), todo (accion pendiente del usuario) y constraints (restriccion fijada por el usuario). Las tres pueden ser simultaneamente verdaderas.
-- Salida de un unico caracter (是/否) por consulta, sin generacion de JSON ni texto libre, lo que elimina los fallos de formato.
-- Inferencia de una sola pasada forward con lectura de logits del ultimo token; no requiere decodificacion autoregresiva.
-- Integracion como servicio local de estado conversacional dentro del ecosistema LAser (`tools/state_service.py`).
-- Capacidad multilingue limitada al chino; no hay evaluacion sistematica en otros idiomas.
-- No soporta tool calling, function calling, agentes autonomos, vision, audio ni modo de razonamiento extendido; no es un modelo de chat.
+- Clasificación binaria de cláusulas en tres etiquetas independientes y no excluyentes (`done`, `todo`, `constraints`), pudiendo activarse varias a la vez.
+- Compresión de estado de conversaciones largas en tres bloques estructurados antes de cada turno.
+- Inferencia de un solo paso hacia adelante sin generación de texto, con latencia mínima por cláusula.
+- No soporta tool calling, function calling, uso de agentes ni razonamiento multi-paso.
+- No tiene capacidades multimodales ni de visión o audio.
+- Solo está evaluada en chino; el inglés no se ha probado sistemáticamente.
 
 ## Casos de uso
 
-- Compresion de estado en asistentes conversacionales de larga duracion: antes de cada turno, el adaptador clasifica las clausulas nuevas del dialogo y el codigo de ensamblado construye un resumen estructurado (done/todo/constraints) que se inyecta como contexto, reduciendo el consumo de ventana sin perder informacion operativa.
-- Seguimiento de tareas pendientes en flujos de soporte tecnico: el modelo detecta que el usuario ha expresado una accion aun no realizada (todo) y el sistema puede recordarsela en el siguiente turno o priorizarla en la cola de atencion.
-- Registro de restricciones del usuario en configuradores o asistentes de compra: las condiciones fijadas por el usuario (presupuesto, idioma, formato) se extraen como constraints y se mantienen vigentes aunque la conversacion se alargue o derive.
-- Control de entregables en pipelines de agentes multi-paso: el adaptador marca que resultados ya ha entregado el asistente (done), evitando duplicar trabajo o repetir respuestas en cadenas de razonamiento largas.
-- Moderacion de coherencia en sistemas de atencion automatizada con ventanas de contexto reducidas: al condensar el estado en tres listas, el modelo generador principal puede operar con menos tokens de historial y menor coste por turno.
-- Despliegue en hardware de gama baja o en el borde: con 8 GB de VRAM (3-5 GB en servicio residente) y un adaptador de 110 MiB, puede ejecutarse junto al modelo principal en estaciones de trabajo modestas o en servidores compartidos.
-- Investigacion sobre compresion de estado conversacional: sirve como componente reproducible para experimentar con umbrales, presupuestos de longitud y estrategias de ensamblado en sistemas de memoria a corto plazo.
+- Memoria de trabajo en asistentes conversacionales de larga duración: cada turno se itera sobre las cláusulas del usuario y del asistente y se clasifican para actualizar los bloques `done`, `todo` y `constraints`, sustituyendo un resumen generado por un LLM por una operación determinista.
+- Sistemas de tareas pendientes integrados en chat: las cláusulas marcadas como `todo` alimentan una lista de acciones abiertas que el asistente consulta en el siguiente turno, con el umbral de 0.95 priorizando el recuerdo sobre la precisión.
+- Extracción de restricciones contractuales o de estilo: las cláusulas marcadas como `constraints` se acumulan para condicionar la siguiente respuesta (tono, formato obligatorio, límites de longitud, prohibiciones).
+- Gestión de correcciones y revocaciones: el adaptador detecta nuevas cláusulas que contradicen una restricción previa y el código de ensamblaje sobrescribe la anterior, evitando que el estado crezca indefinidamente.
+- Pipelines de agentes con presupuesto de contexto ajustado: al reemplazar el historial completo por tres listas cortas se libera ventana de contexto para instrucciones y herramientas, con recorte por prioridad cuando se excede el presupuesto.
+- Servicio local en hardware modesto: por sus 3-5 GB de VRAM y 8 GB de RAM en servicio, encaja en portátiles y estaciones de trabajo sin GPU de gama alta para aplicaciones de escritorio.
+- Telemetría y análisis de conversaciones: las etiquetas generadas por cláusula permiten medir tasas de resolución (`done`), tareas abandonadas (`todo`) y restricciones incumplidas en conjuntos de transcripciones en chino.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 52 sesiones escritas a mano y 246 entradas gold, con umbrales done 0.10 / todo 0.95 / constraints 0.05:
+No se han publicado resultados de benchmarks en la información disponible. El autor reporta únicamente métricas sobre su propio conjunto de 52 conversaciones multi-turno con 246 anotaciones gold, con umbrales `done 0.10 / todo 0.95 / constraints 0.05`:
 
-| Campo | Recall | Aciertos / total |
-|---|---|---|
-| done | 97.5% | 78/80 |
-| todo | 92.3% | 36/39 |
-| constraints | 89.0% | 113/127 |
-| Total | 92.3% | 227/246 |
+| Campo | Recall |
+|---|---|
+| done | 97,5 % (78/80) |
+| todo | 92,3 % (36/39) |
+| constraints | 89,0 % (113/127) |
+| Total | 92,3 % (227/246) |
 
-Precision global: 55.1%. Tasa de cifras inventadas: 0. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el adaptador no esta disenado para esas tareas.
+La precisión global comunicada es del 55,1 % y el número de cifras fabricadas es 0. Este equilibrio está declarado como una elección deliberada: se prefiere un falso positivo a un falso negativo, ya que el coste de perder una tarea pendiente o una restricción es mayor que el de conservar una entrada innecesaria, que después se recorta por longitud.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3-5 GB en servicio residente con el base en 4 bits; 8 GB de VRAM suficientes para ejecutar el conjunto.
-- Memoria del sistema: aproximadamente 8 GB de RAM en servicio.
-- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070); en el extremo profesional, A100 o H100 no son necesarias para este adaptador.
-- Cabe en GPU consumer: si, el requisito declarado es de 8 GB de VRAM.
-- Opciones de despliegue: transformers + peft (carga del adaptador sobre el base cuantizado en 4 bits), con integracion en el servicio local de LAser (`tools/state_service.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de una unica pasada forward por clasificacion, el coste por clausula es bajo en terminos relativos.
+- VRAM estimada para inferencia: 3-5 GB en servicio con la base cuantizada a 4 bits y el adaptador cargado.
+- Memoria del sistema: aproximadamente 8 GB de RAM en servicio permanente.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; funciona en tarjetas de gama de entrada con 8 GB.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM.
+- Opciones de despliegue: carga directa con `transformers` y `peft` (ejemplo en la model card), o servicio local `tools/state_service.py` del repositorio LAser. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que la operación es de clasificación por logits y no de generación de texto.
+- Latencia y throughput: no disponibles de forma explícita; la model card destaca el coste reducido de una única pasada hacia delante por cláusula.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Este adaptador cubre una tarea de clasificacion de estado conversacional muy especifica y no existe una categoria estandar de modelos con la que contrastarlo directamente. Como referencia estructural, se puede comparar con el propio base y con clasificadores dedicados:
+No se conoce un modelo comparable publicado de clasificación de estado conversacional en tres binarios sobre base Gemma. Se compara con el modelo base y con adaptadores de la misma familia:
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AUVR/sublaser-state-tag-v1 | adaptador ~110 MiB sobre gemma-4-E2B-it | no disponible | clasificacion binaria de estado (done/todo/constraints) | Apache 2.0 | Hugging Face (0 descargas) |
-| google/gemma-4-E2B-it | no disponible | no disponible | generacion de texto general | Apache 2.0 | Hugging Face (modelo base) |
-| Clasificadores BERT chinos (genericos) | no disponible | no disponible | clasificacion de texto generica | variable | no disponible |
-
-No se han encontrado datos de rendimiento comparativos con alternativas en la informacion disponible.
+| Modelo | Tipo | Tamaño | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AUVR/sublaser-state-tag-v1 | Adaptador LoRA PEFT | ~110 MiB (sobre Gemma 4 E2B en 4 bits) | No disponible | Recall 92,3 % / precisión 55,1 % en conjunto propio | Apache 2.0 | Hugging Face + GitHub PTAVUR/LAser-public |
+| AUVR failure-v2 | Adaptador LoRA PEFT | No disponible | No disponible | Clasificación de fallos en 7 clases; sin métricas publicadas en la ficha | No disponible | Repositorio LAser-public |
+| google/gemma-4-E2B-it | Modelo base instruido | E2B (tamaño efectivo E2B; no disponible el total exacto) | No disponible | No disponible | Apache 2.0 | Hugging Face (Google) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni puede cargarse de forma independiente; requiere el base gemma-4-E2B-it y el codigo de ensamblado de LAser para producir un estado utilizable.
-- Clasificacion clausula a clausula con solo la clausula anterior (80 caracteres) como contexto: las restricciones que solo se sostienen a lo largo de varios turnos pueden escaparse.
-- Cuando una misma clausula contiene varias restricciones, tiende a extraer solo la mas prominente.
-- Alta sensibilidad a los umbrales: bajar el umbral de todo (0.95 por defecto) llena la lista de pendientes; subirlo provoca omisiones.
-- Precision global del 55.1%: el diseno prioriza el recall sobre la precision, por lo que se generan falsos positivos que el codigo debe recortar por presupuesto de longitud.
-- Solo cubre chino; el rendimiento en ingles y otros idiomas no se ha evaluado sistematicamente.
-- El conjunto de evaluacion (52 sesiones) no se distribuye en el repositorio, lo que dificulta la reproduccion externa.
-- Licencia: el adaptador se distribuye bajo Apache 2.0 como obra derivada de Gemma 4 E2B; el codigo LAser es MIT, pero MIT no cubre el adaptador ni el modelo base. "Gemma" es marca registrada de Google y su uso aqui es meramente descriptivo.
-- Riesgo de alucinacion de cifras declarado como nulo en la evaluacion, pero al ser un clasificador binario cualquier error se manifiesta como falso positivo o falso negativo de estado, no como texto inventado.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte de la comunidad no verificables.
+- No es un modelo de chat y no se puede cargar de forma aislada: requiere `google/gemma-4-E2B-it` (preferiblemente la versión 4 bits de Unsloth) y el código de ensamblaje de LAser.
+- La evaluación se realizó únicamente en chino; el autor declara que el inglés no se ha probado sistemáticamente.
+- Cada cláusula se evalúa con solo 80 caracteres de contexto previo, por lo que las restricciones que solo se sostienen viendo varios turnos pueden escaparse.
+- Cuando una cláusula contiene varias restricciones a la vez, el modelo tiende a extraer únicamente la más saliente.
+- Sensibilidad a los umbrales: el valor 0.95 del umbral de `todo` es crítico; bajarlo satura la lista de pendientes y subirlo incrementa las omisiones.
+- Riesgo de alucinación bajo en cifras (0 números fabricados en evaluación), pero la precisión del 55,1 % implica que aproximadamente una etiqueta de cada dos es un falso positivo.
+- El conjunto de evaluación no se publica, por lo que las métricas no son verificables de forma independiente.
+- La licencia Apache 2.0 del adaptador no modifica los términos del modelo base de Google ni la marca Gemma; la licencia MIT del código LAser no se extiende al adaptador ni al modelo base.
+- Para uso en producción debe integrarse con la lógica de deduplicación, sobrescritura y recorte por longitud del repositorio; usarlo de forma aislada produce estado sin depurar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AUVR/sublaser-state-tag-v1
-- Repositorio principal LAser: https://github.com/PTAVUR/LAser-public
-- Codigo de entrenamiento y datos: https://github.com/PTAVUR/sub-LAser
-- Documentacion de plan de entrenamiento incremental: https://github.com/PTAVUR/LAser-public (ruta `docs/33_增量训练计划.md`)
-- Issues y feedback: https://github.com/PTAVUR/LAser-public/issues
+- Hugging Face: https://huggingface.co/AUVR/sublaser-state-tag-v1
+- Repositorio principal de LAser: https://github.com/PTAVUR/LAser-public
+- Issues y soporte: https://github.com/PTAVUR/LAser-public/issues
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Base cuantizado en 4 bits: https://huggingface.co/unsloth/gemma-4-E2B-it-bnb-4bit
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Base en 4 bits (Unsloth): https://huggingface.co/unsloth/gemma-4-E2B-it-unsloth-bnb-4bit

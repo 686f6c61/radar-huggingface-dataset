@@ -1,112 +1,102 @@
 # empero-ai/OpenFrontier-4B-Spark2.6-DPO
 
 ## Resumen
+OpenFrontier-4B-Spark2.6-DPO es un modelo de lenguaje causal de 4B parámetros desarrollado por Empero (empero.org) como fine-tune completo de FrostWolfAI/Spark-X2.6-4B-abliterated, que a su vez deriva de XHToken/Spark-X2.6-4B. Se ha entrenado con SFT y DPO (optimización directa de preferencias) sobre un subconjunto filtrado del dataset OpenFrontier-10K (aimar00/OpenFrontier-10K), un conjunto de datos de razonamiento que se popularizó en Hugging Face tras su publicación el 23 de diciembre de 2026.
 
-OpenFrontier-4B-Spark2.6-DPO es un ajuste fino por SFT y DPO (optimización directa de preferencias) del modelo FrostWolfAI/Spark-X2.6-4B-abliterated, publicado por Empero el 26 de diciembre de 2026. El modelo base original es XHToken/Spark-X2.6-4B, un language model causal de 4.112 millones de parámetros con una ventana de contexto nativa de 1.048.576 tokens. El ajuste se realizó sobre el dataset aimar00/OpenFrontier-10K, un conjunto de datos de razonamiento que se viralizó en Hugging Face tras su publicación el 23 de diciembre de 2026.
+El modelo resulta relevante ahora por dos motivos. Primero, es un estudio empírico sobre el efecto real de entrenar con un dataset viral: los propios autores documentan que la receta completa empeoró el rendimiento en matemáticas (de 101/128 a 54/128 en MATH-500 tras una época con el dataset completo) y que la selección de ejemplos con trazas completas de razonamiento recuperó parcialmente la capacidad (85/128 tras SFT). Segundo, el checkpoint es una alternativa abliterated (con los rechazos eliminados) sin entrenamiento de seguridad añadido, orientada explícitamente a investigación.
 
-El propósito declarado del autor es medir empíricamente si el recetario recomendado por un lanzamiento con mucha tracción mejora o degrada un modelo cuando se evalúa con rigor. La conclusión documentada es que el ajuste empeora el rendimiento matemático respecto al modelo fuente: 84 aciertos de 128 problemas de MATH-500 frente a los 101 del modelo fuente, con p = 0,002. El modelo se distribuye como una liberación de investigación, con los rechazos eliminados del modelo base (abliterated) y sin entrenamiento de seguridad añadido.
-
-Es relevante ahora porque ofrece un caso medido y con datos públicos sobre un finetune derivado de un dataset viral, y porque expone explícitamente la brecha entre la calidad declarada del dataset (97,4 % de filas con traza de razonamiento completa según su tarjeta) y la verificada por el autor (17,5 % según su criterio).
+Por tanto, la ficha debe interpretarse como referencia de un modelo de investigación con métricas honestas publicadas por sus autores, no como un modelo candidato a producción sin evaluación y salvaguardas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Language model causal (transformers, `modeling_spark.py`, requiere `trust_remote_code=True`) |
+| Arquitectura | Transformer causal (causal language model), configuración Spark2.6 con código propio (`modeling_spark.py`) |
 | Parametros totales | 4.112.079.360 (4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens nativos; texto probado de hasta 8.192 tokens |
-| Tipos de cuantizacion | bf16 safetensors en este repositorio; GGUF en el repositorio hermano OpenFrontier-4B-Spark2.6-DPO-GGUF |
-| Idiomas soportados | en |
-| Licencia | empero-research-license-1.0 (campo `license: other`) |
-| Formato de pesos | safetensors (bf16) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1.048.576 tokens nativos; pruebas realizadas hasta respuestas de 8.192 tokens |
+| Tipos de cuantizacion | no disponible en el repo principal (pesos bf16); existen archivos GGUF en el repo separado OpenFrontier-4B-Spark2.6-DPO-GGUF, sin detalle de tipos en la información disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | empero-research-license-1.0 (campo `license: other`, con enlace a LICENSE en el repo) |
+| Formato de pesos | safetensors (bf16) y GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer causal en formato Hugging Face Transformers. Requiere `trust_remote_code=True` porque el repositorio incluye un `modeling_spark.py` propio; este archivo incorpora una corrección de cinco líneas para transformers 5.27, versión con la que el código original perdía la caché de generación y generaba texto basura. El punto de partida exacto es la revisión `505257b7969e` de FrostWolfAI/Spark-X2.6-4B-abliterated, un modelo al que se le han eliminado los mecanismos de rechazo (abliterated).
 
-El modelo es un language model causal de 4B parámetros, derivado de FrostWolfAI/Spark-X2.6-4B-abliterated (revisión `505257b7969e`), que a su vez parte de XHToken/Spark-X2.6-4B. El repositorio incluye un `modeling_spark.py` con una corrección de cinco líneas: con transformers 5.27, el código original descarta la caché de generación y produce texto incoherente. No hay datos publicados de tokens de entrenamiento del modelo original, composición del dataset base ni de técnicas como decodificación especulativa o atención lineal.
-
-El ajuste fue un fine-tune completo, sin adaptadores, en dos etapas: SFT y DPO. Para el SFT se usaron 1.733 ejemplos (más 30 en retención), todos procedentes de `gemini-4-neon`, el único profesor del dataset que escribe su desarrollo completo, filtrados a razonamiento de al menos 1.000 tokens o la mitad de la longitud. El entrenamiento sobre el dataset completo colapsó el rendimiento matemático en una época: de 101 a 54 aciertos de 128 (p < 0,001); el filtrado lo recuperó hasta 85. El DPO se aplicó sobre ese checkpoint de SFT; tras DPO, el modelo prefiere la respuesta mejor en 35 de 45 pares en retención, con pérdida DPO de 0,698 (0,693 equivale a no efecto). No se realizó una prueba de control con ejemplos aleatorios sobre este modelo, de modo que no se puede aislar si lo que ayudó fue la selección o el entrenamiento más corto.
+El entrenamiento fue un fine-tune completo (sin adaptadores) con SFT seguido de DPO, usando únicamente los ejemplos de OpenFrontier-10K que mostraban su razonamiento completo. El dataset original tiene 10.051 filas; según la regla aplicada por Empero, solo 1.763 (17,5 %) contienen una traza completa de razonamiento, frente al 97,4 % proclamado en la tarjeta del dataset. Las filas generadas por modelos Claude (73 % del dataset) suelen contener notas de progreso sin el desarrollo completo. El SFT utilizado alcanzó 1.733 ejemplos (el texto del README se corta en este punto). En DPO el modelo elige la respuesta mejor en 35 de 45 pares reservados, con una pérdida DPO de 0,698 (el azar son 22,5 pares; 0,693 corresponde a efecto nulo).
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés.
-- Razonamiento matemático de nivel escolar y competición (evaluado en MATH-500, 84/128 aciertos con la configuración por defecto del autor).
-- Presencia de etiquetas think en las trazas de razonamiento heredadas del modelo base, según el estilo del dataset.
-- Ventana de contexto nativa de 1.048.576 tokens, lo que permite procesar documentos extensos; el autor solo probó respuestas de hasta 8.192 tokens.
-- Ajuste por preferencias (DPO), con mejora medible en selección de respuesta preferida (35/45 pares).
-- Uso en el ecosistema transformers con `trust_remote_code=True`; existe variante GGUF para llama.cpp y compatibles.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni multilingüismo (solo inglés).
+- Generación de texto en inglés.
+- Razonamiento matemático con respuesta larga: produce cadenas de razonamiento (estilo think) hasta el límite de 8.192 tokens probado; sin embargo, el rendimiento en matemáticas es inferior al del modelo fuente según las propias mediciones del autor.
+- Conversación multi-turno y asistencia general (el checkpoint DPO se entrenó para preferir respuestas mejores en pares de conversación).
+- Respuestas sin restricciones de rechazo por defecto: el modelo base está abliterated y no se añadió entrenamiento de seguridad.
+- No hay evidencia en la información disponible de soporte específico de tool calling, function calling, agentes, visión, audio ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
-
-- Investigación sobre ajuste por preferencias: reproducir el recetario SFT+DPO sobre OpenFrontier-10K y comparar con los checkpoints SFT y GRPO publicados, o con los no liberados entrenados con el dataset completo.
-- Estudios de calidad de datasets: usar la discrepancia documentada entre el 97,4 % declarado y el 17,5 % verificado de filas con traza completa como caso de estudio metodológico sobre la evaluación de conjuntos de razonamiento.
-- Análisis de degradación por ajuste fino: medir el impacto de entrenar sobre datos con razonamiento incompleto usando MATH-500 con 128 problemas y la configuración del autor (temperature 0,6, top_p 0,95, top_k 50).
-- Evaluación de modelos abliterated: el modelo sirve como referencia para estudiar cómo se comporta un checkpoint sin rechazos tras SFT y DPO, con fines de seguridad o de calibración de filtros propios.
-- Experimentación en entornos académicos con recursos limitados: un modelo de 4B en bf16 (repositorio de 8,2 GB) cabe en un único acelerador consumer de gama alta y permite iterar rápido en tareas de investigación.
-- Procesamiento de documentos largos en inglés en prototipos de investigación: la ventana nativa de 1.048.576 tokens permite pruebas de recuperación y resumen sobre entradas extensas, siempre que se validen más allá de los 8.192 tokens probados.
+- Investigación sobre SFT, DPO y abliteración: usar el checkpoint junto a SFT y GRPO (ambos publicados) para reproducir el estudio del autor sobre cómo un dataset viral afecta a un modelo de 4B medido en MATH-500.
+- Evaluación de "diagnóstico" de datasets de razonamiento: comparar la proporción de trazas completas de OpenFrontier-10K con la métrica del autor (17,5 % frente al 97,4 % declarado) y estudiar el impacto en el comportamiento del modelo.
+- Generación de texto en inglés en entornos de laboratorio con evaluación independiente: aprovecha la ventana de contexto nativa de 1.048.576 tokens para tareas documentales largas, aunque no se publican pruebas por encima de 8.192 tokens de respuesta.
+- Estudio de calibración de preferencias con DPO: el modelo puede servir como caso de análisis de cómo el DPO con pérdida 0,698 y 35/45 pares cambia el comportamiento sin mejorar la tarea objetivo.
+- Generación de cadenas de razonamiento expositivas: el checkpoint SFT (85/128 en MATH-500) está pensado para producir explicaciones visibles; el DPO (84/128) es un punto de partida cercano de acuerdo a los autores.
+- Pruebas de seguridad y salvaguardas previas a despliegue: al ser un modelo abliterated sin entrenamiento de seguridad, es un caso útil para construir y validar capas de filtrado y evaluación de riesgos antes de integrarlo en cualquier flujo.
 
 ## Benchmarks y rendimiento
+Mediciones del autor (26 de diciembre de 2026): 128 problemas de MATH-500, una muestra por problema, límite de 8.192 tokens, `temperature=0.6, top_p=0.95, top_k=50` salvo indicación contraria.
 
-Evaluación propia del autor, 26 de diciembre de 2026: 128 problemas de MATH-500, una muestra por problema, límite de 8.192 tokens, `temperature=0.6, top_p=0.95, top_k=50`.
-
-| Checkpoint | Aciertos | Terminadas | Aciertos al terminar | Tokens mediana |
+| Checkpoint | Aciertos | Finalizadas | Aciertos si finaliza | Tokens medianos |
 |---|---:|---:|---:|---:|
-| Modelo fuente | 101 | 108 | 94 % | 798 |
+| Modelo fuente (Spark-X2.6-4B-abliterated) | 101 | 108 | 94 % | 798 |
 | OpenFrontier-4B-Spark2.6-SFT | 85 | 115 | 74 % | 650 |
-| OpenFrontier-4B-Spark2.6-DPO | 84 | 110 | 76 % | 655 |
+| **OpenFrontier-4B-Spark2.6-DPO (este)** | **84** | **110** | **76 %** | **655** |
 | OpenFrontier-4B-Spark2.6-GRPO | 78 | 108 | 72 % | 620 |
 | Dataset completo, tras SFT (no publicado) | 54 | 120 | 45 % | 244 |
 | Dataset completo, tras DPO (no publicado) | 62 | 121 | 51 % | 234 |
 | Dataset completo, tras GRPO (no publicado) | 61 | 122 | 50 % | 233 |
 | Modelo fuente con ajustes recomendados por sus autores | 106 | 111 | 95 % | 882 |
+| OpenFrontier-4B-Spark2.6-SFT con esos mismos ajustes | 72 | 117 | 62 % | 607 |
 
-Diferencia respecto al modelo fuente: 84 frente a 101, p = 0,002. Con los ajustes recomendados del modelo fuente (`temperature=1.0, top_p=0.95`, sin límite de top-k), el fuente obtiene 106 de 128.
+Comparaciones estadísticas publicadas: DPO (84) frente al modelo fuente (101) da p = 0,002; SFT con los ajustes recomendados (85) frente al modelo fuente con sus ajustes (106) da p < 0,001. El SFT con dataset completo bajó de 101 a 54 (p < 0,001) y recuperó hasta 85 al filtrar ejemplos (p < 0,001). DPO frente a SFT no produce diferencia medible (84 frente a 85). DPO en pares reservados: 35/45 aciertos, pérdida 0,698. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repositorio pesa 8,2 GB en bf16 safetensors; la inferencia en bf16 requiere aproximadamente 9-10 GB de VRAM contando caché de contexto. En cuantización GGUF de 4-5 bits, un 4B se sitúa en el entorno de 2,5-3,5 GB, y en 8 bits en torno a 4,5-5 GB (estimación orientativa; el autor no publica cifras de VRAM).
-- GPU recomendadas: H100, A100 o L40S para contexto largo y lotes grandes; en consumer, RTX 4090, RTX 4080 o RTX 3090 permiten ejecutar el modelo en bf16 con margen.
-- ¿Cabe en GPU consumer? Sí: en bf16 en tarjetas de 12 GB o más, y en GGUF cuantizado en tarjetas de 8 GB o menos. La ventana de 1.048.576 tokens no es viable en memoria consumer completa; hay que limitar el contexto.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y el `modeling_spark.py` incluido; llama.cpp u Ollama y servidores compatibles mediante los GGUF de OpenFrontier-4B-Spark2.6-DPO-GGUF. No se documenta compatibilidad con vLLM ni TGI.
-- Latencia y throughput: no disponibles. El autor solo reporta mediana de tokens generados (655 por problema en MATH-500) y el límite de 8.192 tokens.
+- VRAM estimada para inferencia en bf16: aproximadamente 8,2 GB solo de pesos (el repo ocupa 8,2 GB); con overhead de contexto y caché conviene prever 12-16 GB en bf16 para ventanas moderadas. Con cuantizaciones GGUF (4-8 bits, disponibles en el repo GGUF sin detalle de tipos) debería caber en 4-6 GB, pero los tipos concretos no están confirmados.
+- Encaje en GPU de consumo: con 12-16 GB de VRAM (RTX 3060 12 GB, RTX 4070/4080/4090) es viable en bf16 con contexto moderado; en GPU de 8 GB probablemente requiera cuantización GGUF.
+- GPUs de centro de datos: cualquier A100/H100/L40S soporta el modelo, aunque la ventana nativa de 1M tokens exigirá partición por chunks o atención optimizada.
+- Despliegue: transformers (con `trust_remote_code=True` y el `modeling_spark.py` incluido, corrección necesaria para transformers 5.27), GGUF mediante llama.cpp/Ollama (repo OpenFrontier-4B-Spark2.6-DPO-GGUF). No se indica compatibilidad específica con vLLM o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 (128) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| OpenFrontier-4B-Spark2.6-DPO | 4B | 1.048.576 | 84 | empero-research-license-1.0 | Hugging Face (safetensors, GGUF) |
-| OpenFrontier-4B-Spark2.6-SFT | 4B | 1.048.576 | 85 | empero-research-license-1.0 | Hugging Face (safetensors, GGUF) |
-| FrostWolfAI/Spark-X2.6-4B-abliterated (fuente) | 4B | 1.048.576 | 101 (106 con ajustes recomendados) | no disponible | Hugging Face |
-| XHToken/Spark-X2.6-4B (original) | 4B | 1.048.576 | no disponible | no disponible | Hugging Face |
-| OpenFrontier-4B-Spark2.6-GRPO | 4B | 1.048.576 | 78 | empero-research-license-1.0 | Hugging Face (safetensors, GGUF) |
+| Modelo | Parametros | Contexto | MATH-500 (128, config. autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenFrontier-4B-Spark2.6-DPO (este) | 4B | 1.048.576 | 84 | empero-research-license-1.0 | HF (Este/Derivados SFT, GRPO, GGUF) |
+| OpenFrontier-4B-Spark2.6-SFT | 4B | 1.048.576 | 85 | empero-research-license-1.0 | HF |
+| Spark-X2.6-4B-abliterated (fuente) | 4B | 1.048.576 (atribuido) | 101 (106 con ajustes recomendados) | no disponible | HF |
+| XHToken/Spark-X2.6-4B (original) | 4B | no disponible | no disponible | no disponible | HF |
+| Qwen3.5-4B (mencionado en la tarjeta) | 4B | no disponible | no disponible (usado en control del autor) | no disponible | HF |
 
-Para matemáticas, la propia documentación del autor recomienda usar el modelo fuente en lugar de este checkpoint. Otras alternativas de 4B en la misma categoría (Qwen3.5-4B se menciona en el texto como referencia de control, aunque sin resultados publicados para este modelo) no tienen datos comparativos en la información disponible.
+No se dispone de resultados comparativos de benchmarks estándar (MMLU, HumanEval, GSM8K) para estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Liberación de investigación: el modelo fuente fue abliterated (sin rechazos) y no se añadió entrenamiento de seguridad. No debe desplegarse sin evaluación propia y salvaguardas.
-- Rendimiento matemático peor que el modelo fuente: 84 frente a 101 aciertos de 128 (p = 0,002). Los propios autores recomiendan el modelo fuente para matemáticas.
-- El DPO y el GRPO no aportaron una mejora medible sobre el SFT en matemáticas (85 tras SFT, 84 tras DPO, 78 tras GRPO); el autor indica que el checkpoint de SFT es el punto de partida recomendado.
-- Entrenar con el dataset completo causa un colapso: 54 de 128 tras una época, con respuestas prematuras (mediana de 244 tokens) y solo un 45 % de aciertos cuando el modelo termina.
-- Sesgo de estilo heredado: los modelos entrenados con OpenFrontier-10K copian el estilo de razonamiento incompleto del 73 % de filas generadas por modelos Claude, con solo el 40-47 % del trabajo visible.
-- La comparativa de dataset es imprecisa: la tarjeta declara 97,4 % de trazas completas y la verificación del autor da 17,5 % (1.763 de 10.051 filas).
-- Riesgo de contaminación: SWE-bench_Verified figura entre las fuentes de prompts del dataset (296 filas), por lo que no debe usarse para evaluar modelos entrenados con él. Tres problemas de MATH-500 comparten una secuencia de 13 palabras con prompts del dataset completo, ninguno con los ejemplos usados en este entrenamiento.
-- Cobertura lingüística limitada al inglés; no se documenta soporte multilingüe.
-- Contexto nativo de 1.048.576 tokens, pero solo se probaron respuestas de hasta 8.192 tokens; el comportamiento más allá de ese límite no está validado.
-- Requiere `trust_remote_code=True` y el `modeling_spark.py` incluido; con transformers 5.27 el código original del modelo base descarta la caché de generación y produce texto incoherente.
-- Sin datos sobre sesgos demográficos, tasa de alucinación fuera de matemáticas, compatibilidad con vLLM/TGI, ni popularidad (0 descargas y 0 likes en el momento de la consulta), lo que limita la validación comunitaria.
-- Licencia `empero-research-license-1.0` en el campo `license` del Hub; las restricciones concretas de uso comercial no se detallan en la información disponible.
+- Modelo de investigación: pese a tener 69 descargas, se trata de una release con licencia propia de investigación (`empero-research-license-1.0`); las condiciones exactas de uso comercial no están details en la información disponible y hay que consultar el archivo LICENSE.
+- Abliterated sin entrenamiento de seguridad: se ha eliminado el mecanismo de rechazo del modelo base y no se añadió entrenamiento de seguridad; no debe desplegarse sin evaluación y salvaguardas propias.
+- Rendimiento inferior al modelo fuente en matemáticas: 84/128 frente a 101/128 (p = 0,002) con los ajustes del autor, y 85 frente a 106 con los ajustes recomendados del modelo fuente (p < 0,001). El propio autor recomienda usar el modelo fuente para matemáticas.
+- DPO no aportó mejora medible sobre SFT en MATH-500 (84 frente a 85); pérdida DPO de 0,698. El checkpoint SFT es el punto de partida recomendado según el autor.
+- Riesgo de alucinación y de respuestas apresuradas: el dataset contiene trazas incompletas (el 73 % de las filas son de modelos Claude con notas sin desarrollo; se verificó que solo el 17,5 % muestra el razonamiento completo), y los modelos entrenados con el dataset completo aprendieron a pensar brevemente y responder pronto (los checkpoints con dataset completo quedaron en 54-62/128).
+- Idioma: solo inglés; los usos en otras lenguas no están evaluados.
+- Contexto: la ventana nativa es de 1.048.576 tokens pero solo se probaron respuestas de hasta 8.192 tokens; no hay evaluación del comportamiento en contextos muy largos.
+- Dependencia técnica: requiere `trust_remote_code=True`; en transformers 5.27, sin el parche de cinco líneas del `modeling_spark.py` propio, la caché de generación se pierde y la salida es basura.
+- Evaluación de SWE-bench_Verified: como el dataset incluye 296 filas con prompts de esa tarea, no se debe evaluar con SWE-bench_Verified a modelos entrenados con OpenFrontier-10K. Tres problemas de MATH-500 compartían una secuencia de 13 palabras con prompts del dataset completo, pero no con el subconjunto usado.
+- Sesgos no cuantificados y riesgo de contenido sensible: al ser un modelo abliterated, no se documentan evaluaciones de sesgos ni de contenido ofensivo; se asume riesgo alto en producción sin filtros.
 
 ## Enlaces
-
-- Repositorio principal en Hugging Face: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-DPO
+- Repositorio Hugging Face: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-DPO
 - Versión GGUF: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-DPO-GGUF
 - Checkpoint SFT: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-SFT
-- Checkpoint SFT en GGUF: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-SFT-GGUF
+- GGUF del SFT: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-SFT-GGUF
 - Checkpoint GRPO: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-GRPO
-- Checkpoint GRPO en GGUF: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-GRPO-GGUF
+- GGUF del GRPO: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-GRPO-GGUF
+- Dataset: https://huggingface.co/datasets/aimar00/OpenFrontier-10K
 - Modelo base (abliterated): https://huggingface.co/FrostWolfAI/Spark-X2.6-4B-abliterated
 - Modelo original: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Dataset OpenFrontier-10K: https://huggingface.co/datasets/aimar00/OpenFrontier-10K
-- Organización Empero: https://empero.org
+- Sitio del desarrollador: https://empero.org
+- Licencia: archivo LICENSE dentro del repositorio de Hugging Face

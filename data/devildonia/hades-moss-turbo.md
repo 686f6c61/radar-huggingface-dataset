@@ -2,101 +2,100 @@
 
 ## Resumen
 
-HaDeS-MOSS-Turbo es una coleccion de LoRAs de destilacion few-step para la familia de modelos de generacion de imagenes MOSS-Image, desarrollada por el usuario DeVilDoNia. Su funcion es reducir el numero de pasos de inferencia necesarios para generar una imagen de calidad, pasando de los 25 pasos con CFG 2.5 que requiere MOSS-Image Base a 4 u 8 pasos con CFG 1 o 2, manteniendo una fidelidad visual cercana al modelo original. Se trata, por tanto, de un acelerador de inferencia y no de un modelo generativo autonomo: requiere cargar MOSS-Image Base o MOSS-Image SFT como modelo principal.
+HaDeS-MOSS-Turbo es una colección de LoRAs de destilación para la familia de modelos de difusión text-to-image MOSS-Image, desarrollada por el usuario DeVilDoNia. Su propósito es reducir el coste de muestreo de MOSS-Image: frente a la configuración estándar de 25 pasos con CFG 2.5, estos LoRA permiten generar imágenes en 4 u 8 pasos con CFG 1 o 2, manteniendo la fidelidad visual respecto al modelo base.
 
-El repositorio incluye varias versiones de LoRA con propositos distintos: Turbo Faithful v0.1 (8 pasos, CFG 2, la mas fiel a Base), Turbo Fast v0.1 (4 pasos, CFG 1, con mas detalle que la version anterior), Turbo 8-steps v2.0 y v1.0 (8 pasos sobre Base), Turbo 8-steps SFT v1.0 (8 pasos sobre SFT) y tres LoRAs anteriores para SFT (v0.6, Diverse v0.6 y v0.7). Los ficheros DMD ocupan unos 3,5 MB (rank 2, capas 24-41) y los Faithful/Fast unos 31,9 MB (rank 18, mismas capas).
+El repositorio agrupa múltiples variantes (Faithful, Fast, 8-steps v1.0/v2.0, SFT v1.0, v0.6, Diverse v0.6, v0.7), cada una entrenada para un modelo base concreto (MOSS-Image Base o MOSS-Image SFT) y con ajustes de inferencia específicos. Los ficheros DMD ocupan unos 3,5 MB (rango 2, capas 24–41) y los Faithful/Fast unos 31,9 MB (rango 18, mismas capas), lo que los hace extremadamente ligeros frente a LoRAs convencionales.
 
-La relevancia de esta publicacion radica en que permite ejecutar MOSS-Image en configuraciones de hardware mas modestas y con menor latencia, algo critico para flujos de trabajo interactivos en ComfyUI. Todas las LoRAs se entrenaron desde cero en una unica RTX 5090 y sin dataset de imagenes, segun declara el autor. La licencia es Apache 2.0.
+Su relevancia actual radica en que permiten desplegar MOSS-Image en ComfyUI con tiempos de generación muy reducidos y sin necesidad de reentrenar el modelo completo, incorporando además ajustes específicos para mitigar sesgos de apariencia detectados en turbos anteriores y para mejorar el renderizado de texto y layouts.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA de destilacion few-step (DMD/PCM) sobre MOSS-Image (modelo base text-to-image) |
-| Parametros totales | no disponible (LoRA de rank 2 o 18 sobre capas 24-41) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image; sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (los pesos LoRA se distribuyen en safetensors; el modelo base admite bf16) |
-| Idiomas soportados | no disponible (el prompt textual depende del text encoder de MOSS-Image) |
+| Arquitectura | LoRA de destilación (DMD/PCM) sobre modelo de difusión text-to-image MOSS-Image |
+| Parámetros totales | No disponible (LoRA de rango 2 o rango 18 según variante) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en safetensors; el modelo base se distribuye en bf16) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (single-file, librería `diffusion-single-file`) |
 
 ## Arquitectura y entrenamiento
 
-Las LoRAs se aplican sobre MOSS-Image, un modelo de difusion text-to-image de la familia MOSS. La tecnica de destilacion empleada combina DMD (Distribution Matching Distillation) y PCM, segun las etiquetas del repositorio, con el objetivo de colapsar el muestreo de 25 pasos a 4 u 8 pasos. Los adaptadores se insertan exclusivamente en las capas 24 a 41 del modelo base, con dos configuraciones de rango: rank 2 para los ficheros DMD (unos 3,5 MB) y rank 18 para Faithful y Fast (unos 31,9 MB). Esta restriccion a un subconjunto de capas reduce drasticamente el tamano del adaptador frente a LoRAs de rango completo como la de akhaliq (rank 128, todas las capas, 1,2 GB).
+Se trata de adaptadores LoRA de bajo rango aplicados sobre las capas 24–41 del transformer de difusión de MOSS-Image. Las variantes DMD emplean rango 2 (≈3,5 MB por fichero) y las variantes Faithful y Fast emplean rango 18 (≈31,9 MB). La destilación se realiza con técnicas DMD y PCM para reducir el número de pasos de muestreo necesarios, partiendo de la configuración original de 25 pasos con CFG 2.5.
 
-El autor indica que todas las LoRAs se entrenaron desde cero en una unica RTX 5090 y sin dataset de imagenes, lo que sugiere un proceso de destilacion sobre las salidas del propio modelo base en lugar de un ajuste supervisado con pares imagen-texto. La version v2.0 se entreno con el doble de prompts que v1.0, y la variante SFT se entreno especificamente sobre MOSS-Image SFT con la receta de v1.0. No se detallan el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO, ya que no aplica a un adaptador de difusion.
+Según la model card, todos los LoRA se entrenaron desde cero en una única RTX 5090 y sin dataset de imágenes propio, lo que indica un enfoque de destilación guiada por el propio modelo base (auto-destilación). La versión v2.0 se entrenó con el doble de prompts que v1.0, y la variante v1.0 se diseñó explícitamente para corregir el sesgo de apariencia de turbos anteriores (reducción aproximada a la mitad de rostros de Asia Oriental en prompts neutros). Existen variantes específicas para MOSS-Image Base y para MOSS-Image SFT, con recetas de entrenamiento adaptadas a cada uno.
 
 ## Capacidades
 
-- Aceleracion de inferencia text-to-image: reduce el muestreo de 25 pasos a 4 u 8 pasos segun la variante.
-- Fidelidad al modelo base: Turbo Faithful v0.1 reproduce con 8 pasos y CFG 2 una imagen cercana a la que genera Base con 25 pasos para la misma semilla.
-- Generacion de texto en imagen: la variante v0.6 es la mas robusta en texto, con layout JSON 6/6 y poster a 16:9 de tres lineas 3/3 en las pruebas del autor.
-- Control de sesgo de apariencia: v1.0 y v2.0 se entrenaron contra el sesgo de apariencia de turbos anteriores, reduciendo la proporcion de rostros de Asia Oriental en prompts neutros (de 19-22 de 48 a 10-12 de 48 en v2.0).
-- Diversidad en prompts abiertos: Turbo Diverse v0.6 conserva mejor la variabilidad de SFT en rostros, poses y objetos.
-- Compatibilidad con ComfyUI: se integra mediante `LoraLoaderModelOnly` y `KSampler` estandar, o mediante el nodo `MOSS Turbo LoRA` del HaDeS MOSS Suite.
-- Soporte de negative prompt: Faithful v0.1 mantiene el funcionamiento del negative prompt como en Base.
-- No soporta tool calling, agentes ni razonamiento multi-step: es un adaptador de generacion de imagenes, no un modelo de lenguaje.
+- Generación de imágenes text-to-image acelerada: 4 u 8 pasos en lugar de 25.
+- Soporte de prompt negativo en la variante Faithful (CFG 2), con comportamiento equivalente al modelo base.
+- Renderizado de texto dentro de la imagen: la variante v0.6 reporta 6/6 en layout JSON y 3/3 en póster de tres líneas en 16:9.
+- Control de composición y layout mediante prompts estructurados (JSON de layout).
+- Variante Diverse orientada a preservar la diversidad de caras, poses y objetos en prompts abiertos.
+- Compatible con ComfyUI mediante nodos estándar (`LoraLoaderModelOnly` + `KSampler`) o mediante el nodo `MOSS Turbo LoRA` de HaDeS MOSS Suite.
+- No dispone de capacidades de tool calling, agentes, visión ni audio: es un adaptador puramente generativo de imagen.
 
 ## Casos de uso
 
-- Prototipado rapido de imagenes en ComfyUI: con Turbo Fast v0.1 a 4 pasos y CFG 1 se obtiene una imagen en una fraccion del tiempo de Base a 25 pasos, lo que permite iterar sobre prompts y composiciones en segundos.
-- Generacion de posters con texto: la variante v0.6, robusta en layout JSON y posters de tres lineas, sirve para crear carteles con texto estructurado sin reentrenar el modelo base.
-- Produccion por lotes con restricciones de VRAM: al reducir pasos y mantener CFG 1, el consumo de computo baja y permite ejecutar MOSS-Image en GPUs de consumo como la RTX 5090 del autor.
-- Ilustracion editorial fiel a una referencia: Turbo Faithful v0.1 a 8 pasos y CFG 2 reproduce la composicion de Base para la misma semilla, util cuando se necesita consistencia entre borrador y version final.
-- Generacion de retratos de estudio: la variante SFT v1.0 ofrece sombras mas profundas y color mas saturado en pruebas de retrato, adecuada para avatares y fotografia sintetica.
-- Exploracion creativa con diversidad: Turbo Diverse v0.6 mantiene la variabilidad de SFT en rostros y poses, util para brainstorming visual y generacion de variantes.
-- Integracion en pipelines de automatizacion: mediante el HaDeS MOSS Suite se puede encadenar el nodo `MOSS Turbo LoRA` con `MOSS KSampler` para flujos reproducibles con ajustes predefinidos.
+- Prototipado rápido en ComfyUI: usar `LoraLoaderModelOnly` con la variante Fast v0.1 (4 pasos, CFG 1) permite iterar sobre prompts en segundos en una RTX 5090, útil para exploración creativa antes de pasar a 25 pasos.
+- Generación de pósters y carteles con texto: la variante v0.6 mantiene 6/6 en layout JSON y 3/3 en pósters de tres líneas, adecuada para mockups publicitarios con tipografía controlada.
+- Producción de ilustraciones con fidelidad al modelo base: Faithful v0.1 a 8 pasos y CFG 2 reproduce la imagen de Base a 25 pasos para la misma semilla, útil cuando se necesita consistencia con un pipeline existente.
+- Generación de retratos y personajes diversos: la variante Diverse v0.6 preserva la dispersión de caras y poses del modelo SFT, apropiada para aplicaciones donde el sesgo de apariencia es crítico.
+- Pipelines de generación por lotes en servidores con GPU: al reducir pasos de 25 a 4–8 se multiplica el throughput por 3–6 veces, lo que permite servir más peticiones por GPU en entornos de staging o demos.
+- Integración en flujos de diseño asistido: los LoRA pueden encadenarse a otros adaptadores en ComfyUI para estilos concretos, aplicando la aceleración como capa final antes del KSampler.
+- Evaluación comparativa de modelos de difusión: los scripts y tablas en `tools/RESULTS.md` del repositorio HaDeS MOSS Suite permiten reproducir las comparativas frente a akhaliq y lodestones.
 
 ## Benchmarks y rendimiento
 
-El autor publica comparaciones cualitativas a 1024 x 1024 con euler/simple, 4 pasos y CFG 1, frente a la LoRA de 4 pasos v2.0 de akhaliq (rank 128, todas las capas, 1,2 GB):
+La model card incluye mediciones cualitativas y cuantitativas parciales (conteos por ojo, no benchmarks estándar). Se recogen a continuación los datos disponibles:
 
 | Prueba | akhaliq 4-step v2.0 | Turbo v0.6 | Turbo Diverse v0.6 |
 |---|---|---|---|
-| Cartel y poster de tres lineas, 6 semillas cada uno | 12 / 12 | 12 / 12 | 12 / 12 |
-| Layout JSON, 6 semillas: cadenas correctas | 5 / 6 | 6 / 6 | 5 / 6 |
-| Layout JSON: titulo de dos lineas segun su `\n` | 0 / 6 | 4 / 6 | no disponible |
+| Cartel con letrero y tres líneas (6 semillas) | 12 / 12 | 12 / 12 | 12 / 12 |
+| Layout JSON, cadenas correctas (6 semillas) | 5 / 6 | 6 / 6 | 5 / 6 |
+| Rostros de Asia Oriental en prompt neutro (v2.0 vs v1.0) | no disponible | 10–12 de 48 (v2.0) frente a 19–22 (v1.0) | no disponible |
+| Color (croma Lab) a 8 pasos frente a SFT 25 pasos, 1024 px | no disponible | 1,09× | 1,02× |
+| Comparativa ciega v0.7 frente a akhaliq 4-step | 5 | 18 (victorias v0.7) | no disponible |
 
-En la comparacion de color a 1024 x 1024 y superiores, Turbo y Turbo Diverse a 4 pasos dan entre un 6 y un 10 % menos de color (croma Lab, 20 prompts a 1024) y entre un 6 y un 14 % menos en 5 prompts a 2048, respecto a SFT a 25 pasos. A 8 pasos, Turbo alcanza 1,09 del color de SFT (1,03 a 2048) y Turbo Diverse 1,02 (0,91 a 2048). En revision ciega, v2.0 supero a v1.0 con menos errores. No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, FID, CLIPScore) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base MOSS-Image en bf16; las LoRAs anaden solo 3,5 MB (DMD) o 31,9 MB (Faithful/Fast), por lo que el requisito dominante es el del modelo base, no disponible en la informacion proporcionada.
-- GPU recomendadas: el autor entreno las LoRAs en una RTX 5090; para inferencia se recomienda una GPU con VRAM suficiente para MOSS-Image Base o SFT en bf16 (no se especifica la cifra exacta).
-- Cabe en GPU de consumo: si, segun el autor, que uso una RTX 5090 para el entrenamiento; la inferencia con LoRA de 4 u 8 pasos reduce el coste computacional frente a 25 pasos.
-- Opciones de despliegue: ComfyUI con nodos estandar (`LoraLoaderModelOnly` + `KSampler`) o con el HaDeS MOSS Suite (`MOSS Turbo LoRA` + `MOSS KSampler`).
-- Latencia y throughput estimados: no disponibles de forma numerica; cualitativamente, 4 pasos con CFG 1 ejecutan el modelo una vez por paso, mientras que CFG 2 ejecuta el modelo dos veces por paso, de modo que Turbo Fast a 4 pasos y CFG 1 es la configuracion mas rapida de la coleccion.
+- VRAM estimada: depende del modelo base MOSS-Image, no del LoRA (los LoRA añaden apenas 3,5–31,9 MB). No se especifica VRAM exacta del modelo base en la información disponible.
+- GPU recomendadas: el autor entrenó todos los LoRA en una RTX 5090; para inferencia se recomienda al menos una GPU con capacidad suficiente para MOSS-Image en bf16 (no disponible el detalle exacto).
+- Cabe en GPU de consumo: sí, según el autor, que entrenó en RTX 5090; no se confirma compatibilidad con GPUs de gama inferior.
+- Opciones de despliegue: ComfyUI (nodos estándar `LoraLoaderModelOnly` + `KSampler`, o nodo `MOSS Turbo LoRA` de HaDeS MOSS Suite), y presumiblemente cualquier runtime que cargue safetensors de difusión (Diffusers, no confirmado). No se menciona vLLM, llama.cpp ni Ollama (no aplican a difusión).
+- Latencia y throughput: no se publican cifras exactas, pero la reducción de 25 a 4–8 pasos implica una aceleración aproximada de 3–6× en el número de evaluaciones del modelo (con CFG 1 cada paso evalúa una vez; con CFG 2, dos veces).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pasos | Rango / tamano | Licencia | Disponibilidad |
+| Modelo | Tipo | Pasos | Tamaño | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HaDeS-MOSS-Turbo (Faithful/Fast) | LoRA few-step para MOSS-Image Base | 4-8 | rank 18, 31,9 MB | Apache 2.0 | Hugging Face |
-| HaDeS-MOSS-Turbo (DMD v0.6/v0.7) | LoRA few-step para MOSS-Image SFT | 4-8 | rank 2, 3,5 MB | Apache 2.0 | Hugging Face |
-| akhaliq 4-step v2.0 | LoRA few-step para MOSS-Image | 4 | rank 128, todas las capas, 1,2 GB | no disponible | Hugging Face |
-| lodestones Base / Kromoss 8-step | LoRA few-step para MOSS-Image | 8 | no disponible | no disponible | Hugging Face |
+| HaDeS-MOSS-Turbo (Faithful/Fast) | LoRA destilado | 4–8 | 31,9 MB | Apache 2.0 | Hugging Face (DeVilDoNia) |
+| akhaliq 4-step v2.0 LoRA | LoRA destilado | 4 | 1,2 GB (rango 128, todas las capas) | no disponible | Hugging Face |
+| lodestones Base / Kromoss 8-step LoRA | LoRA destilado | 8 | no disponible | no disponible | Hugging Face |
+| Turbo v0.6 / Diverse v0.6 | LoRA destilado | 4 | ≈3,5 MB (DMD) | Apache 2.0 | Hugging Face (DeVilDoNia) |
 
-La comparativa se limita a las alternativas mencionadas en la model card; no se dispone de datos de otros adaptadores few-step para MOSS-Image.
+En las pruebas del autor, Turbo v0.6 iguala a akhaliq en renderizado de texto (12/12) y lo supera en layout JSON (6/6 frente a 5/6), con un tamaño de fichero unas 340 veces menor. La variante v0.7 superó a akhaliq en comparativa ciega 18 a 5 y empató con lodestones hasta 1024 px. No hay datos comparativos frente a otros modelos de difusión (SDXL, FLUX) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere MOSS-Image Base o SFT como modelo principal; sin el, la LoRA no genera nada.
-- Sesgo de apariencia: versiones anteriores mostraban una sobrerrepresentacion de rostros de Asia Oriental en prompts neutros; v1.0 y v2.0 lo reducen pero no lo eliminan por completo.
-- Perdida de color a 4 pasos: entre un 6 y un 14 % menos de croma respecto a SFT a 25 pasos, especialmente a resoluciones de 2048; se recomienda subir a 8 pasos para compensar.
-- Fidelidad limitada: Turbo Faithful se aproxima a Base a 25 pasos, pero no es identico; para maxima fidelidad conviene usar el modelo base sin LoRA.
-- Dependencia de ajustes concretos: cada variante exige pasos, CFG y shift especificos (por ejemplo, Faithful: 8 pasos, CFG 2, shift 9); usar otros valores degrada el resultado.
-- Entrenamiento sin dataset de imagenes: el autor declara haber entrenado desde cero sin dataset, lo que limita la trazabilidad del proceso y la reproducibilidad.
-- Resultados medidos por el autor: las comparaciones son recuentos visuales, no benchmarks estandarizados; no hay FID ni CLIP score publicados.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base MOSS-Image, que puede tener condiciones propias.
-- Repositorio con 0 descargas en el momento de la consulta: ecosistema muy reciente y poca validacion externa.
+- Sesgos conocidos: la model card documenta sesgo de apariencia en turbos anteriores (exceso de rostros de Asia Oriental en prompts neutros), parcialmente mitigado en v1.0 y v2.0; la variante Diverse preserva la diversidad del modelo SFT.
+- Riesgo de alucinación: inherente a los modelos de difusión; no se documenta una evaluación específica.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de prompt máxima.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia de los modelos base MOSS-Image (OpenMOSS-Team) antes de producción, ya que el LoRA no modifica sus términos.
+- Caveat de producción: a 1024 px o más, las variantes Turbo y Turbo Diverse a 4 pasos muestran entre un 6 % y un 14 % menos de color (croma Lab) que SFT a 25 pasos; se recomienda subir a 8 pasos en esos casos.
+- Requiere emparejamiento estricto: cada LoRA está entrenado para un modelo base concreto (Base o SFT) y unos ajustes determinados (steps, CFG, shift); usar la combinación incorrecta degrada la calidad.
+- No se han publicado evaluaciones formales con métricas estándar (FID, CLIPScore), solo conteos manuales y comparativas ciegas del autor.
+- El tamaño del repositorio (0,1 GB) sugiere que no incluye los modelos base; es necesario descargar MOSS-Image por separado desde Comfy-Org/MOSS-Image.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo
-- Repositorio HaDeS MOSS Suite (resultados y herramientas): https://github.com/Devildonia/HaDeS-MOSS-Suite
-- Tabla completa de resultados: https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/RESULTS.md
+- Repositorio de resultados y scripts: https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/RESULTS.md
 - Modelo base MOSS-Image Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
 - Modelo base MOSS-Image SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Pesos bf16 para ComfyUI: https://huggingface.co/Comfy-Org/MOSS-Image
+- Pesos ComfyUI: https://huggingface.co/Comfy-Org/MOSS-Image
 - Paper de referencia DMD (arXiv:2405.18407): https://arxiv.org/abs/2405.18407

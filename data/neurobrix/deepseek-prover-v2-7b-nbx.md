@@ -1,78 +1,81 @@
 # Neurobrix/DeepSeek-Prover-V2-7B-nbx
 
 ## Resumen
-DeepSeek-Prover-V2-7B-nbx es una adaptacion de DeepSeek-Prover-V2-7B, un modelo de 7.000 millones de parametros desarrollado por DeepSeek y especializado en razonamiento formal y demostracion automatica de teoremas. Neurobrix publica esta variante denominada nbx, orientada a inferencia local mediante kernels Triton y su propia libreria de ejecucion (neurobrix), lo que la diferencia del checkpoint original en el empaquetado y las herramientas de despliegue, no en la arquitectura subyacente.
 
-El modelo resultante esta pensado para tareas de razonamiento simbolico y generacion de texto tecnico, especialmente en dominios ligados a lenguajes de demostracion formal como Lean. Su relevancia actual radica en que pone a disposicion un modelo de prueba/razonamiento de tamano medio (7B) ejecutable en hardware relativamente modesto, sin depender de infraestructura en la nube, aunque con acceso restringido en Hugging Face.
+DeepSeek-Prover-V2-7B-nbx es una conversión del modelo DeepSeek-Prover-V2-7B al formato nbx de Neurobrix, una librería de inferencia local basada en kernels Triton. El modelo original lo desarrolla DeepSeek y está especializado en demostración formal de teoremas (Lean 4), una tarea que requiere razonamiento simbólico encadenado.
 
-No se dispone de informacion publicada en la ficha sobre longitud de contexto, composicion del dataset, idiomas o resultados de benchmarks de esta variante concreta; los datos no disponibles se indican explicitamente a continuacion.
+El modelo resuelve un problema concreto: automatizar la generación de demostraciones formales verificables por un comprobador como Lean. Está pensado para investigadores y desarrolladores que integran asistentes de prueba matemática o pipelines de verificación formal. Esta entrada de Neurobrix redistribuye el modelo base en formato nbx para ejecución local sin las dependencias habituales de Hugging Face Transformers.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+No se dispone en la ficha original de datos sobre arquitectura, número total de parámetros, contexto ni idiomas; lo que se indica a continuación proviene de la información del repo de Hugging Face y del modelo base cuando consta explícitamente.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia DeepSeek, no especificada en detalle en la informacion disponible) |
-| Parametros totales | ~7.000 millones (indicado en el nombre del modelo, "7B") |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base: transformer de la familia DeepSeek) |
+| Parámetros totales | no disponible (el nombre del modelo indica 7B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo pesa 13,8 GB, compatible con pesos de precision reducida, no confirmado) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other / deepseek (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | no disponible; libreria indicada: neurobrix (variante nbx, con soporte Triton) |
+| Licencia | deepseek (licencia de DeepSeek; acceso restringido en HF) |
+| Formato de pesos | nbx (formato de Neurobrix, librería neurobrix); tamaño del repo 13,8 GB |
 
 ## Arquitectura y entrenamiento
-La informacion disponible indica que la variante nbx parte del checkpoint deepseek-ai/DeepSeek-Prover-V2-7B, un modelo de 7.000 millones de parametros de la familia DeepSeek especializado en demostracion de teoremas. No se detalla en la ficha la arquitectura interna (dimension de capas, atencion, si emplea Mixture of Experts) mas alla de tratarse de un transformer de tipo decoder para generacion de texto.
 
-El proceso de entrenamiento del modelo base no se documenta aqui; se desconoce el numero de tokens, la composicion del dataset, si hubo fases de RLHF, DPO o aprendizaje por refuerzo especifico para demostracion formal, o las innovaciones tecnicas aplicadas por Neurobrix en la variante nbx. La aportacion de Neurobrix se limita, segun los tags, a la integracion con su libreria neurobrix, kernels Triton y optimizaciones para inferencia local.
+No se proporciona información específica sobre la arquitectura, composición de datos de entrenamiento ni técnicas de entrenamiento (RLHF, DPO, RL) del modelo base en la información disponible.
+
+La versión nbx es una conversión/redistribución: el pipeline declarado es text-generation y la librería es neurobrix. Los tags indican uso de Triton y orientación a inferencia local. El modelo base es deepseek-ai/DeepSeek-Prover-V2-7B, especializado en demostración formal (Lean 4), pero no se detalla el proceso de conversión ni los posibles cambios o cuantizaciones aplicados.
 
 ## Capacidades
-- Generacion de texto y razonamiento general en dominios tecnicos.
-- Razonamiento formal y demostracion automatica de teoremas (especialidad de la familia Prover).
-- Soporte nativo para inferencia local con la libreria neurobrix y kernels Triton.
-- Compatible con el pipeline de text-generation de Hugging Face.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible.
-- Vision o audio: no disponible.
-- Modo de razonamiento extendido (thinking): no disponible.
+
+- Generación de texto orientada a razonamiento matemático y demostración formal de teoremas.
+- Generación de demostraciones verificables en Lean 4 (capacidad atribuida al modelo base DeepSeek-Prover-V2).
+- Razonamiento de múltiples pasos sobre enunciados matemáticos.
+- Inferencia local mediante la librería Neurobrix con kernels Triton.
+- No se dispone de datos sobre tool calling, function calling, soporte de agentes, multilingüismo, visión, audio ni modos "thinking"; considérense no disponibles.
 
 ## Casos de uso
-- Demostracion de teoremas formales en Lean: el modelo puede recibir enunciados en lenguaje de demostracion y generar pruebas candidatas, aprovechando la especializacion para la que fue entrenado el Prover base.
-- Asistencia en investigacion matematica: generacion de lemas auxiliares y pasos intermedios en pruebas de teoremas, utiles para equipos que trabajan con asistentes de demostracion.
-- Verificacion automatica de codigo matematico: integracion del modelo en pipelines que validan correctamente implementaciones de algoritmos mediante formalizacion.
-- Generacion de explicaciones tecnicas: produccion de texto coherente sobre definiciones y propiedades matematicas para documentacion tecnica o material docente.
-- Prototipado de herramientas de razonamiento en entornos locales: con 7B de parametros el modelo es adecuado para pruebas de inferencia local en estaciones de trabajo con GPU modesta, usando la libreria neurobrix y kernels Triton.
-- Evaluacion de nuevas tecnicas de despliegue: la variante nbx sirve como banco de pruebas para medir rendimiento de Triton frente a backends convencionales.
-- Integracion en entornos restringidos: al poder ejecutarse en local, se puede usar en organizaciones que no pueden enviar datos a servicios en la nube, siempre que se respete la licencia.
+
+- Verificación y mejora de pruebas en proyectos Lean 4: el modelo puede proponer tácticas y demostraciones parciales que luego se comprueban con el kernel de Lean en CI.
+- Asistente de investigación en matemáticas: ayudar a formalizar lemas intermedios en una biblioteca de pruebas; encaja por su especialización en demostración formal.
+- Generación de ejercicios y soluciones formales en entornos educativos: crear demostraciones paso a paso con verificación posterior.
+- Auditoría de consistencia en repositorios formales: dada una especificación, generar candidatos a demostración para comparar contra las existentes.
+- Prototipado local de pipelines de razonamiento: al estar convertido a nbx y orientado a inferencia local, permite ejecutar el modelo en infraestructura propia sin depender de APIs.
+- Integración en herramientas de edición con verificación incremental: usar el modelo para sugerir tácticas en un editor de Lean y validar en el acto.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible para esta variante nbx.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no se proporciona dato oficial. Para un modelo de ~7B con pesos en FP16 se estiman del orden de 14-15 GB de VRAM solo para pesos, mas overhead de contexto; con cuantizacion a 8 bits o 4 bits (si estuviera disponible, dato no confirmado) se reduciria a rangos de 8 GB o 5 GB aproximados.
-- GPU recomendadas: no disponible; por tamano, tarjetas de gama alta consumer (RTX 3090/4090 con 24 GB) o profesionales (A6000, A100, H100) son candidatas razonables para inferencia en FP16.
-- Consumer GPU: probablemente cabe en RTX 3090, RTX 4090 y similares de 24 GB en precision completa para pesos; en tarjetas con menos VRAM solo si se confirma una cuantizacion (no disponible).
-- Opciones de despliegue: la libreria declarada es neurobrix (no aparece soporte confirmado para vLLM, llama.cpp, Ollama o TGI en la informacion).
-- Latencia y throughput: no disponible.
+
+- VRAM estimada: no disponible; el repo ocupa 13,8 GB, tamaño de referencia para el almacenamiento de pesos, no necesariamente el tamaño en memoria de inferencia.
+- GPU recomendadas: no disponible. Por el tamaño de repositorio, encaja en GPUs de 24 GB o superiores con cuantización, pero no hay datos específicos.
+- Cabida en GPU de consumo: no disponible de forma confirmada.
+- Opciones de despliegue: la librería objetivo es neurobrix (Triton). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento (benchmarks) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-Prover-V2-7B-nbx (este) | ~7B | no disponible | no disponible | other (restringida, gated) | Hugging Face, acceso restringido |
-| deepseek-ai/DeepSeek-Prover-V2-7B | ~7B | no disponible en esta ficha | no disponible en esta ficha | deepseek | Hugging Face (modelo base) |
-| Otros modelos de demostracion formal de ~7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa cerrada de rendimiento frente a modelos comparables; unicamente se confirma la relacion base/variante con DeepSeek-Prover-V2-7B.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-Prover-V2-7B-nbx (esta ficha) | no disponible (nombre: 7B) | no disponible | deepseek | HF con acceso restringido (gated) |
+| deepseek-ai/DeepSeek-Prover-V2-7B (modelo base) | no disponible | no disponible | deepseek | HF (modelo base) |
+| Otros modelos especializados en Lean 4 | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face y disponer de autorizacion para descargar los pesos.
-- Licencia "other" de tipo deepseek: hay que revisar las condiciones concretas de uso comercial antes de desplegar en produccion; no se incluye texto completo en la informacion.
-- Sesgos: no disponibles; al tratarse de un modelo de demostracion formal, su dominio es mas acotado que el de un modelo general.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; en demostraciones formales debe validarse cada salida con un verificador (por ejemplo, Lean), no asumir su correccion.
-- Cobertura de idiomas: no disponible; el foco principal es el lenguaje tecnico y formal.
-- Empaquetado nbx con libreria propia (neurobrix): puede no ser directamente compatible con stacks estandar como transformers/vLLM sin conversion, dato no confirmado.
-- Falta de benchmarks y datos de contexto publicados en esta ficha, lo que impide garantizar un rendimiento especifico en produccion.
-- Repo de 13,8 GB: requiere espacio en disco y ancho de banda significativos para su descarga.
+
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia deepseek: existen términos específicos de uso; revisar restricciones comerciales y de redistribución antes de producción.
+- Sesgos y alucinación: el modelo genera demostraciones candidatas que pueden ser incorrectas; toda demostración generada debe verificarse con un kernel de Lean u otro comprobador formal.
+- Idioma y contexto: en la información disponible no constan datos de idiomas ni longitud de contexto.
+- Es una conversión/redistribución de terceros (Neurobrix) del modelo de DeepSeek: caben diferencias de comportamiento frente al modelo base; no consta documentación de cambio de precisión o calidad.
+- Soporte comunitario muy bajo en el momento de los datos (48 descargas, 0 likes), lo que implica poco ensayo y validación pública.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Neurobrix/DeepSeek-Prover-V2-7B-nbx
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B
-- Otros enlaces (paper, blog, demo, repositorio de neurobrix): no disponibles en la informacion proporcionada.
+
+- Hugging Face: https://huggingface.co/Neurobrix/DeepSeek-Prover-V2-7B-nbx
+- Modelo base en Hugging Face: https://huggingface.co/deepseek-ai/DeepSeek-Prover-V2-7B
+- Librería Neurobrix: no disponible (no se aporta enlace en la información)
+- Otros enlaces (papers, blogs, repos, demos): no disponibles

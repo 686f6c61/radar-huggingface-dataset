@@ -2,53 +2,51 @@
 
 ## Resumen
 
-RealDenseFace es un sistema de reconstruccion facial 3D monocular en tiempo real desarrollado por Linzhou Li, Tianjia Shao y Kun Zhou en el State Key Lab of CAD&CG de la Universidad de Zhejiang. El modelo combina predicciones densas de correspondencia en espacio UV y de profundidad relativa con un solver CUDA de Gauss-Newton adaptado para el ajuste del modelo parametrico FLAME. Resuelve el problema de recuperar geometria facial 3D detallada y expresiva a partir de una unica imagen o secuencia de video, manteniendo la coherencia temporal necesaria para el seguimiento en linea.
+RealDenseFace es un sistema de reconstruccion facial 3D monocular en tiempo real desarrollado por Linzhou Li, Tianjia Shao y Kun Zhou (State Key Lab of CAD&CG, Zhejiang University). Combina correspondencias densas en espacio UV y predicciones de profundidad relativa con un solver CUDA de Gauss-Newton adaptado al modelo parametrico FLAME, lo que permite ajustar mallas faciales 3D a partir de una sola imagen o de secuencias de video.
 
-La relevancia actual del modelo reside en su enfoque hibrido: en lugar de predecir directamente parametros FLAME, utiliza priors densos en espacio UV extraidos de un encoder DINOv3 (ViT-S+ o ViT-B) y los refina mediante optimizacion numerica. Esto permite obtener reconstrucciones mas precisas que los enfoques puramente regresivos, manteniendo velocidades compatibles con aplicaciones interactivas. El repositorio incluye dos variantes (ViT-S para tracking en linea y ViT-B para reconstruccion offline y de imagen unica) con pesos en formato PyTorch.
+El repositorio en Hugging Face (1,2 GB) distribuye dos checkpoints de inferencia: ViT-S (encoder DINOv3 ViT-S+, entrada 512x512, orientado a tracking online) y ViT-B (encoder DINOv3 ViT-B, entrada 512x512, orientado a reconstruccion de imagen unica y offline). Tambien incluye pesos de deteccion facial (FaceBox) y activos FLAME, aunque `flame2023.pkl` debe obtenerse por separado desde el sitio oficial.
 
-El modelo se distribuye bajo licencia MIT, aunque depende de recursos de terceros con licencias propias (FLAME y FaceBox). El repositorio ocupa 1.2 GB e incluye checkpoints, pesos del detector facial y assets de FLAME, lo que facilita su despliegue sin necesidad de descargar dependencias adicionales mas alla del propio modelo FLAME `flame2023.pkl`.
+Es relevante porque soporta cuatro modos de uso (ajuste de imagen unica, reconstruccion offline de secuencias, tracking online y ajuste multivista calibrado) bajo un unico pipeline, y porque el codigo original se libera con licencia MIT, si bien los pesos heredan la licencia DINOv3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder DINOv3 ViT (ViT-S+ o ViT-B) + solver CUDA Gauss-Newton sobre modelo FLAME |
-| Parametros totales | no disponible (depende de la variante ViT-S o ViT-B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch en punto flotante) |
-| Idiomas soportados | no aplica (procesamiento de imagen facial) |
-| Licencia | MIT (modelo); FLAME y FaceBox con licencias de terceros |
-| Formato de pesos | `.pth` (PyTorch) |
+| Arquitectura | ViT (DINOv3 ViT-S+ / ViT-B) como encoder + solver CUDA Gauss-Newton sobre FLAME |
+| Parametros totales | no disponible (checkpoints por variante: ViT-S y ViT-B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 512 x 512) |
+| Tipos de cuantizacion | no disponible (checkpoints `.pth` en PyTorch; no se indica cuantizacion) |
+| Idiomas soportados | no disponible (modelo de vision, no textual) |
+| Licencia | Codigo MIT; pesos `vits.pth`/`vitb.pth` bajo DINOv3 License; `flame2023.pkl` bajo licencia FLAME |
+| Formato de pesos | PyTorch (`.pth`) y assets en `.npz` |
 
 ## Arquitectura y entrenamiento
 
-RealDenseFace emplea un encoder DINOv3 ViT que procesa imagenes de 512x512 y produce dos tipos de predicciones densas: correspondencia en espacio UV (mapeo pixel a pixel entre la imagen y la textura UV canonica) y profundidad relativa. Estas predicciones actuan como priors que alimentan un solver de Gauss-Newton implementado en CUDA, encargado de ajustar los parametros del modelo FLAME (identidad, expresion, pose y camara) minimizando el error de reproyeccion y las restricciones de los priors.
+El pipeline se apoya en un encoder de vision DINOv3 (variantes ViT-S+ y ViT-B) fine-tuneado desde pesos preentrenados de DINOv3. El encoder predice correspondencias densas en espacio UV y profundidad relativa, que se combinan con un solver CUDA de Gauss-Newton disenado especificamente para ajustar la malla parametrica FLAME. Este enfoque huye de regresores directos de parametros y aprovecha las priors densas en UV para obtener reconstruccion mas estable.
 
-El sistema soporta cuatro modos de operacion: ajuste de imagen unica, reconstruccion offline de secuencias, tracking en linea y ajuste multi-vista calibrado. La variante ViT-S+ se usa por defecto para tracking en linea por su menor coste computacional, mientras que ViT-B se emplea para imagen unica y reconstruccion offline, donde la precision prima sobre la latencia. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a este tipo de modelo).
-
-La innovacion principal es la combinacion de priors densos en espacio UV con optimizacion numerica en GPU, lo que evita los problemas de los enfoques puramente regresivos (perdida de detalle, falta de coherencia temporal) y permite reconstrucciones mas fieles a la geometria real del rostro.
+El repositorio incluye dos checkpoints: uno con encoder ViT-S+, por defecto para tracking online, y otro con encoder ViT-B, por defecto para imagen unica y reconstruccion offline. Se proporcionan ademas pesos de deteccion facial (FaceBox, derivado de FaceBoxesV2) y activos FLAME (con datos UV de SMIRK). No se detallan en la model card el volumen de datos de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF/DPO, ya que no aplican a un modelo de vision de este tipo.
 
 ## Capacidades
 
-- Reconstruccion facial 3D monocular a partir de una unica imagen.
-- Reconstruccion de secuencias de video offline con coherencia temporal.
-- Tracking facial en tiempo real en linea (variante ViT-S).
-- Ajuste multi-vista calibrado para reconstruccion de mayor precision.
-- Prediccion densa de correspondencia UV y profundidad relativa.
-- Estimacion de parametros FLAME (identidad, expresion, pose, camara).
-- Deteccion facial integrada mediante pesos FaceBox incluidos.
-- No soporta generacion de texto, tool calling ni agentes (no es un modelo de lenguaje).
+- Reconstruccion facial 3D monocular a partir de una sola imagen RGB (ajuste FLAME).
+- Tracking facial online en tiempo real (!= ViT-S+ por defecto).
+- Reconstruccion offline de secuencias de video (!= ViT-B por defecto).
+- Ajuste multivista calibrado para mejorar consistencia geometrica con varias camaras.
+- Deteccion facial auxiliar mediante los pesos `face_box.pth` incluidos.
+- Prediccion densa de correspondencias UV y profundidad relativa en 512 x 512.
+- Exportacion de mallas/parametros FLAME compatibles con el modelo oficial.
+- Flujo reproducible con configuraciones `configs/` para encoders ViT-S y ViT-B.
 
 ## Casos de uso
 
-- Captura de movimiento facial para animacion: el modelo reconstruye la geometria y expresion del rostro cuadro a cuadro en secuencias de video, permitiendo transferir actuaciones faciales a avatares 3D con coherencia temporal gracias al tracking en linea.
-- Creacion de avatares digitales personalizados: a partir de una unica fotografia, el modelo ajusta los parametros FLAME de identidad para generar una malla facial 3D que puede usarse en motores de renderizado o videojuegos.
-- Telepresencia y videollamadas con avatares: la variante ViT-S permite tracking en tiempo real con latencia reducida, adecuada para sustituir el rostro del usuario por un avatar animado en directo.
-- Analisis de expresiones faciales en investigacion: el ajuste multi-vista calibrado y la reconstruccion offline permiten estudiar microexpresiones con mayor precision geometrica que los enfoques regresivos.
-- Efectos visuales en postproduccion: la reconstruccion offline de secuencias con ViT-B ofrece la precision necesaria para integrar rostros digitales en planos de cine o publicidad.
-- Sistemas de autenticacion y analisis biometrico: la malla 3D reconstruida puede emplearse como caracteristica adicional en pipelines de verificacion de identidad, aunque no es su proposito principal declarado.
-- Realidad aumentada: el tracking en linea permite anclar elementos virtuales (gafas, maquillaje, mascaras) sobre el rostro del usuario en aplicaciones moviles o de escritorio.
+- **Captura facial en tiempo real para videollamadas o avatares**: el modo de tracking online con ViT-S+ procesa fotogramas en tiempo real y encaja parametros FLAME, adecuado para animar avatares con baja latencia en una sola GPU.
+- **Reconstruccion de personajes 3D a partir de video**: a partir de una secuencia grabada, el modo offline con ViT-B reconstruye una malla facial por fotograma y permite post-procesar geometria para produccion en animacion o VFX.
+- **Efectos AR y filtros de maquillaje facial**: la prediccion densa UV mas profundidad relativa permite mapear texturas o maquillaje virtual sobre la malla reconstruida sin necesitar datasets especificos por region.
+- **Analisis facial en investigacion clinica o de expresiones**: la consistencia geometrica de FLAME y el ajuste denso permiten medir deformaciones y expresiones a lo largo de secuencias para estudios de comportamiento.
+- **Captura multivista en estudios de escaneo facial baratos**: el modo multivista calibrado admite varias camaras para obtener mallas mas precisas sin escaner dedicado.
+- **Generacion de datasets sinteticos etiquetados**: usar las correspondencias UV y profundidad relativa para anotar rostros en imagenes nuevas y alimentar modelos de vision posteriores.
+- **Integracion en pipelines de vision con PyTorch**: los pesos en `.pth` y la dependencia directa del solver CUDA permiten incorporar la reconstruccion en aplicaciones Python existentes con CUDA.
 
 ## Benchmarks y rendimiento
 
@@ -56,36 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 1.2 GB incluyendo pesos y assets, por lo que la inferencia cabe holgadamente en GPUs consumer.
-- GPU recomendadas: no especificadas por el autor; se requiere GPU con soporte CUDA para el solver Gauss-Newton.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo (ViT-S/ViT-B) y los 1.2 GB del repositorio, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: PyTorch con extensiones CUDA personalizadas (solver Gauss-Newton); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- Latencia y throughput: no disponibles; el autor declara operacion en tiempo real para la variante ViT-S en tracking en linea, sin cifras concretas.
+- **VRAM estimada para inferencia**: no disponible numericamente; el repo ocupa 1,2 GB incluyendo dos checkpoints y assets, y se requiere GPU CUDA por el solver Gauss-Newton.
+- **GPU recomendadas**: GPU NVIDIA con soporte CUDA; no se especifican modelos concretos en la model card. Por tamano de ViT-S+/ViT-B (rango tipico de cientos de millones de parametros) cabrian en GPUs de gama media-alta, pero no hay datos confirmados.
+- **¿Cabe en consumer GPU?**: previsiblemente en GPUs NVIDIA consumer con CUDA (por ejemplo, RTX 30/40), pero la model card no lo confirma.
+- **Opciones de despliegue**: el repositorio PyTorch con configuraciones `configs/`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de vision con solver CUDA).
+- **Latencia y throughput**: no disponible en la informacion proporcionada (se describe como tiempo real en tracking online con ViT-S+, sin cifras).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Tiempo real | Licencia | Disponibilidad |
+| Modelo | Encoder | Enfoque | Reconstruccion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RealDenseFace | ViT-S / ViT-B | Priors densos UV + solver Gauss-Newton | Si (ViT-S) | MIT | Hugging Face + GitHub |
-| Modelos regresivos FLAME (p. ej. DECA, EMOCA) | no disponible | Regresion directa de parametros | Si | variable | publicos |
-| Modelos de reconstruccion densa (p. ej. MICA) | no disponible | Regresion + refinamiento | parcial | variable | publicos |
+| RealDenseFace | DINOv3 ViT-S+ / ViT-B | Correspondencias densas UV + profundidad + Gauss-Newton sobre FLAME | Imagen unica, secuencia, online, multivista | Codigo MIT; pesos DINOv3; FLAME | Hugging Face + GitHub + arXiv |
+| SMIRK | no disponible | Regresion de malla (basado en FLAME) | Imagen unica | MIT | GitHub (georgeretsi/smirk) |
+| FaceBoxesV2 | no disponible | Deteccion facial | Deteccion | MIT | GitHub (jhb86253817/FaceBoxesV2) |
+| FLAME | no disponible | Modelo parametrico 3D facial | Base de reconstruccion | Licencia FLAME | Sitio oficial flame.is.tue.mpg.de |
 
-No se dispone de datos comparativos de rendimiento cuantitativo en la informacion proporcionada; la comparativa se limita a caracteristicas arquitectonicas y de licencia.
+La comparativa es limitada porque la model card solo referencia SMIRK, FaceBoxesV2 y FLAME como componentes/terceros, no como modelos comparables en rendimiento. No hay números de comparativa publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos demograficos; como todo modelo de vision facial, puede presentar menor precision en rostros subrepresentados en los datos de entrenamiento (no confirmado en la informacion disponible).
-- Riesgo de fallo en condiciones de oclusion severa, iluminacion extrema o poses muy laterales, comun en reconstruccion monocular.
-- La licencia MIT cubre el modelo, pero FLAME (`flame2023.pkl`) debe obtenerse por separado bajo su propia licencia, que restringe el uso comercial; es imprescindible revisarla antes de desplegar en produccion.
-- Los pesos FaceBox son recursos de terceros con licencia propia.
-- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes.
-- El solver CUDA requiere GPU compatible; no se documenta soporte para CPU.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que su validacion por la comunidad es practicamente nula.
+- **Licenciamiento de pesos**: los checkpoints `vits.pth` y `vitb.pth` estan bajo DINOv3 License, no MIT; revisar terminos antes de uso comercial y de redistribucion.
+- **Dependencia de FLAME**: `flame2023.pkl` no se distribuye y debe solicitarse y descargarse desde flame.is.tue.mpg.de bajo su propia licencia.
+- **Dependencia CUDA**: el solver Gauss-Newton requiere CUDA; no hay soporte CPU mencionado, lo que limita despliegue en entornos sin GPU NVIDIA.
+- **Sesgos y alucinacion geometrica**: al ser un modelo de reconstruccion no hay "alucinacion" de texto, pero si riesgo de mallas implausibles en poses extremas, oclusiones o iluminacion adversa; no se documenta evaluacion de sesgos demograficos.
+- **Ausencia de benchmarks**: no hay metricas publicas de precision o comparativas en la model card, por lo que la calidad debe validarse en propio dataset.
+- **Versionado temporal**: el modelo se ha publicado en arXiv 2608.09238 y el repo se actualizo por ultima vez el 2026-12-24; confirmar compatibilidad con la version actual del codigo.
+- **Uso comercial**: el repositorio tiene solo 0 descargas y 1 like, sin comunidad que valide casos en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LinzhouLi/RealDenseFace
-- Paper (arXiv): https://arxiv.org/abs/2608.09238
+- Paper: https://arxiv.org/abs/2608.09238
 - Proyecto: https://gapszju.github.io/RealDenseFace/
 - Codigo (GitHub): https://github.com/LinzhouLi/RealDenseFace
-- FLAME (modelo oficial): https://flame.is.tue.mpg.de/
+- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
+- Licencia MIT del codigo: https://github.com/LinzhouLi/RealDenseFace/blob/main/LICENSE
+- FLAME oficial: https://flame.is.tue.mpg.de/
+- SMIRK: https://github.com/georgeretsi/smirk
+- FaceBoxesV2: https://github.com/jhb86253817/FaceBoxesV2
+- LICENSE-DINOv3 en el repo: https://huggingface.co/LinzhouLi/RealDenseFace/blob/main/LICENSE-DINOv3

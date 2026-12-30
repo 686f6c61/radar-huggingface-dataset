@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "berkimren/uav-traffic-vehicles-nicosia-yolo26s-640-v1",
+  "slug": "berkimren-uav-traffic-vehicles-nicosia-yolo26s-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/uav-traffic-vehicles-nicosia-yolo26s-640-v1",
+  "created_at": "2026-12-30T03:38:53.000Z",
+  "updated_at": "2026-12-30T03:39:05.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "object-detection",
+    "uav",
+    "vehicle-detection",
+    "traffic",
+    "surveillance",
+    "dataset:berkimren/uav-traffic-vehicles-nicosia-yolo",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 19348881,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Vehicle detection in UAV traffic videos (STVD, Nicosia, 3 classes)",
+      "metric": "box mAP@50",
+      "value": 0.4598
+    },
+    {
+      "task": null,
+      "dataset": "Vehicle detection in UAV traffic videos (STVD, Nicosia, 3 classes)",
+      "metric": "box mAP@50-95",
+      "value": 0.30066
+    }
+  ],
+  "sources": []
+}

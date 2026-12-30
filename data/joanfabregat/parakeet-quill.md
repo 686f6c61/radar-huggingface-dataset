@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Parakeet Quill es un modelo de reconocimiento automático del habla (ASR) desarrollado por joanfabregat, derivado mediante fine-tuning de moondream/parakeet-ultra, que a su vez parte de nvidia/parakeet-tdt-0.6b-v3. Su particularidad es que no solo transcribe audio, sino que aplica estilos de escritura sobre la transcripción: un estilo **Standard** (idéntico a Parakeet Ultra), un estilo **Casual** (mensajes breves con menos puntuación, al modo en que la gente escribe en un chat) y un estilo **Formal** (expande contracciones y formas coloquiales, incluye el «ne» francés). Todo lo hace el propio modelo, sin postprocesado externo.
+Parakeet Quill es un modelo de reconocimiento automático del habla (ASR) desarrollado por joanfabregat, derivado mediante ajuste fino (finetune) de `moondream/parakeet-ultra`, que a su vez se apoya en la arquitectura TDT (Token-and-Duration Transducer) de `nvidia/parakeet-tdt-0.6b-v3`. El modelo no solo transcribe audio: aplica de forma nativa un estilo de escritura (Standard, Casual o Formal) directamente sobre la salida, sin postprocesado externo. Fue creado para SpillQuill, una aplicación de dictado para macOS, iPhone y iPad, cuyo código es abierto.
 
-El modelo está empaquetado para Core ML, con el codificador cuantizado a 8 bits, y es la versión que ejecuta la aplicación de dictado SpillQuill en Mac, iPhone e iPad. El repositorio ocupa 0,9 GB y los pesos del estilo en precisión completa se distribuyen también en safetensors para PyTorch. Soporta inglés y francés, y se publica bajo licencia CC-BY-4.0.
+El paso a Casual omite puntuación menor (el punto final en frases cortas, comas tras "yeah"), mientras que Formal expande contracciones y formas coloquiales ("gonna" → "going to", "don't" → "do not") y restaura el "ne" francés en negaciones. Es relevante porque demuestra cómo un ajuste fino sobre un encoder congelado puede alterar el estilo de la salida de un ASR sin degradar la precisión: el encoder 8-bit del modelo mantiene 4,2 % de errores de palabra en las pruebas propias del autor, idéntico a la versión en precisión completa.
 
-Su relevancia actual es doble: por un lado demuestra que un ajuste fino acotado (solo decodificador y proyección, sin tocar el codificador) puede añadir control de estilo de escritura a un ASR sin degradación medible de error de palabra; por otro, ofrece un caso real de despliegue de ASR en dispositivo con Core ML y cuantización a 8 bits por canal.
+El repo ocupa 1,0 GB y contiene pesos Core ML (encoder 8-bit de 590 MB, decodificadores de 36 MB por estilo), pesos safetensors en precisión completa (73 MB por estilo) y scripts de entrenamiento (8 MB). Soporta inglés y francés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR de tipo TDT (Token-and-Duration Transducer) basado en nvidia/parakeet-tdt-0.6b-v3, vía moondream/parakeet-ultra; codificador congelado y decodificador/joint ajustados |
-| Parametros totales | No disponible de forma explícita; el modelo base es parakeet-tdt-0.6b-v3 (0,6 B) |
+| Arquitectura | TDT (Token-and-Duration Transducer), encoder congelado de Parakeet Ultra + decoder y joint ajustados |
+| Parametros totales | No disponible (base: `moondream/parakeet-ultra`, derivada de `nvidia/parakeet-tdt-0.6b-v3`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Codificador en 8 bits por canal (Core ML); pesos de estilos en precisión completa (safetensors, float32) |
-| Idiomas soportados | Inglés y francés |
+| Longitud de contexto | No disponible (ventana de audio; se mencionan grabaciones "largas" sin cifra exacta) |
+| Tipos de cuantizacion | 8-bit por canal (encoder, solo Core ML) y precisión completa (float32 en PyTorch) |
+| Idiomas soportados | Ingles y frances (en, fr) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Core ML (.mlmodelc) y safetensors |
+| Formato de pesos | Core ML (`*.mlmodelc`) y safetensors (`casual.safetensors`, `formal.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura TDT (Token-and-Duration Transducer) de la familia NeMo Parakeet. El repositorio desglosa los componentes: preprocesadores de 15 y 30 (Preprocessor_15.mlmodelc, Preprocessor_30.mlmodelc), un codificador (Encoder.mlmodelc, 590 MB), un decodificador (Decoder.mlmodelc) y el módulo de decisión conjunta (JointDecisionv3.mlmodelc), junto con el vocabulario parakeet_v3_vocab.json. Hay dos variantes adicionales de decodificador y joint, en coreml/casual/ y coreml/formal/, de 36 MB cada una.
+El modelo se basa en Parakeet TDT: un encoder de audio seguido de componetes de decodificación (decoder y joint) que producen tokens de texto y duraciones. En este ajuste fino solo se entrenaron `encoder_projector` (la capa posterior al encoder), el decoder y el joint; el encoder de Parakeet Ultra no se modificó. Los estilos Standard, Casual y Formal comparten el mismo encoder y difieren únicamente en los pesos del decoder y del joint.
 
-El entrenamiento solo afectó a las partes que generan texto: encoder_projector, el decodificador y el joint. El codificador no se modificó. Los datos provienen de espnet/yodas-granary (inglés y francés): se conservaron las grabaciones en las que Parakeet Ultra coincide con la transcripción publicada y se reescribieron los textos a cada estilo mediante reglas simples, usadas únicamente para preparar el entrenamiento. Los scripts, textos y el generador de grabaciones de prueba están en training/. No se documenta en la información disponible el uso de RLHF ni DPO.
+Los datos de entrenamiento provienen de `espnet/yodas-granary` (inglés y francés). El autor filtró las grabaciones donde Parakeet Ultra coincidía con la transcripción publicada y reescribió los textos en cada estilo mediante reglas sencillas; esas reglas solo se usaron para preparar el corpus, no en inferencia. La variante Formal es el promedio de dos versiones entrenadas, la segunda de las cuales vio unas 24.600 grabaciones adicionales de habla informal para aprender a restaurar el "ne" francés. No se indica uso de RLHF ni DPO. Los scripts, textos y el generador de grabaciones de prueba están en la carpeta `training/`.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés y francés, con salida en tres estilos de escritura: Standard, Casual y Formal.
-- El estilo Casual omite el punto final en frases cortas únicas y ciertas comas (por ejemplo, tras «yeah»), conservando el signo de interrogación y la puntuación en textos largos.
-- El estilo Formal expande contracciones («do not» por «don't», «going to» por «gonna») y restituye el «ne» francés; no reformula ni cambia el registro más allá de esas formas.
-- El control de estilo lo realiza el propio modelo, sin edición posterior del texto.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
-- No se documenta modo de razonamiento (etiquetas think) ni capacidades especiales adicionales.
+- Reconocimiento automático del habla en inglés y francés con transcripción de audio a texto.
+- Estilo de escritura nativo seleccionable: Standard (transcripción estándar), Casual (puntuación reducida en mensajes cortos) y Formal (expansión de contracciones y formas coloquiales; restauración del "ne" francés).
+- Aplicación automática de puntuación y mayúsculas, con `?` conservado en preguntas y puntuación completa en textos largos.
+- Ejecución en dispositivos Apple (Mac, iPhone, iPad) mediante Core ML.
+- Inferencia en PyTorch con Transformers (probado con Transformers 5.27.1) cargando pesos safetensors sobre Parakeet Ultra.
+- No se documentan tool calling, agentes, visión, audio distinto de ASR ni modo de razonamiento.
 
 ## Casos de uso
 
-- Dictado en dispositivo para aplicaciones de notas: el modelo corre en Core ML dentro de SpillQuill en Mac, iPhone y iPad, y permite transcribir dictado sin conexión gracias a un repositorio de 0,9 GB con codificador a 8 bits.
-- Mensajería instantánea por voz: con el estilo Casual, el usuario dicta y obtiene mensajes cortos sin punto final y con menos comas, adecuados para chats de texto.
-- Redacción de correos y documentos formales por voz: con el estilo Formal se expanden contracciones y formas coloquiales en inglés y se restituye el «ne» en francés, lo que reduce la edición posterior en textos profesionales.
-- Transcripción de reuniones y notas largas: el estilo Standard (Parakeet Ultra sin modificaciones) mantiene la puntuación completa y resulta adecuado para actas y textos extensos en inglés y francés.
-- Subtitulado y transcripción de contenido en inglés y francés: sobre las 647 grabaciones de lectura de FLEURS en inglés el error de palabra medido es del 4,80 % (precisión completa) y 4,82 % (8 bits), y en francés 4,59 % y 4,58 % respectivamente.
-- Integración en pipelines de Python con PyTorch: los pesos de los estilos (casual.safetensors y formal.safetensors, 73 MB cada uno) se cargan sobre Parakeet Ultra con Transformers 5.27.1 y librosa a 16 kHz, lo que permite transcribir audio por lotes en servidor.
+- Dictado en aplicaciones de escritura: integrar el modelo en una app de notas o correo para transcribir voz y entregar directamente el estilo (Casual para mensajes rápidos, Formal para correos), evitando postprocesado de texto.
+- Atención al cliente por voz: transcribir grabaciones con puntuación correcta y estilo formal para actas o resúmenes, manteniendo la fidelidad de la cita.
+- Mensajería instantánea dictada: usar Casual para mensajes de chat donde se omite puntuación innecesaria, recreando el modo natural de escribir en mensajería.
+- Accesibilidad y productividad: sustituir el teclado por dictado en Mac, iPhone o iPad aprovechando Core ML y la ejecución local en Apple Silicon.
+- Transcripción de reuniones en inglés y francés: procesar grabaciones largas (el autor reporta 3,49 % y 4,88 % de errores de palabra en inglés y francés, respectivamente) con estilo Standard o Formal.
+- Investigación y evaluación en ASR: usar los scripts de `training/fleurs.py` para reproducir la evaluación sobre FLEURS y medir el impacto de la cuantización o del estilo aplicado.
 
 ## Benchmarks y rendimiento
 
-Tasa de errores de palabra (WER) medida en SpillQuill en un Mac con M6. Los valores se presentan tal como aparecen en la información disponible; la tabla de estilos Casual y Formal sobre FLEURS aparece truncada en la model card.
+Los datos disponibles miden errores de palabra (word error rate) de la comparación entre precisión completa y encoder 8-bit:
 
-| Conjunto | Precisión | WER |
-|---|---|---|
-| 100 grabaciones propias, inglés y francés | Precisión completa | 4,2 % |
-| 100 grabaciones propias, inglés y francés | 8 bits | 4,2 % |
-| 44 grabaciones largas, inglés | Precisión completa | 3,49 % |
-| 44 grabaciones largas, inglés | 8 bits | 3,48 % |
-| 44 grabaciones largas, francés | Precisión completa | 4,88 % |
-| 44 grabaciones largas, francés | 8 bits | 4,92 % |
-| FLEURS, 647 grabaciones, inglés | Precisión completa | 4,80 % |
-| FLEURS, 647 grabaciones, inglés | 8 bits | 4,82 % |
-| FLEURS, 676 grabaciones, francés | Precisión completa | 4,59 % |
-| FLEURS, 676 grabaciones, francés | 8 bits | 4,58 % |
-| FLEURS, inglés, motor Core ML en Mac | Core ML | 4,95 % |
-| FLEURS, francés, motor Core ML en Mac | Core ML | 4,60 % |
-| 100 grabaciones propias, motor Core ML en Mac | Core ML | 4,1 % |
+| Conjunto de prueba | Precisión completa | 8-bit |
+|---|---:|---:|
+| 100 grabaciones propias (en + fr, con ruido parcial) | 4,2 % | 4,2 % |
+| 44 grabaciones largas en inglés | 3,49 % | 3,48 % |
+| 44 grabaciones largas en francés | 4,88 % | 4,92 % |
+| FLEURS inglés (647 grabaciones) | 4,80 % | 4,82 % |
+| FLEURS francés (676 grabaciones) | 4,59 % | 4,58 % |
 
-En las grabaciones largas, de unas 26.500 palabras, 83 difieren entre la versión en precisión completa y la de 8 bits. Las grabaciones propias se generaron con voces de ordenador; FLEURS contiene lecturas de personas reales y la prueba es reproducible con training/fleurs.py.
-
-No se han publicado en la información disponible resultados comparativos de Casual y Formal frente a Standard sobre FLEURS más allá de la tabla truncada.
+Medido también con el motor de SpillQuill sobre Core ML en un Mac M6: 4,95 % de errores en FLEURS inglés, 4,60 % en FLEURS francés y 4,1 % en las 100 grabaciones propias. No se publican comparativas de estilo Casual/Formal frente a Standard con cifras de error; solo se indica que la salida difiere ligeramente entre estilos y que las grabaciones propias son voces sintéticas.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 0,9 GB; codificador Core ML de 590 MB y decodificador/joint de 36 MB por estilo.
-- VRAM/RAM estimada: no disponible de forma explícita; el paquete completo en 8 bits ocupa alrededor de 0,7 GB en los archivos principales, compatible con dispositivos de memoria limitada.
-- Despliegue validado en Mac, iPhone e iPad mediante Core ML y el motor propio de SpillQuill (ParakeetCore).
-- En PyTorch, los pesos de estilo en float32 ocupan 73 MB cada uno y requieren cargar además Parakeet Ultra completo; no se especifican requisitos de GPU.
-- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI.
-- No se publican datos de latencia ni de throughput.
+- VRAM estimada: no disponible con cifra explícita. Los pesos ocupan 590 MB (encoder 8-bit en Core ML), 36 MB por decodificador Core ML y 73 MB por safetensors de estilo en precisión completa.
+- GPU recomendadas: Apple Silicon (Mac, iPhone, iPad con Core ML); GPUs convencionales no documentadas.
+- Cabe en GPU de consumo: no hay información; en Apple Silicon la inferencia es local y cabe en los modelos de bajo consumo según el autor (ifone y iPad lo ejecutan).
+- Opciones de despliegue: motor de SpillQuill (`ParakeetCore`), Core ML; en Python, `transformers` (AutoModelForTDT) con PyTorch GPU o CPU.
+- Latencia y throughput: no disponibles; solo se indica la tasa de errores, no tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato de despliegue | Licencia | Control de estilo |
-|---|---|---|---|---|---|
-| Parakeet Quill | Base de 0,6 B | Inglés, francés | Core ML y safetensors (PyTorch) | CC-BY-4.0 | Casual, Formal, Standard |
-| moondream/parakeet-ultra (modelo base) | No disponible | No disponible | No disponible | No disponible | No |
-| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | No disponible | PyTorch/NeMo | No disponible | No |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|---|
+| Parakeet Quill | No disponible (derivado de 0,6B) | No disponible | en, fr | CC-BY-4.0 | Hugging Face + app SpillQuill | Estilos de escritura nativos; Core ML y safetensors |
+| Parakeet Ultra (`moondream/parakeet-ultra`) | No disponible | No disponible | en, fr | No disponible | Hugging Face | Modelo base; equivalente al estilo Standard |
+| Parakeet TDT 0.6B v3 (`nvidia/...`) | 0,6B | No disponible | No disponible en la ficha | No disponible | Hugging Face | Origen de la arquitectura TDT; sin estilos de escritura |
+| Whisper (familia OpenAI) | No disponible | No disponible | Multilingüe | No disponible | Múltiple | No comparado en la información disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento de los modelos comparables.
+Los datos de comparación con alternativas son limitados: no hay cifras de benchmark de Whisper u otros ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los archivos Core ML están organizados para el motor propio de SpillQuill (ParakeetCore); otras aplicaciones que ejecuten Parakeet en Core ML podrían no aceptarlos.
-- La versión de 8 bits es solo para Core ML; en Python debe usarse la carga de pesos en precisión completa sobre Parakeet Ultra.
-- Los textos no son siempre idénticos entre precisión completa y 8 bits: difieren 83 palabras de unas 26.500 en las grabaciones largas.
-- El estilo Formal no reformula ni hace más amable el texto; solo expande contracciones y formas coloquiales y restituye el «ne» francés.
-- El estilo Casual omite el punto final solo en frases cortas únicas y ciertas comas; la puntuación en textos largos se conserva.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo de ASR, conviene validar transcripciones en entornos ruidosos.
-- Las grabaciones propias de evaluación se generaron con voces sintéticas; FLEURS usa locución humana. Parte de las pruebas se empleó para elegir entre versiones, por lo que cabe esperar resultados algo peores en habla distinta.
-- No se documentan limitaciones de longitud de contexto.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige indicar la autoría y la licencia.
+- Los pesos Core ML están diseñados para el motor propio de SpillQuill; otras herramientas que ejecuten Parakeet en Core ML pueden no aceptar estos archivos.
+- Las grabaciones propias del autor están leídas por voces sintéticas; solo FLEURS usa habla humana real.
+- El conjunto de prueba se usó para elegir entre varias versiones entrenadas, por lo que cabe esperar resultados ligeramente peores en habla no vista.
+- Solo se soportan inglés y francés; no hay evidencia para otros idiomas.
+- No se documenta el tamaño del encoder ni la ventana de contexto en tokens ni segundos.
+- Riesgo de alucinación y sesgos no evaluados en la ficha; no hay análisis de sesgo ni límites de uso específicos.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene verificar los términos del modelo base `moondream/parakeet-ultra` y de `nvidia/parakeet-tdt-0.6b-v3` antes de producción.
+- La variante Formal se promedió a partir de dos entrenamientos y la segunda usó datos no publicados en `training/`, lo que reduce la reproducibilidad exacta del estilo Formal.
+- El ajuste no aplica reescritura semántica: Formal solo expande formas y restaura el "ne" francés, no cambia el tono ni reescribe frases.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/joanfabregat/parakeet-quill
-- Aplicación SpillQuill: https://github.com/joanfabregat/spillquill
-- Motor ParakeetCore: https://github.com/joanfabregat/spillquill/tree/main/ParakeetCore
-- Modelo base moondream/parakeet-ultra: https://huggingface.co/moondream/parakeet-ultra
-- Dataset espnet/yodas-granary: https://huggingface.co/datasets/espnet/yodas-granary
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- [Modelo en Hugging Face](https://huggingface.co/joanfabregat/parakeet-quill)
+- [Modelo base Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra)
+- [Parakeet TDT 0.6B v3 (NVIDIA)](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+- [Dataset YODAS-Granary](https://huggingface.co/datasets/espnet/yodas-granary)
+- [Dataset FLEURS](https://huggingface.co/datasets/google/fleurs)
+- [Repositorio SpillQuill en GitHub](https://github.com/joanfabregat/spillquill)
+- [Motor ParakeetCore de SpillQuill](https://github.com/joanfabregat/spillquill/tree/main/ParakeetCore)
+- [Web de SpillQuill](https://spillquill.joanfabregat.com/)

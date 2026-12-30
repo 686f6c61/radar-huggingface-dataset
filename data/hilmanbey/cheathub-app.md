@@ -2,49 +2,48 @@
 
 ## Resumen
 
-El identificador `HilmanBey/cheathub-app` no corresponde a un modelo de intelligencia artificial, sino a un repositorio de Hosing Face que aloja el codigo fuente de una aplicacion web llamada "CheatHub HQ". Segun la model card, se trata de un foro construido con Node.js, Express y SQLite, acompanado de una coleccion de guias en turco sobre programas de trampas ("hile") para videojuegos como Valorant, CS2, FiveM, Roblox, Apex Legends y Rob Run.
+El repositorio `HilmanBey/cheathub-app` no contiene un modelo de inteligencia artificial, sino el codigo fuente de una aplicacion web: un foro construido con Node.js, Express y SQLite denominado CheatHub HQ, asociado al sitio activo `https://cheathub.gamer.gd`. El autor es el usuario de Hugging Face HilmanBey, y el repositorio se publica con licencia MIT y sin ningun peso de modelo, configuración de arquitectura ni artefacto de inferencia.
 
-El repositorio tiene un tamano de 0.0 GB, cero descargas y cero "likes", fue creado el 23 de diciembre de 2026 y actualizado el 26 de diciembre de 2026. No declara pipeline de inferencia, ni idiomas, ni pesos, ni arquitectura de red neuronal alguna.
+El contenido de la model card es, en la practica, una coleccion de enlaces en turco a guias sobre trampas (cheats), aimbots, ESP, wallhacks y spoofers de HWID para juegos como Valorant, CS2, FiveM, Roblox, Apex Legends y Rob Run. No hay informacion sobre arquitectura neuronal, tamano de parametros, longitud de contexto, cuantizacion ni idiomas soportados por un modelo.
 
-Su relevancia para un blog de IA open source es nula en terminos tecnicos: no hay modelo que evaluar. Ademas, el contenido promocionado (aimbot, ESP, wallhack, HWID spoofer) plantea problemas serios de legalidad y de terminos de servicio de las plataformas de videojuegos, por lo que se desaconseja su uso o difusion.
+Por tanto, esta ficha documenta la ausencia de un modelo evaluable y detalla los datos verificables del repositorio, advirtiendo de que el contenido alojado promueve herramientas de trampa en videojuegos, lo que puede vulnerar los terminos de servicio de las plataformas afectadas y, en algunas jurisdicciones, la legislacion aplicable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una aplicacion web Node.js + Express + SQLite) |
+| Arquitectura | no disponible (el repositorio contiene una aplicacion web Node.js + Express + SQLite, no un modelo de IA) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene codigo fuente, no pesos) |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo ni proceso de entrenamiento. La model card describe unicamente una aplicacion web: un foro implementado con Node.js, Express y SQLite, con una URL publica (`https://cheathub.gamer.gd`) y una seccion de guias (`/hile`). No se mencionan conjuntos de datos, tokens de entrenamiento, tecnicas de ajuste (RLHF, DPO) ni innovaciones tecnicas de IA.
+No aplica. El repositorio no contiene ningun modelo entrenado ni artefactos de pesos. Segun la model card, el proyecto es una aplicacion web de foro implementada con Node.js, Express y SQLite, desplegada en `https://cheathub.gamer.gd`. No se proporciona informacion sobre datos de entrenamiento, proceso de ajuste (RLHF, DPO u otros) ni innovaciones tecnicas de aprendizaje automatico.
 
-El repositorio se limita a alojar el codigo fuente de esa aplicacion y su contenido editorial en turco sobre programas de trampas para videojuegos.
+La unica documentacion disponible consiste en enlaces a paginas del sitio con guias sobre hacks para videojuegos (aimbot, ESP, wallhack, silent aim, god mode, ejecutores de scripts, spoofer de HWID), redactadas en turco.
 
 ## Capacidades
 
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues de modelo; el contenido editorial esta en turco.
-- No hay modo "thinking", vision, audio ni ninguna capacidad de inferencia.
-- Como aplicacion web, su funcionalidad es la de un foro con base de datos SQLite y paginas de guias.
+- No se describe ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No hay soporte documentado de tool calling ni function calling.
+- No hay soporte documentado de agentes ni razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues de un modelo; el contenido textual del repositorio esta en turco.
+- No se documenta modo de pensamiento, audio ni ninguna otra capacidad especial.
+- La unica funcionalidad descrita es la de un foro web con base de datos SQLite.
 
 ## Casos de uso
 
-- No se identifican casos de uso legitimos de IA, ya que el repositorio no contiene un modelo.
-- Auditoria de seguridad: un equipo podria analizar el codigo para identificar patrones de promocion de software de trampas y evaluar riesgos de abuso.
-- Estudio de marketing de contenidos en turco: analizar la estructura de las guias y su posicionamiento SEO alrededor de terminos como "Valorant Hile".
-- Investigacion de politicas de plataforma: documentar como se distribuyen programas que violan los terminos de servicio de videojuegos.
-- Analisis de licencias: revisar el uso de la licencia MIT en un repositorio cuyo contenido promocionado puede ser ilicito en algunas jurisdicciones.
-- Formacion en etica de publicacion en Hosing Face: usar el caso como ejemplo de repositorios que no deberian etiquetarse como modelos.
-- Monitorizacion de repositorios: incluir este tipo de identificadores en listas de exclusion para pipelines de catalogacion de modelos.
+- Ninguno relacionado con inferencia de modelos de IA: el repositorio no contiene pesos ni codigo de inferencia.
+- Estudio de una aplicacion web de foro con Node.js, Express y SQLite como ejemplo de pila tecnica ligera.
+- Analisis de SEO y estructura de enlaces internos en un sitio con muchas paginas tematicas enlazadas desde la model card.
+- Auditoria de seguridad y cumplimiento de politicas de plataforma: el contenido enlazado promueve trampas para videojuegos, por lo que un equipo de confianza y seguridad podria usarlo como muestra para detectar y clasificar este tipo de sitios.
+- Investigacion sobre proliferacion de contenido de cheats en repositorios publicos de Hugging Face y su tratamiento bajo politicas de uso aceptable.
+- Referencia para entender como se publican repositorios que no son modelos bajo la etiqueta de model card, util para disenar validaciones automaticas en plataformas de modelos.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica: no hay inferencia de modelo que ejecutar.
-- VRAM estimada: no disponible.
-- GPU recomendadas: no disponible.
-- No cabe en GPU consumer ni en aceleradores porque no existe un modelo.
-- Opciones de despliegue: la aplicacion web se ejecutaria con Node.js y SQLite en un servidor convencional (CPU y RAM estandar), no con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no aplica, no hay modelo.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: el unico despliegue descrito es un servidor web con Node.js, Express y SQLite; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe un modelo de IA en este repositorio, por lo que no hay comparacion posible con modelos de la misma categoria.
+No disponible. El repositorio no es un modelo de IA y no existe una categoria de modelos comparable.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA; etiquetarlo o evaluarlo como tal es un error de catalogacion.
-- El contenido promocionado (aimbot, ESP, wallhack, HWID spoofer, "god mode") esta orientado a hacer trampas en videojuegos y puede violar los terminos de servicio de plataformas como Riot Games, Valve, Epic Games, Roblox o EA.
-- La distribucion o el uso de software de trampas puede tener consecuencias legales en determinadas jurisdicciones y acarrear el baneo permanente de cuentas y de hardware (HWID).
-- Los enlaces externos a sitios de terceros conllevan riesgo de malware y de robo de credenciales; no se recomienda su descarga.
-- La licencia MIT cubre el codigo del repositorio, pero no legitima el uso de las trampas que se promocionan.
-- Cero descargas y cero "likes" indican ausencia de validacion por parte de la comunidad.
-- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto porque no existe modelo.
+- El repositorio no contiene un modelo de IA: no debe citarse como tal en evaluaciones tecnicas ni en comparativas de modelos.
+- La model card enlaza contenido que promueve trampas, aimbots, wallhacks y spoofers de HWID, lo que contraviene los terminos de servicio de las plataformas de videojuegos citadas (Valorant, CS2, FiveM, Roblox, Apex Legends) y puede tener implicaciones legales en funcion de la jurisdiccion.
+- El repo tiene 0 descargas y 0 likes, y un tamano de 0.0 GB, lo que sugiere que no contiene artefactos sustanciales.
+- La licencia MIT cubre el codigo del repositorio, pero no exime del cumplimiento de las politicas de las plataformas ni de la legislacion aplicable al uso del contenido enlazado.
+- Los enlaces externos apuntan a un dominio de terceros (`cheathub.gamer.gd`) cuya disponibilidad y contenido pueden cambiar sin control del autor del repositorio.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque no existe un modelo subyacente.
 
 ## Enlaces
 
-- Repositorio en Hosing Face: https://huggingface.co/HilmanBey/cheathub-app
-- Sitio principal citado en la model card: https://cheathub.gamer.gd/
-- Centro de guias citado en la model card: https://cheathub.gamer.gd/hile
-- Guia de Valorant: https://cheathub.gamer.gd/hile/valorant-hile
-- Precios de Valorant: https://cheathub.gamer.gd/hile/valorant-hile-fiyatlari
-- Como usar Valorant: https://cheathub.gamer.gd/hile/valorant-hile-nasil-kullanilir
-- Descarga de Valorant: https://cheathub.gamer.gd/hile/valorant-hile-indir
-- Guia de Rob Run: https://cheathub.gamer.gd/hile/rob-run-hile
-- Guia de FiveM: https://cheathub.gamer.gd/hile/fivem-hile
-- Guia de CS2: https://cheathub.gamer.gd/hile/cs2-hile
-- Guia de Roblox: https://cheathub.gamer.gd/hile/roblox-hile
-- Guia de Apex Legends: https://cheathub.gamer.gd/hile/apex-hile
-- Que es un "hile": https://cheathub.gamer.gd/hile/hile-nedir
-- HWID Spoofer: https://cheathub.gamer.gd/hile/hwid-spoofer
-- Eliminacion de baneo HWID: https://cheathub.gamer.gd/hile/hwid-ban-kaldirma
-- Sitios de trampas: https://cheathub.gamer.gd/hile/hile-siteleri
-- Foro de trampas: https://cheathub.gamer.gd/hile/hile-forumu
+- Repositorio en Hugging Face: https://huggingface.co/HilmanBey/cheathub-app
+- Sitio del foro: https://cheathub.gamer.gd/
+- Centro de guias: https://cheathub.gamer.gd/hile

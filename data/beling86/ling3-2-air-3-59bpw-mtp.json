@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 485,
+  "downloads_30d": 503,
   "trending_score": 0,
   "parameters": 15094799616,
   "parameters_human": "15.09B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Beling86/Ling3.2-Air-3.6BPW",
+  "renamed_at": "2026-12-30T02:50:33.017Z",
   "benchmarks": [],
   "sources": []
 }

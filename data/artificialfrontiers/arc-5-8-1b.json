@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 78,
   "trending_score": 0,
   "parameters": 1235814432,
   "parameters_human": "1.24B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "BrinkIntelligence/Arc-5.8-1B",
+  "renamed_at": "2026-12-30T02:38:20.673Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,30 +2,55 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-BFuzed es una cuantizacion empaquetada del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por BFuzed para su propio motor de inferencia (BFuzed, gratuito, para GPU NVIDIA en Windows y Linux). Se distribuye en siete niveles de cuantizacion que van desde la copia sin perdida de los pesos BF16 originales (40,6 GB, 33,6 GiB de VRAM) hasta 16,6 GB (4,46 bits por peso en promedio), todos con la misma arquitectura densa: los 30 000 millones de pesos participan en cada token.
+Muse-Glimmer-1.5-30B-BFuzed es una conversion del modelo multimodal Muse-Glimmer-1.5-30B de Meta al formato propietario de BFuzed, un motor de inferencia gratuito para GPU NVIDIA en Windows y Linux. El modelo es denso (30 000 millones de parametros, todos activos en cada token) y acepta entrada de imagen y texto para producir texto. BFuzed lo distribuye en siete niveles de compresion, desde uno sin perdidas de 40,6 GB hasta uno de 16,6 GB, cada uno caracterizado por su error de divergencia KL y su coincidencia Top-1 frente al calculo exacto en FP32.
 
-El modelo es de tipo denso y multimodal (pipeline image-text-to-text), lo que implica entrada de imagen y texto y salida de texto. Su relevancia practica esta en la combinacion de un modelo de 30B con niveles cuantizados que caben en GPU de consumo (11,3 GiB en el nivel inferior) manteniendo una fidelidad numerica muy alta frente a la aritmetica FP32 exacta (KLD de 0,0122 y 97,0 % de coincidencia Top-1 en el nivel mas agresivo; 99,8 % en el nivel 8,73).
-
-La ficha se centra en el paquete publicado por BFuzed: el propietario del modelo base es Meta, el repositorio ocupa 201,9 GB (los siete niveles mas el modelo borrador), la licencia declarada es Apache 2.0 y el acceso se hace a traves de una API local compatible con OpenAI y Anthropic en `http://127.0.0.1:8816/v1` con el nombre de modelo `muse1.5-30b`.
+La relevancia practica esta en el empaquetado: BFuzed16 conserva los pesos BF16 bit a bit (divergencia de 0,000007 respecto a FP32 exacto) y el nivel BFuzed8.19 ocupa la mitad de espacio con una KLD de 0,00010, mejor que la del propio original evaluado en aritmetica BF16 de PyTorch (0,000121). El repo, creado el 24 de diciembre de 2026 y actualizado el 27 del mismo mes, suma 201,9 GB y 61 descargas, y la licencia es Apache 2.0 con la politica de uso de Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Muse-Glimmer-1.5-30B, multimodal imagen-texto); empaquetado con el formato BFuzed y cuantizacion EXL3 en los niveles reducidos |
-| Parametros totales | 30 000 millones (30B); todos activos en cada token |
-| Parametros activos | no procede (arquitectura densa) |
-| Longitud de contexto | no disponible en la informacion proporcionada (los benchmarks de prefill se miden con prompts de 28K y 32K tokens) |
-| Tipos de cuantizacion | Siete niveles BFuzed: BFuzed16 (lossless, ~16 bits/peso), 8,73, 8,19, 7,87, 7,33, 6,42 y 4,46 bits por peso promedio; el nivel lossless comprime los exponentes BF16; los niveles menores usan asignacion de bits por matriz con formato EXL3 |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 (modelo base de Meta); aplica tambien la politica de uso de Meta; el borrador usa Apache 2.0; EXL3 es MIT |
-| Formato de pesos | Ficheros `.bfuzed` (propietario del motor BFuzed), mas `config.json`, `SHA256SUMS.txt` y, opcionalmente, un borrador `Muse-Glimmer-1.5-30B-DFlash2.bfuzed` de 1,2 GB |
+| Arquitectura | Transformer denso (base: Muse-Glimmer-1.5-30B) |
+| Parametros totales | 30 000 millones |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BFuzed16 (sin perdidas), BFuzed8.73, BFuzed8.19, BFuzed7.87, BFuzed7.33, BFuzed6.42, BFuzed4.46 (media de bits por peso); pesos cuantizados con formato EXL3 de ExLlamaV3 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (se aplica la politica de uso de Meta) |
+| Formato de pesos | `.bfuzed` (formato BFuzed) + `config.json`, `SHA256SUMS.txt` y modelo draft `DFlash2.bfuzed` opcional (1,2 GB) |
 
-Detalle de los niveles (tamano en GB, VRAM en GiB, KLD y coincidencia Top-1 frente a FP32 exacto):
+## Arquitectura y entrenamiento
+
+Se trata de un transformer denso de 30 000 millones de parametros con objetivo image-text-to-text, es decir, acepta texto e imagenes y genera texto. Al ser denso, los 30 000 millones de pesos participan en el calculo de cada token, lo que condiciona las recomendaciones de VRAM: elegir el nivel mas alto que quepa en la tarjeta. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+
+La innovacion del paquete BFuzed es de compresion e inferencia, no de arquitectura: BFuzed16 almacena los exponentes de los pesos BF16 en menos bits y deja signo y fraccion intactos, restaurando cada peso bit a bit en GPU durante el calculo. En los niveles inferiores, cada matriz recibe un numero de bits propio segun su importancia para la salida, con pesos en formato EXL3. Ademas incluye decodificacion especulativa mediante un modelo draft (`Muse-Glimmer-1.5-30B-assistant`, cuantizado y reempaquetado) que propone tokens y luego son verificados, de modo que la salida es identica token a token.
+
+## Capacidades
+
+- Generacion de texto condicionada por imagen (pipeline `image-text-to-text`).
+- Razonamiento y generacion de codigo: el autor reporta pruebas de conversacion, escritura de codigo y edicion de archivos de codigo.
+- Procesamiento de prompts largos: prefill medido con prompts de 32K tokens (y de 28K en el caso anotado).
+- Decodificacion especulativa con modelo draft opcional para reducir latencia.
+- Servido mediante APIs compatibles con OpenAI y Anthropic en `http://127.0.0.1:8816/v1` con el nombre de modelo `muse1.5-30b`.
+- Integracion como backend en clientes como Claude Code, Codex, Open WebUI, Continue, Cline y OpenCode.
+- No disponible: soporte de tool calling, function calling, agentes, capacidades multilingues o modos de vision adicionales (audio, video).
+
+## Casos de uso
+
+- Asistente de programacion autohospedado: conectado a Continue, Cline o Claude Code mediante la API compatible con OpenAI; el modelo edita archivos y responde en conversacion, y BFuzed reporta 128-226 tokens/s en tareas de codigo segun GPU y nivel.
+- Analisis de imagenes con texto: al ser `image-text-to-text`, sirve para extraer informacion o describir capturas y diagramas en un flujo local, sin enviar imagenes a un proveedor externo.
+- Despliegue en escritorio para desarrolladores con GPU unica: el nivel BFuzed6.42 cabe en 24 GB (RTX 4090, 3090) y el BFuzed4.46 en 16 GB (RTX 5080), con latencias medidas de 59-98 tokens/s en conversacion.
+- Servidor de inferencia para equipo pequeno: BFuzed expone una API local compatible con OpenAI y Anthropic en el puerto 8816, util para centralizar un unico modelo en una maquina con 2 x RTX 4090 (nivel BFuzed16, 44 tokens/s en conversacion).
+- Procesado de prompts largos: con 3 196-6 505 tokens/s de prefill en prompts de 32K tokens segun GPU y nivel, es viable resumir o consultar documentos extensos en local.
+- Iteracion rapida sobre repositorios: con un nivel reducido (BFuzed4.46) el autor reporta hasta 2 049 tokens/s en generacion al aplicar un cambio pequeno en un archivo de codigo a temperatura 0.
+
+## Benchmarks y rendimiento
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de fidelidad de cuantizacion y de velocidad:
 
 | Nivel | Fichero (GB) | VRAM (GiB) | KLD | Top-1 match |
 |---|---:|---:|---:|---:|
-| BFuzed16 | 40,6 | 33,6 | lossless | lossless |
+| BFuzed16 | 40,6 | 33,6 | sin perdidas | sin perdidas |
 | BFuzed8.73 | 32,5 | 26,1 | 0,00007 | 99,8 % |
 | BFuzed8.19 | 30,5 | 24,2 | 0,00010 | 99,7 % |
 | BFuzed7.87 | 29,3 | 23,1 | 0,00017 | 99,7 % |
@@ -33,110 +58,60 @@ Detalle de los niveles (tamano en GB, VRAM en GiB, KLD y coincidencia Top-1 fren
 | BFuzed6.42 | 23,9 | 18,1 | 0,00078 | 99,3 % |
 | BFuzed4.46 | 16,6 | 11,3 | 0,0122 | 97,0 % |
 
-## Arquitectura y entrenamiento
-
-El modelo base Muse-Glimmer-1.5-30B de Meta es un transformer denso de 30 000 millones de parametros con capacidad multimodal (entrada de imagen y texto, salida de texto). Al ser denso, no hay enrutado condicional de expertos: los 30B participan en el calculo de cada token, lo que determina tanto los requisitos de VRAM como la latencia. No se dispone en la informacion proporcionada de datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni sobre etapas de ajuste (RLHF, DPO o similares).
-
-El empaquetado de BFuzed introduce dos innovaciones tecnicas concretas. La primera es la compresion sin perdida del nivel BFuzed16: almacena los exponentes de los pesos BF16 en menos bits y deja signo y fraccion intactos, de modo que la GPU reconstruye cada peso bit a bit durante el calculo (resultado a 0,000007 de la aritmetica FP32 exacta). La segunda es la asignacion de bits por matriz en los niveles inferiores: cada matriz recibe un numero de bits proporcional a su importancia en la salida, y los pesos cuantizados usan el formato EXL3 de ExLlamaV3 (licencia MIT). Ademas, el motor suministra un modelo borrador opcional (DFlash2, 1,2 GB) para decodificacion especulativa: el borrador propone tokens y el modelo los verifica, acelerando la respuesta sin cambiar el resultado token a token.
-
-## Capacidades
-
-- Generacion de texto en modo conversacional y de codigo (hay pruebas separadas de "Conversation" y "Code" en los benchmarks del autor).
-- Entrada multimodal imagen-texto (`pipeline_tag: image-text-to-text`).
-- Razonamiento de multiples pasos y generacion de codigo, segun las pruebas de codigo incluidas por el autor.
-- Despliegue mediante API compatible con OpenAI y Anthropic, lo que habilita el uso con clientes que hablan ese protocolo.
-- Decodificacion especulativa integrada mediante un borrador opcional (`Muse-Glimmer-1.5-30B-DFlash2.bfuzed`).
-- Prefill de prompts largos: se reportan mediciones con prompts de 28K y 32K tokens.
-- No hay informacion disponible sobre soporte de tool calling, function calling, capacidades de agente, modo de razonamiento explicito, audio ni cobertura linguistica.
-
-## Casos de uso
-
-- Asistente de programacion local: el nivel BFuzed8.19 cabe en 24,2 GiB (cabe en una RTX 3090/4090 de 24 GB) y ofrece 208 tokens/s en tareas de codigo sobre una RTX 5090; se conecta a clientes de codigo como Claude Code, Codex, Continue, Cline u OpenCode mediante la API local compatible con OpenAI/Anthropic.
-- Edicion de ficheros de codigo asistida: el modelo alcanza hasta 1 995 tokens/s en generacion en el nivel BFuzed4.46 sobre RTX 5090 (cambio pequeno en un fichero a temperatura 0), adecuado para ediciones iterativas de poca longitud en un bucle de desarrollo.
-- Procesamiento de documentos largos con imagen y texto: el modo multimodal y las pruebas de prefill con prompts de 28K-32K tokens permiten resumir o extraer informacion de documentos extensos que incluyan imagenes, con uniques de prefill de unos 3 685 tokens/s (28K) en RTX 5090 con BFuzed16.
-- Asistente conversacional de escritorio: la ventana de contexto amplia medida experimentalmente (28K-32K tokens) y la instalacion en Windows/Linux con un solo comando permiten mantener conversaciones multi-turno con historial extenso en una workstation con dos GPU.
-- Inferencia en equipos con una RTX 5090 o RTX 5080: los niveles BFuzed16 (RTX 5090, 33,6 GiB de VRAM) y BFuzed4.46 (RTX 5080, 11,3 GiB) ofrecen alternativas de maxima fidelidad o de maxima velocidad sin salir de una GPU de consumo.
-- Analisis de imagenes con requisitos de fidelidad numerica: los niveles BFuzed8.19 y superiores mantienen el 99,7-100 % de coincidencia Top-1 con el original en FP32, lo que los hace adecuados cuando la cuantizacion agresiva no es aceptable y aun asi se necesita reducir el uso de VRAM a la mitad (30,5 GB frente a 40,6 GB del lossless).
-- Servicio local con multiples GPUs: en configuracion 2 x RTX 4090 con BFuzed16 se reportan 44 tokens/s en conversacion y 94 desde tokens/s en codigo, con 4 886 tokens/s de prefill a 32K, adecuado para un servidor de desarrollo compartido por un equipo pequeno.
-
-## Benchmarks y rendimiento
-
-El autor publica mediciones de velocidad (tokens/s, una peticion, temperatura 0,6) y de fidelidad de cuantizacion, pero no resultados de benchmarks academicos (MMLU, HumanEval, GSM8K y similares). Por tanto, para estos ultimos: no se han publicado resultados de benchmarks en la informacion disponible.
-
-Fidelidad de cuantizacion frente a FP32 exacto:
-
-| Nivel | KLD | Top-1 match | Referencia |
-|---|---:|---:|---|
-| BFuzed16 | lossless | lossless | A 0,000007 de FP32 exacto |
-| BFuzed8.73 | 0,00007 | 99,8 % | El original en BF16 de PyTorch tiene KLD 0,000121 |
-| BFuzed8.19 | 0,00010 | 99,7 % | Tan cercano como el BF16 original a mitad de tamano |
-| BFuzed7.87 | 0,00017 | 99,7 % | — |
-| BFuzed7.33 | 0,00025 | 99,6 % | — |
-| BFuzed6.42 | 0,00078 | 99,3 % | — |
-| BFuzed4.46 | 0,0122 | 97,0 % | — |
-
-Velocidad (tokens/s, temperatura 0,6):
-
-| GPU | Nivel | Conversacion | Codigo | Prefill 32K |
+| GPU | Nivel | Conversacion (tokens/s) | Codigo (tokens/s) | Prefill, prompt de 32K (tokens/s) |
 |---|---|---:|---:|---:|
-| RTX 5090 | BFuzed16 | 65 | 103 | 3 685 (prompt de 28K) |
-| RTX 5090 | BFuzed8.19 | 114 | 208 | 3 891 |
+| RTX 5090 | BFuzed16 | 65 | 128 | 3 800 (prompt de 28K) |
+| RTX 5090 | BFuzed8.19 | 115 | 195 | 4 060 |
 | 2 x RTX 4090 | BFuzed16 | 44 | 94 | 4 886 |
 | RTX 4090 | BFuzed6.42 | 82 | 158 | 3 196 |
 | RTX 3090 | BFuzed6.42 | 59 | 104 | 1 342 |
 | RTX 5080 | BFuzed4.46 | 98 | 226 | 3 921 |
 
-Maximos reportados en RTX 5090 con BFuzed4.46: 1 995 tokens/s en generacion y 6 258 tokens/s en prefill con prompt de 32K.
+Mediciones con una sola peticion y temperatura 0,6, salvo indicacion contraria. Maximo reportado en RTX 5090: 2 049 tokens/s en generacion y 6 505 tokens/s en prefill, ambos con BFuzed4.46.
 
 ## Requisitos de hardware
 
-- VRAM por nivel (en GiB, como las cuentan las tarjetas graficas): 33,6 (BFuzed16), 26,1 (8,73), 24,2 (8,19), 23,1 (7,87), 21,2 (7,33), 18,1 (6,42) y 11,3 (4,46).
-- Unos 4 GB de cada nivel permanecen siempre en RAM. Un nivel que no cabe funciona igualmente, pero mucho mas despacio porque parte se sirve desde RAM.
-- Recomendacion del autor segun VRAM: 16 GB -> BFuzed4.46; 24 GB -> BFuzed6.42; 32 GB -> BFuzed8.19; 48 GB en dos GPU -> BFuzed16.
-- GPU de consumo compatibles segun los benchmarks publicados: RTX 3090, RTX 4090, RTX 5080 y RTX 5090. No se mencionan A100, H100 ni otras GPU de datacenter.
-- Despliegue: exclusivamente mediante el motor BFuzed (NVIDIA GPU, Windows y Linux), con servidor HTTP/API compatible con OpenAI y Anthropic en `http://127.0.0.1:8816/v1` y nombre de modelo `muse1.5-30b`. No se ofrece version en GGUF ni soporte declarado para vLLM, llama.cpp, Ollama o TGI.
-- Descarga e instalacion: `bfuzed download muse1.5-30b:8.19` y `bfuzed load muse1.5-30b:8.19`; el motor descarga lo que necesita y verifica los pesos al cargar y durante la ejecucion (`SHA256SUMS.txt`).
-- Latencia y throughput: los valores de la seccion de benchmarks (por ejemplo, 114 tokens/s en conversacion y 3 891 tokens/s de prefill en RTX 5090 con BFuzed8.19) son la referencia disponible para dimensionar el hardware.
+- VRAM: 11,3 GiB (BFuzed4.46) a 33,6 GiB (BFuzed16), segun la tabla del autor. Aproximadamente 4 GB de cada nivel permanecen siempre en RAM.
+- Recomendacion por VRAM: 16 GB -> BFuzed4.46; 24 GB -> BFuzed6.42; 32 GB -> BFuzed8.19; 48 GB (dos GPU) -> BFuzed16.
+- GPU medidas: RTX 5090, RTX 5080, RTX 4090, RTX 3090 y configuracion 2 x RTX 4090.
+- Cabe en GPU de consumo: si, en RTX 5080 con BFuzed4.46 y en RTX 4090/3090 con BFuzed6.42; el nivel BFuzed16 necesita dos GPU de 24 GB.
+- Si un nivel no cabe en VRAM, funciona igualmente pero mucho mas lento porque parte de los pesos se lee desde RAM.
+- Motor de despliegue: BFuzed (Windows y Linux, GPU NVIDIA), con `bfuzed serve`, descarga por CLI (`bfuzed download muse1.5-30b:8.19`, `bfuzed load muse1.5-30b:8.19`) o mediante `hf download`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Throughput y latencia: ver tabla de la seccion de benchmarks (44-115 tokens/s en conversacion y 94-195 tokens/s en codigo segun configuracion).
 
 ## Comparativa con modelos similares
 
-| Aspecto | Muse-Glimmer-1.5-30B (BF16 original) | Muse-Glimmer-1.5-30B-BFuzed (8,19) | Muse-Glimmer-1.5-30B-BFuzed (4,46) |
-|---|---|---|---|
-| Parametros | 30B densos | 30B densos | 30B densos |
-| Tamano en disco | no disponible (base) | 30,5 GB | 16,6 GB |
-| VRAM | no indicada (mayor) | 24,2 GiB | 11,3 GiB |
-| Fidelidad frente a FP32 | KLD 0,000121 en BF16 de PyTorch | KLD 0,00010, Top-1 99,7 % | KLD 0,0122, Top-1 97,0 % |
-| Contexto | no disponible | no disponible | no disponible |
-| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
-| Disponibilidad | Hugging Face (Meta) | Hugging Face (BFuzed) | Hugging Face (BFuzed) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad de datos |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-BFuzed (este) | 30 000 M densos | No disponible | Apache 2.0 | `.bfuzed`, niveles de 16,6 a 40,6 GB | 61 descargas, repo de 201,9 GB |
+| Muse-Glimmer-1.5-30B (original de Meta) | 30 000 M densos | No disponible | Apache 2.0 | BF16 de PyTorch | Referenciado como base |
+| BFuzed8.19 frente al original en BF16 | Igual | No disponible | Apache 2.0 | Mitad de tamano | KLD 0,00010 frente a 0,000121 del original en BF16 |
 
-No es una comparativa entre familias distintas: las tres columnas son el mismo modelo en distintos empaquetados. No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada, ni de resultados de benchmarks que permitan comparar calidad con alternativas de 30B. Respecto a otros formatos de cuantizacion (GGUF, EXL2, AWQ, etc.), no hay cifras publicadas en esta informacion que permitan comparar KLD, tamano o velocidad frente a este empaquetado.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio (201,9 GB) contiene los siete niveles y el borrador; hay que descargar solo el nivel necesario o se consumira espacio en disco muy por encima del tolerado en una estacion de trabajo convencional.
-- Dependencia de un motor propietario y de formato cerrado: los ficheros `.bfuzed` no cargan en vLLM, llama.cpp, Ollama, TGI ni en runtime generico de safetensors. Solo esta disponible para GPU NVIDIA en Windows y Linux.
-- Requisito minimo practico de 16 GB de VRAM para el nivel mas pequeno (BFuzed4.46, 11,3 GiB mas ~4 GB de RAM intermedios). En 16 GB el autor recomienda BFuzed4.46, que es el nivel con mayor degradacion (KLD 0,0122, 97,0 % Top-1).
-- No hay informacion sobre el contexto maximo real del modelo; las pruebas llegan a 32K tokens de prompt, pero no se confirma cual es la ventana oficial ni el comportamiento frente a la perdida de atencion en documentos largos.
-- No hay datos de soporte de tool calling, agentes, razonamiento explicito ni cobertura multilingue; no se recomienda asumir esas capacidades sin verificarlas.
-- Riesgo de alucinacion no evaluado en la informacion disponible; los resultados de KLD y Top-1 miden fidelidad numerica respecto al modelo base, no veracidad del contenido.
-- Sesgos: no hay documentacion en la informacion proporcionada sobre sesgos del modelo base ni sobre los criterios de evaluacion de seguridad de Meta pendientes de revision en el paquete de BFuzed.
-- Licencia: Apache 2.0 con la politica de uso de Meta como restriccion adicional; el uso comercial esta permitido, pero conviene revisar las restricciones de contenido en `USAGE_POLICY.md`.
-- Los benchmarks de velocidad publicados son del autor del empaquetado (una peticion, temperatura 0,6 en conversacion/codigo, temperatura 0 en el pico de 1 995 tokens/s) y no incluyen cargas concurrentes ni escenarios de produccion con varias peticiones simultaneas.
-- El borrador de decodificacion especulativa es opcional; sin el no se aplica la aceleracion, y con el aumenta el uso de VRAM en 1,2 GB.
+- Sesgos conocidos: no disponibles en la documentacion; al tratarse de un modelo de Meta, se aplica su politica de uso adicional a la licencia Apache 2.0.
+- Riesgo de alucinacion: no cuantificado; los benchmarks publicados miden fidelidad frente al modelo original, no calidad de las respuestas.
+- La compresion introduce degradacion: el nivel BFuzed4.46 baja a 97,0 % de coincidencia Top-1 y KLD 0,0122, unas 100 veces peor que BFuzed8.19; para casos sensibles conviene subir de nivel.
+- Idiomas y longitud de contexto: no disponibles, no se puede asumir un soporte multilingue ni una ventana concreta.
+- El formato `.bfuzed` solo es utilizable con el motor BFuzed; no es compatible con ecosistemas Estandar como GGUF o safetensors de PyTorch.
+- Requiere GPU NVIDIA y, en los niveles altos, hardware de 24-48 GB de VRAM; ejecutar por debajo de la VRAM recomendada degrada mucho el rendimiento.
+- Los ficheros son conversiones y cuantizaciones de terceros: cualquier incidencia de calidad debe contrastarse contra los pesos originales de Meta.
+- El servidor expone APIs locales en `127.0.0.1:8816` sin ventana de chat propia; la interfaz y el control de acceso dependen de los clientes que se conecten.
+- El repo tiene 61 descargas y 0 likes, por lo que hay poca validacion comunitaria independiente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/BFuzed/Muse-Glimmer-1.5-30B-BFuzed
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo borrador: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Web del autor: https://bfuzed.com
-- Descarga del motor: https://bfuzed.com/download
-- Documentacion para conectar clientes: https://bfuzed.com/docs/connect
+- Modelo draft: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Sitio del motor: https://bfuzed.com
+- Descarga: https://bfuzed.com/download
+- Documentacion de conexion: https://bfuzed.com/docs/connect
 - Benchmarks completos: https://bfuzed.com/benchmarks
-- Compresion sin perdida: https://bfuzed.com/research/lossless-compression
-- Niveles menores: https://bfuzed.com/research/smaller-levels
-- Dentro del motor: https://bfuzed.com/research/inside-the-engine
-- Significado de las cifras KLD y Top-1: https://bfuzed.com/research/smaller-levels
-- Codigo del motor: https://github.com/BFuzed/BFuzed
+- Investigacion sobre compresion sin perdidas: https://bfuzed.com/research/lossless-compression
+- Investigacion sobre niveles reducidos: https://bfuzed.com/research/smaller-levels
+- Funcionamiento interno del motor: https://bfuzed.com/research/inside-the-engine
+- Repositorio del motor en GitHub: https://github.com/BFuzed/BFuzed
 - ExLlamaV3 (formato EXL3): https://github.com/turboderp-org/exllamav3

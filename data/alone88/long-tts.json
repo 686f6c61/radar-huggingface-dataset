@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Alone88/long-tts",
+  "slug": "alone88-long-tts",
+  "author": "Alone88",
+  "url": "https://huggingface.co/Alone88/long-tts",
+  "created_at": "2026-12-29T13:41:11.000Z",
+  "updated_at": "2026-12-30T03:30:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "mandarin",
+    "tts",
+    "offline",
+    "webassembly",
+    "quantized",
+    "text-to-speech",
+    "zh",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 160560550,
+  "storage_human": "161 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gun Finance - Avalon Guns",
+      "url": "https://avalonguns.co.uk/gun-finance",
+      "snippet": "Buying a new or used Gun from Avalon couldn’t be easier. We have a finance facility allowing you to spread payments on your new …"
+    }
+  ]
+}

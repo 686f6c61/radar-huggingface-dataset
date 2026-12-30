@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Axyndra-35B-A3B-R1-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario axyndra1 sobre el modelo base Qwen/Qwen4-35B-A3B-FP8. El modelo base es un transformer híbrido de tipo mixta (atención estándar más capas Gated DeltaNet) con arquitectura MoE de 35.000 millones de parámetros totales y 3.000 millones activos por token. El adaptador se entrena con datos de razonamiento matemático de OpenMathReasoning y Mixture-of-Thoughts para mejorar la fluidez y el rendimiento en tareas de matemáticas y código dentro de un régimen de pensamiento acotado (hasta 2048 tokens de razonamiento).
+Axyndra-35B-A3B-R1-LoRA es un adaptador LoRA (PEFT) publicado por el usuario axyndra1 sobre el modelo base Qwen/Qwen4-35B-A3B-FP8, un modelo MoE de 35.000 millones de parametros totales y 3.000 millones activos (nomenclatura A3B) con arquitectura hibrida que combina atencion clasica y capas Gated DeltaNet. El adaptador se entrena con datos de razonamiento matematico de nvidia/OpenMathReasoning y open-r1/Mixture-of-Thoughts, con 200 pasos sobre 3.200 trazas y un total de 100 capas objetivo (q_proj, k_proj, v_proj, o_proj, in_proj_qkv y out_proj) con rango r=32 y alpha=64.
 
-El autor lo presenta explícitamente como un artefacto de investigación cuyo objetivo es documentar la frontera de régimen («regime boundary») en la que el ajuste supervisado con trazas off-policy de DeepSeek-R1 deja de aportar mejoras. Los resultados declarados muestran ganancias en fluidez (perplejidad en WikiText-2 de 12,21 a 11,35), en NLL de chat (−17,1 %) y en MATH-500 dev y MBPP con presupuesto de pensamiento de 2048 tokens, pero regresiones en matemáticas de olimpiada con presupuesto de 4096 tokens, porque el razonamiento nativo de Qwen4 ya es más conciso y preciso que las trazas destiladas.
+El autor lo presenta explicitamente como un "research artifact" sobre un "regime boundary": documenta de forma transparente donde el ajuste supervisado off-policy con trazas de DeepSeek-R1 deja de aportar mejoras. Segun la model card, el adaptador mejora la fluidez (perplejidad en WikiText-2 un 7,0 % menor), reduce la NLL de chat un 17,1 % y mejora MATH-500 y MBPP en modo think_2048, pero degrada ligeramente el razonamiento olimpiada en modo think_4096, porque el razonamiento nativo de Qwen4 ya es mas conciso y preciso que las trazas R1 fuera de politica.
 
-Su relevancia práctica es doble: por un lado, permite reducir considerablemente los requisitos de VRAM en producción al publicar únicamente el adaptador (0,1 GB) sobre un modelo base cuantizado en FP8; por otro lado, es un caso documentado de cómo el destilado off-policy puede degradar el razonamiento de modelos que ya tienen un modo de pensamiento bien calibrado.
+Es relevante ahora porque ilustra un fenomeno tecnico poco documentado: la destilacion off-policy con trazas mas largas puede perjudicar a modelos base cuyo modo de razonamiento nativo es mas eficiente en tokens. El autor propone como siguiente linea el uso de Dual-LoRA Catalyzed Finetuning y RLVR on-policy en sandbox. El repositorio del adaptador ocupa 0,1 GB y se distribuye en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con capas de atención y Gated DeltaNet (GDN); adaptador LoRA (r=32, alpha=64) sobre 100 capas |
-| Parametros totales | 35B en el modelo base (el adaptador LoRA añade un subconjunto reducido sobre los módulos q_proj, k_proj, v_proj, o_proj, in_proj_qkv y out_proj) |
-| Parametros activos | 3B (modelo base MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Base en FP8; el adaptador se distribuye en safetensors sin cuantizar. Compatible con cuantización posterior del modelo base (no detallada) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | LoRA (PEFT) sobre Qwen4-35B-A3B-FP8: MoE con atencion hibrida y capas Gated DeltaNet (100 capas objetivo) |
+| Parametros totales | 35.000 millones en el modelo base (el adaptador es LoRA, r=32, alpha=64) |
+| Parametros activos | 3.000 millones (modelo base, nomenclatura A3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible; el base se publica en FP8 y el adaptador en safetensors PEFT |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
-| Libreria | peft + transformers (trust_remote_code=True) |
-| Tamaño del repositorio | 0,1 GB |
-| Modelo base | Qwen/Qwen4-35B-A3B-FP8 |
-| Datasets de entrenamiento | nvidia/OpenMathReasoning, open-r1/Mixture-of-Thoughts |
-| Ejecución de entrenamiento | PB-E005-SFT-35B-GB10: 200 pasos, 3.200 trazas, delta_w_frob=1,0454, mean_kl=0,0305 |
+| Formato de pesos | safetensors (adapter_model.safetensors, PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B-FP8, un modelo MoE de 35B totales y 3B activos con una arquitectura híbrida que combina capas de atención clásica con capas Gated DeltaNet (GDN), una variante de attention linear recurrente. El adaptador LoRA se inserta en 100 capas del modelo base, con rango 32 y alpha 64, actualizando los módulos q_proj, k_proj, v_proj, o_proj, in_proj_qkv y out_proj. El entrenamiento se realizó en 200 pasos sobre 3.200 trazas procedentes de OpenMathReasoning y Mixture-of-Thoughts, con una divergencia KL media respecto al modelo base de 0,0305 y una norma de Frobenius del cambio de pesos de 1,0454.
+El modelo base Qwen/Qwen4-35B-A3B-FP8 es un transformer de mezcla de expertos (MoE) con atencion hibrida: combina atencion clasica con capas Gated DeltaNet (GDN), segun los tags del repositorio. El adaptador LoRA aplica rango r=32 y alpha=64 sobre 100 capas repartidas entre q_proj, k_proj, v_proj, o_proj, in_proj_qkv y out_proj. El entrenamiento se realizo con un run identificado como PB-E005-SFT-35B-GB10, de 200 pasos y 3.200 trazas, con una norma de Frobenius del delta de pesos de 1,0454 y una KL media de 0,0305.
 
-El autor describe el entrenamiento como SFT off-policy con trazas destiladas de DeepSeek-R1 (longitud mediana de 1.403 tokens). Esta elección produce el efecto de frontera de régimen que documenta el trabajo: mejora la fluidez y algunas tareas con presupuesto de pensamiento corto (2048 tokens), pero diluye la precisión en problemas de olimpiada con presupuesto largo (4096 tokens), porque las trazas destiladas son más largas y menos precisas que el razonamiento nativo de Qwen4. El autor indica que las siguientes iteraciones (Paths C–D) emplearán Dual-LoRA Catalyzed Finetuning (arXiv:2612.34081) y RLVR con sandbox on-policy. Se realizó una auditoría de fuga de datos con `overlap_count_after_filter=0` sobre los conjuntos de evaluación y 1.609 ítems de confirmación sellados. El SHA-256 de `adapter_model.safetensors` es e49b2c119a98130c4156a9a94d25aebe52ee5690957718e4c5d124248dbb7142.
+Los datos de entrenamiento provienen de nvidia/OpenMathReasoning y open-r1/Mixture-of-Thoughts, con trazas tipo DeepSeek-R1 y una longitud mediana declarada de 1.403 tokens. La evaluacion se hizo con HF Batched Eval en modo greedy y con post-procesado estricto tras la etiqueta think (se debe decodificar con skip_special_tokens=False y recortar manualmente <|im_end|> y <|endoftext|>, porque la etiqueta think tiene ID 248069 marcado como especial en Qwen4Tokenizer). El autor verifica un audit de fuga cero (overlap_count_after_filter=0) en todos los conjuntos de evaluacion y en 1.609 items sellados de confirmacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático en inglés, con modo de pensamiento configurable (`reasoning_effort="high"` y presupuestos de hasta 2048 tokens en las evaluaciones publicadas).
-- Generación de código y resolución de problemas de programación (métricas publicadas en HumanEval y MBPP).
-- Razonamiento multi-paso con etiquetas think, separando trazas de razonamiento y respuesta final.
-- Ajuste sobre el tokenizador de Qwen4: la etiqueta de cierre think tiene ID 248069 y está marcada como especial, por lo que hay que decodificar con `skip_special_tokens=False` y eliminar manualmente `<|im_end|>` y `<|endoftext|>`.
-- Compatible con `peft` + `transformers` con `trust_remote_code=True` y con `device_map="auto"`.
-- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generacion de texto en ingles con soporte de modo razonamiento (thinking) configurable mediante reasoning_effort en el chat template.
+- Razonamiento matematico y resolucion de problemas, con mejoras declaradas en MATH-500 en modo think_2048.
+- Generacion de codigo en Python, con evaluacion en MBPP y HumanEval.
+- Integracion mediante PEFT y transformers con trust_remote_code=True.
+- Uso como adaptador sobre el modelo base, sin necesidad de redistribuir pesos completos.
+- Capacidad de reasoning multi-paso mediante las etiquetas think del modelo base.
+- Diseno experimental para investigar la frontera de regimen (regime boundary) de la destilacion off-policy de R1.
+- Compatibilidad con pipelines de evaluacion batched (HF Batched Eval) segun la card.
 
 ## Casos de uso
 
-- Investigación sobre fronteras de régimen en destilado: el artefacto sirve para reproducir el efecto de saturación del SFT off-policy con trazas de R1 y comparar presupuestos de pensamiento de 2048 y 4096 tokens sobre el mismo modelo base.
-- Evaluación de adaptadores LoRA sobre MoE híbridos: permite medir el impacto de un LoRA de rango 32 sobre 100 capas GDN más atención, con métricas de KL y norma de Frobenius del cambio de pesos como controles.
-- Asistencia matemática con presupuesto de cómputo acotado: para problemas de nivel MATH-500 L3-L5 con un límite de 2048 tokens de razonamiento, el adaptador mejora la precisión del base en 3,3 puntos porcentuales.
-- Generación de código en pipelines de evaluación: con Pass@1 del 96 % en MBPP y del 97,1 % en HumanEval en el subconjunto de desarrollo evaluado, puede usarse en tareas de generación de Python y validación de soluciones.
-- Despliegue con VRAM reducida gracias al adaptador: al publicarse solo el adaptador (0,1 GB), se puede aplicar sobre el base FP8 en entornos con presupuesto de memoria ajustado sin duplicar artefactos.
-- Ajuste de fluidez conversacional: la reducción del 17,1 % en NLL de retención de chat lo hace útil en asistentes de texto de dominio general en inglés donde se prioriza la fluidez sobre el razonamiento de competición.
-- Estudios de reproducibilidad: el ledger público (axyndra-path-b) y el DOI de Zenodo permiten replicar el entrenamiento y verificar las métricas declaradas.
+- Investigacion sobre destilacion de razonamiento: analizar en que condiciones la SFT off-policy con trazas R1 mejora o degrada un modelo base ya entrenado con RL. El adaptador sirve como referencia reproducible con run ID, hash SHA-256 del safetensors y auditoria de fuga.
+- Evaluacion comparativa de modelos MoE hibridos: usar el adaptador en pipelines de benchmarking internos para medir como evolucionan MATH-500, MBPP y HumanEval en modo think_2048 frente al modelo base Qwen4-35B-A3B-FP8.
+- Investigacion en tecnicas de adaptacion eficiente: el adaptador demuestra una configuracion LoRA r=32 sobre 100 capas con un coste de entrenamiento de 200 pasos y 3.200 trazas, reutilizable como plantilla para experimentos con Qwen4.
+- Pruebas de reproduccion academica: los DOI y repositorios enlazados permiten reproducir el experimento con el ledger de codigo abierto en GitHub.
+- Generacion de codigo en entornos controlados: el adaptador obtiene 97,1 % en HumanEval dev (35) y 96,0 % en MBPP dev (25), util para prototipos de generacion de funciones Python en un entorno experimental.
+- Analisis de robustez en razonamiento avanzado: documenta la degradacion en problemas olimpiada (AIME 2024 y AMC 2023) en modo think_4096, lo que sirve para decidir si conviene evitar este adaptador cuando la carga es matematicas de competicion.
+- Estudio de seguridad y trazabilidad: el audit zero-leakage y el SHA-256 declarado son utiles para verificar integridad en equipos de evaluacion de modelos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor, aún no verificados (verified: false). Evaluación con decodificación greedy y, salvo indicación contraria, presupuesto `think_2048`.
+Datos declarados por el autor (verificados=false) en la model card; todos los resultados son en modo greedy y comparan el base con el adaptador.
 
-| Metrica | Base Qwen4-35B-A3B-FP8 | Axyndra-35B-A3B-R1-LoRA | Delta |
+| Metrica | Base Qwen4-35B-A3B-FP8 | Adaptador | Delta |
 |---|---:|---:|---:|
-| Chat retention NLL (↓) | 1,5340 | 1,2722 | −17,1 % |
-| WikiText-2 PPL (↓, 4096 tok) | 12,21 | 11,35 | −7,0 % |
-| MATH-500 dev (30) · think_2048 | 76,7 % (23/30) | 80,0 % (24/30) | +3,3 pp |
-| MBPP (25) · think_2048 | 92,0 % (23/25) | 96,0 % (24/25) | +4,0 pp |
-| HumanEval (35) · think_2048 | 97,1 % (34/35) | 97,1 % (34/35) | 0,0 pp |
-| GSM8K (50) · think_2048 | 98,0 % (49/50) | 96,0 % (48/50) | −2,0 pp |
-| AMC 2023 (40) · think_2048 | 82,5 % (33/40) | 77,5 % (31/40) | −5,0 pp |
-| AIME 2024 (30) · think_2048 | 43,3 % (13/30) | 36,7 % (11/30) | −6,6 pp |
-| MATH-500 dev (30) · think_4096 | 86,7 % (26/30) | 83,3 % (25/30) | −3,4 pp |
-| AIME 2024 (30) · think_4096 | 66,7 % (20/30) | 56,7 % (17/30) | −10,0 pp |
-| AMC 2023 (40) · think_4096 | 90,0 % (36/40) | 85,0 % (34/40) | −5,0 pp |
+| Chat Retention NLL (↓) | 1,5340 | 1,2722 | -17,1 % |
+| WikiText-2 PPL (↓, 4096 tok) | 12,21 | 11,35 | -7,0 % |
+| think_2048 · MATH-500 dev (30) | 23/30 (76,7 %) | 24/30 (80,0 %) | +3,3 pp |
+| think_2048 · MBPP (25) | 23/25 (92,0 %) | 24/25 (96,0 %) | +4,0 pp |
+| think_2048 · HumanEval (35) | 34/35 (97,1 %) | 34/35 (97,1 %) | 0,0 pp |
+| think_2048 · GSM8K (50) | 49/50 (98,0 %) | 48/50 (96,0 %) | -2,0 pp |
+| think_2048 · AMC 2023 (40) | 33/40 (82,5 %) | 31/40 (77,5 %) | -5,0 pp |
+| think_2048 · AIME 2024 (30) | 13/30 (43,3 %) | 11/30 (36,7 %) | -6,6 pp |
+| think_4096 · MATH-500 dev (30) | 26/30 (86,7 %) | 25/30 (83,3 %) | -3,4 pp |
+| think_4096 · AIME 2024 (30) | 20/30 (66,7 %) | 17/30 (56,7 %) | -10,0 pp |
+| think_4096 · AMC 2023 (40) | 36/40 (90,0 %) | 34/40 (85,0 %) | -5,0 pp |
+
+No se han publicado resultados de MMLU ni de otros benchmarks fuera de los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base FP8 (35B totales, 3B activos): no disponible con cifra exacta; para referencia, un MoE de 35B en FP8 requiere aproximadamente entre 35 y 40 GB de VRAM si se cargan todos los pesos en memoria, más overhead de activaciones y KV cache.
-- El adaptador en sí ocupa 0,1 GB y no altera los requisitos del modelo base.
-- GPU recomendadas: no disponibles en la documentación proporcionada. Por tamaño del base, encajan GPUs de 40-80 GB (A100/H100); no se indica soporte explícito en GPU de consumo.
-- No se documenta soporte en GPU de consumo (RTX 4090, 24 GB) para el base FP8 sin cuantización adicional.
-- Opciones de despliegue: `peft` + `transformers` con `trust_remote_code=True` y `device_map="auto"`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- No se indica VRAM especifica en la informacion proporcionada. El modelo base tiene 35.000 millones de parametros totales y 3.000 millones activos, lo que permite inferencia con activaciones de un modelo de ~35B denso pero computo de un ~3B activo.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del base se deduce que necesita GPU de datacenter (tipo A100/H100 con 80 GB) para FP8/BF16, aunque no es un dato declarado por el autor.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada. Sin cuantizacion del base, 35B parametros no caben en GPU de consumo de 24 GB; con cuantizacion no consta soporte oficial.
+- Opciones de despliegue: PEFT + transformers (el camino documentado en la card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
+- Latencia y throughput: no disponible en la informacion proporcionada.
+- Adicional: el adaptador ocupa 0,1 GB; el coste real esta en cargar el base FP8 de Qwen4-35B-A3B.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Axyndra-35B-A3B-R1-LoRA | 35B totales / 3B activos (adaptador sobre base Qwen4) | No disponible | MATH-500 dev think_2048: 80 %; HumanEval: 97,1 % (autor) | Apache 2.0 | Hugging Face (adapter) |
-| Qwen/Qwen4-35B-A3B-FP8 (base) | 35B / 3B | No disponible | MATH-500 dev think_2048: 76,7 %; HumanEval: 97,1 % | No disponible en la info | Hugging Face |
-| Axyndra-4B-R1 y familiares del mismo autor | 4B | No disponible | No disponible en la info | No disponible en la info | Hugging Face (Axyndra-Research) |
-
-No se dispone de datos suficientes para comparar con alternativas de otros proveedores de MoE de tamaño similar; los datos de benchmarks de referencias externas no están incluidos en la información proporcionada.
+| Axyndra-35B-A3B-R1-LoRA (adaptador) | LoRA sobre 35B MoE / 3B activos | No disponible | MATH-500 80,0 % (think_2048), HumanEval 97,1 %, MBPP 96,0 %, WT2 PPL 11,35 | Apache 2.0 | Hugging Face (38 descargas) |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | 35B MoE / 3B activos | No disponible | MATH-500 76,7 % (think_2048), HumanEval 97,1 %, MBPP 92,0 %, WT2 PPL 12,21 | Apache 2.0 | Hugging Face |
+| Axyndra-4B-R1 (hermano) | 4B | No disponible | No disponible | Apache 2.0 | Hugging Face (Axyndra-Research) |
+| Axyndra-4B-R1-CatRLVR (hermano) | 4B | No disponible | No disponible | Apache 2.0 | Hugging Face (Axyndra-Research) |
 
 ## Limitaciones y advertencias
 
-- Regresión en matemáticas de olimpiada con presupuesto de pensamiento de 4096 tokens: AIME 2024 cae 10,0 puntos porcentuales y AMC 2023 cae 5,0 puntos frente al base, por lo que el adaptador no se recomienda para tareas de competición con razonamiento largo.
-- Regresiones también en GSM8K (−2,0 pp) y en MATH-500 y AMC con 2048 tokens; el beneficio del adaptador depende del presupuesto de pensamiento y del tipo de problema.
-- Sesgo potencial derivado del entrenamiento exclusivamente con datasets matemáticos en inglés y con trazas destiladas de DeepSeek-R1; puede reducir la diversidad de estilos de razonamiento.
-- Riesgo de alucinación no cuantificado; el modelo base ya tiene ese riesgo y el adaptador no aporta controles adicionales.
-- Idioma restringido a inglés: no se documenta soporte multilingüe y no debe usarse en castellano sin evaluar previamente.
-- Todos los resultados declarados tienen `verified: false` y provienen del propio autor; deben verificarse de forma independiente antes de decisiones de producción.
-- Requires `trust_remote_code=True`, lo que implica confiar en código remoto del modelo base.
-- Requiere gestionar manualmente las etiquetas especiales del tokenizador (`</think>` con ID 248069) para no perder trazas de razonamiento al decodificar.
-- El artefacto es un adaptador LoRA: no es un modelo autónomo y depende de Qwen/Qwen4-35B-A3B-FP8.
-- Licencia Apache 2.0 declarada para el adaptador; la licencia y términos de uso del modelo base deben consultarse por separado.
-- Modelo con 21 descargas y 0 likes en el momento de la consulta: ecosistema mínimo y sin soporte comunitario comprobado.
+- El autor advierte de una regresion sistematica en razonamiento olimpiada en modo think_4096 (AIME 2024 cae 10,0 pp y AMC 2023 5,0 pp respecto al base). No es adecuado para matematicas de competicion sin validacion previa.
+- No es un modelo independiente: requiere el base Qwen/Qwen4-35B-A3B-FP8 y PEFT para funcionar.
+- Solo soporta ingles segun la etiqueta de idioma del repositorio; no hay declaracion de capacidades multilingues.
+- El adaptador esta marcado como "research artifact": no es un modelo de produccion listo para uso comercial sin evaluacion adicional.
+- Alucinacion y sesgos: no hay datos especificos; por ser un adaptador sobre Qwen4 hereda los del base.
+- La evaluacion se hizo sobre muestras pequenas (25-50 items por conjunto) y con verificacion verificada=false en model-index, por lo que los numeros tienen alta varianza.
+- Se debe tener cuidado al decodificar: la etiqueta think (ID 248069) es un token especial en Qwen4Tokenizer; si se usa skip_special_tokens=True se elimina silenciosamente y rompe el post-procesado.
+- El autor declara que 1.609 items sellados no presentan solapamiento con los conjuntos de entrenamiento (overlap_count_after_filter=0), pero la auditoria no ha sido verificada de forma independiente.
+- Licencia Apache 2.0: permite uso comercial, pero hereda las condiciones del base Qwen4.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/axyndra1/Axyndra-35B-A3B-R1-LoRA
+- Hugging Face: https://huggingface.co/axyndra1/Axyndra-35B-A3B-R1-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Preprint (Zenodo): https://doi.org/10.5281/zenodo.25585237
-- Repositorio de código y ledger: https://github.com/Axyndra-Research/axyndra-path-b
-- Organización Axyndra-Research en Hugging Face: https://huggingface.co/Axyndra-Research
-- Modelos hermanos: https://huggingface.co/Axyndra-Research/Axyndra-4B-R1 · https://huggingface.co/Axyndra-Research/Axyndra-4B-R1-CatRLVR · https://huggingface.co/Axyndra-Research/Axyndra-4B-R1-Catalyzed
-- Datasets: https://huggingface.co/datasets/nvidia/OpenMathReasoning · https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts
-- Referencia técnica: arXiv:2612.34081 (Dual-LoRA Catalyzed Finetuning)
+- Paper #8 (Zenodo, DOI): https://doi.org/10.5281/zenodo.25585237
+- Codigo y ledger: https://github.com/Axyndra-Research/axyndra-path-b
+- Todos los modelos Path B: https://huggingface.co/Axyndra-Research
+- Modelos hermanos: https://huggingface.co/Axyndra-Research/Axyndra-4B-R1 y https://huggingface.co/Axyndra-Research/Axyndra-4B-R1-CatRLVR
+- Datasets referenciados: nvidia/OpenMathReasoning (https://huggingface.co/datasets/nvidia/OpenMathReasoning) y open-r1/Mixture-of-Thoughts (https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts)
+- Papers citados en los tags: arxiv:2612.34081 (Dual-LoRA Catalyzed Finetuning), arxiv:2106.09685 (LoRA), arxiv:2109.01903, arxiv:2203.05482, arxiv:2212.04089, arxiv:2310.14152, arxiv:2404.00228, arxiv:2402.03300, arxiv:2503.14476

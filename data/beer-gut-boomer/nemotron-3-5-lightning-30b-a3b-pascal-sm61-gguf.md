@@ -2,79 +2,113 @@
 
 ## Resumen
 
-Nemotron-3.5-Lightning-30B-A3B-Pascal-sm61-GGUF es una cuantizacion GGUF en formato QLoRA generada por el usuario Beer-Gut-Boomer a partir del modelo NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16. El objetivo de este repositorio es ofrecer pesos cuantizados optimizados especificamente para tarjetas NVIDIA con arquitectura Pascal y compute capability 6.1 (familia GTX 10xx), aprovechando instrucciones dp4a para acelerar el calculo entero de 8 bits y empleando imatrix (calibracion por matriz de importancia) para mejorar la calidad de la cuantizacion en ese hardware.
+Nemotron-3.5-Lightning-30B-A3B-Pascal-sm61-GGUF es una redistribución cuantizada en formato GGUF del modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, publicada por el usuario Beer-Gut-Boomer bajo el marco "Pascal Factory". El objetivo no es mejorar el modelo de NVIDIA, sino hacerlo ejecutable en GPUs NVIDIA de arquitectura Pascal (`sm_61`: GTX 1080 Ti, Tesla P40, Quadro P6000), que carecen de soporte nativo para formatos de baja precisión modernos como NVFP4, MXFP4 o FP8.
 
-El modelo base es un transformer de tipo mixture-of-experts (MoE) con 30B de parametros totales y 3B activos por token, lo que permite un coste de inferencia por token comparable al de un modelo denso de ~3B. Esta cuantizacion es relevante porque acerca un modelo MoE relativamente grande a GPU de consumo con 6-12 GB de VRAM que, de otro modo, quedarian fuera del rango de memoria del BF16 original. El repositorio ocupa 88,1 GB, lo que indica la presencia de multiples variantes de cuantizacion dentro del mismo repo.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con nomenclatura 30B-A3B, es decir, del orden de 30.000 millones de parámetros totales y unos 3.000 millones activos por token, aunque el recuento de parámetros del repositorio figura como no verificado y no debe inferirse a partir de él. La inferencia está pensada para despliegues conversacionales con una ventana de contexto de 16.000 tokens, aparentemente dividida entre presupuesto de razonamiento y `max_tokens`, con un conmutador `enable_thinking`.
 
-## Especificaciones tecnicas
+Su relevancia es fundamentalmente de nicho: permite aprovechar hardware Pascal de segunda mano, con 11 a 48 GB de VRAM según tarjeta, en un contexto en el que la mayoría de cuantizaciones modernas asumen arquitecturas Volta o posteriores. El repositorio ocupa 144,7 GB en total y acumula 840 descargas y 1 like en el momento de la consulta.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (segun el modelo base NVIDIA-Nemotron-3.5-Lightning-30B-A3B) |
-| Parametros totales | 30B (por nombre del modelo; dato no verificado en la model card) |
-| Parametros activos | 3B por token (por nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF QLoRA con imatrix, optimizados para Pascal sm_61 y dp4a (niveles exactos no disponibles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos), nomenclatura 30B-A3B; detalles de capas y expertos no disponibles |
+| Parametros totales | ~30B segun nomenclatura del modelo base; recuento no verificado |
+| Parametros activos | ~3B segun nomenclatura 30B-A3B; no verificado |
+| Longitud de contexto | 16.000 tokens (presupuesto de razonamiento) + 16.000 `max_tokens` segun la model card |
+| Tipos de cuantizacion | Q4_1 (FP64 I-Matrix + QDoRA), Q8_0 (FP64 I-Matrix + QDoRA); variantes con adapter LoRA FP64 consolidado |
+| Idiomas soportados | No disponibles |
 | Licencia | OpenMDW 1.1 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF v3 (safetensors solo en el modelo base BF16 de NVIDIA) |
+
+Ficheros publicados en el repositorio:
+
+| Fichero | Tamano | Tier de optimizacion | SHA-256 (prefijo) |
+|---|---|---|---|
+| `nemotron-3.5-lightning-30b-a3b-PF-Q4_1.gguf` | 19,48 GiB (31,15 GiB segun la tabla de ficheros de la model card) | Tier-3: FP64 I-Matrix + QDoRA -> Pascal Requant | `64e17566f8cf4ed6...` |
+| `nemotron-3.5-lightning-30b-a3b-PF-Q8_0.gguf` | 31,28 GiB | Tier-3: FP64 I-Matrix + QDoRA -> Pascal Requant | `9253ade433f798ca...` |
+| `nemotron-3.5-lightning-30b-a3b-lora-fp64-PF-Q4_1.gguf` | 20,11 GiB | Tier-3: FP64 I-Matrix + QDoRA -> Pascal Requant | No disponible |
+| `nemotron-3.5-lightning-30b-a3b-lora-fp64-PF-Q8_0.gguf` | 32,60 GiB | Tier-3: FP64 I-Matrix + QDoRA -> Pascal Requant | No disponible |
+
+Nota: los tamaños del primer fichero figuran de forma inconsistente en la model card (19,48 GiB en la tabla de provenance y 31,15 GiB en la tabla de ficheros). No hay datos para dirimir la discrepancia.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16, una variante MoE de la familia Nemotron de NVIDIA con 30B de parametros totales y 3B activos. La arquitectura MoE reduce el coste computacional por token al activar solo una fraccion de los expertos en cada paso, lo que permite un throughput muy superior a un modelo denso de 30B con una calidad asociada a un modelo de mayor escala. Los detalles exactos de entrenamiento (tokens, composicion del dataset, RLHF/DPO, innovaciones de atencion) no estan documentados en la informacion proporcionada.
+El modelo original es un transformer con expertos mezclados. El autor de la cuantización no documenta el entrenamiento del modelo base (tokens vistos, composición del dataset, uso de RLHF o DPO), por lo que esos datos no están disponibles. La información técnica disponible se refiere exclusivamente al proceso de re-cuantización, que el autor describe como un pipeline de cuatro etapas con el nivel de optimización Tier-3:
 
-La contribucion de este repositorio es la cuantizacion. Se ha realizado con QLoRA y una matriz de importancia (imatrix) para ponderar los errores de cuantizacion segun la sensibilidad de cada capa, y se han generado kernels y pesos adaptados a Pascal sm_61 con soporte de instrucciones dp4a (punto entero de 4x8 bits), que aceleran la inferencia de 8 bits en la GTX 1080, GTX 1070, GTX 1060, etc. El peso original BF16 se cuantiza a GGUF, lo que reduce drasticamente el footprint de memoria pero introduce la perdida de precision habitual de las cuantizaciones enteras.
+1. Reconstrucción sin pérdida del maestro BF16, de-cuantizando las entradas NVFP4, MXFP4 o FP8 con escalas en FP64 y desactivando TF32.
+2. Adaptación con LoRA/QLoRA usando estimador de gradiente recto (STE) con ruido de grupo 32 sobre el maestro BF16, con fusión posterior en FP64. La model card indica un entrenamiento QDoRA de 250 pasos y fusión en CUDA FP64.
+3. Calibración `llama-imatrix` en BF16 sobre el maestro sin cuantizar, con un corpus propio de código, Python y texto general.
+4. Cuantización lineal en un solo pase para `sm_61` con anchos de bit pares: Q4_K, Q6_K y Q8_0, con caída automática a Q4_1 y Q8_0 cuando el tamaño de dimensión lo exige. Las normas, routers y tensores SSM se mantienen en F32, sin tensores BF16 ni F16 en el tronco, sin IQ ni Q3_K y sin F64 en disco.
+
+La motivación técnica declarada por el autor es evitar la pérdida de precisión de formatos de 4 bits flotantes (E2M1 solo tiene 14 valores no nulos distintos) y de cuantizaciones IQ4_NL, que según su model card empeoran la divergencia KL 3,2 veces respecto a Q8_0 con un coste de 112-192 ciclos de warp por cada 32 pesos. El soporte de Pascal se apoya en instrucciones `dp4a`.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`): pensado para servirse mediante APIs y servers compatibles con GGUF.
-- Ejecucion en GPU Pascal con dp4a para acelerar matmuls enteros.
-- Capacidades de razonamiento, codigo, matematicas y tool calling del modelo base: no verificadas en la informacion disponible de este repo, aunque se heredan teoricamente del modelo base.
-- Idiomas: no disponibles.
+- Generación de texto de tipo conversacional (`pipeline_tag`: text-generation).
+- Modo de razonamiento con etiquetas think, activable y desactivable mediante el conmutador `enable_thinking`.
+- Presupuesto de contexto separado: 16.000 tokens para razonamiento y 16.000 `max_tokens` de salida.
+- Compatible con endpoints de inferencia según la etiqueta `endpoints_compatible`.
+- Cuantizado para GPUs `sm_61` con instrucciones `dp4a`, lo que amplía el hardware compatible.
+- Multi-GPU desaconsejado o no documentado más allá de configuraciones duales en la tabla de tarjetas sugeridas.
+- Soporte de tool calling, función calling, agentes, visión, audio, matemáticas o capacidades multilingües específicas: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de gama antigua: un desarrollador con una GTX 1080 Ti (11 GB) o RTX 2060 (6-8 GB) puede cargar variantes cuantizadas de este MoE y ejecutar el modelo en local sin depender de la nube.
-- Servidor de chat self-hosted: el modelo puede desplegarse con llama.cpp o servidores compatibles con GGUF y atender peticiones conversacionales de endpoints, aprovechando los tags `conversational` y `endpoints_compatible`.
-- Prototipos de agentes y tool calling en entornos con restricciones de VRAM: las variantes mas aggressive de cuantizacion permiten experimentar con razonamiento multi-paso y function calling del modelo base sin una A100/H100.
-- Evaluacion de calidad de cuantizacion: util para investigadores que comparan QLoRA+imatrix en Pascal sm_61 frente a cuantizaciones estandar, midiendo la degradacion en tareas de codigo y matematicas.
-- Despliegue edge en estaciones de trabajo con RTX 2080 Ti / GTX 1080: el formato GGUF permite usar llamacpp, Ollama o servidores ligeros con poca sobrecarga de memoria.
-- Fine-tuning y distillation downstream: al ser un GGUF cuantizado, sirve como referencia de calidad cuantizada mientras que el BF16 original (gated en NVIDIA) se usa para entrenar adaptadores.
+- Despliegue en GPUs Pascal de segunda mano: una GTX 1080 Ti o una Tesla P40 con la variante Q4_1 permite ejecutar un MoE de 30B sin depender de formatos de cuantización incompatibles con `sm_61`.
+- Laboratorios con hardware legacy: centros de investigación o aulas con x86 antiguo y tarjetas P40 o P6000 pueden ofrecer inferencia conversacional sin renovar el parque de GPUs.
+- Prototipado local de razonamiento: el conmutador `enable_thinking` ayuda a comparar respuestas directas frente a respuestas razonadas en servidores con recursos contenidos.
+- Agregación dual-GPU: con dos P40 o dos P6000 (48 GB) la variante Q8_0, con 31,28 GiB, deja margen para la caché KV; resulta adecuada para tareas con contexto largo dentro de los 16.000 tokens documentados.
+- Evaluación comparativa de cuantizaciones: usar los cuatro ficheros (Q4_1, Q8_0 y sus variantes con LoRA consolidado) para medir el efecto del ajuste QDoRA frente al original en tareas de código y texto general.
+- Infraestructura de CI para validación de formatos: comprobar la integridad de los GGUF con los prefijos SHA-256 publicados antes de distribuir los pesos en un equipo con GPUs heterogéneas.
+- Inferencia mediante llama.cpp en estaciones de trabajo sin GPU: al ser GGUF v3, se puede ejecutar en CPU, aunque sin las optimizaciones `dp4a` y con latencias no disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo cita datos de terceros sobre divergencia KL entre `IQ4_NL` y `Q8_0`, sin resultados propios de MMLU, HumanEval, GSM8K ni comparativas medidas para estos GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta porque el repositorio contiene multiples variantes GGUF (repo de 88,1 GB) y no se detallan los niveles. Como referencia, un MoE de 30B en Q4/Q5 ronda aproximadamente 17-20 GB en total, pero este dato no esta confirmado en la card; se recomienda consultar los ficheros concretos del repo.
-- GPU recomendadas: Pascal sm_61 (GTX 1080 Ti, GTX 1080, GTX 1070, GTX 1060 6 GB) por la optimizacion dp4a. Para las variantes mas grandes sera necesario 11 GB o mas.
-- Cabe en consumer GPU: si, al menos las variantes mas agresivas en GTX 10xx; el repo esta disenado precisamente para ese segmento.
-- Opciones de despliegue: llama.cpp, Ollama, servers compatibles con GGUF (endpoints compatibles segun tags). No se menciona vLLM/TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia, según la tabla de ficheros: Q4_1 ocupa 31,15 GiB (19,48 GiB según la tabla de provenance) y Q8_0 31,28 GiB; las variantes con LoRA consolidado ocupan 20,11 GiB y 32,60 GiB respectivamente. El autor recomienda dejar margen para la caché KV.
+- Tarjetas sugeridas por el autor: dual Tesla P40 o dual Quadro P6000 (48 GB) para los ficheros Q4_1 y Q8_0. La tabla de cabecera sitúa el tier GP102 Flagship en un rango de 11 a 48 GB con GTX 1080 Ti, P40 y P6000.
+- GPU compatibles en general: GT 1030, GTX 1050 Ti, 1060, 1070, 1080, 1080 Ti simple y doble, Tesla P40 y Quadro P6000, todas con arquitectura `sm_61`.
+- Requisitos de software: driver 580 LTS (o `nvdriver` con P2P), CUDA 12.6 a 12.9 (inferior a 13.0) y GGUF v3 estándar.
+- Cabe en consumer GPU: sí en GTX 1080 Ti en configuraciones duales; en single-GPU de 11-12 GB solo con margen muy ajustado y sin garantía, ya que los ficheros publicados rondan los 20-32 GiB.
+- Opciones de despliegue: llama.cpp compatible con `sm_61` y `dp4a`; otros motores como vLLM, Ollama o TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (Nemotron-3.5-Lightning-30B-A3B-Pascal-sm61-GGUF) | 30B totales / 3B activos | no disponible | OpenMDW 1.1 | Gated en HF | Cuantizacion comunitaria para Pascal sm_61 con dp4a e imatrix |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (base) | 30B / 3B activos | no disponible | OpenMDW 1.1 | Gated en HF | Peso BF16 completo, requiere mucha mas VRAM |
-| Cuantizaciones GGUF comunitarias de Nemotron (no Pascal) | 30B / 3B activos | no disponible | OpenMDW 1.1 | no disponible | No se ha verificado disponibilidad ni rendimiento |
+| Nemotron-3.5-Lightning-30B-A3B-Pascal-sm61-GGUF | ~30B totales, ~3B activos (no verificado) | 16.000 tokens de razonamiento + 16.000 de salida | Sin benchmarks publicados | OpenMDW 1.1 | Hugging Face, GGUF |
+| `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` | ~30B totales, ~3B activos (no verificado) | No disponible | No disponible | OpenMDW 1.1 (heredada, presumiblemente) | Hugging Face, BF16 |
+| Cuantizaciones estándar GGUF Q4_K/Q8_0 de Nemotron-3.5-Lightning-30B-A3B | Misma base | No disponible | No disponible | OpenMDW 1.1 | No disponible |
+| `Inkling-2-Mini` (referencia citada por el autor para divergencia KL) | No disponible | No disponible | KL divergencia 0,0030 en Q8_0 y 0,0095 en IQ4_NL | No disponible | No disponible |
+
+La única comparativa que ofrece el autor es frente a cuantizaciones estándar IQ4_NL, apoyándose en un benchmark externo de `ggml-org` sobre Inkling-2-Mini. No hay mediciones propias del modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo gated: requiere aceptar condiciones en Hugging Face para descargar; no es de acceso libre directo.
-- Cuantizacion QLoRA/imatrix: implica perdida de precision respecto al BF16; el impacto real en calidad no esta medido en benchmarks publicados.
-- Tags/uso del modelo: la identificacion como MoE 30B/3B proviene del nombre; no hay card tecnica detallada que lo verifique.
-- Idiomas y contexto: sin datos; no se puede garantizar soporte multilingue ni ventanas largas.
-- Riesgo de alucinacion: inherente al modelo base; no hay evaluaciones publicas de fiabilidad.
-- Licencia OpenMDW 1.1: es una licencia de pesos abierta, pero conviene revisar sus terminos antes de uso comercial (no se detallan restricciones en la informacion disponible).
-- Optimizacion sm_61 especifica: la aceleracion dp4a solo aplica a GPUs Pascal; en otras arquitecturas el rendimiento puede variar.
-- Tamano del repo (88,1 GB): la descarga completa es muy pesada; conviene descargar solo el fichero GGUF correspondiente a la VRAM disponible.
-- Fecha de creacion reciente (2026-12-21) y pocas descargas (752) y likes (1): adopcion limitada y sin validacion comunitaria amplia.
+- El recuento de parámetros indicado por el repositorio figura como no verificado; no debe usarse para inferir el tamaño en disco ni la VRAM necesaria.
+- Los túmulos de rendimiento en formato GGUF generados por un tercero pueden degradar la calidad del modelo base; el autor no aporta evaluaciones cuantitativas del impacto.
+- La model card no documenta idiomas soportados, por lo que el comportamiento multilingüe no está garantizado.
+- La ventana de contexto documentada es de 16.000 tokens, inferior a la de muchos modelos actuales; las tareas de contexto largo quedarán fuera.
+- Requisitos estrictos de software: driver 580 LTS y CUDA 12.6 a 12.9; CUDA 13.0 o superior no está soportado según la model card.
+- La cuantización Q4_1 y Q8_0 está orientada a `sm_61`; en GPUs más modernas puede no aprovechar las instrucciones optimizadas del autor.
+- Existen discrepancias internas en la model card sobre el tamaño del fichero Q4_1 (19,48 GiB frente a 31,15 GiB), lo que dificulta planificar el despliegue.
+- El uso comercial depende de la licencia OpenMDW 1.1 heredada del modelo base; conviene revisar sus términos antes de distribuir derivados.
+- Riesgo de alucinación: no se ha documentado por parte del autor; en modelos de razonamiento de este tamaño es esperable en tareas abiertas y conviene validar en producción.
+- El modelo se presenta como texto únicamente, sin evidencia de visión, audio ni tool calling en la información disponible.
+- El repositorio es de 144,7 GB; la descarga requiere espacio en disco muy superior a un solo fichero.
+- No hay tests de seguridad, filtraciones de datos de entrenamiento ni evaluación de sesgos en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Nemotron-3.5-Lightning-30B-A3B-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Guía visual sm_61 y selector de GPU: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/index.html
+- Colección Tier GP102 Flagship: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp102-flagship-tier-1148-gb-6b28a1b89c724b64abd44f31
+- Colección completa sm_61: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Documentación del pipeline FP64: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/training.html
+- Apoyo al autor (Stripe): https://buy.stripe.com/6oU28r4U30UCfmmd4G2Nq00 y https://buy.stripe.com/fZueVd3PZavceii9Su2Nq01

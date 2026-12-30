@@ -2,106 +2,108 @@
 
 ## Resumen
 
-GLM-5.4 es un modelo de lenguaje de tipo mezcla de expertos (MoE) con 754 mil millones de parametros totales, desarrollado por Z.AI y publicado originalmente en BF16 en `zai-org/GLM-5.4-BF16`. El repositorio `HumanjavaEnterprises/GLM-5.4-upstream-GGUF` es una cuantizacion GGUF experimental pensada para ejecutar el modelo completo (sin podar) en una tarjeta de 96 GB mas la RAM del sistema, usando llama.cpp estandar.
+GLM-5.4-upstream-GGUF es una cuantización GGUF del modelo GLM-5.4 de Z.AI, publicada por HumanjavaEnterprises el 24 de diciembre de 2026. El modelo original es un MoE de 754.000 millones de parámetros (743,4 mil millones según los metadatos del Hub) y se presenta como el primer "Loop Transformer" de Z.AI: las capas 26 a 53 se ejecutan dos veces por cada token generado. Esta build concreta redistribuye la precisión para que ese bucle no degrade la calidad, asignando 3,06 bits por peso a los expertos de las capas que se ejecutan dos veces y 2,75 bits de media al resto de expertos enrutados, con todo lo demás en Q8_0.
 
-El aspecto diferencial de GLM-5.4 es su arquitectura Loop Transformer: las capas 26 a 53 se ejecutan dos veces por cada token, por lo que la cuantizacion de esa region afecta al rendimiento final de forma doble. Esta build aplica 2,75 bits por peso de media a los expertos enrutados (3,06 bits en las capas que se ejecutan dos veces) y Q8_0 al resto, con una matriz de importancia (imatrix) calculada especificamente sobre el modelo y que cubre los 256 expertos de cada capa MoE.
+El objetivo de la publicación es hacer viable el modelo completo, sin poda, en una sola GPU de 96 GB de VRAM más memoria del sistema: el repo ocupa 279,2 GB y el autor reporta 10,9 tok/s en ese escenario, 11,5 tok/s añadiendo la cabeza de borrador (draft head) y 26,5 tok/s con dos tarjetas. Incluye una matriz de importancia (imatrix) calculada específicamente sobre este modelo y que cubre los 256 expertos de cada capa MoE.
 
-El modelo solo procesa texto, soporta ingles y chino, y emplea siempre razonamiento previo a la respuesta, con un parametro `reasoning_effort` que acepta `low`, `high` o `max` (por defecto). La build ocupa 279,2 GB en el repositorio y esta pensada para despliegues con mucha memoria: alrededor de 203 GiB de RAM libre junto a una o dos GPU de 96 GB.
+Su relevancia práctica reside en que permite ejecutar un modelo de escala frontera con llama.cpp estándar (build b13688 o superior) sin forks ni parches, mediante descarga selectiva de expertos a CPU con `-ot` y una caché de expertos configurable. Es una build solo de texto, con licencia propia `glm-5.4-license` y soporte declarado de inglés y chino.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE con Loop Transformer (capas 26-53 ejecutadas dos veces por token) |
-| Parametros totales | 743.377.032.194 (metadatos del Hub); la model card cita 754B |
-| Parametros activos | no disponible |
-| Longitud de contexto | Medicion local de hasta 7k tokens en esta build; contexto maximo del modelo base no disponible |
-| Tipos de cuantizacion | GGUF: IQ2_XS (expertos enrutados a 2,75 bits/peso de media, 3,06 bits en capas 26-53), Q8_0 para el resto, Q4_K para la cabeza draft opcional |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | glm-5.4-license (tag Hub: other) |
-| Formato de pesos | GGUF (7 shards: `GLM-5.4-IQ2_XS-onecard-00001-of-00007.gguf`), con `SHA256SUMS` |
-| Tamano del repositorio | 279,2 GB |
-| Modelo base | zai-org/GLM-5.4-BF16 |
-| Cabeza draft (MTP) | `mtp-GLM-5.4-Q4_K.gguf` (opcional, capa 78) |
+| Arquitectura | Transformer MoE con bucle de capas ("Loop Transformer"): las capas 26-53 se ejecutan dos veces por token; 78 capas en total |
+| Parámetros totales | 743.377.032.194 (~743,4 B); la model card cita 754 B para el modelo original |
+| Parámetros activos | No disponible |
+| Longitud de contexto | Medido hasta 7k tokens en esta build; el contexto mayor exige más VRAM (reducir `--moe-cache-mib`) |
+| Tipos de cuantización | IQ2_XS (expertos enrutados a 2,75 bits/peso de media, 3,06 bits/peso en capas 26-53; resto en Q8_0); cabeza de borrador MTP en Q4_K |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | `glm-5.4-license` (licencia "other", incluida en el repositorio) |
+| Formato de pesos | GGUF (7 ficheros shard `-00001-of-00007`), más `mtp-GLM-5.4-Q4_K.gguf` opcional |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.4 es un modelo MoE de Z.AI descrito por el autor de la cuantizacion como su primer Loop Transformer. La peculiaridad estructural es que las capas 26 a 53 se procesan dos veces por cada token, lo que incrementa la profundidad efectiva sin aumentar el numero de capas almacenadas. La cuantizacion tiene en cuenta este hecho: los expertos de esas capas se conservan a mayor precision (3,06 bits/peso) que los de las capas que se ejecutan una sola vez.
+El modelo base es un transformador con mezcla de expertos (MoE) de 743 mil millones de parámetros y 78 capas. Su rasgo distintivo es el bucle de capas: las capas 26 a 53 se aplican dos veces por token, de modo que cualquier error de cuantización en esa región se acumula dos veces. La build lo compensa asignando a los expertos de esas capas 3,06 bits por peso frente a los 2,75 bits de media del resto, mientras que atención, normas y proyecciones no expertas quedan en Q8_0. La cuantización emplea una imatrix calculada sobre el propio modelo que cubre los 256 expertos de todas las capas MoE.
 
-Esta build es exclusivamente una cuantizacion del modelo original: no hay fine-tuning, fusion de pesos ni modificacion de comportamiento. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La matriz de importancia se calculo sobre el propio modelo y cubre los 256 expertos de cada capa MoE. Existe ademas una cabeza de prediccion de tokens MTP (capa 78) que permite decodificacion especulativa con llama.cpp (`--spec-type draft-mtp`).
+La model card no documenta datos de entrenamiento (número de tokens, composición del corpus) ni si hubo RLHF o DPO; la información publicada se limita a la cuantización, sin fine-tuning, merging ni modificaciones de comportamiento respecto al release BF16 de Z.AI. Sí se describe un mecanismo de decodificación especulativa mediante una cabeza MTP (layer 78) empaquetada aparte en `mtp-GLM-5.4-Q4_K.gguf` y activable con `--spec-type draft-mtp --spec-draft-n-max 1`. El chat template no permite desactivar el razonamiento; se controla con `reasoning_effort` en `low`, `high` o `max` (valor por defecto), mediante etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento previo a la respuesta: la plantilla de chat no permite desactivarlo, pero `reasoning_effort` admite `low`, `high` y `max` (por defecto). En modo `low` respondio directamente tres preguntas sencillas de prueba.
-- Razonamiento en varios pasos y tareas de matematicas elementary (se cita una evaluacion GSM8K, aunque los resultados no se muestran completos en la informacion disponible).
-- Decodificacion especulativa mediante la cabeza draft MTP, con tasas de aceptacion del 83% (1 token) y 67% (2 tokens) en las pruebas de velocidad, y del 92% y 78% respectivamente en las ejecuciones de evaluacion.
-- Capacidad de vision: el modelo original la tiene, pero no esta incluida en estos ficheros GGUF.
-- Tool calling / function calling: no probado en esta build.
-- Soporte de agentes: no validado en esta build.
+- Generación de texto y conversación multi-turno con razonamiento explícito configurable (`reasoning_effort` low/high/max).
+- Razonamiento matemático y de sentido común (evaluado en las pruebas del autor con GSM8K y MMLU).
+- Generación y copia de código dentro de tareas de chat (incluido en el set de 8 tareas medidas).
+- Decodificación especulativa opcional con cabeza MTP propia, compatible con llama.cpp estándar.
+- Ejecución con descarga selectiva de expertos a CPU y caché de expertos en VRAM (`--moe-cache-mib`, `--moe-cache-cpu-share`).
+- Capacidades multilingües en inglés y chino.
+- Tool calling: no probado en esta build según el autor.
+- Visión: no incluida; el modelo es solo texto y la parte de visión no está en estos ficheros.
+- Agentic/multi-step: no disponible documentación específica en la información proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local de un modelo de 754B en hardware de estacion de trabajo: una sola GPU de 96 GB mas 256 GB de RAM permiten servir el modelo completo a 10,9 tok/s (11,5 tok/s con la cabeza draft), lo que resulta adecuado para prototipado y evaluacion de modelos de gran escala sin acceso a clusteres multi-nodo.
-- Investigacion de cuantizacion de MoE: la build incluye el recipe, las herramientas y los datos de evaluacion en el repositorio GitHub del autor, por lo que sirve como referencia reproducible para estudiar el impacto de imatrix en modelos con capas repetidas.
-- Evaluacion comparativa de Loop Transformers: permite medir el comportamiento de un modelo que reutiliza capas 26-53 en entornos donde el BF16 original (1,5 TB) no cabe, con la salvedad de que no hay linea base local de precision completa.
-- Procesamiento de texto en ingles y chino con contexto moderado: el build se ha medido hasta 7k tokens, suficiente para tareas de resumen, clasificacion y generacion de documentos individuales en entornos con 203 GiB de RAM libre.
-- Servicio de inferencia con llama-server y API compatible con endpoints: el repositorio incluye comandos de arranque concretos con `--jinja`, plantillas de chat de kwargs y gestion de cache MoE, utiles para montar una pasarela de chat local.
-- Generacion con razonamiento controlado: usar `reasoning_effort="low"` para reducir latencia en consultas simples y `"high"` o `"max"` en tareas que requieran razonamiento multi-paso, aprovechando que el modo `low` responde sin pensar en preguntas faciles.
-- Throughput en dos tarjetas: con dos GPU de 96 GB, la cabeza draft a 2 tokens y `--moe-cache-mib 108000`, el modelo alcanza 26,5 tok/s (30,2 tok/s ponderado sobre el run de evaluacion), una cifra relevante para lotes pequenos de generacion de texto.
+- Servicio de razonamiento intensivo en una sola GPU de 96 GB: el modelo completo cabe en una tarjeta más ~256 GB de RAM a 10,9-11,5 tok/s, útil para cargas asíncronas (análisis, informes, evaluación de respuestas) donde el throughput no es crítico.
+- Inferencia de alta velocidad en dos GPU: con dos tarjetas y la cabeza de borrador se alcanzan 26,5 tok/s, adecuado para asistentes interactivos internos con latencia tolerable.
+- Generación de código en pipelines internos: forma parte del set de tareas de chat y copia evaluado por el autor (8,9-13,0 tok/s en esta build con borrador); integrable vía API compatible con endpoints de llama-server.
+- Procesamiento de documentos en inglés y chino: el bilingüismo declarado y el contexto medido de 7k tokens permiten resumir y clasificar documentos técnicos y contratos en ambos idiomas.
+- Evaluación y benchmarking de cuantizaciones: el repositorio publica el recetario completo en GitHub, de modo que es un banco de pruebas útil para estudiar el impacto de IQ2_XS frente a IQ2_S o frente a BF16.
+- Despliegue on-premise con hardware heterogéneo: el patrón `-ot` expertos=CPU + caché de expertos en tarjeta permite montar inferencia sobre una Workstation con una GPU grande y RAM abundante, sin depender de servicios en la nube.
+- Decodificación especulativa con cabeza MTP: caso concreto de upscaling de throughput (hasta ~19% adicional sobre IQ2_S) reutilizando la cabeza de este repo junto al quant IQ2_S de Xylolabs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados completos de benchmarks en la informacion disponible: la model card menciona evaluaciones de GSM8K y MM (el texto queda cortado en "GSM8K, MM"), pero los valores numericos no aparecen. Los unicos datos de rendimiento disponibles son de velocidad de inferencia:
+Resultados publicados por el autor (bloque de pensamiento vacío; valores sobre 250 y 500 preguntas):
 
-| Configuracion | Tarjetas | Expertos fijados en GPU | `--moe-cache-mib` | Draft head | tok/s |
-|---|---|---|---|---|---|
-| Primera release | 1 | capas 26-39 | 15500 | - | 9,48*, 9,96, 10,09 |
-| Ajustada | 1 | capas 26-35 | 29500 | - | 10,75-10,99 |
-| Ajustada + draft | 1 | capas 26-35 | 23000 | 1 token | 11,33-11,62 |
-| Dos tarjetas | 2 | capas 26-53 | off | - | 7,95 |
-| Dos tarjetas | 2 | capas 26-53 | 54000 | - | 18,91 |
-| Dos tarjetas | 2 | capas 26-30, 39-43 | 108000 | - | 19,71 |
-| Dos tarjetas + draft | 2 | capas 26-30, 39-43 | 108000 | 2 tokens | 26,40-26,55 |
+| Eval | Esta build | Esta build + draft head | Xylolabs IQ2_S + draft head |
+|---|---|---|---|
+| GSM8K (250) | 244 | 246 | 242 |
+| MMLU (500) | 438 | 439 | 433 |
+| Misma respuesta MMLU que esta build | - | 498/500 (99,6 %) | 466/500 (93,2 %) |
+| MMLU con acierto/fallo invertido vs. esta build | - | 1 | 27 |
+| Misma respuesta GSM8K que esta build | - | 248/250 (99,2 %) | 246/250 (98,4 %) |
+| GSM8K con acierto/fallo invertido vs. esta build | - | 2 | 4 |
+| Spot check de rechazos (20) | 16 declinados | 16 declinados | 16 declinados |
 
-(*) ejecucion sobre un build anterior de llama.cpp (PR de GLM-5.4); el resto sobre `b13688`.
+Rendimiento (misma máquina y sesión, una tarjeta):
+
+| Medida | Esta build | IQ2_S sin draft | Esta build + draft | IQ2_S + draft |
+|---|---|---|---|---|
+| Test de velocidad (3 × 256 tokens), tok/s | 11,00 | 14,86 | 11,89 | 17,53 |
+| 8 tareas de chat, código y copia (segunda pasada), tok/s | 8,9-11,3 | 11,8-15,3 | 10,3-13,0 | 13,8-19,7 |
+
+El autor indica que IQ2_S + draft head es un 44,8 % más rápida (media geométrica, 34-53 % por tarea) y que las diferencias de calidad no son estadísticamente significativas (McNemar exacto: p = 0,63 en GSM8K y p = 0,44 en MMLU frente a esta build; 0,13 y 0,33 frente a esta build con borrador). La cercanía a BF16 fue medida por Xylolabs, no por este repositorio: su IQ2_M del mismo tamaño queda más cerca del original BF16 en los cinco textos probados.
 
 ## Requisitos de hardware
 
-- VRAM: 87.374 MiB en una RTX PRO 6000 Blackwell Max-Q de 96 GB (87.396 MiB con la cabeza draft); 88.494 + 88.264 MiB en dos tarjetas. La cache de expertos (`--moe-cache-mib`) consume el resto de VRAM disponible.
-- RAM: aproximadamente 203 GiB libres en las tres configuraciones de referencia (256 GB de DDR5 en la maquina de pruebas). Con capas 26-39 y cache de 15500 MiB se reduce a unos 190 GiB.
-- CPU: 16 nucleos Xeon w5-3525 en la maquina de pruebas, con `-t 16`.
-- GPU recomendadas: tarjetas con 96 GB (RTX PRO 6000 Blackwell Max-Q en las mediciones; el autor generaliza a "one 96 GB card"). No cabe en GPU de consumo (24 GB o menos) sin sacrificar calidad o RAM adicional masiva.
-- Contexto: las mediciones se hicieron a 8k de contexto, aunque la longitud verificada es de 7k tokens; contextos mayores exigen reducir `--moe-cache-mib` y, por tanto, VRAM.
-- Opciones de despliegue: llama.cpp estandar build `b13688` o posterior, mediante `llama-server` con `--jinja`, `-fa on`, `-ub 2048` y gestion MoE (`-ot`, `--moe-cache-mib`, `--moe-cache-cpu-share`). Se requiere `-lm none` para cargar los pesos en RAM en lugar de mapearlos.
-- Latencia y throughput: 10,9-11,6 tok/s con una tarjeta y 26,5 tok/s con dos tarjetas y draft head a 2 tokens; ponderado sobre el run de evaluacion (unos 19.000 tokens): 10,2 tok/s la primera release, 11,6 ajustada en una tarjeta, 12,5 con draft y 30,2 en dos tarjetas.
+- VRAM: una GPU de 96 GB junto con ~256 GB de RAM para esta build; para IQ2_S de Xylolabs se reportan ≈86 GiB de VRAM y ≈201 GiB de RAM libres.
+- GPU recomendadas: tarjeta de 96 GB (el autor habla de "one 96 GB card"); el escenario de dos tarjetas alcanza 26,5 tok/s con la cabeza de borrador.
+- Consumer GPU: no cabe en GPU de consumo; requiere el esquema de caché de expertos en disco/RAM y una tarjeta grande o varias.
+- Despliegue: llama.cpp de upstream build b13688 o superior, con `llama-server`, `--jinja`, `-fa on`, `-ub 2048`, `--moe-cache-mib` (29.500 en la configuración de una tarjeta, 23.000 con draft head, 57.000-58.500 en IQ2_S) y `--moe-cache-cpu-share 0.7`.
+- Latencia y throughput: 10,9 tok/s (una tarjeta), 11,5 tok/s con draft head, 26,5 tok/s con dos tarjetas y draft head; 17,5 tok/s usando IQ2_S + draft head en una tarjeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parámetros | Contexto | Rendimiento (datos disponibles) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.4 (esta build GGUF) | 743.377.032.194 (754B citado) | 7k medidos en local; maximo no disponible | glm-5.4-license | GGUF IQ2_XS + Q8_0 | 10,9-26,5 tok/s segun configuracion |
-| zai-org/GLM-5.4-BF16 (modelo base) | idem | no disponible | glm-5.4-license | safetensors BF16 (1,5 TB) | no disponible en local |
-| Modelos MoE comparables de 600-800B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No hay datos de benchmarks comunes que permitan una comparacion numerica con alternativas; la unica comparativa real es frente al BF16 original, que no cabe en la maquina de pruebas y por tanto carece de linea base local.
+| GLM-5.4-upstream-GGUF (esta build) | 743,4 B (MoE) | Medido hasta 7k tokens | GSM8K 244/250; MMLU 438/500; 10,9-11,5 tok/s en 1 tarjeta | glm-5.4-license | HF, 279,2 GB, 3404 descargas |
+| Xylolabs/GLM-5.4-GGUF (IQ2_S) | Mismo modelo cuantizado a 217 GiB | No disponible | GSM8K 242/250; MMLU 433/500; 17,5 tok/s con draft head | No disponible en la información proporcionada | HF (revisión 77f2c069...) |
+| zai-org/GLM-5.4-BF16 (original) | 754 B (MoE) | No disponible | Referencia de precisión completa; base de la medición de cercanía de Xylolabs | No disponible en la información proporcionada | HF |
 
 ## Limitaciones y advertencias
 
-- Solo texto: la vision del modelo original esta ausente en estos ficheros GGUF.
-- Razonamiento obligatorio: la plantilla de chat no tiene interruptor para desactivar el pensamiento; solo se puede modular con `reasoning_effort` (`low`, `high`, `max`).
-- Tool calling no probado en esta build; no debe asumirse que funcione en produccion sin validacion previa.
-- Longitud de contexto corta medida (7k tokens): la model card advierte de que contextos mayores necesitan mas VRAM, reduciendo `--moe-cache-mib`.
-- Calidad frente a precision completa sin medir: el BF16 de 1,5 TB no cabe en la maquina de pruebas, por lo que no hay referencia de hasta donde degrada la cuantizacion de 2,75 bits/peso.
-- Idiomas: solo ingles y chino; el castellano no figura entre los idiomas soportados.
-- Sesgos y alucinaciones: no hay informacion proporcionada sobre evaluaciones de sesgo o tasas de alucinacion.
-- Licencia `glm-5.4-license`: no se detallan restricciones concretas para uso comercial en la informacion disponible; conviene revisar el fichero LICENSE antes de desplegar.
-- Requiere hardware muy poco comun (96 GB de VRAM por tarjeta) y alrededor de 203 GiB de RAM libre; el rendimiento en GPU de consumo no se ha medido ni parece viable.
-- El autor no garantiza que el patron `-ot` funcione si no incluye `gate`, `up` y `down`; un error de configuracion desactiva la cache MoE.
+- Solo texto: la parte de visión no está incluida en estos ficheros.
+- Longitud de contexto limitada en la práctica: medido hasta 7k tokens en esta build; contextos mayores exigen bajar `--moe-cache-mib` y más VRAM.
+- Razonamiento siempre activo: el chat template no tiene interruptor de apagado; con `reasoning_effort` en `low` el modelo respondió directamente a tres preguntas fáciles de prueba.
+- Tool calling no probado en esta build, por lo que no hay garantía documentada de funcionamiento.
+- Riesgo de alucinación no cuantificado en la información disponible; el spot check de rechazos muestra 16 de 20 declinaciones en las tres configuraciones.
+- La cercanía a BF16 se midió en un tercero (Xylolabs) con su IQ2_M, no con esta build; la medición KL contra BF16 para este repositorio está en construcción.
+- Licencia `glm-5.4-license` de tipo "other": es necesario revisar el fichero LICENSE del repositorio antes de uso comercial; no se detallan las restricciones en la información proporcionada.
+- Hardware exigente: no es viable en GPU de consumo; requiere ~256 GB de RAM además de la tarjeta de 96 GB.
+- Sesgos: no documentados en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HumanjavaEnterprises/GLM-5.4-upstream-GGUF
-- Modelo base: https://huggingface.co/zai-org/GLM-5.4
+- Repositorio Hugging Face: https://huggingface.co/HumanjavaEnterprises/GLM-5.4-upstream-GGUF
 - Modelo base BF16: https://huggingface.co/zai-org/GLM-5.4-BF16
-- Repositorio con recipe, herramientas y datos de evaluacion: https://github.com/HumanjavaEnterprises/glm54-upstream
+- Página de Z.AI del modelo: https://huggingface.co/zai-org/GLM-5.4
+- Recetario, herramientas y datos de evaluación (GitHub): https://github.com/HumanjavaEnterprises/glm54-upstream
+- Cuantización alternativa IQ2_S: https://huggingface.co/Xylolabs/GLM-5.4-GGUF

@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Surya Mon OCR es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto impreso en idioma mon (mnw), una lengua austroasiática escrita con alfabeto birmano. Lo desarrolla el autor saikchan mediante ajuste fino con LoRA sobre Surya OCR 2.5 de Datalab, utilizando la arquitectura qwen3_5 con 689 millones de parámetros totales y capacidad de entrada image-text-to-text.
+Surya LoikMon OCR es un modelo de reconocimiento óptico de caracteres (OCR) especializado en mon impreso (código de idioma `mnw`), desarrollado por el usuario saikchan mediante ajuste fino con LoRA sobre Surya OCR 2.5 de datalab-to. Resuelve la digitalización de texto en escritura mon, un idioma con recursos escasos que los OCR generalistas no cubren con fiabilidad, y lo hace sobre páginas completas —incluidas maquetaciones a dos y tres columnas y tablas con líneas— así como sobre recortes de una línea o un párrafo.
 
-El modelo resuelve la escasez de herramientas OCR para el alfabeto mon, que comparte muchos caracteres con el birmano pero tiene diferencias ortográficas que los modelos genéricos no capturan bien. Puede procesar páginas completas, incluidas maquetaciones de dos y tres columnas, así como recortes de una línea o un párrafo, y tolera mezcla de mon con birmano e inglés. Según la model card, alcanza un 99,0 % de precisión de caracteres en cuatro páginas reales de prueba.
+El modelo se apoya en la arquitectura de Surya OCR 2.5, etiquetada en el Hub como `qwen3_5`, con 689.356.864 parámetros totales y un repositorio de 5,5 GB (los pesos en formato safetensors, 1,4 GB de disco para el modelo según la model card). Acepta páginas que mezclan mon con algo de birmano e inglés, y devuelve el texto en HTML que después se limpia a texto plano.
 
-Es relevante porque los recursos para OCR del alfabeto mon son muy limitados y este modelo combina una base sólida (Surya 2.5) con datos sintéticos generados en fuentes que soportan mon, efectos de escaneo y texto de Wikipedia en mon, birmano e inglés simple. El modelo se publica bajo licencia OpenRAIL modificada de Datalab y está disponible en Hugging Face.
+Su relevancia actual es práctica: la versión 5 reporta entre el 98,1 % y el 99,0 % de precisión de carácter en conjuntos de prueba reales, con 699 de 704 celdas de tabla completamente correctas en su conjunto de 76 páginas. El autor publica además el código de entrenamiento y una aplicación web para convertir libros a Word, PDF o EPUB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (image-text-to-text, base Surya OCR 2.5 con LoRA) |
-| Parametros totales | 689.356.864 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | mon (mnw), birmano (my), ingles (en) |
-| Licencia | openrail (licencia OpenRAIL-M modificada de Datalab) |
-| Formato de pesos | safetensors |
+| Arquitectura | No disponible en detalle; etiqueta del Hub `qwen3_5` con modelo de visión y modelo de lenguaje (fine-tuning LoRA sobre Surya OCR 2.5) |
+| Parametros totales | 689.356.864 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuye en safetensors; no se mencionan versiones GGUF ni cuantizadas) |
+| Idiomas soportados | Mon (`mnw`), birmano (`my`), inglés (`en`) |
+| Licencia | OpenRAIL (`openrail`), con enlace a `LICENSE` |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Surya OCR 2.5 (arquitectura qwen3_5, etiqueta image-text-to-text), un modelo multimodal que combina un codificador visual con un modelo de lenguaje. El ajuste se realizó con LoRA de rango 32 y alpha 64 sobre el modelo de lenguaje y el codificador visual, fusionando después los pesos adaptados en los pesos finales. El resultado es un modelo de 689 millones de parámetros que devuelve HTML con etiquetas como párrafos, que después se limpian para obtener texto plano.
+El modelo parte de Surya OCR 2.5, un modelo `image-text-to-text` con codificador de visión y modelo de lenguaje. El ajuste se realizó con LoRA de rango 32 y alpha 64 aplicado tanto al modelo de lenguaje como al codificador de visión, con los adaptadores fusionados en los pesos finales. La tarea se formula como generación guiada por el prompt `OCR this block image to HTML.`, con decodificación voraz (`do_sample=False`) y hasta 4600 tokens nuevos para páginas completas; la salida incluye etiquetas HTML de párrafo y tabla que el script del autor elimina.
 
-El entrenamiento es totalmente sintético y progresivo. La versión 2 se entrenó con 80.000 imágenes de líneas generadas por ordenador y 10.000 imágenes de párrafos mezcladas con líneas. La versión 3 añadió 8.000 páginas generadas con una o varias columnas y bloques recortados de ellas, más una última fase corta con 1.100 páginas sintéticas adicionales y 300 copias alteradas de cinco páginas reales. Las imágenes incluyen efectos de escaneo, desvanecimiento, desenfoque y estiramiento, generadas con fuentes que soportan mon. El texto de entrenamiento proviene de una pequeña colección de texto mon y de Wikipedia (20231101.mnw con la letra င escrita como ၚ, birmano 20231101.my e inglés simple 20231101.simple, CC BY-SA).
-
-Las instrucciones de entrenamiento completo y el código están en el repositorio de GitHub NaiSaikChan/mon-ocr. El autor indica que se use transformers 5.17.0 exactamente, porque las versiones 5.18 y posteriores cargan mal el tokenizador y producen caracteres rotos. En GPU NVIDIA se recomienda instalar flash-linear-attention para acelerar la inferencia.
+En cuanto a los datos, la versión 2 se entrenó con 80.000 imágenes de línea generadas por ordenador y después con 10.000 imágenes de párrafo también sintéticas mezcladas con líneas. La model card menciona `wikimedia/wikipedia` como dataset y describe 76 páginas de cuatro libros cuyas otras páginas sí se usaron en el entrenamiento, lo que explica el 99,95 % de precisión en ese conjunto. No se detalla el número total de tokens de entrenamiento ni el uso de RLHF o DPO; tampoco se describe ninguna innovación técnica propia más allá del ajuste LoRA. La model card señala que la escritura manuscrita no se ha entrenado ni probado.
 
 ## Capacidades
 
-- OCR de páginas completas con maquetaciones de dos y tres columnas, devolviendo el texto columna por columna y con línea en blanco entre párrafos.
-- OCR de recortes de una línea o un párrafo.
-- Reconocimiento de texto mixto mon con algo de birmano e inglés en la misma página.
-- Salida en HTML con etiquetas que se limpian a texto plano mediante utilidades incluidas en el repositorio.
-- Soporte de línea de comandos (script mon_ocr.py con opciones --page, --json y --device) y de uso desde Python mediante la clase MonOCR.
-- Selección automática de dispositivo: GPU NVIDIA, GPU Apple (mps) o CPU.
-- Decodificación greedy (do_sample=False) y límite de salida recomendado de 4.600 tokens por página.
-- Escritura normalizada: la letra င se devuelve como ၚ, y los caracteres similares ဝ (letra) y ၀ (dígito) se resuelven según el contexto.
+- OCR de páginas completas de mon impreso, con soporte para maquetaciones de dos y tres columnas.
+- Reconocimiento de tablas con líneas regladas: cada fila se devuelve como una línea con celdas separadas por `|`, y el modelo emite HTML de tabla (`<table><tr><td>…`).
+- OCR de recortes de una sola línea o de un párrafo.
+- Páginas mixtas con mon combinado con algo de birmano e inglés.
+- Salida estructurada en HTML de párrafos y tablas, fácil de limpiar a texto plano.
+- Interfaz por línea de comandos (`mon_ocr.py`) con modo `--page`, salida `--json` en JSONL y selección de dispositivo (`cuda`, `mps`, `cpu`).
+- Interfaz de Python mediante la clase `MonOCR` con métodos `read_page` y `read`.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento; no es un modelo conversacional pese a la etiqueta `conversational` del Hub.
 
 ## Casos de uso
 
-- Digitalización de periódicos y revistas en mon: el modelo procesa páginas completas de dos y tres columnas a 99,0 % de precisión de caracteres en las pruebas del autor, lo que permite construir archivos digitales de publicaciones históricas sin segmentar manualmente las columnas.
-- Creación de corpus de texto mon para entrenamiento de modelos de lenguaje: las páginas escaneadas se convierten en texto plano columna por columna, con salida JSON opcional para integrarse en pipelines de procesamiento por lotes.
-- Traducción y transcripción de documentos legales o administrativos en mon: los recortes de párrafos se leen con un 98,5 % de precisión de caracteres, y el usuario puede revisar manualmente los segmentos de baja confianza.
-- Archivo de bibliotecas y colecciones patrimoniales: el modelo corre en CPU o GPU dedicada y su tamaño de 1,4 GB permite integrarlo en flujos de escaneo masivo con revisión humana posterior.
-- Análisis de contenido mixto mon-birmano-inglés: publicaciones monolingües o con pie de foto en inglés se procesan en una sola pasada gracias al entrenamiento multilingüe.
-- Extracción de texto desde capturas de prensa en aplicaciones móviles o escritorio: la API Python (MonOCR.read y read_page) permite incorporar el OCR a una aplicación de acceso a noticias en mon.
-- Investigación lingüística sobre ortografía mon: el modelo normaliza la letra င a ၚ y distingue letra y dígito según vecinos, lo que facilita comparar textos normalizados entre fuentes.
+- Digitalización de libros en mon: el modelo lee páginas completas y devuelve el texto columna a columna con párrafos separados, por lo que puede alimentar directamente un pipeline de conversión a Word, PDF o EPUB como el que el autor incluye en su repositorio.
+- Preservación de patrimonio documental: los archivos de publicaciones en mon pueden procesarse por lotes con `--json` para generar JSONL con una entrada por imagen, lo que facilita la indexación posterior en un buscador.
+- Extracción de tablas de publicaciones impresas: las tablas con líneas regladas se devuelven con estructura de filas y columnas; en el conjunto de 76 páginas del autor, 699 de 704 celdas se recuperaron íntegras y en la posición correcta.
+- Procesamiento de recortes para corpus de investigación lingüística: los recortes de línea o párrafo alcanzan un 98,9 % de precisión de carácter en material impreso real, adecuado para construir corpus anotados con revisión humana posterior.
+- Integración en aplicaciones web de lectura: el modelo se puede cargar una sola vez con `MonOCR()` y servir peticiones de imagen a texto, como hace la aplicación de navegador del autor.
+- Digitalización de documentos bilingües mon-birmano-inglés: admite páginas que mezclan las tres escrituras, útil en administración o publicaciones comunitarias de Myanmar.
+- Verificación de OCR existente: la salida en HTML y JSON permite comparar fila a fila con transcripciones previas y detectar discrepancias en tablas o párrafos.
 
 ## Benchmarks y rendimiento
 
-La model card publica precisión de caracteres (100 % menos tasa de error de caracteres, sin contar espacios):
+Precisión de carácter (100 % menos tasa de error de carácter), sin contar espacios, según la model card. Todas las imágenes son externas al entrenamiento salvo donde se indica.
 
-| Conjunto de prueba | Versión 2 | Versión 3 (esta) |
+| Conjunto de prueba | Versión 3 | Versión 5 (esta) |
 |---|---|---|
-| 4 páginas reales completas (4.936 caracteres) | 39,6 % | 99,0 % |
-| 24 recortes de material impreso real (1.233 caracteres) | 98,1 % | 98,5 % |
+| 4 páginas reales completas (4.936 caracteres) | 99,0 % | 99,0 % |
+| 24 recortes de material impreso real (1.233 caracteres) | 98,5 % | 98,9 % |
+| 10 recortes nuevos con impresión en negrita, decorativa o desgastada (266 caracteres) | 96,2 % | 98,1 % |
+| 16 páginas de libro corregidas (unos 21.500 caracteres) | 98,4 % | 98,0 % |
+| 76 páginas de cuatro libros con otras páginas en el entrenamiento (137.504 caracteres) | – | 99,95 % |
+| Celdas de tabla completamente correctas en esas 76 páginas (704 celdas) | – | 699 |
 
-Las cuatro páginas obtuvieron 98,1 %, 99,6 %, 99,7 % y 98,4 % individualmente, e incluyen una página de periódico a dos columnas y una revista a tres columnas. Ninguna imagen de prueba se usó en entrenamiento. El autor advierte que los conjuntos son pequeños y que las páginas provienen de la misma colección que las cinco páginas reales de entrenamiento, por lo que otros materiales pueden dar resultados distintos. Las comillas curvas y rectas y los guiones largo y corto se consideran equivalentes.
+Advertencias del autor sobre estas cifras: las dos últimas filas reflejan el rendimiento esperable en libros cuyos tipos y maquetación ya vieron durante el entrenamiento, no en material nuevo; los conjuntos son pequeños y se usaron para elegir entre versiones, por lo que pueden estar ligeramente optimistas. En seis páginas corregidas con texto exacto disponible, la versión 5 presenta un 0,16 % de errores frente al 1,17 % del propio texto corregido. Las comillas curvas y rectas, y los guiones largos y cortos, se consideran equivalentes. No hay comparación con otros modelos en la información disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Rendimiento de inferencia según el autor: entre 20 y 55 segundos por página en una GPU de Apple.
 
 ## Requisitos de hardware
 
-- Espacio en disco: aproximadamente 1,4 GB para el modelo más las librerías Python; el repositorio de Hugging Face ocupa 4,1 GB.
-- VRAM estimada: no disponible en la información proporcionada; el modelo tiene 689 millones de parámetros y funciona en CPU o GPU Apple o NVIDIA.
-- GPU recomendadas: no hay lista específica publicada. La model card menciona GPU NVIDIA (con flash-linear-attention opcional) y GPU Apple (mps). La ejecución en CPU es posible pero más lenta.
-- Consumo de memoria en GPU de consumo: no disponible.
-- Despliegue: transformers 5.17.0 obligatorio (las versiones 5.18 y posteriores rompen el tokenizador), script mon_ocr.py, biblioteca flash-linear-attention en NVIDIA, y kits de despliegue no detallados (no se citan vLLM, llama.cpp u Ollama).
-- Latencia: una página tarda entre 20 y 55 segundos en la GPU Apple que probó el autor; no hay datos de latencia en NVIDIA ni throughput.
-- Requisitos software: Python 3.10 o superior, torch, torchvision, pillow y huggingface_hub.
+- Disco: aproximadamente 1,4 GB para el modelo, más las dependencias de Python (el repositorio del Hub ocupa 5,5 GB en total).
+- VRAM estimada: no disponible de forma explícita; con 689 millones de parámetros se sitúa en el rango de unos pocos GB en precisión completa si se carga en GPU.
+- GPU: el script usa una GPU NVIDIA, una GPU de Apple (MPS) o la CPU, según lo que detecte; se puede forzar con `--device cuda`, `mps` o `cpu`. La model card no recomienda modelos concretos de GPU (A100, H100, RTX 4090 u otros).
+- La GPU es opcional; la CPU funciona pero es más lenta.
+- Aceleración opcional: `flash-linear-attention` en NVIDIA mejora la velocidad sin cambiar los resultados.
+- Despliegue: el autor proporciona `mon_ocr.py`, descargable con `hf download saikchan/surya-mon-ocr mon_ocr.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Requisito crítico de dependencias: `transformers` debe ser exactamente la versión 5.17.0; la 5.18 y posteriores cargan mal el tokenizador y producen caracteres rotos. Se requiere Python 3.10 o superior.
+- Latencia: 20 a 55 segundos por página en GPU de Apple; el throughput en otras plataformas no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Base | Idiomas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Surya Mon OCR (saikchan) | 689 M | Surya OCR 2.5 (qwen3_5) | mnw, my, en | no disponible | openrail | HF: saikchan/surya-mon-ocr |
-| Surya OCR 2.5 (Datalab) | no disponible | qwen3_5 | multilingüe | no disponible | modificada OpenRAIL-M | HF: datalab-to/surya-ocr-2.5 |
-| Alternativas OCR para mon | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Idiomas | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| saikchan/surya-mon-ocr | 689.356.864 | mon, birmano, inglés | openrail | Hugging Face, 146 descargas | Ajuste LoRA de Surya OCR 2.5 para mon |
+| datalab-to/surya-ocr-2.5 (modelo base) | No disponible en la información | Multilingüe según su propia ficha, no detallado aquí | No disponible en la información | Hugging Face | OCR generalista sobre el que se hace el ajuste; no se detalla su precisión en mon |
+| Versión 3 de Surya Mon OCR | No disponible | mon | openrail (según este repositorio) | Misma dirección del Hub antes del renombrado | Precisión ligeramente inferior en recortes (98,5 % frente a 98,9 %) y superior en páginas corregidas (98,4 % frente a 98,0 %) |
 
-El único modelo comparable certado y mencionado en la información disponible es Surya OCR 2.5, del que este finetune hereda la arquitectura y la licencia. No hay datos públicos en la información proporcionada sobre otros modelos OCR específicos para el idioma mon.
+No se dispone de datos de otros modelos de OCR específicos para mon en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La escritura a mano no ha sido entrenada ni evaluada; el modelo es solo para texto impreso.
-- Los títulos en negrita o decorativos y la impresión desvaída concentran la mayoría de los errores.
-- Puede confundir letras visualmente parecidas, como ဝ် y ၚ်, ဒ y ဖ, o ွ y ္ပ, y sustituir una ortografía rara por una más común similar.
-- Las tablas se devuelven como texto plano sin filas ni columnas y no fueron medidas.
-- En raras ocasiones el texto entra en un bucle de repetición; el autor recomienda recortar la imagen en partes más pequeñas y volver a leer.
-- Los saltos de línea dentro de un párrafo normalmente no se conservan.
-- Los conjuntos de prueba son pequeños y comparten colección con parte del entrenamiento real, por lo que la precisión puede bajar en material distinto.
-- La licencia OpenRAIL-M modificada de Datalab impone restricciones de uso; conviene revisar el archivo LICENSE antes de un uso comercial.
-- transformers debe ser exactamente la versión 5.17.0; otras versiones producen caracteres corruptos.
-- Es imprescindible la revisión humana de cualquier texto importante por los errores de caracteres y bucles descritos.
-- Se necesitan una imagen por página o recortes de una sola línea o párrafo, texto recto y un pequeño margen; el desenfoque o las imágenes muy pequeñas aumentan los errores.
-- No hay datos publicados sobre sesgos del modelo.
+- No se ha entrenado ni probado con escritura manuscrita: solo mon impreso.
+- Escaneos antiguos con transparencia del reverso del papel pueden devolver resultados inservibles.
+- Repetición en bucle ocasional: 1 de cada 28 escaneos antiguos en las pruebas del autor; la solución indicada es recortar la imagen en partes más pequeñas.
+- Confusión entre letras de aspecto similar, como `ဝ်` y `ၚ်`, o `ွ` y `္ပ`, y entre la `င` birmana y la `ၚ` mon; el modelo escribe `င` como `ၚ` porque la mayoría de fuentes las dibujan igual.
+- Letras y dígitos de aspecto parecido (`ဝ` frente a `၀`) se desambiguan por el contexto vecino y pueden fallar.
+- Una grafía poco frecuente puede sustituirse por otra más común de aspecto similar.
+- Las tablas sin líneas se devuelven como texto; las celdas combinadas aparecen como celdas vacías.
+- Las filas de puntos antes del número de página y los puntos dentro de números como 1.5.7 se tratan de forma imperfecta.
+- Los saltos de línea dentro de un párrafo no se conservan en su mayoría.
+- Las métricas de los conjuntos de 76 páginas y de las páginas corregidas están sesgadas por el entrenamiento o por la corrección: no son representativas de material nuevo.
+- Riesgo de alucinación en imágenes degradadas: los escaneos con mala calidad devuelven texto incorrecto o ilegible, por lo que el autor recomienda revisión humana de cualquier texto importante.
+- Para resultados correctos hay que fijar el prompt exacto (`OCR this block image to HTML.`), redimensionar las imágenes como hace `fitted_size`, ampliar las páginas pequeñas a unos 2 millones de píxeles y usar decodificación voraz; desviarse de estos ajustes degrada la salida.
+- La licencia OpenRAIL impone restricciones de uso (incluido el uso comercial) según sus términos de uso responsable; hay que consultar el archivo `LICENSE` del repositorio antes de desplegar en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saikchan/surya-mon-ocr
-- Modelo base Surya OCR 2.5: https://huggingface.co/datalab-to/surya-ocr-2.5
-- Código de entrenamiento: https://github.com/NaiSaikChan/mon-ocr
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Licencia del modelo: LICENSE (referenciado en la model card, no incluido como URL directa)
+- Modelo base: https://huggingface.co/datalab-to/surya-ocr-2.5
+- Código de entrenamiento y aplicación web: https://github.com/NaiSaikChan/mon-ocr
+- Dataset citado en la model card: wikimedia/wikipedia (conjunto del Hub, sin enlace directo en la información proporcionada)

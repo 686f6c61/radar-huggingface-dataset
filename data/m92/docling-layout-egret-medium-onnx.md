@@ -1,96 +1,96 @@
 # m92/docling-layout-egret-medium-onnx
 
 ## Resumen
-`m92/docling-layout-egret-medium-onnx` es una exportación a ONNX en precisión FP32 del detector de layout documental `docling-project/docling-layout-egret-medium`, basado en la arquitectura D-FINE en su variante Medium (19,5 millones de parámetros). Lo publica el usuario `m92` como artefacto autocontenido para su uso con Docling y con ONNX Runtime sin dependencias de PyTorch. El modelo resuelve la tarea de análisis de layout: localiza y clasifica regiones de una página (texto, títulos, tablas, figuras, listas, formularios, etc.) sobre 17 etiquetas canónicas de Docling.
+`m92/docling-layout-egret-medium-onnx` es una exportación a ONNX Runtime en precisión FP32 del detector de layout documental `docling-project/docling-layout-egret-medium`, basado en la arquitectura D-FINE (variante Medium) con 19,5 millones de parámetros. Lo publica el usuario m92 el 26 de diciembre de 2026 y su propósito es eliminar la dependencia de PyTorch en pipelines de análisis de documentos: el modelo completo, incluyendo el post-procesado top-300 con focal loss, se empaqueta en un único `model.onnx` de 74,9 MB con opset 17 y eje de batch dinámico.
 
-La relevancia de esta ficha está en que integra en un único `model.onnx` de 74,9 MB tanto el detector feed-forward como el post-procesado de focal loss con top-300, con eje de batch dinámico verificado para batch 1 y batch 4. Se exportó desde el commit `77ede7cc7bed` del modelo original sin calibración ni cuantización, y mantiene una paridad prácticamente exacta con la versión PyTorch sobre los 29 PDFs de prueba de Docling, con una mejora de latencia de entre 1,74× y 1,82× en CPU.
+El problema que resuelve es la latencia y el peso de las dependencias en despliegues de Docling sobre CPU. Según la model card, el motor ONNX es 1,82 veces más rápido que PyTorch en CPU (801,38 ms frente a 1462,14 ms por página con batch=1 y 4 hilos), mantiene paridad en 29 de 29 PDFs de prueba (IoU medio de 0,999998 a umbral 0,3) y se integra directamente en `OnnxRuntimeObjectDetectionEngine` de Docling. Detecta 17 clases de layout canónicas (texto, título, tabla, figura, encabezado, pie de página, código, casillas, formularios, etc.) sobre imágenes de 640×640 RGB.
 
-El modelo está pensado para pipelines de extracción de documentos a escala, donde ejecutar inferencia ONNX en CPU libera GPU y evita empaquetar el stack de PyTorch. No es un modelo generativo: es un detector de objetos de una sola pasada orientado exclusivamente a regiones de documento.
+Es relevante ahora porque permite desplegar análisis de layout documental en entornos sin GPU y sin stack de PyTorch, algo habitual en servicios de extracción documental en producción, y porque la exportación es verificable y reproducible mediante scripts incluidos en el repositorio.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE (Medium), clase `DFineForObjectDetection`, detector de objetos feed-forward |
-| Parámetros totales | 19,5 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión por píxeles, entrada 640×640 RGB) |
-| Tipos de cuantización | FP32 únicamente (exportación sin cuantización ni calibración) |
-| Idiomas soportados | no disponible (modelo de visión, independiente del idioma del documento) |
+| Arquitectura | D-FINE (Medium), `DFineForObjectDetection`, detector de objetos feed-forward |
+| Parametros totales | 19,5 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, entrada de imagen 640×640 RGB) |
+| Tipos de cuantizacion | FP32 únicamente (exportación sin calibración ni cuantización) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, opset 17, 74,9 MB), repo total ~0,1 GB |
+| Formato de pesos | ONNX (`model.onnx`, opset 17, 74,9 MB); el modelo base usa safetensors |
+| Numero de clases | 17 etiquetas de layout de Docling |
+| Resolucion de entrada | 640×640 RGB, `do_rescale: true`, `do_normalize: false` |
+| Batching dinamico | Verificado para batch=1 y batch=4 |
 
 ## Arquitectura y entrenamiento
-Se trata de un detector D-FINE, familia derivada de los detectores DETR con decodificador de distribución de refinamiento de cajas (Distribution Focal Loss + refinamiento iterativo), en configuración Medium de 19,5 millones de parámetros. La entrada es una imagen RGB redimensionada bilinealmente a 640×640, reescalada a `[0, 1]` con `do_rescale: true` y sin normalización. La salida incluye 300 consultas ordenadas por score descendente, cada una con etiqueta (0..16), caja `[x1, y1, x2, y2]` en píxeles de la imagen original y confianza sigmoide de focal loss. El modelo consume además `orig_target_sizes` en orden `[width, height]` para reescalar las cajas, una peculiaridad de Docling distinta del orden `[height, width]` habitual en Hugging Face.
+El modelo es un detector D-FINE en variante Medium, exportado desde `docling-project/docling-layout-egret-medium` en el commit `77ede7cc7bed96d853c58f319734803d6ea2ea5c` (SHA-256 de `model.safetensors`: `e7fc5b9a353826c1...`). La exportación incluye la red feed-forward completa más el post-procesado de focal loss con top-300 consultas dentro de un solo grafo ONNX, lo que evita implementar el post-procesado fuera del runtime.
 
-La exportación a ONNX incrusta el post-procesado completo (top-300 con focal loss) dentro del grafo, de modo que el consumidor obtiene etiquetas, cajas y scores directamente sin código Python adicional. No se aplicó calibración, cuantización ni reentrenamiento: los pesos provienen directamente del checkpoint `77ede7cc7bed` del modelo original, y se verificó la paridad frente a PyTorch con una coincidencia de 29/29 en número de detecciones y etiquetas ordenadas a umbrales 0,3 y 0,5, un IoU medio de 0,999998 y una diferencia máxima de caja de 0,0042 px. No hay datos disponibles sobre el dataset de entrenamiento original (número de tokens de imagen, composición, uso de RLHF o ajuste fino).
+No se utilizó calibración ni cuantización: es una conversión pura a FP32 con opset 17. La interfaz del grafo es `images` (float32, `[batch, 3, 640, 640]`) y `orig_target_sizes` (int64, `[batch, 2]` en orden `[width, height]`), con salidas `labels` (int64, `[batch, 300]`), `boxes` (float32, `[batch, 300, 4]` en coordenadas de píxel de la imagen original) y `scores` (float32, `[batch, 300]`). No se dispone de información sobre el dataset, número de tokens o proceso de entrenamiento del modelo base en la información proporcionada.
 
 ## Capacidades
-- Detección de objetos de layout sobre páginas de documento: devuelve hasta 300 regiones con etiqueta, caja y confianza.
-- Clasificación en 17 clases canónicas de Docling: caption, footnote, formula, list_item, page_footer, page_header, picture, section_header, table, text, title, document_index, code, checkbox_selected, checkbox_unselected, form y key_value_region.
-- Procesado por lotes con eje de batch dinámico, verificado para batch 1 y batch 4.
-- Post-procesado integrado (focal loss top-300) dentro del grafo ONNX; no requiere `post_process_object_detection`.
-- Ejecución sin PyTorch mediante ONNX Runtime (CPU o GPU según proveedor disponible).
-- Trazabilidad de las cajas en coordenadas originales de la imagen a través de `orig_target_sizes`.
-- No incluye capacidades de generación de texto, razonamiento, tool calling, agentes, visión generativa ni multilingüismo semántico.
+- Detección de objetos de layout documental en 17 clases: `caption`, `footnote`, `formula`, `list_item`, `page_footer`, `page_header`, `picture`, `section_header`, `table`, `text`, `title`, `document_index`, `code`, `checkbox_selected`, `checkbox_unselected`, `form`, `key_value_region`.
+- Inferencia sobre imágenes de página completa a 640×640 RGB con redimensionado bilineal y escalado a `[0, 1]`.
+- Batching dinámico verificado para batch=1 y batch=4.
+- Salida de hasta 300 detecciones por página con puntuaciones de confianza ordenadas de forma descendente.
+- Integración directa con Docling mediante `OnnxRuntimeObjectDetectionEngine` y ejecución independiente con ONNX Runtime sin PyTorch.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión general, audio ni modo de razonamiento.
 
 ## Casos de uso
-- Enriquecimiento de PDFs en Docling: sustituir el motor PyTorch por `OnnxRuntimeObjectDetectionEngine` para clasificar y localizar regiones antes de la extracción de texto y tablas, con paridad verificada frente al modelo original.
-- Extracción de tablas y formularios en pipelines de digitalización: detectar `table`, `form`, `checkbox_selected`, `checkbox_unselected` y `key_value_region` permite dirigir el OCR y el parser adecuado a cada región.
-- Procesamiento de facturas y documentos administrativos: las clases `key_value_region`, `document_index` y `form` ayudan a segmentar campos estructurados antes de aplicar reglas de extracción.
-- Indexación de archivos escaneados en CPU: el modelo corre en ONNX Runtime CPU con latencia de ~801 ms por página a batch 1 (cada página 640×640) en un equipo de 4 hilos, lo que permite indexar lotes sin GPU.
-- Pipelines de publicación científica: detección de `formula`, `picture`, `caption` y `table` para separar contenido de figuras y fórmulas en documentos arXiv.
-- Clasificación previa de contenido de código en manuales técnicos: la etiqueta `code` permite dirigir esas regiones a un bloque de resaltado o a un parser de código.
-- Filtrado de cabeceras y pies de página: las clases `page_header` y `page_footer` permiten eliminar ruido antes de la extracción de texto principal.
-- Despliegue en contenedores ligeros: al eliminar PyTorch y pesar 74,9 MB el modelo cabe en una imagen Docker mínima con `onnxruntime` y `huggingface_hub`.
+- Extracción documental en servidores sin GPU: el modelo corre en CPU con ONNX Runtime a 801,4 ms por página (batch=1, 4 hilos), sin instalar PyTorch, lo que reduce el tamaño de la imagen de contenedor y las dependencias en producción.
+- Digitalización de PDFs y escaneos en pipelines de Docling: sustituye al motor PyTorch con paridad verificada (29/29 coincidencias de etiquetas y recuento, IoU medio 0,999998), permitiendo segmentar encabezados, párrafos, tablas y figuras antes de aplicar OCR o extracción de texto.
+- Procesado por lotes de archivos administrativos: con batch=4 la latencia es de 4056,5 ms por página, adecuada para colas de trabajo offline de formularios, expedientes y facturas donde importan el throughput y la estabilidad en CPU.
+- Enrutado previo a OCR selectivo: al detectar `text`, `table`, `picture`, `formula` y `key_value_region`, el modelo permite decidir qué regiones requieren OCR o extracción estructurada y cuáles se pueden omitir.
+- Segmentación de documentos científicos: la detección de `section_header`, `caption`, `footnote`, `formula` y `document_index` sirve para construir índices y asociar leyendas a figuras en artículos y tesis.
+- Detección de casillas y formularios: las clases `checkbox_selected`, `checkbox_unselected`, `form` y `key_value_region` permiten localizar campos rellenados en encuestas y formularios escaneados antes de aplicar clasificación o valores.
+- Análisis de código en documentación técnica: la clase `code` aísla bloques de código en manuales y libros técnicos para preservar formato al convertir a Markdown.
+- Despliegue en borde o entornos con recursos limitados: con 74,9 MB de pesos FP32 y 19,5 M de parámetros, el modelo cabe en equipos modestos y no requiere GPU.
 
 ## Benchmarks y rendimiento
-Evaluación de paridad PyTorch vs ONNX sobre los 29 PDFs de `docling/tests/data/pdf` (primera página de cada uno), en CPU con 4 hilos y `ORT_ENABLE_ALL`:
 
-| Métrica | Resultado |
+Evaluado sobre los 29 PDFs de `docling/tests/data/pdf` (primera página de cada PDF), en CPU con 4 hilos y `ORT_ENABLE_ALL`:
+
+| Metrica | Resultado |
 |---|---|
-| Coincidencia de número de detecciones (umbral 0,3) | 29/29 |
-| Coincidencia de número de detecciones (umbral 0,5) | 29/29 |
-| Coincidencia exacta de etiquetas ordenadas (0,3) | 29/29 |
-| Coincidencia exacta de etiquetas ordenadas (0,5) | 29/29 |
-| IoU medio (umbral 0,3) | 0,999998 |
-| Diferencia máxima de score (umbral 0,3) | 1,234e-04 |
-| Diferencia máxima de caja en píxeles (umbral 0,3) | 0,0042 px |
-| Diferencia máxima de score (todas las 300 consultas) | 1,077e-03 |
+| Coincidencia de recuento de detecciones (thr=0,3) | 29/29 |
+| Coincidencia de recuento de detecciones (thr=0,5) | 29/29 |
+| Coincidencia exacta de etiquetas ordenadas (thr=0,3) | 29/29 |
+| Coincidencia exacta de etiquetas ordenadas (thr=0,5) | 29/29 |
+| IoU medio (thr=0,3) | 0,999998 |
+| Diferencia maxima de score (thr=0,3) | 1,234e-04 |
+| Diferencia maxima de caja en pixeles (thr=0,3) | 0,0042 px |
+| Diferencia maxima de score (todas las 300 consultas) | 1,077e-03 |
 | Latencia batch=1 (PyTorch → ONNX) | 1462,1 ms → 801,4 ms (1,82×) |
 | Latencia batch=4 (PyTorch → ONNX) | 7068,6 ms → 4056,5 ms (1,74×) |
 
-No se han publicado métricas absolutas de precisión (mAP, recall) sobre datasets externos en la información disponible. Las cifras anteriores miden paridad y latencia, no calidad predictiva del detector.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, COCO mAP, etc.) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no crítica; el modelo es de 19,5M parámetros en FP32 (~75 MB en disco) y puede ejecutarse en CPU. En GPU el consumo de memoria es del orden de cientos de MB según batch.
-- GPU recomendadas: no disponibles de forma específica; cualquier GPU compatible con ONNX Runtime (CUDA o ROCm) sirve. Por tamaño del modelo no requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, cualquier RTX o incluso iGPU, aunque su uso natural es CPU.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider o proveedor GPU); integrado en el `OnnxRuntimeObjectDetectionEngine` de Docling; llama.cpp, vLLM, Ollama y TGI no son aplicables porque no es un modelo de lenguaje.
-- Latencia y throughput: 801,4 ms por página a batch 1 con ONNX Runtime CPU (4 hilos), 4056,5 ms a batch 4 (~1,0 s por página) según la evaluación del autor; PyTorch daba 1462,1 ms y 7068,6 ms respectivamente.
+- VRAM estimada: no aplica de forma obligatoria; el modelo está pensado para CPU. En GPU, con 74,9 MB de pesos FP32 y entradas de 3×640×640, el consumo de memoria es muy reducido (por debajo de 1 GB en la mayoría de configuraciones).
+- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o DirectML), incluidas RTX 3060, RTX 4090, A10, L4, A100 o H100; no se han publicado cifras de latencia en GPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna, e incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (con `CPUExecutionProvider` como configuración verificada), integración con Docling mediante `OnnxRuntimeObjectDetectionEngine`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: 801,4 ms por página en batch=1 y 4056,5 ms por página en batch=4 con CPU de 4 hilos (`ORT_ENABLE_ALL`).
+- Reproducción: scripts `export_layout_onnx.py` y `verify_parity.py` incluidos en el repositorio, además de `inference_example.py` y `requirements.txt`.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto/entrada | Formato | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| `m92/docling-layout-egret-medium-onnx` | 19,5 M | 640×640 RGB, hasta 300 regiones | ONNX FP32 | Apache 2.0 | Paridad 0,999998 IoU vs PyTorch; 801 ms/pág CPU batch 1 |
-| `docling-project/docling-layout-egret-medium` (origen) | 19,5 M | 640×640 RGB, hasta 300 regiones | safetensors (PyTorch) | Apache 2.0 | Referencia; 1462,1 ms/pág CPU batch 1 |
-| Otros detectores de layout de Docling | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única alternativa directamente comparable en la información disponible es el modelo original en PyTorch, con las mismas prestaciones predictivas, misma licencia y mayor requerimiento de dependencias y latencia. No se han aportado datos de otras familias de detectores de layout (por ejemplo, variantes de DETR o RT-DETR) para esta ficha.
+| Modelo | Parametros | Formato | Licencia | Latencia CPU | Notas |
+|---|---|---|---|---|---|
+| `m92/docling-layout-egret-medium-onnx` | 19,5 M | ONNX FP32 (opset 17) | Apache 2.0 | 801,4 ms/pagina (batch=1) | Exportación verificada, sin PyTorch, post-procesado top-300 integrado |
+| `docling-project/docling-layout-egret-medium` | 19,5 M | safetensors (PyTorch) | Apache 2.0 | 1462,1 ms/pagina (batch=1) | Modelo base, requiere PyTorch |
+| Otros detectores de layout (p. ej. modelos tipo LayoutLMv3 o DiT) | no disponible | no disponible | no disponible | no disponible | No se ha dispuesto de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
-- Modelo estrictamente de visión: no genera texto ni mantiene contexto; la "longitud de contexto" no aplica.
-- Sesgos conocidos: no disponibles en la información proporcionada; como todo detector entrenado sobre documentos mayoritariamente impresos, puede degradarse en manuscritos, documentos muy degradados o layouts atípicos.
-- Riesgo de alucinación: no aplica al no generar texto; sí puede producir detecciones falsas positivas en regiones ambiguas, controlables con umbral (0,3 o 0,5 recomendados por doctrina del repo).
-- Restricciones de idioma: el modelo etiqueta regiones visuales, no depende del idioma del contenido, pero no se ha evaluado su comportamiento en documentos en alfabetos no latinos ni en diseños no occidentales.
-- Licencia Apache 2.0: permite uso comercial sin obligación de compartir derivados, con atribución y conservación de la nota de licencia.
-- Consumo de API propio: `orig_target_sizes` debe pasarse como `[width, height]`, distinto de la convención de Hugging Face; si se invoca con `[height, width]` las cajas salen mal reescaladas.
-- La exportación es pura FP32 sin cuantización; no hay variantes INT8 ni QDQ publicadas, por lo que el ahorro de memoria en CPU es limitado.
-- Repo sin descargas ni likes en el momento de la ficha (0/0), creado y actualizado el 2026-12-26; no ha pasado por un proceso de validación amplio de la comunidad.
-- La paridad se verificó sobre 29 páginas; no hay evidencia de paridad sobre datasets más amplios ni sobre GPUs.
+- Sesgos conocidos: no se han documentado sesgos específicos; el modelo hereda los del dataset de entrenamiento del modelo base, no descrito en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí puede producir detecciones espurias en documentos con layouts atípicos o resoluciones muy bajas; se recomienda ajustar el umbral (0,3 o 0,5) según el caso.
+- Limitaciones de contexto o idioma: el modelo no procesa texto ni lenguaje, solo geometría y apariencia visual; no se especifican idiomas soportados ni rendimiento por tipo de documento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución, sin restricciones adicionales conocidas.
+- Caveats para producción: la entrada debe prepararse exactamente como se indica (RGB, 640×640 bilineal, división por 255, `do_normalize: false`); `orig_target_sizes` debe pasarse en orden `[width, height]`, no `[height, width]`; el eje de batch dinámico solo está verificado para batch=1 y batch=4; diferencias mínimas de FP32 pueden reordenar consultas de baja puntuación en el top-300.
+- Solo se ha descargado 41 veces y no consta validación externa más allá de la paridad del autor; se recomienda verificar en el dominio propio antes de producción.
 
 ## Enlaces
-- Modelo ONNX en Hugging Face: https://huggingface.co/m92/docling-layout-egret-medium-onnx
-- Modelo original en Hugging Face: https://huggingface.co/docling-project/docling-layout-egret-medium
-- Referencia arXiv citada en las etiquetas: https://arxiv.org/abs/2509.11720
-- Commit upstream: 77ede7cc7bed96d853c58f319734803d6ea2ea5c
-- Ficheros referenciados en la model card: `model.onnx`, `config.json`, `preprocessor_config.json`, `parity_report.json`, `inference_example.py`, `export_layout_onnx.py`, `verify_parity.py`, `requirements.txt` (disponibles en el repo)
+- Hugging Face: https://huggingface.co/m92/docling-layout-egret-medium-onnx
+- Modelo base: https://huggingface.co/docling-project/docling-layout-egret-medium
+- Paper de referencia (tag `arxiv:2509.11720`): https://arxiv.org/abs/2509.11720
+- Repositorio Docling (tests y datos usados para la paridad): no se proporciona URL específica en la información disponible.

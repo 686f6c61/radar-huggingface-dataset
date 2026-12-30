@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "PrivateSchool/campus-photo-scorer-siglip2",
+  "slug": "privateschool-campus-photo-scorer-siglip2",
+  "author": "PrivateSchool",
+  "url": "https://huggingface.co/PrivateSchool/campus-photo-scorer-siglip2",
+  "created_at": "2026-12-29T23:48:07.000Z",
+  "updated_at": "2026-12-30T03:22:18.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "vision",
+    "image-classification",
+    "siglip2",
+    "linear-probe",
+    "campus-photography",
+    "lightweight",
+    "base_model:google/siglip2-base-patch16-384",
+    "base_model:finetune:google/siglip2-base-patch16-384",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 201594,
+  "storage_human": "201594 B",
+  "context_length": null,
+  "base_model": "google/siglip2-base-patch16-384",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Exterior Campus Photo Detection",
+      "dataset": "PrivateSchool.org Audited School Website Images (n=6,204)",
+      "metric": "5-Fold OOF ROC-AUC",
+      "value": 0.9702
+    },
+    {
+      "task": "Exterior Campus Photo Detection",
+      "dataset": "PrivateSchool.org Audited School Website Images (n=6,204)",
+      "metric": "5-Fold OOF Average Precision",
+      "value": 0.9335
+    },
+    {
+      "task": "Exterior Campus Photo Detection",
+      "dataset": "PrivateSchool.org Audited School Website Images (n=6,204)",
+      "metric": "Hard Web Slice Precision (p>=0.90)",
+      "value": 99.3
+    }
+  ],
+  "sources": []
+}

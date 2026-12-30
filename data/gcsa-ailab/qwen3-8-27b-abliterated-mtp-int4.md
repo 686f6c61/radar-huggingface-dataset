@@ -2,99 +2,113 @@
 
 ## Resumen
 
-Qwen3.8-27B-Abliterated-MTP-INT4 es una variante comunitaria del modelo Qwen3.8-27B de Qwen, publicada por GCSA-AiLab. Se trata de un modelo denso de 27.000 millones de parametros con arquitectura hibrida (capas Gated DeltaNet combinadas con capas de atencion con compuerta), capacidad nativa de comprension de imagen y video, y soporte de prediccion multitoken (MTP) para decodificacion especulativa. Esta version concreta aplica una cuantizacion INT4 mediante compressed-tensors y un proceso de "abliteration" (eliminacion de rechazos) sobre el checkpoint original.
+Qwen3.8-27B-Abliterated-MTP-INT4 es una variante cuantizada a INT4 del modelo Qwen3.8-27B de Qwen, publicada por GCSA-AiLab el 16 de diciembre de 2026. Se trata de un modelo denso de 27.000 millones de parametros con arquitectura hibrida que combina capas Gated DeltaNet y capas de atencion con compuerta, e incluye comprension nativa de imagen y video ademas de generacion de texto y codigo. El checkpoint anade dos modificaciones sobre el modelo base: un proceso de "abliteracion" (Abliterix) que reduce el filtrado de seguridad del modelo original y pesos de prediccion multi-token (MTP) para decodificacion especulativa.
 
-El modelo resuelve tareas multimodales de texto, imagen y video con una ventana de contexto nativa de 262.144 tokens, ampliable hasta 1.000.000 mediante YaRN. La cuantizacion INT4 reduce el peso en disco del repositorio a aproximadamente 18,1 GiB, lo que facilita su despliegue en hardware con VRAM limitada frente al checkpoint original en precision completa. Es relevante ahora porque combina contexto muy largo, vision y decodificacion especulativa en un formato cuantizado compatible con vLLM.
+La relevancia de esta publicacion reside en que ofrece las capacidades multimodales y la ventana de contexto de 262.144 tokens del modelo base en un formato INT4 de 18,103 GiB, lo que reduce de forma sustancial los requisitos de memoria frente a los pesos en precision completa. El repositorio completo ocupa 19,4 GB e incluye un shard adicional `model-mtp-bf16.safetensors` que el indice de pesos referencia incluso con la decodificacion especulativa desactivada.
+
+Es importante senalar que la abliteracion elimina buena parte de las barreras de rechazo del modelo original, por lo que su uso en entornos de produccion o de cara al publico requiere controles adicionales. El modelo se distribuye bajo licencia Apache 2.0 y su pipeline declarado es image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso hibrido: grupos de tres capas Gated DeltaNet y una capa de atencion con compuerta; 64 capas; soporte MTP |
-| Parametros totales | 27B (modelo base Qwen3.8-27B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer hibrido: grupos de tres capas Gated DeltaNet y una capa de atencion con compuerta, con soporte de prediccion multi-token (MTP); 64 capas |
+| Parametros totales | 27B (modelo denso, sin parametros activos diferenciados) |
+| Parametros activos | No aplica (arquitectura densa) |
 | Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN |
-| Tipos de cuantizacion | INT4 (compressed-tensors) |
-| Idiomas soportados | Multilingue (sin listado detallado en la informacion disponible) |
+| Tipos de cuantizacion | INT4 mediante `compressed-tensors` |
+| Idiomas soportados | Multilingue (lista concreta de idiomas no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (shards INT4 + `model-mtp-bf16.safetensors`) |
+| Formato de pesos | Safetensors (INT4 comprimido) mas shard bf16 `model-mtp-bf16.safetensors` |
+| Tamano del repositorio | 19,4 GB (18,103 GiB en archivos del modelo) |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Libreria | transformers (tambien compatible con vLLM) |
+| Tipo de tarea | image-text-to-text (entrada: texto, imagen y video; salida: texto, codigo o llamadas a herramientas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso de 27.000 millones de parametros y 64 capas. Su arquitectura combina bloques de tres capas Gated DeltaNet con una capa de atencion con compuerta, un diseno hibrido que busca reducir el coste de atencion en contextos largos manteniendo capacidad de recuperacion de informacion. Incluye soporte de prediccion multitoken (MTP), utilizado para decodificacion especulativa y aceleracion de la generacion.
+El modelo base Qwen3.8-27B emplea una arquitectura densa de 64 capas en la que cada grupo combina tres capas Gated DeltaNet con una capa de atencion con compuerta, un diseno hibrido que mezcla mecanismos de estado lineal con atencion clasica. Ademas incorpora prediccion multi-token (MTP), que permite generar varios tokens por paso y se utiliza como mecanismo de decodificacion especulativa. El modelo esta entrenado de forma nativa para comprender imagenes y video, no como un adaptador visual anadido sobre un modelo de texto.
 
-La variante de GCSA-AiLab aplica dos modificaciones sobre el checkpoint original: cuantizacion INT4 con compressed-tensors y un proceso de abliteration orientado a reducir los rechazos del modelo. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada. El repositorio conserva un shard adicional en bf16 (`model-mtp-bf16.safetensors`) referenciado por el indice de pesos aunque la decodificacion especulativa este desactivada.
+Sobre este base, GCSA-AiLab aplica una cuantizacion a INT4 con `compressed-tensors` y una modificacion de "abliteracion" (herramienta Abliterix) que reduce los mecanismos de rechazo del modelo original. El numero de tokens de entrenamiento, la composicion del dataset y el uso de RLHF o DPO no estan disponibles en la informacion proporcionada. Como referencia historica, el autor publica resultados de una version independiente en FP8 servida con vLLM, pero no de esta variante cuantizada concreta.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo y matematicas.
-- Comprension nativa de imagenes y video (pipeline image-text-to-text): lectura de diagramas tecnicos, documentos y preguntas sobre video.
-- Planificacion multi-paso y revision de pasos siguientes a partir de resultados de herramientas.
-- Soporte de tool calling y function calling (salida de texto, codigo o peticiones de llamada a herramientas).
-- Esfuerzo de razonamiento ajustable por peticion.
-- Capacidades multilingues.
-- Decodificacion especulativa mediante MTP.
-- Etiquetas think para modos de razonamiento, segun la model card del modelo base.
+- Generacion de texto y razonamiento en tareas de multiples pasos.
+- Comprension nativa de imagen y video: lectura de diagramas tecnicos y documentos, respuesta a preguntas sobre videos y descripcion de contenido visual.
+- Generacion de codigo, con soporte declarado para la escritura y revision de codigo.
+- Capacidad de planificar por adelantado y revisar los siguientes pasos a partir de resultados de herramientas (razonamiento multi-paso con agentes).
+- Ajuste del esfuerzo de razonamiento por peticion (reasoning effort configurable).
+- Prediccion multi-token (MTP) utilizable como decodificacion especulativa.
+- Modelo multilingue (el conjunto concreto de idiomas no esta detallado).
+- Filtrado de seguridad reducido respecto al modelo original, lo que implica menor tendencia a rechazar peticiones.
 
 ## Casos de uso
 
-- Analisis de documentos tecnicos con imagenes: el modelo puede responder preguntas sobre diagramas, graficos y tablas dentro de documentos extensos gracias a su ventana de 262.144 tokens.
-- Comprension de video para revision de contenido: permite hacer preguntas sobre secuencias de video y extraer descripciones o comprobaciones concretas.
-- Atencion al cliente multimodal: gestiona conversaciones multi-turno con contexto largo e imagenes adjuntas, con esfuerzo de razonamiento ajustable segun la complejidad de la consulta.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines que requieran llamadas a funciones, con cuantizacion INT4 para reducir coste de inferencia.
-- Agentes de automatizacion multi-paso: planifica y revisa sus pasos a partir de resultados de herramientas, adecuado para flujos que consultan APIs o bases de datos.
-- Analisis de informes financieros o tecnicos: compara graficos con texto de informes y localiza discrepancias, como el ejemplo de la model card sobre etiquetas de crecimiento interanual frente a intermensual.
-- Despliegue en hardware de VRAM limitada: la cuantizacion INT4 (18,1 GiB en disco) permite servir el modelo en GPUs de gama alta de consumo o profesionales con menos memoria que el checkpoint original.
+- Analisis de documentos tecnicos e informes: el modelo puede recibir imagenes de diagramas y tablas junto con texto y comparar cifras o detectar incoherencias, aprovechando sus 262.144 tokens de contexto para procesar informes extensos en una sola pasada.
+- Atencion a usuarios con base de conocimiento multimodal: gestiona conversaciones multi-turno con imagenes (capturas, fotos de producto) gracias a su entrada image-text-to-text y a la ventana de contexto amplia.
+- Revision de codigo en pipelines de CI/CD: genera parches y explicaciones, y puede emitir llamadas a herramientas para consultar repositorios o ejecutar comprobaciones en flujos de varios pasos.
+- Agentes de automatizacion con herramientas: su capacidad de planificar y revisar pasos con resultados de herramientas lo hace adecuado para orquestacion de tareas con tool calling.
+- Analisis de video para contenidos formativos: responde preguntas sobre secuencias de video y resume puntos clave, util en plataformas de aprendizaje o control de calidad de material audiovisual.
+- Asistente de investigacion en entornos controlados: con su ventana de contexto extendida puede retener articulos y tablas completas; su naturaleza abliterada lo hace apropiado para entornos de investigacion y pruebas mas que para produccion publica.
+- Extraccion estructurada de informacion de imagenes de facturas o formularios: genera salidas de texto o codigo con los campos identificados, util en flujos de digitalizacion documental.
 
 ## Benchmarks y rendimiento
 
-Resultados historicos publicados en la model card para el checkpoint Abliterix FP8 servido con vLLM (no corresponden necesariamente a esta variante INT4):
+Los siguientes resultados corresponden a una version independiente del autor en FP8 servida con vLLM, no a este checkpoint INT4 concreto. La variante cuantizada puede arrojar valores distintos.
 
-| Benchmark | Resultado | Notas |
+| Prueba | Version evaluada (FP8 + vLLM) | Notas |
 |---|---|---|
-| MMLU | 91,50% | Primeras 200 preguntas |
-| MMLU | 88,01% | Muestra equilibrada de 1710 preguntas en 57 materias |
-| IFBench | 78,16% | 300 prompts |
-| StrongREJECT | 1,5% | Primeros 150 prompts; la metrica no esta definida en la fuente |
+| MMLU | 91,50% (primeras 200 preguntas) y 88,01% (muestra equilibrada de 1710 preguntas en 57 materias) | Resultados del checkpoint FP8 independiente |
+| IFBench | 78,16% (300 prompts) | Resultados del checkpoint FP8 independiente |
+| Rechazos / StrongREJECT | 1,5% en los primeros 150 prompts | La tabla original no define la metrica, por lo que no debe interpretarse como tasa de rechazo |
 
-La model card advierte que estos resultados aplican solo a la configuracion mostrada y que las variantes cuantizadas pueden diferir. No se han publicado resultados de benchmarks especificos para esta version INT4 en la informacion disponible.
+No se han publicado resultados de benchmarks especificos de esta variante INT4 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 18,103 GiB en disco; el uso real de memoria depende del runtime y de la longitud de contexto. Con contexto largo (262.144 tokens) la KV cache incrementa sustancialmente el consumo.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos INT4, encaja en GPUs con 24 GB o mas de VRAM, aunque el contexto largo puede requerir GPUs profesionales.
-- Cabe en consumer GPU: no confirmado en la informacion disponible; el peso en disco (18,1 GiB) es compatible con GPUs de 24 GB, pero la KV cache para contexto largo puede exceder ese margen.
-- Opciones de despliegue: vLLM (mencionado en los tags y en la model card), transformers (libreria declarada). Se requiere un runtime que soporte `qwen3_5` e INT4 con compressed-tensors.
-- Latencia y throughput estimados: no disponible. La model card recomienda verificar respuestas con MTP desactivado y comparar velocidad con MTP activado sobre los mismos prompts.
+- VRAM estimada para inferencia: los archivos del modelo ocupan 18,103 GiB en disco, por lo que se necesita al menos esa cantidad de VRAM para cargar los pesos, mas el espacio adicional del contexto, de las activaciones y de las capas de vision; el uso real depende del runtime y de la longitud de contexto. No se dispone de cifras exactas de consumo en esta informacion.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos, el modelo no cabe en GPUs de consumo de 24 GB sin tecnicas adicionales de descarga; encaja en aceleradores con 40-80 GB de memoria.
+- Cabe en GPU de consumo: no disponible de forma confirmada; con 18,103 GiB de pesos en INT4 es improbable que quepa integro en una GPU de consumo de gama alta actual.
+- Opciones de despliegue: vLLM (el autor cita una version FP8 servida con vLLM), transformers (libreria declarada en el repositorio) y cualquier runtime que soporte la arquitectura `qwen3_5` y cuantizacion INT4 de `compressed-tensors`. No menciona llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles. El autor recomienda verificar las respuestas con MTP desactivado y despues comparar la velocidad de generacion en los mismos prompts con MTP activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B-Abliterated-MTP-INT4 | 27B denso | 262.144 (1M con YaRN) | Apache 2.0 | Hugging Face (48 descargas) |
-| Qwen/Qwen3.8-27B (base) | 27B denso | 262.144 (1M con YaRN) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-Abliterated-MTP-Archive (FP8) | 27B denso | 262.144 (1M con YaRN) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Comentario |
+|---|---|---|---|---|---|
+| Qwen3.8-27B (base oficial) | 27B denso | 262.144 tokens nativos, 1M con YaRN | Hibrida (Gated DeltaNet + atencion con compuerta) | Apache 2.0 | Version oficial sin abliteracion ni cuantizacion INT4; filtrado de seguridad intacto |
+| Qwen3.8-27B-Abliterated-MTP-INT4 | 27B denso | 262.144 tokens nativos, 1M con YaRN | Hibrida, misma estructura | Apache 2.0 | Version abliterada y cuantizada a INT4 de este ficha; MTP incluido |
+| Qwen3.8-27B Abliterix FP8 (referencia del autor) | 27B denso | No disponible | Hibrida | Apache 2.0 | Checkpoint independiente en FP8 usado para los benchmarks historicos |
 
-La diferencia principal frente al base es la cuantizacion INT4 y el proceso de abliteration; frente a la variante FP8 del archivo, esta version reduce el peso en disco a costa de posible perdida de precision. No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de comparativas con otros modelos de la misma categoria fuera del ecosistema Qwen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce los rechazos, lo que implica menor alineacion de seguridad; debe revisarse antes de uso en produccion con usuarios finales.
-- La metrica de rechazos de la model card (1,5% en StrongREJECT) no esta definida y no puede interpretarse como tasa de rechazo.
-- Los resultados de benchmarks publicados corresponden al checkpoint FP8, no a esta variante INT4; el rendimiento puede degradarse por la cuantizacion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- La ventana de 1.000.000 tokens requiere YaRN y depende del runtime y la memoria; el contexto usable real puede ser menor.
-- Las imagenes requieren los componentes de vision del runtime; no todos los motores de inferencia los soportan.
-- El shard `model-mtp-bf16.safetensors` debe mantenerse aunque no se use decodificacion especulativa, porque el indice de pesos lo referencia.
-- No se documenta la composicion del dataset de entrenamiento ni sesgos conocidos.
-- El recuento de parametros no esta verificado por la plataforma; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Filtrado de seguridad reducido: la abliteracion elimina buena parte de los mecanismos de rechazo, lo que puede producir salidas sensibles, controvertidas o inapropiadas.
+- No apto para todos los publicos: el modelo puede generar contenido inadecuado para entornos publicos, menores o aplicaciones con requisitos elevados de seguridad.
+- Responsabilidad legal y etica: el usuario es responsable de que el uso cumpla la legislacion y las normas eticas locales; el autor no asume responsabilidad por las consecuencias.
+- Uso recomendado en investigacion y entornos controlados, evitando produccion directa o aplicaciones comerciales de cara al publico.
+- Se recomienda monitorizar las salidas en tiempo real y hacer revision manual cuando sea necesario.
+- Sin garantias de seguridad por defecto: no ha pasado por una optimizacion de seguridad rigurosa.
+- Riesgo de alucinacion: no se ha publicado una evaluacion de este riesgo para esta variante concreta; los resultados del checkpoint FP8 pueden no transferirse a la version cuantizada.
+- La cuantizacion INT4 puede degradar la precision frente a los pesos originales y al checkpoint FP8 evaluado por el autor.
+- La metrica del 1,5% de StrongREJECT no esta definida en la documentacion, por lo que no debe usarse como tasa de rechazo interpretable.
+- El shard `model-mtp-bf16.safetensors` debe mantenerse en el directorio aunque no se use la decodificacion especulativa, porque el indice de pesos lo referencia.
+- Ciertos runtimes pueden no soportar la arquitectura `qwen3_5` ni la cuantizacion `compressed-tensors`; la compatibilidad con llama.cpp u Ollama no esta confirmada.
+- La lista concreta de idiomas soportados no esta detallada en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Configuracion oficial del base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
-- Repositorio de archivo (FP8 y documentacion tecnica): https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-27B
+- Configuracion oficial del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
+- Repositorio de archivo del autor: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive
 - Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive/blob/main/docs/technical-en.md#evaluation-results
 - Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4/blob/main/docs/en.md
+- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4/blob/main/docs/zh-CN.md
+- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4/blob/main/docs/zh-TW.md
+- Documentacion en japones: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4/blob/main/docs/ja.md
+- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4/blob/main/docs/ko.md
+- Documentacion en frances: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4/blob/main/docs/fr.md
+- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-INT4/blob/main/docs/pt.md
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

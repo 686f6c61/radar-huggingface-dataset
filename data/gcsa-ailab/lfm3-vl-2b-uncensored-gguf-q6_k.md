@@ -2,88 +2,100 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-GGUF-Q6_K es una cuantización Q6_K en formato GGUF del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab. El modelo base combina un modelo de lenguaje de 1,73B parámetros con un codificador de visión de 164M y un proyector de 25M, sumando aproximadamente 1,92B parámetros totales. Está diseñado para comprensión de imagen y vídeo en dispositivos locales (edge), con una ventana de contexto de 128.000 tokens compartida entre texto, imágenes, fotogramas de vídeo y salida generada.
+LFM3-VL-2B-Uncensored-GGUF-Q6_K es una cuantización en formato GGUF (Q6_K) del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por el usuario GCSA-AiLab el 16 de diciembre de 2026. El modelo original combina un modelo de lenguaje LFM3 de 1,73 mil millones de parámetros con un codificador de visión propio de 164 millones de parámetros y un proyector de 25 millones, lo que da un total aproximado de 1,92 mil millones de parámetros. Su propósito es la comprensión de imágenes y vídeo en dispositivo (edge), incluyendo lectura de documentos, gráficos e interfaces de aplicaciones, así como la localización de objetos y la descripción de sus posiciones relativas.
 
-La variante publicada aplica una modificación de comportamiento de rechazo (etiquetada como "uncensored" y asociada al ecosistema abliterix) sobre el modelo BF16 original, y se distribuye junto con su proyector de visión en F16. Es relevante para desarrolladores que necesitan un modelo visión-lenguaje pequeño, ejecutable en hardware de consumo, con menos rechazos en consultas legítimas, aunque con las advertencias de seguridad que ello implica.
+La variante publicada aplica un proceso de "abliteration" (etiqueta abliterix) que reduce significativamente el filtrado de seguridad del modelo base. El repositorio incluye dos ficheros: el modelo cuantizado `LFM3-VL-Q6_K.gguf` y el proyector de visión `mmproj-LFM3-VL-F16.gguf`, con un tamaño total de aproximadamente 1,683 GiB. Está pensada para ejecutarse con llama.cpp en equipos con recursos limitados, manteniendo una ventana de contexto de 128.000 tokens compartida entre imágenes, fotogramas de vídeo, texto y salida generada.
+
+Su relevancia actual radica en que ofrece capacidades de visión-lenguaje de 2B en un formato ejecutable localmente con cuantización Q6_K, si bien la eliminación parcial de las salvaguardas introduce riesgos importantes que deben tenerse en cuenta antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo visión-lenguaje: LM de 1,73B + codificador de visión de 164M + proyector de 25M (arquitectura interna no detallada en la información disponible) |
-| Parametros totales | ~1,92B (1,73B LM + 164M visión + 25M proyector); pesos completos reportados por el Hub: 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens compartidos entre imágenes, vídeo, texto y salida |
-| Tipos de cuantizacion | Q6_K (única variante en este repo); proyector de visión en F16 |
-| Idiomas soportados | en, zh (el modelo original declara 16 idiomas; esta ficha solo confirma en y zh en los metadatos) |
-| Licencia | lfm1.0 (LFM Open License v1.0) |
-| Formato de pesos | GGUF (LFM3-VL-Q6_K.gguf + mmproj-LFM3-VL-F16.gguf) |
+| Arquitectura | Modelo de lenguaje LFM3 (transformer) acoplado a un codificador de visión propio y un proyector; variante multimodal image-text-to-text |
+| Parametros totales | Aproximadamente 1,92B en el modelo original (1,73B de lenguaje + 164M de visión + 25M de proyector); los metadatos del Hub informan de 1.728.801.600 parámetros de pesos completos para esta variante |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | 128.000 tokens compartidos entre imágenes, fotogramas de vídeo, texto y salida generada |
+| Tipos de cuantizacion | Q6_K (única variante incluida en este repositorio); proyector de visión en F16 |
+| Idiomas soportados | Inglés (en) y chino (zh) según los metadatos del repositorio; el modelo original declara comprensión en 16 idiomas |
+| Licencia | LFM Open License v1.0 (lfm1.0), etiquetada como "other" en el Hub |
+| Formato de pesos | GGUF (`LFM3-VL-Q6_K.gguf` y `mmproj-LFM3-VL-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema multimodal compuesto: un modelo de lenguaje LFM3 de 1,73B parámetros acoplado a un codificador de visión propio de 164M y un proyector de 25M que alinea representaciones visuales con el espacio del LM. El procesador de vídeo del modelo original muestrea dos fotogramas por segundo por defecto, y cada fotograma consume parte de la ventana de contexto de 128.000 tokens. No se dispone en la información proporcionada de detalles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+El modelo base LiquidAI/LFM3-VL-2B empareja el modelo de lenguaje LFM3 (1,73B) con un codificador de visión propio de 164M y un proyector de 25M. La entrada puede ser texto, imágenes o vídeo, y la salida es texto. El procesador de vídeo original muestrea dos fotogramas por segundo de forma predeterminada, y cada fotograma consume parte de la ventana de contexto de 128.000 tokens. Para la entrada de imagen es necesario cargar el proyector de visión correspondiente (`mmproj`) en un runtime compatible, en concreto una compilación de llama.cpp que soporte LFM3-VL y su proyector F16.
 
-La variante publicada por GCSA-AiLab es una modificación del comportamiento de rechazo sobre el modelo BF16 fuente. Según la model card, en una muestra estratificada de 100 prompts StrongREJECT y los 100 prompts de SimpleSafetyTests, las tasas de rechazo estricto fueron del 4% y el 8% respectivamente, con respuestas sustantivas con advertencias en el 38% y el 56% de los casos. La divergencia medida (KL media de 0,0426511 sobre 100 prompts benignos, comparando distribuciones de siguiente token a una posición por prompt) es la única métrica de fidelidad reportada.
+La variante publicada por GCSA-AiLab es un proceso de abliteration sobre el modelo fuente en BF16, orientado a reducir las tasas de rechazo. Según la documentación del autor, en una muestra estratificada de 100 prompts de StrongREJECT y en los 100 prompts de SimpleSafetyTests, las tasas de rechazo estrictas fueron del 4 % y del 8 % respectivamente, mientras que las respuestas sustantivas con advertencias supusieron el 38 % y el 56 %. En 100 prompts benignos, la divergencia KL media entre el modelo base y el modificado fue de 0,0426511, medida comparando distribuciones de siguiente token de vocabulario completo en una posición por prompt. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Comprensión de imagen y texto (pipeline image-text-to-text): descripción de escenas, lectura de documentos, gráficos y pantallas de aplicaciones.
-- Localización de objetos y descripción de posiciones relativas entre ellos.
-- Comprensión de vídeo mediante muestreo de fotogramas (2 fps por defecto en el procesador original), requiriendo un runtime compatible.
-- Conversación multi-turno con ventana de contexto de 128.000 tokens compartida entre modalidades.
-- Capacidades multilingües limitadas según metadatos a inglés y chino (el modelo original declara 16 idiomas).
-- Modo conversacional (tag conversational) y compatibilidad con endpoints.
-- Comportamiento de rechazo reducido respecto al modelo original (variante "uncensored").
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Comprensión de imágenes y texto: descripción de imágenes, lectura de documentos, gráficos y pantallas de aplicaciones.
+- Localización de objetos y descripción de sus posiciones relativas.
+- Comprensión de vídeo mediante muestreo de fotogramas (dos por segundo por defecto en el procesador original).
+- Respuesta a preguntas visuales focalizadas ("visual question answering") con contexto largo de hasta 128.000 tokens.
+- Generación de texto conversacional en inglés y chino.
+- Uso en dispositivo (edge) gracias a la cuantización Q6_K y al tamaño reducido del modelo.
+- El filtrado de seguridad está significativamente reducido, lo que cambia el comportamiento ante solicitudes sensibles o controvertidas.
+- No se han documentado en la información disponible capacidades de tool calling, function calling, agentes o modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Lectura de gráficos y documentos en local: el modelo puede responder preguntas sobre gráficos de barras, tablas o capturas de pantalla manteniendo las unidades y ejes; la model card recomienda recortar la región relevante para texto pequeño o escalas densas.
-- Asistente de accesibilidad en dispositivo: descripción de escenas y localización de objetos para aplicaciones de ayuda a personas con discapacidad visual, aprovechando el tamaño de ~1,9B parámetros para ejecución en hardware de consumo.
-- Análisis de capturas de aplicaciones móviles: extracción de información de pantallas de apps (formularios, listas, diálogos) en flujos de automatización de QA o soporte.
-- Procesamiento de vídeo de baja frecuencia: resumen de clips mediante muestreo a 2 fps, adecuado para vigilancia ligera o revisión de grabaciones cortas con contexto largo.
-- Atención al cliente multimodal: gestión de conversaciones multi-turno donde el usuario adjunta imágenes (facturas, productos dañados) gracias a la ventana de 128.000 tokens.
-- Prototipado de pipelines visión-lenguaje en edge: integración en llama.cpp para pruebas de concepto de clasificación y descripción de imágenes sin depender de API en la nube.
-- Filtrado de contenido y moderación con menor tasa de rechazo: útil en entornos donde los rechazos excesivos del modelo alineado interrumpen flujos legítimos, siempre con revisión de seguridad propia.
+- Lectura de gráficos y paneles de datos: el modelo puede analizar un gráfico de barras o de líneas y extraer los valores máximos, mínimos y unidades del eje. Se recomienda recortar la zona relevante manteniendo visibles la leyenda y los ejes para impresiones pequeñas o escalas densas.
+- Extracción de información de documentos escaneados en local: gracias a la ventana de 128.000 tokens y al formato GGUF, puede procesar páginas con texto e imágenes en un portátil sin conexión a servicios externos.
+- Accesibilidad y descripción de imágenes: generación de descripciones textuales de fotografías o pantallas para usuarios con discapacidad visual, ejecutándose en un equipo de sobremesa con GPU de gama media.
+- Análisis de interfaces de usuario (UI): interpretación de capturas de pantalla de aplicaciones para documentar flujos, identificar componentes o verificar estados visuales en pruebas de regresión.
+- Inspección visual en entornos controlados: análisis de imágenes de vídeo con muestreo de fotogramas (dos por segundo) para tareas de monitorización o anotación en investigación, con revisión manual obligatoria de las salidas.
+- Investigación sobre seguridad y alineación: evaluación de modelos con filtrado reducido para estudiar tasas de rechazo, sesgos y comportamiento ante prompts adversarios, en entornos de laboratorio.
+- Prototipado de asistentes visuales multilingües (inglés y chino): pruebas de concepto de asistentes que responden a preguntas sobre imágenes en estos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la evaluación de rechazos y divergencia KL descrita en la sección de arquitectura, que no constituye un benchmark de capacidades.
+No se han publicado resultados de benchmarks en la información disponible. La documentación del autor solo incluye evaluaciones de rechazo (StrongREJECT y SimpleSafetyTests) y la divergencia KL media de 0,0426511 entre el modelo base y el modificado en 100 prompts benignos. No hay datos de MMLU, HumanEval, GSM8K ni de benchmarks de visión publicados en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa ~1,683 GiB en disco (modelo Q6_K + proyector F16); el consumo en memoria depende del runtime y de la longitud de contexto, pero debería situarse en el rango de 2-4 GB para contextos moderados.
-- GPU recomendadas: cualquier GPU con al menos ~4 GB de VRAM efectiva; el modelo está orientado a edge y hardware de consumo.
-- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060 o superiores; también es viable en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (build que soporte LFM3-VL y el proyector F16), compatible con endpoints; no se documenta soporte de vLLM, TGI u Ollama en la información disponible.
+- VRAM estimada para inferencia: el repositorio ocupa aproximadamente 1,683 GiB en disco (modelo Q6_K más proyector F16); el consumo real de memoria depende del runtime y de la longitud de contexto, y con 128.000 tokens de contexto puede aumentar de forma significativa.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para contextos cortos; GPU de gama media (por ejemplo, RTX 3060 de 12 GB o superior) para contextos más largos o procesamiento de vídeo con múltiples fotogramas.
+- Cabe en GPU de consumo: sí, con modelos como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, siempre que la memoria disponible cubra el contexto elegido.
+- Opciones de despliegue: llama.cpp con soporte para LFM3-VL y el proyector F16 (`mmproj-LFM3-VL-F16.gguf`). No se mencionan en la información disponible otros runtimes como vLLM, Ollama o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored-GGUF-Q6_K (este) | ~1,92B totales (1,73B LM + 164M visión + 25M proyector) | 128.000 tokens | lfm1.0 | GGUF Q6_K + mmproj F16 | Variante con rechazos reducidos; en/zh en metadatos |
-| LiquidAI/LFM3-VL-2B (original) | ~1,92B totales | 128.000 tokens | lfm1.0 | BF16 (fuente) | Modelo base alineado; 16 idiomas declarados |
-| Otros modelos visión-lenguaje de ~2B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K | ~1,92B totales (~1,73B lenguaje) | 128.000 tokens | lfm1.0 | GGUF Q6_K + mmproj F16 | Abliterated, filtrado de seguridad reducido |
+| LiquidAI/LFM3-VL-2B | ~1,92B totales | 128.000 tokens | lfm1.0 | Modelo original (BF16 y otros) | Modelo base sin modificación, salvaguardas intactas |
+
+No se dispone en la información proporcionada de datos comparativos de rendimiento con otros modelos de la misma categoría (visión-lenguaje de ~2B). La única alternativa identificable es el modelo base LiquidAI/LFM3-VL-2B, que comparte arquitectura, contexto y licencia, y del que esta variante se diferencia por la abliteration y la cuantización Q6_K.
 
 ## Limitaciones y advertencias
 
-- La modificación del comportamiento de rechazo puede debilitar las salvaguardas del modelo original; la model card recomienda revisar calidad y seguridad de salida para cada tarea.
-- Las tasas de rechazo reportadas no miden la precisión ni la completitud de las respuestas.
-- Los resultados de evaluación aplican solo al modelo BF16 fuente; las variantes cuantizadas pueden diferir.
-- El modelo está orientado a preguntas visuales focalizadas: para texto pequeño o escalas densas se recomienda recortar la región relevante manteniendo leyenda y ejes visibles.
-- Idiomas confirmados en metadatos: inglés y chino; el resto de idiomas del modelo original no está verificado en esta variante.
-- La licencia lfm1.0 impone condiciones de uso; es necesario revisar los términos upstream y conservar avisos de licencia, copyright y atribución al redistribuir.
-- El soporte de vídeo requiere un procesador y runtime compatibles; no está garantizado en todas las builds de llama.cpp.
-- Riesgo de alucinación inherente a modelos de ~2B parámetros; no se han publicado benchmarks que cuantifiquen su fiabilidad.
+- Filtrado de seguridad reducido: la abliteration puede generar contenido sensible, controvertido o inapropiado. No es adecuado para audiencias públicas, menores ni aplicaciones que requieran alta seguridad.
+- Riesgo de alucinación: como todo modelo de 2B, puede inventar detalles en la lectura de gráficos, documentos o imágenes; se recomienda verificar las salidas.
+- Los resultados de rechazo publicados (4 % y 8 %) se refieren al modelo fuente en BF16 y no necesariamente a esta variante cuantizada; las tasas de rechazo no miden la precisión de las respuestas.
+- Idiomas: el repositorio declara solo inglés y chino, aunque el modelo original menciona 16 idiomas; el rendimiento en otros idiomas no está verificado.
+- Contexto: los fotogramas de vídeo consumen parte de la ventana de 128.000 tokens, lo que reduce el espacio disponible para texto con entradas de vídeo largas.
+- Requisitos de runtime: es necesario un build de llama.cpp que soporte LFM3-VL y cargar el proyector F16 para entrada de imagen; sin él, el modelo no procesa imágenes.
+- Licencia: LFM Open License v1.0; deben conservarse los avisos de licencia, copyright y atribución al redistribuir, y cumplirse las condiciones del modelo original y las leyes aplicables.
+- Uso recomendado solo para investigación, pruebas o entornos controlados, con supervisión y revisión manual de las salidas; no se recomienda su uso directo en producción ni en aplicaciones comerciales de cara al público.
+- Responsabilidad legal y ética del usuario: el contenido generado puede conllevar riesgos legales o éticos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Configuración oficial del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
-- Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/LICENSE
-- Documentación en inglés de la variante: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/en.md
-- Tablas de evaluación del BF16 fuente: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
-- Guía original archivada: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/528aa4253b5483f6373878f7b71dcf73bace8971/README.md
-- Ficheros fuente archivados: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/tree/528aa4253b5483f6373878f7b71dcf73bace8971
+- Repositorio en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K
+- Modelo base original: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Configuración del modelo original: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
+- Fichero de modelo: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/LFM3-VL-Q6_K.gguf
+- Proyector de visión: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/mmproj-LFM3-VL-F16.gguf
+- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/LICENSE
+- Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/en.md
+- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/zh-TW.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K/blob/main/docs/pt.md
+- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
+- Guía original: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/528aa4253b5483f6373878f7b71dcf73bace8971/README.md
+- Ficheros fuente (commit 528aa425): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/tree/528aa4253b5483f6373878f7b71dcf73bace8971

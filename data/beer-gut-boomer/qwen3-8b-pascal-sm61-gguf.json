@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 2654,
+  "downloads_30d": 2945,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
@@ -57,6 +57,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (N=200, 0-shot, T=0.0, Thinking OFF)",
+      "metric": "GSM8K (182/200, 95% Wilson CI [86.2, 94.2])",
+      "value": 91
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (N=200, 0-shot, T=0.0, Thinking OFF)",
+      "metric": "ARC-Challenge (174/200, 95% Wilson CI [81.6, 91.0])",
+      "value": 87
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (N=100, 0-shot, T=0.0, Thinking OFF)",
+      "metric": "MMLU-Pro (44/100, 95% Wilson CI [34.7, 53.8])",
+      "value": 44
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval (N=50, 0-shot, T=0.0, Thinking OFF)",
+      "metric": "HumanEval (36/50, 95% Wilson CI [58.3, 82.5])",
+      "value": 72
+    }
+  ],
   "sources": []
 }

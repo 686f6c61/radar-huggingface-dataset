@@ -5,7 +5,7 @@
   "author": "HadrianLabs",
   "url": "https://huggingface.co/HadrianLabs/Inkling-2-Mini-Hadrian-Compact-GGUF",
   "created_at": "2026-12-14T23:37:04.000Z",
-  "updated_at": "2026-12-16T07:39:21.000Z",
+  "updated_at": "2026-12-29T14:12:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -20,8 +20,6 @@
     "moe",
     "quantized",
     "llama.cpp",
-    "ollama",
-    "lm-studio",
     "hadrian-labs",
     "text-generation",
     "en",
@@ -57,9 +55,9 @@
   "benchmarks": [
     {
       "task": "Text Generation",
-      "dataset": "WikiText-2 Raw (test, ctx=512)",
+      "dataset": "WikiText-2 Raw (test; ctx 512, 32 chunks)",
       "metric": "Perplexity",
-      "value": 7.2925
+      "value": 6.5377
     }
   ],
   "sources": []

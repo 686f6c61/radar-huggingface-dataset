@@ -2,52 +2,54 @@
 
 ## Resumen
 
-ProtML-Sys OSS v1 es un modelo de aprendizaje automatico para proteinas desarrollado por Arjun Katta, disenado para predecir funcion proteica, anotaciones a nivel de residuo, interacciones proteina-proteina y relaciones biologicas a partir de la secuencia. Se presenta como un modelo multi-tarea construido sobre una arquitectura propia denominada MIN (Multi-scale Interaction Network), que combina paso de mensajes geometrico, enrutamiento adaptativo de patrones y dinamicas a nivel de sistema.
+ProtML-Sys OSS v1 es un modelo de aprendizaje automatico para proteomica desarrollado por Arjun Katta, presentado como la primera version de su sistema ProtML. Se trata de un modelo multitarea que predice funcion proteica, anotaciones por residuo, interacciones proteina-proteina y relaciones biologicas a partir de la secuencia, sin necesidad de alineamientos multiples ni de estructuras explicitas.
 
-El modelo cuenta con 10,9 millones de parametros y fue entrenado sobre proteinas humanas utilizando datos de UniProt, STRING y AlphaFold. Su relevancia radica en la ambicion de unificar varias tareas de biologia computacional en un unico modelo de secuencia, algo que tradicionalmente se aborda con pipelines separados y modelos especializados por tarea.
+El modelo emplea una arquitectura propia denominada MIN (Multi-scale Interaction Network), que combina paso de mensajes geometrico, enrutamiento adaptativo de patrones y dinamica a nivel de sistema, con un total de 10,9 millones de parametros. Se ha entrenado con proteinas humanas extraidas de UniProt, STRING y AlphaFold, lo que lo orienta a tareas de anotacion funcional y analisis de redes de interaccion en el proteoma humano.
 
-Se trata de un lanzamiento inicial (v1) publicado bajo licencia MIT, con un repositorio de 0,4 GB en formato PyTorch. El autor indica que un articulo cientifico esta en preparacion, por lo que la documentacion tecnica disponible es limitada y no se han publicado resultados de benchmarks en la informacion proporcionada.
+Su relevancia actual es limitada pero clara: ocupa el nicho de los modelos predictivos de proteina ligeros y de codigo abierto bajo licencia MIT, con un tamano de repositorio de 0,4 GB que permite inferencia en hardware modesto. Sin embargo, se trata de una publicacion muy reciente (creada el 8 de diciembre de 2026), con cero descargas y sin articulo cientifico publicado, por lo que debe considerarse experimental y sin validacion externa todavia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MIN (Multi-scale Interaction Network): paso de mensajes geometrico, enrutamiento adaptativo de patrones y dinamicas de sistema; red neuronal de grafos equivariante |
-| Parametros totales | 10,9 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de proteinas, no de lenguaje natural) |
+| Arquitectura | MIN (Multi-scale Interaction Network): paso de mensajes geometrico, enrutamiento adaptativo de patrones y dinamica a nivel de sistema; red neuronal de grafos equivariante |
+| Parametros totales | 10,9 millones |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de secuencia proteica, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica; entrada en formato de secuencia de aminoacidos |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) |
+| Formato de pesos | Checkpoint PyTorch (.pt) segun el ejemplo de uso de la model card |
+| Framework | PyTorch |
+| Tamano del repositorio | 0,4 GB |
+| Pipeline | other |
+| Datos de entrenamiento | Proteinas humanas: UniProt, STRING y AlphaFold |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura MIN (Multi-scale Interaction Network) es una red neuronal de grafos equivariante que integra tres componentes: paso de mensajes geometrico para capturar relaciones espaciales entre residuos, enrutamiento adaptativo de patrones para modular el flujo de informacion segun el contexto de la secuencia, y dinamicas a nivel de sistema para modelar interacciones de mayor escala. El modelo opera sobre representaciones de secuencia y se presenta como multi-tarea, con cabeceras para prediccion de funcion, anotacion de residuos, interacciones proteina-proteina y relaciones biologicas.
+La arquitectura MIN (Multi-scale Interaction Network) es de diseno propio y se describe en la model card como una combinacion de tres componentes: paso de mensajes geometrico (geometric message passing), enrutamiento adaptativo de patrones (adaptive pattern routing) y dinamica a nivel de sistema (system-level dynamics). Por las etiquetas del repositorio y la descripcion, se trata de una red neuronal de grafos equivariante orientada a representaciones de proteinas, con un regimen multitarea en el que las cabezas de prediccion cubren funcion proteica, anotaciones por residuo, interacciones proteina-proteina y relaciones biologicas.
 
-El entrenamiento se realizo sobre proteinas humanas combinando datos de UniProt (secuencias y anotaciones), STRING (interacciones proteina-proteina) y AlphaFold (estructuras predichas). No se especifica en la informacion disponible el numero de tokens o residuos de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado adicional. Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal, dado que no es un modelo autoregresivo de lenguaje.
+No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de las fuentes citadas (UniProt, STRING y AlphaFold, todas ellas de proteinas humanas). Tampoco se indica si hubo ajuste por refuerzo, DPO o alguna fase de alineamiento adicional. El autor anuncia que el articulo cientifico se publicara proximamente, por lo que la mayor parte de los detalles tecnicos de entrenamiento no estan disponibles actualmente.
 
 ## Capacidades
 
-- Prediccion de funcion proteica a partir de la secuencia de aminoacidos.
-- Anotacion a nivel de residuo (etiquetado por posicion dentro de la proteina).
-- Prediccion de interacciones proteina-proteina.
-- Prediccion de relaciones biologicas de nivel superior entre proteinas.
-- Modelo multi-tarea: una unica red con cabeceras para varias tareas.
-- Arquitectura equivariante con paso de mensajes geometrico, adecuada para representar estructura y geometria molecular.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
-- No dispone de capacidades multilingues ni de generacion de texto: su dominio es exclusivamente biologico.
-- No se documentan modos especiales como thinking mode, vision o audio.
+- Prediccion de funcion proteica a partir de la secuencia.
+- Anotaciones a nivel de residuo (anotaciones por residuo de la cadena).
+- Prediccion de interacciones proteina-proteina, en linea con el entrenamiento con la base de datos STRING.
+- Modelado de relaciones biologicas a nivel de sistema, segun el componente de dinamica del sistema de la arquitectura MIN.
+- Modelo multitarea: varias tareas de prediccion comparten el mismo tronco de red.
+- Representacion geometrica mediante grafos equivariantes, lo que sugiere sensibilidad a relaciones espaciales/estructurales.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo de pensamiento. No es un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Anotacion funcional de proteinas no caracterizadas: dado un proteoma recien secuenciado, el modelo puede asignar funciones candidatas a proteinas sin anotacion experimental, acelerando la curacion de bases de datos como UniProt.
-- Prediccion de sitios funcionales a nivel de residuo: util para identificar regiones de una proteina implicadas en catálisis, union o modificacion postraduccional antes de disenar experimentos de mutagénesis.
-- Interactomica a gran escala: el modelo puede predecir pares de proteinas que probablemente interactuen, sirviendo como filtro previo a experimentos de inmunoprecipitacion o de doble hibrido.
-- Priorizacion de dianas terapeuticas: al predecir relaciones biologicas e interacciones, puede ayudar a construir redes de interaccion para identificar nodos relevantes en una enfermedad.
-- Analisis de variantes: combinado con anotaciones por residuo, permite evaluar si una mutacion afecta a una region funcional predicha, orientando estudios de asociacion.
-- Docencia e investigacion metodologica: al ser un modelo pequeno (10,9 M de parametros) y de licencia MIT, es adecuado como base reproducible para experimentar con arquitecturas de grafos equivariantes en proteinas.
-- Integracion en pipelines bioinformaticos: su API de inferencia en Python permite incorporarlo como paso de anotacion dentro de flujos existentes de analisis proteomico.
+- Anotacion funcional de proteinas en estudios de proteomica: dado un conjunto de secuencias humanas sin anotacion, el modelo puede generar predicciones de funcion que sirvan como primera hipotesis para priorizar experimentos de validacion.
+- Priorizacion de pares de interaccion proteina-proteina: la prediccion de interacciones permite ordenar pares candidatos de un interactoma antes de ejecutar ensayos como co-inmunoprecipitacion o yeast two-hybrid.
+- Analisis de variantes por residuo: las anotaciones por residuo pueden usarse para identificar posiciones potencialmente criticas en una proteina y filtrar variantes missense de importancia incierta.
+- Enriquecimiento de redes biologicas: el componente de dinamica a nivel de sistema permite incorporar las predicciones a grafos de relaciones biologicas para estudiar vecindarios funcionales y modularidad.
+- Prototipado rapido en entornos academicos con recursos limitados: con 10,9 millones de parametros y pesos en PyTorch, el modelo puede ejecutarse en una GPU de consumo o incluso en CPU para lotes pequenos, lo que lo hace adecuado para docencia y pruebas de concepto.
+- Generacion de características proteicas para modelos posteriores: las representaciones internas de la red de grafos pueden servir como embeddings de proteina para tareas descendentes de clasificacion, clustering o regresion.
+- Filtrado previo en pipelines de descubrimiento de farmacos: las predicciones de interaccion y funcion pueden actuar como filtro barato antes de simulaciones de docking, reduciendo el espacio de candidatos.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para los pesos en precision completa (10,9 M de parametros, ~44 MB en fp32), mas el overhead de activaciones y grafos; en la practica cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3050, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes. Tambien puede ejecutarse en CPU para inferencia por lotes pequenos.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo mediante la clase `ProtMLPredictor` incluida en el paquete `protml_sys`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card; con 10,9 millones de parametros en precision de 32 bits el peso del modelo ocupa aproximadamente 44 MB, lo que sugiere que la memoria dominante sera la de las representaciones de grafos y el procesamiento por lotes, no los propios pesos.
+- GPU recomendadas: no se especifican; por tamano, el modelo deberia ejecutarse sin problemas en cualquier GPU con al menos unos pocos GB de VRAM (por ejemplo, RTX 3060, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, por el tamano declarado de 10,9 millones de parametros y un repositorio de 0,4 GB.
+- Opciones de despliegue: no se documentan; el ejemplo de uso apunta a una libreria propia `protml_sys` con una clase `ProtMLPredictor` que carga un fichero `.pt`. No hay soporte declarado para vLLM, llama.cpp, Ollama, TGI ni similares, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ProtML-Sys OSS v1 | 10,9 M | no disponible | Funcion, residuos, PPI, relaciones | MIT | Hugging Face |
-| ESM-2 (Meta) | 8 M - 15 B | ~1024 residuos | Representacion y prediccion estructural | MIT | Hugging Face |
-| ProtBERT (Rostlab) | ~420 M | 512 residuos | Representacion de secuencias | MIT | Hugging Face |
-| AlphaFold2 (DeepMind) | ~93 M | no aplica | Prediccion estructural | MIT (codigo) | GitHub |
+| Modelo | Parametros | Contexto/secuencia | Tarea | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| ProtML-Sys OSS v1 | 10,9 M | No disponible | Multitarea: funcion, residuos, PPI, relaciones biologicas | MIT | Hugging Face (ArjunKattaEng) | Publicado 2026-12; sin paper ni benchmarks |
+| No disponible | - | - | - | - | - | No se han identificado modelos comparables en la informacion proporcionada |
 
-La comparativa se ofrece a titulo orientativo: ProtML-Sys se posiciona como un modelo pequeno y multi-tarea, mientras que ESM-2 y ProtBERT son modelos de representacion general y AlphaFold2 esta especializado en estructura. No se dispone de datos de rendimiento comparativo para ProtML-Sys.
+No se dispone en la informacion proporcionada de referencias a modelos equivalentes en tamano o tarea que permitan una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo en version inicial (v1) sin articulo cientifico publicado ni benchmarks verificables; la validacion empirica es inexistente en la informacion disponible.
-- Entrenado exclusivamente con proteinas humanas: el rendimiento en organismos no humanos es incierto y probablemente degradado.
-- Riesgo de alucinacion biologica: las predicciones de funcion e interacciones son hipotesis computacionales y requieren validacion experimental.
-- Sesgos derivados del dataset: UniProt, STRING y AlphaFold sobrerrepresentan proteinas bien estudiadas, lo que puede infravalorar proteinas poco caracterizadas.
-- Documentacion tecnica escasa: no se detallan hiperparametros, composicion del dataset, ni protocolo de evaluacion.
-- La API de inferencia depende del paquete `protml_sys`, cuya disponibilidad publica no se confirma en la informacion proporcionada.
-- Licencia MIT: permite uso comercial, pero al no haber benchmarks ni validacion independiente, no se recomienda su uso en produccion clinica o farmaceutica sin evaluacion previa.
-- No es un modelo de lenguaje: no procesa texto libre ni mantiene conversaciones; cualquier uso fuera del dominio proteico carece de sentido.
+- Modelo experimental y muy reciente (creado el 8 de diciembre de 2026): sin articulo cientifico publicado, sin benchmarks y con cero descargas, por lo que no existe validacion externa de su calidad.
+- Entrenado exclusivamente con proteinas humanas (UniProt, STRING, AlphaFold): los sesgos del dataset afectaran a la prediccion sobre organismos no humanos.
+- Posible sobreajuste a las distribuciones de las bases de datos de entrenamiento (UniProt y STRING tienen sesgos conocidos hacia proteinas bien estudiadas y hacia pares de interaccion ya reportados).
+- Riesgo de alucinacion o falsos positivos en la prediccion de interacciones: se trata de predicciones probabilisticas y no de evidencia experimental.
+- La model card no documenta metricas de calibracion ni intervalos de confianza.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso ni interaccion conversacional.
+- La "longitud de contexto" (longitud maxima de secuencia o tamano de grafo) no esta documentada; habria que verificarla en el codigo antes de usarlo en produccion.
+- Licencia MIT: permite uso comercial y modificaciones con atribucion; el autor solicita explicitamente citar el trabajo si se utiliza.
+- No se documentan cuantizaciones, despliegues estandar ni latencias, por lo que cualquier uso en produccion requiere validacion propia del rendimiento.
+- El autor indica que el articulo se publicara "proximamente"; la ausencia de documentacion tecnica completa limita la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArjunKattaEng/Protml-Sys-OSSV1
-- Contacto del autor: thunderedstudios605@gmail.com (indicado en la model card)
-- Articulo cientifico: no disponible (el autor indica que esta en preparacion)
-- Repositorio de codigo: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/ArjunKattaEng/Protml-Sys-OSSV1
+- Contacto del autor: thunderedstudios605@gmail.com
+- Paper, blog, repositorio de codigo y demo: no disponibles en la informacion proporcionada.

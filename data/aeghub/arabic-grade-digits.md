@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Arabic grade digits es un modelo de clasificación de imágenes desarrollado por aeghub que lee cuadros individuales de tablas de calificaciones manuscritas en árabe. Concretamente reconoce un número en dígitos arábigo-índicos (٠١٢٣٤٥٦٧٨٩), la letra «غ» para indicar ausencia, un cuadro vacío o escritura que no constituye un número, devolviendo además una puntuación de confianza. El modelo fue entrenado desde cero y cuenta con 129.000 pesos, lo que permite ejecutarlo en un teléfono o en una página web sin servidor.
+Arabic grade digits es un clasificador de imágenes muy pequeno (129.000 pesos, 0,5 MB en ONNX) desarrollado por aeghub para leer una casilla de una tabla de calificaciones manuscrita. Concretamente, identifica un numero escrito en digitos arabe-índicos (٠١٢٣٤٥٦٧٨٩), la letra «غ» que indica ausencia, una casilla vacía o escritura que no es un numero, devolviendo ademas una puntuacion de confianza por componente.
 
-Su relevancia radica en su extrema ligereza (0,5 MB en formato ONNX) y en su enfoque de privacidad: la inferencia ocurre en el dispositivo del usuario y la imagen no se envía a ningún servidor. Está pensado para el ámbito educativo, donde profesores en países arabófonos necesitan digitalizar registros de notas manuscritos de forma rápida y local, con revisión humana para los casos de baja confianza.
+El modelo se ha entrenado desde cero y esta pensado para ejecutarse en el navegador o en un telefono sin servidor: se distribuye como red ONNX y como modulo JavaScript de 0,2 MB con los pesos incrustados. Resuelve un problema acotado de digitalizacion de actas escolares en soporte papel, y su relevancia radica en que permite hacer inferencia local en tiempo real sin sacar las imagenes del dispositivo.
 
-La arquitectura concreta no está detallada en la información disponible, más allá de tratarse de una red neuronal de clasificación de imágenes de 129.000 pesos operando sobre entradas de 1×32×44 píxeles binarios (tinta sobre papel).
+No es un modelo de lenguaje ni un detector de tablas completo: no localiza la casilla, no lee una pagina entera ni nombres; el recorte de la casilla debe hacerse antes de pasarla al modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de clasificación de imágenes (tipo no especificado), entrada 1×32×44 píxeles binarios |
-| Parametros totales | 129.000 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible; se distribuye en ONNX (~0,5 MB) y pesos embebidos en JavaScript (~0,2 MB) |
-| Idiomas soportados | ar (dígitos arábigo-índicos) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX; JavaScript con pesos embebidos (digits.js) |
+| Arquitectura | Red neuronal convolucional (no disponible el detalle de capas) |
+| Parametros totales | 129.000 pesos |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision) |
+| Tipos de cuantizacion | No disponible (se distribuye directamente en ONNX de 0,5 MB, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | ar (digitos arabe-índicos; no soporta digitos occidentales 1, 2, 3) |
+| Licencia | Apache 2.0 (pesos y codigo) |
+| Formato de pesos | ONNX (`model.onnx`, 0,5 MB), JavaScript con pesos incrustados (`digits.js`, 0,2 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal de clasificación de imágenes con 129.000 pesos, entrenada desde cero, que recibe como entrada un parche binario de 1×32×44 píxeles (0 para papel, 1 para tinta) y produce tres cabezas de probabilidad: `tens` (0–9, 0 = ninguno), `unit` (0–9, 10 = «غ», 11 = no es un número, 12 = vacío) y `half` (1 = medio punto). La arquitectura interna concreta no está documentada en la información disponible.
+El modelo es una red neuronal para clasificacion de imagenes que recibe un tensor de entrada llamado `ink` con forma `n x 1 x 32 x 44`, donde 0 representa papel y 1 tinta. Produce tres salidas de probabilidad: `tens` (0-9, con 0 como ausencia), `unit` (0-9, 10 = «غ», 11 = no es un numero, 12 = vacio) y `half` (1 = y medio). Esa descomposicion en tres cabezas permite leer numeros de hasta dos cifras y medios puntos, como «7» o «23,5».
 
-El entrenamiento se basó en 560.000 cuadros generados programáticamente (trazos, renglones, desenfoque, sombras y polvo) y en unos 5.000 cuadros reales procedentes de 12 páginas de registros de notas manuscritos de un único profesor, observadas múltiples veces con pequeñas variaciones. Los datos originales no se incluyen por contener información personal de alumnos. No se menciona uso de RLHF, DPO ni otras técnicas de ajuste por preferencias.
+El entrenamiento se realizo desde cero con dos fuentes de datos: 560.000 casillas generadas programaticamente (trazos, lineas de la tabla, desenfoque, sombras y suciedad) y unas 5.000 casillas extraidas de 12 paginas reales de actas de un unico profesor, reutilizadas con pequenas variaciones. Las paginas originales contienen datos de alumnos y no se incluyen en el paquete. No se indica en la informacion disponible el uso de RLHF, DPO ni tecnicas de ajuste por preferencias.
 
 ## Capacidades
 
-- Reconocimiento de un número manuscrito en dígitos arábigo-índicos (٠١٢٣٤٥٦٧٨٩) dentro de un cuadro individual.
-- Detección de la marca «غ» para indicar ausencia.
-- Detección de cuadros vacíos.
-- Detección de escritura que no constituye un número válido.
-- Soporte de números decimales con medio punto (por ejemplo, «7.5»).
-- Devolución de una puntuación de confianza junto a la lectura.
-- Inferencia local sin servidor: ejecución en Python (onnxruntime, numpy, pillow) y en navegador (digits.js con pesos embebidos).
-- No soporta tool calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje.
+- Clasificacion de una casilla manuscrita con un numero en digitos arabe-índicos (hasta dos cifras) o con media unidad.
+- Deteccion de la marca de ausencia «غ».
+- Deteccion de casillas vacias.
+- Rechazo explicito de escritura que no es un numero (salida `unit` = 11).
+- Salida con nivel de confianza por lectura (`conf`), lo que permite prefijar un umbral de revision manual.
+- Ejecucion local en navegador mediante `digits.js` y en Python mediante `digits.py` con ONNX Runtime.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision general, audio ni capacidades multilingues mas alla del arabe.
+- No detecta ni recorta tablas; el recorte de la casilla (de la mitad de una linea a la mitad de la siguiente) es responsabilidad del usuario.
 
 ## Casos de uso
 
-- Digitalización de registros de notas en el aula: el profesor fotografía una tabla manuscrita, se corta cada cuadro y el modelo lee la nota en local sin enviar imágenes de alumnos a un servidor, lo que facilita el cumplimiento de protección de datos.
-- Aplicación web offline de cálculo de medias: integrando digits.js en una página, el usuario introduce las notas casilla a casilla o desde una imagen y el navegador calcula la media sin conexión.
-- Aplicación móvil de captura de calificaciones: la ligereza de 0,5 MB permite empaquetar el ONNX en una app Android o iOS y ejecutar la inferencia en el propio dispositivo.
-- Filtro previo en pipelines de digitalización: clasificar cuadros como número, ausencia o vacío antes de aplicar un OCR general, rebajando costes computacionales y mejorando la detección de ausencias.
-- Control de calidad en la introducción de datos escolares: la confianza asociada permite marcar los cuadros dudosos (confianza < 0,9) para revisión humana antes de registrar una nota.
-- Prototipado educativo: experimentos y demostraciones sobre reconocimiento de dígitos arábigos manuscritos para investigadores o estudiantes por su bajo coste de entrenamiento e inferencia.
+- Digitalizacion de actas escolares con revision humana: el modelo lee cada casilla recortada y se marca manualmente toda lectura con confianza inferior a 0,9, lo que segun el autor reduce de forma drastica los errores antes de registrar notas.
+- Aplicacion web de captura de notas sin backend: con `digits.js` los pesos van dentro del modulo (0,2 MB), de modo que la imagen del cuaderno no se envia a ningun servidor, algo relevante por privacidad de datos de alumnos.
+- Uso en telefono en zonas con conectividad limitada: al ejecutarse localmente no requiere red ni un servidor de inferencia, y cabe en paginas web moviles sin penalizar la carga.
+- Preprocesado asistido de registros historicos: recortando casillas de escaneos de libros de notas, el modelo puede generar un borrador de tabla de calificaciones que despues se valida.
+- Deteccion de ausencias en listas de clase: la salida «غ» identifica de forma directa las casillas marcadas como ausencia, util para contar faltas en un acta.
+- Validacion de calidad del escaneo: si una casilla devuelve `unit` = 11 o confianza baja, se puede pedir al usuario un mejor encuadre o un recorte distinto antes de continuar.
+- Demostraciones educativas de IA en el navegador: la pagina `index.html` permite escribir en una casilla o subir una imagen y ver la lectura y la confianza, util para ensenar clasificacion de imagenes sin infraestructura.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Cuadros escritos | Leídos correctamente | Con confianza ≥ 0,9 |
-|---|---|---|---|
-| 4 páginas adicionales del mismo profesor | 1.244 | 99,8 % | 94,9 % aceptados, ninguno incorrecto |
-| Dígitos escritos por otras personas (MADBase) | 8.000 | 82,6 % | 55,6 % aceptados, 1,0 % de ellos incorrectos |
+Resultados publicados por el autor en la model card:
 
-- En la primera prueba, ninguno de los 562 cuadros vacíos fue leído como número. El autor advierte que este resultado es algo optimista, porque los errores de una versión anterior en esas páginas guiaron el diseño de más ejemplos de entrenamiento.
-- La segunda prueba pega dígitos del conjunto de test de MADBase en cuadros dibujados y los degrada intencionadamente. MADBase se usó solo para medir, nunca para entrenar.
+| Prueba | Casillas escritas | Leidas correctamente | Con confianza >= 0,9 |
+|---|---|---|---|
+| 4 paginas adicionales del mismo profesor | 1.244 | 99,8% | 94,9% aceptadas, ninguna erronea |
+| Digitos escritos por otras personas | 8.000 | 82,6% | 55,6% aceptadas, 1,0% de ellas erroneas |
+
+En la primera prueba, ninguna de las 562 casillas vacias se leyo como un numero. El autor advierte de que este resultado es algo optimista, porque los errores de una version anterior sobre esas mismas paginas guiaron que se dibujara mas en el generador de datos sinteticos. La segunda prueba toma digitos del conjunto de test de MADBase (datacenter.aucegypt.edu/shazeem), los pega en casillas dibujadas y los degrada a proposito; MADBase se uso solo para medir, nunca para entrenar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en detalle; el tamaño de 0,5 MB indica que es inferior a la de cualquier modelo de lenguaje. En la práctica se ejecuta en CPU.
-- GPU recomendadas: no aplicable; el modelo está diseñado para CPU y dispositivos móviles.
-- Cabe en GPU de consumo: sí, aunque no es necesario; también en CPU, teléfonos y navegadores.
-- Opciones de despliegue: ONNX Runtime (Python), navegador con digits.js, o cualquier runtime compatible con ONNX.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia exclusivamente en CPU: 129.000 pesos y 0,5 MB de modelo, sin necesidad de GPU.
+- Dispositivos objetivo segun el autor: telefono y navegador web.
+- Cabe en cualquier GPU de consumo (RTX 4090 y similares) y en cualquier CPU moderna; no requiere memoria dedicada reseñable.
+- Opciones de despliegue: ONNX Runtime en Python (`onnxruntime`, `numpy`, `pillow`), JavaScript en navegador mediante `digits.js`, y el CLI `python3 digits.py examples/*.png`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Entrada de `model.onnx`: `ink` de forma `n x 1 x 32 x 44`; el preprocesado de referencia esta en la funcion `patch()` de `digits.py`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| aeghub/arabic-grade-digits | 129.000 | Imagen 1×32×44 binaria | Apache 2.0 | Hugging Face (ONNX, JS) |
-| Modelos OCR generales (no disponibles en la información) | no disponible | Imagen de página completa | no disponible | no disponible |
-
-No se dispone de datos en la información proporcionada para comparar con modelos concretos de reconocimiento de dígitos arábigos manuscritos. Las alternativas genéricas de OCR no están caracterizadas aquí y no conviene inventar cifras.
+No se dispone en la informacion proporcionada de modelos comparables de la misma categoria (clasificacion de digitos manuscritos arabe-índicos en casillas de actas escolares) con datos verificables de parametros, contexto, rendimiento, licencia y disponibilidad. Los unicos datos de referencia son los resultados sobre MADBase mencionados en la propia model card, sin cifras publicadas de los sistemas comparados con los que se midio.
 
 ## Limitaciones y advertencias
 
-- El modelo solo lee un cuadro aislado; no localiza la tabla, no lee la página completa ni los nombres.
-- El entrenamiento con escritura real proviene de un único profesor, por lo que se esperan más errores con la caligrafía de otras personas.
-- Está pensado para notas de 0 a 60; los números más largos no se leen.
-- No admite dígitos en formato occidental (1, 2, 3).
-- La puntuación de confianza no es una garantía; conviene revisar manualmente todo cuadro con confianza inferior a 0,9 antes de registrar una nota.
-- Los datos reales usados en entrenamiento contenían información de alumnos y no se distribuyen; no se incluyen esos cuadros en el paquete.
-- Licencia Apache 2.0 para pesos y código, sin restricciones adicionales conocidas para uso comercial.
-- Riesgo de alucinación: no aplica del mismo modo que en modelos generativos, pero una escritura no numérica puede clasificarse erróneamente; de ahí la importancia de la revisión humana.
+- Mayor tasa de error esperable con la letra de otros profesores: las paginas reales de entrenamiento provienen de una sola persona.
+- Disenado para notas de 0 a 60; los numeros mas largos no se leen.
+- No soporta digitos escritos en formato occidental (1, 2, 3).
+- La confianza no es una garantia: el autor recomienda revision humana de las casillas dudosas (confianza inferior a 0,9) antes de registrar una nota.
+- En la prueba con digitos de otras personas solo se acepto el 55,6% de las casillas al umbral 0,9, y un 1,0% de las aceptadas era erronea.
+- No localiza la tabla ni recorta las casillas: hay que entregar la casilla ya recortada de la mitad de una linea a la mitad de la siguiente.
+- No lee nombres ni el contenido completo de una pagina.
+- Licencia Apache 2.0, que permite uso comercial; las paginas reales de actas no se distribuyen con el paquete por contener datos de alumnos.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta (creado el 26 de diciembre de 2026), por lo que no hay evidencia independiente de uso en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aeghub/arabic-grade-digits
+- Modelo en Hugging Face: https://huggingface.co/aeghub/arabic-grade-digits
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- MADBase (conjunto de test usado para medición): https://datacenter.aucegypt.edu/shazeem
+- MADBase (conjunto de digitos manuscritos usados solo para evaluacion): https://datacenter.aucegypt.edu/shazeem

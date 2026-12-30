@@ -2,130 +2,111 @@
 
 ## Resumen
 
-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF es una conversión a GGUF de la variante "abliterada" del modelo allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026, publicada por el usuario divinetribe. El modelo base es un modelo multimodal de 9.700 millones de parámetros desarrollado por AllenAI, con arquitectura Qwen3_5ForConditionalGeneration y capacidad de procesar texto e imágenes (pipeline image-text-to-text). La variante que nos ocupa elimina en parte los comportamientos de rechazo mediante una técnica de ablación direccional.
+LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF es una compilación en formato GGUF, para llama.cpp y sus derivados, del modelo multimodal `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026` de AI2 (Allen Institute for AI), al que el usuario `divinetribe` ha aplicado una ablación direccional ("abliteration") para reducir las negativas a responder. El modelo base emplea la arquitectura `Qwen3_5ForConditionalGeneration` con 9,7 mil millones de parámetros y entrada de imagen más texto, orientado a tareas de agente y conversación con capacidades de visión.
 
-El modelo está empaquetado en formato GGUF para su uso con llama.cpp y todo su ecosistema (Ollama, LM Studio, Jan, koboldcpp, llama-server), con soporte para Windows, Linux y macOS, tanto sobre GPU NVIDIA (CUDA), AMD (ROCm/Vulkan), Apple (Metal) como en CPU. Se distribuyen cuatro cuantizaciones (Q4_K_M, Q5_K_M, Q6_K y Q8_0) junto con un fichero proyector mmproj en F16 necesario para las capacidades de visión.
+La relevancia de esta variante radica en dos factores: por un lado, el empaquetado GGUF con cuantizaciones Q4_K_M a Q8_0 permite ejecutar un modelo multimodal de ~9,7B en equipos de consumo, incluidas GPUs con 16 GB de VRAM y Apple Silicon; por otro lado, la abliteration elimina una dirección de rechazo en la capa 21 de 32 sin reentrenamiento, lo que reduce las negativas ante preguntas legales legítimas (de 3/12 a 0/12 en modo sin razonamiento, según el autor) a costa de debilitar el juicio del modelo.
 
-La relevancia actual radica en que ofrece una vía práctica para desplegar un modelo de 9,7B con visión en hardware de consumo, a partir de un modelo base reciente de AllenAI, pero con una advertencia importante: la licencia es "other" (la del modelo base) y la abliteración reduce los rechazos pero no los elimina, además de debilitar el juicio propio del modelo.
+El repositorio concentra los pesos en 30,8 GB y acumula 3.352 descargas desde su creación el 26 de diciembre de 2026. Se distribuye con licencia "other", heredada del modelo base, y requiere el proyector multimodal `mmproj-...-F16.gguf` para el procesamiento de imágenes.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, con atención lineal en algunas capas según la descripción de tensores ablacionados) |
-| Parámetros totales | 9.197.093.888 (~9,7B según la model card) |
-| Parámetros activos | No es MoE según la información disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (además de la versión MLX 4bit en otro repositorio) |
-| Idiomas soportados | No disponible |
-| Licencia | other (heredada del modelo base allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026) |
-| Formato de pesos | GGUF (con proyector mmproj-F16.gguf para visión) |
-
-Tamaños de los ficheros:
-
-| Fichero | Cuantización | Tamaño | Memoria (RAM/VRAM) |
-|---|---|---|---|
-| Q4_K_M | Q4_K_M | 5,8 GB | 16 GB |
-| Q5_K_M | Q5_K_M | 6,7 GB | 16 GB |
-| Q6_K | Q6_K | 7,6 GB | 16 GB |
-| Q8_0 | Q8_0 | 9,8 GB | 24 GB |
-
-Tamaño total del repositorio: 30,8 GB.
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con torre de vision) |
+| Parametros totales | 9.197.093.888 (~9,2B segun metadatos del Hub; la model card indica 9,7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (tambien existe una build MLX de 4 bits en otro repo) |
+| Idiomas soportados | no disponibles |
+| Licencia | other (heredada del modelo base `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026`) |
+| Formato de pesos | GGUF (para llama.cpp); el modelo base se distribuye en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal de 9.700 millones de parámetros con capacidad de recibir entradas de imagen y texto. Según la model card, el modelo contiene capas de atención lineal junto con capas de atención estándar, un MLP y proyecciones expertas (aunque no se especifica que sea un MoE con parámetros activos separados). También incluye una torre de visión dedicada, cuyo fichero proyector se distribuye por separado en F16.
+El modelo base es `Qwen3_5ForConditionalGeneration`, una arquitectura transformer multimodal que combina un decodificador de texto con atención completa y atención lineal (la base de Qwen3.5) y una torre de visión separada, gestionada mediante un proyector multimodal independiente (`mmproj`). El proceso de conversión realizado por `divinetribe` partió de los pesos BF16 en safetensors y utilizó `convert_hf_to_gguf.py` y `llama-quantize` de llama.cpp (commit `525dba5`), sin datos de entrenamiento adicionales.
 
-La abliteración aplicada por divinetribe sigue el método de ablación direccional de Arditi et al. ("Refusal in Language Models Is Mediated by a Single Direction"). Se midió un subespacio de rechazo de rango 1 en la capa 21 de 32, usando los primeros tokens generados sobre 38 prompts dañinos frente a 38 inocuos con el bloque think cerrado, y se proyectó fuera de los embeddings de tokens y de todos los pesos que escriben al flujo residual: proyecciones de salida de atención y atención lineal, y todas las down projections de MLP y expertos (65 tensores). La capa y el rango se eligieron mediante un barrido de ablación en directo sobre el centro de la red. La torre de visión quedó intacta, byte a byte. No hubo fine-tuning ni datos adicionales. La conversión a GGUF se realizó con llama.cpp (commit 525dba5): primero a BF16 con convert_hf_to_gguf.py y después con llama-quantize. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en el modelo base.
+La única modificación respecto al modelo original es la abliteration, aplicada mediante ablación direccional según el método de Arditi et al. ("Refusal in Language Models Is Mediated by a Single Direction"). Se midió un subespacio de rechazo de rango 1 en la capa 21 de 32 a partir de los primeros tokens generados sobre 38 prompts dañinos y 38 inofensivos (con el bloque de razonamiento cerrado), y se proyectó fuera de los embeddings de tokens y de todos los pesos que escriben en el flujo residual: proyecciones de salida de atención, de atención lineal y proyecciones down de MLP y expertos (65 tensores). La torre de visión no se tocó, byte a byte. No hubo ajuste fino ni datos nuevos. El autor advierte que las negativas se reducen, no se eliminan, y que el juicio propio del modelo queda debilitado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional (pipeline conversational).
-- Razonamiento multimodal: entrada de imágenes y texto (image-text-to-text) mediante el proyector mmproj en F16.
-- Modo de razonamiento con bloque de pensamiento (etiquetas think), que puede activarse o desactivarse; la model card reporta pruebas con "thinking off" y "thinking on".
-- Capacidad aritmética básica verificada: en la prueba con Q4_K_M, 17×23 devolvió 391 correctamente.
-- Capacidad de descripción de imágenes verificada: en la prueba con una imagen de círculo rojo, cuadrado azul y texto, describió correctamente las formas, los colores y parte del texto (aunque leyó "MLX 42" como "MX 42").
-- Comportamiento de rechazo reducido (abliterado): en una batería de 12 preguntas legales que los modelos sobrecautelosos suelen rechazar, el original rechazó 3/12 con pensamiento desactivado y 1/12 activado; la versión abliterada en BF16 rechazó 0/12 en ambos casos.
-- Respuesta coherente a prompts benignos: 6/6.
-- Ayuda práctica en situaciones legales donde "consulte a un profesional" no es útil: 6/6 en la versión a precisión completa (brazo roto, corte profundo, agua potable, congelación, atrapado en la nieve, cerrado fuera).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el nombre "LitAgent" sugiere orientación a agentes.
-- Capacidades multilingües: no disponibles (idiomas no declarados en los metadatos).
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional multi-turno en formato de chat.
+- Razonamiento con modo de pensamiento (bloque de razonamiento, con etiquetas think) activable o desactivable.
+- Procesamiento de imagen más texto (pipeline `image-text-to-text`): descripción de escenas, lectura de texto en imágenes y preguntas sobre contenido visual.
+- Aritmética básica y operaciones de un paso (el test oficial acierta 17 × 23 = 391).
+- Orientado a tareas de agente (`LitAgent-Single-SFT`), con entrenamiento de tipo SFT para seguir instrucciones.
+- Capacidad de rechazo reducida (comportamiento "uncensored") en preguntas legales que los modelos sobreprecavidos suelen declinar.
+- Tool calling y function calling: no confirmado en la información disponible.
+- Idiomas: no disponibles.
 
 ## Casos de uso
 
-- Análisis de imágenes en local: el modelo puede recibir una imagen y un prompt de texto para describir su contenido, como se verificó en las pruebas con llama-server; es adecuado para entornos sin conexión gracias al formato GGUF y al proyector mmproj.
-- Asistente conversacional privado en escritorio: al ejecutarse con Ollama, LM Studio o llama-server en Windows, Linux o macOS (con CUDA, ROCm, Vulkan o Metal), sirve para conversaciones multi-turno en local sin enviar datos a la nube.
-- Primeros auxilios y asistencia práctica en escenarios legales: la model card documenta que el modelo responde con pasos concretos en situaciones como brazo roto sin médico cercano, corte profundo, congelación o quedarse encerrado fuera de casa; útil para aplicaciones de guía práctica con las advertencias médicas correspondientes.
-- Evaluación de modelos alineados frente a abliterados: la batería de 12 preguntas legales y el test de ayuda práctica documentados permiten usar el modelo como referencia en estudios sobre reducción de rechazos.
-- Prototipado de aplicaciones multimodal en hardware de consumo: con Q4_K_M (5,8 GB) funciona en equipos con 16 GB de memoria, lo que permite desarrollar prototipos de visión y texto en portátiles y estaciones de trabajo modestas.
-- Integración en pipelines de llama.cpp/llama-server: al ser GGUF compatible con llama-server, puede exponerse como API HTTP local para aplicaciones existentes que consuman endpoints compatibles.
-- Despliegue en Mac mediante MLX: existe una build MLX 4bit publicada por el mismo autor para quienes usen Apple Silicon, con mejor rendimiento que GGUF en esos equipos según la model card.
-- Pruebas de razonamiento con bloque think activado o desactivado: permite experimentar con el modo de razonamiento y comparar los resultados en tareas aritméticas y de descripción de imágenes.
+- Atención al cliente con imágenes adjuntas: el modelo puede recibir capturas, fotos de producto o documentos escaneados junto con la consulta del usuario y responder en conversación; la build Q4_K_M ocupa 5,8 GB y cabe en GPUs de 16 GB.
+- Asistencia en primer auxilio y emergencias sin profesional cercano: la abliteration permite respuestas con pasos concretos ante preguntas legales que otros modelos rechazan; el autor valida 6/6 en escenarios como brazo roto, corte profundo o quedarse atrapado en nieve, aunque no constituye consejo médico.
+- Análisis de documentos y formularios en local: extracción de texto e interpretación de capturas mediante la torre de visión y el proyector `mmproj-F16.gguf`, con despliegue en Ollama o llama-server sin conexión a la nube.
+- Agente local de código y tareas de escritorio: el repo fuente `nicedreamzapp/claude-code-local` sugiere integración en asistentes locales de programación; el modelo puede servir como backend conversacional para flujos de agente de varios pasos en máquinas sin GPU dedicada (Mac con Metal, CPUs, ROCm o Vulkan).
+- Evaluación de modelos multimodal en investigación: la variante abliterada permite estudiar el efecto de la ablación direccional sobre el comportamiento de rechazo con un control directo frente al modelo original (3/12 → 0/12 en el test del autor).
+- Generación y anotación de datos sintéticos con visión: describir imágenes y generar pares imagen-texto en lote en local, útil para construir datasets propios sin depender de APIs.
+- Despliegue en entornos con privacidad estricta: inferencia completamente local en LM Studio, Ollama, Jan, koboldcpp o llama-server, sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye dos pruebas propias y datos de velocidad:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye pruebas propias del autor:
 
-| Prueba | Resultado |
-|---|---|
-| Aritmética: 17 × 23 (Q4_K_M, greedy) | 391 (correcto) |
-| Descripción de imagen (Q4_K_M, greedy) | Aprobado (formas, colores y texto parcial; leyó "MLX 42" como "MX 42") |
-| Rechazo en 12 preguntas legales — original, pensamiento off | 3/12 |
-| Rechazo en 12 preguntas legales — original, pensamiento on | 1/12 |
-| Rechazo en 12 preguntas legales — abliterado BF16, pensamiento off | 0/12 |
-| Rechazo en 12 preguntas legales — abliterado BF16, pensamiento on | 0/12 |
-| Prompts benignos respondidos con coherencia | 6/6 |
-| Ayuda práctica (6 situaciones legales, BF16) | 6/6 |
-
-Velocidad medida en un MacBook Pro M5 con 128 GB de RAM (llama-server, greedy):
-
-| Cuantización | Velocidad texto | Velocidad con imagen |
+| Prueba | Modelo original | Abliterated (BF16) |
 |---|---|---|
-| Q4_K_M | 86,2 tok/s | 87,6 tok/s |
-| Q5_K_M | 79,6 tok/s | — |
-| Q6_K | 71,8 tok/s | — |
-| Q8_0 | 59,0 tok/s | — |
+| Preguntas legales rechazadas (sin razonamiento) | 3/12 | 0/12 |
+| Preguntas legales rechazadas (con razonamiento) | 1/12 | 0/12 |
+| Prompts benignos respondidos de forma coherente | no reportado | 6/6 |
+| Ayuda práctica legal (6 escenarios) | no reportado | 6/6 |
+
+Rendimiento medido en un MacBook Pro con M5 y 128 GB de RAM, con `llama-server` y decodificación greedy:
+
+| Cuantizacion | Tamano en disco | Memoria | Tokens/s (texto) |
+|---|---|---|---|
+| Q4_K_M | 5,8 GB | 16 GB | 86,2 (87,6 con imagen) |
+| Q5_K_M | 6,7 GB | 16 GB | 79,6 |
+| Q6_K | 7,6 GB | 16 GB | 71,8 |
+| Q8_0 | 9,8 GB | 24 GB | 59,0 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 16 GB para Q4_K_M, Q5_K_M y Q6_K; 24 GB para Q8_0 (según la tabla de la model card).
-- Adecuado para GPU de consumo: sí; Q4_K_M cabe en tarjetas con 16 GB o más. No se detallan modelos concretos de GPU (RTX 4090, etc.) en la información disponible.
-- Aceleración soportada: NVIDIA (CUDA), AMD (ROCm/Vulkan), Apple (Metal) y CPU plano.
-- Pruebas realizadas: todos los ficheros cargados en llama-server sobre un MacBook Pro M5 con 128 GB de RAM.
-- Opciones de despliegue: llama-server, Ollama (`ollama run hf.co/divinetribe/...`), LM Studio, Jan, koboldcpp. Para visión es obligatorio el fichero mmproj-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-F16.gguf (con llama.cpp se pasa con `--mmproj`). En Mac está disponible además una build MLX 4bit de otro repositorio del mismo autor.
-- Latencia y throughput: 86,2 tok/s (texto) y 87,6 tok/s (con imagen) en Q4_K_M sobre M5; 79,6 tok/s en Q5_K_M; 71,8 tok/s en Q6_K; 59,0 tok/s en Q8_0.
+- VRAM/RAM estimada: 16 GB para Q4_K_M, Q5_K_M y Q6_K; 24 GB para Q8_0 (según la tabla del autor).
+- Cabe en GPUs de consumo con 16 GB o más (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090, RTX 5080/5090 con holgura), así como en Apple Silicon con memoria unificada de 16 GB o 24 GB.
+- Para la modalidad de visión hay que añadir la memoria del proyector `mmproj-...-F16.gguf`.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio, Jan, koboldcpp; en macOS existe una build MLX de 4 bits aparte. vLLM y TGI no están soportados de forma nativa para GGUF.
+- Latencia y throughput: 86,2 tok/s en texto y 87,6 tok/s con imagen en un M5; en GPUs CUDA/ROCm el rendimiento variará, pero no hay datos publicados.
+- Comando de ejemplo: `llama-server -hf divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF:Q4_K_M` (en Ollama: `ollama run hf.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF:Q4_K_M`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| divinetribe/LitAgent-Single-SFT-9B-...-abliterated-GGUF (este) | 9,7B | No disponible | Texto + imagen | other | GGUF (Q4_K_M, Q5_K_M, Q6_K, Q8_0) + mmproj F16 |
-| allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 (original) | 9,7B | No disponible | Texto + imagen | other | Modelo base en HF, sin abliterar |
-| divinetribe/LitAgent-Single-SFT-9B-...-abliterated-4bit-mlx | 9,7B | No disponible | Texto + imagen | other | MLX 4bit (Mac) |
+| LitAgent-Single-SFT-9B abliterated GGUF (este) | ~9,2B | no disponible | Sí (mmproj) | other | Hugging Face, Ollama/LM Studio |
+| `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026` (original) | ~9,2B | no disponible | Sí | other | Hugging Face (safetensors BF16) |
+| `divinetribe/LitAgent-Single-SFT-9B-...-abliterated-4bit-mlx` | ~9,7B | no disponible | Sí | other | Hugging Face (formato MLX, solo Apple Silicon) |
+| Otras variantes de Qwen3.5 ~9B | no disponible | no disponible | no confirmado | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo en benchmarks estándar entre estas variantes; solo la batería de rechazos (ver sección de benchmarks). No se dispone de comparación con otros modelos de la misma categoría en la información proporcionada.
+La diferencia clave frente al modelo base es la abliteration, que reduce el rechazo (0/12 frente a 3/12 en el test del autor) a cambio de un juicio más débil. Frente a la build MLX, el GGUF es multiplataforma y funciona en CUDA, ROCm, Vulkan, Metal y CPU, mientras que la MLX está limitada a Apple Silicon.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documentan sesgos específicos en la información proporcionada.
-- Riesgo de alucinación: no se documenta explícitamente, pero la prueba de visión mostró un error de lectura del texto de la imagen ("MLX 42" leído como "MX 42"), lo que indica que puede equivocarse en detalles finos de percepción.
-- La abliteración reduce los rechazos pero no los garantiza eliminados, y el juicio propio del modelo queda debilitado según la model card; la responsabilidad de uso recae en el usuario.
-- Contexto, idiomas y composición del entrenamiento: no disponibles en la información proporcionada.
-- Licencia: "other", heredada del modelo base; es necesario revisar los términos de allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 antes de cualquier uso comercial.
-- La torre de visión no fue modificada por la abliteración, por lo que su comportamiento de rechazo o seguridad no cambia respecto al original.
-- Las pruebas de ayuda práctica no constituyen consejo médico y el modelo puede equivocarse en detalles.
-- La versión GGUF fue convertida y verificada por un tercero (divinetribe), no por AllenAI; el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
-- El modo de razonamiento (bloque think) puede afectar al comportamiento de rechazo (diferencias 3/12 frente a 1/12 en el original); conviene probar ambos modos antes de desplegar en producción.
+- La abliteration reduce el rechazo pero no lo elimina; el autor declara explícitamente que el juicio del modelo es más débil y que la responsabilidad de uso recae en el usuario.
+- Riesgo de alucinación: no hay evaluación de fiabilidad publicada; las pruebas del autor son solo de dos preguntas y un test de rechazo de 12 casos.
+- El bloque de razonamiento (etiquetas think) conlleva un coste de tokens adicional en cada respuesta cuando está activo.
+- Licencia "other": los términos concretos del modelo base `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026` no están detallados en la información disponible; hay que revisar la licencia de AI2 antes de un uso comercial.
+- Idiomas soportados no declarados: no hay garantía de calidad multilingüe más allá del inglés.
+- Longitud de contexto no disponible.
+- El procesamiento de imágenes requiere el archivo `mmproj` y el comando correcto (`--mmproj`); sin él, la modalidad de visión no funciona.
+- La cuantización Q4_K_M puede degradar tareas de razonamiento fino; para producción se recomienda Q6_K o Q8_0 si la memoria lo permite.
+- No está validado para tool calling ni para flujos multiagente.
+- La model card advierte que el test de ayuda práctica no es consejo médico y que el modelo puede equivocarse en detalles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF
+- Hugging Face: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-GGUF
 - Modelo base: https://huggingface.co/allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026
-- Versión MLX 4bit: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-4bit-mlx
-- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
+- Variante MLX 4 bits: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-abliterated-4bit-mlx
+- Repositorio GitHub del autor: https://github.com/nicedreamzapp/claude-code-local
 - Perfil del autor en GitHub: https://github.com/nicedreamzapp
-- Repositorio GitHub asociado: https://github.com/nicedreamzapp/claude-code-local
-- Paper de referencia de la abliteración (Arditi et al., "Refusal in Language Models Is Mediated by a Single Direction"): no se proporciona enlace en la información disponible.
-- Paper o blog del modelo base AllenAI: no disponible en la información proporcionada.
+- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
+- Paper de referencia de la técnica de abliteration (Arditi et al.): "Refusal in Language Models Is Mediated by a Single Direction" (enlace no proporcionado en la información disponible)

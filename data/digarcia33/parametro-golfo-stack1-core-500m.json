@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "digarcia33/parametro-golfo-stack1-core-500m",
+  "slug": "digarcia33-parametro-golfo-stack1-core-500m",
+  "author": "digarcia33",
+  "url": "https://huggingface.co/digarcia33/parametro-golfo-stack1-core-500m",
+  "created_at": "2026-12-30T00:55:08.000Z",
+  "updated_at": "2026-12-30T00:58:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "es",
+    "ca",
+    "gl",
+    "eu"
+  ],
+  "tags": [
+    "safetensors",
+    "parametro-golfo",
+    "minigolfo",
+    "causal-lm",
+    "es",
+    "ca",
+    "gl",
+    "eu",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1948484460,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,93 +2,100 @@
 
 ## Resumen
 
-PocketRUA-0.8B es un checkpoint compacto de tipo Robot-Use Agent (RUA) desarrollado por Derekshiii y afinado a partir de Qwen/Qwen3.5-0.8B, un modelo multimodal de 852.985.920 pesos en precisión bf16. El modelo resuelve el problema de dotar de capacidades de percepción y accionamiento robótico a un checkpoint pequeño, mediante un bucle nativo de tool-calling y el marco `rua_harness`, que combina percepción 3D con un paradigma de "code-as-action".
+PocketRUA-0.8B es un checkpoint de un agente robotico (Robot-Use Agent, RUA) de 0,8B parametros, afinado a partir de Qwen/Qwen3.5-0.8B por el autor Derekshiii. Resuelve el problema de traducir observaciones visuales y consignas en lenguaje natural a acciones ejecutables de robot mediante un marco de "codigo como accion" (code-as-action) denominado `rua_harness`, derivado de Fast-RUA.
 
-Su relevancia actual radica en que demuestra que un modelo de menos de 1.000 millones de parámetros puede alcanzar un 65,77 % de éxito en el benchmark LIBERO-PRO de 16 suites (780 episodios) tras un pipeline de dos fases (SFT de razonamiento-acción y RL con GRPO), entrenado con dos RTX 4090. El contexto de longitud máxima no se indica en la información disponible.
+El modelo se distribuye como VLM image-text-to-text con licencia Apache-2.0 y pesos en safetensors (852.985.920 parametros, 1,9 GB de repositorio). Su relevancia practica es que demuestra que un agente de manipulacion puede entrenarse en hardware de consumo (2 x RTX 4090, 48 GiB) y evaluarse de forma reproducible sobre los benchmarks LIBERO y LIBERO-PRO, con trazas completas publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (tipo `Qwen3_5ForConditionalGeneration`, imagen-texto-a-texto) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en bf16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (VLM transformer; encoder de vision congelado durante SFT) |
+| Parametros totales | 852.985.920 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (precisión bf16; se aporta SHA256SUMS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B y se entrena con el pipeline de dos fases PocketRUA. La fase 1 (SFT de razonamiento-acción) ejecuta 2 épocas sobre el dataset `Fast-RUA-SFT-Action-Reasoning`, con el codificador visual congelado, `enable_thinking=False` y pérdida de entropía cruzada solo sobre turnos del asistente. La fase 2 (RL de invarianza de grounding con presupuesto equilibrado por suite) realiza 50 actualizaciones sobre `trial_id 0–39` con `shuffle_candidates=true`, modo de contexto `fold_receipt` a `visual_limit=14, visual_keep=12`, `suite_min_share=0.15`, KL de baja varianza con β=0.001 y LR coseno de 2.5e-6 a 5e-7.
+PocketRUA-0.8B parte de `Qwen/Qwen3.5-0.8B` en formato bf16 y se entrena en dos etapas mediante el pipeline PocketRUA. La etapa 1 es SFT de razonamiento-accion sobre el dataset `Fast-RUA-SFT-Action-Reasoning`, 2 epocas, con el encoder de vision congelado, `enable_thinking=False` y loss CE solo sobre tokens del assistant. La etapa 2 es RL con GRPO ("Grounding-Invariance Suite-Balanced Clean-RL"): 50 actualizaciones usando los estados `trial_id 0-39`, `shuffle_candidates=true`, `context_mode=fold_receipt` con `visual_limit=14` y `visual_keep=12`, `suite_min_share=0.15`, `low_var_kl` con beta=0.001, LR coseno de 2.5e-6 a 5e-7, `ppo_max_token_len_per_gpu=65536` y `ppo_micro_batch_size_per_gpu=2`.
 
-La innovación técnica principal es la combinación de un bucle nativo de tool-calling en modo no-pensante (`append_only`, sin reordenar candidatos) con el framework `rua_harness` derivado de Fast-RUA, que aplica percepción 3D (SAM3) y un paradigma de código-como-acción. El entrenamiento completo cabe en 2 × RTX 4090 (48 GiB).
+La inferencia se apoya en el marco `rua_harness` (percepcion 3D + code-as-action) y en SAM3, con un bucle unificado de tool-call nativo sin modo thinking (`enable_thinking=false`, contexto `append_only`, `shuffle_candidates=false`). El entrenamiento completo se realizo en 2 x RTX 4090 (48 GiB).
 
 ## Capacidades
 
-- Percepción visual y razonamiento multimodal orientado a manipulación robótica.
-- Generación de acciones mediante código (code-as-action) sobre el entorno `rua_harness`.
-- Tool-calling nativo en bucle conversacional no-pensante (`enable_thinking=false`).
-- Razonamiento multi-turno: media de 13,09 turnos y 1.358,59 tokens generados por episodio en evaluación, con 0 fallos de parseo.
-- Evaluación en 16 suites del benchmark LIBERO-PRO, con tareas de intercambio de objetos, ubicación, colocación y ejecución de tareas.
-- Capacidad de grounding visual invariante aprendida mediante RL con GRPO.
-- Idiomas y modo thinking no documentados en la información disponible.
+- Generacion de texto y razonamiento orientado a la accion robotica en un bucle multi-turno de agente.
+- Vision-lenguaje: procesamiento image-text-to-text para interpretar observaciones visuales del entorno.
+- Tool calling nativo para invocar acciones y utilidades del entorno (`rua_harness`).
+- Agente de uso de robot (code-as-action) con percepcion 3D, grounding de objetos y manipulacion.
+- Razonamiento multi-paso mediante bucle de tool-call (media de 13,09 turnos por episodio en LIBERO-PRO).
+- Capacidades multilingues: no disponible.
+- Modo thinking: desactivado por configuracion (`enable_thinking=false`); no se documenta soporte de audio.
 
 ## Casos de uso
 
-- Automatización de manipulación en entornos simulados LIBERO-PRO: el modelo ejecuta episodios de hasta 13+ turnos con tool-calling y 0 % de fallos de parseo, adecuado para benchmarking reproducible en 2 × RTX 4090.
-- Investigación en agentes robotizados de bajo coste computacional: sirve como línea base de 0.8B parámetros para comparar técnicas de RL (GRPO) frente a modelos de varios miles de millones, con entrenamiento factible en GPUs de consumo.
-- Prototipado de código-como-acción: integración en pipelines de investigación que traduzcan observaciones visuales en llamadas a habilidades robóticas concretas mediante el framework `rua_harness`.
-- Evaluación estandarizada en suites LIBERO-PRO (Swap, Object, Lan, Task) con partición de trial_id disjunta entre entrenamiento y prueba, útil para validar métodos de grounding invariante.
-- Componente de agente multimodal en cadenas de tool-calling de contexto corto: su modo `append_only` y su perfil no-pensante encajan en sistemas que requieren respuestas deterministas y baja latencia.
-- Extensión a tareas de percepción 3D con SAM3: sirve para segmentación de objetos y planificación de interacción en escenarios de investigación robótica.
+- Manipulacion robotica en simulacion LIBERO/LIBERO-PRO: el modelo ejecuta tareas de los conjuntos Spatial, Object, Goal y Long mediante el marco `rua_harness`, con un rendimiento medio del 72,9 % en 2.000 episodios.
+- Evaluacion reproducible de agentes en investigacion: las trazas, imagenes y estados MuJoCo publicados permiten reproducir y auditar los 2.000 episodios, con `check.py` del leaderboard (`READY to upload`) y auditoria CPU MuJoCo.
+- Investigacion en grounding de objetos: el entrenamiento en suite equilibrada (`suite_min_share=0.15`) y la suite "Grounding-Invariance" evitan el colapso a suites faciles, util para estudiar robustez de grounding (68,21 % en Object de LIBERO-PRO).
+- Bucle de agente con tool-call en entornos controlados: integracion en pipelines que llamen a herramientas del entorno con contexto `append_only` y `enable_thinking=false`, con una media de 1.358,59 tokens generados por episodio y 0 fallos de parseo.
+- Investigacion en RL/GRPO aplicado a robotica: el modelo y los configs de entrenamiento (SFT y RL) sirven de receta reproducible para experimentos con 2 x RTX 4090.
+- Evaluacion zero-leakage en tareas nuevas: los `trial_id 45-49` (780 episodios validos, estrictamente disjuntos de los estados de entrenamiento) sirven como protocolo de generalization para nuevos entornos.
+- Prototipado de agentes de robot de bajo presupuesto: al ser un checkpoint de 0,8B en bf16 (1,9 GB), puede usarse en entornos de desarrollo con un solo GPU de consumo para pruebas de bucle de agente.
 
 ## Benchmarks y rendimiento
 
-Evaluación zero-leakage en LIBERO-PRO 16-Suite, 780 episodios (trial_id 45–49):
+LIBERO (leaderboard RUA, 2.000 episodios; `trial_id 40-49` son 400 episodios estrictamente held-out):
 
-| Conjunto | Éxito | Episodios |
-|---|---:|---:|
-| Overall | 65,77 % (513/780) | 780 |
-| Swap | 60,50 % (121/200) | 200 |
-| Object | 68,21 % (133/195) | 195 |
-| Lan | 73,50 % (147/200) | 200 |
-| Task | 60,54 % (112/185) | 185 |
+| Split | Average | Spatial | Object | Goal | Long |
+|---|---:|---:|---:|---:|---:|
+| Full 2.000 (`trials 0-49`) | 72,9 % (1458/2000) | 86,6 % (433/500) | 86,6 % (433/500) | 73,4 % (367/500) | 45,0 % (225/500) |
+| Held-out 400 (`trials 40-49`) | 73,75 % (295/400) | 86,0 % (86/100) | 87,0 % (87/100) | 72,0 % (72/100) | 50,0 % (50/100) |
 
-Métricas adicionales por episodio: media de 1.358,59 tokens generados, 13,09 turnos y 0 fallos de parseo.
+LIBERO-PRO 16 suites (780 episodios, `trial_id 45-49`, zero-leakage, tool-call nativo sin thinking):
+
+| Overall (780) | Swap (200) | Object (195) | Lan (200) | Task (185) | Mean Gen Tok/ep | Mean Turns/ep | Parse Fail |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 65,77 % (513/780) | 60,50 % (121/200) | 68,21 % (133/195) | 73,50 % (147/200) | 60,54 % (112/185) | 1.358,59 | 13,09 | 0 |
+
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en bf16: aproximadamente 1,71 GB de pesos (852.985.920 × 2 bytes) más activaciones y KV cache.
-- Entrenamiento de referencia en 2 × RTX 4090 (48 GiB), según la model card.
-- Despliegue en GPU de consumo viable (RTX 4090, y previsiblemente GPUs con 8 GB o más en cuantizaciones reducidas, aunque la cuantización no está documentada).
-- Compatible con stacks de inferencia de transformers para `Qwen3_5ForConditionalGeneration`; vLLM, llama.cpp, Ollama o TGI no se han verificado en la información disponible.
-- Latencia y throughput no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; los pesos en bf16 ocupan 1,9 GB de repositorio (852.985.920 parametros), mas el estado del marco `rua_harness` y SAM3.
+- GPU recomendadas: el entrenamiento se documento en 2 x RTX 4090 (48 GiB); para inferencia y evaluacion puede usarse una unica GPU de consumo, aunque el autor no publica requisitos de VRAM de inferencia.
+- Cabe en GPU de consumo: si, al tratarse de un modelo de 0,8B (segun el tamano de pesos), aunque se recomienda verificar la memoria adicional del harness y de SAM3.
+- Opciones de despliegue: el autor documenta el script `rl/scripts/eval_2b_recipeb_rl.sh` y el repositorio `REPRODUCE.md`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma directa; el benchmark reporta 1.358,59 tokens generados y 13,09 turnos por episodio en LIBERO-PRO, pero sin tiempos de reloj.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia |
-|---|---|---:|---|---|
-| PocketRUA-0.8B | 852.985.920 | No disponible | 65,77 % en LIBERO-PRO (780 episodios) | Apache-2.0 |
-| Qwen/Qwen3.5-0.8B (base) | 852.985.920 | No disponible | No disponible | No disponible |
-| Alternativas RUA de mayor tamaño | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PocketRUA-0.8B | 852.985.920 | no disponible | LIBERO 72,9 %; LIBERO-PRO 65,77 % | Apache-2.0 | HF, ModelScope |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | no disponible | no disponible | HF |
+| Fast-RUA (referencia) | no disponible | no disponible | no disponible | no disponible | GitHub/arXiv |
+
+No se dispone de benchmarks comparables de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio recién creado (2026-12-24) con 0 descargas y 0 likes: aún no existe validación externa de la comunidad.
-- El rendimiento de 65,77 % corresponde exclusivamente a LIBERO-PRO; no hay evidencia de generalización a entornos robóticos reales ni a otras tareas.
-- Es un modelo especializado en agentes robotizados; su utilidad en tareas generales de texto o visión sin el framework `rua_harness` no está documentada.
-- Riesgo de alucinación no evaluado en la información disponible.
-- Idiomas soportados y sesgos no documentados.
-- Requiere dependencias externas (`rua_harness`, SAM3, LIBERO-PRO) para reproducir la evaluación.
-- Verificación de integridad mediante `sha256sum -c SHA256SUMS`, conveniente en producción.
-- Licencia Apache-2.0 permite uso comercial, pero los modelos base y frameworks derivados pueden tener sus propios términos no detallados aquí.
+- Riesgo de alucinacion en la generacion de codigo/acciones: el modelo es un agente code-as-action; en LIBERO-PRO no se reportan fallos de parseo (0), pero no se miden errores semanticos.
+- Rendimiento dependiente del harness: los resultados solo son validos con el marco `rua_harness` y SAM3; no se reportan metricas como VLM generico.
+- Tareas de horizonte largo: el rendimiento cae a 45,0 % en Long (LIBERO) y a 60,54 % en Task (LIBERO-PRO), inferior a las suites cortas (86,6 % en Spatial/Object).
+- Idiomas y contexto: no disponibles; no se debe asumir cobertura multilingue.
+- Uso comercial: permitido bajo Apache-2.0, pero verificar la licencia de los componentes de terceros (Fast-RUA, SAM3) y del modelo base.
+- Reproducibilidad: se recomienda validar la integridad de los pesos con `sha256sum -c SHA256SUMS` y replicar la evaluacion exacta (`enable_thinking=false`, `append_only`, `shuffle_candidates=false`); variaciones pueden alterar los resultados.
+- Sesgos: no se documentan sesgos; en simulacion robotica pueden aparecer sesgos de tarea o de entorno no medidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Derekshiii/PocketRUA-0.8B
-- Repositorio PocketRUA: https://github.com/derekshiii/PocketRUA
-- Fast-RUA (paper): https://arxiv.org/abs/2612.06021
-- Fast-RUA (repo): https://github.com/roboterax/Fast-RUA
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo en Hugging Face: https://huggingface.co/Derekshiii/PocketRUA-0.8B
+- Espejo en ModelScope: https://www.modelscope.cn/models/derekShi/PocketRUA-0.8B
+- Repositorio de codigo: https://github.com/derekshiii/PocketRUA
+- Dataset de evaluacion LIBERO: https://huggingface.co/datasets/Derekshiii/pocketrua-0-8b-libero-eval-results
+- Paper Fast-RUA: https://arxiv.org/abs/2612.06021
+- Repositorio Fast-RUA: https://github.com/roboterax/Fast-RUA
+- Evaluador del leaderboard: Littleor/RUA-Leaderboards

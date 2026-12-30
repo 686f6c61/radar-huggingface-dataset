@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 142,
+  "downloads_30d": 145,
   "trending_score": 0,
   "parameters": 15139994336,
   "parameters_human": "15.14B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Beling86/Ling3.0-Flash-3.6BPW",
+  "renamed_at": "2026-12-30T02:50:31.919Z",
   "benchmarks": [],
   "sources": []
 }

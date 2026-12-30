@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "id": "LGTEAMai/Nano-1.4-Fast-1229",
+  "slug": "lgteamai-nano-1-4-fast-1229",
+  "author": "LGTEAMai",
+  "url": "https://huggingface.co/LGTEAMai/Nano-1.4-Fast-1229",
+  "created_at": "2026-12-29T22:50:25.000Z",
+  "updated_at": "2026-12-29T23:00:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "nano",
+    "lgteamai",
+    "small-language-model",
+    "chat",
+    "bilingual",
+    "reasoning",
+    "conversational",
+    "en",
+    "ru",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 594334080,
+  "parameters_human": "594.3M",
+  "storage_bytes": 1189043177,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "ARC-Easy",
+      "value": 53.2
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "ARC-Challenge",
+      "value": 31.2
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "HellaSwag",
+      "value": 37.6
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "PIQA",
+      "value": 66.2
+    },
+    {
+      "task": null,
+      "dataset": "SciQ",
+      "metric": "SciQ",
+      "value": 88.3
+    },
+    {
+      "task": null,
+      "dataset": "Winogrande",
+      "metric": "Winogrande",
+      "value": 53.4
+    }
+  ],
+  "sources": []
+}

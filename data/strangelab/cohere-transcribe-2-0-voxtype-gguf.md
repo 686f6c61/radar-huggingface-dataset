@@ -2,116 +2,114 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Voxtype GGUF es una cuantizacion mixta en formato GGUF del modelo de reconocimiento automatico del habla Cohere Transcribe 2.0 (CohereLabs), preparada por Strange Lab para su uso directo con Voxtype, una herramienta de dictado local para Linux. El archivo empaqueta el modelo de 2B parametros en un unico fichero de 1,59 GB con precision mixta Q4_K/Q8_0, pensado para equipos con poca memoria que no pueden cargar la variante Q8 completa de 2,35 GB.
+Cohere-Transcribe-2.0-Voxtype-GGUF es una cuantizacion en formato GGUF del modelo de reconocimiento automatico del habla Cohere Transcribe 2.0, publicada por el usuario strangelab y empaquetada especificamente para su uso con Voxtype, un motor de dictado local para Linux. El archivo principal, `cohere-transcribe-2.0-Q4_K-Q8_0.gguf`, ocupa 1,59 GB y esta pensado como alternativa al archivo Q8 de 2,35 GB cuando la memoria disponible es limitada, manteniendo el modelo base de 2.147 millones de parametros.
 
-La relevancia practica del modelo reside en que permite dictado multilingue (ingles, aleman, frances y espanol) completamente local, sin servidor de transcripcion separado, y con una huella de memoria de aproximadamente 1,8 GiB de pico residente segun las mediciones del autor. No se trata de un paquete de llama.cpp server, sino de un fichero consumido por el motor nativo de Voxtype.
+El modelo resuelve la transcripcion de voz a texto de forma totalmente local, sin servidor de transcripcion separado, y esta validado en Linux ARM64 con X11, incluyendo arquitecturas Apple M4 mediante Metal. Soporta cuatro idiomas: ingles, aleman, frances y espanol. Su relevancia actual radica en que permite dictado offline con un modelo de 2B en equipos de consumo, con un WER combinado declarado del 2,142 % en 48 clips de cuatro idiomas.
 
-El modelo base tiene 2.147.302.279 parametros, licencia Apache 2.0 y esta orientado exclusivamente a automatic-speech-recognition, no a generacion de texto general.
+La ficha describe el artefacto cuantizado y su integracion en Voxtype; los datos de arquitectura interna y entrenamiento del modelo base CohereLabs/cohere-transcribe-2.0 no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de reconocimiento automatico del habla (ASR); detalles de arquitectura interna no disponibles en la informacion proporcionada |
-| Parametros totales | 2.147.302.279 (2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio; ventana de audio no especificada) |
-| Tipos de cuantizacion | GGUF con precision mixta Q4_K/Q8_0 (104 tensores Q5_K sustituidos por Q8_0, 1.675 tensores verificados frente a Q4_K_M) |
+| Arquitectura | No disponible (modelo ASR base de CohereLabs; artefacto distribuido en GGUF) |
+| Parametros totales | 2.147.302.279 (2,147 B) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF mixta Q4_K-Q8_0 (archivo de 1,59 GB); el autor menciona tambien una variante Q8 de 2,35 GB y una opcion Nano de menor memoria |
 | Idiomas soportados | Ingles (en), aleman (de), frances (fr), espanol (es) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero unico de 1,59 GB) |
+| Formato de pesos | GGUF (archivo unico `cohere-transcribe-2.0-Q4_K-Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es CohereLabs/cohere-transcribe-2.0, un sistema de reconocimiento automatico del habla con 2.147 millones de parametros. La informacion disponible no detalla la arquitectura interna (tipo de encoder/decoder, mecanismo de atencion ni datos de entrenamiento), por lo que estos datos deben considerarse no disponibles.
+No se dispone de informacion sobre la arquitectura interna del modelo base CohereLabs/cohere-transcribe-2.0 ni sobre sus datos de entrenamiento, numero de tokens, composicion del dataset o tecnicas de ajuste (RLHF, DPO, etc.) en la informacion proporcionada. El artefacto publicado es una cuantizacion mixta Q4_K-Q8_0 de ese modelo base, con relacion `base_model:quantized` declarada en los metadatos.
 
-La version publicada por Strange Lab no implica reentrenamiento alguno: parte de la conversion Q4_K_M de Handy (handy-computer/cohere-transcribe-2.0-gguf) y sustituye los 104 tensores de tipo Q5_K, que Voxtype 1.4.2 rechaza (tensor type 13), por tensores Q8_0 equivalentes. Los 1.675 tensores restantes se verificaron frente a la conversion Q4_K_M original. El resultado es un fichero de precision mixta que el motor nativo de Voxtype puede cargar en CPU.
+El empaquetado esta orientado a Voxtype, un motor de dictado nativo para Linux que ejecuta la inferencia en CPU o en Metal segun la configuracion. El autor documenta una comparativa de rendimiento entre ambos motores en un Apple M4: con `--cpu`, el tiempo mediano por comando WAV (incluyendo carga) es de 0,985 s, frente a 5,435 s en Metal, lo que supone un 82,8 % de tiempo ahorrado por clip con CPU. En las 12 muestras inglesas probadas, las transcripciones de CPU y Metal fueron identicas en 12 de 12 casos.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en cuatro idiomas: ingles, aleman, frances y espanol.
-- Dictado local en Linux sin necesidad de servidor de transcripcion externo.
-- Integracion con Voxtype 1.4.2 mediante motor nativo en CPU.
-- Seleccion explicita del idioma hablado mediante configuracion (`en`, `de`, `fr`, `es`).
-- Transcripcion desde fichero de audio (WAV mono a 16 kHz) mediante el comando `voxtype transcribe`.
-- Soporte de insercion de texto mediante xdotool y fallback a portapapeles con xclip.
-- Tags del repositorio orientados a ARM64 y Linux.
-- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes: es un modelo exclusivamente ASR.
+- Reconocimiento automatico del habla (ASR) multilingue en ingles, aleman, frances y espanol.
+- Dictado local en Linux sin servidor de transcripcion independiente.
+- Ejecucion en CPU nativa y en Metal; el autor reporta ventaja de CPU sobre Metal en su entorno de prueba (Apple M4).
+- Deteccion automatica de idioma (`language = "auto"`) y seleccion explicita por idioma (`en`, `de`, `fr`, `es`).
+- Integracion con el filtrado de muletillas de Voxtype (`filter_filler_words`), con reglas especificas para aleman que preservan *er*, *um* y *eh*.
+- Procesamiento de audio mono a 16 kHz en formato WAV mediante el comando `voxtype transcribe`.
+- No se documentan capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Dictado en editores de texto en Linux: configurar Voxtype con el modelo y dictar directamente en el cursor del editor; el modelo transcribe la voz y la herramienta inserta el texto. Adecuado por su bajo consumo de memoria (1803 MiB de pico medidos).
-- Transcripcion de audiolibros y grabaciones cortas: el autor lo evaluo con lecturas de audiolibros de 4 a 20 segundos; sirve para convertir notas de voz en texto en equipos ARM64.
-- Entornos con poca RAM: con un pico de 1,8 GiB frente a 2,76 GiB de la variante Q8 2B, es la opcion intermedia entre la variante Q8 y el modelo Nano (697 MiB de pico) para maquinas limitadas.
-- Flujos de trabajo multilingues en oficina: dictado en espanol, frances, aleman o ingles cambiando el parametro `language` en config.toml.
-- Automatizacion por linea de comandos: procesar ficheros WAV mono a 16 kHz con `voxtype transcribe` dentro de scripts de conversion de audio a texto.
-- Pruebas y prototipos en CPUs ARM64 virtuales: el autor valido el modelo en tres CPUs ARM64 virtuales con 6 GiB de RAM, lo que lo hace util para entornos de desarrollo con recursos restringidos.
-- Alternativa sin servidor en infraestructura de escritorio: elimina la necesidad de desplegar un servicio de transcripcion dedicado en equipos individuales.
+- Dictado de texto en escritorio Linux: con `language` configurado y el cursor en un editor vacio, Voxtype transcribe frases habladas directamente al editor; el modelo de 1,59 GB cabe en equipos con memoria limitada donde el Q8 de 2,35 GB no es viable.
+- Transcripcion por lotes de archivos WAV: el comando `voxtype transcribe example.wav` permite procesar grabaciones mono de 16 kHz sin levantar un servidor, util en scripts de linea de comandos.
+- Dictado multilingue en entornos de desarrollo: soporte de en, de, fr y es con seleccion explicita de idioma, adecuado para equipos que alternan entre idiomas de trabajo.
+- Uso en Linux ARM64 (por ejemplo, portatiles con SoC ARM): el autor valida el motor CPU nativo en Debian ARM64 con X11, lo que permite dictado en hardware sin GPU dedicada.
+- Preservacion de palabras funcionales en aleman: con `[text] language = "de"` y `filter_filler_words = true`, el pipeline conserva *er*, *um* y *eh* reconocidos, relevante para dictado tecnico en aleman donde esas palabras forman parte de la frase ("um die Datenbank zu migrieren").
+- Transcripcion de reuniones y audiolibros en ingles y aleman: el autor prueba dos extractos de reuniones AMI (ES2004b e IS1009b) y cuatro lecturas de audiolibros alemanes, escenario representativo de actas y subtitulado offline.
+- Integracion en flujos de accesibilidad: dictado local sin enviar audio a la nube, con latencia inferior a 1 s por clip en CPU segun la medicion del autor.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados por terceros). La evaluacion se realizo con Voxtype 1.4.2 en tres CPUs ARM64 virtuales con 6 GiB de RAM, sobre 48 clips (12 por idioma) de audiolibros: LibriSpeech clean validation para ingles y Multilingual LibriSpeech dev para frances, aleman y espanol.
+Resultados declarados por el autor del artefacto (no verificados):
 
-| Idioma | Palabras de referencia | Errores mezcla Q4_K/Q8_0 | Errores Q8 2B | Errores Nano |
-|---|---:|---:|---:|---:|
-| Ingles | 258 | 0 | 0 | 0 |
-| Frances | 457 | 17 | 17 | 22 |
-| Aleman | 374 | 7 | 7 | 8 |
-| Espanol | 405 | 8 | 9 | 12 |
-| Total | 1.494 | 32 | 33 | 42 |
+| Prueba | Metrica | Valor |
+|---|---|---|
+| LibriSpeech clean validation + MLS dev (48 clips, cuatro idiomas) | WER agrupado (%) | 2,142 |
+| LibriSpeech clean validation (12 clips en, 12 hablantes, Blood Hex 4.0.0-beta.7, Apple M4) | Tiempo mediano comando WAV con `--cpu`, incluyendo carga (s) | 0,985 |
+| Misma prueba | Tiempo mediano comando WAV en Metal, incluyendo carga (s) | 5,435 |
+| Misma prueba | Tiempo ahorrado por clip con `--cpu` frente a Metal (%) | 82,8 |
+| Misma prueba | Transcripciones identicas CPU/Metal | 12 de 12 |
+| Misma prueba | WER en CPU sobre 190 palabras de referencia (%) | 0,526 |
+| MLS aleman test (4 hablantes seleccionados, Voxtype 1.4.4 auto, Linux ARM64, editor GTK) | Objetivos reconocidos (*er* y *um*) de 6 pronunciados | 5 |
+| Misma prueba | Retenidos con limpieza por defecto de 5 reconocidos | 0 |
+| Misma prueba | Retenidos con filtro desactivado de 5 reconocidos | 5 |
+| Misma prueba | Retenidos con limpieza alemana de 5 reconocidos | 5 |
 
-| Metrica | Valor |
-|---|---|
-| WER agrupado (pooled) mezcla Q4_K/Q8_0 | 2,142 % |
-| WER agrupado Q8 2B | 2,21 % |
-| WER agrupado Nano | 2,81 % |
-| Coincidencia de texto exacta mezcla vs Q8 2B | 45 de 48 clips |
-| Intervalo bootstrap 95 % (mezcla vs Q8) | -0,21 a 0,00 puntos porcentuales |
-| Intervalo bootstrap 95 % (mezcla vs Nano) | -1,40 a 0,00 puntos porcentuales |
-| Memoria residente pico mediana (mezcla) | 1.803 MiB |
-| Memoria residente pico mediana (Q8 2B) | 2.764 MiB |
-| Memoria residente pico mediana (Nano) | 697 MiB |
+Tabla complementaria de palabras que llegan al editor con ASR automatico:
 
-El autor advierte que un solo error de diferencia no establece una ventaja de precision y que el solapamiento con datos de entrenamiento es desconocido. No hay datos de latencia ni de throughput mas alla de estas mediciones.
+| Palabras | Limpieza por defecto | Filtro desactivado | Limpieza alemana |
+|---|---:|---:|---:|
+| *er* y *um* alemanes | 0 | 5 | 5 |
+| *uh* ingles | 0 | 5 | 0 |
+| *um* ingles | 0 | 5 | 5 |
+
+No hay datos de benchmarks del modelo base frente a otros modelos ASR en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: pico residente mediano de 1.803 MiB medido durante dictado (excluye arranque y no es un minimo de RAM); el fichero ocupa 1,59 GB en disco.
-- CPU: probado con exito en tres CPUs ARM64 virtuales con 6 GiB de RAM usando el motor nativo de Voxtype en Debian ARM64.
-- GPU: no disponible; el autor solo probo motor CPU nativo, no se documenta uso de GPU.
-- Cabe en equipos de escritorio y portatiles con 4 GiB de RAM o mas; la variante Nano (697 MiB pico) queda para equipos con menos memoria.
-- Despliegue: Voxtype 1.4.2 o superior en Linux (X11 probado). No es un paquete de llama.cpp server ni se documenta compatibilidad con vLLM, Ollama ni TGI.
-- Dependencias de escritorio en X11: xdotool para escritura directa y xclip para fallback a portapapeles; sin xclip, los textos con caracteres no ASCII (frances, aleman, espanol) no se insertaron en las pruebas del autor.
-- Latencia y throughput: no disponibles; solo se midio memoria y exactitud.
+- VRAM/memoria para inferencia: el archivo principal pesa 1,59 GB (cuantizacion mixta Q4_K-Q8_0); la variante Q8 ocupa 2,35 GB. El autor indica que el modelo de 2B es la opcion cuando el Q8 consume demasiada memoria y que la opcion Nano usa menos memoria aun.
+- GPU recomendadas: no disponibles para CUDA; el autor solo documenta ejecucion en CPU y Metal (Apple M4).
+- Cabe en hardware de consumo: si, segun el autor, en un Apple M4 y en Debian ARM64 con CPU nativa; no se especifican modelos de GPU NVIDIA.
+- Opciones de despliegue: Voxtype (motor `engine = "cohere"`), instalacion manual con Hugging Face CLI (`hf download`). El autor advierte explicitamente de que "este archivo no es un paquete de servidor llama.cpp".
+- Latencia y throughput: mediana de 0,985 s por comando WAV en CPU (incluyendo carga) y 5,435 s en Metal, sobre 12 clips ingleses de LibriSpeech clean validation en un Apple M4. No hay datos de throughput en tokens/s ni de VRAM medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Pico de memoria medido | WER agrupado | Licencia | Uso |
-|---|---|---|---|---|---|---|
-| Cohere Transcribe 2.0 Voxtype GGUF (Q4_K/Q8_0) | 2B | GGUF | 1.803 MiB | 2,142 % | Apache 2.0 | Voxtype en Linux |
-| Cohere Transcribe 2.0 Q8 2B (misma base, cuantizacion Q8) | 2B | GGUF | 2.764 MiB | 2,21 % | Apache 2.0 | Voxtype en Linux |
-| Cohere Transcribe 2.0 Nano (variante pequena) | No disponible | GGUF | 697 MiB | 2,81 % | Apache 2.0 | Voxtype en Linux |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| strangelab/Cohere-Transcribe-2.0-Voxtype-GGUF (esta ficha) | 2,147 B | No disponible | WER 2,142 % en 48 clips de 4 idiomas; 0,526 % WER CPU en 12 clips ingleses | Apache 2.0 | Hugging Face, 2.843 descargas, 0 likes |
+| Variante Q8 de Cohere Transcribe 2.0 para Voxtype | No disponible (mismo modelo base, 2,35 GB) | No disponible | No disponible | Apache 2.0 | Mencionada por el autor |
+| Opcion Nano para Voxtype | No disponible (menor memoria) | No disponible | No disponible | No disponible | Mencionada por el autor |
+| Whisper (instalado por defecto en Voxtype 1.4.2) | No disponible | No disponible | No disponible | No disponible | Incluido en Voxtype |
 
-Alternativas de otros desarrolladores (Whisper, etc.): no disponibles en la informacion proporcionada. Voxtype 1.4.2 arranca con Whisper por defecto en un perfil limpio, pero no se aportan datos comparativos de rendimiento.
+Comparativa cuantitativa con alternativas externas: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluacion limitada: solo 48 clips de audiolibros en cuatro idiomas, una muestra por hablante; no se probo conversacion general ni otras condiciones acusticas.
-- Solapamiento con datos de entrenamiento desconocido; los WER pueden no ser representativos en dominios fuera de audiolibros.
-- Requiere seleccionar el idioma explicitamente; no se documenta deteccion automatica de idioma.
-- En X11, con xdotool solo, los textos con caracteres no ASCII (frances, aleman, espanol) no se insertaron; es necesario instalar xclip y configurar driver_order y fallback_to_clipboard.
-- El fallback a portapapeles sustituye el contenido del portapapeles; precaucion con historial de portapapeles al dictar texto sensible.
-- El detector de energia puede descartar grabaciones muy silenciosas; duplicar la amplitud recupero las palabras en la prueba, pero el exceso de ganancia puede saturar.
-- No es un paquete de llama.cpp server; no se documenta uso con vLLM, Ollama ni TGI.
-- Licencia Apache 2.0: permite uso comercial, pero se deben conservar NOTICE y LICENSE y las atribuciones a CohereLabs y a Handy.
-- Los resultados de benchmarks fueron declarados por el autor y marcados como no verificados ("verified": false).
+- El artefacto es una cuantizacion mixta Q4_K-Q8_0, por lo que puede presentar perdida de precision frente al modelo base CohereLabs/cohere-transcribe-2.0; no se publican metricas comparativas entre cuantizaciones.
+- La instalacion es manual: Voxtype 1.4.2 arranca con Whisper en un perfil limpio y este archivo debe descargarse e instalarse aparte.
+- En Voxtype 1.4.4 la bandeja del sistema no ofrece selector de idioma para este archivo; el autor indica ejecutar `voxtype config select-model` y `voxtype config set cohere.language de` por separado y reiniciar.
+- El filtrado por defecto de muletillas elimina palabras funcionales alemanas (*er*, *um*) y muletillas inglesas (*uh*, *um*); hay que configurar la limpieza alemana o desactivar `filter_filler_words`.
+- En frases que mezclan idiomas, el autor reporta que el modo automatico renderizo parte de una frase en ingles como aleman en un ejemplo aleman-ingles.
+- El WER de 2,142 % se mide sobre corpus de lectura limpia (LibriSpeech clean y MLS dev), lo que no representa condiciones de ruido, acentos o conversacion espontanea.
+- El modelo cubre solo en, de, fr y es; no hay soporte de otros idiomas en los metadatos.
+- Los resultados de benchmark estan declarados por el autor con `verified: false` y no han sido verificados de forma independiente.
+- Licencia Apache 2.0: permite uso comercial con atribucion y conservacion de avisos, pero no se han publicado datos del modelo base sobre sesgos, alucinacion o limitaciones de contexto.
 
 ## Enlaces
 
-- [Hugging Face: strangelab/Cohere-Transcribe-2.0-Voxtype-GGUF](https://huggingface.co/strangelab/Cohere-Transcribe-2.0-Voxtype-GGUF)
-- [Modelo base: CohereLabs/cohere-transcribe-2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)
-- [Conversion Q4_K_M de Handy](https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/tree/c5ee570b152bafdede71a08da15a10526d889209)
-- [Dataset LibriSpeech clean validation](https://huggingface.co/datasets/openslr/librispeech_asr)
-- [Dataset Multilingual LibriSpeech dev](https://huggingface.co/datasets/facebook/multilingual_librispeech)
-- NOTICE y LICENSE incluidos en el repositorio del modelo
-- SHA-256 del fichero: `b72ba444273b4f14499a51a831110c7a69acfb4eb751c14a65f9dc8e0c7aac06`
+- Hugging Face: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-Voxtype-GGUF
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset MLS: https://huggingface.co/datasets/facebook/multilingual_librispeech
+- Repositorio Voxtype (seleccion de idioma): https://github.com/peteonrails/voxtype
+- Dataset ASR Code Switch (ejemplo aleman-ingles): https://huggingface.co/datasets/Perle-ai/ASR_Code_Switch

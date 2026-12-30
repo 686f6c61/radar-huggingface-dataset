@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Mistral-5-Nano-BF16-GGUF es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario KNTO-PAWR en Hugging Face, derivado de un modelo de la familia Mistral-5 Nano. Se trata de una conversión de pesos a BF16/GGUF orientada a la ejecución local mediante runtimes compatibles con llama.cpp y similares. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, se creó el 26 de diciembre de 2026 y no incluye pipeline declarado ni idiomas soportados.
+Mistral-5-Nano-BF16-GGUF es una conversión a formato GGUF en precisión BF16 del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario KNTO-PAWR el 26 de diciembre de 2026. El modelo base es un modelo multimodal de tipo image-text-to-text con 95.192.439.439 parámetros totales según los metadatos del Hub, y el repositorio ocupa 66,5 GB. La conversión llama al modelo "Mistral 5 Nano" en la model card, aunque el identificador del modelo base no coincide literalmente con esa denominación.
 
-La model card es mínima: únicamente declara la licencia `mistral-5-ecosystem-open-weight-license` bajo el campo `license: other`, sin especificaciones de arquitectura, número de parámetros, contexto ni datos de entrenamiento. La relevancia de esta ficha radica en documentar qué se puede y qué no se puede asumir sobre este artefacto, ya que la ausencia de información técnica verificable en el repositorio limita su uso en producción sin un contraste previo con los pesos originales de Mistral.
+El problema que resuelve esta publicación es de disponibilidad y despliegue: ofrece los pesos originales en un formato consumible por llama.cpp (GGUF, BF16) y separa el conversor multimodal y la parte MTP en ficheros independientes. Es relevante para desarrolladores que quieren ejecutar el modelo base fuera del ecosistema Hugging Face Transformers, con llama.cpp, y con soporte de entrada de imagen.
 
-Se recomienda tratar este repositorio como una conversión de terceros no verificada de un modelo base de Mistral AI, y no como una publicación oficial. Todos los datos técnicos que no aparecen en la información proporcionada se marcan como "no disponible".
+La model card documenta únicamente el procedimiento de conversión (clonado del modelo base, descarga de llama.cpp tag b13721 y tres invocaciones de convert_hf_to_gguf.py con los flags --mistral-format, --no-mtp, --mtp y --mmproj). No incluye datos de entrenamiento, capacidades declaradas ni resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; conversión con --mistral-format y ficheros separados de MTP y mmproj) |
+| Parametros totales | 95.192.439.439 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre del modelo base sugiere A7B, pero no se confirma en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (GGUF); no se documentan otras variantes en el repositorio |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (declarada como `license: other`) |
-| Formato de pesos | GGUF (conversión BF16) |
+| Tipos de cuantizacion | BF16 (único tipo publicado en este repositorio) |
+| Idiomas soportados | ja, en (según los tags y la model card) |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" con nombre propio) |
+| Formato de pesos | GGUF (M5N-BF16.gguf, mtp-M5N-BF16.gguf, mmproj-M5N-BF16.gguf) |
+
+Otros datos del repositorio: pipeline image-text-to-text, tags gguf, KNTO, 関東機関, endpoints_compatible, conversational, region us; 2.162 descargas y 0 likes en el momento de la consulta; creado el 2026-12-26 y actualizado el 2026-12-27.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información disponible ningún detalle sobre la arquitectura del modelo (tipo de transformer, atención lineal, MoE, SSM híbrido, etc.), el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documenta el proceso de cuantización empleado para generar el archivo GGUF, ni el software y la versión utilizados en la conversión.
+No hay información disponible sobre la arquitectura interna del modelo base ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO, innovaciones técnicas). La model card solo describe la conversión: se clona mistralai/NemoChonk-Nano-95B-A7B-Preview, se descarga llama.cpp b13721 y se ejecutan tres conversiones con convert_hf_to_gguf.py: el modelo principal con --no-mtp, la parte MTP con --mtp y el proyector multimodal con --mmproj, todas con --outtype bf16 y --mistral-format.
 
-El único dato técnico explícito es el sufijo "BF16-GGUF" del identificador del repositorio, que indica que los pesos se han serializado en formato GGUF con precisión bfloat16. Cualquier afirmación sobre innovaciones técnicas del modelo base (decodificación especulativa, attention linear, ventana deslizante, etc.) sería especulativa y no está respaldada por la model card proporcionada.
+El uso del flag --mistral-format indica que la conversión espera el formato de tokenizador y configuración de Mistral, pero no aporta detalles sobre el tipo de bloque (transformer denso, MoE, híbrido) ni sobre el mecanismo de atención. Tampoco se documenta si existe decodificación especulativa asociada al fichero MTP.
 
 ## Capacidades
 
-No se documentan capacidades específicas en la información disponible. En función del identificador y de la familia Mistral, cabría esperar generación de texto, razonamiento y posible soporte de código, pero no hay confirmación en la model card. Por tanto:
-
-- Generación de texto: no disponible (no confirmada)
-- Razonamiento y matemáticas: no disponible
-- Generación de código: no disponible
-- Soporte de tool calling / function calling: no disponible
-- Soporte de agentes y razonamiento multi-paso: no disponible
-- Capacidades multilingües: no disponible
-- Capacidades especiales (modo thinking, visión, audio): no disponible
+- Generación de texto conversacional (tag conversational; pipeline image-text-to-text).
+- Procesamiento de imagen y texto combinados: el repositorio incluye un fichero mmproj-M5N-BF16.gguf, necesario para la entrada multimodal en llama.cpp.
+- Idiomas: japonés (ja) e inglés (en) según los metadatos de la model card.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No hay información disponible sobre tool calling, function calling, razonamiento multi-paso, modo de pensamiento, audio, matemáticas o generación de código.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades ni características técnicas en el repositorio, los casos de uso se plantean a nivel de infraestructura y de evaluación, no de aplicación final:
-
-- Ejecución local de inferencia en formato GGUF: el archivo se puede cargar con runtimes compatibles con GGUF para pruebas en estaciones de trabajo con GPU consumer o CPU, siempre que se verifique la integridad y el origen de los pesos antes de usarlos.
-- Evaluación comparativa frente a los pesos originales: utilizable como punto de partida para medir el impacto de la cuantización BF16 en perplejidad y calidad de generación frente al checkpoint oficial de Mistral.
-- Integración en pipelines de CI/CD para tests de regresión de modelos: al ser un artefacto GGUF autocontenido, se puede versionar y usar en pruebas automatizadas de carga y generación.
-- Prototipado de aplicaciones de chat o asistentes en local: adecuado para desarrolladores que quieran probar un modelo de la familia Mistral-5 Nano sin depender de API, una vez validada la licencia y la procedencia.
-- Despliegue en entornos sin acceso a internet o con requisitos de soberanía de datos: el formato GGUF facilita el empaquetado y la distribución offline.
-- Investigación sobre cuantización y formatos de pesos: útil como objeto de estudio para analizar cómo se serializan pesos BF16 en GGUF y qué sobrecoste de memoria implican frente a cuantizaciones de menor precisión.
+- Inferencia local con llama.cpp sobre el modelo multimodal: cargar M5N-BF16.gguf junto con mmproj-M5N-BF16.gguf permite pasar imágenes y texto por la CLI o el servidor de llama.cpp sin depender de Transformers.
+- Evaluación de precisión de referencia: al estar en BF16, sirve como línea base antes de cuantizar a Q8_0, Q4_K_M u otros formatos y comparar pérdida de calidad.
+- Despliegue en servidor compatible con la API de OpenAI: con llama-server y los tres ficheros GGUF se puede exponer un endpoint conversacional multimodal.
+- Pruebas de conversión y reproducibilidad: el repositorio documenta el procedimiento exacto (versión de llama.cpp, flags), lo que permite reproducir la conversión o adaptarla a otra revisión del conversor.
+- Investigación sobre la parte MTP: el fichero mtp-M5N-BF16.gguf separado permite estudiar o probar la decodificación especulativa del modelo sin convertir de nuevo los pesos principales.
+- Integración en aplicaciones con entrada de imagen y conversación en japonés o inglés: por ejemplo, asistentes que describen o responden preguntas sobre imágenes, siempre que los requisitos de memoria lo permitan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del número de parámetros del modelo base, que no se documenta. Como referencia genérica, un modelo en BF16 requiere aproximadamente 2 bytes por parámetro más el overhead de KV cache, pero no se puede calcular sin conocer el tamaño.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no disponible; no se puede confirmar sin conocer el número de parámetros.
-- Opciones de despliegue: el formato GGUF es compatible con llama.cpp, Ollama, LM Studio y servidores basados en llama.cpp; no se documenta compatibilidad con vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: con 95.192.439.439 parámetros en BF16 (2 bytes por parámetro) los pesos principales rondan los 190 GB, más el fichero mmproj y los buffers de contexto. El tamaño del repo (66,5 GB) no equivale al peso en memoria tras la expansión; los pesos reales en BF16 deben calcularse a partir del número de parámetros indicado.
+- GPU recomendadas: no es viable en GPUs de consumo. Requiere un entorno con varios aceleradores de 80-96 GB (A100 80 GB, H100 80 GB, H200) o descarga a CPU/NVMe con llama.cpp.
+- GPU de consumo: no cabe en RTX 4090 (24 GB), RTX 3090 (24 GB) ni similares en BF16 con este número de parámetros.
+- Opciones de despliegue: llama.cpp (esta conversión está hecha con convert_hf_to_gguf.py y llama.cpp b13721), llama-server para exponer la API; vLLM, TGI u Ollama no están documentados para este repositorio.
+- Latencia y throughput: no disponibles. El repositorio no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mistral-5-Nano-BF16-GGUF (KNTO-PAWR) | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (0 descargas) |
-| Pesos oficiales de Mistral-5 Nano | no disponible en la información proporcionada | no disponible | no disponible | no disponible |
-| Otras conversiones GGUF de la familia Mistral | no disponible | no disponible | no disponible | no disponible |
+No hay información suficiente para comparar con alternativas verificables: la información disponible no incluye el modelo original en formato Safetensors, ni variantes cuantizadas del mismo, ni descripciones de modelos de la misma familia.
 
-No se dispone de información suficiente para establecer una comparativa técnica con alternativas concretas. Se recomienda contrastar con el repositorio oficial de Mistral AI para obtener parámetros, contexto y benchmarks del modelo base.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| KNTO-PAWR/Mistral-5-Nano-BF16-GGUF | 95.192.439.439 | no disponible | mistral-5-ecosystem-open-weight-license | GGUF (BF16) | Hugging Face, 2.162 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95.192.439.439 (según metadatos) | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Otras variantes del modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Procedencia no verificada: el repositorio pertenece a un usuario individual (KNTO-PAWR) con 0 descargas y 0 likes; no hay evidencia de que sea una publicación oficial de Mistral AI.
-- Model card mínima: no se documentan arquitectura, parámetros, contexto, idiomas ni proceso de cuantización, lo que impide evaluar el modelo con rigor.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks ni pruebas publicadas, no se puede estimar la tasa de alucinación.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: la licencia declarada es `mistral-5-ecosystem-open-weight-license`, con `license: other`. El enlace de licencia apunta a un archivo de paquete de `mistral-common` en PyPI, no a un texto de licencia canónico; conviene consultar los términos oficiales de Mistral AI antes de cualquier uso comercial.
-- Idiomas: no se documenta ningún idioma soportado, por lo que no se puede garantizar el rendimiento en castellano ni en otros idiomas.
-- Uso en producción: no recomendado sin validación previa de integridad de los pesos (checksums), comparación con el checkpoint oficial y revisión legal de la licencia.
-- Formato: al ser una conversión GGUF en BF16, el tamaño en disco será aproximadamente el doble que una cuantización de 8 bits, con el consiguiente mayor requisito de memoria.
+- No hay datos sobre sesgos, alucinación ni evaluación de calidad del modelo base o de esta conversión.
+- Idiomas limitados a japonés e inglés según la model card; el resto de idiomas no está declarado.
+- Licencia "other" con nombre propio (mistral-5-ecosystem-open-weight-license) y enlace a un tarball de mistral-common en lugar de a un texto de licencia: es necesario localizar y leer los términos reales antes de cualquier uso comercial.
+- El modelo es de 95.192.439.439 parámetros, por lo que no es desplegable en hardware de consumo en BF16; no hay variantes cuantizadas en este repositorio.
+- El repositorio no publica benchmarks, contexto, arquitectura ni instrucciones de uso más allá del script de conversión.
+- Los metadatos del Hub no aclaran si el sufijo A7B implica parámetros activos; no debe asumirse MoE sin confirmación.
+- Es una conversión comunitaria; la precisión y el comportamiento de los ficheros GGUF dependen de la versión b13721 de llama.cpp y no de un proceso oficial del desarrollador del modelo base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/KNTO-PAWR/Mistral-5-Nano-BF16-GGUF
-- Enlace de licencia declarado en la model card: https://files.pythonhosted.org/packages/source/m/mistral-common/mistral_common-${pkgver}.tar.gz (plantilla sin resolver; no apunta a un texto de licencia válido)
+- Repositorio Hugging Face: https://huggingface.co/KNTO-PAWR/Mistral-5-Nano-BF16-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- llama.cpp (tag b13721): https://github.com/ggml-org/llama.cpp/archive/refs/tags/b13721.tar.gz
+- Enlace de licencia indicado en la model card: https://files.pythonhosted.org/packages/source/m/mistral-common/mistral_common-${pkgver}.tar.gz

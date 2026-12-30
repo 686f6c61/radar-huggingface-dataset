@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 75,
+  "downloads_30d": 74,
   "trending_score": 0,
   "parameters": 21489245920,
   "parameters_human": "21.49B",
@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Beling86/Qwen-Concept-27B-W8A8-INT8",
+  "renamed_at": "2026-12-30T02:50:38.185Z",
   "benchmarks": [],
   "sources": []
 }

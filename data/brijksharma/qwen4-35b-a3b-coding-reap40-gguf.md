@@ -2,87 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Coding-REAP40-GGUF es una especialización en código del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario brijksharma, que ha sido podada al 40 % mediante la técnica REAP (saliencia basada en `gate_weight × ||expert_output||_2`) y cuantizada a GGUF para su uso con llama.cpp. La poda afecta únicamente a los expertos enrutados del backbone MoE: se pasa de 256 a 154 expertos por capa, lo que reduce el backbone en GPU de 35,0B a 22,14B parámetros, mientras que los parámetros activos por token se mantienen en 8 expertos enrutados más 1 compartido (aproximadamente 3B por token).
+Qwen4-35B-A3B-Coding-REAP40-GGUF es una version cuantizada en GGUF del modelo Qwen4-35B-A3B de Qwen (Alibaba), podada en un 40 % mediante la tecnica REAP (saliency de Cerebras) y especializada en generacion de codigo. La poda reduce los expertos enrutados por capa de 256 a 154, pasando de 35,0B a 22,14B de parametros en el backbone GPU, mientras los parametros activos se mantienen en 8 expertos enrutados mas 1 compartido, aproximadamente 3B por token. La capa de vision (333 tensores) y el modulo MTP (31 tensores) se han eliminado, dejando un modelo solo de texto.
 
-El modelo conserva la arquitectura MoE de Qwen4, pero se han eliminado limpiamente los 333 tensores de visión y los 31 tensores MTP, quedando como un modelo solo de texto. La cuantización se ha realizado directamente desde BF16 sin pérdida por doble cuantización. Destaca por incluir una tabla PLE (Engram n-gram) de 20,48B parámetros que eleva el total almacenado a 42,62B, pero que puede descargarse a CPU/SSD con `llama.cpp` para reducir la VRAM real a entre 13,6 y 23,7 GiB según la cuantización.
+La relevancia de esta ficha radica en que permite ejecutar un MoE de gran tamano con calidad de codigo cercana al modelo original en GPU de 16-24 GB apuntando la tabla PLE/Engram (20,48B parametros n-gram) a CPU mediante `-ot per_layer_token_embd=CPU`. El autor reporta 91,5 % en HumanEval, 86,0 % en HumanEval+ y 73,0 % en MBPP+ con la cuantizacion Q6_K en 17,42 GiB de VRAM efectiva, con un 31 % menos de tokens generados que el modelo sin podar.
 
-Su relevancia actual radica en que permite ejecutar un modelo MoE de gran tamaño con capacidades de código y agentes en GPUs de consumo de 16 a 24 GB, lo que facilita despliegues locales con contextos de hasta 131.072 tokens en configuraciones de alta precisión como Q6_K.
+El modelo se publica bajo licencia Apache 2.0, esta cuantizado directamente desde el BF16 original (sin doble cuantizacion) y se distribuye en cuatro niveles de cuantizacion: Q4_K_M, Q5_K_M, Q6_K y Q8_0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) podada con REAP, transformer |
-| Parametros totales | 42.675.139.712 (42,62B almacenados, incluida la tabla PLE de 20,48B) |
-| Parametros activos | Aproximadamente 3B por token (8 expertos enrutados + 1 compartido); backbone en GPU de 22,14B |
-| Longitud de contexto | Hasta 131.072 tokens (configuración de ejemplo en la model card); contexto de 1M mencionado en el modelo hermano REAP50 |
-| Tipos de cuantizacion | GGUF: Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | MoE transformer (derivada de Qwen4-35B-A3B) con poda REAP de 40 % de expertos enrutados (256 a 154 por capa) |
+| Parametros totales | 42.675.139.712 (metadatos del Hub, incluye PLE/Engram); 22,14B en backbone GPU tras REAP40 |
+| Parametros activos | 8 expertos enrutados + 1 compartido, aproximadamente 3B por token |
+| Longitud de contexto | Hasta 131.072 tokens (configuracion recomendada en llama-server); benchmark realizado a 128K; soporte de hasta 1M con REAP50 segun el autor |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF, cuantizado desde BF16 original) |
+| Idiomas soportados | no disponible (la model card no detalla idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors BF16 de origen no incluido en este repo) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una poda del modelo base Qwen/Qwen4-35B-A3B, un MoE transformer con 256 expertos enrutados por capa. La poda REAP se aplica con una métrica de saliencia basada en el producto del peso de la compuerta por la norma L2 de la salida de cada experto (`gate_weight × ||expert_output||_2`), perfilada sobre 24.576 trayectorias deduplicadas de código y flujos agénticos de SWE (Spearman ρ = 0,99986, sin contaminación de benchmarks). El resultado es la eliminación de 102 expertos por capa (de 256 a 154), lo que reduce el backbone de 35,0B a 22,14B parámetros sin realizar fine-tuning adicional.
+El modelo parte de Qwen4-35B-A3B, un Mixture-of-Experts con 256 expertos enrutados por capa, y aplica una poda de saliencia REAP (metodo de Cerebras, saliency `gate_weight * ||expert_output||_2`) calculada sobre 24.576 trayectorias deduplicadas de codigo y agentes SWE. La poda elimina el 40 % de expertos (256 a 154) sin fine-tuning posterior; el autor reporta una correlacion de Spearman rho = 0,99986 en la seleccion de expertos y ausencia de contaminacion de benchmarks. Los tensores de vision y MTP se eliminan por completo, resultando en un modelo `modalities: text`.
 
-Además de la poda, se eliminan 333 tensores de visión y 31 tensores MTP, dejando el modelo como solo texto (`modalities: text`). La cuantización a GGUF se realiza desde los pesos BF16 originales, evitando la doble cuantización. La model card no detalla la composición del dataset de entrenamiento del modelo base ni la presencia de RLHF/DPO.
+Una particularidad de Qwen4 es su tabla PLE/Engram de 20,48B parametros n-gram: se almacena en el fichero GGUF pero puede mantenerse fuera de la VRAM con `-ot per_layer_token_embd=CPU`. El autor indica que las cuantizaciones se generan directamente del BF16 original, sin doble cuantizacion. No se detalla el numero total de tokens de entrenamiento del modelo base ni si hubo RLHF/DPO en la especializacion de codigo (la poda no incluye fine-tuning).
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientado a código, con modo de razonamiento configurable mediante `--reasoning-format deepseek` en llama.cpp.
-- Especialización en código y agentes de ingeniería de software (SWE), incluyendo trayectorias agénticas de múltiples pasos.
-- Soporte de tool calling y function calling mediante plantillas Jinja (`--jinja`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Vision: no soportada (tensores de visión eliminados).
-- Sin capacidades de audio.
-- Formato conversacional (`conversational` en los tags).
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generacion de codigo en multiples lenguajes, con calidad medida en HumanEval+, MBPP+ y en un benchmark autonomo multi-fichero de 23 comprobaciones (BIM).
+- Modo razonamiento (thinking) activable con `--reasoning-format deepseek` en llama-server.
+- Soporte de tool calling y function calling mediante plantillas `--jinja`.
+- Ejecucion de agentes autonomos y razonamiento multi-paso: el autor reporta 21/23 en BIM con REAP25 y evaluaciones especificas de REAP40.
+- Contexto largo: configuracion documentada con `-c 65536` en 16 GB y `-c 131072` en 24 GB.
+- Especializacion en trayectorias SWE agenticas (depuracion, escritura de tests, ficheros multiples).
+- Capacidades de chat conversacional (`conversational` en tags).
+- No soporta vision ni audio: los tensores multimodales fueron eliminados.
 
 ## Casos de uso
 
-- Autocompletado y generación de código en local: el modelo ofrece un backbone de 22,14B en GPU con cuantizaciones Q4_K_M a Q8_0, adecuado para integrarse en IDE o servidores de código autoalojados con llama.cpp y plantillas Jinja.
-- Agentes de ingeniería de software (SWE) con múltiples pasos: las trayectorias de entrenamiento priorizan flujos agénticos, y el soporte de tool calling permite encadenar llamadas a herramientas en pipelines de resolución automática de issues.
-- Despliegue en GPU de 16 GB: con Q4_K_M (~13,6 GiB de VRAM descargando PLE a CPU) y contexto de 65.536 tokens, puede usarse en estaciones de trabajo de gama media para asistencia de código con contexto largo.
-- Contexto extenso en 24 GB: con Q6_K (~18,3 GiB) y contexto de 131.072 tokens, es útil para análisis de repositorios completos y generación de parches sobre archivos extensos.
-- Servicios de revisión y refactorización de código en CI/CD: el modelo puede invocarse mediante llama-server como endpoint compatible con OpenAI ofrece una alternativa local para verificaciones automatizadas sin coste de API.
-- Evaluación y experimentación en investigación: al ser una poda reproducible con métricas de saliencia documentadas, sirve para estudiar el impacto de la poda en modelos MoE y comparar familias REAP25/REAP40/REAP50.
+- Asistente de autocompletado y generacion de codigo en IDE: el modelo responde con calidad HumanEval 91,5 % en Q6_K y encaja en GPU de 24 GB con PLE en CPU, lo que permite desplegarlo en estaciones de trabajo sin cluster.
+- Agentes autonomos de resolucion de problemas SWE: las 23 comprobaciones del benchmark BIM a 128K contexto y en modo thinking demuestran viabilidad para pipelines que escriben tests, depuran y documentan.
+- Generacion de tests unitarios en CI/CD: con tool calling via `--jinja` y contexto de 64K-128K, el modelo puede leer un repositorio y proponer pruebas ejecutables.
+- Revision de codigo automatizada en PRs: la ventana larga permite cargar diffs extensos y ficheros relacionados; la especializacion en codigo reduce falsos positivos frente a modelos generalistas.
+- Despliegue en servidores con GPU L4 o RTX 4090 (24 GB): el autor verifico el modelo en NVIDIA L4 24GB con 48,6 tok/s a 16K, adecuado para uso interactivo.
+- Prototipado de copilotos internos con cuantizacion Q4_K_M en 16 GB: 13,6 GiB de VRAM efectiva y 27,72 GB en disco permiten ejecutar en GPUs de consumo alto.
+- Evaluacion comparativa de tecnicas de poda: la familia REAP25/40/50 y PQEP50 permite estudiar el trade-off calidad/VRAM/tokens con harness reproducible (repositorio publico del autor).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a los benchmarks del modelo hermano REAP50 (`EvalPlus` con `HumanEval+` y `MBPP+`, benchmark de 23 comprobaciones de código autónomo y pruebas de VRAM con contexto de 1M), pero no incluye cifras propias para REAP40.
+Evaluacion Iso-VRAM del autor en NVIDIA L4 24GB, EvalPlus a 16K de contexto, modo non-thinking greedy (`temp=0.0`):
+
+| Modelo | Nivel | Expertos | Disco (GB) | VRAM (16K) | tok/s | Smoke Tok | HumanEval | HumanEval+ | MBPP | MBPP+ | Tokens MBPP (media) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen4-PQEP50 (Q5_K_M, 2-step) | 16 GB | 128 (-50%) | 27,64 | 13,09 GiB | 53,6 | 1.890 | 90,2 % | 85,4 % | 84,9 % | 72,0 % | 120.218 (318,0) |
+| Qwen4-REAP50 (Q5_K_M) | 16 GB | 128 (-50%) | 28,92 | 13,09 GiB | 67,0 | 1.114 | 87,8 % | 84,8 % | 83,9 % | 70,6 % | 130.851 (346,2) |
+| Qwen4-Unpruned (UD-IQ2_XS) | 16 GB | 256 (0%) | 24,47 | 12,13 GiB | 52,9 | 1.576 | 92,7 % | 88,4 % | 85,2 % | 67,7 % | 170.577 (451,3) |
+| Qwen4-REAP25 (Q5_K_M) | 24 GB | 192 (-25%) | 34,65 | 18,43 GiB | 51,7 | 1.671 | 92,1 % | 87,2 % | 87,3 % | 73,5 % | 135.741 (359,1) |
+| **Qwen4-REAP40 (Q6_K)** | **24 GB** | **154 (-40%)** | **40,04** | **17,42 GiB** | **48,6** | **1.112** | **91,5 %** | **86,0 %** | **87,0 %** | **73,0 %** | **94.479 (249,9)** |
+| Qwen4-REAP50 (Q8_0) | 24 GB | 128 (-50%) | 41,92 | 19,06 GiB | 44,1 | 1.163 | 91,5 % | 87,8 % | 84,7 % | 70,6 % | 150.312 (397,7) |
+| Qwen4-Unpruned (UD-Q3_K_XL) | 24 GB | 256 (0%) | 30,88 | 18,10 GiB | 49,6 | 1.678 | 91,5 % | 89,0 % | 88,1 % | 73,3 % | 137.130 (362,8) |
+
+El autor destaca que REAP40 en Q6_K reduce un 31 % los tokens generados en MBPP frente al modelo sin podar y es el mejor en eficiencia entre los niveles de 24 GB. El benchmark de agentes autonomos (BIM, 128K, thinking) solo cita el 21/23 de REAP25; los resultados completos de REAP40 en BIM no se detallan en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (PLE descargada a CPU con `-ot per_layer_token_embd=CPU`): Q4_K_M ~13,6 GiB; Q5_K_M ~15,8 GiB; Q6_K ~18,3 GiB; Q8_0 ~23,7 GiB.
-- Tamaño en disco de los archivos GGUF (incluida la tabla PLE): Q4_K_M 27,72 GB; Q5_K_M 31,25 GB; Q6_K 40,04 GB; Q8_0 45,41 GB.
-- GPU recomendadas: 16 GB para Q4_K_M; 16–24 GB para Q5_K_M; 24 GB para Q6_K (recomendado en la model card para 24 GB); 32 GB o Mac con 48 GB para Q8_0.
-- Opciones de despliegue: `llama-server`/`llama.cpp` con `-ngl 99`, `--load-mode mmap --lazy-mode on` y descarga de PLE a CPU/SSD; compatible con endpoints por el tag correspondiente. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. Los comandos de ejemplo usan KV cache en `q8_0` y contexto de 65.536 o 131.072 tokens según la GPU.
+- VRAM efectiva estimada (PLE/Engram en CPU, recomendado): ~13,6 GiB (Q4_K_M), ~15,8 GiB (Q5_K_M), ~18,3 GiB (Q6_K), ~23,7 GiB (Q8_0). Las cifras exactas del benchmark en L4 24GB son 13,09 GiB para REAP50 Q5_K_M y 17,42 GiB para REAP40 Q6_K a 16K.
+- Disco: 27,72 GB (Q4_K_M), 31,25 GB (Q5_K_M), 40,04 GB (Q6_K), 45,41 GB (Q8_0).
+- GPU recomendadas: NVIDIA L4 24GB (verificado por el autor), GPUs de 24 GB como RTX 4090 o A10, GPUs de 16 GB para Q4_K_M, Mac 48 GB para Q8_0.
+- Cabe en GPU de consumo: si, en RTX 4090/4080 de 16-24 GB con PLE en CPU.
+- Despliegue: llama.cpp (`llama-server`) con `-ngl 99`, `-ctk q8_0 -ctv q8_0`, `--jinja`, `--reasoning-format deepseek`, `--load-mode mmap --lazy-mode on` y `-ot per_layer_token_embd=CPU`. Tambien compatible con Ollama al ser GGUF; vLLM y TGI no estan documentados para este formato en la model card.
+- Throughput medido: 48,6 tok/s a 16K en L4 24GB (Q6_K, REAP40); 67,0 tok/s para REAP50 Q5_K_M.
+- Latencia no disponible de forma explicita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Poda | Expertos enrutados | Backbone GPU | Total almacenado (con PLE) | Licencia |
-|---|---|---|---|---|---|
-| [Qwen4-35B-A3B-Coding-REAP50-GGUF](https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP50-GGUF) | 50 % | 128/256 | 18,92B | 39,40B | Apache 2.0 |
-| Qwen4-35B-A3B-Coding-REAP40-GGUF (este) | 40 % | 154/256 | 22,14B | 42,62B | Apache 2.0 |
-| [Qwen4-35B-A3B-Coding-REAP25-GGUF](https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP25-GGUF) | 25 % | 192/256 | 26,98B | 47,46B | Apache 2.0 |
+| Modelo | Expertos | Backbone | Disco Q6/Q5 (GB) | VRAM (16K) | HumanEval | HumanEval+ | MBPP+ | Licencia |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Qwen4-REAP40 (Q6_K) | 154 (-40%) | 22,14B | 40,04 | 17,42 GiB | 91,5 % | 86,0 % | 73,0 % | Apache 2.0 |
+| Qwen4-REAP25 (Q5_K_M) | 192 (-25%) | 26,98B | 34,65 | 18,43 GiB | 92,1 % | 87,2 % | 73,5 % | Apache 2.0 |
+| Qwen4-REAP50 (Q5_K_M) | 128 (-50%) | 18,92B | 28,92 | 13,09 GiB | 87,8 % | 84,8 % | 70,6 % | Apache 2.0 |
+| Qwen4-PQEP50 (Q5_K_M, 2-step) | 128 (-50%) | 18,92B | 27,64 | 13,09 GiB | 90,2 % | 85,4 % | 72,0 % | Apache 2.0 |
+| Qwen4-Unpruned (UD-Q3_K_XL) | 256 (0%) | 35,0B | 30,88 | 18,10 GiB | 91,5 % | 89,0 % | 73,3 % | Apache 2.0 |
 
-La familia REAP50/REAP40/REAP25 comparte base, licencia y proceso de poda, diferenciándose en el equilibrio entre retención de capacidad y requisitos de VRAM: REAP50 apunta a GPUs de 16 GB con Q5_K_M y a 24 GB para contexto de 1M o Q8_0; REAP40 es el punto intermedio para 16–24 GB; REAP25 apunta a 24–32 GB con una poda descrita como casi sin pérdidas. No se han proporcionado otros modelos comparables fuera de esta familia.
+Todas las variantes comparadas proceden de la misma familia publicada por el autor y derivan de Qwen/Qwen4-35B-A3B. No se dispone de comparativas frente a modelos de otros proveedores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La poda del 40 % elimina 102 expertos por capa sin fine-tuning; puede degradar capacidades en dominios distintos al código en comparación con el modelo base.
-- No soporta visión ni MTP; cualquier caso de uso multimodal queda fuera del alcance.
-- La tabla PLE de 20,48B cuenta como parámetros almacenados en Hugging Face y puede confundir la estimación de VRAM: es necesario descargarla a CPU/SSD para alcanzar las cifras de VRAM indicadas.
-- Idiomas soportados no declarados en la información disponible; no se puede garantizar cobertura multilingüe.
-- Riesgo de alucinación en código y en razonamiento agéntico no cuantificado: no hay benchmarks propios publicados en la model card.
-- El repo tiene 144,4 GB y cada cuantización ocupa entre 27,72 y 45,41 GB en disco.
-- Licencia Apache 2.0: permite uso comercial, pero no se detallan condiciones adicionales del modelo base en la información proporcionada.
-- El autor no incluye datos sobre sesgos; conviene evaluar el modelo en el dominio objetivo antes de producción.
+- La poda del 40 % de expertos puede degradar tareas fuera del dominio de codigo y trayectorias SWE usadas para calcular la saliencia; no se reportan evaluaciones en dominios generales.
+- Solo texto: los tensores de vision y MTP fueron eliminados, por lo que no soporta imagenes ni multi-token prediction.
+- Riesgo de alucinacion inherente a modelos generativos de codigo; la evaluacion del autor es greedy sin penalizacion, sin tests de robustez frente a prompts adversarios.
+- La tabla PLE/Engram de 20,48B parametros debe quedar fuera de GPU (`-ot per_layer_token_embd=CPU`); si se carga en GPU el consumo real sube a ~14-23 GB adicionales y puede no caber en tarjetas de 24 GB.
+- Sin cuantizacion de imatrix segun el autor; algunas cuantizaciones pueden ser suboptimas frente a versiones con imatrix.
+- Los resultados de benchmark son del autor en un unico entorno (NVIDIA L4 24GB, llama.cpp) y no han sido replicados de forma independiente.
+- El benchmark de agentes autonomos BIM no publica resultados completos de REAP40 en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, siempre que se mantengan los avisos de atribucion.
+- Los metadatos del Hub reportan 42,68B parametros totales, lo que puede confundir a herramientas de estimacion de VRAM; el backbone GPU real es 22,14B.
 
 ## Enlaces
 
-- [Repositorio Hugging Face del modelo](https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP40-GGUF)
-- [Modelo base Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [Modelo hermano REAP50](https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP50-GGUF)
-- [Modelo hermano REAP25](https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP25-GGUF)
+- Modelo en Hugging Face: https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP40-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante PQEP50: https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-PQEP50-GGUF
+- Variante REAP50 (model card de referencia con benchmarks completos): https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP50-GGUF
+- Variante REAP25: https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP25-GGUF
+- Dataset de saliencia REAP: https://huggingface.co/datasets/brijksharma/Qwen4-35B-A3B-Coding-REAP-Saliency
+- Codigo y notebooks del laboratorio: https://github.com/kishorsharma/qwen-coding-model

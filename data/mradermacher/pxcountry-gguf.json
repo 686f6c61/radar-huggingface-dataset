@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/PXCountry-GGUF",
+  "slug": "mradermacher-pxcountry-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/PXCountry-GGUF",
+  "created_at": "2025-04-12T12:28:43.000Z",
+  "updated_at": "2026-12-30T02:33:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "zh",
+    "base_model:MikeWu597/PXCountry",
+    "base_model:quantized:MikeWu597/PXCountry",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 171,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 27940889728,
+  "storage_human": "27.9 GB",
+  "context_length": 128000,
+  "base_model": "MikeWu597/PXCountry",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,96 +2,118 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-DFlash2-GGUF es un repositorio de conversiones GGUF de `incoai/Qwen3.8-Flash-Next-DFlash2`, el modelo borrador (draft model) de DFlash 2 para el modelo objetivo Qwen3.8-Flash-Next, publicado por incoai bajo licencia Apache 2.0. No es un modelo de lenguaje autonomo: funciona dentro de un servidor de decodificacion especulativa y genera tokens candidatos que el modelo objetivo verifica.
+Qwen3.8-Flash-Next-DFlash2-GGUF es la conversion a formato GGUF del modelo borrador (draft model) DFlash 2 de Inco AI para `Qwen/Qwen3.8-Flash-Next`. No es un modelo de lenguaje independiente: se ejecuta dentro de un servidor de decodificacion especulativa y genera tokens candidatos que el modelo objetivo verifica despues. Su relevancia radica en que acelera la inferencia de un modelo mayor sin alterar la salida: la decodificacion es sin perdidas, con coincidencia exacta en modo greedy y preservacion de la distribucion en muestreo.
 
-DFlash 2 es un drafter de difusion por bloques que predice un bloque completo de tokens en una sola pasada, conserva los mejores candidatos en cada posicion y usa un selector ligero para trazar una ruta coherente entre ellos. Dos convoluciones dinamicas de dos tomas en el backbone evitan que el borrador pierda calidad hacia el final del bloque. La decodificacion es sin perdidas: en modo greedy la salida coincide exactamente con la del modelo objetivo y en muestreo se preserva su distribucion.
+Tecnicamente es un drafter de difusion por bloques que predice un bloque completo de tokens en una sola pasada, conserva los mejores candidatos en cada posicion y usa un selector ligero para trazar una ruta coherente entre ellos. El backbone incorpora convoluciones dinamicas de dos tomas para evitar que el borrador degrade hacia el final del bloque. El checkpoint tiene 603.065.600 parametros y el repositorio ocupa 3,2 GB con cinco cuantizaciones GGUF.
 
-Su relevancia practica es inmediata para quien sirva Qwen3.8-Flash-Next en local con llama.cpp: el repositorio ofrece pesos de 362 MB (Q4_K_M) a 1,22 GB (BF16), con hasta 4,20 tokens aceptados por paso de verificacion en las pruebas del autor, lo que reduce de forma apreciable la latencia de decodificacion sin cambiar la calidad de la generacion.
+El modelo se publica bajo licencia Apache 2.0, pero el modelo objetivo al que acompana (`Qwen/Qwen3.8-Flash-Next`) esta bajo Qwen Community License 1.0, con condiciones especificas para uso comercial en negocios de Model as a Service o AI Work Assistant.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de difusion por bloques (block-diffusion) con selector de ruta candidata y convoluciones dinamicas de dos tomas (draft model para decodificacion especulativa) |
-| Parametros totales | 603.065.600 (metadatos del Hub) |
+| Arquitectura | Drafter de difusion por bloques (block-diffusion) para decodificacion especulativa, con convoluciones dinamicas de dos tomas en el backbone y selector de ruta de candidatos |
+| Parametros totales | 603.065.600 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Licencia | apache-2.0 (el modelo objetivo usa Qwen Community License 1.0) |
+| Formato de pesos | GGUF |
+
+Tamano de los ficheros publicados:
+
+| Fichero | Tamano |
+|---|---|
+| `Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf` | 362 MB |
+| `Qwen3.8-Flash-Next-DFlash2-Q5_K_M.gguf` | 432 MB |
+| `Qwen3.8-Flash-Next-DFlash2-Q6_K.gguf` | 506 MB |
+| `Qwen3.8-Flash-Next-DFlash2-Q8_0.gguf` | 652 MB |
+| `Qwen3.8-Flash-Next-DFlash2-BF16.gguf` | 1,22 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa basado en difusion por bloques: en lugar de generar tokens uno a uno, predice un bloque entero en una pasada, mantiene los mejores candidatos en cada posicion y un selector ligero elige una trayectoria coherente. Las convoluciones dinamicas de dos tomas del backbone mitigan la degradacion del borrador hacia el final del bloque, un problema habitual en drafters paralelos. El resultado es una decodificacion sin perdidas respecto al modelo objetivo.
+DFlash 2 es un borrador de difusion por bloques disenado para decodificacion especulativa. En lugar de generar token a token, predice un bloque entero en una unica pasada y mantiene los principales candidatos en cada posicion; a continuacion, un selector ligero elige una trayectoria coherente a traves de esos candidatos. Para contrarrestar la perdida de calidad hacia el final del bloque, el backbone emplea convoluciones dinamicas de dos tomas. El resultado es una decodificacion sin perdidas: el modo greedy reproduce exactamente la salida del modelo objetivo y el muestreo preserva su distribucion.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Los pesos publicados en este repositorio son conversiones GGUF del checkpoint original `incoai/Qwen3.8-Flash-Next-DFlash2`, no un reentrenamiento. La integracion en llama.cpp llego con la build b11822 (22 de octubre de 2026) y el autor verifico el archivo BF16 con la build b13721, usando el tipo de especulacion `draft-dflash`.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO. La model card remite a la ficha del checkpoint base (`incoai/Qwen3.8-Flash-Next-DFlash2`) para las evaluaciones completas y a la publicacion original DFlash (ICML 2026) y al blog de Inco AI para los detalles tecnicos.
+
+Ejemplo de uso con llama.cpp:
+
+```bash
+llama-server \
+  -hf unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL \
+  -hfd incoai/Qwen3.8-Flash-Next-DFlash2-GGUF:BF16 \
+  --spec-type draft-dflash \
+  --spec-draft-n-max 7
+```
+
+El soporte llego con llama.cpp b11822 (22 de octubre de 2026); el autor probo el fichero BF16 con la build b13721.
 
 ## Capacidades
 
-- Generacion de tokens candidatos en paralelo por bloques para acelerar la inferencia del modelo objetivo Qwen3.8-Flash-Next.
-- Decodificacion sin perdidas: coincidencia exacta con la salida greedy del modelo objetivo y preservacion de la distribucion en muestreo.
-- Seleccion de ruta coherente entre los mejores candidatos por posicion mediante un selector ligero.
-- Uso como modelo borrador dentro de un servidor de decodificacion especulativa (llama-server con `--spec-type draft-dflash`).
-- Flujo de trabajo orientado a sesiones de agente de codigo, segun los prompts de evaluacion empleados por el autor.
-- No es un modelo autonomo: no genera texto por si mismo ni soporta tool calling, agentes, vision, audio ni capacidades multilingues propias.
+- Generacion de borradores de tokens para decodificacion especulativa sobre `Qwen/Qwen3.8-Flash-Next`.
+- Prediccion paralela de bloques completos de tokens en una sola pasada.
+- Seleccion de la mejor ruta de candidatos mediante un selector ligero.
+- Decodificacion sin perdidas: coincidencia exacta con el modelo objetivo en modo greedy y preservacion de la distribucion en muestreo.
+- Integracion con llama-server mediante el tipo de especulacion `draft-dflash` y el parametro `--spec-draft-n-max`.
+- No es un modelo autonomo: no genera texto final por si mismo ni expone capacidades de chat, tool calling o agentes de forma directa; dichas capacidades corresponden al modelo objetivo.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local de Qwen3.8-Flash-Next en llama.cpp: se carga el GGUF del borrador junto al modelo objetivo cuantizado (por ejemplo UD-Q4_K_XL) con `--spec-type draft-dflash` y `--spec-draft-n-max 7`, reduciendo la latencia de decodificacion sin alterar la salida.
-- Servidores de desarrollo en equipos de sobremesa: con el archivo Q4_K_M de 362 MB el borrador apenas anade consumo de memoria, por lo que cabe en GPU de consumo junto al modelo objetivo cuantizado.
-- Evaluacion de pipelines de agentes de codigo: el autor midio la aceptacion sobre los primeros turnos de 16 sesiones publicas de coding agents, un escenario representativo de este tipo de carga.
-- Generacion de codigo asistida por IA en local: la decodificacion especulativa mantiene la calidad del modelo objetivo (greedy identico) mientras acorta el tiempo por token en respuestas largas.
-- Integracion en entornos de CI o pruebas de regresion: al ser sin perdidas, el borrador puede activarse o desactivarse sin cambiar el resultado determinista de la generacion, lo que facilita comparativas A/B de rendimiento.
-- Prototipado de infraestructura de serving: permite probar decodificacion especulativa en llama.cpp con un borrador pequeno antes de valorar despliegues con motores alternativos como vLLM o TGI.
+- Aceleracion de inferencia en produccion: desplegar el drafter junto a `Qwen/Qwen3.8-Flash-Next` en llama-server para reducir el numero de pasos de verificacion por peticion, manteniendo la salida identica a la del modelo objetivo.
+- Sesiones de agente de codigo: el autor evaluo el modelo sobre los primeros turnos de 16 sesiones publicas de agentes de codigo, un escenario con prompts largos y continuaciones estructuradas donde el borrador acepta una longitud media de 4,20 tokens.
+- Servidores de chat multi-turno: al no introducir degradacion en la distribucion de muestreo, es adecuado para servicios conversacionales donde la fidelidad de la respuesta es un requisito.
+- Entornos con memoria limitada: el fichero Q4_K_M ocupa 362 MB, lo que permite anadir el drafter a un despliegue existente con un coste de memoria reducido.
+- Despliegues en GPU de consumo: las cuantizaciones Q4_K_M a Q8_0 caben en tarjetas consumer junto al modelo objetivo cuantizado, habilitando especulacion en hardware no empresarial.
+- Evaluacion de latencia en pipelines de CI: el modelo permite comparar acceptance length entre configuraciones del servidor (por ejemplo, distinto `--spec-draft-n-max`) para elegir la configuracion optima antes de pasar a produccion.
+- Investigacion sobre decodificacion especulativa: sirve como referencia reproducible de un drafter de difusion por bloques con selector de ruta y convoluciones dinamicas de dos tomas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada por el autor (modelo objetivo `unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL`, llama.cpp b13721, greedy, 7 tokens de borrador por paso, maximo 200 tokens nuevos, primeros turnos de 16 sesiones publicas de coding agents):
+El autor publica una unica metrica de aceptacion del drafter. Configuracion de la evaluacion: objetivo `unsloth/Qwen3.8-Flash-Next-GGUF` en cuantizacion `UD-Q4_K_XL`, llama.cpp b13721, muestreo greedy, 7 tokens de borrador por paso, maximo de 200 tokens nuevos y prompts correspondientes a los primeros turnos de 16 sesiones publicas de agentes de codigo. La acceptance length se define como la media por peticion de tokens generados dividida por pasos de verificacion (mayor es mejor).
 
-| Borrador GGUF | Longitud de aceptacion media |
+| Draft GGUF | Acceptance Length |
 |---|---:|
 | BF16 | 4,20 |
 
-La longitud de aceptacion se define como la media por peticion de tokens de finalizacion dividida entre pasos de verificacion; cuanto mayor, mejor. El autor advierte que otras model cards de GGUF usan prompts distintos y sus cifras no son comparables con esta. Las evaluaciones completas del checkpoint base estan en la model card principal del draft model.
+El autor advierte de que otras fichas GGUF del mismo proyecto usan prompts distintos y sus numeros no son comparables con este. Las evaluaciones completas del checkpoint base estan en la ficha de `incoai/Qwen3.8-Flash-Next-DFlash2`. No se han publicado resultados de benchmarks de tipo MMLU, HumanEval o GSM8K en la informacion disponible, dado que el modelo no es un LM autonomo.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: aproximadamente 0,36 GB en Q4_K_M, 0,43 GB en Q5_K_M, 0,51 GB en Q6_K, 0,65 GB en Q8_0 y 1,22 GB en BF16, ademas de la memoria del modelo objetivo, que domina el consumo total.
-- Cabe en cualquier GPU de consumo junto a un modelo objetivo cuantizado en 4 bits, incluidas tarjetas con 8-12 GB de VRAM; no se especifican modelos concretos recomendados en la informacion disponible.
-- Despliegue mediante llama-server de llama.cpp (build b11822 o superior; el autor probo BF16 con b13721) con `--spec-type draft-dflash` y `--spec-draft-n-max 7`.
-- Para otros motores, el autor remite al blog de inco.ai; no se detallan en la model card.
-- Latencia y throughput: no se publican valores absolutos de tokens por segundo; la metrica disponible es la longitud de aceptacion de 4,20 tokens por paso de verificacion en la configuracion de evaluacion citada.
+- El drafter no puede ejecutarse solo: la VRAM total debe cubrir el modelo objetivo `Qwen/Qwen3.8-Flash-Next` mas el borrador.
+- Memoria adicional del drafter: 362 MB (Q4_K_M), 432 MB (Q5_K_M), 506 MB (Q6_K), 652 MB (Q8_0) y 1,22 GB (BF16).
+- Para el modelo objetivo y su cuantizacion no se proporcionan cifras en la informacion disponible; el autor recomienda el fichero `UD-Q4_K_XL` para la evaluacion.
+- Cabe en GPU de consumo: al sumar menos de 1,3 GB en BF16 y 362 MB en Q4_K_M a un objetivo cuantizado, es viable en tarjetas como la RTX 4090; la VRAM concreta depende del modelo objetivo y no esta disponible.
+- Despliegue soportado: llama.cpp desde la build b11822 (probado con b13721) via `llama-server` con `--spec-type draft-dflash`. El blog de Inco AI menciona otros motores, pero no se detallan en la informacion disponible.
+- Latencia y throughput: no se publican cifras de tokens por segundo; la unica referencia de rendimiento es la acceptance length de 4,20 tokens por paso de verificacion en BF16 con 7 tokens de borrador.
 
 ## Comparativa con modelos similares
 
-No se proporcionan datos de otros borradores o modelos en la informacion disponible, por lo que la comparativa numerica queda como no disponible. A nivel descriptivo, este repositorio se diferencia de los borradores autoregresivos clasicos en que predice bloques completos en una pasada (difusion por bloques) y es compatible con llama.cpp desde la build b11822.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-DFlash2-GGUF (este) | Borrador DFlash 2 en GGUF | 603.065.600 | no disponible | Acceptance length 4,20 (BF16, 7 tokens) | apache-2.0 | Hugging Face, llama.cpp b11822+ |
+| incoai/Qwen3.8-Flash-Next-DFlash2 | Borrador DFlash 2 (checkpoint base) | no disponible | no disponible | Evaluaciones completas en su ficha | no disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next | Modelo objetivo | no disponible | no disponible | no disponible | Qwen Community License 1.0 | Hugging Face |
 
-| Aspecto | Qwen3.8-Flash-Next-DFlash2-GGUF | Borradores comparables |
-|---|---|---|
-| Parametros | 603 millones | no disponible |
-| Estrategia | Difusion por bloques con selector de ruta | no disponible |
-| Cuantizaciones | Q4_K_M, Q5_K_M, Q6_K, Q8_0, BF16 | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Motor | llama.cpp | no disponible |
+No se dispone de datos en la informacion proporcionada para comparar con otros drafters de decodificacion especulativa de terceros.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autonomo: sin un modelo objetivo y un servidor de decodificacion especulativa que lo orqueste, los pesos no generan texto util.
-- Solo es valido para el modelo objetivo Qwen3.8-Flash-Next; no se documenta compatibilidad con otros modelos.
-- Requiere una version reciente de llama.cpp (b11822 o superior); en versiones anteriores no existe soporte para `draft-dflash`.
-- Los datos de evaluacion provienen de un unico escenario (16 sesiones de agentes de codigo, greedy, 7 tokens de borrador, 200 tokens nuevos) y no son extrapolables a todas las cargas ni comparables con las cifras de otras model cards del mismo autor.
-- La longitud de aceptacion depende del prompt y del modelo objetivo; un valor bajo puede hacer que la decodificacion especulativa no aporte ganancia o incluso aumente el coste de verificacion.
-- No se documentan sesgos, idiomas soportados ni comportamiento en contextos largos para este borrador; al ser sin perdidas, la calidad final la determina el modelo objetivo.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar tambien las condiciones del modelo objetivo Qwen3.8-Flash-Next.
-- El repositorio se actualiza con frecuencia (ultima actualizacion el 26 de diciembre de 2026); conviene fijar una revision concreta en produccion.
+- El modelo no es autonomo: requiere un servidor de decodificacion especulativa y el modelo objetivo `Qwen/Qwen3.8-Flash-Next`; no puede usarse para generacion directa.
+- La licencia Apache 2.0 cubre el borrador, pero el modelo objetivo esta bajo Qwen Community License 1.0, que exige una licencia separada de Qwen si el usuario o sus afiliados operan un negocio de Model as a Service o AI Work Assistant con fines comerciales.
+- La acceptance length reportada es de 4,20 sobre un conjunto acotado de 16 prompts (primeros turnos de sesiones de agentes de codigo) y maximo de 200 tokens nuevos; el rendimiento en otros dominios o con prompts mas largos no esta medido.
+- Las cifras de aceptacion de otras fichas GGUF del proyecto no son comparables con esta, segun el propio autor.
+- No se informan datos sobre sesgos, idiomas soportados ni longitud de contexto; cualquier evaluacion en esos ejes queda pendiente.
+- La version minima de llama.cpp para `draft-dflash` es b11822; versiones anteriores no soportan este tipo de especulacion.
+- No hay garantia de ganancia de velocidad en todos los escenarios: el beneficio depende de la acceptance length efectiva, que varia con el modelo objetivo, la cuantizacion y el tipo de prompt.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2-GGUF
-- Checkpoint original del draft model: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Repositorio Hugging Face: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2-GGUF
+- Checkpoint base DFlash 2: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- GGUF del modelo objetivo usado en la evaluacion: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Licencia del modelo objetivo: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
 - Blog de DFlash 2: https://inco.ai/blog/dflash2/
-- Repositorio GitHub: https://github.com/z-lab/dflash
+- Repositorio GitHub de DFlash: https://github.com/z-lab/dflash
 - Release de llama.cpp b11822: https://github.com/ggml-org/llama.cpp/releases/tag/b11822
+- Cuantizacion recomendada del modelo objetivo: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF

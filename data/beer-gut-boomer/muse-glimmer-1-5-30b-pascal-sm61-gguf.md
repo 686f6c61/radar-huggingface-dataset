@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Pascal-sm61-GGUF es una recuantizacion en formato GGUF del modelo Muse-Glimmer-1.5-30B, publicada por el usuario Beer-Gut-Boomer el 21 de diciembre de 2026. Se trata de una variante optimizada especificamente para GPUs NVIDIA de arquitectura Pascal (compute capability sm_61), incorporando kernels con soporte de la instruccion dp4a y cuantizacion calibrada mediante imatrix. El modelo base del que deriva es la publicacion GGUF de ggml-org, que a su vez parte de un modelo QLoRA de 30B parametros segun el identificador del repositorio.
+Muse-Glimmer-1.5-30B-Pascal-sm61-GGUF es una cuantización GGUF publicada por Beer-Gut-Boomer (bajo el proyecto "Pascal Factory") del modelo base ggml-org/Muse-Glimmer-1.5-30B-GGUF. Su propósito no es crear un modelo nuevo, sino re-cuantizar los pesos para que funcionen de forma eficiente en GPUs NVIDIA Pascal (`sm_61`), como GTX 1080 Ti, Tesla P40 o Quadro P6000, que no tienen soporte nativo para BF16 ni para los formatos de cuantización modernos (IQ*, Q3_K, Q5_K).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 30B parametros en hardware Pascal (GTX 10-series, Tesla P100/P40), una generacion de GPUs que no dispone de tensor cores ni de las instrucciones que aceleran los formatos de cuantizacion modernos. El repositorio ocupa 39.9 GB y cuenta con 2.203 descargas y 2 likes en el momento de la consulta. El acceso esta restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones del autor antes de la descarga.
+El modelo está etiquetado para la tarea `image-text-to-text`, lo que indica capacidades de entrada multimodal (imagen y texto) según los metadatos del repositorio. La cuantización se ha realizado mediante un pipeline en cuatro fases que incluye upcast a BF16, calibración con `llama-imatrix` en FP64, adaptación opcional con QDoRA/LoRA y una requantización de una sola pasada a formatos lineales (Q4_K, Q6_K, Q8_0) compatibles con las instrucciones DP4A de Pascal.
 
-No se dispone de informacion sobre la arquitectura interna del modelo base ni de datos de entrenamiento en la informacion proporcionada.
+Es relevante para desarrolladores que quieran ejecutar modelos de ~30B en hardware legacy de forma local: el repo ofrece variantes desde 15,25 GiB (Q4_K_M) hasta 27,58 GiB (Q8_0), permitiendo inferencia en GPUs de 22-24 GB de VRAM o mediante tensor-split en dos GTX 1080 Ti.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | ~30B (segun el identificador del modelo; no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantizacion calibrada por imatrix; niveles concretos no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (el nombre de archivo menciona tensores "SSM" en los metadatos de la model card, lo que sugiere componentes de estado; no se confirma arquitectura completa) |
+| Parámetros totales | 30B (según nombre del modelo; recuento no verificado) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (presupuesto de razonamiento) / 32.768 tokens de contexto, según la model card |
+| Tipos de cuantización | Q4_K_M, Q6_K, Q8_0 (más una variante LoRA Q4_K_M); tensores internos Q4_K, Q6_K, F32 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (optimizado para Pascal sm_61 con dp4a) |
+| Formato de pesos | GGUF (v3 estándar) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base (transformer denso, MoE, hibrido, etc.) ni sobre el volumen o composicion de los datos de entrenamiento, ni sobre tecnicas de alineamiento como RLHF o DPO. El identificador del repositorio indica que el modelo base se denomino QLoRA, lo que sugiere un proceso de ajuste fino con LoRA cuantizada de 4 bits sobre un modelo previo, aunque no se detallan los parametros de dicho ajuste.
+La model card no detalla la arquitectura del modelo original Muse-Glimmer-1.5-30B más allá de las referencias a "SSM" (state space models) cuando se describe qué tensores se mantienen en F32. Tampoco se describe el proceso de entrenamiento original (datos, tokens, RLHF/DPO). Lo que sí documenta es el pipeline de cuantización/optimización aplicado por Beer-Gut-Boomer en cuatro etapas: (1) upcast sin pérdida a BF16 maestro usando FP64 para escalas, (2) adaptación opcional QLoRA/QDoRA con Straight-Through Estimator sobre Q4_K y merge en FP64, (3) calibración `llama-imatrix` sobre el maestro BF16 con un corpus de coding + Python + general, y (4) cuantización lineal en una sola pasada a formatos Pascal `sm_61` (Q4_K, Q6_K, Q8_0) sin tensores BF16/F16 en el tronco.
 
-La innovacion tecnica especifica de esta publicacion es la recuantizacion para arquitectura Pascal: el autor indica soporte de dp4a, una instruccion de producto escalar de 4 bytes presente en GPUs sm_61 que acelera los kernels de cuantizacion entera, junto con calibracion mediante imatrix para reducir el error de cuantizacion. No se especifica que niveles GGUF concretos se incluyen en el repositorio.
+Se distinguen cuatro tiers de optimización según el archivo. Por ejemplo, `muse-glimmer-1.5-30b-PF-Q8_0.gguf` corresponde a Tier-3 (FP64 imatrix + QDoRA con 250 pasos y merge FP64), mientras que Q4_K_M y Q6_K son Tier-2 (solo FP64 imatrix + requantización Pascal). El header menciona "always-thinking long-horizon reasoning" con 32.768 tokens de presupuesto `think`, lo que sugiere modo de razonamiento extendido mediante etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag conversacional en la model card).
-- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
-- No se dispone de informacion sobre soporte de tool calling o function calling.
-- No se dispone de informacion sobre capacidades de razonamiento multi-paso o agentes.
-- No se dispone de informacion sobre capacidades multilingues.
-- No se dispone de informacion sobre vision, audio ni modo de pensamiento.
+- Generación de texto conversacional en modo instructivo (pipeline `image-text-to-text`, `conversational`).
+- Procesamiento de entrada imagen + texto (según el `pipeline_tag` del repositorio, aunque la model card no detalla qué tipo de imagenes ni benchmarks multimodales).
+- Razonamiento de largo horizonte con presupuesto de 32.768 tokens (etiquetas think).
+- Asistencia de programación y Python (mencionado en el corpus de calibración).
+- Soporte de tool calling / function calling (listado en "Suggested Uses").
+- Contexto largo para chat local (32.768 tokens).
+- No se declaran capacidades de audio, video ni generación de imágenes.
 
 ## Casos de uso
 
-- Despliegue en servidores con GPUs Tesla P40 o P100: la cuantizacion optimizada para sm_61 permite ejecutar un modelo de 30B en infraestructura que no dispone de tensor cores, aprovechando las instrucciones dp4a para acelerar la inferencia.
-- Asistentes conversacionales autoalojados: el tag conversacional indica que el modelo esta orientado a dialogos multi-turno, adecuado para chatbots privados en entornos sin acceso a APIs externas.
-- Prototipado academico con hardware legacy: investigadores que trabajan con GPUs GTX 1080 Ti o similares pueden evaluar un 30B sin migrar a hardware Ampere o posterior.
-- Inferencia local con llama.cpp u Ollama: el formato GGUF es compatible con el ecosistema de inferencia en CPU y GPU de llama.cpp, lo que facilita su integracion en herramientas existentes.
-- Servicios compatibles con API de endpoints: la etiqueta endpoints_compatible indica que puede desplegarse tras capas de compatibilidad con APIs de chat estándar.
-- Evaluacion comparativa de cuantizacion: util como referencia para comparar la perdida de calidad derivada de imatrix y dp4a frente a cuantizaciones estandar en el mismo modelo base.
+- **Inferencia local en GPUs Pascal**: ejecutar un modelo de ~30B en una Tesla P40, Quadro P6000 o GTX 1080 Ti mediante Q4_K_M (~15,25 GiB) o Q6_K (~21,90 GiB), aprovechando DP4A `sm_61`.
+- **Chat conversacional de contexto largo en una sola máquina**: gracias a la ventana de 32.768 tokens, mantener conversaciones multi-turno extensas sin truncado agresivo en hardware de 24 GB.
+- **Asistencia de código local**: usar el modelo en modo Q8_0 (Tier-3 con QDoRA) para autocompletado y generación de scripts Python cuando no se quiere usar servicios en la nube.
+- **Razonamiento de largo horizonte con etiquetas think**: el presupuesto de 32.768 tokens de pensamiento permite tareas de planificación y análisis multi-paso en local.
+- **Tool calling en flujos agenticos locales**: integrarlo en agentes sencillos que ejecuten herramientas vía function calling, con la latencia típica de llama.cpp en GPU legacy.
+- **Entrada multimodal ligera**: pipelines image-text-to-text para descripción o QA sobre imágenes en entornos sin acceso a modelos multimodales más grandes.
+- **Reproducibilidad de hardware legacy**: despliegue en flotas con CUDA 12.6-12.9 y driver 580 LTS donde los modelos BF16 modernos no funcionan de forma nativa.
+- **Entornos x86 con AVX1/F16C**: hosts sin GPU moderna que aún pueden ejecutar Q4_K_M en CPU con llama.cpp (rendimiento mucho menor que en GPU).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que no se detallan los niveles de cuantizacion ni el tamaño de pesos por fichero. El repositorio completo ocupa 39.9 GB, por lo que cada nivel individual probablemente requiera entre 15 y 25 GB de VRAM segun la cuantizacion (estimacion orientativa, no confirmada por la model card).
-- GPU recomendadas: arquitecturas Pascal con sm_61, como GTX 1080 Ti, Tesla P40, Tesla P100, Quadro P6000. Tambien compatible con GPUs mas modernas al ser GGUF estandar.
-- Cabe en consumer GPU: previsiblemente en GTX 1080 Ti (11 GB) solo con cuantizaciones muy agresivas; en tarjetas de 16-24 GB con cuantizaciones intermedias. No confirmado.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF y con soporte para kernels Pascal/dp4a.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: Q4_K_M 15,25 GiB, Q6_K 21,90 GiB, Q8_0 27,58 GiB y LoRA Q4_K_M 16,70 GiB (sin contar KV cache ni overhead).
+- **GPU recomendadas**: Dual GTX 1080 Ti (22 GB) con tensor-split para Q4_K_M; Tesla P40 o Quadro P6000 (24 GB) para Q4_K_M y Q6_K; Q8_0 requiere >28 GB, fuera de esas tarjetas.
+- **Consumer GPU**: sí en GTX 1080 Ti (11 GB) solo con cuantizaciones más pequeñas no incluidas en el repo; para Q4_K_M (~15,25 GiB) hace falta dual 1080 Ti o GPU de 24 GB. En Pascal consumer con 8-11 GB no caben estas variantes.
+- **Despliegue**: compatible con llama.cpp, Ollama y el Hub de Hugging Face (etiqueta `endpoints_compatible`); no se menciona soporte explícito en vLLM ni TGI por parte del autor.
+- **Requisitos de software**: driver NVIDIA 580 LTS (o `nvdriver` P2P) y CUDA 12.6-12.9 (<13.0); hosts x86 con AVX1 y F16C.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Beer-Gut-Boomer/Muse-Glimmer-1.5-30B-Pascal-sm61-GGUF | ~30B | no disponible | GGUF (Pascal dp4a) | Apache 2.0 | Optimizado para sm_61 |
-| ggml-org/Muse-Glimmer-1.5-30B-GGUF | ~30B | no disponible | GGUF | no disponible | Base GGUF generica |
-| Otros modelos GGUF de 30B | no disponible | no disponible | GGUF | variable | no disponible |
+| Muse-Glimmer-1.5-30B-Pascal-sm61-GGUF (esta ficha) | 30B (sin verificar) | 32.768 | Apache 2.0 | Hugging Face (GGUF) | Optimizado para Pascal `sm_61` con QDoRA/imatrix |
+| ggml-org/Muse-Glimmer-1.5-30B-GGUF (modelo base GGUF) | 30B | no disponible en la info | no disponible en la info | Hugging Face (GGUF) | Fuente original; sin optimización Pascal específica documentada aquí |
+| Otras cuantizaciones Q4_K_M de 30B (por ejemplo, familias Mistral/Llama 30B) | ~30B | variable | según modelo base | GGUF/Q4_K_M | Comparación genérica; no se aportan cifras concretas |
 
-La comparativa detallada con alternativas de la misma categoria no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks para comparar rendimiento real frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar las condiciones del autor en Hugging Face antes de descargar el modelo.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni calidad del ajuste conversacional.
-- El riesgo de alucinacion es desconocido, ya que no hay benchmarks publicados en la model card.
-- La licencia Apache 2.0 permite uso comercial, siempre que se cumplan los terminos (aviso de copyright y de cambios).
-- La optimizacion para sm_61 esta orientada a GPUs Pascal; en hardware mas antiguo o sin dp4a, el rendimiento puede degradarse o requerir kernels alternativos.
-- La cuantizacion imatrix y dp4a puede introducir perdida de precision en tareas sensibles; no hay evaluacion publicada de dicha perdida.
-- El modelo base es una recuantizacion de ggml-org/Muse-Glimmer-1.5-30B-GGUF; los certificados de calidad del modelo original dependen del autor de esa publicacion, no del autor de esta recuantizacion.
-- El alcance del recuento de parametros no esta verificado; el tamaño real de pesos por nivel puede diferir del inferido a partir del identificador.
+- No hay benchmarks publicados: no se puede verificar calidad tras la requantización Pascal ni comparar numéricamente con el base.
+- El "always-thinking" con 32.768 tokens de pensamiento puede aumentar latencia y consumo de VRAM/contexto en prompts simples.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base ggml-org/Muse-Glimmer-1.5-30B-GGUF y las condiciones del autor de la cuantización.
+- Los formatos IQ*, Q3_K, Q5_K y BF16/F16 están excluidos: el autor advierte que estos pesos no funcionan bien en Pascal o no se ofrecen; no intentar mezclar con cuantizaciones de otras fuentes.
+- Dependencia de driver 580 LTS y CUDA 12.6-12.9 (<13.0): versiones más nuevas pueden romper la compatibilidad según el autor.
+- Nombres de archivo con `-PF-Q4_K_M.gguf`: el sufijo `Q4_K_M` es por interoperabilidad con Ollama/llama.cpp; los tensores reales son Q4_K + Q6_K + F32.
+- Riesgo de alucinación típico de modelos de ~30B cuantizados a 4 bits: la pérdida de precisión puede afectar tareas sensibles.
+- Idiomas soportados no declarados; no se garantiza buen rendimiento en castellano u otros idiomas.
+- Recuento de parámetros sin verificar (advertencia explícita del Hub): no inferir VRAM exacta de esa cifra.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Muse-Glimmer-1.5-30B-Pascal-sm61-GGUF
-- Modelo base: https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF
-- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.
+- [Hugging Face: Beer-Gut-Boomer/Muse-Glimmer-1.5-30B-Pascal-sm61-GGUF](https://huggingface.co/Beer-Gut-Boomer/Muse-Glimmer-1.5-30B-Pascal-sm61-GGUF)
+- [Modelo base GGUF: ggml-org/Muse-Glimmer-1.5-30B-GGUF](https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF)
+- [Visual sm_61 Hub & GPU Finder](https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/index.html)
+- [Colección Tier Collection (GP102 Flagship)](https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp102-flagship-tier-1148-gb-6b28a1b89c724b64abd44f31)
+- [Colección completa sm_61 Suite](https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120)
+- [Pipeline FP64 (documentación)](https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/training.html)

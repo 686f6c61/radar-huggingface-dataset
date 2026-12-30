@@ -2,109 +2,137 @@
 
 ## Resumen
 
-SubPolar-Pretrain-Checkpoints es un repositorio de 37 checkpoints de preentrenamiento en BF16 publicados por BellXP sobre arquitecturas Qwen3 de tres tamanos (150M, 400M y 1.3B). El objetivo del proyecto no es distribuir un modelo final listo para produccion, sino documentar y liberar los resultados de una campana de investigacion sobre **SubPolar**, un metodo de optimizacion por subespacios y descomposicion polar disenado para reducir el estado del optimizador durante el preentrenamiento y el postentrenamiento de parametros completos de LLM.
+SubPolar-Pretrain-Checkpoints es una coleccion de 39 checkpoints de preentrenamiento publicados por el autor BellXP en el repositorio de Hugging Face `BellXP/SubPolar-Pretrain-Checkpoints`. Los pesos corresponden a arquitecturas Qwen3 en tres escalas (150M, 400M y 1.3B de parametros) entrenadas sobre el dataset FineWeb-Edu en ingles, y estan disenados para reproducir y comparar el optimizador propuesto por el autor, SubPolar, frente a alternativas como Muon, AdamW, FIRA, GaLore2, APOLLO y SCALE.
 
-Los checkpoints se entrenaron sobre FineWeb-Edu tokenizado con el tokenizador de Qwen3, con longitud de secuencia L=1024 y lote global de 512 (524.288 tokens por paso). El repositorio ocupa 37,1 GB e incluye, por cada subcarpeta, siete ficheros autocontenidos: config.json, generation_config.json, model.safetensors, tokenizer.json, tokenizer_config.json, vocab.json y merges.txt. La relevancia actual reside en que permite reproducir y comparar variantes de optimizacion (Muon, AdamW, GaLore2, APOLLO, SCALE, FIRA y distintas configuraciones de SubPolar) bajo un protocolo identico, algo poco habitual en repositorios publicos de investigacion.
+El elemento diferencial no es la arquitectura del modelo, que es el transformer denso estandar de la familia Qwen3, sino el procedimiento de optimizacion: SubPolar actualiza matrices lineales de pesos sin modificar en estado `O(r(m + n))` y desacopla el rango instantaneo del paso `r` del rango acumulado a lo largo de `T` pasos mediante equivarianza de isometrias por la izquierda y transporte de proyeccion continuo `Q_t = P_t^T P_{t-1}`. El conjunto sirve como material experimental reproducible: cada subcarpeta contiene un modelo autonomo en `bfloat16 safetensors`, con configuracion, tokenizer y pesos, acompanado de registros de campana y checkpoints derivados de SFT y RLVR.
+
+El repositorio ocupa 37.8 GB (273 archivos) y esta fechado en diciembre de 2026. Es relevante ahora porque permite auditar desde fuera las afirmaciones de un articulo de optimizacion de memoria y rango completo, comprobando metricas de perdida de validacion y evaluacion zero-shot en seis tareas para cada variante y rango. La ventana de contexto de entrenamiento es de 1024 tokens, lo que lo situa como un banco de experimentos de investigacion mas que como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Qwen3 (no se detalla en la informacion disponible si es densa o MoE; los tamanos 150M, 400M y 1.3B y las dimensiones d=768, d=1024 y d=2048 apuntan a modelos densos) |
-| Parametros totales | Tres variantes: Qwen3-150M, Qwen3-400M y Qwen3-1.3B |
-| Parametros activos | No disponible (no se indica que sean MoE) |
-| Longitud de contexto | 1024 tokens durante el preentrenamiento (L=1024); no se especifica la ventana maxima de inferencia |
-| Tipos de cuantizacion | Pesos publicados en BF16; no se listan variantes GGUF, INT8 ni FP8 para inferencia |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), con tokenizer.json, vocab.json y merges.txt |
+| Arquitectura | Transformer denso (familia Qwen3), con embeddings atados en 150M y 400M y sin atar en 1.3B |
+| Parametros totales | Tres escalas: Qwen3-150M (d=768), Qwen3-400M (d=1024) y Qwen3-1.3B (d=2048) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens de entrenamiento (secuencia `L=1024`) |
+| Tipos de cuantizacion | Pesos publicados en `bfloat16`; no se distribuyen versiones cuantizadas (no disponible GGUF, int8, int4) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` (`model.safetensors`) junto con `config.json`, `generation_config.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json` y `merges.txt` |
+
+Datos adicionales por escala, segun la model card:
+
+| Escala | Dimension `d` | Pasos | Tokens de entrenamiento | Tamano por subcarpeta | Checkpoints |
+|---|---:|---:|---:|---:|---:|
+| Qwen3-150M | 768 | 6.000 | 3,15B | 395,9 MB | 23 |
+| Qwen3-400M | 1024 | 16.000 | 8,39B | 863,9 MB | 10 |
+| Qwen3-1.3B | 2048 | 40.000 | 20,97B | 3,42 GB | 6 |
+
+Protocolo comun: secuencia `L=1024`, batch global de 512 (524.288 tokens por paso), tokenizer de Qwen3.
 
 ## Arquitectura y entrenamiento
 
-Los modelos siguen la arquitectura Qwen3 en configuracion decoder-only. Segun la model card, Qwen3-150M usa d=768 con embeddings atados (tied embeddings) y se entrena durante 6.000 pasos (3,15B tokens); Qwen3-400M usa d=1024 con embeddings atados y 16.000 pasos (8,39B tokens); Qwen3-1.3B usa d=2048 con embeddings no atados y 40.000 pasos (20,97B tokens). El protocolo comun es FineWeb-Edu tokenizado con el tokenizador Qwen3, secuencia de 1024 tokens y lote global de 512, lo que equivale a 524.288 tokens por paso.
+La arquitectura subyacente es un transformer causal denso de la familia Qwen3 con normalizacion y mecanismos de atencion estandar del modelo de referencia, sin modificaciones estructurales. Las dimensiones de modelo empleadas son `d=768` con embeddings atados (150M), `d=1024` con embeddings atados (400M) y `d=2048` con embeddings sin atar (1.3B). El entrenamiento se realiza sobre FineWeb-Edu en ingles con el tokenizer de Qwen3 y una ventana fija de 1024 tokens, con 3,15B tokens vistos en 150M, 8,39B en 400M y 20,97B en 1.3B (entre 20 y 41 tokens por parametro segun la escala).
 
-La innovacion tecnica central es **SubPolar**, que combina optimizacion en subespacios de rango reducido (r=d/2 o r=d/4) con descomposicion polar y realineamiento ortonormal. La model card reporta el estado del optimizador (hidden-2D y total state en MiB) para cada variante, mostrando reducciones sustanciales frente a AdamW en FP32. Por ejemplo, en Qwen3-150M, SubPolar con r=384 ocupa 114,10 MiB de estado total frente a 1.466,41 MiB de AdamW FP32, con una perdida de validacion de 3,0897 frente a 3,1078. Se comparan tambien Muon (BF16 y FP8), Muon-8bit, AdamW-8bit, GaLore2, APOLLO, APOLLO-Mini, SCALE y FIRA, ademas de ablaciones de SubPolar (sin realineamiento NS1, soft-polar con alpha=0,15, reseteo periodico cada 200 pasos, ortho-res 1.0 y 0.5, y SubPolar-Vocab). No se menciona RLHF ni DPO en esta fase de preentrenamiento; el repositorio enlaza checkpoints SFT (21) y RLVR (22) separados.
+La innovacion tecnica esta en el optimizador, no en la red: SubPolar actualiza matrices lineales `m x n` sin modificar en estado `O(r(m + n))` y separa el rango ``r`` del paso del rango acumulado a lo largo del entrenamiento, permitiendo alcanzar el rango completo `min(m, n)` mediante equivarianza de isometrias por la izquierda y el operador de transporte de proyeccion `Q_t = P_t^T P_{t-1}`. Los checkpoints incluidos cubren variantes de rango (`r=192`, `r=384`, `r=1024`), tasas de aprendizaje (`3e-3`, `6e-3`), regularizacion de ortogonalidad (`res 0.5`, `res 1.0`), polar suave (`alpha=0.15`), reinicio periodico cada 200 pasos con y sin `Q_t`, y ablaciones como SubPolar-Vocab. La comparativa se cierra con Muon (bf16 y 8bit), AdamW (fp32 y 8bit, `beta2=0.999` y `0.95`), FIRA (`r=192`), GaLore2 (`r=192`), APOLLO (`r=192` con tasa de 3e-3 y 1e-2) y SCALE. No se menciona en la informacion disponible ninguna fase de RLHF o DPO para estos checkpoints de preentrenamiento; los repositorios separados de SFT (21 modelos) y RLVR (27 modelos) se anuncian como complementarios.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con pipeline text-generation y compatibilidad con endpoints.
-- Preentrenamiento base: los checkpoints son modelos de preentrenamiento, no ajustados para instrucciones ni chat.
-- Razonamiento y codigo: no se documentan capacidades especificas de razonamiento, matematicas o codigo en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Capacidad especial: los checkpoints sirven como material de investigacion para comparar algoritmos de optimizacion con memoria reducida; no se declara modo thinking, vision ni audio.
+- Generacion de texto causal en ingles a partir de modelos preentrenados de 150M, 400M y 1.3B parametros.
+- Modelado de lenguaje base: continuacion de texto, perplejidad y evaluacion zero-shot en seis tareas (metrica ZS-6 reportada en la model card).
+- Capacidad de razonamiento y codigo limitada por el preentrenamiento exclusivamente en FineWeb-Edu y por el entrenamiento sin instrucciones ni ajuste por preferencias.
+- Soporte de tool calling / function calling: no disponible (no hay SFT de instrucciones en este repositorio).
+- Soporte de agentes y razonamiento multi-paso: no disponible sin los checkpoints SFT/RLVR complements.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: ninguna de vision, audio o modo de pensamiento; el interes es comparativo de optimizacion (perdida de validacion, ZS-6 y estado del optimizador en MiB).
+- Integracion directa con la libreria `transformers` y compatibilidad anunciada con endpoints; cargable en `torch.bfloat16`.
+- Uso con vLLM mediante descarga local de una subcarpeta concreta, ya que el repositorio multi-checkpoint no tiene `config.json` en la raiz.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de optimizacion: cargar cada subcarpeta (por ejemplo qwen3-1.3b/subpolar/r1024) y comparar curvas de perdida de validacion y ZS-6 frente a Muon, AdamW y GaLore2 bajo el mismo protocolo de FineWeb-Edu.
-- Investigacion sobre eficiencia de memoria en entrenamiento: usar las metricas de estado del optimizador (hidden-2D y total state en MiB) para evaluar el ahorro de SubPolar frente a AdamW FP32 en modelos de 150M a 1.3B.
-- Punto de partida para fine-tuning posterior: los checkpoints de preentrenamiento en BF16 pueden inicializar ajustes supervisados o RLVR, tal como sugiere el enlace a los repositorios SFT y RLVR del autor.
-- Estudio de ablaciones: las variantes r384-lr6e-3-no-ns1, r384-lr6e-3-alpha0.15, r384-res1.0 y r384-spvocab permiten aislar el efecto de cada componente de SubPolar.
-- Validacion de pipelines de carga: el repositorio incluye instrucciones para transformers y vLLM (descarga por subcarpeta con snapshot_download), util para probar despliegues multi-checkpoint sin config.json raiz.
-- Docencia y formacion: modelos pequenos (150M y 400M) con pesos BF16 y tokenizador incluido son adecuados para demostrar tecnicas de optimizacion en subespacios en entornos academicos.
+- Reproduccion de experimentos de optimizacion: cargar cada subcarpeta (`qwen3-150m/subpolar/r384`, `qwen3-150m/muon/bf16`, `qwen3-150m/adamw/fp32`, entre otras) y comparar perdida de validacion y ZS-6 para verificar las cifras publicadas, por ejemplo 3,0897 frente a 3,0458 en 150M.
+- Auditoria del coste de estado del optimizador: los datos de la model card permiten contrastar el estado total en memoria (114,10 MiB en SubPolar `r=384` frente a 1.034,41 MiB en Muon o 1.466,41 MiB en AdamW fp32) antes de extrapolar a modelos mayores.
+- Investigacion de metodos de bajo rango: comparar SubPolar con FIRA, GaLore2 y APOLLO bajo el mismo protocolo (`r=192`, FineWeb-Edu, 6.000 pasos) en el caso 150M para estudiar el efecto del rango instantaneo frente al rango acumulado.
+- Estudio de inicializacion y transferencia de subespacios: analizar si el transporte de proyeccion `Q_t` mejora el reinicio periodico comparando `periodic200-transport` con `periodic200-notransport`.
+- Base para ajuste fino de bajo coste: partir de los checkpoints 400M o 1.3B como inicializacion de investigaciones de SFT en ingles y comprobar si los modelos enlazados de SFT y RLVR derivan de estas bases.
+- Evaluacion en entorno consumer: desplegar el checkpoint de 150M (395,9 MB en bf16) en una GPU de gama media para pruebas de generacion y perplejidad sobre texto tecnico ingles.
+- Referencia docente: usar las 23 variantes de 150M para ilustrar empiricamente el compromiso entre rango de optimizacion, tasa de aprendizaje y calidad final en un modelo entrenable en horas.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona perdida de validacion y una metrica ZS-6 (%) para cada checkpoint del conjunto semilla 1337. Los datos disponibles para Qwen3-150M y parte de Qwen3-400M son los siguientes:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos cuantitativos facilitados son perdida de validacion y ZS-6 para la escala de 150M (semilla 1337), que se reproducen a continuacion por su valor comparativo:
 
-| Checkpoint | Perdida val. | ZS-6 (%) | Estado total (MiB) |
-|---|---:|---:|---:|
-| qwen3-150m/muon/bf16 | 3,0458 | 48,02 | 1.034,41 |
-| qwen3-150m/muon/8bit | 3,0495 | 48,00 | 962,72 |
-| qwen3-150m/subpolar/r384-lr6e-3 | 3,0897 | 46,99 | 114,10 |
-| qwen3-150m/adamw/8bit | 3,0919 | 47,66 | 372,33 |
-| qwen3-150m/adamw/fp32 | 3,1078 | 46,93 | 1.466,41 |
-| qwen3-150m/subpolar/r192 | 3,2036 | 45,89 | 60,43 |
-| qwen3-150m/galore2/r192 | 3,2865 | 46,06 | 1.090,66 |
-| qwen3-150m/apollo/r192-lr3e-3 | 3,3020 | 45,57 | 1.090,66 |
-| qwen3-150m/scale | 3,3430 | 44,38 | 890,41 |
-| qwen3-150m/apollo/mini | 3,4250 | 43,80 | 891,45 |
-| qwen3-400m/muon/bf16 | 2,7316 | 53,29 | 1.703,41 |
-| qwen3-400m/muon/8bit | 2,7340 | 53,34 | 1.446,25 |
-| qwen3-400m/adamw/8bit | 2,7617 | 52,66 | 825,55 |
-| qwen3-400m/adamw/fp32 | 2,7629 | 52,63 | 3.251,41 |
+| Subcarpeta | Optimizador | Rango | LR | Perdida val. | ZS-6 (%) | Estado total (MiB) |
+|---|---|---|---:|---:|---:|---:|
+| `qwen3-150m/muon/bf16` | Muon | Completo | 3e-3 | 3,0458 | 48,02 | 1.034,41 |
+| `qwen3-150m/muon/8bit` | Muon-8bit | Completo | 3e-3 | 3,0495 | 48,00 | 962,72 |
+| `qwen3-150m/subpolar/r384-lr6e-3-no-ns1` | SubPolar | 384 | 6e-3 | 3,0896 | 47,32 | 114,10 |
+| `qwen3-150m/subpolar/r384-lr6e-3` | SubPolar | 384 | 6e-3 | 3,0897 | 46,99 | 114,10 |
+| `qwen3-150m/adamw/8bit` | AdamW-8bit | Completo | 3e-3 | 3,0919 | 47,66 | 372,33 |
+| `qwen3-150m/subpolar/r384-lr6e-3-alpha0.15` | SubPolar suave | 384 | 6e-3 | 3,0953 | 47,82 | 114,10 |
+| `qwen3-150m/subpolar/r384` | SubPolar | 384 | 3e-3 | 3,1013 | 48,17 | 114,10 |
+| `qwen3-150m/adamw/fp32` | AdamW | Completo | 3e-3 | 3,1078 | 46,93 | 1.466,41 |
+| `qwen3-150m/subpolar/r384-lr6e-3-periodic200-transport` | SubPolar | 384 | 6e-3 | 3,1085 | 47,42 | 114,10 |
+| `qwen3-150m/subpolar/r384-lr6e-3-periodic200-notransport` | SubPolar | 384 | 6e-3 | 3,1096 | 47,28 | 114,10 |
+| `qwen3-150m/subpolar/r384-res1.0` | SubPolar | 384 | 3e-3 | 3,1110 | 47,11 | 114,10 |
+| `qwen3-150m/fira/r192` | FIRA | 192 | 1e-2 | 3,1860 | 46,28 | 1.090,66 |
+| `qwen3-150m/subpolar/r192` | SubPolar | 192 | 6e-3 | 3,2036 | 45,89 | 60,43 |
+| `qwen3-150m/subpolar/r192-res1.0` | SubPolar | 192 | 6e-3 | 3,2052 | 46,19 | 60,43 |
+| `qwen3-150m/subpolar/r192-res0.5` | SubPolar | 192 | 6e-3 | 3,2072 | 46,13 | 60,43 |
+| `qwen3-150m/galore2/r192` | GaLore2 | 192 | 1e-2 | 3,2865 | 46,06 | 1.090,66 |
+| `qwen3-150m/apollo/r192-lr3e-3` | APOLLO | 192 | 3e-3 | 3,3020 | 45,57 | 1.090,66 |
+| `qwen3-150m/scale` | SCALE | Completo | 3e-3 | 3,3430 | 44,38 | 890,41 |
+| `qwen3-150m/subpolar/r384-spvocab` | SubPolar-Vocab | 384 | 3e-3 | 3,3490 | 43,71 | 132,16 |
 
-La informacion proporcionada se corta en la tabla de Qwen3-400M y no incluye los resultados de Qwen3-1.3B ni la Tabla B con medias de 3 semillas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota de la model card sobre consistencia estadistica: para comparaciones en 150M debe usarse su Tabla B con media de 3 semillas y desviacion tipica muestral; la media de 3 semillas para SubPolar `r384-lr6e-3` es 3,0889 +/- 0,0023, frente a 3,0897 de la subcarpeta de semilla unica 1337. La fila de `qwen3-150m/apollo/r192` con tasa de 1e-2 aparece truncada en el material disponible (perdida de validacion 3,3579 y ZS-6 45,16 parcialmente visibles).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 0,3 GB para Qwen3-150M (395,9 MB por subcarpeta), 0,86 GB para Qwen3-400M (863,9 MB) y 3,42 GB para Qwen3-1.3B (3,42 GB por subcarpeta), sin contar activaciones ni cache KV.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM puede cargar el modelo de 1.3B en BF16; para los de 150M y 400M basta una GPU consumer de gama media.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o similares; no se especifican requisitos de A100 u H100.
-- Opciones de despliegue: transformers (AutoModelForCausalLM con device_map="auto") y vLLM mediante descarga por subcarpeta con snapshot_download; no se documentan instrucciones para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Nota de memoria para entrenamiento: el estado del optimizador varia entre 60,43 MiB (SubPolar r=192 en 150M) y 3.251,41 MiB (AdamW FP32 en 400M), dato relevante para planificar presupuesto de VRAM en entrenamiento.
+- VRAM estimada en inferencia, por escala y en `bfloat16`: aproximadamente 0,4 GB de pesos para 150M, 0,9 GB para 400M y 3,4 GB para 1.3B, a los que anadir la cache KV para contexto de 1024 tokens (unos pocos cientos de MB en las escalas mayores segun batch).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente para 150M y 400M. Para 1.3B en bf16 con batch moderado bastan 6-8 GB de VRAM, por lo que caben en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores. Para entrenamiento o evaluacion de decenas de subcarpetas en paralelo se recomienda A100, H100 o varias RTX 4090.
+- Cabe en GPU consumer: si, en las tres escalas; el relevante es 1.3B, que con 3,42 GB de pesos en bf16 se ajusta a tarjetas de 8 GB o mas.
+- Opciones de despliegue: `transformers` con `torch.bfloat16` y `device_map="auto"`; vLLM cargando una subcarpeta descargada con `snapshot_download(..., allow_patterns=f"{subfolder}/*")` porque no existe `config.json` en la raiz del repositorio. No se distribuyen pesos GGUF, por lo que llama.cpp u Ollama requeririan conversion previa; no se documenta integracion con TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Almacenamiento: 37,8 GB completos para el repositorio; 395,9 MB, 863,9 MB y 3,42 GB por subcarpeta segun escala.
+- Memoria del optimizador (solo relevante si se reentrena): los datos de la model card indican estado oculto 2D de 113,36 MiB y estado total de 114,10 MiB para SubPolar `r=384` en 150M, frente a 144,00 / 1.034,41 MiB en Muon bf16 y 576,00 / 1.466,41 MiB en AdamW fp32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo / variante | Parametros | Contexto | Metrica comparable | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SubPolar-Pretrain-Checkpoints (Qwen3-150M/400M/1.3B) | 150M, 400M, 1.3B | 1024 en preentrenamiento | Checkpoints de investigacion con optimizadores de subespacio | Apache 2.0 | Hugging Face, 37 checkpoints |
-| Muon (BF16/FP8) sobre Qwen3 | Mismos tamanos | 1024 | Optimizador de matriz completa | Apache 2.0 (dentro del mismo repo) | Incluido en el repositorio |
-| AdamW (FP32/8bit) sobre Qwen3 | Mismos tamanos | 1024 | Optimizador estandar de referencia | Apache 2.0 (dentro del mismo repo) | Incluido en el repositorio |
-| GaLore2 / APOLLO / SCALE / FIRA sobre Qwen3 | Mismos tamanos | 1024 | Optimizacion de bajo rango alternativa | Apache 2.0 (dentro del mismo repo) | Incluido en el repositorio |
+| SubPolar (Qwen3-150M, `r=384`, LR 6e-3) | 150M | 1024 | 3,0897 de perdida val.; 46,99% ZS-6 | Apache-2.0 | HF, `BellXP/SubPolar-Pretrain-Checkpoints` |
+| Muon (Qwen3-150M, bf16) | 150M | 1024 | 3,0458 de perdida val.; 48,02% ZS-6 | Apache-2.0 | Misma coleccion, subcarpeta `qwen3-150m/muon/bf16` |
+| AdamW-8bit (Qwen3-150M) | 150M | 1024 | 3,0919 de perdida val.; 47,66% ZS-6 | Apache-2.0 | Misma coleccion, `qwen3-150m/adamw/8bit` |
+| GaLore2 (Qwen3-150M, `r=192`) | 150M | 1024 | 3,2865 de perdida val.; 46,06% ZS-6 | Apache-2.0 | Misma coleccion, `qwen3-150m/galore2/r192` |
+| APOLLO (Qwen3-150M, `r=192`, LR 3e-3) | 150M | 1024 | 3,3020 de perdida val.; 45,57% ZS-6 | Apache-2.0 | Misma coleccion, `qwen3-150m/apollo/r192-lr3e-3` |
+| SCALE (Qwen3-150M) | 150M | 1024 | 3,3430 de perdida val.; 44,38% ZS-6 | Apache-2.0 | Misma coleccion, `qwen3-150m/scale` |
+| Qwen3 oficial (150M / 400M / 1.3B) | 150M-1.3B | mayor que 1024 (no especificado aqui) | No comparable: distinto presupuesto de entrenamiento y datos | Apache-2.0 (segun tag del repo) | Repositorio oficial de Qwen |
 
-La comparativa mas directa es interna al propio repositorio, ya que todos los metodos comparten arquitectura, datos y protocolo. No se dispone de comparaciones con modelos externos de la misma categoria en la informacion proporcionada.
+La comparacion realmente informativa es interna: SubPolar `r=384` con LR 6e-3 iguala Practicamente a AdamW-8bit en perdida de validacion (3,0897 frente a 3,0919) con el 30% del estado total (114,10 frente a 372,33 MiB), mientras que queda por detras de Muon bf16 (3,0458) pero con el 11% de su estado (114,10 frente a 1.034,41 MiB). Frente a FIRA, GaLore2 y APOLLO, SubPolar en rango 192 obtiene mejor perdida de validacion con menos de la decima parte del estado.
 
 ## Limitaciones y advertencias
 
-- Son checkpoints de preentrenamiento, no modelos instructivos: no estan ajustados para seguir instrucciones ni para conversacion.
-- Entrenados exclusivamente en ingles (FineWeb-Edu); el rendimiento en otros idiomas no esta documentado.
-- Ventana de contexto de entrenamiento limitada a 1024 tokens; no se especifica soporte para contextos mayores en inferencia.
-- La tabla de resultados disponible corresponde a una unica semilla (1337); la model card advierte que las comparaciones estadisticas en Qwen3-150M deben usar la Tabla B con medias de 3 semillas, que no aparece en la informacion proporcionada.
-- Los datos de Qwen3-1.3B y parte de Qwen3-400M no estan incluidos en el fragmento disponible.
-- Licencia Apache 2.0: permite uso comercial, pero al tratarse de modelos base de investigacion conviene verificar el origen de los datos (FineWeb-Edu) y las condiciones de los checkpoints SFT/RLVR enlazados.
-- Repositorio sin config.json raiz: para vLLM es necesario descargar por subcarpeta, como indica la model card.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de seguridad ni analisis de sesgos en la informacion disponible.
+- Solo ingles: el entrenamiento se restringe a FineWeb-Edu en ingles; el uso en castellano producira resultados degradados.
+- Ventana de contexto de 1024 tokens: insuficiente para tareas que requieran documentos largos, multi-turno extenso o razonamiento sobre codigo de repositorio.
+- Modelos de preentrenamiento sin alineacion: no han pasado por SFT ni RLHF/DPO en este repositorio, por lo que no siguen instrucciones de forma fiable ni son seguros para atencion al cliente o agentes en produccion.
+- Riesgo de alucinacion alto en generacion abierta, propio de un modelo base de 150M a 1.3B entrenado en un corpus educativo filtrado.
+- Sesgos: no se documenta analisis de sesgos en la informacion disponible; cabe esperar los sesgos heredados de FineWeb-Edu y de los textos web en ingles.
+- Advertencia metodologica del propio autor: las cifras de la Tabla A corresponden a una unica semilla (1337); para comparaciones estadisticas en 150M debe usarse la Tabla B con media de 3 semillas y desviacion tipica muestral (3,0889 +/- 0,0023 para SubPolar `r384-lr6e-3`). No extender conclusiones de una semilla a afirmaciones significativas.
+- Variabilidad no explicada entre ejecuciones con la misma configuracion: la subcarpeta `qwen3-150m/subpolar/r384-lr6e-3` registra 3,0897 y 46,99% ZS-6, mientras que la repeticion equivalente con seguimiento por transporte registra 3,0893 y 47,74%; hay que asumir ruido de ejecucion.
+- Licencia Apache-2.0: permite uso comercial, pero no se ofrece garantia ni soporte; los pesos se publican como material de investigacion.
+- No hay pesos cuantizados ni GGUF: el despliegue en entornos con poca memoria exige conversion propia.
+- Estructura multi-checkpoint: al no existir `config.json` en la raiz, las herramientas que esperan un repositorio plano (vLLM, pipelines estandar) fallan si no se apunta a la subcarpeta concreta.
+- Cero descargas y cero likes en el momento de la consulta: los resultados no estan replicados por terceros en la informacion disponible.
+- Autor unico (BellXP) y preprint no revisado por pares: tratar las mejoras anunciadas como hipotesis verificable, no como resultado consolidado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BellXP/SubPolar-Pretrain-Checkpoints
-- Coleccion HF SubPolar: https://huggingface.co/collections/BellXP/subpolar-6b2bb6cbe50f7c173a4e6f15
-- Repositorio GitHub: https://github.com/BellXP/subpolar
-- Preprint PDF: https://github.com/BellXP/subpolar/releases/download/v1.0/SubPolar_preprint.pdf
-- Dataset de logs de campana: https://huggingface.co/datasets/BellXP/SubPolar-Logs
+- Repositorio en Hugging Face: https://huggingface.co/BellXP/SubPolar-Pretrain-Checkpoints
+- Preprint (PDF): https://github.com/BellXP/subpolar/releases/download/v1.0/SubPolar_preprint.pdf
+- Repositorio GitHub del proyecto: https://github.com/BellXP/subpolar
+- Coleccion en Hugging Face: https://huggingface.co/collections/BellXP/subpolar-6b2bb6cbe50f7c173a4e6f15
+- Registros de campana (dataset): https://huggingface.co/datasets/BellXP/SubPolar-Logs
 - Checkpoints SFT: https://huggingface.co/BellXP/SubPolar-SFT-Checkpoints
 - Checkpoints RLVR: https://huggingface.co/BellXP/SubPolar-RLVR-Checkpoints
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

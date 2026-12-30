@@ -2,110 +2,106 @@
 
 ## Resumen
 
-GEMaskeerd es un modelo de clasificación de tokens (NER) especializado en detectar y enmascarar datos personales en mensajes de chat en neerlandés dirigidos a un ayuntamiento. Lo desarrolla la organización virtuele-gemeente-assistent, responsable del asistente virtual Gem para municipios neerlandeses, y es un ajuste fino del modelo multilingüe bardsai/eu-pii-anonimization-multilang-v3.
+GEMaskeerd es un modelo de clasificación de tokens (token classification) desarrollado por el proyecto Virtuele Gemeente Assistent para detectar y enmascarar datos personales en mensajes de chat de ayuntamientos neerlandeses antes de que el texto llegue a un modelo de lenguaje. Es un ajuste fino de `bardsai/eu-pii-anonimization-multilang-v3`, con 262.452.555 parámetros totales y pesos distribuidos en formato ONNX y safetensors, orientado a texto en neerlandés (con soporte multilingüe e inglés).
 
-Se basa en arquitectura ModernBERT y se distribuye en ONNX cuantizado (309 MB) con un script auxiliar (`pii_detector.py`) que convierte la salida token a token en texto enmascarado en una sola llamada. El objetivo es limpiar los datos personales antes de que el mensaje llegue a un modelo de lenguaje, reduciendo el riesgo de tratar información sensible en producción.
+El modelo identifica 37 tipos de datos personales agrupados en categorías (identidad, contacto, números, secretos, contexto y categorías especiales como salud, origen étnico o religión) y, junto con el script `pii_detector.py` incluido en el repositorio, devuelve directamente el texto enmascarado con marcadores como `[NAAM]` o `[ADRES]`. Está optimizado para el lenguaje real de un chat ciudadano: minúsculas, erratas, respuestas de una sola palabra y nombres de múltiples orígenes.
 
-Su relevancia práctica está en el perfil de despliegue: aproximadamente 21 ms por mensaje con 4 hilos de CPU y unos 1 GB de memoria sin GPU, lo que permite integrarlo como capa de preprocesado en un pipeline de atención ciudadana. Cubre 37 tipos de datos personales en distintos grupos (identidad, contacto, números, secretos, contexto y categorías especiales), con etiquetas placeholder en neerlandés.
+Su relevancia práctica radica en el equilibrio entre rendimiento y coste: la versión ONNX cuantizada ocupa 276 MB, se ejecuta en CPU con unos 12 ms por mensaje y aproximadamente 750 MB de memoria, y funciona sin GPU. La licencia es EUPL-1.2, compatible con el sector público europeo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), tarea token-classification (NER) |
-| Parametros totales | 307.587.915 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | ModernBERT (encoder, base en `bardsai/eu-pii-anonimization-multilang-v3`) |
+| Parámetros totales | 262.452.555 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ONNX cuantizado (fichero `onnx/model_quantized.onnx`, 309 MB); el repo también contiene safetensors |
-| Idiomas soportados | Neerlandés (nl), inglés (en), multilingüe |
+| Tipos de cuantización | ONNX cuantizado (fichero `onnx/model_quantized.onnx`, 276 MB) y pesos safetensors sin cuantizar |
+| Idiomas soportados | Neerlandés, inglés, multilingüe |
 | Licencia | EUPL-1.2 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`), safetensors |
+| Formato de pesos | ONNX y safetensors |
 | Pipeline | token-classification |
-| Modelo base | bardsai/eu-pii-anonimization-multilang-v3 |
-| Etiquetas | 37 tipos de datos personales agrupados en identidad, contacto, números, secretos, contexto y categorías especiales |
-| Librería | onnx (requiere `onnxruntime` y `tokenizers`) |
-| Tamaño del repo | 5.6 GB |
+| Librería | onnx |
+| Tamaño del repositorio | 8,0 GB |
+| Etiquetas detectadas | 37 tipos de datos personales |
 
 ## Arquitectura y entrenamiento
 
-GEMaskeerd hereda la arquitectura de un encoder transformer moderno (ModernBERT según las etiquetas del repositorio) y conserva la tarea de etiquetado de secuencias (BIO/token classification) del modelo base. La red asigna a cada token una etiqueta de tipo de dato personal o "nada", y el módulo Python `pii_detector.py` agrupa los tokens contiguos en entidades, aplica umbrales por clase y sustituye cada entidad por un placeholder en neerlandés entre corchetes (`[NAAM]`, `[ADRES]`, `[TELEFOON]`, `[REKENINGNUMMER]`, etc.). Este script también expone los métodos `mask()`, `detect()` y parámetros como `after` (mensaje previo del chatbot, para clasificar respuestas de una sola palabra), `labels` (conjunto de tipos a sustituir), `thresholds` (puntaje mínimo por tipo) y `numbered` (para diferenciar varias personas con `[NAAM_1]`, `[NAAM_2]`).
+La red neuronal asigna a cada token una etiqueta de tipo de dato personal o la etiqueta de "ninguna". El código adjunto `pii_detector.py` agrupa los tokens en entidades y las sustituye por marcadores, de modo que la API expone un único paso de texto a texto enmascarado. El modelo es un ajuste fino del modelo base multilingüe de detección de PII europea de BardsAI, adaptado al neerlandés y al registro informal de chat.
 
-El ajuste fino está orientado al registro informal de un chat ciudadano: texto en minúsculas, erratas, respuestas formadas únicamente por un nombre y nombres de múltiples orígenes. La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. Los únicos datos de rendimiento publicados provienen de mensajes inventados, no de conversaciones reales.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. Sí describe el diseño para el dominio: mensajes en minúsculas, con erratas, respuestas cortas que contienen solo un nombre, y nombres procedentes de múltiples idiomas. El enmascarado por defecto reemplaza todas las categorías detectadas, pero permite restringir a un subconjunto `IDENTIFYING` de etiquetas que identifican a una persona por sí solas.
 
 ## Capacidades
 
-- Detección y enmascarado de datos personales en texto de chat en neerlandés, en una sola llamada que devuelve la cadena enmascarada y la lista de entidades halladas (posición, etiqueta, puntaje, texto y placeholder).
-- Clasificación en 37 tipos de datos personales: identidad, datos de contacto y ubicación, números de identificación, secretos, entidades de contexto y categorías especiales (salud, origen étnico, religión, opinión política, orientación sexual, afiliación sindical, datos de delitos).
-- Distinción entre entidades a sustituir por defecto (`MASKED_BY_DEFAULT`) y entidades contextuales que se detectan pero se dejan en el texto para mantener la respuesta legible.
-- Manejo de respuestas cortas (un nombre o una dirección) mediante el parámetro `after`, que aporta el mensaje del chatbot al que responde el ciudadano.
-- Enumeración de personas (`numbered=True`) para conservar la coherencia: el mismo valor recibe el mismo placeholder numerado a lo largo de la conversación.
-- Umbrales ajustables por tipo de entidad y umbrales alternativos para direcciones (0,3).
-- Reglas deterministas adicionales para direcciones y números: una dirección o un número solo se considera entidad si contiene algún dígito.
-- Ejecución en CPU sin GPU y con dependencias mínimas (`onnxruntime` y `tokenizers`).
-- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes: es un modelo exclusivamente de etiquetado de secuencias.
+- Detección de 37 tipos de datos personales en seis grupos: quién (`PERSON_NAME`, `PERSON_ALIAS`), contacto (`POSTAL_ADDRESS`, `PHONE_NUMBER`, `EMAIL_ADDRESS`, `CONTACT_HANDLE`, `IDENTIFYING_LINK`, `IP_ADDRESS`, `DEVICE_IDENTIFIER`, `GEO_LOCATION`), números (`PERSON_IDENTIFIER` —BSN—, `DOCUMENT_IDENTIFIER`, `DOCUMENT_REFERENCE`, `ACCOUNT_IDENTIFIER`, `BANK_ACCOUNT_IDENTIFIER`, `PAYMENT_CARD`, `PAYMENT_CARD_SECURITY`, `VEHICLE_IDENTIFIER`, `DATE_OF_BIRTH`), secretos (`AUTH_SECRET`, `BIOMETRIC_DATA`), contexto (`LOCATION`, `ORGANIZATION_NAME`, `ORGANIZATION_IDENTIFIER`, `DATE_TIME`, `FINANCIAL_AMOUNT`, `URL`, `PROPER_NAME`, `PERSON_ATTRIBUTE`, `PERSON_ROLE_OR_TITLE`) y categorías especiales (`HEALTH_DATA`, `ETHNIC_ORIGIN`, `RELIGION_OR_BELIEF`, `POLITICAL_OPINION`, `SEXUAL_ORIENTATION`, `TRADE_UNION_MEMBERSHIP`, `CRIMINAL_OFFENCE_DATA`).
+- Enmascarado directo con marcadores en neerlandés (por ejemplo `[NAAM]`, `[ADRES]`, `[PLAATS]`, `[TELEFOON]`), manteniendo sin cambios todo lo que no se sustituye, letra por letra.
+- Numeración consistente de entidades repetidas (`numbered=True`) para distinguir dos personas con el mismo apellido.
+- Detección contextual con el parámetro `after`, que recibe el mensaje previo del chatbot para reconocer mejor respuestas que son solo un nombre o una dirección.
+- Selección de etiquetas a enmascarar mediante `labels`, incluido el conjunto reducido `IDENTIFYING`.
+- Umbrales de confianza configurables por tipo (`thresholds`), con valor por defecto 0,5 y 0,3 para direcciones.
+- Modo detección sin reemplazo (`detect`) que devuelve posiciones, etiqueta, puntuación y texto.
+- Integración con el SDK `gemaskeerd-sdk`, que permite recuperar los valores reales en la respuesta del modelo de lenguaje.
+- No se documentan capacidades de generación de texto, razonamiento genérico, código, matemáticas, visión ni audio: la tarea es exclusivamente de etiquetado de tokens.
 
 ## Casos de uso
 
-- Enmascarado previo a un LLM en atención ciudadana: el modelo se coloca delante del assistente virtual (`detector.mask(texto)`) para sustituir nombres, direcciones, teléfonos, correos y números de identificación antes de que el mensaje llegue a un modelo de lenguaje, con un coste de unos 21 ms por mensaje en CPU.
-- Cumplimiento del RGPD en logs y transcripciones: procesar los mensajes de chat almacenados para anonimizar el identificador de persona y los datos de contacto antes de registrarlos en sistemas de trazas o en conjunto de datos de analítica.
-- Detección de BSN y documentos de identidad en formularios web: identificar `PERSON_IDENTIFIER`, `DOCUMENT_IDENTIFIER` y `ACCOUNT_IDENTIFIER` en campos de texto libre de trámites municipales para bloquear o redactar el envío.
-- Enrutado y clasificación de consultas sensibles: usar `detect()` para localizar categorías especiales (salud, datos de delitos, religión) y decidir si la conversación requiere un flujo humano o un tratamiento específico, sin exponer el valor en el texto enmascarado.
-- Evaluación de riesgo en tiempo real dentro de un chatbot: combinar la salida estructurada `found` (con `score` y `label`) con reglas de negocio para avisar al ciudadano de que no comparta datos personales como tarjetas o contraseñas.
-- Redacción de correos y solicitudes a ciudadanos: aplicar un placeholder numerado (`numbered=True`) y, con el SDK `maskering-sdk`, restaurar los valores reales en la respuesta final del asistente para que la contestación contenga el nombre correcto.
-- Anonimización de textos de cara a publicación o a entrenamiento de modelos internos: usar `labels=set(PLACEHOLDERS)` para sustituir también categorías especiales y municipios cuando el texto deba publicarse íntegramente anonimizado.
-- Preprocesado para análisis de calidad y testeo adversarial: emitir informes de entidades detectadas sobre un conjunto de pruebas para medir cobertura por tipo antes de desplegar una nueva versión del asistente.
+- Enmascarado previo en un chatbot municipal: antes de enviar el mensaje del ciudadano a un LLM se llama a `detector.mask()` para sustituir nombres, direcciones y teléfonos, protegiendo los datos en la fase de inferencia. Su latencia de ~12 ms y su ejecución en CPU lo hacen adecuado para intercalarlo en cada turno.
+- Cumplimiento del RGPD en atención ciudadana: la función `detect()` devuelve posiciones y etiquetas de los datos personales detectados, lo que permite registrar auditorías de qué categorías aparecen en el tráfico sin almacenar el valor original.
+- Reidentificación controlada con el SDK: cuando la respuesta del LLM requiere el nombre o la dirección reales, `gemaskeerd-sdk` restaura los valores originales a partir de los marcadores numerados y de la lista `found`.
+- Formularios conversacionales de un solo dato: con el parámetro `after` el modelo reconoce respuestas como "storm" tras la pregunta "¿Cómo se llama su hijo?" y las etiqueta como `PERSON_NAME`.
+- Clasificación de solicitudes que contienen datos sensibles: al distinguir `HEALTH_DATA`, `ETHNIC_ORIGIN` o `CRIMINAL_OFFENCE_DATA`, permite enrutar la conversación a un flujo con garantías adicionales o escalar a un agente humano.
+- Despliegue en entornos sin GPU: el ONNX cuantizado de 276 MB solo requiere `onnxruntime` y `tokenizers`, por lo que se puede ejecutar en servidores municipales modestos o en contenedores sin acelerador.
+- Preprocesado para pipelines de analítica de texto: usar el etiquetado de tokens para anonimizar corpus de conversaciones antes de su publicación o de su uso en entrenamiento de otros modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible con formato de tabla (MMLU, HumanEval, GSM8K, etc.). La model card sí aporta tasas de detección sobre mensajes inventados:
+La model card informa de resultados sobre mensajes inventados, no sobre conversaciones reales:
 
-| Tipo de dato | Tasa de detección declarada |
+| Métrica | Resultado |
 |---|---|
-| Nombres | Aproximadamente 98 de 100 |
-| Direcciones | 8 a 9 de cada 10 |
-| Números (p. ej. número de expediente) | 86 de 100 |
-| Organizaciones | 1 de cada 2 |
-| Categorías especiales (p. ej. salud) | Entre 1 de cada 2 y 2 de cada 3 |
+| Nombres detectados | ~97 de cada 100 |
+| Direcciones detectadas | 98 de cada 100 |
+| Números (por ejemplo, número de expediente) | 98 de cada 100 |
+| Organizaciones detectadas | ~75 % |
+| Categorías especiales (salud y similares) | 40 % a 85 %, según el test |
+| Latencia | ~12 ms por mensaje en 4 hilos de CPU |
+| Memoria | ~750 MB sin GPU |
 
-Latencia declarada: aproximadamente 21 ms por mensaje con 4 hilos de CPU y alrededor de 1 GB de memoria, sin GPU.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo está pensado para ejecutarse en CPU.
-- Memoria RAM: aproximadamente 1 GB en inferencia con 4 hilos de CPU (dato del autor).
-- Fichero ONNX cuantizado: 309 MB; peso total del repositorio: 5,6 GB.
-- GPU recomendadas: no son necesarias; no se publican recomendaciones de GPU (A100, H100, RTX 4090, etc.) ni rendimiento en GPU. El modelo cabe sin problema en cualquier GPU de consumo, pero el despliegue previsto es en CPU.
-- Opciones de despliegue: `onnxruntime` con el módulo `pii_detector.py` del repositorio; en línea de comandos mediante `python pii_detector.py .` leyendo de `stdin`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no está documentada; el repositorio añade que la única librería declarada es `onnx`).
-- Latencia y throughput: alrededor de 21 ms por mensaje en 4 hilos de CPU (por tanto, del orden de decenas de mensajes por segundo y núcleo en procesamiento secuencial); no se informa de throughput en lote.
-- Integración complementaria: `maskering-sdk` (PyPI) para mantener el mapa de placeholders por conversación y restaurar los valores reales en la respuesta del modelo de lenguaje.
+- VRAM: no se requiere GPU; el modelo cuantizado en ONNX usa aproximadamente 750 MB de memoria en CPU.
+- GPU recomendadas: no aplica; el uso previsto es en CPU. No se documenta rendimiento en A100, H100 o RTX 4090.
+- Cabe en cualquier equipo con unos 750 MB de RAM libre; no se mencionan tarjetas gráficas de consumo porque no son necesarias.
+- Opciones de despliegue: `onnxruntime` con `tokenizers<1`, más `numpy` y `huggingface_hub` para descargar el snapshot. No se documentan despliegues monolíticos como vLLM, llama.cpp, Ollama o TGI (son para generación de texto, no para token classification).
+- Latencia y throughput: ~12 ms por mensaje en 4 hilos de CPU; no se indica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GEMaskeerd (virtuele-gemeente-assistent) | 307.587.915 | No disponible | nl, en, multilingüe | EUPL-1.2 | NER PII ajustado a chat municipal neerlandés, ONNX cuantizado |
-| bardsai/eu-pii-anonimization-multilang-v3 (modelo base) | No disponible en la información | No disponible | Multilingüe | No disponible | Anonimización PII multilenguaje |
-| maskering-sdk (herramienta complementaria, no modelo) | No aplica | No aplica | No disponible | No disponible | SDK de placeholders reversibles y reglas exactas para números |
+| GEMaskeerd | 262.452.555 | No disponible | Token classification (PII) | EUPL-1.2 | Hugging Face, ONNX + safetensors |
+| bardsai/eu-pii-anonimization-multilang-v3 | No disponible | No disponible | Token classification (PII multilingüe) | No disponible | Hugging Face |
+| Modelos NER genéricos (spaCy, XLM-R) | No disponible | No disponible | NER generalista | Variada | Librerías de NLP |
 
-No se dispone en la información proporcionada de resultados comparativos con otros detectores de PII ni de especificaciones de modelos alternativos de la misma categoría. Por tanto, la comparación de rendimiento cuantitativo queda marcada como no disponible.
+Frente a su modelo base, GEMaskeerd añade el ajuste al neerlandés y al registro de chat, 37 etiquetas específicas de datos personales y un script de enmascarado que reduce la integración a una llamada. No hay datos de benchmarks de los modelos alternativos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Enmascarar no significa eliminar todo el riesgo: sobre mensajes inventados el modelo detecta aproximadamente el 98 % de los nombres, entre el 80 y el 90 % de las direcciones, el 86 % de los números tipo expediente, la mitad de las organizaciones y entre la mitad y dos tercios de las categorías especiales (por ejemplo, salud).
-- No se ha medido rendimiento en conversaciones reales, solo en mensajes ficticios.
-- Por defecto no se sustituyen las entidades contextuales ni las categorías especiales (municipio, organización, fecha, importe, URL, enfermedad), porque eliminarlas haría incomprensible la consulta; el usuario debe elegir explícitamente ampliar el conjunto de etiquetas si necesita anonimización total.
-- El enmascarado no es reversible por sí mismo: si la respuesta final del modelo de lenguaje debe contener el nombre real o el número original, hace falta `maskering-sdk` para conservar el mapa por conversación y restaurar los valores.
-- Cobertura lingüística centrada en neerlandés: aunque el modelo base es multilingüe y se declaran inglés y multilingüe, el ajuste fino y los placeholders están pensados para el registro informal neerlandés; la calidad en otros idiomas no está documentada.
-- Riesgo de falsos negativos y de falsos positivos condicionado por los umbrales: el umbral por defecto es 0,5 para la mayoría de tipos y 0,3 para direcciones; bajarlo detecta más entidades y también genera más falsas alarmas.
-- Riesgo de interpretación errónea de números: una dirección o un número solo se detecta si contiene algún dígito, de modo que referencias sin cifras no se enmascaran.
-- Licencia EUPL-1.2 (licencia europea de código abierto): conlleva obligaciones de distribución de fuentes y de compatibilidad en obras derivadas; conviene revisar las condiciones antes de un despliegue comercial o de redistribución.
-- El modelo está entrenado para mensajes de chat de ciudadanía y no se recomienda como única salvaguarda de privacidad, sino como una capa más dentro de un esquema de protección de datos.
-- Descargas e interacciones muy bajas en Hugging Face en el momento de la ficha (2 descargas, 0 likes), lo que implica poca validación externa.
-- El contexto máximo no está publicado; los textos muy largos pueden requerir fragmentación.
+- El propio autor advierte: "enmascarar no significa que todo desaparezca". El modelo debe usarse como una capa adicional, no como única salvaguarda.
+- Cobertura desigual: detecta ~97 % de nombres y 98 % de direcciones y números en mensajes inventados, pero solo ~75 % de organizaciones y entre 40 % y 85 % de categorías especiales.
+- No se ha medido nada todavía sobre conversaciones reales.
+- Riesgo de falsos positivos y negativos, ajustable con `thresholds`, pero sin garantía de exhaustividad.
+- El contexto de idioma no está cuantificado: el modelo se documenta para neerlandés, inglés y multilingüe, pero no se especifican tasas por idioma.
+- El modelo base está licenciado bajo EUPL-1.2, una licencia europea de código abierto; conviene revisar sus obligaciones antes de redistribuir o integrar en productos derivados.
+- La API admite `tokenizers<1`; la versión 1.0 rompe la interfaz.
+- No apto para generación de texto ni para tareas fuera de clasificación de tokens.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/virtuele-gemeente-assistent/gemaskeerd
+- Hugging Face: https://huggingface.co/virtuele-gemeente-assistent/gemaskeerd
 - Modelo base: https://huggingface.co/bardsai/eu-pii-anonimization-multilang-v3
-- Asistente virtual Gem (municipios neerlandeses): https://gitlab.com/virtuele-gemeente-assistent
-- SDK complementario en PyPI: https://pypi.org/project/maskering-sdk/
+- SDK en PyPI: https://pypi.org/project/gemaskeerd-sdk/
+- Repositorio del SDK (instrucciones de versiones modelo-SDK): https://gitlab.com/virtuele-gemeente-assistent/generative-ai/gemaskeerd-sdk#which-sdk-goes-with-which-model
+- Proyecto Gem: https://gitlab.com/virtuele-gemeente-assistent

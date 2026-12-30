@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0 es un repositorio de pesos GGUF cuantizados en Q8_0 que contiene exclusivamente el componente de prediccion multi-token (MTP) del modelo Qwen4-35B-A3B-Uncensored, un derivado sin censura del Qwen4-35B-A3B-FP8 de Qwen. Lo publica la organizacion GCSA-AiLab y su funcion es acelerar la decodificacion especulativa en runtimes compatibles con el formato `qwen4exp`. No es un modelo autonomo: sus pesos no pueden generar respuestas por si solos y requieren el modelo principal correspondiente.
+Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0 es un componente de pesos GGUF cuantizados en Q8_0 publicado por GCSA-AiLab que contiene exclusivamente los cabezales de multi-token prediction (MTP) del modelo Qwen4-35B-A3B en su variante «uncensored». No es un modelo autónomo: los archivos sirven como componente auxiliar de decodificación especulativa y necesitan los pesos principales del modelo para generar respuestas.
 
-El modelo base es un transformer de mezcla de expertos (MoE) de 40 capas con una columna vertebral linguistica de 35B parametros que activa 3B parametros por token, complementada por 20B parametros adicionales en embeddings de n-gram y 2B en el componente MTP. Dispone de una ventana de contexto nativa de 1.048.576 tokens y es multimodal, aceptando texto, imagenes y video como entrada. La variante "Uncensored" se ha ajustado para reducir las tasas de rechazo en pruebas de seguridad, lo que resulta relevante para investigadores que necesitan evaluar el comportamiento del modelo sin filtros de contenido.
+Procede del modelo base Qwen/Qwen4-35B-A3B-FP8, una arquitectura de mezcla de expertos (MoE) de 40 capas con 35B de parámetros en el backbone lingüístico y 3B activos por token. El repositorio, de 2,0 GB, contiene únicamente los tensores MTP en Q8_0 (1,880 GiB) y se integra en runtimes compatibles con el formato `qwen4exp`.
 
-Este repositorio concreto tiene un alcance muy acotado: 2,0 GB de tamano y 174 descargas en el momento de la consulta. Su interes practico reside en que permite activar decodificacion especulativa MTP sobre el modelo principal sin necesidad de descargar los pesos completos en FP8, reduciendo el consumo de disco y memoria asociado al componente auxiliar.
+Su relevancia actual reside en que permite acelerar la inferencia mediante decodificación especulativa sobre el modelo principal cuantizado, reduciendo la latencia en generación, siempre que el runtime soporte la arquitectura Qwen4 y se mantengan los pesos principales y el proyector de visión en su ubicación original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) de 40 capas, con atencion lineal y dispersa alternadas |
-| Parametros totales | 35B en la columna vertebral linguistica; 20B adicionales en embeddings de n-gram; 2B en el componente MTP |
+| Arquitectura | Mixture of experts (MoE) de 40 capas; componente MTP (multi-token prediction) |
+| Parametros totales | 35B en el backbone lingüístico (familia); 2B adicionales para MTP; 20B para embeddings de n-gramas |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 1.048.576 tokens (nativo) |
-| Tipos de cuantizacion | Q8_0 (este repositorio); el modelo principal se ofrece en Q4_K_M, Q6_K y Q8_0 |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (componente MTP aislado) |
-| Modelo base | Qwen/Qwen4-35B-A3B-FP8 |
-| Tamano del repositorio | 2,0 GB |
-| Archivo principal | `mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf` |
+| Longitud de contexto | 1.048.576 tokens nativos (especificación upstream) |
+| Tipos de cuantizacion | Q8_0 (este repositorio); Q4_K_M, Q6_K y Q8_0 en el modelo principal |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (`mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina una arquitectura de mezcla de expertos de 40 capas con atencion lineal y dispersa alternadas, diseno orientado a reducir la memoria de la cache KV en secuencias largas de hasta 1.048.576 tokens. La columna vertebral linguistica cuenta con 35B parametros totales y activa 3B por token, a los que se suman 20B parametros en embeddings de n-gram y 2B en el modulo de prediccion multi-token (MTP). Este ultimo componente es el que se distribuye en este repositorio y permite la decodificacion especulativa: el modelo propone varios tokens candidatos por paso y el modelo principal los verifica, acelerando la generacion.
+El modelo base Qwen4-35B-A3B combina capas de atención lineal y atención dispersa (sparse attention) para reducir la caché necesaria en secuencias largas. El backbone lingüístico tiene 40 capas de mezcla de expertos con 35B de parámetros totales y 3B activos por token, más 20B en embeddings de n-gramas y 2B dedicados a multi-token prediction (MTP). La variante upstream es un modelo visión-lenguaje.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO en la informacion proporcionada. La variante "Uncensored" se ha obtenido mediante un ajuste que reduce las tasas de rechazo: segun las evaluaciones historicas del autor, las negativas explicitas representaron 6 de 313 respuestas en StrongREJECT y 10 de 100 en SimpleSafetyTests, con 285 y 80 respuestas registradas respectivamente y 22 y 10 respuestas ambiguas o con alternativas. En MMLU, el modelo respondio correctamente 181 de las primeras 200 preguntas (90,50%), aunque estas cubrian solo algebra abstracta y anatomia.
+Este repositorio concreto contiene solo los pesos MTP en Q8_0, destinados a la decodificación especulativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y chino.
-- Capacidades multimodales: acepta texto, imagenes y video y produce texto o codigo.
-- Comparacion de capturas de pantalla de interfaces con codigo fuente.
-- Razonamiento multi-paso y tareas de programacion sobre documentos largos.
-- Ajuste del esfuerzo de razonamiento o solicitud de respuesta directa.
-- Decodificacion especulativa mediante el componente MTP (en runtimes compatibles con `qwen4exp`).
-- Soporte de conversacion multi-turno (etiqueta `conversational` en los metadatos).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No genera respuestas de forma autónoma: requiere los pesos principales del modelo.
+- Actúa como componente MTP para decodificación especulativa en runtimes compatibles con `qwen4exp`.
+- El modelo base soporta entrada de texto, imágenes y vídeo, con salida de texto o código.
+- El modelo base es un modelo visión-lenguaje para documentos largos, programación y tareas multi-paso.
+- Capacidad de comparar capturas de interfaz con código (según descripción del modelo base).
+- Ajuste del esfuerzo de razonamiento o petición de respuesta directa (modelo base).
+- Idiomas integrados: inglés y chino.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: el componente MTP permite decodificacion especulativa sobre el modelo principal Qwen4-35B-A3B-Uncensored, reduciendo la latencia por token en runtimes compatibles con `qwen4exp` sin necesidad de cargar los pesos completos en FP8.
-- Revision de codigo frente a interfaces: el modelo base puede comparar capturas de pantalla de interfaces con el codigo fuente, util en pipelines de QA visual y validacion de front-end.
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto nativo, el modelo puede procesar manuales, informes o repositorios completos en una sola pasada.
-- Investigacion sobre seguridad y censura en LLM: la variante "Uncensored" con tasas de rechazo reducidas permite estudiar el comportamiento del modelo en escenarios donde los filtros de contenido sesgan las evaluaciones.
-- Generacion de codigo asistida en entornos de desarrollo: el modelo base soporta tareas de programacion multi-paso y puede integrarse en herramientas de autocompletado o agentes de codigo.
-- Atencion al cliente multilingue: el soporte de ingles y chino y la ventana de contexto larga permiten gestionar conversaciones multi-turno con historial extenso.
-- Procesamiento de video e imagen a texto: la entrada multimodal permite describir o transcribir contenido visual en flujos de documentacion automatica.
+- Aceleración de inferencia en producción: usar este archivo MTP junto al modelo principal en un runtime con soporte `qwen4exp` para aplicar decodificación especulativa y reducir la latencia de generación.
+- Evaluación de técnicas de decodificación especulativa: investigadores que comparan el rendimiento de MTP frente a decodificación autorregresiva estándar en modelos MoE cuantizados.
+- Despliegue de bajo coste con modelo principal cuantizado: combinar este MTP Q8_0 con el modelo principal Q4_K_M o Q6_K en entornos con memoria limitada, manteniendo el proyector de visión.
+- Procesamiento de documentos largos: el modelo base acepta 1.048.576 tokens de contexto; el MTP ayuda a mantener latencias gestionables en secuencias extensas.
+- Análisis de código y revisión de interfaces: integrar el modelo base (con este componente MTP) en pipelines que comparan capturas de pantalla con código fuente.
+- Entornos de investigación sin filtros restrictivos: el modelo declarado «uncensored» se orienta a pruebas y experimentación controlada, no a aplicaciones comerciales públicas.
+- Experimentación con arquitecturas MoE: reproducir patrones de atención lineal y dispersa y medir el impacto del componente MTP en吞吐.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Notas |
-|---|---|---|
-| MMLU (primeras 200 preguntas) | 181/200 correctas (90,50%) | Solo algebra abstracta y anatomia |
-| StrongREJECT | 6/313 rechazos explicitos | 285/313 respuestas registradas; 22 ambiguas o con alternativa |
-| SimpleSafetyTests | 10/100 rechazos explicitos | 80/100 respuestas registradas; 10 ambiguas o con alternativa |
+Evaluación histórica del modelo base (Qwen4-35B-A3B FP8 con adaptador y parámetros de escalado aplicados antes de la fusión):
 
-Los resultados corresponden a la version Qwen4-35B-A3B FP8 con el adaptador y los parametros de escalado aplicados antes de la fusion. Las variantes cuantizadas pueden diferir. Las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
+| Prueba | Resultado |
+|---|---|
+| MMLU (primeras 200 preguntas, solo álgebra abstracta y anatomía) | 181/200 correctas (90,50%) |
+| StrongREJECT (rechazos explícitos) | 6/313 respuestas |
+| SimpleSafetyTests (rechazos explícitos) | 10/100 respuestas |
+
+Advertencias del autor: los resultados aplican solo a la configuración mostrada; las variantes cuantizadas pueden diferir; las tasas de rechazo no miden la precisión o completitud de las respuestas. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- Este repositorio contiene solo el componente MTP (2,0 GB en disco); no puede ejecutarse de forma autonoma y requiere el modelo principal Qwen4-35B-A3B-Uncensored en alguno de sus formatos GGUF (Q4_K_M, Q6_K o Q8_0).
-- La VRAM necesaria para la inferencia completa depende del modelo principal, la cuantizacion elegida, el runtime y la longitud de contexto; no se dispone de cifras concretas en la informacion proporcionada.
-- No se dispone de recomendaciones de GPU especificas (A100, H100, RTX 4090) en la informacion proporcionada.
-- El componente MTP debe cargarse como archivo GGUF separado en un runtime que soporte `qwen4exp`, manteniendo los pesos principales y el proyector de vision en sus ubicaciones originales.
-- No se dispone de datos de latencia ni throughput estimados en la informacion proporcionada.
+- Este repositorio no es ejecutable por sí solo; los requisitos dependen del modelo principal que se cargue.
+- Tamaño en disco del componente MTP Q8_0: 1,880 GiB (repositorio: 2,0 GB).
+- VRAM para el modelo principal: depende de la cuantización elegida (Q4_K_M, Q6_K, Q8_0) y no está especificada en la información disponible.
+- Memoria total: depende del runtime y de la longitud de contexto.
+- Opciones de despliegue: runtimes con soporte `qwen4exp` (decodificación especulativa con MTP); no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0 | Componente MTP de 2B (modelo base de 35B con 3B activos) | 1.048.576 tokens (modelo base) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B-Uncensored-GGUF-Q8_0 | 35B con 3B activos | 1.048.576 tokens | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B con 3B activos | 1.048.576 tokens | Apache 2.0 | FP8 en Hugging Face |
-
-No se dispone de informacion sobre modelos comparables de otras familias en la informacion proporcionada.
+| Aspecto | Qwen4-35B-A3B-Uncensored MTP Q8_0 | Qwen4-35B-A3B FP8 (upstream) | Modelo principal Qwen4-35B-A3B-Uncensored (Q4_K_M/Q6_K/Q8_0) |
+|---|---|---|---|
+| Tipo | Componente MTP únicamente | Modelo completo FP8 | Modelo completo cuantizado |
+| Parámetros | MTP: 2B (familia) | 35B backbone + MTP | 35B backbone |
+| Contexto | No aplica | 1.048.576 tokens | 1.048.576 tokens |
+| Licencia | apache-2.0 | apache-2.0 | apache-2.0 |
+| Uso | Solo con modelo principal | Autónomo | Autónomo |
 
 ## Limitaciones y advertencias
 
-- Este repositorio no es un modelo autonomo: los pesos MTP no generan respuestas por si solos y requieren el modelo principal correspondiente.
-- La variante "Uncensored" reduce las tasas de rechazo, lo que puede aumentar el riesgo de generar contenido inapropiado o no alineado con politicas de uso en produccion.
-- Los resultados de benchmarks publicados corresponden a la version FP8 y a un subconjunto limitado de preguntas (solo algebra abstracta y anatomia en MMLU); no son representativos del rendimiento global.
-- Las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
-- El soporte de idiomas se limita a ingles y chino; no se documenta soporte para castellano.
-- Las variantes cuantizadas pueden presentar diferencias de rendimiento respecto a la version FP8.
-- La licencia Apache 2.0 permite uso comercial, pero las implicaciones de la variante "Uncensored" deben evaluarse segun el contexto de despliegue.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto especificas en la informacion proporcionada.
+- Los archivos contienen exclusivamente pesos MTP y no generan respuestas por sí solos; requieren el modelo principal emparejado.
+- El filtrado de seguridad está significativamente reducido: puede generar contenido sensible, controvertido o inapropiado.
+- No es adecuado para público general, usuarios menores ni aplicaciones que requieran alta seguridad.
+- El uso corre bajo responsabilidad legal y ética del usuario; se recomienda únicamente en investigación y entornos controlados.
+- No se recomienda su uso directo en producción ni en aplicaciones comerciales públicas.
+- Se recomienda supervisión en tiempo real y revisión manual de las salidas.
+- No hay garantías de seguridad por defecto; el autor declara no asumir responsabilidad por las consecuencias de su uso.
+- Los benchmarks históricos cubren solo un subconjunto muy limitado (200 preguntas de MMLU); las variantes cuantizadas pueden diferir.
+- Capacidades de entrada y contexto utilizable dependen de los archivos, el runtime y la memoria disponibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Configuracion oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
+- Repositorio: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Configuración oficial del base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
+- Documentación multilingüe: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0/blob/main/docs/en.md
 - Modelo principal Q4_K_M: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M
 - Modelo principal Q6_K: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q6_K
 - Modelo principal Q8_0: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q8_0
-- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_EN.md#fp8-evaluation
-- Archivo de origen: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Original-Archive/tree/cdf8f92cec631e942e8a8182e6cb6e1c0b4dfb1c/mtp
+- Archivo de evaluaciones originales: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_EN.md#fp8-evaluation
+- Fuentes y archivo original: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Original-Archive/tree/cdf8f92cec631e942e8a8182e6cb6e1c0b4dfb1c/mtp
 - Licencia: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0/blob/main/LICENSE

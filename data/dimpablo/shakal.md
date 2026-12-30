@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Shakal es una herramienta de linea de comandos (CLI) publicada por el usuario dimpablo en Hugging Face bajo el identificador `dimpablo/Shakal`, y no un modelo de lenguaje neuronal: se trata de un kit de utilidades que trabaja sobre sesiones de Google AI Mode (`udm=50`) sin consumo de GPU y con un uso declarado de memoria inferior a 60 MB. Su funcion principal es archivar hilos de conversacion, comprimir dialogos largos en cuatro cascadas sucesivas y medir la capacidad de contexto util de una sesion, eliminando ruido de navegador (HTML, JavaScript, tracebacks) mientras conserva comandos, rutas de archivo, hashes de commit y DOI.
+Shakal es una herramienta de linea de comandos (CLI) publicada por el desarrollador independiente dimpablo en Hugging Face, GitHub (`pigeondoves/Shakal`) y Gitee. No es un modelo de lenguaje neuronal: es un conjunto de utilidades para gestionar y comprimir sesiones largas de Google AI Mode (`udm=50`), con gestion de memoria, archivado de hilos y compresion en cascada del historial de dialogo. Su propuesta es evitar cargar un modelo neuronal de varios gigabytes para limpiar texto, usando en su lugar heuristicas y tecnicas clasicas de procesamiento de lenguaje (bs4, RapidFuzz, TF-IDF) con un consumo inferior a 60 MB de RAM y sin GPU.
 
-El proyecto esta escrito en Python y se distribuye mediante clonado de repositorio e instalacion editable con `pip install -e .`. Incluye un proxy TLS local (`ShieldProxy`) y un vigilante de memoria basado en `/proc/<pid>/smaps_rollup` (`MemoryGuard`), asi como un "espectrometro" que calibra el horizonte de contexto mediante busqueda binaria sobre el tamano de entrada.
+El proyecto aborda el problema de las sesiones de chat con contexto extenso: los volcados brutos con DOM de navegador, bloques de codigo y tracebacks saturan la memoria y degradan la calidad. Shakal aplica cuatro cascadas de compresion (eliminacion de HTML/JS, poda de errores irrecuperables, deduplicacion difusa de codigo C++ y empaquetado episodico por densidad de informacion) para reducir volcados de 5,86 MB a un digest de 148,2 KB, manteniendo intactos comandos CLI, rutas de ficheros, hashes de commit y DOI. Incluye ademas un proxy TLS local (`ShieldProxy`) y un watchdog de memoria (`MemoryGuard`) para evitar cierres por falta de memoria del navegador.
 
-Es relevante porque propone una alternativa determinista y de bajo coste computacional a cargar modelos generativos grandes para tareas de limpieza y destilado de texto, y porque documenta una metodologia reproducible de evaluacion de contexto largo mediante una metrica propia denominada `Shakality`. No se ha publicado informacion sobre arquitectura de red neuronal, parametros, contexto nativo ni licencia, por lo que la ficha refleja esos datos como no disponibles.
+Es relevante para desarrolladores que trabajen con sesiones de IA extremadamente largas en hardware modesto, o que necesiten archivar conversaciones tecnicas reduciendo el ruido sin perder informacion operativa. No dispone de pesos descargables ni de pipeline de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; toolkit CLI en Python (procesamiento de texto con `bs4`/`lxml`, `RapidFuzz`, `TF-IDF` + `numpy`) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica; la herramienta mide el contexto propio de las sesiones de Google AI Mode) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (documentacion en ingles y ruso) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (distribucion como codigo fuente Python; sin pesos) |
-| Consumo de memoria | < 60 MB de RAM declarados |
-| Dependencias principales | `bs4`, `lxml`, `RapidFuzz`, `TF-IDF` + `numpy`, proxy TLS local |
-| Metrica propia | Escala `Shakality` (ratio de compresion del digest frente al log bruto) |
+| Arquitectura | No aplica: herramienta CLI, no modelo neuronal (cascadas de bs4/lxml, RapidFuzz, TF-IDF, numpy) |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el digest debe encajar en el `--budget-kb` configurable) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Business Source License 1.1 (BSL-1.1), cambia a Apache-2.0 el 2030-12-27 |
+| Formato de pesos | No disponible (no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-Shakal no dispone de fase de entrenamiento ni de pesos: su "arquitectura" es un pipeline de cuatro cascadas deterministas aplicadas a transcripciones de sesiones de Google AI Mode. La cascada 1 elimina el chrome web embebido (`bs4`/`lxml`: HTML, CSS, JS y menus de navegacion), en referencia a Selective Context (DOI `10.18653/v1/2023.emnlp-main.391`). La cascada 2 realiza poda guiada por fallos, colapsando volcados multilinea de `Traceback` y barras de progreso y conservando la causa raiz y los comandos que funcionan, en linea con ACON (DOI `10.48550/arXiv.2510.00615`). La cascada 3 aplica deduplicacion difusa sobre fragmentos de codigo C++ con `RapidFuzz`, segun LongCodeZip (DOI `10.48550/arXiv.2510.00446`). La cascada 4 empaqueta bloques por episodios usando `TF-IDF` y `numpy`, ordenando por densidad de informacion y recencia de sesion dentro de un presupuesto en kilobytes, para evitar el efecto Lost in the Middle (DOI `10.1162/tacl_a_00638`) y siguiendo Recursive Dialogue Memory (DOI `10.48550/arXiv.2308.15022`).
+Shakal no se entrena: es un conjunto de scripts Python empaquetados para instalacion via `pip install -e .`. Su pipeline tiene cuatro cascadas secuenciales mas dos componentes de instrumentacion. La cascada 1 elimina bloques de HTML/CSS/JS y ruido de navegacion con `bs4`/`lxml`, siguiendo la linea de Selective Context (DOI: `10.18653/v1/2023.emnlp-main.391`). La cascada 2 colapsa tracebacks multilinea y barras de progreso, conservando la causa raiz y los comandos que funcionan (ACON, `10.48550/arXiv.2510.00615`). La cascada 3 realiza deduplicacion difusa con `RapidFuzz` sobre fragmentos de codigo y pegas repetidas (LongCodeZip, `10.48550/arXiv.2510.00446`). La cascada 4 empaqueta por densidad de informacion y recencia del episodio con TF-IDF y numpy, respetando un presupuesto en KB para mitigar *Lost in the Middle* (`10.1162/tacl_a_00638`) y basandose en Recursive Dialogue Memory (`10.48550/arXiv.2308.15022`).
 
-A esto se suman dos componentes de infraestructura: `resurrection.py`, con `ShieldProxy` como proxy TLS MITM local y `MemoryGuard` como watchdog basado en `/proc/<pid>/smaps_rollup`, y `measurement.py`, un espectrometro de capacidad de contexto que ejecuta busqueda binaria para encontrar el horizonte de transporte y el horizonte cognitivo, en referencia a RULER (DOI `10.48550/arXiv.2404.06654`) y NoLiMa (DOI `10.48550/arXiv.2502.05167`). El principio declarado es perder el ruido de navegador y conservar intactos comandos CLI, rutas, hashes de commit y DOI.
+Los componentes operativos son `resurrection.py`, que arranca un proxy TLS MITM local (`ShieldProxy`, por defecto en `127.0.0.1:8899`, puerto configurable con `--port`) para limitar payloads JSON sobredimensionados y evitar que el navegador se quede sin memoria, y un watchdog `MemoryGuard` que lee `/proc/<pid>/smaps_rollup` (PSS) para cerrar procesos antes de que se disparase el OOM kill. El espectrometro de capacidad (`measurement.py`) realiza busqueda binaria del horizonte de contexto, inspirado en RULER (`10.48550/arXiv.2404.06654`) y NoLiMa (`10.48550/arXiv.2502.05167`).
 
 ## Capacidades
 
-- Compresion de carpetas de registros de chat (`*.md`, `*.txt`) en un unico digest limpio con presupuesto configurable en kilobytes (`--budget-kb`).
-- Archivado y compresion de listas de hilos de proyecto multiproceso a partir de un archivo de URL (`-resurrect --save project.txt`).
-- Traspaso de un hilo pesado (desde URL, archivo o portapapeles) a una sesion nueva (`-resurrect`).
-- Limpieza de chrome web embebido (HTML, CSS, JS, menus de navegacion).
-- Poda de tracebacks y barras de progreso conservando causas raiz.
-- Deduplicacion difusa de fragmentos de codigo, con enfasis en C++.
-- Empaquetado de bloques por densidad de informacion (TF-IDF) y recencia de sesion dentro de un presupuesto de tokens/kilobytes.
-- Medicion del horizonte de contexto mediante busqueda binaria (`-measure`).
-- Inicializacion de un perfil de navegador visible para sesiones de Google AI Mode (`-login`).
-- No dispone de generacion de texto, razonamiento, vision, tool calling ni capacidades de agente propias: la generacion la realiza Google AI Mode y Shakal solo gestiona la limpieza, archivado y medicion del entorno de esa sesion.
+- Compresion de carpetas de registros de chat (`*.md`, `*.txt`) en un unico digest final con presupuesto configurable en KB (`--budget-kb`).
+- Anulacion (resurreccion) de hilos de Google AI Mode y listas de URLs de proyecto, con o sin compresion (`-resurrect`).
+- Transferencia de un hilo pesado desde URL, fichero o portapapeles a una sesion nueva, copiando la nueva URL al portapapeles y abriendo el navegador con `xdg-open`.
+- Eliminacion de ruido de navegador (HTML/CSS/JS), trazas de error irrecuperables y listados repetidos.
+- Deduplicacion difusa de bloques de codigo y pasteos repetidos.
+- Conservacion integra de comandos CLI, rutas de ficheros, hashes de commit y DOI.
+- Espectrometro de capacidad de contexto largo mediante busqueda binaria (`-measure --min-kb --max-kb --step-kb`).
+- Proxy local TLS MITM con cap de payload y watchdog de memoria PSS.
+- Modo `-login` para inicializar o refrescar el perfil de navegador `~/.camoufox_profile`.
+- Sin soporte de tool calling, agentes, vision, audio ni razonamiento multi-paso propio: la "capacidad conversacional" la proporciona el servicio remoto de Google AI Mode, no Shakal.
 
 ## Casos de uso
 
-- Depuracion de sesiones largas con IA: consolidar ocho o mas volcados de conversacion en un unico digest manteniendo comandos y rutas, adecuado porque el pipeline elimina HTML y tracebacks repetidos sin perder las cadenas de comandos utiles.
-- Archivado de registros de ingenieria para auditoria: comprimir registros extensos a un fichero manejable (`shakal_digest.md`) que conserva hashes de commit y DOI, util para trazabilidad sin almacenar megabytes de ruido.
-- Portabilidad de hilos entre sesiones: usar `-resurrect` para trasladar el contexto de un hilo pesado a una sesion nueva, reduciendo el riesgo de agotar el contexto transportado.
-- Calibracion de contexto en pruebas internas: usar `-measure` con `--min-kb`, `--max-kb` y `--step-kb` para determinar la capacidad maxima de contexto util antes de fijar tamanos de presupuesto.
-- Analisis de duplicacion en repositorios de codigo C++: aplicar la deduplicacion difusa con `RapidFuzz` sobre logs con fragmentos repetidos de codigo.
-- Ejecucion en entornos sin GPU o con memoria muy limitada: el requisito declarado de menos de 60 MB de RAM permite ejecutarlo en contenedores ligeros, CI o maquinas modestas.
-- Investigacion reproducibe sobre memoria de dialogo: aplicar las cuatro cascadas documentadas con referencias a los articulos citados para replicar el procedimiento de destilado.
+- Archivado de sesiones de desarrollo largas: ejecutar `shakal ../chat_stories --budget-kb 150` sobre uno o varios volcados reduce el historial a un digest compacto que se puede retomar sin perder comandos ni rutas clave.
+- Continuacion de hilos de programacion extensos en hardware modesto: `shakal -resurrect` sobre una URL o un fichero de URLs recupera el hilo en una sesion nueva sin superar la memoria disponible del navegador.
+- Limpieza de registros antes de reenviarlos a otro LLM: las cascadas 1 a 3 eliminan DOM, tracebacks vacios y duplicados, dejandomaterial operativo y reduciendo el coste de tokens en la siguiente llamada.
+- Calibracion de horizontes de contexto: `shakal -measure --min-kb 32 --max-kb 512 --step-kb 32` permite obtener empiricamente el punto de degradacion de un servicio o modelo antes de fijar politicas de troceado.
+- Integracion en flujos de CI o entornos headless: el CLI se instala via `pip install -e .` y puede ejecutarse sin GPU y con menos de 60 MB de RAM, sirviendo como paso de preprocesado de logs tecnicos.
+- Analisis forense de conversaciones: la conservacion garantizada de DOI, hashes de commit y rutas de ficheros lo hace adecuado para auditar que se ejecuto en sesiones previas.
+- Gestion de proyectos multihilo: `shakal -resurrect project.txt --shakal --save --budget-kb 150` archiva una lista completa de URLs en un unico digest con presupuesto fijo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 8 sesiones de desarrollo multi-turno (`chat_stories/`, 5,86 MB de registros en bruto con DOM y bloques de codigo embebidos):
+Metricas reportadas por el autor sobre 8 sesiones multiturno (`chat_stories/`, 5,86 MB de registros brutos):
 
-| Etapa | Volumen | Bloques | Notas |
+| Etapa del pipeline | Volumen de datos | Bloques | Notas |
 |---|---|---|---|
-| Volcados brutos (`01..08`) | 5.856,8 KB | — | Volcados sin filtrar con menus HTML y tracebacks |
-| Tras strip de HTML y dedup C++ | 5.021,7 KB | 1.397 | Ruido de UI, errores sin salida y bloques repetidos eliminados |
-| Digest final (`shakal_digest.md`) | 148,2 KB | ~37k tokens | `Shakality = 39,5x`, sin comandos ni DOI perdidos |
+| Volcados brutos (01..08) | 5.856,8 KB | — | Volcados sin filtrar con menus HTML y tracebacks |
+| Tras eliminacion de HTML y deduplicacion C++ | 5.021,7 KB | 1.397 | Eliminado ruido de UI, errores sin salida y bloques repetidos |
+| Digest final (`shakal_digest.md`) | 148,2 KB | ~37k tokens | `Shakality = 39,5x` |
 
-No se han publicado resultados de benchmarks comparables a MMLU, HumanEval o GSM8K, dado que la herramienta no es un modelo de lenguaje y no ejecuta evaluaciones de razonamiento. La unica metrica cuantitativa documentada es el ratio `Shakality` y el consumo de memoria inferior a 60 MB.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, porque Shakal no es un modelo de lenguaje evaluable con esas metricas.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la herramienta no requiere GPU.
-- Memoria RAM: menos de 60 MB declarados para el proceso.
-- CPU: arquitectura x86/ARM con Python; dependencias `bs4`, `lxml`, `RapidFuzz`, `numpy` y capabilities para levantar un proxy TLS local (`ShieldProxy`).
-- Caben en hardware de consumo sin restriccion: mini-PC, Raspberry Pi (no verificada), contenedores Docker y runners de CI.
-- Opciones de despliegue: instalacion editable con `git clone` y `pip install -e .`; no aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma explicita; el coste dominante es el procesamiento de texto y la busqueda binaria en `-measure`, no la inferencia de un modelo.
+- RAM: menos de 60 MB en ejecucion (dato declarado por el autor); apto para maquinas de gama baja.
+- GPU: no requerida. La herramienta no usa CUDA ni inferencia local.
+- CPU: cualquier x86_64/ARM capaz de ejecutar Python 3 con las dependencias `bs4`, `lxml`, `rapidfuzz`, `numpy`.
+- Almacenamiento: el repositorio y las dependencias no requieren descarga de pesos.
+- Despliegue: instalacion via `pip install --break-system-packages -e .` tras clonar `https://github.com/pigeondoves/Shakal.git`; se integra en flujos CLI locales. No aplica vLLM, llama.cpp, Ollama ni TGI.
+- Dependencias externas en tiempo de ejecucion: navegador (con soporte para `~/.camoufox_profile`), `xclip`/`xsel`/`wl-copy` para clipboard y `xdg-open` para abrir URLs.
+- Latencia y throughput: no disponible en la informacion proporcionada; el unico dato temporal es el proxy local y el watchdog, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-No se ha identificado un modelo o herramienta comparables en la informacion proporcionada. Como referencia cualitativa de categoria (herramientas CLI de compresion y gestion de contexto), las alternativas habituales son librerias de limpieza de texto generico o frameworks de gestion de memoria de agentes, pero no se dispone de datos verificados de sus parametros, licencias ni rendimiento en esta fuente, por lo que la comparativa cuantitativa se declara como no disponible.
+| Herramienta | Naturaleza | Recursos | Reduccion de contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shakal | CLI de compresion de sesiones Google AI Mode | <60 MB RAM, sin GPU | 39,5x (5,86 MB a 148,2 KB) | BSL-1.1 (pasa a Apache-2.0 en 2030-12-27) | GitHub, Gitee, Hugging Face |
+| Selective Context (ENLP 2023) | Metodo de compresion de prompts | Requiere LM + embedding por bloque | No disponible | Segun el paper, no es un proyecto distribuido | Paper DOI `10.18653/v1/2023.emnlp-main.391` |
+| LongCodeZip (2025) | Metodo de compresion de codigo | Requiere modelo y GPU | No disponible | Segun el paper, no es un proyecto distribuido | Paper DOI `10.48550/arXiv.2510.00446` |
+| Recursive Dialogue Memory (2023) | Tecnica de memoria episodica | Variable segun implementacion | No disponible | Paper de referencia | Paper DOI `10.48550/arXiv.2308.15022` |
 
-| Aspecto | Shakal | Alternativas comparables |
-|---|---|---|
-| Tipo | CLI en Python, sin GPU | no disponible |
-| Parametros | no aplica | no disponible |
-| Contexto | no aplica (mide contexto ajeno) | no disponible |
-| Consumo de RAM | < 60 MB | no disponible |
-| Metrica publicada | `Shakality = 39,5x` | no disponible |
-| Licencia | no disponible | no disponible |
+Shakal se distingue de estas tecnicas por empaquetarlas en una herramienta CLI ejecutable en local, sin modelo neuronal, especifica para sesiones de Google AI Mode. No se han encontrado alternativas directas comparables publicadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona ni responde preguntas por si mismo. Depende de Google AI Mode como backend externo.
-- La licencia no esta declarada en la model card ni en los metadatos de Hugging Face; no es seguro su uso comercial sin consultar al autor.
-- No se documentan idiomas soportados ni calidad multilingue; la documentacion existe en ingles y ruso.
-- Riesgo de alucinacion no aplicable al componente de compresion, pero la medicion de contexto depende del comportamiento del backend Google AI Mode, sujeto a cambios no anunciados.
-- El proxy TLS MITM local (`ShieldProxy`) intercepta trafico: requiere configuracion y revision cuidadosa en entornos compartidos o corporativos.
-- La metrica `Shakality` se ha calculado sobre un corpus propio de 8 sesiones y 5,86 MB; no hay validacion externa ni conjuntos de evaluacion publicos.
-- El pipeline es "lossy" sobre el ruido de navegador y declara ser "lossless" sobre comandos, rutas, hashes y DOI, pero esa garantia no se ha verificado con auditoria independiente.
-- El espacio de nombres (`dimpablo/Shakal`) en Hugging Face corresponde a una herramienta de codigo, no a un modelo de pesos; los consumidores que esperen un modelo estandar no deberian intentar cargarlo con transformers.
+- Es un CLI, no un modelo: no genera texto ni razona. La calidad de las sesiones depende integramente del servicio externo Google AI Mode (`udm=50`).
+- Compresion con perdida en "ruido de navegador": el propio autor declara *lossy on browser fluff*, por lo que cierta informacion contextual del DOM o de los errores secundarios se descarta.
+- Dependencia de Google AI Mode y de un perfil de navegador especifico (`~/.camoufox_profile`): un cambio en el formato o en el protocolo del servicio puede romper la herramienta.
+- No se ha publicado evaluacion independiente ni cobertura de idiomas; las pruebas reportadas son 8 sesiones, un conjunto reducido.
+- El proxy local `ShieldProxy` realiza inspeccion TLS MITM en `127.0.0.1`; debe habilitarse solo en entornos controlados y revisarse la gestion de certificados.
+- Licencia BSL-1.1: el uso comercial puede requerir licencia aparte hasta el cambio a Apache-2.0 el 2030-12-27; conviene consultar el fichero `LICENSE` y contactar con el autor para usos comerciales.
+- No hay garantia de soporte: cero descargas y cero likes en el momento de la ficha indican un proyecto muy incipiente, publicado el 2026-12-27 y actualizado el 2026-12-28, sin historial de versiones publico en la informacion disponible.
+- Riesgo de alucinacion: no aplica al CLI en si, pero el digest comprimido puede inducir al LLM remoto a perder matices al reducir 39,5x el material original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dimpablo/Shakal
-- Repositorio GitHub: https://github.com/pigeondoves/Shakal (organizacion: https://github.com/pigeondoves)
-- Mirror Gitee: https://gitee.com/dimpablo
-- Perfil Hugging Face del autor: https://huggingface.co/dimpablo
+- GitHub: https://github.com/pigeondoves/Shakal
+- Gitee (mirror): https://gitee.com
 - Referencia Selective Context: DOI 10.18653/v1/2023.emnlp-main.391
 - Referencia ACON: DOI 10.48550/arXiv.2510.00615
 - Referencia LongCodeZip: DOI 10.48550/arXiv.2510.00446
@@ -111,3 +106,5 @@ No se ha identificado un modelo o herramienta comparables en la informacion prop
 - Referencia Lost in the Middle: DOI 10.1162/tacl_a_00638
 - Referencia RULER: DOI 10.48550/arXiv.2404.06654
 - Referencia NoLiMa: DOI 10.48550/arXiv.2502.05167
+- Contacto Telegram: https://t.me/pigeondoves
+- Contacto email: dimpablo@yandex.ru

@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M es un repositorio de pesos auxiliares de predicción multi-token (MTP, multi-token prediction) en formato GGUF y cuantización Q4_K_M, derivado del modelo multimodal Qwen3.8-Flash-Next de Qwen. Lo publica GCSA-AiLab, un tercero que aplica la modificación "Abliterix" (ajuste del comportamiento de rechazo) sobre la variante FP8 del modelo base y distribuye los pesos MTP por separado para decodificación especulativa.
+Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M es un componente auxiliar de pesos MTP (multi-token prediction) publicado por GCSA-AiLab en formato GGUF con cuantización Q4_K_M, derivado del modelo Qwen3.8-Flash-Next de Qwen. No es un modelo autónomo: contiene únicamente los pesos de predicción multi-token que acompañan a un modelo principal para habilitar decodificación especulativa en runtimes que soporten la arquitectura `qwen4exp`.
 
-Estos archivos no son un modelo autónomo: contienen únicamente los pesos MTP y requieren el modelo principal correspondiente para funcionar. El modelo base es un transformador disperso de mezcla de expertos de 48 capas, con 125 000 millones de parámetros en el tronco de lenguaje y 6 000 millones activos por token, más 51 000 millones en embeddings de n-gramas y 4 000 millones en MTP. Su contexto nativo es de 262 144 tokens, ampliable a 1 000 000 con YaRN.
+El modelo base, Qwen3.8-Flash-Next, es un modelo experimental multimodal que anticipa la arquitectura de Qwen4. Se trata de un MoE de 48 capas con un backbone de lenguaje de 125B parámetros que activa 6B por token, más 51B adicionales en embeddings n-gram y 4B dedicados a MTP. Su atención dispersa selecciona pasajes relevantes en bloques pequeños para reducir el coste de procesar entradas largas, con una ventana nativa de 262.144 tokens ampliable hasta 1.000.000 mediante YaRN.
 
-Su relevancia radica en que permite acelerar la inferencia del modelo principal mediante decodificación especulativa en entornos GGUF que soporten la arquitectura `qwen4exp`, manteniendo el tamaño del repositorio en 2,8 GB.
+La variante "Abliterated" modifica el comportamiento de rechazo del modelo original mediante la herramienta Abliterix, reduciendo significativamente el filtrado de seguridad. Esta ficha describe el archivo MTP Q4_K_M (2,597 GiB) y las especificaciones heredadas del modelo base, ya que el componente MTP por sí solo no puede generar respuestas.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) disperso, 48 capas, con componente MTP |
-| Parámetros totales | 125B en el tronco de lenguaje + 51B en embeddings de n-gramas + 4B en MTP (modelo base) |
-| Parámetros activos | 6B por token (modelo base) |
-| Longitud de contexto | 262 144 tokens nativos; hasta 1 000 000 con YaRN |
-| Tipos de cuantización | Q4_K_M (este repositorio); el modelo principal está disponible en FP8 y Q4_K_M |
+| Arquitectura | MoE de 48 capas (modelo base); pesos MTP únicamente en este repositorio |
+| Parametros totales | 125B backbone de lenguaje + 51B embeddings n-gram + 4B MTP (modelo base, según la model card) |
+| Parametros activos | 6B por token (modelo base) |
+| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN (modelo base) |
+| Tipos de cuantizacion | Q4_K_M (este archivo MTP); el modelo principal dispone de versiones Q4_K_M y FP8-Abliterated |
 | Idiomas soportados | Multilingüe |
-| Licencia | qwen-community-license-1.0 (etiquetada como "other") |
-| Formato de pesos | GGUF (pesos MTP únicamente) |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | GGUF (mtp-Qwen3.8-Flash-Next-Abliterix-Direct-Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura de mezcla de expertos de 48 capas con atención dispersa que selecciona pasajes relevantes en bloques pequeños para reducir el coste de procesar entradas largas. El tronco de lenguaje tiene 125 000 millones de parámetros con 6 000 millones activos por token, a los que se añaden 51 000 millones en embeddings de n-gramas y 4 000 millones en un componente de predicción multi-token (MTP).
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura de mezcla de expertos (MoE) experimental que sirve como adelanto de Qwen4. Consta de 48 capas con un backbone de 125B parámetros totales y 6B activos por token, a los que se suman 51B parámetros en embeddings n-gram y 4B en la cabecera de predicción multi-token. Su innovación principal es un mecanismo de atención dispersa que selecciona pasajes relevantes agrupados en bloques pequeños, lo que rebaja el coste computacional de procesar contextos largos. El modelo admite entradas de texto, imagen y vídeo, y el esfuerzo de razonamiento es configurable.
 
-Este repositorio concreto contiene exclusivamente los pesos MTP cuantizados en Q4_K_M, modificados con la técnica Abliterix sobre la variante FP8 del modelo base. Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La decodificación especulativa mediante MTP es la innovación técnica destacable: permite proponer varios tokens por paso y verificarlos con el modelo principal.
+Este repositorio concreto no contiene el modelo completo: el archivo `mtp-Qwen3.8-Flash-Next-Abliterix-Direct-Q4_K_M.gguf` aloja exclusivamente los pesos MTP, pensados para decodificación especulativa en un runtime compatible con `qwen4exp`. Los pesos principales y el proyector de visión deben mantenerse en sus ubicaciones originales. La variante fue modificada con Abliterix para ajustar el comportamiento de rechazo; la model card no reporta tasas de rechazo ni puntuaciones de capacidad comparativas para esta versión. No se dispone de información sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en la documentación disponible.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y código como parte del modelo base (los pesos MTP por sí solos no generan respuestas).
-- Análisis de código a través de múltiples documentos.
-- Interpretación de gráficos, imágenes y vídeo (entrada multimodal del modelo base).
-- Solicitud de llamadas a herramientas (tool calling).
-- Esfuerzo de razonamiento ajustable.
-- Decodificación especulativa mediante predicción multi-token (MTP).
+- Generación de texto y conversación multi-turno (con el modelo principal correspondiente).
+- Razonamiento con esfuerzo ajustable.
+- Análisis de código a través de varios documentos.
+- Comprensión multimodal: interpretación de gráficos y vídeos (texto, imagen y vídeo como entrada).
+- Peticiones de llamadas a herramientas (tool calling) generadas como salida.
+- Predicción multi-token (MTP) para acelerar la decodificación especulativa en runtimes compatibles.
 - Soporte multilingüe.
-- Comportamiento de rechazo ajustado mediante Abliterix.
+- No dispone de capacidad de generación autónoma: los archivos MTP requieren un modelo principal emparejado.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción: usar estos pesos MTP como componente auxiliar en un runtime compatible con `qwen4exp` para reducir la latencia del modelo principal mediante decodificación especulativa, manteniendo los pesos principales y el proyector de visión en sus ubicaciones originales.
-- Despliegue en hardware con memoria limitada: al ocupar solo 2,597 GiB, los pesos MTP añaden una sobrecarga mínima al presupuesto de memoria del modelo principal cuantizado en Q4_K_M.
-- Procesamiento de documentos largos: combinado con el modelo principal, aprovecha el contexto de 262 144 tokens (hasta 1 000 000 con YaRN) para tareas de análisis de código entre documentos o resumen de entradas extensas.
-- Asistentes de código en entornos locales: el modelo base analiza código y solicita llamadas a herramientas; los pesos MTP aceleran la generación de código en pipelines de CI/CD o entornos de desarrollo integrados.
-- Análisis de gráficos y vídeo: el modelo base interpreta imágenes y vídeo, y los pesos MTP reducen la latencia en flujos de trabajo con muchas consultas visuales.
-- Evaluación de comportamiento sin rechazos: la modificación Abliterix ajusta el comportamiento de rechazo del modelo base, útil en escenarios de investigación donde se necesita estudiar respuestas sin filtros de rechazo (con las advertencias de la sección de limitaciones).
+- Aceleración de inferencia mediante decodificación especulativa: el archivo MTP se carga como componente sidecar junto al modelo principal en un runtime que soporte `qwen4exp`, reduciendo la latencia por token sin alterar la distribución de salida del modelo base.
+- Despliegue experimental de contextos largos: la ventana nativa de 262.144 tokens (ampliable a 1.000.000 con YaRN) permite procesar documentos extensos o bases de código completas, usando el MTP para mitigar el coste de generación.
+- Análisis de documentación técnica con código: el modelo base puede analizar código repartido entre varios documentos, un escenario típico de revisión de repositorios o auditorías de dependencias.
+- Interpretación de gráficos y vídeos en entornos de investigación: al aceptar imagen y vídeo como entrada, sirve para tareas controladas de análisis visual documental.
+- Evaluación de técnicas de decodificación especulativa: este repositorio es útil para investigadores que midan tasas de aceptación del borrador MTP y su impacto en throughput sobre distintos runtimes.
+- Pruebas de robustez de filtrado de seguridad: al tratarse de una variante modificada con Abliterix, es adecuado en entornos controlados para estudiar comportamiento de rechazo y riesgo de salidas sensibles.
+- Pruebas internas de agentes con tool calling: el modelo base puede emitir peticiones de herramientas, y el MTP acelera las trazas multi-paso en bancos de pruebas experimentales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las puntuaciones oficiales de benchmarks se aplican únicamente al modelo sin modificar, y no se reportan tasas de rechazo ni puntuaciones de capacidad general para estas versiones modificadas.
+No se han publicado resultados de benchmarks en la información disponible. La model card del autor indica explícitamente que las puntuaciones oficiales solo aplican al modelo sin modificar (Qwen3.8-Flash-Next-FP8) y que no existen tasas de rechazo ni puntuaciones de capacidad comparables para esta versión modificada con Abliterix.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos MTP: aproximadamente 2,6 GiB en disco; el uso de memoria depende del runtime y de la longitud de contexto.
-- Los pesos MTP no son autónomos: la VRAM total debe cubrir además el modelo principal (Q4_K_M o FP8) y, si procede, el proyector de visión.
-- GPU recomendadas: no disponible para los pesos MTP por separado; el modelo base de 125B activando 6B requiere GPUs de gama alta (A100, H100) o configuraciones multi-GPU para la variante FP8.
-- Encaje en GPU de consumo: no disponible en la información proporcionada para el modelo principal; los pesos MTP por sí solos caben en cualquier GPU con más de 3 GB libres.
-- Opciones de despliegue: runtimes GGUF compatibles con la arquitectura `qwen4exp` y con decodificación especulativa MTP; descarga mediante `hf download`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para este archivo MTP: 2,597 GiB en disco en cuantización Q4_K_M; el consumo en memoria depende del runtime y de la longitud de contexto.
+- El archivo MTP no puede ejecutarse solo: requiere además el modelo principal (125B activando 6B por token, más embeddings n-gram) y, si se usa visión, el proyector correspondiente.
+- No se proporcionan GPUs recomendadas ni datos de latencia o throughput estimados en la información disponible.
+- Opciones de despliegue: runtimos GGUF compatibles con `qwen4exp` y decodificación especulativa. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la documentación proporcionada.
+- No es posible determinar si el conjunto completo cabe en GPU de consumo; el tamaño del backbone monolítico del modelo base (125B parámetros) excede la VRAM de tarjetas consumer convencionales, aunque el dato de tamaño exacto del repo principal no se ha facilitado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8-Abliterated MTP Q4_K_M (este) | 4B en MTP (base: 125B MoE, 6B activos) | 262 144 (1M con YaRN) | qwen-community-license-1.0 | GGUF | Pesos MTP auxiliares, modificación Abliterix |
-| Qwen/Qwen3.8-Flash-Next-FP8 | 125B MoE, 6B activos + 51B n-gram + 4B MTP | 262 144 (1M con YaRN) | qwen-community-license-1.0 | FP8 | Modelo base oficial sin modificar |
-| Qwen3.8-Flash-Next-FP8-Abliterated GGUF Q4_K_M | 125B MoE, 6B activos | 262 144 (1M con YaRN) | qwen-community-license-1.0 | GGUF | Modelo principal modificado con Abliterix, necesario junto a este repositorio |
+No se dispone de datos de benchmarks ni de fichas comparables suficientes en la información proporcionada para elaborar una comparativa cuantitativa fiable.
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+| Aspecto | Este repositorio (MTP Q4_K_M) | Modelo principal (GGUF Q4_K_M) | Modelo base oficial (Qwen/Qwen3.8-Flash-Next-FP8) |
+|---|---|---|---|
+| Archivo | `mtp-*.gguf` (2,597 GiB) | main GGUF Q4_K_M | FP8 oficial |
+| Función | Solo predicción multi-token | Generación completa | Generación completa |
+| Modificado con Abliterix | Sí | Sí | No |
+| Licencia | qwen-community-license-1.0 | qwen-community-license-1.0 | qwen-community-license-1.0 |
+| Benchmarks disponibles | No | No | Sí (aplican solo al modelo sin modificar) |
 
 ## Limitaciones y advertencias
 
-- Los archivos contienen únicamente pesos MTP: no pueden generar respuestas por sí solos y requieren el modelo principal correspondiente.
-- El modelo base es experimental y sirve como vista previa de la arquitectura de Qwen4; no se garantiza su estabilidad para producción.
-- La modificación Abliterix ajusta el comportamiento de rechazo, lo que puede aumentar el riesgo de generar contenido inapropiado o no seguro; no se reportan tasas de rechazo ni puntuaciones de capacidad para estas versiones.
-- Las puntuaciones oficiales de benchmarks solo aplican al modelo sin modificar.
-- Licencia qwen-community-license-1.0: es necesario revisar sus términos antes de cualquier uso comercial.
-- El contexto usable real depende de los archivos, el runtime y la memoria disponible.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
+- **No es un modelo autónomo**: los archivos contienen exclusivamente pesos MTP y no pueden generar respuestas sin un modelo principal emparejado y el runtime compatible con `qwen4exp`.
+- **Filtrado de seguridad reducido**: la variante ha sido modificada con Abliterix, lo que puede producir contenido sensible, controvertido o inapropiado; la model card no cuantifica la tasa de rechazo resultante.
+- **No apto para todos los públicos**: la reducción del filtrado desaconseja su uso en aplicaciones públicas, con menores o con altos requisitos de seguridad.
+- **Uso recomendado en investigación**: el autor sugiere emplearlo en entornos controlados y evitar su uso directo en producción o aplicaciones comerciales de cara al público.
+- **Riesgo de alucinación**: al ser un derivado de un modelo experimental en fase de adelanto de Qwen4, no se documentan garantías de fiabilidad para tareas críticas.
+- **Restricciones de licencia**: `qwen-community-license-1.0` no es una licencia permisiva estándar; deben revisarse sus términos de uso comercial antes de redistribuir o desplegar en producción.
+- **Compatibilidad de pesos**: la documentación especifica que se requiere la arquitectura `qwen4exp` en el runtime para cargar el MTP; otros motores de inferencia pueden no soportarlo.
+- **Contexto práctico**: aunque la ventana nativa es de 262.144 tokens (1.000.000 con YaRN), la longitud de contexto utilizable depende de los archivos, el runtime y la memoria disponible.
+- **Datos no disponibles**: no hay información sobre sesgos documentados ni resultados cuantitativos de evaluación de seguridad para esta versión modificada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Modelo principal Q4_K_M: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M
-- Modelo oficial FP8: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Repositorio HF de este archivo: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M
+- Modelo principal GGUF Q4_K_M: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
 - Configuración oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/main/config.json
-- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Archivo de origen GGUF: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive
-- Archivo de origen MLX: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive
-- Notas técnicas GGUF: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive/blob/main/docs/technical-en.md
+- Licencia Qwen Community License 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Archivo técnico GGUF (histórico): https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive/blob/main/docs/technical-en.md#files
+- Archivo técnico MLX (histórico): https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/main/docs/technical-en.md#mlx-quantization
 - Documentación en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M/blob/main/docs/en.md
+- Referencia encontrada en búsqueda web (Zhihu, uso de OpenCode Go): https://www.zhihu.com/question/2073441132617511490

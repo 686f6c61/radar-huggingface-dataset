@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "Lanva/AtomSeek",
+  "slug": "lanva-atomseek",
+  "author": "Lanva",
+  "url": "https://huggingface.co/Lanva/AtomSeek",
+  "created_at": "2026-12-28T07:25:58.000Z",
+  "updated_at": "2026-12-30T03:41:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-text",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "chemistry",
+    "optical-chemical-structure-recognition",
+    "atomseek",
+    "swin-carbon",
+    "safetensors",
+    "image-to-text",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 419897612,
+  "storage_human": "420 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "carte de Lanvallay (22100) et infos pratiques - Mappy",
+      "url": "https://fr.mappy.com/plan/22100-lanvallay",
+      "snippet": "Vous recherchez la carte ou le plan de Lanvallay et de ses environs ? Trouvez l’adresse qui vous intéresse sur le plan de Lanvallay …"
+    },
+    {
+      "title": "Lanval — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Lanval",
+      "snippet": "Il raconte l'histoire d'un chevalier à la cour du roi Arthur qui est négligé par le roi, courtisé par une dame féerique (recevant différents …"
+    }
+  ]
+}

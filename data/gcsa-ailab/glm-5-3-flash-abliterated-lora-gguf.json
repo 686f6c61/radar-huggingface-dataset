@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Abliterated-LoRA-GGUF",
   "created_at": "2026-09-15T04:33:32.000Z",
-  "updated_at": "2026-12-16T08:41:09.000Z",
+  "updated_at": "2026-12-30T03:12:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 2216,
+  "downloads_30d": 2210,
   "trending_score": 0,
   "parameters": 143927296,
   "parameters_human": "143.9M",

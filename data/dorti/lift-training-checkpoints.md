@@ -2,99 +2,104 @@
 
 ## Resumen
 
-LIFT-training-checkpoints es un repositorio publicado por el usuario dorti (autoria del articulo: Dor Tirosh, Ido Amos y Mor Geva) que contiene el estado completo de entrenamiento de los tres runs principales —135M, 350M y 1B de parametros— de la arquitectura denominada LIFT (Latent Information Feedback Transformers with Teacher Supervision), una extension de OLMo. No son pesos listos para inferencia, sino checkpoints de entrenamiento con pesos en float32, estado de AdamW, contadores de pasos y tokens, configuracion de ejecucion y el codebook de 8 bits empleado para cuantizar la distribucion top-k del profesor durante el entrenamiento.
+LIFT es una tecnica de preentrenamiento propuesta por Dor Tirosh, Ido Amos y Mor Geva que anade supervision de un modelo profesor (teacher) durante el preentrenamiento de transformers, realimentando informacion latente al estudiante. Este repositorio, `dorti/LIFT-training-checkpoints`, no contiene pesos de inferencia listos para usar, sino el estado completo de entrenamiento de las tres ejecuciones LIFT de la Tabla 1 del articulo (arxiv:2609.38149), en tres escalas: 135M, 350M y 1B parametros.
 
-El valor del repositorio reside en la trazabilidad del proceso: incluye tanto el punto de bifurcacion (final del tronco con tasa de aprendizaje constante, a 4,5x Chinchilla) como el modelo final de cada escala, lo que permite reanudar el entrenamiento, repetir la fase de anneal y adaptacion desde ese punto, o aplicar post-entrenamiento conservando el estado del optimizador. El repositorio ocupa 55,0 GB y se distribuye bajo licencia Apache 2.0.
+Cada carpeta incluye pesos en float32 (`model.pt`), el estado del optimizador AdamW (`optim.pt`), contadores de paso y tokens con estados RNG (`train_state.json`), configuracion de entrenamiento (`config.yaml`), flags de lanzamiento y el codebook de 8 bits con el que se cuantizo la distribucion top-k del profesor. El objetivo es permitir reanudar el entrenamiento, repetir la fase de anneal y adaptacion desde el punto de bifurcacion (4.5x, codigo disponible en github.com/dortirosh1/LIFT, una extension de OLMo) o hacer post-entrenamiento conservando el estado del optimizador. Los pesos de inferencia de estos mismos modelos estan publicados por separado en `dorti/LIFT-135M`, `dorti/LIFT-350M` y `dorti/LIFT-1B`.
 
-Es relevante ahora porque documenta de forma reproducible un metodo de supervision por profesor en transformers con retroalimentacion de informacion latente, con la codebase de entrenamiento abierta en un fork de OLMo. No hay pipeline de inferencia declarado ni idiomas documentados en la ficha de Hugging Face.
+El conjunto de tokens de entrenamiento llega a 13.4B para 135M, 34.9B para 350M y 107.4B para 1B, lo que indica un presupuesto cercano a Chinchilla en las tres escalas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con retroalimentacion de informacion latente (LIFT), extension de OLMo |
-| Parametros totales | Tres escalas: 135M, 350M y 1B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en float32; el codebook de 8 bits es parte del entrenamiento, no cuantizacion de despliegue) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer estilo OLMo (2) con supervision LIFT de un profesor; configuracion exacta en `config.yaml` de cada carpeta |
+| Parametros totales | 135M, 350M y 1B segun variante |
+| Parametros activos | no aplica (denso, no MoE; no especificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible para inferencia; el codebook de 8 bits (`codebook.npy`) corresponde unicamente a la cuantizacion de la distribucion top-k del profesor durante el entrenamiento |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.pt` (tensor dict en float32, cargable con `torch.load(..., weights_only=True)`); no safetensors ni GGUF |
+| Formato de pesos | `model.pt` (float32, tensor dict `torch.load(..., weights_only=True)`), `optim.pt` (estado AdamW), `train_state.json`, `config.yaml`, `launch_flags.txt`, `codebook.npy`; los pesos de inferencia se publican por separado en repos `dorti/LIFT-*` |
+
+Tabla de checkpoints incluidos:
+
+| Carpeta | Paso | Tokens | Descripcion |
+|---|---|---|---|
+| `LIFT-135M/step11343` | 11,343 | 13.4B | Punto de bifurcacion 4.5x, fin del trunk con LR constante |
+| `LIFT-135M/step12604` | 12,604 | 13.4B | Modelo final |
+| `LIFT-350M/step29948` | 29,948 | 34.9B | Punto de bifurcacion 4.5x, fin del trunk con LR constante |
+| `LIFT-350M/step33275` | 33,275 | 34.9B | Modelo final |
+| `LIFT-1B/step46080` | 46,080 | 107.4B | Punto de bifurcacion 4.5x, fin del trunk con LR constante |
+| `LIFT-1B/step51200` | 51,200 | 107.4B | Modelo final |
 
 ## Arquitectura y entrenamiento
 
-LIFT se describe en el articulo arXiv:2609.38149 como "Pretraining Latent Information Feedback Transformers with Teacher Supervision". La implementacion parte de OLMo y se distribuye en el repositorio GitHub `dortirosh1/LIFT`. El repositorio proporciona seis carpetas, correspondientes a dos puntos por escala:
+La arquitectura base es la de OLMo (2), un transformer decoder-only denso; el repositorio no detalla numero de capas, dimension oculta, cabezas de atencion ni presupuesto de contexto, que deben consultarse en `config.yaml` de cada carpeta. Sobre esa base, LIFT introduce supervision de un profesor durante el preentrenamiento: la distribucion top-k del profesor se cuantiza con un codebook de 8 bits (`codebook.npy`) y se realimenta como senal al estudiante.
 
-| Carpeta | Step | Tokens | Descripcion |
-|---|---|---|---|
-| `LIFT-135M/step11343` | 11.343 | 13,4B | Punto de bifurcacion (4,5x), fin del tronco con LR constante |
-| `LIFT-135M/step12604` | 12.604 | 13,4B | Modelo final |
-| `LIFT-350M/step29948` | 29.948 | 34,9B | Punto de bifurcacion (4,5x), fin del tronco con LR constante |
-| `LIFT-350M/step33275` | 33.275 | 34,9B | Modelo final |
-| `LIFT-1B/step46080` | 46.080 | 107,4B | Punto de bifurcacion (4,5x), fin del tronco con LR constante |
-| `LIFT-1B/step51200` | 51.200 | 107,4B | Modelo final |
+El entrenamiento se divide en dos fases por ejecucion: un trunk con learning rate constante que termina en el punto de bifurcacion 4.5x (pasos 11,343 / 29,948 / 46,080) y una fase posterior de anneal y adaptacion hasta el modelo final (pasos 12,604 / 33,275 / 51,200). Los presupuestos de tokens son 13.4B (135M), 34.9B (350M) y 107.4B (1B). Los datos concretos del dataset, composicion, uso de RLHF o DPO no aparecen en la ficha del repositorio: el detalle debe estar en el articulo arxiv:2609.38149.
 
-Cada carpeta contiene `model.pt` (pesos float32), `optim.pt` (estado de AdamW como tensor dict), `train_state.json` (contadores de step y tokens y estados del generador aleatorio), `config.yaml` (configuracion de entrenamiento del run), `launch_flags.txt` (flags `--state_config.*`; los ajustes propios de LIFT se pasan por linea de comandos y no figuran en `config.yaml`) y `codebook.npy`, el codebook de 8 bits con el que se cuantizo la distribucion top-k del profesor durante el entrenamiento. El comando `python -m lift_hf.train_state restore <folder>` reconstruye exactamente el `train.pt` del entrenador a partir de `train_state.json`, tras lo cual la carpeta se comporta como un checkpoint OLMo no fragmentado para `--load_path`.
-
-La composicion detallada del dataset de entrenamiento, el uso concreto de RLHF o DPO y los hiperparametros de la fase de anneal no estan documentados en la informacion disponible; el articulo arXiv:2609.38149 y el repositorio son las referencias indicadas por el autor. Se ofrecen checkpoints adicionales bajo peticion: intermedios cada 0,25 Chinchilla, estados completos de otros runs y las lineas base de Transformer, distillation y teacher.
+Cada carpeta permite reconstruir el estado exacto del trainer mediante `python -m lift_hf.train_state restore <folder>`, que regenera `train.pt` a partir de `train_state.json`; tras esa restauracion la carpeta es un checkpoint OLMo sin shardear para `--load_path`. Los flags `--state_config.*` se guardan en `launch_flags.txt`, ya que los parametros propios de LIFT se pasan por linea de comandos y no figuran en `config.yaml`.
 
 ## Capacidades
 
-- Generacion de texto y modelado de lenguaje autoregresivo (capacidad implicita en los modelos OLMo subyacentes; no documentada explicitamente en la ficha).
-- Continuacion de entrenamiento con estado de optimizador intacto (AdamW) desde los puntos de bifurcacion o desde el modelo final.
-- Repeticion de la fase de anneal y adaptacion desde el punto de bifurcacion (step 11343 / 29948 / 46080).
-- Post-entrenamiento (fine-tuning, SFT) partiendo del estado completo, incluido el estado del optimizador.
-- Reconstruccion exacta del estado del entrenador mediante `lift_hf.train_state restore`.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio, modo de razonamiento extendido (etiquetas think) ni soporte multilingue verificado.
+- Pesos de modelo de lenguaje para generacion de texto autoregresiva (capacidad inferida de la arquitectura OLMo; el repositorio no aporta evaluaciones).
+- Reanudacion exacta de entrenamiento, incluyendo pesos, estado AdamW y estados RNG.
+- Repeticion de la fase de anneal y adaptacion desde el punto de bifurcacion 4.5x.
+- Post-entrenamiento (SFT u otras tecnicas) partiendo del estado completo del optimizador.
+- Analisis y replicacion de la tecnica LIFT con el codebook de cuantizacion del profesor.
+- Tool calling, function calling, agentes, modo thinking, vision o audio: no disponibles / no documentados en este repositorio (corresponden a los repos de inferencia `dorti/LIFT-*`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reanudacion de entrenamiento en un cluster: cargar `train_state.json` con `lift_hf.train_state restore`, apuntar `--load_path` a la carpeta y continuar el run desde el step exacto, conservando contadores de tokens y estados RNG para reproducibilidad.
-- Barrido de hiperparametros de la fase de anneal: partir del punto de bifurcacion (por ejemplo `LIFT-350M/step29948`) con distintas recetas de decaimiento de LR y comparar curvas con el modelo final de referencia.
-- Estudio de la supervision por profesor: reproducir la cuantizacion top-k del profesor con `codebook.npy` para analizar la fidelidad de la distribucion destilada en cada escala.
-- Post-entrenamiento con optimizador caliente: aplicar SFT o DPO sobre `step51200` (1B) reutilizando `optim.pt` para evitar reinicializar el estado de AdamW.
-- Investigacion academica sobre metodos de retroalimentacion latente: comparar la escalera 135M/350M/1B en puntos equivalentes (4,5x Chinchilla) para aislar el efecto de la escala.
-- Auditoria de reproducibilidad: reconstruir el entrenador con `config.yaml` y `launch_flags.txt` para verificar los ajustes de `--state_config.*` que no aparecen en la configuracion YAML.
-- Punto de partida para inferencia: convertir los pesos float32 a los formatos de despliegue (safetensors/GGUF) e integrarlos en los pesos de inferencia publicados en `dorti/LIFT-135M`, `dorti/LIFT-350M` y `dorti/LIFT-1B`.
+- Investigacion en preentrenamiento con supervision distilada: reanudar las ejecuciones 135M, 350M o 1B desde el punto de bifurcacion para medir el efecto de LIFT frente a transformers y destilacion pura con el mismo presupuesto de tokens.
+- Reproduccion de resultados del articulo: `restore` + `--load_path` reconstruye el trainer exacto para repetir anneal y adaptacion y contrastar cifras de la Tabla 1.
+- Post-entrenamiento con estado de optimizador: continuar con SFT o DPO conservando los momentos de AdamW, algo que no permiten los repos de solo pesos.
+- Realimentacion continua de checkpoints: reanudar el trunk de 1B (46,080 pasos, 107.4B tokens) y extender el entrenamiento o cambiar la tasa de aprendizaje para estudios de scaling.
+- Analisis de la cuantizacion de distribuciones top-k: `codebook.npy` permite estudiar el impacto del codebook de 8 bits en la senal del profesor.
+- Experimentos de ablacion de arquitectura sobre OLMo: al ser checkpoints OLMo no shardeados, se pueden cargar en variantes del trainer con cambios en atencion o FFN.
+- Punto de partida para modelos pequenos de dominio: el 1B con 107.4B tokens y estado completo es un candidato razonable para ajuste en tareas especificas con pocos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio no incluye cifras de MMLU, HumanEval, GSM8K ni de perplejidad; los resultados de la Tabla 1 deberian estar en arxiv:2609.38149.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible en la ficha; a modo de referencia por tamano, 135M en float32 ocupa aproximadamente 0,54 GB de pesos, 350M unos 1,4 GB y 1B unos 4 GB, a los que hay que sumar optimizador y activaciones solo si se entrena.
-- Entrenamiento: el repositorio incluye `optim.pt` (estado de AdamW) junto a los pesos, de modo que la continuacion de entrenamiento necesita aproximadamente el triple de memoria que los pesos en float32, mas activaciones; el repo completo ocupa 55,0 GB en disco para los seis checkpoints.
-- GPU recomendadas: no disponibles en la informacion proporcionada; no se especifica hardware de entrenamiento.
-- Cabe en GPU de consumo: no confirmado; por tamano de pesos, 135M y 350M son compatibles con GPU de consumo en float32 o cuantizados, pero la ficha no aporta mediciones.
-- Opciones de despliegue: los checkpoints usan el formato `model.pt` de OLMo y el comando `python -m lift_hf.train_state restore`; para inferencia se remite a `dorti/LIFT-135M`, `dorti/LIFT-350M` y `dorti/LIFT-1B`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento: el repositorio ocupa 55.0 GB en total (seis carpetas con `model.pt` float32 y `optim.pt`).
+- VRAM para entrenamiento: el estado completo incluye pesos float32 mas AdamW (dos momentos), aproximadamente 4 veces los parametros en float32; el 1B con 107.4B tokens requiere una GPU con al menos decenas de GB de memoria y activaciones, no cabe en consumidor de gama media.
+- Entrenamiento del 135M y 350M: viables en GPUs de 24-80 GB segun batch y gradientes acumulados configurados en `config.yaml`.
+- Inferencia: no es el proposito de este repositorio; para inferencia usar `dorti/LIFT-135M`, `dorti/LIFT-350M` y `dorti/LIFT-1B`, donde si aplica cuantizacion a GGUF o similar depende de esos repos (no disponible aqui).
+- Despliegue: el flujo documentado es `python -m lift_hf.train_state restore <folder>` seguido del trainer de github.com/dortirosh1/LIFT; formatos vLLM, llama.cpp, Ollama o TGI no estan documentados para estos checkpoints.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LIFT-135M / 350M / 1B (este repo) | 135M, 350M, 1B | No disponible | Apache 2.0 | Checkpoints de entrenamiento en HF; pesos de inferencia en repos separados |
-| OLMo (linea base sobre la que se construye) | No disponible | No disponible | No disponible en la informacion | No disponible en la informacion |
-| Alternativas comparables de la misma escala | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Tokens de entrenamiento | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| LIFT training checkpoints (este repo) | 135M / 350M / 1B | 13.4B / 34.9B / 107.4B | no disponible | Apache 2.0 | estado completo de entrenamiento (float32 + AdamW) |
+| LIFT-135M / 350M / 1B (dorti) | mismos | mismos | no disponible | Apache 2.0 | pesos de inferencia |
+| OLMo (base) | escalas comparables | no disponible | no disponible | Apache 2.0 | pesos safetensors/OLMo |
+| Otros baselines del articulo (Transformer, Destilacion) | 135M / 350M / 1B | mismos presupuestos | no disponible | no disponible | estados de entrenamiento, bajo peticion |
+
+No se dispone de cifras de rendimiento para comparar en esta ficha; la comparativa relevante del articulo es la de la Tabla 1 (LIFT frente a Transformer y destilacion con los mismos presupuestos de tokens).
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene checkpoints de entrenamiento, no modelos listos para produccion: los pesos estan en float32 en `model.pt` dentro de un tensor dict, sin pipeline declarado y sin formatos safetensors ni GGUF.
-- Para usar el checkpoint con el entrenador OLMo es obligatorio ejecutar `lift_hf.train_state restore`; sin ese paso la carpeta no es directamente un checkpoint OLMo no fragmentado.
-- Los ajustes especificos de LIFT no estan en `config.yaml` sino en `launch_flags.txt`; ignorar ese archivo produce una configuracion de entrenamiento incorrecta.
-- El codebook de 8 bits (`codebook.npy`) es necesario para reproducir la cuantizacion de la distribucion top-k del profesor; su ausencia invalida la reproducibilidad del metodo.
-- No hay informacion sobre sesgos, tasas de alucinacion, idiomas soportados ni longitud de contexto efectiva.
-- No hay resultados de benchmarks publicados en la ficha, por lo que no se pueden comparar cifras de rendimiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; creado y actualizado el 26 de diciembre de 2026, sin validacion de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero al tratarse de checkpoints de investigacion sin evaluacion de seguridad ni de sesgos, no se recomienda su despliegue directo en produccion sin auditoria previa.
-- La referencia al articulo (arXiv:2609.38149) y al repositorio `dortirosh1/LIFT` son las unicas fuentes tecnicas aportadas; el contenido de la ficha se limita a lo indicado en la model card.
+- No son pesos de inferencia: `model.pt` es un tensor dict float32 sin shardear y no sigue el formato de un repo de modelo estandar; usar `dorti/LIFT-*` para inferencia.
+- El repositorio ocupa 55.0 GB y no tiene descargas ni likes registrados: la disponibilidad y el soporte son limitados.
+- Restaurar el estado requiere el codigo de github.com/dortirosh1/LIFT y `lift_hf`, no disponible en este repo.
+- Sesgos, alucinaciones y calidad de generacion: no documentados en la model card; al ser modelos pequenos preentrenados, cabe esperar riesgo alto de alucinacion y falta de alineacion.
+- Idiomas: no disponibles; no se declara soporte multilingue ni del castellano.
+- Longitud de contexto no declarada: no asumir ventanas largas sin consultar `config.yaml`.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero no hay garantias de rendimiento en produccion ni evaluaciones publicadas en este repo.
+- Los checkpoints intermedios cada 0.25 Chinchilla y los estados de otros runs estan solo bajo peticion mediante issue en GitHub.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dorti/LIFT-training-checkpoints
-- Pesos de inferencia LIFT-135M: https://huggingface.co/dorti/LIFT-135M
-- Pesos de inferencia LIFT-350M: https://huggingface.co/dorti/LIFT-350M
-- Pesos de inferencia LIFT-1B: https://huggingface.co/dorti/LIFT-1B
-- Codigo de entrenamiento: https://github.com/dortirosh1/LIFT
-- Articulo: https://arxiv.org/abs/2609.38149
+- https://huggingface.co/dorti/LIFT-training-checkpoints
+- https://arxiv.org/abs/2609.38149
+- https://github.com/dortirosh1/LIFT
+- https://huggingface.co/dorti/LIFT-135M
+- https://huggingface.co/dorti/LIFT-350M
+- https://huggingface.co/dorti/LIFT-1B

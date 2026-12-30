@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Looped-ConvNeXt/Recognition es un repositorio de pesos publicado por el usuario Looped-ConvNeXt que agrupa 29 checkpoints de clasificación de imágenes en ImageNet-1K, asociados al trabajo titulado *ConvNets Beat Transformers in Parameter-Matched Looped Vision Models*. El repositorio no contiene definiciones de modelo ejecutables: solo incluye tensores en FP32 dentro de ficheros `model.safetensors` y configuraciones de inferencia en `config.json`, mientras que las implementaciones personalizadas de PyTorch se distribuyen por separado.
+Looped-ConvNeXt/Recognition es un repositorio de pesos publicado por el usuario Looped-ConvNeXt que agrupa 30 checkpoints de clasificacion de imagenes sobre ImageNet-1K, asociados al trabajo titulado *ConvNets Beat Transformers in Parameter-Matched Looped Vision Models*. Incluye clasificadores supervisados en crudo ("supervised raw classifiers") y clasificadores EMA ajustados con FCMAE ("FCMAE fine-tuned EMA classifiers"), ademas de algunas ejecuciones independientes marcadas como "recovery_run".
 
-Los checkpoints se dividen en dos familias: clasificadores supervisados "raw" y clasificadores EMA afinados con FCMAE (Fully Convolutional Masked Autoencoder). Algunas entradas están marcadas como `recovery_run`, es decir, ejecuciones de recuperación independientes. El propósito declarado del proyecto es comparar redes convolucionales con transformers en modelos de visión "looped" (con iteración recurrente de bloques) bajo igualdad de parámetros.
+El modelo se apoya en una familia de ConvNeXt con conexiones recurrentes por bloques ("looped"), una variante de red convolucional que reaplica una misma pila de bloques varias veces para aumentar la profundidad efectiva sin incrementar el numero de parametros. El repositorio distribuye exclusivamente los tensores en FP32 en formato safetensors junto con un `config.json` por carpeta; las implementaciones PyTorch personalizadas no van incluidas y deben obtenerse por otra via.
 
-El repositorio ocupa 1,3 GB, no tiene descargas ni "likes" registrados, y no declara licencia ni idiomas. Está etiquetado como `image-classification` y `computer-vision` dentro del ecosistema PyTorch y Safetensors.
+Su relevancia es acotada pero concreta: permite reproducir y comparar checkpoints con emparejamiento de parametros frente a transformers de vision, algo util para investigacion sobre arquitecturas eficientes en clasificacion de imagenes. El repositorio ocupa 1,4 GB, tiene 0 descargas y 0 "likes" en Hugging Face, y no declara licencia ni idiomas, por lo que cualquier uso en produccion exige contacto previo con el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt con bucle iterativo (looped), variantes supervisada y FCMAE; implementación personalizada en PyTorch no incluida en el repo |
-| Parametros totales | No disponible (el repo agrupa 29 checkpoints; los nombres incluyen escalas como "Atto" y "r2222", pero no se publican recuentos de parámetros) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, clasificación de imágenes) |
-| Tipos de cuantizacion | No disponible (pesos en FP32) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (FP32) + config.json por checkpoint |
+| Arquitectura | ConvNeXt con bucles de bloques repetidos ("Looped ConvNeXt") |
+| Parametros totales | no disponible (30 checkpoints con configuraciones distintas; tamano de repo 1,4 GB en FP32) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP32; se pueden cuantizar externamente, pero no hay versiones GGUF ni int8 proporcionadas) |
+| Idiomas soportados | no disponible (no aplica; la salida son clases de ImageNet-1K) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (`model.safetensors`, FP32) + `config.json` por carpeta |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints se basan en ConvNeXt, una red neuronal convolucional pura de inspiración transformer, adaptada aquí a un esquema "looped": bloques que se aplican repetidamente de forma iterativa. El repositorio incluye dos tipos de entrenamiento: clasificadores supervisados directos ("raw") y clasificadores con pesos EMA afinados mediante FCMAE, un método de preentrenamiento auto-supervisado con enmascaramiento convolucional. Los nombres de carpeta incluyen la escala (por ejemplo, "Atto") y un identificador de iteraciones o configuración ("r2222").
+La arquitectura declarada es una ConvNeXt en la que una misma pila de bloques se aplica repetidamente, lo que se conoce como modelo recurrente o "looped". El objetivo declarado del trabajo es comparar convoluciones y transformers con el mismo presupuesto de parametros, de modo que las ganancias atribuidas a la atencion se puedan aislar de las diferencias de capacidad. Los checkpoints se nombran con variantes como `Atto` y prefijos como `Recog-FCMAE-...-ema`, lo que indica distintos tamanos y distintas recetas de entrenamiento.
 
-No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición exacta del dataset (más allá de ImageNet-1K como tarea de evaluación), ni sobre el uso de técnicas como RLHF o DPO (no aplicables a clasificación de imágenes). El repositorio incluye un `inventory.csv` con rutas de modelos, longitudes de entrenamiento, selección de pesos y puntuaciones de validación disponibles, y un fichero `SHA256SUMS` para verificar la integridad tras la descarga completa.
+Hay dos regimenes de entrenamiento diferenciados: clasificadores supervisados directos sobre ImageNet-1K, y clasificadores obtenidos mediante ajuste fino con FCMAE (Fully Convolutional Masked Autoencoder, un preentrenamiento auto-supervisado de reconstruccion enmascarada) con pesos EMA (media movil exponencial). Algunas entradas figuran como "recovery_run", es decir, ejecuciones separadas de recuperacion. El numero de tokens, la composicion exacta del dataset y si hubo RLHF o DPO no estan documentados en la informacion disponible, y en un modelo de vision tampoco serian aplicables las tecnicas de alineacion de lenguaje.
 
 ## Capacidades
 
-- Clasificación de imágenes en ImageNet-1K (1.000 clases) mediante las 29 variantes incluidas.
-- Dos regímenes de entrenamiento: supervisado directo y FCMAE con EMA.
-- Ejecuciones de recuperación (`recovery_run`) para reproducir configuraciones alternativas.
-- Requiere imágenes RGB y los ajustes de preprocesamiento definidos en cada `config.json`.
-- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos de "thinking" (no es un modelo de lenguaje).
-- No se declaran capacidades de detección, segmentación ni visión generativa.
+- Clasificacion de imagenes sobre las 1.000 clases de ImageNet-1K.
+- Clasificacion directa con clasificadores supervisados (FP32).
+- Clasificacion con clase de reserva para retencion de rendimiento estable usando checkpoints EMA ajustados con FCMAE.
+- Inferencia en PyTorch como `pipeline_tag: image-classification` con entrada de imagen RGB.
+- Requiere aplicar la configuracion de preprocesado (resolucion, normalizacion) indicada en cada `config.json`.
+- Verificacion de integridad de pesos mediante `SHA256SUMS`.
+- Soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues, modo de razonamiento, vision generativa, audio o generacion de texto: no disponibles, no aplica.
 
 ## Casos de uso
 
-- Clasificación de imágenes en pipelines de visión por computador: cargar un checkpoint concreto (`model.safetensors` + `config.json`) y ejecutar inferencia sobre imágenes RGB con el preprocesamiento indicado, usando la implementación PyTorch externa del proyecto.
-- Investigación en arquitecturas eficientes: comparar variantes supervisadas frente a FCMAE-EMA sobre ImageNet-1K para evaluar el efecto del bucle iterativo y del preentrenamiento auto-supervisado en igualdad de parámetros.
-- Estudio de modelos "looped" frente a transformers: el repositorio está diseñado explícitamente para reproducir la comparativa del paper *ConvNets Beat Transformers in Parameter-Matched Looped Vision Models*, por lo que sirve como material de referencia para experimentos de replicación.
-- Selección de checkpoint por presupuesto de cómputo: los nombres indican escalas (por ejemplo, "Atto") y longitudes de entrenamiento ("r2222"), lo que permite elegir variantes según el coste de inferencia disponible.
-- Verificación de integridad en entornos de producción: el fichero `SHA256SUMS` permite validar los pesos tras la descarga completa antes de desplegarlos.
-- Base para fine-tuning en tareas de clasificación específicas: al proporcionar pesos FP32 en safetensors, los checkpoints pueden reutilizarse como inicialización en dominios propios, siempre que se disponga de la implementación PyTorch correspondiente.
+- Prototipado de clasificadores de imagen con PyTorch: cargar `model.safetensors` y `config.json` de una carpeta concreta permite obtener un clasificador ImageNet-1K listo para evaluar sobre un conjunto propio, sin necesidad de reentrenar.
+- Investigacion en arquitecturas eficientes: los 30 checkpoints, con emparejamiento de parametros entre variantes, permiten reproducir las comparaciones del articulo frente a vision transformers en el mismo presupuesto de capacidad.
+- Ablacion de recetas de preentrenamiento: comparar los clasificadores supervisados crudos frente a los ajustados con FCMAE y EMA cuantifica la contribucion del preentrenamiento auto-supervisado en dominios de imagen.
+- Seleccion de modelos para hardware restringido: las variantes tipo `Atto` reducen el coste de inferencia, utiles como clasificador de etapas previas en un pipeline (por ejemplo, filtrar imagenes antes de un modelo mayor).
+- Aprendizaje de representaciones: los pesos FCMAE pueden actuar como punto de partida para ajuste fino en clasificacion de imagenes medicas, industriales o agricolas, donde el coste de etiquetado es alto.
+- Evaluacion reproducible: los `SHA256SUMS` permiten montar entornos de evaluacion comparativa con integridad verificada de pesos, util en revisiones por pares y replicaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona un `inventory.csv` con "available validation scores", pero los valores concretos no están incluidos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona que las puntuaciones de validacion estan disponibles en `inventory.csv`, pero no se ha incluido su contenido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio completo ocupa 1,3 GB en FP32, por lo que un único checkpoint debería ocupar una fracción de ese tamaño y caber en GPUs de consumo.
-- GPU recomendadas: no disponible; al ser un modelo de clasificación de imágenes de escala moderada (variantes tipo "Atto"), es previsible que funcione en GPUs de consumo como RTX 3060 o superiores, aunque no se confirma en la documentación.
-- Cabe en consumer GPU: previsiblemente sí, dado el tamaño del repositorio, pero sin datos oficiales de VRAM por checkpoint.
-- Opciones de despliegue: carga directa con `safetensors.torch.load_file` y la implementación PyTorch externa del proyecto; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a clasificación de imágenes).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con exactitud; con el repo completo de 1,4 GB en FP32 repartido entre 30 checkpoints, el checkpoint individual mas grande es del orden de decenas de millones de parametros, por lo que la inferencia cabe holgadamente en memoria de GPU de consumo.
+- GPU recomendadas: cualquier GPU con soporte PyTorch y al menos 8 GB de VRAM es suficiente para inferencia por lotes; RTX 3060, RTX 4090, A100 y H100 son validas. El entrenamiento o ajuste fino completo si requeriria GPU de datacenter.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU de 8 GB o mas; no hay cifras oficiales de memoria maxima.
+- Opciones de despliegue: PyTorch con `safetensors`; no se distribuyen pesos GGUF, por lo que llama.cpp, Ollama o LM Studio no son aplicables sin conversion. vLLM y TGI no estan orientados a modelos de vision de clasificacion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Looped-ConvNeXt/Recognition | No disponible | No aplica | No disponible | No disponible | Hugging Face (29 checkpoints) |
-| ConvNeXt estándar (Liu et al.) | 28M–350M según variante | No aplica | ImageNet-1K top-1 ~82–87 % | CC BY-NC 4.0 en pesos oficiales | Amplia |
-| ViT (Vision Transformer) | 86M–632M | No aplica | ImageNet-1K top-1 ~77–88 % | Apache 2.0 / varias | Amplia |
+| Looped-ConvNeXt/Recognition | no disponible (30 checkpoints) | no aplica | Clasificacion de imagenes (ImageNet-1K) | no disponible | Hugging Face, pesos safetensors FP32 |
+| ConvNeXt (referencia del que deriva) | variantes de 28M a 350M | no aplica | Clasificacion de imagenes | MIT (version oficial) | Hugging Face / timm |
+| DeiT / ViT | variantes de 5M a 300M | no aplica | Clasificacion de imagenes | MIT/Apache en las versiones oficiales | Hugging Face / timm |
 
-No se dispone de datos de rendimiento del modelo evaluado, por lo que la comparativa se limita a características estructurales. El proyecto se posiciona explícitamente frente a transformers en modelos de visión con parámetros igualados y bucle iterativo, pero los números concretos no están en la información proporcionada.
+La comparativa detallada de rendimiento con ConvNeXt original y con vision transformers no disponible, ya que el repositorio no publica tablas de resultados.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica si el uso comercial está permitido; debe consultarse con el autor antes de cualquier despliegue productivo.
-- El repositorio contiene solo pesos y configuraciones; sin la implementación PyTorch externa del proyecto no es posible ejecutar inferencia.
-- No se publican recuentos de parámetros, resultados de validación ni detalles de entrenamiento en la información disponible.
-- Los checkpoints están en FP32, lo que implica mayor uso de memoria y ancho de banda que versiones cuantizadas; no se ofrecen variantes en FP16, BF16 ni enteros.
-- Algunas entradas son `recovery_run`, lo que puede introducir diferencias no documentadas respecto a las ejecuciones principales.
-- Riesgo de sobreajuste a ImageNet-1K: al ser clasificadores entrenados específicamente en esa tarea, su generalización a dominios fuera de distribución no está garantizada.
-- No se declaran sesgos conocidos ni evaluaciones de robustez; al ser un modelo de visión, puede heredar sesgos de las clases de ImageNet.
-- El repositorio no tiene descargas ni "likes" registrados, lo que sugiere que no ha sido validado por la comunidad.
+- Licencia no declarada: no hay autorizacion explicita de uso comercial; en ausencia de licencia, todos los derechos quedan reservados por defecto.
+- Las implementaciones PyTorch personalizadas no estan incluidas en el repositorio: sin el codigo del autor, los pesos no son directamente cargables con las clases estandar de timm o transformers.
+- Se requiere reproducir el preprocesado exacto de cada `config.json`; una resolucion o normalizacion distinta degrada las predicciones.
+- Modelo estrictamente de clasificacion: no genera texto, no admite prompts en lenguaje natural y no soporta tool calling.
+- Riesgo de alucinacion en el sentido de sesgo de clasificacion: los modelos ImageNet-1K pueden asignar etiquetas con confianza cuando la imagen no pertenece a ninguna de las 1.000 clases, especialmente si no se aplica umbral de confianza.
+- Sesgos conocidos de ImageNet-1K heredados de los datos de entrenamiento; no consta ningun analisis de sesgo en la documentacion.
+- Cero descargas y cero "likes" en Hugging Face, repositorio creado en diciembre de 2026: escaso escrutinio externo y sin validacion independiente publicada.
+- Los resultados de validacion no estan visibles en la ficha; sin `inventory.csv` no se puede saber que checkpoint es el mejor para una tarea dada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Looped-ConvNeXt/Recognition
-- Inventario de checkpoints (referenciado en la model card): `inventory.csv` dentro del repositorio
-- Verificación de integridad: `SHA256SUMS` dentro del repositorio
-- Paper de referencia (mencionado en la model card, sin URL proporcionada): *ConvNets Beat Transformers in Parameter-Matched Looped Vision Models*
+- Repositorio en Hugging Face: https://huggingface.co/Looped-ConvNeXt/Recognition
+- Trabajo asociado citado en la model card: *ConvNets Beat Transformers in Parameter-Matched Looped Vision Models* (no se proporciona URL en la informacion disponible)
+- Inventario de checkpoints: `inventory.csv` en la raiz del repositorio
+- Sumas de verificacion: `SHA256SUMS` en la raiz del repositorio

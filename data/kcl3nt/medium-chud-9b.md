@@ -2,54 +2,50 @@
 
 ## Resumen
 
-`kcl3nt/medium-chud-9B` es un modelo alojado en Hugging Face por el usuario kcl3nt, publicado el 27 de diciembre de 2026 bajo licencia MIT. El identificador sugiere un modelo de aproximadamente 9.000 millones de parametros, pero la model card no aporta ningun dato tecnico que lo confirme: el README se limita a declarar la licencia `mit` en su frontmatter YAML.
+`kcl3nt/medium-chud-9B` es un modelo de lenguaje publicado en Hugging Face por el usuario kcl3nt el 27 de diciembre de 2026. Se presenta como un fine-tune del modelo `mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF`, una variante en formato GGUF de un modelo de 4B parámetros basado en Qwen3.5 derivado de DeepSeek-V4-Pro. El identificador del repositorio sugiere un tamaño de 9B parámetros, aunque la model card no incluye documentación técnica que lo confirme.
 
-No hay informacion sobre arquitectura, datos de entrenamiento, contexto, idiomas ni capacidades. Tampoco se registran descargas ni "likes" en el momento de la consulta, lo que indica que el repositorio es practicamente nuevo y sin validacion de la comunidad. Por ahora, este modelo solo es relevante como ejemplo de un repositorio con metadatos minimos y no puede evaluarse de forma seria para ningun uso tecnico.
+El modelo está entrenado sobre el dataset `WhitzardAgent/CyberSecurity-1M`, lo que apunta a una especialización en tareas de ciberseguridad. Declara soporte únicamente para inglés y licencia MIT, lo que facilita su uso comercial y su redistribución.
 
-La ausencia de pipeline declarado y de idiomas soportados refuerza que no se trata de un lanzamiento documentado: no hay decodificacion especulativa, ni datos de RLHF, ni benchmarks publicados que permitan compararlo con alternativas.
+Su relevancia actual es limitada: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, no dispone de pipeline declarado ni de resultados de benchmarks. La model card es mínima (solo metadatos YAML), por lo que la mayoría de las especificaciones técnicas no están documentadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 9B, sin confirmar) |
+| Arquitectura | no disponible (derivada de Qwen3.5 / DeepSeek-V4-Pro) |
+| Parametros totales | 9B (segun el identificador del repositorio; no confirmado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (el modelo base es GGUF) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (safetensors, GGUF, etc. no confirmados) |
+| Formato de pesos | no disponible (base en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe ningun tipo de arquitectura (transformer, MoE, SSM o hibrida), ni especifica la composicion del dataset, el numero de tokens de entrenamiento, ni si se han aplicado tecnicas de alineacion como RLHF o DPO. Tampoco consta que se haya utilizado decodificacion especulativa u otra innovacion tecnica.
+La model card no describe la arquitectura interna del modelo. Por los metadatos del modelo base (`mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF`) se infiere que deriva de una arquitectura transformer de tipo decoder-only propia de la familia Qwen3.5, con una variante cuantizada en GGUF redistribuida por mradermacher. El sufijo "UNCENSORED-heretic" indica que el modelo base ha sido modificado para reducir los mecanismos de rechazo (abliteración o fine-tune sin filtros de seguridad), si bien no se documenta el método exacto.
 
-No se ha publicado informacion sobre el proceso de entrenamiento en la documentacion disponible del repositorio.
+El único dato de entrenamiento disponible es el dataset `WhitzardAgent/CyberSecurity-1M`, orientado a ciberseguridad. No se especifica el número de tokens totales, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se indica el proceso de fine-tuning aplicado sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada documentalmente.
-- Razonamiento, codigo y matematicas: no disponibles en la model card.
-- Tool calling / function calling: no disponible.
-- Uso como agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; los idiomas no estan declarados en los metadatos.
-- Capacidades especiales (modo think, vision, audio): no disponibles.
-- Higiene de etiquetas: la model card no menciona etiquetas think ni ningun tipo de modo de razonamiento explicito.
+- Generación de texto en inglés.
+- Presunta especialización en tareas de ciberseguridad por el dataset de entrenamiento, aunque no se documentan capacidades concretas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documenta ningún modo especial de razonamiento (el modelo base podría incluir etiquetas think, pero la model card no lo indica).
+- No se documenta visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Evaluacion exploratoria en entornos de desarrolladores: el modelo puede descargarse y probarse como base experimental para comparar betas de modelos de ~9B, siempre que se verifique primero la integridad de los pesos.
-
-- Experimentacion de fine-tuning local: con licencia MIT, un investigador podria usarlo como punto de partida para ajuste supervisado en tareas concretas, dado que la licencia permisiva facilita la redistribucion de derivados.
-
-- Prototipado rapido de pipelines: en caso de existir pesos validos, podria servir para validar infraestructura de servido (vLLM, llama.cpp, Ollama) antes de migrar a un modelo mas documentado.
-
-- Pruebas de integracion en CI: un repositorio nuevo como este es util para comprobar la carga de safetensors desde Hugging Hub en pipelines automatizados, sin depender de modelos grandes.
-
-- Investigacion sobre procedencia y trazabilidad de modelos open source: el caso ilustra un repositorio publicado con metadatos minimos y puede usarse como ejemplo para auditar buenas practicas de documentacion.
-
-- Uso pedagogico: en formacion sobre model cards y reproducibilidad, este repositorio sirve como caso de lo que falta cuando un modelo no documenta arquitectura, datos ni benchmarks.
+- Análisis de vulnerabilidades y revisión de código con fines defensivos: el dataset de ciberseguridad sugiere utilidad para tareas de identificación de patrones de riesgo en código o configuraciones, siempre que se valide su comportamiento real.
+- Generación de contenido de concienciación en seguridad: redacción de explicaciones sobre vectores de ataque y contramedidas para documentación interna en inglés.
+- Experimentación académica sobre fine-tuning especializado: por su licencia MIT y bajo tamaño, sirve como punto de partida para investigar adaptaciones sobre modelos derivados de Qwen3.5.
+- Pruebas de jailbreak y evaluación de alineamiento: el carácter "uncensored" del modelo base lo hace útil para estudiar el comportamiento de modelos con filtros reducidos.
+- Inferencia local en equipos modestos: si el tamaño real es 4B–9B, puede ejecutarse en cuantizaciones GGUF en GPUs de consumo o CPU, adecuado para prototipos sin infraestructura dedicada.
+- Redacción técnica en inglés: generación de documentación de seguridad y guías operativas en inglés, con revisión humana obligatoria por la ausencia de benchmarks y advertencias del modelo.
+- Filtrado previo en pipelines de SOC (validación humana): uso como clasificador preliminar de incidentes, siempre que se verifique empíricamente el rendimiento.
 
 ## Benchmarks y rendimiento
 
@@ -57,34 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si se asume el tamano sugerido por el nombre (~9B), un modelo en precisión FP16 requeriria aproximadamente 18-20 GB de VRAM, y en cuantizacion de 4 bits unos 6-7 GB, pero estos valores son estimaciones genericas y no estan confirmados en la model card.
-
-- GPU recomendadas: no disponibles. No hay recomendaciones del autor.
-
-- Cabe en consumer GPU: no confirmado. No hay datos que permitan afirmar compatibilidad con RTX 4090, 3090 u otras GPU de consumo.
-
-- Opciones de despliegue: no disponibles. El repo no declara vLLM, llama.cpp, Ollama ni TGI.
-
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible oficialmente; si el tamaño real es 4B–9B, con cuantización 4-bit podría requerir aproximadamente 3–6 GB de VRAM, y en FP16 unos 8–18 GB (estimación orientativa, no documentada).
+- GPU recomendadas: no disponibles; por el tamaño sugerido, cabría en RTX 3060/4060/4090 con cuantizaciones bajas, y en A100/H100 con amplio margen.
+- GPU de consumo: probablemente sí, en modelos de gama media y alta con cuantización, aunque no se confirma.
+- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF, dado el formato del modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay informacion suficiente sobre arquitectura, contexto o rendimiento para identificar modelos comparables. Se indica "no disponible".
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kcl3nt/medium-chud-9B | 9B (no confirmado) | no disponible | MIT | Hugging Face, 0 descargas |
+| mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF (base) | 4B | no disponible | no disponible | Hugging Face |
+| Qwen3.5 (familia base) | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4-Pro | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, riesgo de alucinacion ni limitaciones de idioma.
-
-- Sin datos de arquitectura ni de tokens de entrenamiento, no es posible auditar el comportamiento del modelo.
-
-- La licencia MIT permite uso comercial, modificacion y redistribucion, pero solo si los pesos existen y son funcionales; no hay evidencia en la informacion disponible de que el repositorio incluya artefactos distintos del README.
-
-- Sin descargas ni "likes" registrados, el modelo carece de validacion de la comunidad.
-
-- El nombre "chud" puede ser un identificador informal o interno; no aporta informacion tecnica verificable.
-
-- Riesgo de usar el modelo en produccion sin benchmarks ni evaluacion previa: no se puede garantizar ningun nivel de calidad.
+- Modelo publicado sin documentación técnica: la model card solo contiene metadatos YAML, sin detalles de arquitectura, entrenamiento ni uso.
+- Descargas y likes nulos: no hay evidencia pública de validación por la comunidad.
+- Base "uncensored" con filtros reducidos: mayor riesgo de generar contenido dañino, particularmente relevante en un modelo especializado en ciberseguridad.
+- Riesgo de alucinación alto ante la ausencia de benchmarks y validación.
+- Contexto e idiomas limitados: solo inglés, y sin longitud de contexto declarada.
+- El tamaño indicado en el nombre (9B) no coincide con el del modelo base (4B); la discrepancia no se aclara en la documentación.
+- Uso comercial permitido por licencia MIT, pero responsabilidad del usuario asegurar el cumplimiento legal y ético del contenido generado.
+- No apto para producción sin evaluación previa y mecanismos de seguridad externos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kcl3nt/medium-chud-9B
+- Modelo en Hugging Face: https://huggingface.co/kcl3nt/medium-chud-9B
+- Modelo base: https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
+- Dataset: WhitzardAgent/CyberSecurity-1M (referenciado en los metadatos, sin URL directa en la información disponible)

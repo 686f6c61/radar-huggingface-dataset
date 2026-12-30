@@ -2,97 +2,101 @@
 
 ## Resumen
 
-HeOCR handwriting reader mobile v1.0 es un modelo compacto de reconocimiento óptico de caracteres (OCR) para escritura manual en hebreo sin puntos vocálicos (unpointed), desarrollado por HeOCR. Se trata de un modelo destilado a partir de HeOCR handwriting reader v1.2, disenado especificamente para inferencia en dispositivo (on-device) en telefonos moviles. El modelo procesa una unica linea de texto recortada y devuelve log-probabilidades CTC sobre un alfabeto de 55 clases.
+HeOCR reader handwriting mobile v1.0 es un modelo de reconocimiento optico de caracteres (OCR) para escritura manuscrita en hebreo sin puntuacion (unpointed), desarrollado por HeOCR. Se trata de un modelo compacto destilado de HeOCR handwriting reader v1.2, pensado para inferencia en dispositivo (on-device) en aplicaciones moviles.
 
-El modelo se distribuye en formato ONNX con cuantizacion INT8 calibrada, ocupando 7,93 MB (7.933.178 bytes), lo que lo hace adecuado para integracion en aplicaciones iOS y Android. La arquitectura combina un front-end convolucional con bloques de transformer visual y una cabeza CTC con stride horizontal de cuatro. El contexto es limitado a lineas individuales: se requiere segmentacion de pagina como paso previo para procesar documentos completos.
+El modelo procesa recortes de una sola linea de texto manuscrito y devuelve log-probabilidades CTC sobre un alfabeto de 55 clases. Su grafo ONNX ocupa 7,93 MB (7.933.178 bytes) con cuantizacion INT8 calibrada en convoluciones y pesos lineales, lo que permite ejecutarlo dentro de aplicaciones iOS y Android con ONNX Runtime.
 
-Su relevancia radica en que permite OCR de escritura manual hebrea completamente offline en dispositivos moviles, con una huella de memoria minima y bajo licencia Apache-2.0, lo que facilita su integracion comercial en aplicaciones de digitalizacion de documentos, notas manuscritas y formularios.
+Es relevante porque demuestra un flujo completo de destilacion, cuantizacion INT8 y despliegue movil con licencia Apache-2.0, usando el mismo alfabeto, preprocesado y decodificador en todas las variantes de plataforma publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Front-end convolucional + bloques de transformer visual + cabeza CTC (stride horizontal 4) |
-| Parametros totales | No disponible (peso ONNX de 7.933.178 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada de imagen: tensor `[1, 1, 64, width]`, anchura maxima 2.048 px, divisible por 4) |
-| Tipos de cuantizacion | INT8 (convoluciones con cuantizacion signed INT8 calibrada; pesos lineales signed INT8) |
-| Idiomas soportados | Hebreo (`he`) |
+| Arquitectura | Red convolucional con front end visual y bloques de transformer visual, cabeza CTC (detalle de capas no disponible) |
+| Parametros totales | no disponible (tamano del grafo ONNX: 7.933.178 bytes) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica; entrada de imagen `[1, 1, 64, width]` con altura 64 y anchura divisible por cuatro, maximo 2.048 |
+| Tipos de cuantizacion | INT8 con calibracion (convoluciones con INT8 con signo calibrado; pesos lineales INT8 con signo) |
+| Idiomas soportados | hebreo (he) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`heocr-reader-handwriting-mobile-v1.0.onnx`, SHA-256 `522e1cbad6f2c6501ba20c24e6717812b679bae66bd9db546d615b3d61f351f9`) |
+| Formato de pesos | ONNX (`heocr-reader-handwriting-mobile-v1.0.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura hibrida de vision: un front-end convolucional con pooling horizontal de factores 2, 2, 1 (stride CTC resultante de 4) seguido de bloques de transformer visual y una cabeza de clasificacion CTC con 55 clases (incluida la clase blank). La entrada es una imagen en escala de grises redimensionada a altura 64, con anchura divisible por cuatro y maxima de 2.048 pixeles, normalizada como `1 - pixel/255`. La salida son log-probabilidades CTC decodificadas mediante beam search con un prior de caracteres (six-gram) y de palabras incluido en el repositorio.
+El modelo es un lector de lineas basado en una red convolucional con bloques de transformer visual y decodificacion CTC. La entrada es un tensor float32 `pixels` de forma `[1, 1, 64, width]`: la linea en escala de grises se redimensiona a altura 64, con anchura divisible por cuatro y un maximo de 2.048, y los pixeles se escalan como `1 - pixel/255`. La salida `logprobs` tiene 55 clases CTC, incluida la clase blank. El repositorio incluye el alfabeto v1.2 y los priors del decodificador (prior de caracteres de seis gramos y prior de palabra). El propio ONNX procesa un unico recorte de linea, por lo que la segmentacion de pagina debe hacerse aguas arriba.
 
-El entrenamiento consistio en destilacion del teacher v1.2 FP32. El estudiante utilizo las mismas fuentes TRAIN que v1.2 con un subconjunto historico filtrado: 24.000 lineas generadas, 177 lineas Pinkas TRAIN de cinco paginas elegibles y 261 lineas modernas reales. El estudiante aprendio a partir de las posteriores por frame del teacher y de las etiquetas TRAIN. La calibracion de cuantizacion empleo 128 recortes TRAIN. No se uso ningun dato TEST. Una variante derivada para Android (v1.4A QAT INT8 student) aplico 2.000 pasos adicionales de quantization-aware training simulando el redondeo de activaciones y pesos con el front-end convolucional fijo.
+El estudiante se entreno con las mismas fuentes TRAIN que la version v1.2 (con un subconjunto historico filtrado): 24.000 lineas generadas, 177 lineas TRAIN de Pinkas procedentes de cinco paginas elegibles y 261 lineas TRAIN modernas reales. Aprendio a partir de las posteriores por frame del profesor y de las etiquetas TRAIN. La calibracion de cuantizacion uso 128 recortes TRAIN. El SHA-256 del ONNX es `522e1cbad6f2c6501ba20c24e6717812b679bae66bd9db546d615b3d61f351f9`.
+
+El autor documenta ademas variantes derivadas para Android: un estudiante INT8 reducido (6.752.378 bytes en ONNX, 6.874.224 bytes en grafo ORT ARM) y, desde HeOCR desktop v0.4.17, un estudiante QAT INT8 v1.4A (7.666.426 bytes en ONNX, 7.788.280 bytes en grafo ORT ARM, dentro del limite de 8.000.000 bytes de la app). Ese estudiante QAT entrena 2.000 pasos simulando el redondeo de activaciones y pesos con el front end convolucional fijo, mantiene el mismo decodificador CTC beam y parte de un front end convolucional de stride regular y cuatro bloques de transformer visual destilados del lector v1.4A. El grafo de Android no forma parte de este repositorio.
 
 ## Capacidades
 
-- Reconocimiento de escritura manual en hebreo sin puntos vocálicos (unpointed Hebrew handwriting) a nivel de linea.
-- Conversión de imagen a texto (pipeline `image-to-text`) con salida de log-probabilidades CTC.
-- Decodificacion CTC con beam search y prior de caracteres (six-gram) y de palabras.
-- Inferencia en dispositivo (on-device) en iOS y Android mediante ONNX Runtime 1.32.0 con conversión ARM.
-- Procesamiento de lineas de hasta 2.048 px de anchura con altura fija de 64 px.
-- Integración en aplicaciones moviles nativas (el grafo se empaqueta dentro de la app bajo Apache-2.0).
-- Soporte de cuantizacion INT8 para reducir huella de memoria y acelerar ejecución en CPU ARM.
+- Reconocimiento de escritura manuscrita en hebreo sin puntuacion a partir de recortes de una linea.
+- Salida de log-probabilidades CTC sobre 55 clases, compatible con decodificacion CTC beam y priors de caracteres de seis gramos y de palabra.
+- Preprocesado y decodificador comunes entre todas las variantes de plataforma del autor (mismo alfabeto `d00ffb52…`).
+- Inferencia en dispositivo con ONNX Runtime 1.32.0 (commit `fab30a46`) y conversion ORT para ARM.
+- Integracion como segunda pasada en aplicaciones de escritorio: en Android desde v0.4.17 se usa como segundo paso tras lectura de imprenta (opcion "Print first") para lineas debiles.
+- No incluye deteccion ni segmentacion de pagina: requiere segmentacion de lineas aguas arriba.
+- No hay capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni vision general.
 
 ## Casos de uso
 
-- Digitalizacion de notas manuscritas en hebreo en aplicaciones moviles: el modelo puede procesar recortes de linea capturados por la camara del telefono y convertirlos a texto, integrandose en una app iOS o Android gracias a su tamano de 7,93 MB y su ejecución offline mediante ONNX Runtime.
-- Segunda pasada de lectura de imprenta debil en Android: la variante v1.4A QAT del mismo linaje se usa como pasada secundaria ("Print first") para reforzar lecturas debiles de lineas individuales de imprenta.
-- Digitalizacion de formularios y documentos historicos: combinando segmentacion de pagina upstream con el recorte de lineas, el modelo puede transcribir documentos manuscritos en hebreo con un CER de referencia del 22,79% en el panel Pinkas DEV.
-- Transcripcion de archivos Pinkas (registros comunitarios historicos): el modelo fue entrenado con lineas del corpus Pinkas, lo que lo hace adecuado para proyectos de preservacion documental de registros historicos hebreos.
-- Integración en pipelines de OCR multilingues: como componente especializado en hebreo manuscrito dentro de un sistema mayor que enrute segmentos de documento por idioma.
-- Aplicaciones de accesibilidad: transcripcion en tiempo real de notas manuscritas en hebreo para usuarios con discapacidad visual o motora, ejecutandose localmente sin conexion.
-- Procesamiento por lotes en servidor con ONNX Runtime: despliegue en CPU ARM/x86 para transcripcion masiva de recortes de linea, aprovechando la cuantizacion INT8 para reducir coste de inferencia.
+- Digitalizacion de manuscritos historicos en hebreo en movil: con un grafo de 7,93 MB y licencia Apache-2.0, la aplicacion puede empaquetar el ONNX y ejecutar reconocimiento local sin enviar imagenes a un servidor.
+- Escaneo de notas personales y cuadernos en dispositivo: tras segmentar cada linea, el modelo procesa recortes a altura 64 y anchura hasta 2.048, adecuado para lineas largas de escritura manual.
+- Segunda pasada en lineas de imprenta mal reconocidas: en el flujo documentado para Android (opcion "Print first"), el modelo actua como repaso posterior cuando la lectura de imprenta obtiene baja confianza.
+- Archivado y consulta de documentos historicos hebraicos: el uso de priors de palabra y de seis gramos reduce errores en vocabulario conocido y permite busqueda por texto sobre corpus antiguos.
+- Aplicaciones de aprendizaje y apoyo a la lectura de hebreo manuscrito: con latencia de decodificacion local, se puede ofrecer transcripcion asistida en tiempo de captura de camara.
+- Integracion en herramientas de escritorio multiplataforma: el paquete de terceros puede fijar el SHA-256 del grafo ONNX y ejecutarlo con ONNX Runtime 1.32.0 para despliegue reproducible en iOS, Android, Linux o macOS.
+- Despliegue en entornos sin GPU: la cuantizacion INT8 calibrada reduce el peso del modelo y permite ejecucion CPU/ARM en dispositivos con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Los datos de desarrollo comparan el modelo mobile INT8 con el teacher v1.2 INT8 usando el mismo decodificador y los mismos recortes dentro de cada panel. El CER se agrega sobre caracteres de referencia.
+La informacion disponible solo incluye una tabla de resultados de desarrollo parcialmente truncada, con columnas CER agregada por caracteres de referencia sobre recortes identicos y decodificador comun:
 
 | Panel de desarrollo | Lineas | v1.2 INT8 CER | Mobile INT8 CER | Cambio |
-|---|---:|---:|---:|---|
-| Pinkas DEV | 156 | 22,79% | 22 (dato truncado en la model card) | No disponible (truncado) |
+|---|---|---|---|---|
+| mdev, escritura moderna sintetica (fila truncada en la model card) | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados completos de benchmarks en la informacion disponible; la tabla de desarrollo queda truncada en la model card original. Para la variante Android v1.4A QAT no se listan resultados de desarrollo en este repositorio. En un emulador ARM64 API 35 con dos CPUs virtuales, el grafo tomo 4,47 s de mediana y 6,73 s de p95 por linea (tres vistas de anchura, sin preprocesado ni decodificacion); no se han medido tiempos en hardware fisico.
+No se han publicado resultados de benchmarks completos en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de CER final sobre el panel TEST.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible; el grafo ONNX ocupa 7,93 MB (8,05 MB tras conversion a ORT graph en iPhone), por lo que cabe en cualquier dispositivo movil con unos pocos megabytes libres.
-- GPU recomendadas: no aplica; el modelo esta orientado a CPU ARM en dispositivos moviles mediante ONNX Runtime 1.32.0.
-- Cabe en GPU consumer: si, aunque no es su objetivo; su tamano permite ejecutarlo en cualquier CPU o GPU sin requisitos relevantes.
-- Opciones de despliegue: ONNX Runtime 1.32.0 (commit `fab30a46`) con conversión ARM ORT; integrado en apps iOS y Android de HeOCR desktop v0.4.16 y v0.4.17.
-- Latencia y throughput: en emulador ARM64 API 35 con dos vCPUs, 4,47 s de mediana y 6,73 s de p95 por linea (tres vistas de anchura, sin preprocesado ni decodificacion). No se han medido tiempos en movil fisico.
+- VRAM/RAM estimada: el grafo ONNX pesa 7,93 MB (8.054.968 bytes en el grafo ORT ARM de iOS); la memoria necesaria es del orden de decenas de MB, pero no se publica una cifra exacta.
+- GPU recomendadas: no aplica; el modelo esta disenado para ejecucion en CPU/ARM en moviles con ONNX Runtime 1.32.0.
+- Cabe en cualquier GPU de consumo, incluso CPU, por el tamano del grafo.
+- Opciones de despliegue: ONNX Runtime (1.32.0 con conversion ARM ORT) es la ruta oficial; otras herramientas no estan documentadas.
+- Latencia: en un emulador ARM64 de API 35 con dos CPUs virtuales, el estudiante QAT de Android tardo 4,47 s de mediana y 6,73 s p95 por linea (tres vistas de anchura, sin preprocesado ni decodificacion); no hay mediciones en dispositivo fisico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto / entrada | CER de referencia | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto / entrada | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HeOCR handwriting reader mobile v1.0 (este) | 7,93 MB ONNX INT8 | Linea, altura 64, anchura <= 2.048 | 22,79% (v1.2 INT8) / ~22% mobile en Pinkas DEV | Apache-2.0 | Hugging Face + apps HeOCR |
-| HeOCR handwriting reader v1.2 (teacher) | No disponible | Linea | 22,79% (INT8) en Pinkas DEV | Apache-2.0 (segun el linaje) | Hugging Face (`HeOCR/heocr-reader-handwriting/tree/v1.2`) |
-| Android v1.4A QAT INT8 student | 7,67 MB ONNX / 7,79 MB ORT | Linea (mismo preprocesado) | No disponible | Apache-2.0 | Repositorio de la app `heocr-desktop` v0.4.17 |
-| Android regular-stride INT8 student (v0.4.16) | 6,75 MB ONNX / 6,87 MB ORT | Linea | No disponible | Apache-2.0 | Repositorio de la app `heocr-desktop` v0.4.16 |
+| HeOCR reader handwriting mobile v1.0 | 7,93 MB ONNX | linea de 64 px de alto, anchura hasta 2.048 | CNN + transformer visual + CTC INT8 | Apache-2.0 | Hugging Face, app iOS |
+| HeOCR handwriting reader v1.2 (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face (tag v1.2) |
+| Estudiante INT8 regular-stride (Android v0.4.16) | 6,75 MB ONNX / 6,87 MB ORT | misma entrada | reduccion de canales en bloques finales y FFN, stride 4 | Apache-2.0 segun el autor | dentro de la app |
+| Estudiante QAT INT8 v1.4A (Android v0.4.17) | 7,67 MB ONNX / 7,79 MB ORT | misma entrada | front end convolucional + 4 bloques transformer, 2.000 pasos QAT | no disponible en detalle | dentro de la app |
 
-No se han identificado en la informacion disponible modelos comparables de otros desarrolladores para OCR de escritura manual hebrea en movil.
+No se dispone de informacion sobre alternativas externas de OCR manuscrito en hebreo comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo esta especializado exclusivamente en hebreo sin puntos vocálicos y no soporta otros idiomas ni hebreo con vocalizacion.
-- Riesgo de alucinacion: en OCR, el riesgo se manifiesta como sustituciones de caracteres; el CER de referencia en Pinkas DEV (22,79% para v1.2 INT8) indica una tasa de error considerable en escritura historica.
-- Limitaciones de contexto: procesa una unica linea recortada; no realiza segmentacion de pagina, por lo que requiere un paso previo upstream.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y conservacion de avisos; las fuentes de entrenamiento tienen creditos y licencias documentadas en NOTICE.
-- Caveat de produccion: el dato mobile INT8 CER del panel Pinkas DEV aparece truncado en la model card ("22"), por lo que debe considerarse provisional; los tiempos de inferencia solo se han medido en emulador, no en movil fisico.
-- La variante Android v1.4A QAT no incluye resultados de desarrollo publicados en este repositorio.
-- La entrada debe cumplir exactamente el preprocesado esperado (escala de grises, altura 64, anchura divisible por 4, normalizacion `1 - pixel/255`); desviaciones degradan el resultado.
+- Solo cubre hebreo sin puntuacion; no reconoce otros idiomas ni vocalizacion.
+- Procesa un unico recorte de linea: no segmenta paginas ni parrafos, y la calidad depende de la segmentacion previa.
+- Entrada restringida: altura fija de 64 px, anchura divisible por cuatro y maximo 2.048, con escala de pixeles `1 - pixel/255`.
+- El modelo es una destilacion cuantizada: la tabla de resultados de desarrollo esta truncada en la informacion disponible, por lo que no se puede verificar el impacto exacto de la cuantizacion respecto a v1.2.
+- No hay resultados sobre TEST publicados y no se midio latencia en un dispositivo fisico, solo en emulador.
+- La variante QAT de Android no esta incluida en este repositorio y no se listan resultados de desarrollo para ella.
+- Riesgo de confusion en escritura muy cursiva o con vocabulario fuera de los priors: los priors de caracteres y de palabra estan incluidos en el repositorio y deben usarse para reproducir el comportamiento documentado.
+- Licencia Apache-2.0: permite uso comercial, pero exige conservar avisos y atribuciones; las fuentes de datos y creditos figuran en el fichero NOTICE.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; tamano de repo listado como 0.0 GB, por lo que conviene verificar la integridad de los ficheros mediante los SHA-256 publicados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HeOCR/heocr-reader-handwriting-mobile
-- Modelo base (teacher v1.2): https://huggingface.co/HeOCR/heocr-reader-handwriting/tree/v1.2
-- Receta de construccion y seleccion: https://github.com/HeOCR/heocr-compute/tree/1ce8abaee4b34167e4cdbddee6b8e262d87bd213/experiments/handwriting/mobile_ladder
-- Guia de modelo Android v0.4.17: https://github.com/HeOCR/heocr-desktop/blob/v0.4.17/android/handwriting/README.md
+- Modelo en Hugging Face: https://huggingface.co/HeOCR/heocr-reader-handwriting-mobile
+- Modelo base (etiqueta v1.2): https://huggingface.co/HeOCR/heocr-reader-handwriting/tree/v1.2
 - Pins Android v0.4.17: https://github.com/HeOCR/heocr-desktop/blob/v0.4.17/android/handwriting/pins.json
 - Pins iOS v0.4.17: https://github.com/HeOCR/heocr-desktop/blob/v0.4.17/ios/handwriting/pins.json
 - Pins Android v0.4.16: https://github.com/HeOCR/heocr-desktop/blob/v0.4.16/android/handwriting/pins.json
 - Pins iOS v0.4.16: https://github.com/HeOCR/heocr-desktop/blob/v0.4.16/ios/handwriting/pins.json
+- Guia del modelo Android: https://github.com/HeOCR/heocr-desktop/blob/v0.4.17/android/handwriting/README.md
+- Receta de construccion y seleccion del estudiante movil: https://github.com/HeOCR/heocr-compute/tree/1ce8abaee4b34167e4cdbddee6b8e262d87bd213/experiments/handwriting/mobile_ladder

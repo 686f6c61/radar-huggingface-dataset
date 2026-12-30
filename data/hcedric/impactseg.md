@@ -1,126 +1,95 @@
 # HCedric/IMPACTSeg
 
 ## Resumen
+IMPACT-Seg es un modelo de segmentacion anatomica 3D para imagen medica desarrollado por HCedric (grupo HEMONCedric), disenado para radioterapia. Segmenta 126 estructuras anatomicas con los mismos pesos sobre CT de planificacion, cone-beam CT (CBCT) y resonancia magnetica (MRI), sin flag de modalidad ni ajuste fino por modalidad.
 
-IMPACT-Seg es un conjunto de modelos de segmentación 3D de imagen médica desarrollado por HCedric (repositorio HemonCedric) orientado a radioterapia. Su propuesta central es un único modelo capaz de segmentar 126 estructuras anatómicas sobre TC de planificación, CBCT (tomografía de haz cónico) y resonancia magnética sin indicador de modalidad ni ajuste fino por modalidad, algo relevante porque en radioterapia un mismo paciente se imagen en TC de planificación, CBCT diarios y MRI.
+El problema que resuelve es la heterogeneidad modal en el flujo de radioterapia: el mismo paciente se imagen con CT de planificacion, CBCT diarios y MRI. IMPACT-Seg unifica las tres modalidades en una sola red, con especial robustez en CBCT real (Dice 0.842 frente a 0.671 del mejor comparador). Se distribuye en tres variantes: una red 2.5D (U-Net con encoder residual, 206 MB por fold), una red 3D (U-Net con encoder residual, 608 MB por fold) y una red 3D ligera de 7 M de parametros para segmentacion gruesa de 11 regiones corporales.
 
-Se distribuye en tres variantes: `fine-2.5d` (U-Net residual 2.5D, 5 pliegues, 206 MB por pliegue), `fine-3d` (U-Net residual 3D, 5 pliegues, 608 MB por pliegue) y `coarse-3d` (U-Net 3D ligera de 7 M de parámetros, 29 MB) que segmenta 11 regiones corporales y clases de tejido. La variante 2.5D y la 3D predicen 126 de las 131 etiquetas del `mask_fine` del dataset; las cinco restantes (cócleas, quiasma óptico y nervios ópticos) no fueron aprendidas por su tamaño de pocas decenas de vóxeles.
+Es relevante por su rendimiento en CBCT real, su velocidad (CT de cuerpo completo en 8,0 s en 2.5D o 14,8 s en 3D con menos de 6 GB de memoria en una GPU RTX A6000) y porque las caracteristicas de su ultima capa de decoder, usadas como similitud para registro multimodal, lideran los leaderboards Learn2Reg AbdomenMRCT y ThoraxCBCT. El repositorio ocupa 16,5 GB e incluye pesos en formato konfai y ONNX.
 
-Su relevancia práctica es doble: por un lado, obtiene Dice de 0.842 en CBCT real frente a 0.671 del mejor comparador; por otro, las características de la última capa del decodificador del modelo 3D, usadas como similitud para registro multimodal, encabezan las tablas de Learn2Reg en AbdomenMRCT y ThoraxCBCT. El repositorio ocupa 12.4 GB y acumula 1677 descargas.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net con codificador residual; variante 2.5D (5 cortes axiales adyacentes) y variante 3D volumétrica |
-| Parámetros totales | No disponible para `fine-2.5d` ni `fine-3d`; 7 M para `coarse-3d` |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de segmentación de imagen, no de lenguaje) |
-| Tipos de cuantización | No disponible (artefactos de 206 MB, 608 MB y 29 MB por pliegue/modelo) |
-| Idiomas soportados | No disponible (salida: etiquetas multilingües en `labels.json`) |
-| Licencia | Apache 2.0 (uso indicado como solo investigación, no dispositivo clínicamente validado) |
-| Formato de pesos | Pesos nativos de la librería Konfai; entradas y salidas en formato NIfTI |
-
-Otras especificaciones de entrenamiento mencionadas en la model card:
-
-| Variante | Entrada / parche | Normalización | Peso | TC cuerpo completo (RTX A6000) |
-|---|---|---|---|---|
-| `fine-2.5d` | 5 cortes axiales, 288 × 288 | BatchNorm | 206 MB / pliegue | 8.0 s · 5.7 GB |
-| `fine-3d` | 128 × 128 × 128 | InstanceNorm | 608 MB / pliegue | 14.8 s · 4.4 GB |
-| `coarse-3d` | 128 × 128 × 128 a 3 mm | InstanceNorm | 29 MB | < 3 s · < 1 GB |
+| Arquitectura | U-Net con encoder residual (2.5D y 3D); red 3D ligera para la variante coarse |
+| Parametros totales | No disponible de forma agregada; la variante coarse-3d tiene 7 M de parametros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision); parche de entrada 128 x 128 x 128 en 3D; 5 cortes axiales adyacentes en 2.5D (al menos 288 x 288) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de segmentacion de imagen) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | konfai y ONNX (libreria konfai) |
 
 ## Arquitectura y entrenamiento
+Las variantes `fine-2.5d` y `fine-3d` son U-Net con encoder residual. La 2.5D procesa 5 cortes axiales adyacentes con normalizacion BatchNorm y la 3D procesa volumenes de 128 x 128 x 128 con InstanceNorm. Ambas predicen 126 de las 131 etiquetas de `mask_fine`; las cinco restantes (cochleae, quiasma optico y nervios opticos, de pocas decenas de voxeles a la resolucion de entrenamiento) no se aprendieron y nunca se emiten, marcadas como `not_output_by_the_models` en `labels.json`.
 
-IMPACT-Seg emplea U-Nets con codificador residual. La variante 2.5D toma cinco cortes axiales adyacentes de 288 × 288 con normalización BatchNorm, y la variante 3D procesa volúmenes de 128 × 128 × 128 con InstanceNorm; la 3D es más precisa gracias a un contexto mayor, necesario para asignar nivel a vértebras y costillas, mientras que la 2.5D es más rápida. La red `coarse-3d` es una U-Net 3D ligera de 7 M de parámetros que opera a 3 mm y clasifica 11 regiones corporales y tejidos (tejido subcutáneo, músculo, cavidades abdominal y torácica, huesos, estructura glandular, pericardio, implante mamario, mediastino, médula espinal y cerebro).
-
-Los modelos finos se entrenaron durante 2 M de iteraciones sobre TC, CBCT reales y simulados y MRI, en cinco pliegues con particiones distintas de pacientes; cada pliegue es un modelo completo y el ensamble de cinco pliegues es la opción más precisa sobre datos nuevos. La red gruesa se entrenó sobre una sola partición (2661 volúmenes de entrenamiento, 100 de validación y 64 de prueba). No se detalla en la información disponible la composición exacta del dataset ni si se aplicaron técnicas de RLHF/DPO (no procede en un modelo de segmentación). Como innovación destacable, las características de la última capa del decodificador del modelo 3D se reutilizan como métrica de similitud en registro multimodal, lo que llevó a esa representación al primer puesto en los tableros Learn2Reg AbdomenMRCT y ThoraxCBCT.
+El entrenamiento se realizo durante 2 M de iteraciones sobre CT, CBCT real y simulado, y MRI, en cinco folds sobre particiones distintas de pacientes. Cada fold es un modelo completo y el ensamblado de cinco folds es la opcion mas precisa sobre datos nuevos. La red 3D es la mas precisa gracias a su contexto mas amplio (niveles de vertebra y costilla); la 2.5D es la mas rapida. La variante `coarse-3d` (7 M de parametros) predice 11 clases de region corporal y tejido de `mask_coarse` y se entreno sobre una sola particion (2661 volumenes de entrenamiento, 100 de validacion y 64 de test), alcanzando Dice a nivel de caso de 0,888 en CT, 0,859 en CBCT y 0,812 en MRI; 0,768 en los 100 MRI de validacion (indicativo, ya que parte de las referencias coarse son pseudo-etiquetas auditadas). No se menciona RLHF/DPO ni innovaciones como decodificacion especulativa o attention linear.
 
 ## Capacidades
-
-- Segmentación 3D de 126 estructuras anatómicas: órganos abdominales y torácicos, los cinco lóbulos pulmonares, cámaras cardíacas y grandes vasos, todas las vértebras y costillas por nivel, huesos pélvicos y de extremidades, musculatura del tronco y órganos de riesgo de cabeza y cuello.
-- Segmentación gruesa en 11 clases de región corporal y tejido mediante `coarse-3d`.
-- Funcionamiento con los mismos pesos sobre TC, CBCT (real y simulado) y MRI, sin indicador de modalidad ni ajuste fino por modalidad.
-- Generación de representaciones internas (última capa del decodificador 3D) utilizables como similitud para registro multimodal de imágenes.
-- Procesamiento de volúmenes NIfTI completos de cuerpo entero.
-- Inferencia rápida: 8.0 s (2.5D) o 14.8 s (3D) por TC de cuerpo completo en una RTX A6000 con menos de 6 GB de memoria.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo exclusivamente de imagen.
+- Segmentacion anatomica 3D de 126 estructuras en CT, CBCT y MRI con los mismos pesos y sin flag de modalidad.
+- Estructuras cubiertas: organos abdominales y toracicos, los cinco lobulos pulmonares, camaras cardiacas y grandes vasos, todas las vertebras y costillas por nivel, huesos pelvicos y de extremidades, musculatura de tronco y organos de riesgo de cabeza y cuello.
+- Segmentacion gruesa de 11 clases de region corporal y tejido (tejido subcutaneo, musculo, cavidades abdominal y toracica, huesos, estructura glandular, pericardio, implante mamario, mediastino, medula espinal, cerebro).
+- Robustez especifica en CBCT real y simulado.
+- Caracteristicas de la ultima capa del decoder 3D utilizables como similitud para registro multimodal (liderazgo en Learn2Reg AbdomenMRCT y ThoraxCBCT).
+- Soporte de lectura de volumenes en formato NIfTI.
+- No dispone de tool calling, agentes ni capacidades multilingues (no aplica a un modelo de imagen).
 
 ## Casos de uso
-
-- Delineado automático de órganos de riesgo en planificación de radioterapia: el modelo 3D genera contornos de hasta 126 estructuras sobre el TC de planificación en 14.8 s, lo que permite reducir el tiempo de delineado manual antes de optimizar el plan de tratamiento.
-- Segmentación en CBCT diarios de verificación de posición: con Dice 0.842 en CBCT real y 0.735 en Dice gastrointestinal sobre CBCT de radioterapia pancreática independiente, el modelo es adecuado para delinear en imagen de guiado diario, donde los métodos entrenados solo en TC degradan su precisión.
-- Planificación adaptativa guiada por MRI: la misma red segmenta MRI sin reentrenamiento (Dice 0.822 en MRI de SynthRAD), lo que permite trasladar un flujo de delineado a entornos de IRM-linac donde no hay TC de planificación disponible.
-- Registro multimodal de imágenes: usando las características de la última capa del decodificador 3D como métrica de similitud, se puede implementar registro TC-CBCT y TC-MRI; la representación ocupa el primer puesto en Learn2Reg AbdomenMRCT y ThoraxCBCT.
-- Control de calidad y auditoría de contornos: la red gruesa `coarse-3d` (menos de 3 s y menos de 1 GB de memoria) sirve para verificar que un contorno clínico cae dentro de la región anatómica esperada antes de aprobar un plan.
-- Segmentación de cuerpo completo en estudios de composición corporal o investigación poblacional: la variante 2.5D procesa un TC de cuerpo completo en 8.0 s con 5.7 GB, lo que hace viable el procesado por lotes de cientos de volúmenes en una sola GPU.
-- Generación de datos sintéticos y aumento de datos: las predicciones del modelo sobre TC, CBCT simulado y MRI pueden emplearse como pseudoetiquetas para entrenar modelos más ligeros o para construir conjuntos de entrenamiento multimodal.
-- Preprocesado para pipelines de análisis de imagen: las 126 etiquetas por nivel vertebral y costal permiten indexar automáticamente regiones anatómicas en estudios de TC para tareas posteriores (dosimetría, cuantificación de músculo, etc.).
+- Segmentacion automatica de organos de riesgo en CT de planificacion de radioterapia: la red 3D predice los 126 estructuras en 14,8 s con menos de 6 GB de VRAM, lo que permite integrarla en el flujo de planificacion diario.
+- Contorneo en CBCT diarios de verificacion: el modelo mantiene Dice de 0,842 en CBCT real, frente a 0,671 del mejor comparador, adecuado para comprobar posicionamiento y cambios anatomicos sin reentrenar por modalidad.
+- Segmentacion en MRI para radioterapia guiada por resonancia: con los mismos pesos, logra Dice de 0,822 en MRI (SynthRAD), evitando mantener modelos separados por modalidad.
+- Registro multimodal CT-CBCT y CT-MRI: usar las caracteristicas de la ultima capa del decoder 3D como similitud permite alinear imagenes del mismo paciente, con concordancia de prediccion de 0,881 en pares CT-CBCT registrados y 0,790 en pares CT-MRI.
+- Segmentacion gruesa rapida para triage o preprocesado: la red `coarse-3d` de 7 M de parametros segmenta 11 regiones en menos de 3 s y menos de 1 GB de memoria, util como paso previo a pipeline de mayor coste.
+- Segmentacion gastrointestinal en radioterapia pancreatica: Dice de 0,735 en CBCT de radioterapia pancreatica independiente frente a 0,634 de TotalSegmentator.
+- Investigacion en imagen medica y benchmarks: el codigo, dataset y pesos estan disponibles para reproducir los resultados del paper y para experimentar con las caracteristicas como representacion.
+- Analisis volumetrico retrospectivo en cohortes heterogeneas (CT, CBCT, MRI) sin necesidad de modelos por modalidad.
 
 ## Benchmarks y rendimiento
+Dice medio sobre las estructuras compartidas con los metodos comparados, con predicciones out-of-fold para benchmarks internos y ensamblados de cinco folds para benchmarks externos, con los mismos casos y etiquetas para todos los metodos.
 
-Dice medio sobre las estructuras compartidas con los métodos comparados; predicciones out-of-fold para benchmarks internos y ensamble de cinco pliegues para externos, con los mismos casos y etiquetas para todos los métodos.
-
-| Benchmark | 2.5D | 3D | Mejor otro método |
+| Benchmark | 2.5D | 3D | Mejor otro metodo |
 |---|---:|---:|---:|
-| CBCT real (SynthRAD, 139 casos) | 0.819 | 0.842 | 0.671 (NV-Segment-CTMR) |
-| CBCT simulado (497 casos) | 0.833 | 0.855 | 0.741 (TotalSegmentator) |
-| TC (VISCERAL, 58 casos) | 0.833 | 0.850 | 0.853 (TotalSegmentator) |
-| MRI (SynthRAD, 52 casos) | 0.817 | 0.822 | 0.820 (TotalSegmentator) |
-| TC externo, TotalSegmentator v3 (247 casos, ensamble de 5 pliegues) | 0.816 | 0.846 | 0.932 (TotalSegmentator) |
-| MRI externo, TotalSegmentator v3 (253 casos, ensamble de 5 pliegues) | 0.780 | 0.795 | 0.843 (TotalSegmentator) |
-| CBCT clínico externo | No disponible (dato truncado en la model card) | No disponible | No disponible |
+| CBCT real (SynthRAD, 139 casos) | 0,819 | **0,842** | 0,671 (NV-Segment-CTMR) |
+| CBCT simulado (497 casos) | 0,833 | **0,855** | 0,741 (TotalSegmentator) |
+| CT (VISCERAL, 58 casos) | 0,833 | 0,850 | **0,853** (TotalSegmentator) |
+| MRI (SynthRAD, 52 casos) | 0,817 | **0,822** | 0,820 (TotalSegmentator) |
+| CT externo, TotalSegmentator v3 (247 casos, ensamblado 5 folds) | 0,816 | 0,846 | **0,932** (TotalSegmentator) |
+| MRI externo, TotalSegmentator v3 (253 casos, ensamblado 5 folds) | 0,780 | 0,795 | **0,843** (TotalSegmentator) |
 
-Resultados adicionales citados en la model card:
-
-| Métrica | Valor |
-|---|---|
-| Dice gastrointestinal en CBCT de radioterapia pancreática independiente | 0.735 (frente a 0.634 de TotalSegmentator) |
-| Concordancia de predicciones en pares TC-CBCT registrados | 0.881 |
-| Concordancia de predicciones en pares TC-MRI registrados | 0.790 |
-| Dice a nivel de caso de `coarse-3d` en prueba: TC / CBCT / MRI | 0.888 / 0.859 / 0.812 |
-| Dice a nivel de caso de `coarse-3d` en validación MRI (100 volúmenes) | 0.768 (indicativo; parte de las referencias gruesas son pseudoetiquetas auditadas) |
-| Posición en Learn2Reg AbdomenMRCT y ThoraxCBCT (representación del decodificador 3D) | Primero |
-| Tiempo y memoria en TC de cuerpo completo (RTX A6000) | 8.0 s · 5.7 GB (2.5D); 14.8 s · 4.4 GB (3D); < 3 s · < 1 GB (coarse-3d) |
+Red coarse-3d (Dice a nivel de caso en volumenes de test): 0,888 en CT, 0,859 en CBCT y 0,812 en MRI; 0,768 en los 100 MRI de validacion. Concordancia de prediccion: 0,881 en pares CT-CBCT registrados y 0,790 en pares CT-MRI. El modelo 3D lidera los leaderboards Learn2Reg AbdomenMRCT y ThoraxCBCT usando sus caracteristicas como similitud de registro. Tiempos de inferencia en una RTX A6000: 8,0 s y 5,7 GB en 2.5D; 14,8 s y 4,4 GB en 3D; menos de 3 s y menos de 1 GB en coarse-3d, para un CT de cuerpo completo.
 
 ## Requisitos de hardware
-
-- VRAM estimada: menos de 6 GB para un TC de cuerpo completo, según las mediciones del autor (5.7 GB en 2.5D, 4.4 GB en 3D y menos de 1 GB en `coarse-3d`).
-- GPU recomendadas: RTX A6000 es la referencia medida por el autor; por el consumo de memoria, cualquier GPU con 6 GB o más de VRAM es suficiente para inferencia.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 6 GB de VRAM (por ejemplo RTX 20/30/40 de gama media en adelante), dado que la medición máxima es de 5.7 GB.
-- Opciones de despliegue: la librería oficial es Konfai, que carga el repositorio directamente; no se mencionan exportaciones a vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de segmentación). La documentación indica un «Quick start» y código en el repositorio de GitHub.
-- Latencia y throughput estimados: 8.0 s (2.5D) y 14.8 s (3D) por TC de cuerpo completo en RTX A6000; menos de 3 s para `coarse-3d`. No se publican cifras de throughput por lotes.
-- Almacenamiento: el repositorio completo ocupa 12.4 GB, aunque un solo pliegue requiere entre 206 MB (2.5D) y 608 MB (3D); `coarse-3d` ocupa 29 MB.
+- VRAM estimada: 5,7 GB para la red 2.5D y 4,4 GB para la red 3D en un CT de cuerpo completo; menos de 1 GB para coarse-3d (medidas en RTX A6000).
+- GPU recomendadas: RTX A6000 (medicion oficial); por el reducido consumo de memoria, tarjetas consumer de 8 GB o mas como RTX 3070, RTX 4060 Ti 16 GB o RTX 4090 deberian ser suficientes para inferencia, aunque no hay mediciones oficiales fuera de la A6000.
+- Cabe en GPU consumer: si, cualquier GPU con al menos 6 GB de VRAM para el modelo 3D y 1 GB para coarse-3d.
+- Opciones de despliegue: libreria konfai (entrenamiento e inferencia), exportacion ONNX para despliegue en otros runtimes; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentacion.
+- Latencia y throughput: 8,0 s por CT de cuerpo completo (2.5D) y 14,8 s (3D) en RTX A6000; menos de 3 s en coarse-3d. No hay datos de throughput por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Modalidades | Contexto / parche | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IMPACT-Seg (`fine-3d`) | No disponible (608 MB por pliegue) | TC, CBCT real y simulado, MRI | 128 × 128 × 128 | Apache 2.0 | Hugging Face (HCedric/IMPACTSeg), Konfai |
-| IMPACT-Seg (`fine-2.5d`) | No disponible (206 MB por pliegue) | TC, CBCT real y simulado, MRI | 5 cortes, 288 × 288 | Apache 2.0 | Hugging Face (HCedric/IMPACTSeg), Konfai |
-| TotalSegmentator v3 | No disponible en la información proporcionada | TC (referencia en los benchmarks citados) | No disponible | No disponible en la información proporcionada | No disponible en la información proporcionada |
-| NV-Segment-CTMR | No disponible en la información proporcionada | TC y MRI (según el nombre de la variante) | No disponible | No disponible en la información proporcionada | No disponible en la información proporcionada |
+| IMPACT-Seg (3D) | No disponible (coarse 7 M) | Parche 128 x 128 x 128; CT, CBCT, MRI | Dice 0,842 CBCT real; 0,850 VISCERAL; 0,846 CT externo | Apache 2.0 | Hugging Face, GitHub |
+| TotalSegmentator v3 | No disponible | CT/MRI; sin soporte CBCT destacado | Dice 0,932 CT externo; 0,843 MRI externo | No disponible | No disponible en la informacion |
+| NV-Segment-CTMR | No disponible | CT/MRI | Dice 0,671 CBCT real (asegurar: comparador mas debil en CBCT) | No disponible | No disponible |
 
-Comparación por rendimiento (Dice medio sobre estructuras compartidas, según la model card): IMPACT-Seg 3D supera claramente a sus comparadores en CBCT real (0.842 frente a 0.671) y en CBCT simulado (0.855 frente a 0.741), y empata en MRI de SynthRAD (0.822 frente a 0.820); en cambio, TotalSegmentator v3 obtiene mejores resultados en TC externo (0.932 frente a 0.846), TC de VISCERAL (0.853 frente a 0.850) y MRI externo (0.843 frente a 0.795). No hay datos de número de parámetros ni de licencia para los comparadores en la información disponible.
+IMPACT-Seg destaca en CBCT (real y simulado) y en registro multimodal, mientras TotalSegmentator v3 obtiene mejor Dice en CT y MRI externos. Los datos de parametros y licencia de los comparadores no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Uso exclusivamente investigador: la model card indica «research use only, not a clinically validated device»; no es un dispositivo clínico validado y no debe emplearse para decisiones clínicas sin la validación regulatoria correspondiente.
-- Cinco etiquetas del conjunto `mask_fine` (cócleas, quiasma óptico y nervios ópticos) no se aprenden y nunca se emiten, por su tamaño de pocas decenas de vóxeles a la resolución de entrenamiento; están marcadas como `not_output_by_the_models` en `labels.json`.
-- Inferioridad en TC y MRI externos frente a TotalSegmentator v3 (0.846 frente a 0.932 en TC externo; 0.795 frente a 0.843 en MRI externo), por lo que en estudios de TC puro el comparador es más preciso.
-- Sesgos no evaluados: no se publican análisis de sesgo por sexo, edad, grupo étnico o sistema de escáner; la precisión puede variar según el protocolo de adquisición.
-- Riesgo de alucinación anatómica: como todo modelo de segmentación, puede generar estructuras en niveles vertebrales o costales incorrectos; la variante 2.5D, con menos contexto, es especialmente sensible en la asignación de niveles.
-- Las referencias gruesas de la red `coarse-3d` incluyen pseudoetiquetas auditadas, por lo que sus cifras de validación en MRI (0.768) son solo indicativas.
-- Carga computacional y de almacenamiento: el repositorio completo ocupa 12.4 GB y el uso recomendado es el ensamble de cinco pliegues, que multiplica el tiempo y la memoria por cinco respecto a un solo pliegue.
-- Dependencia de la librería Konfai: no se documentan exportaciones a formatos alternativos (ONNX, TorchScript, GGUF), lo que limita despliegues fuera de ese ecosistema.
-- Idiomas no aplicables (modelo de imagen); la información sobre la licencia de los datos y de los benchmarks asociados debe revisarse por separado.
-- El resultado de la fila «External clinical CBCT» aparece truncado en la model card, por lo que no se dispone del dato.
+- Uso exclusivamente de investigacion: el autor indica explicitamente que no es un dispositivo validado clinicamente.
+- No emite las cinco etiquetas de `mask_fine` relacionadas con estructuras muy pequenas (cochleae, quiasma optico y nervios opticos), por lo que no deben esperarse predicciones de esas estructuras.
+- Rendimiento inferior a TotalSegmentator v3 en CT y MRI externos (0,846 frente a 0,932 en CT; 0,795 frente a 0,843 en MRI), por lo que en esos dominios puede ser preferible otro modelo.
+- Los resultados de coarse-3d se basan parcialmente en pseudo-etiquetas auditadas, lo que limita su fiabilidad.
+- No se dispone de informacion sobre sesgos, composicion demografica de los datos de entrenamiento ni evaluacion por subgrupos.
+- Riesgo de alucinacion: no aplica como en modelos de lenguaje, pero si existe riesgo de segmentaciones erroneas en volumenes fuera de distribucion (patologias graves, artefactos, campos de vision reducidos).
+- No se dispone de datos sobre cuantizacion ni sobre rendimiento fuera de la RTX A6000.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el caveat de "uso de investigacion" del autor debe respetarse y valorarse en entornos regulatorios.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/HCedric/IMPACTSeg
-- Dataset: https://huggingface.co/datasets/HCedric/IMPACTSeg
 - Paper (arXiv): https://arxiv.org/abs/2611.32903
-- Código en GitHub: https://github.com/HEMONCedric/IMPACTSeg
-- Tablero Learn2Reg AbdomenMRCT: https://learn2reg.grand-challenge.org/evaluation/test/leaderboard/
-- Tablero Learn2Reg ThoraxCBCT: https://learn2reg.grand-challenge.org/evaluation/thoraxcbct/leaderboard/
-- Vídeo de demostración: https://huggingface.co/HCedric/IMPACTSeg/resolve/main/impactseg.mp4
+- Codigo en GitHub: https://github.com/HEMONCedric/IMPACTSeg
+- Dataset: https://huggingface.co/datasets/HCedric/IMPACTSeg
+- Leaderboard Learn2Reg AbdomenMRCT: https://learn2reg.grand-challenge.org/evaluation/test/leaderboard/
+- Leaderboard Learn2Reg ThoraxCBCT: https://learn2reg.grand-challenge.org/evaluation/thoraxcbct/leaderboard/
+- Video demo: https://huggingface.co/HCedric/IMPACTSeg/resolve/main/impactseg.mp4

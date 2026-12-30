@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 90,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": 14938515456,
   "parameters_human": "14.94B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Beling86/Ornith-3.6BPW",
+  "renamed_at": "2026-12-30T02:50:36.343Z",
   "benchmarks": [],
   "sources": []
 }

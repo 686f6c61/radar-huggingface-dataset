@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 554,
+  "downloads_30d": 591,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -61,5 +61,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Create multilingual SharePoint sites, pages, and news",
+      "url": "https://support.microsoft.com/en-us/sharepoint/sites-pages/create-multilingual-sharepoint-sites-pages-and-news",
+      "snippet": "To learn more about creating SharePoint sites, see Create a site in SharePoint. After making sure your site was created with the …"
+    },
+    {
+      "title": "Créer des sites, des pages et des actualités SharePoint multilingues ...",
+      "url": "https://support.microsoft.com/fr-fr/sharepoint/sites-pages/create-multilingual-sharepoint-sites-pages-and-news",
+      "snippet": "Découvrez comment configurer un site SharePoint multilingue à l’aide d’un site de communication."
+    },
+    {
+      "title": "Plan for multilingual sites in SharePoint Server",
+      "url": "https://learn.microsoft.com/en-us/sharepoint/sites/plan-for-multilingual-sites",
+      "snippet": "Feb 21, 2023 · Learn how to plan for multilingual sites in SharePoint Server and SharePoint in Microsoft 365."
+    },
+    {
+      "title": "Plan variations for multilingual cross-site publishing site in ...",
+      "url": "https://learn.microsoft.com/en-us/SharePoint/administration/plan-variations-for-multilingual-cross-site-publishing-site",
+      "snippet": "Jan 20, 2023 · Learn how to plan your site architecture when you want to use variations on your multilingual cross-site publishing site."
+    },
+    {
+      "title": "Multilingual SharePoint Site Template and Setup Guide",
+      "url": "https://www.pointfire.com/blogs/sharepoint-multilingual-site-creation",
+      "snippet": "Dec 17, 2026 · How to create a multi-language SharePoint Online site: set the default language, use a site template or PnP, and see …"
+    }
+  ]
 }

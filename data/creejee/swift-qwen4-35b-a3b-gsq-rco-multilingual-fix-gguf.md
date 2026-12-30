@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-GSQ-RCO-Multilingual-Fix-GGUF es una distribucion cuantizada en formato GGUF de un modelo Qwen4 de arquitectura Mixture-of-Experts con 35B de parametros totales y 3B activos (segun la nomenclatura A3B del autor), publicada por el usuario CreeJee sobre el modelo base ukisai/Swift-Qwen4-35B-A3B. El modelo combina dos merges de LoRA: el langleak-fix de Baguvics (aplicado sobre 190 modulos del tronco con escala 1.0) y el Multilingual-Fix v3.2 de LPFchan (rango 37, escala 0.80, sobre lm_head), con el objetivo de corregir problemas de fuga de idioma y mejorar el comportamiento multilingue.
+Swift-Qwen4-35B-A3B-GSQ-RCO-Multilingual-Fix-GGUF es una recopilacion de pesos en formato GGUF derivada de la familia Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros nominales y 3.000 millones activos. El repositorio lo publica el usuario CreeJee a partir de una cadena de fusiones: la base ukisai/Swift-Qwen4-35B-A3B, la metodologia de asignacion por bits GSQ-RCO de ISTA-DASLab y dos LoRA de correccion, Baguvics langleak-fix (v1.0, scale 1.0, 190 modulos de trunk) y LPFchan Multilingual-Fix v3.2 (rank 37, scale 0.80 sobre lm_head). El resultado se cuantiza en una unica pasada en FP32 y se almacena en Q8_0 para evitar la deriva de la doble cuantizacion.
 
-La ficha tecnica del autor describe un pipeline de merge en una sola pasada desde BF16 puro hacia FP32, cuantizado directamente a Q8_0 para los tensores modificados, lo que elimina la deriva por doble cuantizacion en 2 y 3 bits. Se ofrecen cuatro variantes de cuantizacion (IQ2_S, Q2_K_XL, IQ3_XXS e IQ3_S) con un shard 2 de embeddings por capa (PLE) en IQ4_NL, ademas de un shard PLE opcional en Q8_0 para equipos con 64 GB o mas de RAM. El modelo es multimodal (pipeline image-text-to-text), incluye un draft block MTP para decodificacion especulativa y se distribuye bajo licencia Apache 2.0.
+El modelo es multimodal (pipeline image-text-to-text) e incorpora un bloque MTP de decodificacion especulativa (blk.40) y un modulo de proyeccion de vision mmproj en BF16. La matriz de cuantizaciones GSQ-RCO cubre IQ2_S, Q2_K_XL, IQ3_XXS e IQ3_S, con un shard 2 separado para los embeddings por capa (PLE/Engram) a IQ4_NL o Q8_0, lo que permite desplegarlo en equipos de entre 24 y 64 GB de RAM.
 
-Su relevancia actual radica en que permite ejecutar un modelo MoE de 35B con vision y contexto multilingue en GPU de consumo (8-12 GB de VRAM) mediante cuantizaciones extremas calibradas, manteniendo la fidelidad numerica del merge verificada con metricas de coseno.
+Su relevancia practica reside en que da acceso a un MoE de 35B con vision y decodificacion especulativa en hardware de consumo, con etiquetas que indican correcciones de fuga de contexto (langleak-fix) y multilingues, y compatibilidad declarada con llama.cpp, LM Studio, Ollama, Unsloth, Strata (v0.2.29+) y Basalt. La licencia Apache 2.0 permite uso comercial sin restricciones de peso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture-of-Experts) tipo transformer con modulos GDN/attention y bloque MTP (draft block `blk.40`) |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura comercial 35B-A3B |
-| Parametros activos | 3B (segun la nomenclatura A3B del autor) |
+| Arquitectura | MoE tipo Qwen4 (tag qwen4exp) con proyecciones GDN/attention; shard 2 con embeddings por capa (PLE/Engram); bloque MTP draft (blk.40) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub para el conunto de pesos); nombre comercial 35B-A3B |
+| Parametros activos | 3B (segun denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S (tronco y expertos); IQ4_NL y Q8_0 (shard PLE); Q8_0 (tensores modificados del tronco y lm_head); BF16 (mmproj de vision); Q8_0 y Q4_K_M (drafters DFlash2) |
-| Idiomas soportados | no disponible (el autor menciona "multilingual-fix" y tag "korean", sin lista completa) |
+| Tipos de cuantizacion | IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S (expertos calibrados a 2.75/3.00/3.25/3.50 bpw); Q8_0 para trunk y lm_head; IQ4_NL o Q8_0 para el shard PLE; BF16 para mmproj de vision |
+| Idiomas soportados | no disponible (etiqueta multilingual-fix; tag korean) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, sharded en 2 ficheros por variante (`-00001-of-00002` y `-00002-of-00002`) |
+| Formato de pesos | GGUF (llama.cpp), sharding en 00001-of-00002 y 00002-of-00002; mmproj-Qwen4-35B-A3B-BF16.gguf; drafters DFlash2 en MTP/ (Q8_0, 431 MB; Q4_K_M, 240 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen4exp con capas de atencion y modulos GDN (gated delta network), organizados como Mixture-of-Experts. El autor indica que los tensores modificados corresponden a 190 modulos del tronco (proyecciones de atencion y GDN) que se mapean a 130 tensores GGUF, mas `output.weight` (131 tensores Q8_0 en total). Se preserva tambien el bloque MTP (`blk.40`) del checkpoint del 7 de diciembre (1207) para decodificacion especulativa, y se incluyen drafters DFlash2 (`dflash-Qwen4-35B-A3B-Q8_0.gguf` de 431 MB y `dflash-Qwen4-35B-A3B-Q4_K_M.gguf` de 240 MB).
+La arquitectura subyacente es un transformer de mezcla de expertos con atencion y proyecciones GDN (tag ssm_beta_alpha en los pesos), mas un bloque de prediccion multi-token (MTP) identificado como blk.40, recuperado del checkpoint del 7 de diciembre de 2026. El repositorio no entrena el modelo de cero: parte del checkpoint BF16 puro de ukisai/Swift-Qwen4-35B-A3B y aplica sobre el dos LoRA, la de Baguvics langleak-fix sobre 190 modulos de trunk (atn y GDN) con escala 1.0, y la de LPFchan Multilingual-Fix v3.2 con rank 37 y escala 0.80 sobre lm_head.
 
-El proceso de merge se realizo en una sola pasada: los tensores se obtuvieron en BF16 puro desde el modelo base, se aplicaron los deltas de las LoRA en FP32 (Baguvics langleak-fix v1.0 con escala 1.0 sobre 190 modulos del tronco; LPFchan Multilingual-Fix v3.2 con rango 37 y escala 0.80 sobre lm_head), se mapearon al layout GGUF `qwen4exp` (PERM32 / gdn_index) y se cuantizaron directamente a Q8_0. La fidelidad del merge se verifico con coseno de pesos (media 0.999977, minimo 0.999943 en los 130 tensores del tronco), ratio de proyeccion direccional (media 1.000207) y coseno de subespacio de entrada de LoRA (minimo 0.970685 en capas muestreadas). No se dispone de informacion sobre el dataset de entrenamiento original ni sobre si hubo RLHF o DPO.
+El procedimiento tecnico de cuantizacion usa las asignaciones GSQ-RCO de ISTA-DASLab para decidir que expertos reciben bits adicionales en cada nivel (2.75 a 3.50 bpw). Los 190 modulos modificados (130 tensores GGUF) y output.weight (131 tensores en total) se obtienen en BF16 puro, se fusionan las deltas en FP32 y se mapean bit a bit al layout GGUF qwen4exp (PERM32 y gdn_index) antes de cuantizer una sola vez a Q8_0. Los tensores BF16 de attn_k.weight, attn_v.weight y ssm_beta_alpha.weight tambien se suben a Q8_0, de modo que no queda ningun tensor float en el trunk ni en la cabeza. El shard 2 contiene los embeddings por capa (PLE/Engram) en IQ4_NL (10.73 GiB) o Q8_0 (20.27 GiB). No se documentan datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento general.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text, con `mmproj-Qwen4-35B-A3B-BF16.gguf`).
-- Soporte multilingue mejorado mediante el merge Multilingual-Fix v3.2; el autor menciona el tag "korean" pero no detalla la lista de idiomas.
-- Decodificacion especulativa mediante bloque MTP (`blk.40`) y drafters DFlash2 incluidos.
-- Compatibilidad con tool calling y function calling: no disponible explicitamente en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente en la informacion proporcionada.
-- Modo thinking: no disponible explicitamente en la informacion proporcionada.
-- Capacidades de audio: no disponible.
+- Generacion de texto y conversacion multi-turno en formato chat.
+- Razonamiento y matematicas basicas (capacidad implicita de la familia Qwen4; sin cifras publicadas en esta ficha).
+- Vision: entrada de imagen y texto a traves del mmproj BF16 (pipeline image-text-to-text).
+- Decodificacion especulativa con el bloque MTP (blk.40) y drafters DFlash2 incluidos en MTP/ (Q8_0 y Q4_K_M).
+- Correcciones especificas de fuga de contexto (langleak-fix) y de comportamiento multilingue (Multilingual-Fix v3.2).
+- Compatibilidad declarada con tool calling y agentes mediante el formato de chat de llama.cpp; no se detalla en la informacion disponible el esquema exacto de function calling.
+- Soporte de al menos coreano segun las etiquetas; el resto de idiomas no se detalla.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en varios idiomas: el modelo puede gestionar conversaciones multi-turno y, gracias al merge Multilingual-Fix, mantener coherencia de idioma sin fugas hacia el ingles en respuestas largas.
-- Asistentes de vision por computador en local: al incluir el `mmproj` BF16, permite describir imagenes, extraer texto de capturas o responder preguntas sobre diagramas en equipos con GPU de consumo.
-- Generacion de codigo asistida en entornos de desarrollo: la arquitectura MoE con 3B activos ofrece un equilibrio entre calidad y velocidad, adecuado para autocompletado y refactorizacion en IDE con LM Studio u Ollama.
-- Despliegue en estaciones de trabajo con 8-12 GB de VRAM: las variantes IQ2_S y Q2_K_XL (13,2-14,1 GiB de shard 1) permiten ejecutar el modelo manteniendo el shard PLE en RAM del host, algo inviable con cuantizaciones estandar de 35B.
-- Servidores con 64 GB o mas de RAM: el shard PLE opcional en Q8_0 (20,27 GiB) mejora la calidad de los embeddings por capa sin tocar el tronco, adecuado para entornos de investigacion que priorizan fidelidad numerica.
-- Traduccion y generacion multilingue de contenidos: el merge de LPFchan sobre `lm_head` corrige sesgos de idioma en la cabeza de salida, util para pipelines de localizacion.
-- Evaluacion comparativa de cuantizaciones GSQ-RCO: el repositorio ofrece cuatro niveles (2,75 a 3,50 bpw) con hashes SHA-256 verificables, util para estudios de trade-off calidad/memoria en modelos MoE.
+- Asistencia multimodal en equipo local: el modelo procesa capturas de pantalla o fotografias junto con texto mediante el proyector mmproj BF16, util para revisiones de interfaz o lectura de documentos escaneados sin salida a internet.
+- Atencion al cliente en idomas coreano y otros idiomas de la fusion: la LoRA Multilingual-Fix v3.2 reduce las fallas de cambios de idioma que se habrian observado en la base, adecuado para bots de mesa de ayuda.
+- Generacion de codigo asistida por agente: al soportar tool calling en llama.cpp se puede conectar a una shell o repositorio en pipelines locales de autocompletado y refactorizacion.
+- Despliegue en portatiles y estaciones de trabajo de 24 a 32 GB: la variante IQ2_S (23.91 GiB totales con shard PLE IQ4_NL) permite ejecutar el MoE en RTX 3090/4090 con offload parcial de expertos a RAM, suficiente para prototipos.
+- Servidores de inferencia con presupuesto de VRAM de 24 a 48 GB: las variantes IQ3_S (26.75 GiB) o Q2_K_XL (24.85 GiB) equilibran calidad y memoria para endpoints compatibles con OpenAI.
+- Traduccion tecnica y resumenes multilingues con contexto largo: la correccion langleak-fix mitiga la perdida de informacion en ventanas largas, escenario tipico de documentos juridicos o tecnicos.
+- Aceleracion de inferencia en produccion con decodificacion especulativa: el bloque MTP blk.40 y los drafters DFlash2 permiten reducir la latencia por token con llama.cpp en modo especulativo.
+- Evaluacion de cuantizaciones para investigacion: la matriz GSQ-RCO de cuatro niveles sirve para medir el impacto en calidad de cada bpw con el mismo checkpoint base.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de benchmarks upstream (`assets/plots/Qwen4-35B-A3B-benchmarks_bars.png`) procedente de ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, pero no se proporcionan los valores numericos en texto.
-
-| Benchmark | Swift-Qwen4-35B-A3B-GSQ-RCO | Modelos comparables |
-|---|---|---|
-| MMLU | no disponible | no disponible |
-| HumanEval | no disponible | no disponible |
-| GSM8K | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks en texto en la informacion disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. El repositorio referencia una imagen de graficas (assets/plots/Qwen4-35B-A3B-benchmarks_bars.png) y la evaluacion upstream de ISTA-DASLab, pero no se incluyen cifras en el texto facilitado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 13,2 y 16,0 GiB para el shard 1 segun variante (IQ2_S a IQ3_S), mas 10,73 GiB del shard PLE IQ4_NL (o 20,27 GiB en Q8_0), mas 0,84 GiB del mmproj de vision.
-- GPU recomendadas: no disponible explicitamente; el autor cita escenarios de 8-12 GB de GPU con 32 GB de RAM del host para las variantes IQ2_S y Q2_K_XL.
-- Cabe en GPU de consumo: si, en tarjetas de 8-12 GB si se mantiene el shard PLE en RAM del host; en tarjetas de 24 GB (RTX 3090/4090) caben shard 1 y PLE IQ4_NL simultaneamente.
-- Opciones de despliegue: llama.cpp, Unsloth, LM Studio, Ollama, Strata (v0.2.29+), Basalt.
-- Latencia y throughput estimados: no disponible.
+- VRAM o RAM estimada por variante (suma de los dos shards): IQ2_S 23.91 GiB, Q2_K_XL 24.85 GiB, IQ3_XXS 25.81 GiB, IQ3_S 26.75 GiB, mas 0.84 GiB del mmproj de vision. Alternativa PLE en Q8_0: sumar 9.54 GiB adicionales (shard 2 de 20.27 GiB).
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para IQ2_S con offload parcial de capas a RAM; A6000 48 GB, L40S 48 GB o A100 80 GB para IQ3_S con vision y mayor margen de KV cache.
+- Equipos con 64 GB o mas de RAM: pueden usar el shard PLE en Q8_0 para mayor precision, combinado con cualquiera de los cuatro niveles de expertos.
+- Opciones de despliegue: llama.cpp (principal, con soporte MTP y drafters DFlash2), Unsloth, LM Studio, Ollama, Strata v0.2.29+ y Basalt.
+- Latencia y throughput: no disponibles; el uso de decodificacion especulativa con el bloque MTP se recomienda en el propio repositorio para reducir latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-GSQ-RCO-Multilingual-Fix-GGUF | 56,4B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (GGUF) | Merge con langleak-fix y Multilingual-Fix, vision y MTP |
-| ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | no disponible | Hugging Face | Modelo base del merge, sin cuantizacion GSQ-RCO |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | Hugging Face | Cuantizaciones GSQ-RCO upstream sin los merges de correccion |
-| Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA | no disponible | no disponible | no disponible | Hugging Face | LoRA de correccion de fuga de idioma, no es un modelo completo |
+| CreeJee/Swift-Qwen4-35B-A3B-GSQ-RCO-Multilingual-Fix-GGUF | 56.376.690.560 (MoE, 3B activos) | no disponible | Si (mmproj BF16) | Apache 2.0 | GGUF |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | no disponible en esta ficha | no disponible | no disponible | no disponible | GGUF |
+| ukisai/Swift-Qwen4-35B-A3B (checkpoint base en BF16) | no disponible en esta ficha | no disponible | no disponible | no disponible | safetensors (presumiblemente) |
+| CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Unsloth-UD-GGUF | misma familia Qwen4-35B-A3B | no disponible | no disponible | Apache 2.0 | GGUF (formato UD) |
+
+Los datos de contexto, rendimiento y licencia de los repositorios ISTA-DASLab y ukisai no estan disponibles en la informacion suministrada; la comparacion con modelos externos a la familia (por ejemplo Mistral o DeepSeek) no es posible con los datos de esta ficha.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de 2 y 3 bits (IQ2_S, Q2_K_XL, IQ3_XXS) introducen perdida de calidad frente a BF16, aunque el autor afirma haber reducido la deriva mediante cuantizacion directa desde FP32.
-- El shard PLE en IQ4_NL (10,73 GiB) debe cargarse en RAM del host si la VRAM es limitada, lo que incrementa los requisitos de memoria del sistema.
-- No se dispone de lista de idiomas soportados ni de evaluaciones cuantitativas del efecto del merge Multilingual-Fix.
-- El modelo hereda los sesgos y riesgos de alucinacion del Qwen4 base; no se documentan mitigaciones especificas.
-- La licencia Apache 2.0 permite uso comercial, pero los drafters DFlash2 incluidos tienen sus propios ficheros `DFLASH_LICENSE` y `DFLASH_NOTICE` que deben revisarse por separado.
-- El pipeline es image-text-to-text, por lo que el despliegue en herramientas que no soporten `mmproj` limitara las capacidades a texto.
-- El repositorio pesa 97,6 GB en total, lo que exige planificar el almacenamiento antes de descargar todas las variantes.
+- Las cuantizaciones IQ2_S y Q2_K_XL (2.75 y 3.00 bpw en expertos) pueden degradar tareas de razonamiento, codigo y matematicas; la variante IQ3_S es la que mayor precision GSQ reclama.
+- El modelo arrastra sesgos de la familia Qwen4 base y de los LoRA aplicados; no se documentan mediciones de sesgo en la informacion disponible.
+- Riesgo de alucinacion tipico de modelos MoE cuantizados a baja precision, sensible en tareas factuales extensas.
+- La lista de idiomas soportados no esta publicada; aunque hay correcciones multilingues y etiqueta coreano, no se garantiza rendimiento en castellano ni en otros idiomas.
+- La longitud de contexto no esta documentada; la etiqueta langleak-fix sugiere que existia una fuga de contexto en la base, pero no se indica el tamaño de ventana corregida.
+- Dependencia del bloque MTP blk.40 y drafters DFlash2 con licencias y avisos propios (DFLASH_LICENSE, DFLASH_NOTICE); verificar su compatibilidad en despliegue antes de usarlos en produccion.
+- El shard 2 PLE debe renombrarse exactamente a `-00002-of-00002.gguf` para sustituir el fichero por defecto; un error de nombre impide la carga.
+- La licencia Apache 2.0 cubre los pesos del repositorio, pero las licencias de los modelos base y de las LoRA fusionadas (Baguvics, LPFchan, ukisai, ISTA-DASLab) deben verificarse antes de redistribuir el modelo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-GSQ-RCO-Multilingual-Fix-GGUF
-- Modelo base Swift-Qwen4-35B-A3B: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo base GSQ-RCO GGUF: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Repositorio principal: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-GSQ-RCO-Multilingual-Fix-GGUF
+- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Base cuantizada: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Metodologia GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Variante Apple Silicon (oMLX): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Unified-oMLX
+- Variante Unsloth UD: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Unsloth-UD-GGUF
+- Variante Strata: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Strata
+- Variante Basalt: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt

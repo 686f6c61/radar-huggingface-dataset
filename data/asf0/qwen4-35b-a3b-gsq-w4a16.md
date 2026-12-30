@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-W4A16 es una cuantizacion mixta de precision del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario asf0 el 25 de diciembre de 2026. El modelo base es un MoE de 40 capas con 256 expertos enrutados mas 1 experto compartido, atencion MLA con atencion dispersa, Gated DeltaNet hibrido, hiper-conexiones de 4 flujos, una tabla PLE de n-gramas y un codificador de vision, con un tamano nominal de 35B parametros (A3B indica unos 3B activos por token).
+Qwen4-35B-A3B-GSQ-W4A16 es una cuantizacion mixta de precision reducida del modelo multimodal Qwen4-35B-A3B, publicado por el usuario asf0 en Hugging Face el 25 de diciembre de 2026. El modelo base es un transformer de tipo MoE con 40 capas, 256 expertos enrutados mas un experto compartido, una tabla PLE (n-gram) en FP8 y una cabeza MTP (multi-token prediction) destilada a profundidad 5. La cuantizacion se ha realizado con el metodo GSQ-RCO v4.5, que combina GPTQ con descenso coordinado de Hessian, normalizacion de varianza para outliers en capas MoE concretas y un ajuste fino de escalas con perdida KL de colas de 65 bins.
 
-El objetivo de esta cuantizacion es reducir el checkpoint BF16 de 106 GB a 46,6 GB manteniendo compatibilidad directa con vLLM estandar mediante `compressed-tensors` (`pack-quantized`), sin kernels personalizados. Ademas, incorpora las tablas PLE en FP8 (de 38 GB a 19 GB) y un cabezal MTP especulativo destilado de profundidad 5 ya integrado en los pesos, de modo que la decodificacion especulativa funciona sin ficheros adicionales.
-
-Su relevancia radica en las cifras de fidelidad reportadas: BOS-KLD de 0,04286 frente a BF16, 91,60% de coincidencia top-1 y 240/250 (96,0%) en GSM8K emparejado frente a 243/250 (97,2%) del BF16, con p = 0,4531 en McNemar, lo que permite desplegar un modelo MoE multimodal de 35B en GPUs de 24-32 GB con offload de PLE a CPU o disco.
+El resultado ocupa 43,4 GiB en disco y funciona sin cambios en vLLM upstream bajo el formato `compressed-tensors` `pack-quantized`, sin kernels personalizados, lo que permite desplegarlo en GPU NVIDIA con Marlin, GPU AMD ROCm y sistemas de memoria unificada como AMD Strix Halo. El modelo base esta licenciado como Apache-2.0 y su relevancia actual radica en ofrecer una version cuantizada lista para produccion de un MoE multimodal grande con soporte de tool calling, razonamiento y decodificacion especulativa MTP, manteniendo una calidad muy cercana al modelo BF16 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: Gated DeltaNet + MLA con atencion dispersa, 4-stream hyper-connections, tabla PLE de n-gramas y codificador de vision |
-| Parametros totales | 35B (denominacion del modelo base Qwen4-35B-A3B); numero exacto no disponible |
-| Parametros activos | A3B, aproximadamente 3B por token (cifra nominal del nombre; desglose exacto no disponible) |
-| Longitud de contexto | 131.072 tokens (segun el ejemplo de despliegue con `--max-model-len 131072`) |
-| Tipos de cuantizacion | W4A16-g32 (uint4b8 simetrico, grupo 32) en expertos enrutados; W8A16-g128 (uint8b128, grupo 128) en backbone denso y 3 capas MoE; FP8 (float8_e4m3fn) en tablas PLE; BF16 en vision, embed_tokens, lm_head, MTP, hyper_connection, indexer, gates y GDN in_proj_a/b |
-| Idiomas soportados | no disponible (la calibracion uso datos en ingles, frances y espanol, pero la model card no lista idiomas oficiales) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con `compressed-tensors` (`pack-quantized`) |
+| Arquitectura | Transformer MoE multimodal (40 capas, 256 expertos enrutados + experto compartido, tabla PLE en FP8, cabeza MTP Depth-5) |
+| Parametros totales | 35B (segun nombre del modelo base; no verificado) |
+| Parametros activos | 3B (segun nombre del modelo base, A3B; no verificado) |
+| Longitud de contexto | 131.072 tokens (segun ejemplo de configuracion en vLLM) |
+| Tipos de cuantizacion | W4A16-g32 (expertos enrutados), W8A16-g128 (backbone denso y capas MoE L22, L23, L26), float8_e4m3fn en tabla PLE |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`compressed-tensors` `pack-quantized`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina 40 capas con 256 expertos enrutados y 1 experto compartido por capa MoE, atencion MLA con atencion dispersa, capas Gated DeltaNet, hiper-conexiones de 4 flujos y un codificador de vision para entrada image-text-to-text. La cuantizacion se estructura en tres etapas: GPTQ dinamico con suavizado SwiGLU sobre 256 secuencias de 1024 tokens de WikiText-103, codigo Python, GSM8K y Wikipedia en frances y espanol, calibrado desde el checkpoint BF16 original de 106 GB; promocion a W8A16-g128 de las 3 capas MoE con mayor error relativo normalizado por varianza (L22, L23 y L26, 768 expertos); y un ajuste final KL-QAD de 160 pasos con rejilla entera congelada que optimiza 43,88M parametros (escalas densas, pesos RMSNorm y escalas factorizadas de expertos) frente a las top-64 logprobs del profesor BF16, incluyendo un termino explicito de cola residual para evitar el sobreafilado observado en la version anterior.
-
-Todas las 250 proyecciones lineales densas del backbone de texto se promueven a W8A16-g128. El cabezal MTP de profundidad 5 destilado sustituye a los pesos MTP originales dentro de `mtp.*`, con 26 tensores, y funciona con `--speculative-config '{"method": "mtp", "num_speculative_tokens": 2}'` en vLLM estandar. La cuantizacion no requiere kernels propios y es compatible con NVIDIA Marlin, AMD ROCm y GPUs de memoria unificada.
+El modelo base es un transformer MoE multimodal con 40 capas, 256 expertos enrutados mas un experto compartido, una tabla PLE n-gram en FP8 y una cabeza MTP (multi-token prediction) destilada y congelada a profundidad 5. Sobre esta arquitectura, asf0 aplica una cuantizacion mixta en tres fases con el metodo GSQ-RCO v4.5. La primera fase ejecuta GPTQ con calibracion de 512 secuencias de 1024 tokens en multiples dominios, `--intra-actorder` para preservar bloques sin `g_idx` (compatible al 100 % con Marlin), tres pasadas de descenso coordinado de Hessian con resolucion exacta de escalas y suavizado SwiGLU con balance por RMS de pesos. La segunda fase promueve a W8A16-g128 las tres capas MoE con mayores outliers (L22, L23 y L26, que suman 768 expertos) mediante normalizacion de varianza (RCO). La tercera fase ajusta durante 160 pasos 961,66 millones de escalas completas [E, N, G] de expertos, escalas densas y RMSNorms contra una KL de colas de 65 bins (mejor `val_kl65 = 0.04232`, 93,59 % top-1), y pliega esas escalas en tensores BF16 estandar `weight_scale`. La calibracion y el ajuste se validaron sobre WikiText-2 retenido a profundidad 2048 y GSM8K emparejado con 250 muestras.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo base, con soporte de modo thinking configurable mediante `--reasoning-parser qwen4`.
-- Comprension de imagenes y texto (pipeline `image-text-to-text`), con codificador de vision mantenido en BF16.
-- Tool calling y function calling con `--enable-auto-tool-choice` y parser `qwen4`.
-- Razonamiento multi-paso orientado a agentes, con decodificacion especulativa MTP integrada.
-- Generacion de codigo y resolucion de problemas matematicos, verificada en GSM8K.
-- Capacidades multilingues parciales por la mezcla de calibracion (ingles, frances y espanol); lista oficial de idiomas no disponible.
-- Ventana de contexto de 128K tokens, adecuada para documentos largos y conversaciones multi-turno.
+- Generacion de texto multimodal: pipeline `image-text-to-text`, capaz de procesar imagenes y texto y generar respuestas textuales.
+- Razonamiento y matematicas: el ajuste GSM8K emparejado alcanza 245/250 (98,0 %), con McNemar p = 0,6250 frente a BF16, lo que indica una capacidad matematica preservada tras la cuantizacion.
+- Codigo y tool calling: la configuracion recomendada incluye `--enable-auto-tool-choice` y parser `qwen4`, y el modelo soporta function calling.
+- Modo razonamiento: soporte de parser de razonamiento `qwen4` en vLLM (se mencionan etiquetas think en la model card del ecosistema Qwen).
+- Decodificacion especulativa: cabeza MTP con profundidad 5, configurable con `num_speculative_tokens=2`, que acelera la generacion.
+- Contexto largo: ventana de hasta 131.072 tokens, adecuada para documentos largos, conversaciones multi-turno y agentes.
+- Multilingue: no hay datos publicados en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 128K tokens de contexto, el modelo sostiene conversaciones multi-turno con historial extenso y puede leer capturas o documentos adjuntos gracias al codificador de vision.
-- Asistente de analisis documental multimodal: extraccion de datos de facturas, formularios y capturas mediante entrada image-text-to-text, desplegado en vLLM con `--max-model-len 131072` para documentos de varias decenas de paginas.
-- Generacion de codigo en produccion: el soporte de tool calling y el parser `qwen4` permiten integrarlo en pipelines de CI/CD como agente que invoca herramientas y revisa parches.
-- Agentes autonomos multi-paso: la decodificacion especulativa MTP reduce la latencia de generacion en bucles de razonamiento, y el modo thinking permite separar razonamiento de respuesta final.
-- Despliegue en GPU de consumo: con offload de PLE a CPU, el modelo ocupa unos 22,6 GiB de VRAM, lo que permite servir un MoE de 35B en una RTX 4090 o en GPU de memoria unificada de 24-32 GB.
-- Clasificacion y resumen de contenido multilingue: la calibracion incluye frances y espanol, por lo que es adecuado para tareas de resumen y extraccion en esos idiomas, aunque conviene validar la calidad por idioma.
-- Sustitucion de un checkpoint FP8 por uno W4A16 en servidores con restricciones de VRAM: reduce el espacio en disco de 57 GB (FP8) a 46,6 GB con un BOS-KLD de 0,0429 frente a 0,0237 del FP8, trade-off cuantificable para entornos con memoria limitada.
+- Atencion al cliente multimodal: el modelo puede mantener conversaciones multi-turno con contexto de hasta 131.072 tokens e interpretar imagenes enviadas por el usuario (capturas, documentos, fotos de producto), lo que permite resolver incidencias adjuntas sin cambiar de pipeline.
+- Generacion de codigo con tool calling en produccion: la integracion con vLLM y el parser de tool calls `qwen4` permiten conectarlo a pipelines de CI/CD y agentes que ejecutan herramientas, mientras que la cuantizacion W4A16 reduce el coste de servir el modelo.
+- Razonamiento matematico y resolucion de problemas: los resultados de GSM8K (98,0 % en 250 muestras emparejadas) muestran que la cuantizacion no degrada la capacidad aritmetica, por lo que es apto para asistentes de calculo y tutoria.
+- Agentes de razonamiento multi-paso: el modo razonamiento y la cabeza MTP permiten ciclos de planificacion-ejecucion con decodificacion especulativa, util en tareas automatizadas sobre documentos y datos.
+- Analisis de documentos largos: con 131.072 tokens de contexto se pueden resumir, extraer datos o responder preguntas sobre informes extensos o colecciones de PDFs sin truncar.
+- Despliegue en memoria unificada (AMD Strix Halo): la cuantizacion ocupa 43,4 GiB y la receta `libstrix` permite ejecutar decodificacion a 50,0 tok/s frente a 29,7 tok/s en stock, lo que la hace viable en estaciones de trabajo con memoria unificada.
+- Prototipado e investigacion local: al usar safetensors y transformers/vLLM estandar, investigadores pueden evaluar un MoE multimodal grande sin infraestructura de entrenamiento ni kernels propietarios.
 
 ## Benchmarks y rendimiento
 
-Evaluado en vLLM V1 con WikiText-2 held-out a profundidad 2048 con `<bos>`, GSM8K greedy emparejado con n=250 y thinking desactivado:
+Los datos publicados en la model card se centran en la fidelidad de la cuantizacion frente al modelo BF16, no en benchmarks generales como MMLU o HumanEval.
 
-| Checkpoint | Disco | VRAM (vLLM estandar) | BOS-KLD @2k | p95 KLD | Top-1 | Delta top-20 | PPL vs BF16 (3,762) | GSM8K emparejado (n=250) |
-|---|---|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 106 GB | 74,05 GiB (+38 GB disco) | 0,00000 | 0,0000 | 100,0% | 0,0000 | 3,762 | 243/250 (97,2%) |
-| Qwen4-35B-A3B-FP8 | 57 GB | 58,71 GiB | 0,02373 | 0,0906 | 94,91% | +0,0004 | 3,741 (-0,55%) | 244/250 (97,6%) |
-| GSQ-W4A16 (MoE v2) | 42 GB | 40,49 GiB | 0,07986 | 0,2991 | 88,60% | +0,0099 | 3,725 (-0,98%) | 244/250 (97,6%) |
-| GSQ-W4A16 (MoE v4, MTP-5) | 46,6 GB | ~22,6 GiB (PLE en CPU) / 41,18 GiB (PLE en GPU) | 0,04286 (strix) / 0,04378 (estandar) | 0,1645 | 91,60% (estandar) | -0,0012 | 3,746 (-0,44%) | 240/250 (96,0%) |
+| Metrica | Valor |
+|---|---|
+| BOS-KLD @ 2k en vLLM stock (`STRIX_DISABLE=all`) | 0,04206 (p95 = 0,1728, 92,56 % top-1, delta de masa top-20 = -0,0013) |
+| BOS-KLD @ 2k en `libstrix` | 0,04289 (p95 = 0,1721, 91,22 % top-1, PPL 3,762 a 3,748, -0,38 %) |
+| GSM8K emparejado (n = 250) frente a BF16 (243/250) | 245/250 (98,0 %), +3/-1, McNemar p = 0,6250 |
+| MTP Depth-5 | 31 tensores `mtp.*` verificados (`num_speculative_tokens=2`) |
+| Throughput en AMD Strix Halo (decodificacion 2k) | 50,0 tok/s (`libstrix`) frente a 29,7 tok/s (stock) |
 
-GSM8K emparejado: 240/250 frente a 243/250 del BF16, con 5 aciertos exclusivos de BF16 y 2 de GSQ, McNemar bilateral exacto p = 0,4531, lo que indica diferencia no significativa respecto al BF16. Frente a la version v2, el BOS-KLD baja un 46,3%, el error p95 un 45,0%, el top-1 sube 3,00 puntos y se elimina el sobreafilado top-20 (+0,0099 a -0,0012).
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM con PLE en GPU: aproximadamente 41,18 GiB (vLLM estandar); requiere GPU de 48 GB o mas, como A100 80GB, H100 80GB o L40S 48GB.
-- VRAM con PLE en CPU o disco: aproximadamente 22,6 GiB, lo que permite ejecucion en GPUs de 24-32 GB, incluidas RTX 4090, RTX 5090, A6000 o GPUs de memoria unificada como AMD Strix Halo (Radeon 8060S).
-- Espacio en disco: 46,6 GB para los pesos, mas 38 GB adicionales si se usa PLE desde disco.
-- Opciones de despliegue: vLLM estandar (NVIDIA Marlin, AMD ROCm), con `--trust-remote-code`, `--engram-config` para controlar el offload de PLE y `--speculative-config` para MTP. Para Strix Halo existe la imagen `ghcr.io/asf0/strix-vllm:latest` con el kernel `moe_w4a16_decode`.
-- Latencia y throughput: no se publican cifras concretas de tokens por segundo en la informacion disponible.
+- Peso en disco: 43,4 GiB segun la model card (el repo de Hugging Face ocupa 102,3 GB, probablemente por incluir artefactos o copias adicionales).
+- VRAM estimada: no disponible de forma explicita; el formato `pack-quantized` con Marlin permite ejecutar en GPU con menor huella que BF16, pero el tamano exacto de pesos no debe inferirse del recuento de parametros.
+- GPU recomendadas: compatibles con NVIDIA Marlin, AMD ROCm y GPU de memoria unificada; no se enumeran modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM upstream (formato `compressed-tensors` `pack-quantized`), con receta `docker/recipes/qwen4-35b-gsq.yaml` para AMD Strix Halo y XDNA2 NPU; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 50,0 tok/s en decodificacion 2k sobre Strix Halo con `libstrix`; decodificacion especulativa MTP con 2 tokens especulativos. No hay datos de latencia para GPU NVIDIA/AMD dedicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-GSQ-W4A16 (este) | 35B MoE, ~3B activos | 131.072 | Apache 2.0 | Hugging Face, vLLM estandar | Top-1 91,60%, GSM8K 240/250, PPL -0,44% vs BF16 |
-| Qwen4-35B-A3B (BF16) | 35B MoE, ~3B activos | 131.072 | Apache 2.0 | Hugging Face | Referencia, top-1 100%, GSM8K 243/250 |
-| Qwen4-35B-A3B-FP8 | 35B MoE, ~3B activos | 131.072 | Apache 2.0 | Hugging Face | Top-1 94,91%, GSM8K 244/250, 58,71 GiB VRAM |
-| GSQ-W4A16 v2 (MoE v2) | 35B MoE, ~3B activos | 131.072 | Apache 2.0 | Hugging Face | Top-1 88,60%, GSM8K 244/250, 40,49 GiB VRAM |
+| Qwen4-35B-A3B-GSQ-W4A16 (este) | 35B totales / 3B activos (segun nombre) | 131.072 | Apache-2.0 | W4A16 / W8A16 / FP8 PLE, `compressed-tensors` | Hugging Face, vLLM stock |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache-2.0 | BF16 | Hugging Face |
+| v4 de la misma cuantizacion (citada en la model card) | 35B / 3B activos | no disponible | Apache-2.0 | GSQ-RCO v4 | no disponible como enlace concreto |
+| Otras alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos de otros fabricantes con la misma arquitectura para una comparativa mas amplia.
+La comparativa se limita al modelo base y la version anterior de la cuantizacion (GSM8K 240/250 frente a 245/250 en esta v4.5); no se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calibracion se realizo sobre un conjunto limitado (WikiText-103, codigo Python, GSM8K y Wikipedia en frances y espanol), por lo que la fidelidad en otros dominios o idiomas no esta verificada.
-- Riesgo de alucinacion inherente al modelo base; el modo thinking y las respuestas con tool calling deben validarse antes de uso en produccion.
-- Los idiomas soportados no estan declarados oficialmente; no asumir cobertura multilingue completa.
-- El top-1 cae a 91,60% frente al BF16, por lo que tareas muy sensibles a la distribucion exacta de tokens pueden degradarse.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Qwen/Qwen4-35B-A3B y sus notificaciones.
-- Requiere `--trust-remote-code` en vLLM; auditar el codigo remoto antes de desplegar.
-- El offload de PLE a CPU o disco introduce latencia adicional y necesita 38 GB de almacenamiento rapido; no se han publicado mediciones de throughput en esa configuracion.
-- El recuento de parametros no esta verificado y no debe usarse para estimar tamanos de pesos o VRAM.
+- Alucinacion: como todo modelo generativo, puede producir contenido incorrecto; la cuantizacion agresiva W4A16 en expertos enrutados puede amplificar errores en dominios alejados de la calibracion (512 secuencias multi-dominio).
+- Sesgos: no hay evaluacion de sesgos publicada; los sesgos del modelo base Qwen4-35B-A3B se heredan sin analisis adicional.
+- Idiomas: la lista de idiomas soportados no esta disponible en la informacion proporcionada, por lo que no se garantiza el rendimiento multilingue.
+- Licencia: Apache-2.0 permite uso comercial sin restricciones adicionales conocidas; conviene verificar la licencia del modelo base y de sus componentes.
+- Calidad de cuantizacion: la fidelidad se valida con KLD y GSM8K, pero no hay benchmarks completos de codigo, vision o tareas de largo contexto; la degradacion en esos dominios no esta medida.
+- Configuracion dependiente de vLLM: el ejemplo usa `--trust-remote-code`, `--engram-config` y parsers especificos `qwen4`; versiones antiguas de vLLM pueden no soportar el formato o la cabeza MTP.
+- Cabeza MTP: la decodificacion especulativa puede introducir variaciones de calidad; la model card recomienda `num_speculative_tokens=2`.
+- Tamanos: el repo de Hugging Face (102,3 GB) es mayor que los 43,4 GiB declarados; debe revisarse el contenido antes de desplegar en entornos con espacio limitado.
+- Region: el modelo esta etiquetado como `region:us`; comprobar la disponibilidad en otras regiones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/asf0/Qwen4-35B-A3B-GSQ-W4A16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio libstrix (imagen vLLM para Strix Halo): https://github.com/asf0/libstrix
+- Repositorio de vLLM (despliegue recomendado): no se proporciona enlace en la informacion disponible.
+- Receta Docker para AMD Strix Halo: `docker/recipes/qwen4-35b-gsq.yaml` (referenciada, sin URL disponible).
+- Paper o blog de GSQ-RCO: no disponible en la informacion proporcionada.

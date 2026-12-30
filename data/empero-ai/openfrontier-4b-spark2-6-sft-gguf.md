@@ -2,108 +2,100 @@
 
 ## Resumen
 
-OpenFrontier-4B-Spark2.6-SFT-GGUF es la versión cuantizada en formato GGUF de `empero-ai/OpenFrontier-4B-Spark2.6-SFT`, un modelo de 4.112.079.360 parámetros (aproximadamente 4,1 B) desarrollado por Empero. Parte de Spark-X2.6-4B (XHToken), que a su vez fue publicado en versión abliterated por FrostWolfAI, y ha recibido un ajuste supervisado (SFT) sobre el dataset OpenFrontier-10K (aimar00) para medir empíricamente el efecto de una publicación viral de datos en el rendimiento de un modelo.
+OpenFrontier-4B-Spark2.6-SFT-GGUF es la version cuantizada en formato GGUF de OpenFrontier-4B-Spark2.6-SFT, un modelo de 4.112.079.360 parametros publicado por Empero (empero.org) para su ejecucion en llama.cpp y runtimes compatibles. Deriva del modelo base Spark-X2.6-4B de XHToken, que fue sometido a un proceso de eliminacion de rechazos (abliterated) por FrostWolfAI, y posteriormente afinado con supervisión (SFT) sobre el dataset OpenFrontier-10K de aimar00.
 
-El modelo está orientado a generación de texto conversacional en inglés y produce respuestas con etiquetas think, por lo que requiere ajustar la ventana de contexto para dejar espacio al bloque de razonamiento. Es una publicación de investigación: el modelo base tiene los rechazos eliminados (abliterated) y no se ha añadido entrenamiento de seguridad, por lo que no está pensado para despliegue en producción sin evaluaciones y salvaguardas propias.
+La release es de carácter empírico y de investigación: el objetivo declarado es medir que efecto tiene un dataset viral sobre un modelo una vez evaluado. Los resultados publicados por el autor muestran un deterioro en matemáticas respecto al modelo fuente (85 de 128 problemas correctos en MATH-500 frente a 106 del original en sus mejores ajustes, p < 0,001), por lo que el uso recomendado en esa tarea es el modelo fuente.
 
-Su relevancia viene dada por la transparencia del experimento: el autor publica resultados que muestran que el SFT empeora el rendimiento en matemáticas (85 de 128 aciertos en MATH-500 frente a 101 del modelo original, p = 0,007), lo que convierte al repositorio en una referencia útil sobre el impacto de datasets de ajuste y sobre técnicas de cuantización conscientes de capas sensibles (Q2_K con las seis primeras capas a 4 bits).
+El repositorio incluye cuatro cuantizaciones (Q8_0, Q4_K_M, BF16 y Q2_K) sobre un total de 17,1 GB, con plantilla de chat embebida, bloques de razonamiento con etiquetas think y un modo de ejecución documentado para llama-server. La licencia es la Empero Research License v1.0, restringida a uso no comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no disponible el detalle exacto; el modelo base es Spark-X2.6-4B) |
+| Arquitectura | Transformer (bosquejo declarado: Spark-X2.6-4B); detalles internos no disponibles |
 | Parametros totales | 4.112.079.360 |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible de forma explícita; el ejemplo de uso de llama.cpp emplea `-c 16384` |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M, Q2_K (esta última con receta personalizada: primeras 6 capas a 4 bits) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Empero Research License v1.0 (uso no comercial en investigación; uso comercial requiere licencia separada) |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Parametros activos | No aplica (no se declara arquitectura MoE) |
+| Longitud de contexto | 16384 tokens en el ejemplo de ejecucion oficial (limite maximo no disponible) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M, Q2_K (receta personalizada para Q2_K) |
+| Idiomas soportados | en |
+| Licencia | empero-research-license-1.0 (uso no comercial en investigacion; uso comercial requiere licencia separada) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 4,1 B de parámetros derivado de Spark-X2.6-4B de XHToken, publicado por FrostWolfAI como Spark-X2.6-4B-abliterated bajo Apache-2.0. Sobre esa base, Empero aplicó un ajuste supervisado (SFT) con el dataset OpenFrontier-10K de aimar00, con el objetivo de medir qué ocurre con el rendimiento del modelo tras la aparición de un dataset viral. El ajuste produce respuestas que comienzan con un bloque de etiquetas think, lo que sugiere un modo de razonamiento explícito aprendido o preservado durante el SFT.
+El modelo es un transformer de aproximadamente 4,1 mil millones de parametros. El checkpoint fuente, Spark-X2.6-4B, pertenece a XHToken; FrostWolfAI publicó una variante abliterated (sin rechazos) bajo Apache-2.0, y Empero aplicó un ajuste fino supervisado (SFT) sobre el conjunto OpenFrontier-10K. La cuantizacion GGUF se generó con llama.cpp, commit `358311e5`, y las variantes Q4_K_M y Q2_K se produjeron con una matriz de importancia construida a partir de texto de Wikipedia y ejemplos del dataset.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Las cuantizaciones Q4_K_M y Q2_K se generaron con una importance matrix construida a partir de texto de Wikipedia y de ejemplos del propio dataset. La receta de Q2_K es personalizada: las seis primeras capas se mantienen a 4 bits porque el modelo no tolera compresión de 2 bits en las capas iniciales (una Q2_K estándar elevaba la perplejidad de 16,7 a 66,6 en el checkpoint GRPO).
+Para Q2_K no se empleó la receta estándar: las primeras capas del modelo no toleran compresión de 2 bits, de modo que las seis primeras capas se mantienen a 4 bits. Segun el autor, esta variante aun asi eleva la perplejidad hasta 27,60 (frente a 16,92 en BF16) y en algunas respuestas imprime una etiqueta think de cierre suelta. No se documentan detalles de RLHF, DPO, composicion del dataset ni numero de tokens de entrenamiento en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat embebida en el fichero GGUF.
-- Razonamiento explícito mediante bloque de etiquetas think al inicio de cada respuesta.
-- Resolución de problemas de matemáticas: 85 de 128 aciertos en MATH-500 (por debajo del modelo original, 101 de 128).
-- Acepta ajustes de muestreo recomendados por los autores del modelo original (temperature 1.0, top_p 0.95) o la configuración sugerida en la tarjeta (temperature 0.6, top_p 0.95, top_k 50).
-- Compatible con llama.cpp (versión reciente, probada con el commit 358311e5) y con runtimes derivados como Ollama o LM Studio, aunque solo se ha probado llama.cpp.
-- Capacidades multilingües limitadas al inglés según los metadatos (`language: en`).
-- No se declara soporte de tool calling, function calling, visión ni audio.
+- Generacion de texto conversacional en inglés, con plantilla de chat embebida en el archivo GGUF.
+- Modo de razonamiento: cada respuesta comienza con un bloque delimitado por etiquetas think, que debe eliminarse antes de exponer la salida al usuario final.
+- Afinamiento SFT orientado a tareas de razonamiento y matemáticas derivadas de OpenFrontier-10K, aunque el autor reporta peor rendimiento en matemáticas que el modelo fuente.
+- Capacidad de responder preguntas simples en pruebas de comprobación: 4 de 4 correctas en Q8_0, Q4_K_M y BF16; 3 de 4 en Q2_K.
+- Soporte de generacion multirronda con `--jinja` en llama-server (ejemplo oficial con contexto de 16384 tokens).
+- Tool calling / function calling: no disponible en la documentacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Soporte multilingue: limitado a inglés según los metadatos.
 
 ## Casos de uso
 
-- Investigación reproducible sobre el impacto de datasets de ajuste: el repositorio ofrece todas las piezas (dataset OpenFrontier-10K, checkpoint SFT, cuantizaciones) para replicar el experimento y medir cómo un SFT introducido a partir de un dataset viral altera el rendimiento en matemáticas.
-- Evaluación comparativa de cuantizaciones: la tabla de perplejidad y aciertos del repositorio permite comparar BF16, Q8_0, Q4_K_M y Q2_K en un mismo modelo, útil para estudiar el impacto de formatos de cuantización con importancia matrix.
-- Estudio de técnicas de cuantización en capas sensibles: la receta de Q2_K personalizada (primeras seis capas a 4 bits) sirve como caso práctico para investigar qué capas degradan más el modelo y cómo rediseñar su cuantización.
-- Experimentos de seguridad y refusal ablation: al tratarse de un modelo abliterated sin entrenamiento de seguridad añadido, puede emplearse en laboratorio para analizar comportamiento sin rechazos, siempre bajo supervisión ética y sin despliegue.
-- Investigación linguística sobre razonamiento explícito: el bloque de etiquetas think de cada respuesta permite analizar trazas de razonamiento y comparar longitudes o estructuras entre distintas cuantizaciones.
-- Reproducción de tests de calidad básicos en llama.cpp: el repositorio describe una prueba de cuatro preguntas simples por fichero que puede replicarse como sanity check al integrar los GGUF en un pipeline propio.
+- Investigacion academica de cuantizacion: comparar perplejidad y fiabilidad entre BF16, Q8_0, Q4_K_M y Q2_K sobre el mismo modelo, usando las cifras publicadas (16,92 / 17,02 / 18,64 / 27,60) como referencia reproducible en llama.cpp.
+- Estudios sobre abliteration y seguridad: analizar el comportamiento de un modelo sin mecanismos de rechazo para cuantificar el impacto en tasas de cumplimiento de solicitudes sensibles, dentro de un entorno de laboratorio aislado.
+- Ejecucion local en hardware de consumo: desplegar la cuantizacion Q4_K_M (2,600 GB) en una GPU de 8 GB o en CPU con llama-server para tareas de generacion de texto en inglés.
+- Evaluacion de protocolos de evaluación: usar el checkpoint como caso de estudio para reproducir el hallazgo de que una receta de SFT puede degradar el rendimiento en MATH-500 (85/128 frente a 106/128), sirviendo como base para diseñar controles experimentales.
+- Integracion en pipelines de investigación con llama.cpp: por su formato GGUF y su commit de referencia `358311e5`, encaja en entornos de laboratorio que requieran control exacto de version del runtime y de los ajustes de muestreo (`temperature=0.6`, `top_p=0.95`, `top_k=50`).
+- Docencia y formación en inferencia local: ilustrar el coste de cuantizaciones extremas (Q2_K) comparando perplejidad y respuestas en un aula o taller practico con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la tarjeta del modelo (medidos sobre el checkpoint bf16, no sobre los GGUF):
+Los datos disponibles provienen de la model card y se midieron sobre el checkpoint bf16 (no sobre los GGUF), salvo la perplejidad y la prueba de cuatro preguntas, que sí se realizaron en llama.cpp.
 
-| Benchmark | OpenFrontier-4B-Spark2.6-SFT | Modelo original (Spark-X2.6-4B abliterated) | Nota |
-|---|---:|---:|---|
-| MATH-500 (128 problemas) | 85/128 | 101/128 | p = 0,007 |
-| MATH-500 con ajustes recomendados por los autores originales (temp 1.0, top_p 0.95) | No disponible | 106/128 | Los ajustes mejoran al modelo original |
+| Metrica | BF16 (fuente) | BF16 (SFT) | Q8_0 | Q4_K_M | Q2_K |
+|---|---:|---:|---:|---:|---:|
+| Perplejidad (muestra Wikipedia, menor es mejor) | no disponible | 16,92 | 17,02 | 18,64 | 27,60 |
+| Preguntas correctas (4 preguntas simples) | no disponible | 4 de 4 | 4 de 4 | 4 de 4 | 3 de 4 |
+| MATH-500 (128 problemas, ajustes por defecto del autor) | 101 | 85 | no medido | no medido | no medido |
+| MATH-500 (128 problemas, `temperature=1.0, top_p=0.95`, sin top-k) | 106 | 72 | no medido | no medido | no medido |
 
-Calidad relativa de las cuantizaciones (perplejidad en una muestra corta de Wikipedia y 4 preguntas simples):
-
-| Fichero | Cuantización | Tamaño (GB decimales) | Perplejidad | Aciertos 4 preguntas |
-|---|---|---:|---:|---:|
-| OpenFrontier-4B-Spark2.6-SFT-BF16.gguf | BF16 | 8,230 | 16,92 | 4/4 |
-| OpenFrontier-4B-Spark2.6-SFT-Q8_0.gguf | Q8_0 | 4,375 | 17,02 | 4/4 |
-| OpenFrontier-4B-Spark2.6-SFT-Q4_K_M.gguf | Q4_K_M | 2,600 | 18,64 | 4/4 |
-| OpenFrontier-4B-Spark2.6-SFT-Q2_K.gguf | Q2_K (personalizada) | 1,890 | 27,60 | 3/4 |
-
-La perplejidad solo debe compararse con la fila BF16. El propio autor advierte de que esta prueba demuestra que los ficheros funcionan, no es un benchmark.
+Diferencia entre modelo fuente y SFT con cada uno en su mejor configuración: 106 frente a 85 (p < 0,001). Diferencia con ajustes por defecto: 101 frente a 85 (p = 0,007). No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos + KV cache moderada): BF16 unos 8,2 GB, Q8_0 unos 4,4 GB, Q4_K_M unos 2,6 GB y Q2_K unos 1,9 GB; el contexto de trabajo sugerido en la tarjeta es 16 384 tokens, lo que añade memoria para KV cache.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q8_0/BF16 (RTX 3060 Ti 8 GB, RTX 4060 Ti 8/16 GB, RTX 4090 24 GB, A100/H100 para escenarios de evaluación). Q4_K_M cabe en GPUs de 4 GB; Q2_K en GPUs de 3 GB con margen justo.
-- Consumer GPU: sí, cabe en la mayoría de GPUs consumer recientes con la cuantización adecuada. RTX 4090 y GPUs de 24 GB pueden ejecutar BF16 sin cuantizar.
-- Opciones de despliegue: llama.cpp (`llama-server`), y en principio Ollama y LM Studio cargando directamente el fichero, aunque el autor indica que solo ha probado llama.cpp con el commit 358311e5. Plantilla de chat embebida y ejecución con `--jinja`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (sobre el tamano decimal de cada archivo): BF16 8,230 GB; Q8_0 4,375 GB; Q4_K_M 2,600 GB; Q2_K 1,890 GB, más la memoria necesaria para el contexto activo (16384 tokens en el ejemplo oficial) y el overhead del runtime.
+- GPU recomendadas: no se especifican en la documentacion; por tamano, Q4_K_M y Q8_0 son viables en GPU de consumo de 8-16 GB (por ejemplo RTX 3060/4060/4090) y en profesionales como A100 o H100 para cargas concurrentes.
+- Cabe en GPU de consumo: sí, para Q2_K, Q4_K_M y Q8_0 con contexto moderado; BF16 requiere al menos 12-16 GB de VRAM para el peso más el contexto.
+- Opciones de despliegue: llama.cpp (único runtime probado por el autor, con commit `358311e5` y `llama-server`); el autor indica que los archivos pueden cargarse directamente en Ollama y LM Studio con los mismos ajustes de muestreo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento MATH-500 |
-|---|---|---:|---|---|---|
-| OpenFrontier-4B-Spark2.6-SFT (este) | 4,1 B | No disponible (uso sugerido 16 K) | Empero Research License 1.0 (solo investigación) | GGUF en HF | 85/128 |
-| Spark-X2.6-4B (XHToken) | 4,1 B aprox. | No disponible | No disponible | Base original | No disponible |
-| Spark-X2.6-4B-abliterated (FrostWolfAI) | 4,1 B aprox. | No disponible | Apache-2.0 | HF | 101/128 (106/128 con ajustes recomendados) |
-
-El modelo original abliterated de FrostWolfAI es la alternativa directa más cercana: comparte arquitectura y tamaño pero mantiene Apache-2.0 y un rendimiento en matemáticas superior. Otros modelos comparables de 4 B en inglés no aparecen en la información disponible.
+| Modelo | Parametros | Contexto | Rendimiento conocido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenFrontier-4B-Spark2.6-SFT (este, GGUF) | 4,11 B | 16384 en ejemplo oficial | MATH-500: 85/128 (ajustes por defecto) | Empero Research License v1.0 (no comercial) | Hugging Face, GGUF |
+| empero-ai/OpenFrontier-4B-Spark2.6-SFT | 4,11 B | no disponible | MATH-500: 85/128 | Empero Research License v1.0 | Hugging Face (checkpoint SFT) |
+| FrostWolfAI/Spark-X2.6-4B-abliterated | ~4 B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| XHToken/Spark-X2.6-4B | ~4 B | no disponible | MATH-500: 101/128 (ajustes por defecto) u 106/128 con `temperature=1.0, top_p=0.95` | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: Empero Research License v1.0 permite solo uso no comercial en investigación; cualquier uso comercial requiere licencia adicional de Empero.
-- Modelo abliterated: el modelo base tiene eliminados los rechazos y no se ha añadido entrenamiento de seguridad; no debe desplegarse sin evaluación y salvaguardas propias.
-- Regresión en matemáticas: el SFT empeora el rendimiento respecto al modelo original en todos los puntos medidos (85/128 frente a 101/128, p = 0,007). El autor recomienda usar el modelo original para tareas matemáticas.
-- Solo inglés: los metadatos declaran únicamente `language: en`, sin evidencia de cobertura multilingüe.
-- Etiquetas think obligatorias: cada respuesta comienza con un bloque de razonamiento que debe eliminarse para usuarios finales y que consume tokens de contexto.
-- Q2_K problemática: incluso con la receta personalizada (primeras seis capas a 4 bits) la perplejidad sube a 27,60 frente a 16,92 en BF16, y en la prueba del autor a veces emitía una etiqueta de cierre think aislada.
-- Carga fragmentada por perplejidad: comparaciones de perplejidad solo son válidas contra la fila BF16 del propio modelo, no contra otros modelos.
-- Soporte de runtimes limitado: solo se ha probado llama.cpp; Ollama y LM Studio no están verificados por el autor.
-- Riesgo de alucinación inherente a modelos de 4 B sin datos específicos sobre tasas de error.
-- Repositorio de muy reciente creación y sin descargas ni likes registrados (0/0), lo que implica ausencia de validación comunitaria.
-- No se han publicado detalles sobre el dataset de entrenamiento más allá del identificador OpenFrontier-10K, ni sobre posibles sesgos.
+- Modelo abliterated: el modelo fuente tiene los rechazos eliminados y añadido no incluye entrenamiento de seguridad. No debe desplegarse sin evaluacion y salvaguardas propias.
+- Licencia restrictiva: Empero Research License v1.0 limita el uso a investigacion no comercial; cualquier uso comercial exige licencia separada de Empero (hello@empero.org). El modelo fuente Spark-X2.6-4B-abliterated mantiene su propia licencia Apache-2.0, que esta licencia no modifica.
+- Degradacion matemática medida: 85/128 frente a 106/128 del modelo fuente en MATH-500 con los mejores ajustes (p < 0,001). El propio autor recomienda usar el modelo fuente para matemáticas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la documentacion; un modelo de 4 B sin datos de evaluación de veracidad presenta ese riesgo de forma general.
+- Idioma: solo inglés, lo que limita su uso en castellano u otras lenguas.
+- Q2_K: cuantizacion claramente inferior (perplejidad 27,60), con receta no estándar y aparicion ocasional de una etiqueta think de cierre suelta.
+- Modo de razonamiento: las respuestas incluyen un bloque delimitado por etiquetas think que consume contexto y debe filtrarse antes de mostrarse al usuario final.
+- Runtime verificado: solo llama.cpp con el commit `358311e5`; en Ollama y LM Studio el autor indica compatibilidad pero no aporta pruebas de ejecucion.
+- Contexto: el ejemplo oficial usa 16384 tokens; no se documenta el limite maximo soportado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-SFT-GGUF
+- Hugging Face (GGUF): https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-SFT-GGUF
 - Modelo base (SFT): https://huggingface.co/empero-ai/OpenFrontier-4B-Spark2.6-SFT
-- Modelo abliterated original: https://huggingface.co/FrostWolfAI/Spark-X2.6-4B-abliterated
-- Modelo original Spark-X2.6-4B: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Dataset OpenFrontier-10K: https://huggingface.co/datasets/aimar00/OpenFrontier-10K
-- Empero: https://empero.org
+- Modelo fuente abliterated: https://huggingface.co/FrostWolfAI/Spark-X2.6-4B-abliterated
+- Modelo original: https://huggingface.co/XHToken/Spark-X2.6-4B
+- Dataset: https://huggingface.co/datasets/aimar00/OpenFrontier-10K
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Sitio del autor: https://empero.org

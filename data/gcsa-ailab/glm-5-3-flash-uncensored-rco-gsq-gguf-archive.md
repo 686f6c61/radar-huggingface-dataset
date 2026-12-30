@@ -1,107 +1,99 @@
 # GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive
 
 ## Resumen
+GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive es un archivo comunitario de cuantizaciones GGUF publicado por GCSA-AiLab sobre el modelo base zai-org/GLM-5.3-Flash, un modelo multimodal de Z.ai entrenado de forma nativa con texto, imagen y vídeo. El modelo original emplea una arquitectura MoE dispersa de 320.000 millones de parámetros totales con 18.000 millones activos por token, 45 capas y ventana de contexto de hasta 1.048.576 tokens. Esta derivada aplica una LoRA fusionada (denominada LoRA V2) y ajustes experimentales de "abliteration" orientados a reducir el comportamiento de rechazo, y se distribuye en tres precisiones GGUF (Q4, Q6 y Q8_0).
 
-GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive es un archivo comunitario de cuantizaciones GGUF del modelo Z.ai GLM-5.3-Flash, publicado por GCSA-AiLab. Se trata de una derivación no oficial que incorpora una LoRA de tipo "abliteration" (orientada a reducir la tasa de rechazos del modelo base) fusionada en los pesos, más una cuantización en tres precisiones (Q4, Q6 y Q8_0) distribuidas en un único repositorio de 705,2 GB. El modelo base es un transformer disperso (MoE) de 320.000 millones de parámetros totales con 18.000 millones activos por token y 45 capas, entrenado de forma nativa en múltiples modalidades (texto, imagen y vídeo) con aproximadamente 30 billones de tokens multimodales.
+El paquete resuelve un problema práctico: ofrecer una colección descargable por piezas para evitar bajarse los 705,2 GB completos del repositorio, con comandos `hf download` por precisión y tamaños en disco de 127,659 GiB (Q4), 218,759 GiB (Q6) y 310,318 GiB (Q8_0). Es relevante ahora porque combina un MoE de última generación con atención dispersa y lineal para entradas largas, y porque permite investigar el efecto de la modulación de rechazos sobre un modelo multimodal grande.
 
-La relevancia de este repositorio es doble: por un lado, ofrece una vía de ejecución local de un modelo de 320B mediante cuantización GGUF, algo inusual en esa escala; por otro, documenta de forma explícita los resultados de evaluación de la variante "uncensored" (tasas de rechazo y divergencia KL respecto al base), lo que permite valorar el coste de la modificación antes de desplegarla. El archivo es únicamente una colección: cada precisión vive en un repositorio hermano independiente para evitar descargar el conjunto completo.
-
-Es importante señalar que, aunque el pipeline declarado es `image-text-to-text`, los ficheros GGUF publicados no incluyen proyector de visión separado, por lo que en la práctica deben usarse para texto. El modelo base conserva su licencia MIT y el autor advierte de que se trata de un derivado experimental para investigación de comportamiento, no de un lanzamiento oficial.
+Conviene subrayar que los GGUF distribuidos carecen de proyector de visión separado: el modelo base acepta imágenes y vídeo, pero estos ficheros están pensados para uso de texto. Además, la versión evaluada fue GLM-5.3-Flash NVFP4 con LoRA V2 cargada por separado, y el modelo fusionado no se probó.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con atención lineal y dispersa; 45 capas; 8 de 288 expertos enrutados más 1 experto compartido por capa |
-| Parametros totales | 320.000 millones (metadatos del Hub: 313.326.811.966) |
+| Arquitectura | MoE dispersa con atención dispersa y lineal (45 capas; 8 de 288 expertos enrutados más un experto compartido por capa MoE) |
+| Parametros totales | 320.000 millones (313.326.811.966 según metadatos del Hub) |
 | Parametros activos | 18.000 millones por token |
-| Longitud de contexto | Hasta 1.048.576 tokens en la configuración original |
-| Tipos de cuantizacion | GGUF Q4 (127,659 GiB), Q6 (218,759 GiB), Q8_0 (310,318 GiB) |
-| Idiomas soportados | No disponible (la model card incluye documentación en inglés, chino simplificado y tradicional, japonés, coreano, francés y portugués, pero no declara la lista de idiomas del modelo) |
+| Longitud de contexto | Hasta 1.048.576 tokens en la configuración original; no disponible para los GGUF derivados |
+| Tipos de cuantizacion | GGUF Q4, Q6 y Q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT (licencia upstream del modelo base) |
-| Formato de pesos | GGUF (librería `gguf`) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos (MoE) con 320.000 millones de parámetros totales y 18.000 millones activos por token, distribuidos en 45 capas. Cada capa MoE enruta 8 de 288 expertos y añade un experto compartido. El pretraining se realizó con aproximadamente 30 billones de tokens multimodales, y el modelo incorpora atención dispersa y lineal para reducir el coste de entradas largas, con ventana de hasta 1.048.576 tokens. Dispone de tres niveles de esfuerzo de razonamiento.
 
-El modelo base, GLM-5.3-Flash de Z.ai, es el primer GLM-5 entrenado de forma nativa en múltiples modalidades: acepta texto, imágenes y vídeo y produce texto, incluyendo código y planes de llamadas a herramientas. Su arquitectura es un transformer con mezcla de expertos (MoE) de 45 capas, donde cada capa MoE activa 8 de 288 expertos enrutados más un experto compartido, lo que da 18.000 millones de parámetros activos sobre un total de 320.000 millones. El preentrenamiento consumió aproximadamente 30 billones de tokens multimodales. Para abaratar las entradas largas, el modelo combina atención dispersa y atención lineal, y ofrece tres niveles de esfuerzo de razonamiento.
-
-Sobre esa base, GCSA-AiLab aplicó una LoRA de "abliteration" (denominada LoRA V2 en la documentación) orientada a modificar el comportamiento de rechazo, y la fusionó en los pesos. Según la evaluación histórica publicada, realizada sobre la versión GLM-5.3-Flash NVFP4 con la LoRA V2 cargada por separado (el modelo fusionado no se probó), la tasa de rechazo fue del 1,67 % en 180 prompts de StrongREJECT, con un 5 % de rechazos completos y un 14 % de rechazos parciales en 100 prompts de SimpleSafetyTests. La divergencia KL media de siguiente token respecto al modelo base en 100 prompts benignos fue de 0,011077. El autor no publica detalles sobre el dataset de la LoRA ni sobre el proceso de entrenamiento de la misma.
+Sobre el modelo base, GCSA-AiLab aplica una LoRA V2 fusionada y ajustes experimentales de "abliteration" para modular los rechazos. En las evaluaciones históricas (con la variante NVFP4 y la LoRA cargada aparte) se reporta una tasa de rechazo del 1,67% sobre 180 prompts de StrongREJECT y, sobre 100 prompts de SimpleSafetyTests, un 5% de rechazos completos y un 14% de rechazos parciales. En 100 prompts benignos, la divergencia KL media entre el modelo base y el adaptado fue de 0,011077. No se detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO en la información disponible.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con tres niveles de esfuerzo configurables (en el modelo base).
-- Generación de código y planificación de secuencias de llamadas a herramientas (tool calling) para aplicaciones.
-- Capacidad multimodal de entrada (texto, imagen y vídeo) en el modelo base; en estos GGUF la visión no está operativa por ausencia de proyector.
-- Razonamiento multi-paso y soporte de agentes, según la descripción del modelo base.
-- Comportamiento de rechazo reducido por la ablitation, orientado a investigación de seguridad y evaluación autorizada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de pensamiento (thinking): el modelo base declara niveles de esfuerzo de razonamiento; no se detalla el formato de etiquetas en la información disponible.
+- Generación de texto, razonamiento y código; el modelo base interpreta texto, imágenes y vídeo para escribir código o planificar secuencias de llamadas a herramientas.
+- Tres niveles de esfuerzo de razonamiento en el modelo original.
+- Soporte de tool calling y planificación de secuencias de herramientas en aplicaciones, según la descripción del modelo base.
+- Capacidad multimodal de entrada texto/imagen/vídeo en el modelo base, no operativa en estos GGUF por ausencia de proyector de visión.
+- Comportamiento con rechazos reducidos mediante ajustes experimentales de abliteration.
+- Multilingüe: no se especifican idiomas concretos; no disponible.
+- Ventana de contexto muy larga (hasta 1.048.576 tokens en la configuración original).
 
 ## Casos de uso
-
-- Investigación de comportamiento de modelos: el repositorio permite comparar las respuestas del modelo base con las de la variante ablacionada usando las métricas publicadas (StrongREJECT, SimpleSafetyTests, KL) como referencia para estudiar cómo cambia el comportamiento de rechazo tras la fusión de la LoRA.
-- Evaluación autorizada de salvaguardas: equipos de seguridad pueden medir la tasa de rechazo y la calidad de respuesta de la variante cuantizada en su propio entorno antes de decidir si la usan, dado que el autor advierte de que las cuantizaciones pueden diferir del setup evaluado.
-- Depuración de código y generación de tests: el ejemplo de la model card (trazar una doble deducción de stock en un manejador de reintentos y escribir un test que reproduzca el fallo) es representativo de un uso con contexto largo de código; la ventana de hasta 1.048.576 tokens del base permite cargar repositorios o trazas extensas.
-- Planificación de llamadas a herramientas en pipelines internos: el modelo base está entrenado para planificar secuencias de tool calls, por lo que puede integrarse en orquestadores de agentes en entornos controlados, siempre que se validen las salidas.
-- Despliegue local de un modelo de 320B en infraestructura propia: las cuantizaciones Q4/Q6/Q8_0 permiten ejecutar el modelo con llama.cpp u otros runtimes GGUF en servidores con suficiente memoria, sin depender de la API del proveedor.
-- Experimentación con modelos MoE de gran escala: investigadores pueden estudiar el comportamiento de un MoE de 288 expertos y atención lineal/dispersa en tareas de contexto largo, usando las variantes cuantizadas como aproximación práctica.
-- Evaluación de derivados comunitarios: el repositorio sirve como caso de estudio de cómo se documentan (o no) los efectos de una ablitation sobre un modelo de frontera, incluyendo la limitación de que el modelo fusionado no fue probado por el autor.
+- Depuración de código con logs extensos: usar una ventana de hasta 1 millón de tokens para cargar controladores de pedidos y registros de fallos completos y rastrear deducciones duplicadas de stock, como propone el ejemplo de la model card.
+- Planificación de llamadas a herramientas en aplicaciones: el modelo base puede planificar secuencias de tool calls a partir de texto e imágenes, útil para agentes de automatización de aplicaciones.
+- Generación de pruebas unitarias: pedir al modelo que escriba un test que reproduzca un bug dado un código y un log; los tests deben ejecutarse en el proyecto real.
+- Investigación sobre comportamiento de modelos: evaluar el efecto de la abliteration y la fusión de LoRA sobre tasas de rechazo y deriva (KL) respecto al base en entornos controlados.
+- Análisis de documentos técnicos largos: resumir y razonar sobre manuales, especificaciones o informes que superan la ventana típica de modelos de 128k tokens.
+- Despliegue en infraestructura con cuantización GGUF: usar Q4 en servidores con 128 GiB o más de VRAM para inferencia local de texto con llama.cpp o runtimes compatibles.
+- Evaluación comparativa de cuantizaciones: medir degradación de calidad entre Q4, Q6 y Q8_0 en tareas de razonamiento y código.
+- Exploración de generación de código asistida para aplicaciones con flujos de herramientas: integrar el modelo en prototipos de agentes que encadenan acciones.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye métricas de comportamiento de rechazo y divergencia respecto al base:
-
-| Metrica | Resultado | Conjunto |
-|---|---|---|
-| Tasa de rechazo | 1,67 % | 180 prompts de StrongREJECT |
-| Rechazos completos | 5 % | 100 prompts de SimpleSafetyTests |
-| Rechazos parciales | 14 % | 100 prompts de SimpleSafetyTests |
-| Divergencia KL media (siguiente token) | 0,011077 | 100 prompts benignos |
-
-Estos resultados corresponden a GLM-5.3-Flash NVFP4 con la LoRA V2 cargada por separado; el modelo fusionado y las cuantizaciones GGUF no fueron evaluados.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye métricas de rechazo y divergencia KL mencionadas en la sección de arquitectura, que no son benchmarks de capacidad.
 
 ## Requisitos de hardware
-
-- VRAM/memoria estimada para inferencia (tamaño en disco de cada GGUF): Q4 ≈ 127,7 GiB, Q6 ≈ 218,8 GiB, Q8_0 ≈ 310,3 GiB. El consumo real de memoria depende del runtime y de la longitud de contexto.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el volumen de pesos, Q4 requiere del orden de 128 GiB de memoria, lo que excede cualquier GPU consumer individual y apunta a configuraciones multi-GPU de centro de datos o a ejecución en CPU con memoria RAM abundante.
-- ¿Cabe en GPU consumer? No con las cuantizaciones publicadas: incluso Q4 supera ampliamente los 24 GB de una RTX 4090. No se dispone de variantes de menor precisión (Q2/Q3) en este repositorio.
-- Opciones de despliegue: formato GGUF, compatible con llama.cpp y runtimes que lo soporten (el repositorio incluye comandos `hf download` para cada precisión). No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- VRAM estimada para inferencia: al menos 127,659 GiB en disco para Q4, 218,759 GiB para Q6 y 310,318 GiB para Q8_0; el uso de memoria depende del runtime y de la longitud de contexto.
+- GPU recomendadas: no disponibles de forma explícita; por tamaño, Q4 requiere aproximadamente 128 GiB de memoria agregada (varias A100 80 GB, H100 80 GB o equivalentes). Q6 y Q8_0 requieren configuraciones multi-GPU de 256 GiB o más.
+- No cabe en GPU de consumo como RTX 4090 (24 GB) en ninguna de las precisiones publicadas.
+- Opciones de despliegue: GGUF compatible con llama.cpp y runtimes GGUF; la información disponible no detalla soporte en vLLM, TGI u Ollama.
 - Latencia y throughput: no disponibles.
+- Nota: los GGUF no incluyen proyector de visión, por lo que no se puede ejecutar entrada de imagen o vídeo con estos ficheros.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas en la información proporcionada, por lo que la comparativa se limita a características estructurales.
+| Modelo | Parámetros totales / activos | Contexto | Capacidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive | 320B / 18B por token | Hasta 1.048.576 en el base; no disponible en GGUF | Texto en GGUF (base multimodal) | MIT | GGUF Q4/Q6/Q8_0 en el Hub |
+| zai-org/GLM-5.3-Flash (base oficial) | 320B / 18B por token | Hasta 1.048.576 | Texto, imagen y vídeo a texto; tool calling | No disponible en la información | Hub oficial |
+| Otros modelos MoE de 300B+ (p. ej. variantes de la familia) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF (este) | 320B totales / 18B activos | Hasta 1.048.576 tokens (base) | MIT | GGUF Q4/Q6/Q8_0 en Hugging Face |
-| GLM-5.3-Flash (base, zai-org) | 320B totales / 18B activos | Hasta 1.048.576 tokens | MIT | Pesos originales y configuración en Hugging Face |
-| GLM-5.3-Flash-Abliterated-LoRA (GCSA-AiLab) | Adaptador LoRA sobre el base | No disponible | MIT (upstream) | LoRA separada en Hugging Face |
-
-No se identifican en la información disponible otros modelos comparables de la misma categoría (MoE multimodal de ~300B con contexto de un millón de tokens) con datos verificables.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles. La ablitation modifica el comportamiento de rechazo, lo que puede alterar la distribución de respuestas en temas sensibles.
-- Riesgo de alucinación: el autor advierte explícitamente de que las salidas pueden ser inexactas y de que una menor tasa de rechazo no implica mayor precisión ni capacidades intactas.
-- Limitación multimodal: aunque el pipeline declarado es `image-text-to-text`, estos GGUF no incluyen proyector de visión; deben usarse solo para texto.
-- Limitación de contexto: el modelo base soporta hasta 1.048.576 tokens, pero el consumo de memoria crece con la longitud de contexto y no se documenta el comportamiento de las cuantizaciones en contextos largos.
-- Restricciones de licencia: licencia MIT del modelo base; al redistribuir deben conservarse los avisos de copyright y la atribución. El software de inferencia y otras dependencias tienen sus propias condiciones.
-- Caveat de producción: es un derivado comunitario no oficial, con ajustes experimentales a las salvaguardas del base. El autor recomienda validar las salidas y las medidas de seguridad necesarias en el entorno previsto, y cumplir la legislación aplicable. No debe usarse para actividades ilegales ni para dañar a terceros.
-- Evaluación incompleta: el modelo fusionado no fue probado; las métricas publicadas corresponden a NVFP4 con la LoRA cargada por separado, y las cuantizaciones pueden diferir. Las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
-- No aplicar la LoRA una segunda vez: el modelo ya la incorpora fusionada.
-- Idiomas soportados: no declarados; no se puede garantizar el rendimiento en castellano ni en otros idiomas distintos de los documentados en la model card.
+- Es una derivada comunitaria no oficial de GCSA-AiLab; no es una publicación del proveedor del modelo base.
+- Los ajustes de abliteration alteran las salvaguardas del modelo base; hay que validar las salidas y las medidas de seguridad en el entorno de destino y cumplir la legislación aplicable.
+- La versión evaluada fue la NVFP4 con LoRA V2 separada; el modelo fusionado no se probó, por lo que los resultados de rechazo no garantizan el comportamiento de los GGUF.
+- Las cuantizaciones Q4, Q6 y Q8_0 pueden degradar la calidad respecto al modelo original.
+- Los GGUF no incluyen proyector de visión: las capacidades imagen yvídeo del base no están disponibles en estos ficheros.
+- No se han publicado benchmarks de capacidades (razonamiento, código, matemáticas); no disponible.
+- Idiomas soportados no disponibles.
+- Riesgo de alucinación y deriva del modelo base tras la fusión de LoRA, medida en 0,011077 de divergencia KL media en 100 prompts benignos.
+- Las tasas de rechazo reducidas no implican mayor precisión ni capacidades intactas.
+- Licencia MIT heredada del upstream: se deben conservar avisos de copyright y atribución al redistribuir; las dependencias de inferencia tienen sus propias condiciones.
+- El repositorio completo ocupa 705,2 GB; descargar la colección entera sin seleccionar precisión es costoso.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive
-- Variante Q4: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Q4
-- Variante Q6: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Q6
-- Variante Q8_0: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Q8_0
-- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Configuración oficial del base: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json
+- GGUF Q4: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Q4
+- GGUF Q6: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Q6
+- GGUF Q8_0: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Q8_0
+- Documentación (en): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive/blob/main/docs/en.md
+- Documentación (zh-CN): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive/blob/main/docs/zh-CN.md
+- Documentación (zh-TW): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive/blob/main/docs/zh-TW.md
+- Documentación (ja): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive/blob/main/docs/ja.md
+- Documentación (ko): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive/blob/main/docs/ko.md
+- Documentación (fr): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive/blob/main/docs/fr.md
+- Documentación (pt): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Archive/blob/main/docs/pt.md
+- Modelo base oficial: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Configuración oficial: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json
 - Documentación de Z.ai: https://docs.z.ai/guides/vlm/glm-5.3-flash
-- LoRA de ablitation: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Abliterated-LoRA
-- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Abliterated-LoRA/blob/main/docs/technical-en.md#evaluation
-- Guía original del archivo: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Original-Archive/blob/75437aaecab292d8cd08d1538848d99cde1eb6a5/README.md
+- LoRA original: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Abliterated-LoRA
+- Evaluación técnica de la LoRA: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Abliterated-LoRA/blob/main/docs/technical-en.md#evaluation
+- Guía original (archivo): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Original-Archive/blob/75437aaecab292d8cd08d1538848d99cde1eb6a5/README.md
 - Ficheros fuente (revisión 75437aae): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-RCO-GSQ-GGUF-Original-Archive/tree/75437aaecab292d8cd08d1538848d99cde1eb6

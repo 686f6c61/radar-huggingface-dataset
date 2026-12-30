@@ -2,111 +2,108 @@
 
 ## Resumen
 
-`openpilot-QC` es un paquete de context binaries QNN compilados para el Hexagon HTP v68 de Qualcomm, orientado a ejecutar en hardware automovilistico los checkpoints ONNX estandar del proyecto `commaai/openpilot`. Lo publica Xylolabs (organizacion independiente, no afiliada a Qualcomm) y cubre 195 ficheros ONNX: 168 de conduccion y 27 de monitorizacion del conductor, correspondientes a versiones de openpilot desde `v0.8.0` hasta `Scarab`, `Super Leicht 2` y los 19 modelos de conduccion de Chestnut publicados en Hugging Face.
+openpilot-QC es un repositorio de modelos compilados para la NPU Hexagon HTP v68 de Qualcomm, derivados de los checkpoints ONNX de `commaai/openpilot`. Lo publica Xylolabs y contiene 195 archivos ONNX (168 de conduccion y 27 de monitorizacion del conductor) que generan 372 binarios de contexto QNN en cuantizacion W8A16 y W8A8. No es un modelo de lenguaje: son redes de percepcion y politica para asistencia a la conduccion, empaquetadas para ejecutarse con ONNX Runtime QNN en placas con SoC Qualcomm como el QCS6490 DragonWing.
 
-El valor practico esta en el despliegue en el borde: los binarios se compilan en modo `burst` con `soc_model=93` y `vtcm_mb=2`, en dos configuraciones de cuantizacion (`W8A16` y `W8A8`), y se han medido en una placa QCS6490 DragonWing real. Los modelos de conduccion `Scarab`, `Chestnut` y `Springbock` ocupan 42,7 MB en `W8A16` y alcanzan entre 150 y 160 FPS en esa placa, mientras que las variantes `Chestnut large` e `Impala` suben a 444,9 MB y bajan a unos 10-12 FPS.
+El valor practico del repositorio es que evita al desarrollador el paso de compilar los checkpoints de openpilot a binarios QNN para Hexagon: cubre desde openpilot v0.8.0 hasta Scarab, Super Leicht 2 y los 19 modelos de conduccion de la familia Chestnut. Incluye un script de ejecucion (`run_openpilot_qc.py`) y mediciones de latencia y fidelidad frente a FP32 sobre tramas del Kia EV6.
 
-Es relevante ahora porque el formato de contexto promete menos ~99,78 % frente a FP32 en los modelos pequenos (coseno 0,9994-0,9998) y permite ejecutar el stack de openpilot en un SoC ARM + NPU Hexagon sin GPU dedicada. El repositorio ocupa 16,3 GB y se distribuye con licencia MIT de commaai.
+Es relevante ahora porque permite desplegar la percepcion de openpilot sobre hardware Qualcomm de bajo consumo con latencias de milisegundos (hasta 247 FPS en W8A8 para Scarab y mas de 1000 FPS en la rama de politica de CD210), con licencia MIT heredada de openpilot. El repositorio ocupa 16,3 GB y registra 220 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes ONNX de conduccion y monitorizacion del conductor (openpilot), compiladas a contexto QNN para Hexagon HTP v68 |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `W8A16` (pesos int8, activaciones fp16) y `W8A8` (pesos y activaciones int8) |
-| Idiomas soportados | No disponible (modelos no linguisticos: vision y politica de conduccion) |
-| Licencia | MIT (base de commaai/openpilot; scripts de exportacion Copyright 2026 Jiyong Youn y Xylolabs Inc.) |
-| Formato de pesos | Context binaries QNN (`qnn_context_binary`), ONNX de origen, I/O en float32 |
-| Libreria | `onnxruntime` con `onnxruntime-qnn` |
-| Plataforma objetivo | Hexagon HTP v68, `soc_model=93`, `vtcm_mb=2`, modo `burst`; medida en QCS6490 DragonWing |
-| Entorno de ejecucion | ONNX Runtime 1.32.0, `onnxruntime-qnn` 2.9.0, QNN 2.53.0 |
-| Tamano del repositorio | 16,3 GB (195 ONNX, 372 binarios) |
+| Arquitectura | Redes neuronales de openpilot exportadas a ONNX y compiladas a QNN Hexagon HTP v68 (context binaries); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | W8A16 y W8A8 |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (de commaai/openpilot) |
+| Formato de pesos | ONNX y binarios de contexto QNN para Hexagon HTP v68 |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado por el autor, sino de un trabajo de compilacion y empaquetado. Los checkpoints de origen son las redes ONNX de `commaai/openpilot`: modelos de vision (codificador de imagen tipo CNN/backbone compacto) y modelos de politica que consumen caracteristicas visuales y estado del vehiculo para producir trayectorias y controles, mas redes de monitorizacion del conductor. Sobre esos grafos se aplica cuantizacion post-entrenamiento a int8 en pesos (`W8A16`) y opcionalmente tambien en activaciones (`W8A8`), y despues se compilan a context binaries para el Hexagon Tensor Processor via el backend QNN de ONNX Runtime.
+El repositorio no contiene pesos entrenados por Xylolabs: reempaqueta los checkpoints ONNX publicados en `commaai/openpilot` y los compila a binarios de contexto QNN para la NPU Hexagon HTP v68 mediante el backend `onnxruntime-qnn`. Las variantes disponibles son W8A16 (pesos de 8 bits, activaciones de 16 bits) y W8A8 (pesos y activaciones de 8 bits). Los modelos se dividen funcionalmente en redes de conduccion (168 archivos) y redes de monitorizacion del conductor (27 archivos).
 
-El proceso de calibracion usa rutas de comma 3X reales y la evaluacion se hara contra el ONNX Runtime en FP32 sobre fotogramas retenidos de un Kia EV6. La metrica reportada es el coseno de similitud entre la salida cuantizada y la salida FP32, junto con el tiempo mediano de `sess.run` en placa. El grupo de modelos con pesos duplicados se documenta en `BENCHMARKS.md`, e incluye los 15 builds de `Chestnut big`, que en `W8A16` pesan entre 444,7 y 446,1 MB con cosenos de 0,9997 a 0,9998.
+La model card no describe la arquitectura interna, la composicion del dataset ni el proceso de entrenamiento de los modelos originales. Las mediciones publicadas se hicieron en una placa QCS6490 DragonWing con ONNX Runtime 1.32.0, `onnxruntime-qnn` 2.9.0 y QNN 2.53.0, calibradas con rutas de comma 3X y evaluadas sobre tramas retenidas del Kia EV6 comparando contra FP32 en ONNX Runtime. El script de prueba evalua Springbock sobre 12 tramas de comma2k19 mediante similitud coseno.
 
 ## Capacidades
 
-- Inferencia de vision de conduccion y prediccion de politica (trayectoria/control) para el stack de openpilot.
-- Monitorizacion del conductor (seguimiento de rostro y atencion) mediante los 27 ONNX de DM, incluidos `Super Leicht` y `Super Leicht 2`.
-- Ejecucion acelerada en NPU Hexagon HTP v68 sobre SoC Qualcomm QCS6490.
-- Dos perfiles de cuantizacion seleccionables: `W8A16` (mas precision) y `W8A8` (mayor throughput).
-- Entrada/salida en float32 con la API estandar de ONNX Runtime (`sess.run`), lo que simplifica la integracion con codigo existente de ORT.
-- Script de arranque incluido (`run_openpilot_qc.py`) para validar la ejecucion en 100 iteraciones.
-- Cobertura de versiones historicas: desde `v0.8.0` hasta `Scarab`.
-- Soporte de tool calling, agentes, lenguaje natural, vision generativa, audio: no aplica; estas redes no generan texto.
+- Percepcion de conduccion: procesamiento de vision para los modelos de conduccion de openpilot (Scarab, Springbock, Crumbly Cheddar, Smoked Cheddar, Chestnut, Impala).
+- Politica de conduccion: modelos de politica como la rama policy de CD210/POP, con latencias sub-milisegundo.
+- Monitorizacion del conductor: 27 archivos dedicados, incluido Super Leicht 2.
+- Cobertura historica: checkpoints desde openpilot v0.8.0 hasta Scarab, Super Leicht 2 y los 19 modelos Chestnut.
+- Ejecucion en NPU Hexagon HTP v68 via ONNX Runtime QNN, con dos niveles de cuantizacion (W8A16 y W8A8).
+- Generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes y capacidades multilingues: no aplica, no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Ejecucion de openpilot en placa de bajo consumo: usar los binarios `W8A8` de `Scarab` (42,7 MB, 247,1 FPS en QCS6490) como politica de conduccion embarcada sin GPU dedicada, aprovechando que el coseno frente a FP32 es 0,9998.
-- Validacion de cuantizacion en laboratorio: desplegar `W8A16` y `W8A8` del mismo modelo y comparar el coseno (0,9994-0,9998) para decidir el perfil antes de llevarlo a produccion automotriz.
-- Porting a SoC Qualcomm: emplear los binarios `soc_model=93`/`vtcm_mb=2` como referencia reproducible y sustituir los ONNX base por los checkpoints propios en el mismo pipeline de compilacion QNN.
-- Monitorizacion de conductor en vehiculo: usar `Super Leicht 2` (6,0 MB, 482,6 FPS en `W8A8`, coseno 0,9954) para una DM de baja latencia con presupuesto de ~2 ms por inferencia.
-- Investigacion comparativa de builds: los 15 builds de `Chestnut big` y los modelos `Rebellious Hope`/`Smoked Cheddar` permiten comparar variantes de openpilot bajo el mismo perfil de cuantizacion y en el mismo hardware.
-- Integracion en pruebas de regresion de CI: los scripts y benchmarks permiten fijar umbrales minimos de coseno y de latencia por modelo en pipelines de integracion continua para el stack de conduccion.
-- Prototipado de soluciones de robótica o automocion con presupuesto de 2 GB de VTCM: los modelos de politica de 7,2 MB (`CD210 / POP policy`, 1326 FPS en `W8A8`) sirven para validar la viabilidad de control reactivo en tiempo real sobre NPU.
+- Despliegue de openpilot en hardware Qualcomm: uso directo de los binarios QNN en una placa con QCS6490 DragonWing para ejecutar la percepcion sin recompilar los ONNX, con el script `run_openpilot_qc.py` como punto de partida.
+- Benchmark de latencia en NPU: medir FPS y tiempo por inferencia de cada checkpoint con `--iters`, util para decidir que version de modelo cabe en el presupuesto de tiempo del bucle de control.
+- Seleccion de modelo por fidelidad: comparar la similitud coseno frente a FP32 (0,9954-0,9998 en los modelos listados) para elegir entre W8A16 y W8A8 segun el margen de precision aceptable.
+- Integracion en pipelines de conduccion asistida: sustituir la ejecucion CPU por la NPU Hexagon en prototipos de asistencia a la conduccion basados en openpilot, con latencias de 0,75-98,29 ms segun el modelo.
+- Monitorizacion del conductor en vehiculo: usar Super Leicht 2 (6,0 MB, 307 FPS en W8A16 y 482,6 FPS en W8A8) para tareas de atencion del conductor con huella minima de memoria.
+- Investigacion comparativa de cuantizacion: usar los pares W8A16/W8A8 para estudiar la perdida de fidelidad de la cuantizacion de activaciones en una NPU real (por ejemplo, Scarab pasa de 0,9998 a 0,9998 en coseno, mientras Smoked Cheddar baja de 0,9998 en W8A16).
+- Validacion en banco de pruebas: reproducir la evaluacion con tramas de comma2k19 para comparar modelos antes de flashear una placa.
 
 ## Benchmarks y rendimiento
 
-Mediciones sobre una placa QCS6490 DragonWing (Hexagon HTP v68, `burst`, ONNX Runtime 1.32.0 / `onnxruntime-qnn` 2.9.0 / QNN 2.53.0), con tiempo mediano de `sess.run`:
+Mediciones en una placa QCS6490 DragonWing (ejecucion `burst`, ONNX Runtime 1.32.0 con `onnxruntime-qnn` 2.9.0 y QNN 2.53.0), tiempo mediano, calibradas en rutas de comma 3X y puntuadas contra FP32 ONNX Runtime sobre tramas retenidas del Kia EV6.
 
-| Modelo | W8A16 (MB) | W8A16 FPS (ms) | Coseno vs FP32 | W8A8 FPS (ms) |
-|---|---:|---:|---:|---:|
-| Impala (Chestnut large) | 444,9 | 10,2 (98,29) | 0,9995 | - |
-| Chestnut big (15 builds) | 444,7-446,1 | 11,9-12,0 (83,1-84,2) | 0,9997-0,9998 | - |
-| Chestnut 26ada517 | 42,7 | 154,8 (6,46) | 0,9994 | 237,8 (4,21) |
-| Scarab (driving) | 42,7 | 150,9 (6,63) | 0,9998 | 247,1 (4,05) |
-| Springbock / Crumbly Cheddar | 42,7 | 156,0 (6,41) | 0,9998 | 246,4 (4,06) |
-| Smoked Cheddar | 42,7 | 160,2 (6,24) | 0,9998 | 203,7 (4,91) |
-| Rebellious Hope | 55,4 | 115,7 (8,64) | 0,9998 | 168,7 (5,93) |
-| CD210 / POP (vision) | 30,7 | 237,0 (4,22) | 0,9990 | 319,8 (3,13) |
-| CD210 / POP (policy) | 7,2 | 1133,0 (0,88) | 0,9997 | 1326,0 (0,75) |
-| Super Leicht 2 (DM) | 6,0 | 307,0 (3,26) | 0,9954 | 482,6 (2,07) |
-| Super Leicht (DM) | 6,0 | 288,6 (3,46) | 0,9971 | 488,7 (2,05) |
+| Modelo | Fecha | Tamano W8A16 | Velocidad W8A16 | Coseno W8A16 | Velocidad W8A8 |
+|---|---|---:|---:|---:|---:|
+| Impala (Chestnut large) | 2026-12-17 | 444,9 MB | 10,2 FPS (98,29 ms) | 0,9995 | no disponible |
+| Chestnut big (15 builds) | 2026-12 | 444,7-446,1 MB | 11,9-12,0 FPS (83,1-84,2 ms) | 0,9997-0,9998 | no disponible |
+| Chestnut 26ada517 | 2026-12 | 42,7 MB | 154,8 FPS (6,46 ms) | 0,9994 | 237,8 FPS (4,21 ms) |
+| Scarab (ultimo de conduccion) | 2026-12-14 | 42,7 MB | 150,9 FPS (6,63 ms) | 0,9998 | 247,1 FPS (4,05 ms) |
+| Springbock / Crumbly Cheddar | 2026-11-25 | 42,7 MB | 156,0 FPS (6,41 ms) | 0,9982 | 246,4 FPS (4,06 ms) |
+| Smoked Cheddar | 2026-11-24 | 42,7 MB | 160,2 FPS (6,24 ms) | 0,9998 | 203,7 FPS (4,91 ms) |
+| CD210 / POP (vision) | 2026-04-12 | 30,7 MB | 237,0 FPS (4,22 ms) | 0,9990 | 319,8 FPS (3,13 ms) |
+| CD210 / POP (policy) | 2026-04-12 | 7,2 MB | 1133,0 FPS (0,88 ms) | 0,9997 | 1326,0 FPS (0,75 ms) |
+| Super Leicht 2 (ultimo DM) | 2026-11-15 | 6,0 MB | 307,0 FPS (3,26 ms) | 0,9954 | 482,6 FPS (2,07 ms) |
 
-Aviso conocido: el build de conduccion `v0.11.2` no es suficientemente preciso (coseno 0,8208 en `W8A16` y 0,8784 en `W8A8` sobre fotogramas retenidos de Kia EV6) y el autor desaconseja su uso. El detalle completo de los 195 ficheros, grupos de pesos duplicados y puntuaciones en silicio esta en `BENCHMARKS.md` del repositorio.
+Resultados de benchmarks para los 195 archivos: disponibles en `BENCHMARKS.md` del repositorio. No se publican metricas de tareas de conduccion (MSE de trayectoria, etc.) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/VRAM equivalente: no aplica GPU; el modelo usa la memoria de la NPU Hexagon (VTCM configurada en 2 MB). El consumo de memoria del dispositivo depende del tamano del binario (6 MB para DM, 42,7 MB para los driving compactos, 445 MB para `Chestnut big`/`Impala`).
-- Plataforma recomendada: Qualcomm QCS6490 DragonWing con Hexagon HTP v68 (`soc_model=93`). No hay datos publicados para otros SoC.
-- Cabe en hardware de bajo consumo: si, los binarios de 6-55 MB se ejecutan en un SoC movil/automocion; los de 445 MB tambien caben pero con throughput bajo (11,9-12,0 FPS).
-- Opciones de despliegue: ONNX Runtime con el execution provider `onnxruntime-qnn` (`pip install onnxruntime onnxruntime-qnn numpy huggingface-hub`), mas el script `run_openpilot_qc.py` incluido. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 0,75 ms (1326 FPS) para la policy de `CD210 / POP` en `W8A8`, 4,05 ms (247,1 FPS) para `Scarab`, 98,29 ms (10,2 FPS) para `Impala`, con I/O en float32.
+- NPU objetivo: Hexagon HTP v68 de Qualcomm, probada en una placa QCS6490 DragonWing.
+- VRAM: no aplica; los modelos suman desde 6,0 MB (Super Leicht 2) hasta 446,1 MB (Chestnut big) en representacion W8A16. El repositorio completo ocupa 16,3 GB en disco.
+- GPU recomendadas: no disponible; el despliegue esta orientado a NPU Qualcomm, no a GPU de escritorio.
+- Compatibilidad con GPU de consumo: no disponible, el formato de destino son binarios de contexto QNN para Hexagon.
+- Opciones de despliegue: ONNX Runtime con el backend `onnxruntime-qnn` (version 2.9.0 / QNN 2.53.0 en las mediciones), libreria `onnxruntime-qnn`, y en placa `fastrpc` 1.0.7 con `sudo apt install fastrpc-dev`.
+- Latencia y throughput: desde 1326 FPS (0,75 ms) para la rama de politica de CD210 hasta 10,2 FPS (98,29 ms) para Impala en W8A16; los modelos de conduccion de tamano 42,7 MB se sitúan entre 150 y 247 FPS.
+- Reinicio ante fallo: el runner se detiene si la NPU rechaza un archivo de pesos (el runner anterior podia bloquear la placa).
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros repositorios de context binaries QNN en la informacion disponible. La comparativa interna entre variantes se recoge en la tabla de benchmarks. Como referencia de misma categoria y mismo origen, se puede comparar con los ONNX originales de `commaai/openpilot` en FP32, para los que este repositorio reporta cosenos de 0,9990-0,9998 en la mayoria de modelos.
+| Aspecto | openpilot-QC (Xylolabs) | Checkpoints ONNX de commaai/openpilot | Modelos de conduccion propietarios |
+|---|---|---|---|
+| Formato | Binarios QNN Hexagon HTP v68 + ONNX | ONNX | no disponible |
+| Cuantizacion | W8A16 y W8A8 | no disponible (se compilan externamente) | no disponible |
+| Hardware objetivo | NPU Qualcomm (QCS6490 DragonWing) | CPU/GPU y NPU tras compilar | no disponible |
+| Licencia | MIT | MIT | propietaria |
+| Rendimiento publicado | FPS y coseno frente a FP32 por modelo | no disponible | no disponible |
+| Cobertura de versiones | v0.8.0 hasta Scarab y Schestnut | segun la rama del repositorio | no disponible |
 
-| Modelo | Formato | Tamano | Coseno vs FP32 | Throughput en QCS6490 | Licencia |
-|---|---|---|---|---|---|
-| openpilot-QC (`Scarab`, W8A8) | Context binary QNN | 42,7 MB | 0,9998 | 247,1 FPS | MIT |
-| openpilot ONNX (`Scarab`, FP32) | ONNX | No disponible | 1,0 (referencia) | No disponible en QCS6490 | MIT |
-| openpilot-QC (`Super Leicht 2`, W8A8) | Context binary QNN | 6,0 MB | 0,9954 | 482,6 FPS | MIT |
+No se dispone de comparativas frente a otros repositorios de binarios QNN para openpilot en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El build de conduccion `v0.11.2` esta documentado como no apto: coseno de 0,8208 (`W8A16`) y 0,8784 (`W8A8`) frente a FP32, lo que implica degeneracion critica para la conduccion.
-- La cuantizacion `W8A8` reduce masa la precision que `W8A16` en los modelos DM (`Super Leicht 2` baja a 0,9954) y debe validarse por modelo.
-- Solo hay mediciones publicadas en una placa QCS6490 DragonWing; no hay datos de rendimiento para otros SoC ni para otros entornos de ejecucion.
-- El tamaño del repositorio (16,3 GB) y 372 binarios hacen costosa la descarga y el almacenamiento en sistemas embarcados.
-- Licencia MIT del codigo base de commaai/openpilot, con copyright de los scripts de empaquetado y exportacion para Jiyong Youn y Xylolabs Inc.; revisar la `NOTICE` antes de redistribuir.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated; `Qualcomm`, `Dragonwing` y `Hexagon` son marcas registradas de Qualcomm.
-- No hay informacion sobre sesgos, idiomas, contexto o alucinacion porque no son modelos generativos.
-- Los datos de rendimiento en el repositorio son auto-reportados por el autor; conviene reproducirlos antes de asumirlos en un entorno de produccion.
+- La build de conduccion v0.11.2 no es lo bastante precisa para usarse: coseno frente a FP32 de 0,8208 en W8A16 y 0,8784 en W8A8.
+- No es un modelo de lenguaje ni de proposito general: las filas de parametros, contexto e idiomas no aplican y no hay datos publicados.
+- Las mediciones de tramas de prueba no se pueden compartir; la tabla principal se calibro en rutas de comma 3X y se puntuo sobre tramas retenidas del Kia EV6, por lo que la fidelidad fuera de ese dominio no esta caracterizada.
+- La prueba con tramas de comma2k19 solo se ejecuta para Springbock y se omite en Super Leicht 2.
+- Licencia MIT heredada de commaai/openpilot; el empaquetado y los scripts de exportacion QNN tienen copyright de Jiyong Youn (hletrd) y Xylolabs Inc., segun el archivo NOTICE.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
+- El uso de estos modelos en conduccion real exige cumplir las advertencias de seguridad del proyecto openpilot; los datos de fidelidad coseno no garantizan el comportamiento en carretera.
+- El repositorio ocupa 16,3 GB, lo que exige espacio en disco y ancho de banda de descarga considerables antes de probar un solo modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/openpilot-QC
-- `BENCHMARKS.md` (dentro del repositorio): https://huggingface.co/Xylolabs/openpilot-QC/blob/main/BENCHMARKS.md
-- `LICENSE`: https://huggingface.co/Xylolabs/openpilot-QC/blob/main/LICENSE
-- `NOTICE`: https://huggingface.co/Xylolabs/openpilot-QC/blob/main/NOTICE
-- `run_openpilot_qc.py`: https://huggingface.co/Xylolabs/openpilot-QC/blob/main/run_openpilot_qc.py
-- Repositorio relacionado de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- openpilot (commaai): https://github.com/commaai/openpilot
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/openpilot-QC
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/openpilot-qc/
+- Repositorio openpilot: https://github.com/commaai/openpilot
+- Repositorio de scripts y assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Resultados completos por archivo: BENCHMARKS.md en el repositorio del modelo
+- Licencia: LICENSE en el repositorio del modelo (MIT) y NOTICE
+- FastRPC en placa: paquete `fastrpc-dev` (version 1.0.7 probada)

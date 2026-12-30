@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B es un modelo de lenguaje de arquitectura MoE (mixture of experts) dispersa, con 35.951.822.704 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token. El modelo base lo desarrolla el equipo Qwen (Alibaba), y esta ficha concreta corresponde a la reproducción publicada por FlagRelease dentro del ecosistema FlagOS, orientada a la ejecución sobre aceleradores Hygon (GPUs DCU) mediante una pila de software abierta que unifica modelo, sistema y chip.
+Qwen3.6-35B-A3B-nomtp-hygon-FlagOS es la variante de despliegue del modelo Qwen3.6-35B-A3B adaptada por la comunidad Zhongzhi FlagOS para aceleradores Hygon (DCU BW1000, arquitectura tipo ROCm/HIP). El modelo base es un MoE disperso completamente abierto, con 35.000 millones de parámetros totales y 3.000 millones activos por token, orientado a programación agéntica y razonamiento multimodal. Según la model card, supera a su predecesor Qwen3.5-35B-A3B y compite con modelos densos como Qwen3.5-27B y Gemma4-31B.
 
-La variante publicada en este repositorio, identificada como `nomtp-hygon-FlagOS`, es una conversión del checkpoint original a safetensors lista para servirse con vLLM 0.13.0 sobre el stack FlagOS (FlagGems, FlagTree, FlagCX y vllm-plugin-fl). El interés práctico radica en que permite desplegar un modelo MoE de 35B con solo 3B activos en hardware no NVIDIA, manteniendo una calidad de razonamiento y percepción multimodal muy cercana a la del stack nativo, según la validación de consistencia publicada por el autor.
+La relevancia de esta entrada concreta reside en que FlagOS, pila de software de sistemas completamente abierta, permite ejecutar el modelo sobre chips no NVIDIA con una imagen de contenedor lista para usar probada el día 0. El repositorio incluye scripts de inferencia preconfigurados con vLLM 0.32.0, FlagTree, FlagGems y el plugin vllm-plugin-fl, lo que reduce el coste de portabilidad. La adaptación está validada mediante benchmarks comparativos frente a la pila nativa de NVIDIA.
 
-El modelo está pensado para cargas de trabajo de codificación agéntica, razonamiento multimodal y despliegue en producción con tool calling. La licencia Apache 2.0 y el formato safetensors facilitan su integración en pipelines existentes, aunque la información pública disponible sobre contexto, idiomas y composición del dataset de entrenamiento es limitada.
+Con una licencia Apache 2.0, pesos en safetensors y una ventana de contexto configurada de hasta 262.144 tokens en el servidor de ejemplo, el modelo se posiciona como una opción abierta para cargas de trabajo agénticas y multimodales sobre hardware alternativo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE dispersa (tag `qwen3_5_moe`) |
-| Parámetros totales | 35.951.822.704 |
-| Parámetros activos | ~3.000 millones (A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (repo en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | MoE disperso (tipo Qwen3.5 MoE, `qwen3_5_moe`) |
+| Parametros totales | 35.951.822.704 (35,9B) |
+| Parametros activos | ~3B (según model card) |
+| Longitud de contexto | 262.144 tokens configurados en el servidor vLLM de ejemplo |
+| Tipos de cuantizacion | BF16 nativo del paquete; el repositorio no lista otros formatos |
+| Idiomas soportados | Chino (zh) e inglés (en) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Tamaño del repositorio | 71,9 GB |
-| Pipeline | no disponible |
-| Fecha de creación | 2026-04-15 |
-| Última actualización | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos dispersa: 35B parámetros totales con aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. El tag `qwen3_5_moe` indica que deriva de la familia Qwen3.5/Qwen3.6 con router de expertos. El sufijo `nomtp` del identificador sugiere la ausencia de multi-token prediction en este checkpoint, aunque no se detalla en la información disponible.
+El modelo base es una arquitectura transformer con mezcla de expertos (MoE) de tipo disperso: 35.000 millones de parámetros totales de los que aproximadamente 3.000 millones están activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamaño. La model card no detalla la composición del dataset ni el número de tokens de entrenamiento, ni indica si hubo etapas de RLHF o DPO; tampoco describe innovaciones técnicas concretas como decodificación especulativa o atención lineal. Tampoco se documenta el procedimiento de entrenamiento Multimodal más allá de mencionar «capacidades de percepción y razonamiento multimodal».
 
-No se han publicado en la información proporcionada datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones de atención (lineal, decodificación especulativa u otras). Lo que sí se documenta es la capa de despliegue: el modelo se sirve con vLLM 0.13.0 mediante el plugin `vllm-plugin-fl` sobre FlagOS, con `--enforce-eager` y tensor parallelism de 4 en el ejemplo oficial, lo que indica que el checkpoint está adaptado para ejecución multi-chip en aceleradores Hygon.
+La contribución específica de esta entrada es la adaptación a chips Hygon mediante FlagOS: los operadores se ejecutan через FlagGems en lugar de la pila CUDA, el compilador unificado FlagTree (0.7.0+hcu3.6) y el plugin `vllm-plugin-fl` sustituyen la ruta nativa, y el servidor vLLM se lanza con tensor-parallel de 4 sobre 4 DCU BW1000. El despliegue incluye una configuración de compilación con `cudagraph_mode` PIECEWISE, longitudes de captura hasta 32 y opciones de fusión desactivadas. La model card menciona además validación de consistencia frente a la pila original de NVIDIA mediante benchmarks públicos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general en modo conversacional.
-- Codificación agéntica: el autor destaca un rendimiento en tareas de agente que supera a Qwen3.5-35B-A3B y compite con modelos densos mayores como Qwen3.5-27B y Gemma4-31B.
-- Percepción y razonamiento multimodal, según la model card.
-- Soporte de tool calling y function calling a través del endpoint compatible con OpenAI de vLLM (`/v1/chat/completions`).
-- Razonamiento multi-paso orientado a agentes.
-- Capacidades multilingües: no disponible el detalle de idiomas.
-- Integración con clientes de escritorio como AnythingLLM mediante API compatible con OpenAI.
+- Generación de texto en chino e inglés.
+- Razonamiento y matemáticas, con parser de razonamiento `qwen3` configurado en vLLM (etiquetas think).
+- Capacidades de programación agéntica destacadas según la model card, comparables a modelos de mayor tamaño.
+- Percepción y razonamiento multimodal: la guía de invocación incluye ejemplos con entrada de imagen (`image_url` en base64).
+- Razonamiento en varios pasos y modo de razonamiento (reasoning parser activado en el servidor).
+- Integración con clientes tipo AnythingLLM y API compatible con OpenAI (`/v1/chat/completions`).
+- El soporte de tool calling y function calling no se detalla en la documentación disponible.
 
 ## Casos de uso
 
-- Codificación agéntica en producción: el modelo puede integrarse en pipelines de CI/CD o asistentes de repositorio que requieren razonamiento multi-paso y tool calling, aprovechando sus 3B parámetros activos para mantener latencia contenida frente a densos de 27B-31B.
-- Despliegue en infraestructura Hygon: organizaciones con aceleradores DCU pueden usar la imagen FlagOS-Hygon y el checkpoint safetensors para levantar un servidor vLLM en minutos, sin reescribir el stack de inferencia.
-- Asistencia conversacional multi-turno: el endpoint compatible con OpenAI permite conectar el modelo a interfaces tipo AnythingLLM para atención al usuario, con la ventana de contexto que determine la configuración de despliegue.
-- Análisis de documentos con componente visual: gracias a sus capacidades multimodales, puede emplearse en tareas de extracción y razonamiento sobre imágenes y texto combinados.
-- Migración y validación de stacks: el par de checkpoints (Nvidia-Origin vs Hygon-FlagOS) permite comparar la fidelidad numérica de FlagOS frente al stack nativo en GPQA-Diamond y ERQA antes de adoptar hardware alternativo.
-- Evaluación comparativa de modelos MoE: útil como referencia de 35B/3B activos para benchmarking interno frente a modelos densos de tamaño similar en tareas de razonamiento científico y codificación.
-- Servicio de API interna: con `--tp 4` y vLLM se puede exponer un servicio compatible con OpenAI para equipos de desarrollo que necesiten un modelo Apache 2.0 sin dependencia de proveedores externos.
+- Programación agéntica y asistencia a desarrolladores: el modelo está orientado a tareas de codificación en varios pasos; su tamaño activo de ~3B permite latencia baja en servidores compartidos, y el parser de razonamiento facilita separar el proceso interno de la respuesta final.
+- Análisis de documentos e imágenes en atención al cliente: la entrada multimodal junto a una ventana de hasta 262.144 tokens permite procesar tickets, capturas y conversaciones largas en un único contexto.
+- Pipelines de automatización con agentes en producción: la API compatible con OpenAI y el despliegue en contenedor permiten sustituir el backend de modelos en sistemas existentes sin cambiar el código cliente.
+- Despliegue sobre hardware alternativo a NVIDIA: organizaciones con aceleradores Hygon (DCU BW1000) pueden ejecutar un MoE de 35B sin reescribir la pila, usando la imagen FlagOS-Hygon y la configuración de tensor-parallel 4.
+- Evaluación comparativa y auditoría de software: la model card publica comparativas con la pila nativa de NVIDIA, útil para equipos que validan la consistencia numérica tras portar un modelo a otra plataforma.
+- Aplicaciones multilingües chino-inglés: traducción, resumen y generación de contenido en ambos idiomas dentro de una misma conversación multi-turno.
+- Prototipado rápido con AnythingLLM: la guía incluye los pasos de configuración para conectar el modelo a un cliente de escritorio con interfaz gráfica.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Qwen3.6-35B-A3B-nomtp-Nvidia-Origin | Qwen3.6-35B-A3B-nomtp-Hygon-FlagOS |
-|---|---|---|
-| GPQA-Diamond | 0,8283 | 0,8210 |
-| ERQA | 0,5875 | 0,5714 |
+La model card publica una tabla comparativa entre la pila nativa de NVIDIA y la pila FlagOS sobre Hygon:
 
-Los datos publicados corresponden únicamente a la validación de consistencia entre el stack nativo NVIDIA y el stack FlagOS sobre Hygon. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otras métricas estándar para este checkpoint.
+| Metrica | NVIDIA Origin | Hygon FlagOS |
+|---|---:|---:|
+| MMBench_EN | 91,6 | 91,1 |
+| MMStar | 78,93 | 77,87 |
+| GPQA_Diamond | no disponible | 82,1 |
+| ERQA | no disponible | 57,14 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 71,9 GB en safetensors (aproximadamente 16 bits), por lo que la inferencia en precisión original requiere al menos ~72 GB de memoria de acelerador, repartidos entre GPUs.
-- Configuración de referencia del autor: tensor parallelism de 4 (`--tp 4`) sobre aceleradores Hygon con la imagen FlagOS-Hygon y vLLM 0.13.0.
-- GPU recomendadas: aceleradores Hygon DCU con driver 6.3.22 y el stack DTK indicado; en el ecosistema NVIDIA serían necesarias varias A100/H100 para cubrir los ~72 GB en BF16.
-- Consumer GPU: no cabe en una sola GPU de consumo en BF16; requeriría cuantización a 4 bits (no publicada en este repo) para acercarse a los ~18-20 GB, lo que aún excede la mayoría de tarjetas de 16 GB.
-- Opciones de despliegue: vLLM 0.13.0 con `vllm-plugin-fl` sobre FlagOS; el ecosistema FlagOS también incluye FlagScale para entrenamiento e inferencia distribuida. No se documenta soporte de llama.cpp u Ollama para este checkpoint.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Referencia de despliegue documentada: 4 x Hygon DCU BW1000 con tensor-parallel-size 4 y BF16.
+- VRAM estimada: con BF16 y ~35,9B parámetros, el peso del modelo ronda los 72 GB, repartidos entre las 4 aceleradores (unos 18 GB por dispositivo), lo que cuadra con el tamaño del repositorio (71,9 GB). El servidor de ejemplo usa `--gpu-memory-utilization 0.9`.
+- No cabe en una GPU consumer de gama alta en BF16; haría falta cuantización (no documentada en el repositorio) o reparto en varias GPU.
+- Opciones de despliegue: vLLM 0.32.0 con el plugin `vllm-plugin-fl`, imagen Docker `harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:qwen3.6-35b-a3b-nomtp-hygon-20261220`, y un script alternativo con `--enforce-eager` para evitar el grafo compilado.
+- Otros frameworks (llama.cpp, Ollama, TGI) no se documentan en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B (este) | 35,95B | ~3B | no disponible | Apache 2.0 | safetensors + imagen FlagOS-Hygon |
-| Qwen3.5-35B-A3B | no disponible | ~3B | no disponible | no disponible | referenciado como predecesor |
-| Qwen3.5-27B (denso) | 27B | 27B | no disponible | no disponible | referenciado en la model card |
-| Gemma4-31B (denso) | 31B | 31B | no disponible | no disponible | referenciado en la model card |
+| Qwen3.6-35B-A3B-nomtp-Hygon-FlagOS | 35,9B totales / ~3B activos | 262.144 (config. de servidor) | MMBench_EN 91,1; MMStar 77,87; GPQA_Diamond 82,1 | Apache 2.0 | Hugging Face y ModelScope |
+| Qwen3.5-35B-A3B (predecesor) | 35B / ~3B activos | no disponible | Inferior según model card | no disponible | no disponible |
+| Qwen3.5-27B (denso) | 27B | no disponible | Comparable según model card | no disponible | no disponible |
+| Gemma4-31B (denso) | 31B | no disponible | Comparable según model card | no disponible | no disponible |
 
-Según el autor, Qwen3.6-35B-A3B supera a Qwen3.5-35B-A3B y compite con los densos Qwen3.5-27B y Gemma4-31B en codificación agéntica. No se dispone de cifras comparativas adicionales en la información proporcionada.
+Los datos de los modelos alternativos provienen únicamente de la comparación cualitativa de la model card; no se han publicado tablas comparativas detalladas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos; no hay métricas de factualidad publicadas para este checkpoint.
-- La longitud de contexto no está especificada, lo que impide garantizar ventanas largas en producción sin verificar la configuración del tokenizador y del servidor.
-- Idiomas soportados no disponibles; el ejemplo de invocación usa chino, pero no se confirma cobertura multilingüe.
-- El checkpoint está optimizado para el stack FlagOS sobre Hygon; en otros hardwares conviene validar la fidelidad numérica, ya que la propia model card reporta una degradación pequeña pero real (GPQA 0,8283 → 0,8210; ERQA 0,5875 → 0,5714).
-- El despliegue de referencia usa `--enforce-eager`, lo que puede reducir el throughput frente a modos con captura de grafos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y sin cláusulas de responsabilidad por parte del autor.
-- El número de descargas (25) y likes (0) indica una adopción aún muy baja; no hay evidencia comunitaria de robustez en producción.
+- Sesgos: no se documentan sesgos conocidos; el modelo está entrenado principalmente en chino e inglés, lo que puede degradar el rendimiento en otros idiomas no listados.
+- Riesgo de alucinación: como en cualquier LLM, no se reportan tasas específicas; en tareas factuales y multimodal se recomienda validación humana.
+- Idiomas: solo se declaran chino e inglés; el castellano no aparece en la lista de idiomas soportados.
+- Licencia: Apache 2.0 permite uso comercial, pero debe conservarse la atribución correspondiente; la model card no incluye restricciones adicionales explícitas.
+- El paquete está pensado para Hygon DCU BW1000; no se garantiza su funcionamiento directo sobre otras arquitecturas sin adaptación.
+- La configuración de compilación desactiva fusiones (`fuse_norm_quant`, `fuse_act_quant`, `fuse_attn_quant`) y existe una alternativa `--enforce-eager`; en producción conviene validar el rendimiento real sobre la pila compilada.
+- La documentación no cubre tool calling, function calling ni cuantización posterior, y el pipeline de la ficha de Hugging Face no está definido.
+- Confiando en la model card, las diferencias de rendimiento entre la pila FlagOS y NVIDIA son pequeñas pero no nulas (hasta ~1 punto en MMStar).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FlagRelease/Qwen3.6-35B-A3B-nomtp-hygon-FlagOS
-- AnythingLLM: https://anythingllm.com/
-- Triton (base de FlagGems): https://github.com/openai/triton
-- Megatron-LM (base de FlagScale): https://github.com/NVIDIA/Megatron-LM
-- vLLM (base del plugin de inferencia): https://github.com/vllm-project/vllm
+- Repositorio en Hugging Face: https://huggingface.co/FlagRelease/Qwen3.6-35B-A3B-nomtp-hygon-FlagOS
+- Baseline FlagEval (NVIDIA): https://flageval.baai.ac.cn/#/eval/detail?id=3903
+- Imagen Docker FlagOS-Hygon: harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:qwen3.6-35b-a3b-nomtp-hygon-20261220
+- Descarga vía ModelScope: `modelscope download --model FlagRelease/Qwen3.6-35B-A3B-nomtp-hygon-FlagOS`
+- Cliente AnythingLLM (referenciado): https://anythingllm.com/

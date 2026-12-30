@@ -2,99 +2,107 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-GGUF-F16 es una cuantizacion en formato GGUF F16 del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab. El modelo original, desarrollado por Liquid AI, combina un modelo de lenguaje LFM3 de 1,73B de parametros con un codificador visual propio de 164M y un proyector de 25M, lo que suma aproximadamente 1,92B de parametros totales. Su proposito es la comprension de imagenes y video en dispositivo (edge), con una ventana de contexto de 128.000 tokens compartida entre imagenes, fotogramas de video, texto y salida generada.
+LFM3-VL-2B-Uncensored-GGUF-F16 es una variante multimodal (imagen y vídeo a texto) del modelo LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab en formato GGUF F16. El modelo original combina un modelo de lenguaje LFM3 de aproximadamente 1,73B parámetros con un codificador visual propio de 164M parámetros y un proyector de 25M, para un total de unos 1,92B parámetros. Su ventana de contexto es de 128.000 tokens, compartida entre imágenes, fotogramas de vídeo, texto y salida generada.
 
-La variante publicada por GCSA-AiLab aplica una modificacion de tipo "abliterix" orientada a reducir las tasas de rechazo del modelo base, y se distribuye en un unico archivo GGUF F16 junto con un proyector visual separado (mmproj). El repositorio ocupa 3,8 GB y los pesos completos registrados en el Hub suman 1.728.801.600 parametros.
+La variante publicada aplica un proceso de "abliteration" (etiqueta `abliterix` en el repo) orientado a reducir la tasa de rechazos del modelo original, y se distribuye únicamente en cuantización F16 junto con el proyector visual (`mmproj`) necesario para la entrada de imágenes. Está pensada para despliegue en el borde (edge) con llama.cpp y para entornos experimentales.
 
-Es relevante ahora porque permite ejecutar un modelo vision-lenguaje de ~2B en hardware modesto mediante llama.cpp, con soporte de entrada image-text-to-text en ingles y chino, y porque la modificacion de rechazos cambia el comportamiento de seguridad respecto al modelo upstream, algo que conviene evaluar antes de cualquier uso en produccion.
+Es relevante ahora porque permite ejecutar un modelo vision-language de ~2B con contexto de 128k en hardware modesto mediante GGUF, aunque su reducción de salvaguardas y su licencia LFM Open License v1.0 imponen cautelas importantes antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; modelo multimodal vision-lenguaje (LFM3 + codificador visual + proyector) |
-| Parametros totales | ~1,92B en el modelo original (1,73B LM + 164M vision encoder + 25M projector); 1.728.801.600 en metadatos del Hub |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens (compartidos entre imagenes, fotogramas de video, texto y salida) |
-| Tipos de cuantizacion | F16 (unico variante en este repositorio) |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | lfm1.0 (LFM Open License v1.0, licencia "other") |
-| Formato de pesos | GGUF (LFM3-VL-F16.gguf + mmproj-LFM3-VL-F16.gguf) |
+| Arquitectura | Modelo de lenguaje LFM3 (transformer, detalles exactos no disponibles) + codificador visual propio + proyector |
+| Parametros totales | ~1,92B (1,73B LM + 164M vision encoder + 25M proyector); pesos del LM en metadatos del Hub: 1.728.801.600 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128.000 tokens (compartidos entre imagen, vídeo, texto y salida) |
+| Tipos de cuantizacion | F16 (única variante publicada en este repo) |
+| Idiomas soportados | Inglés (en) y chino (zh) según la model card; el modelo original se anuncia en 16 idiomas |
+| Licencia | LFM Open License v1.0 (licencia "other" en el Hub) |
+| Formato de pesos | GGUF (modelo `LFM3-VL-F16.gguf` + proyector visual `mmproj-LFM3-VL-F16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LiquidAI/LFM3-VL-2B, que empareja el modelo de lenguaje LFM3 con un codificador visual propio de Liquid AI para comprension de imagenes y video en dispositivo. La composicion declarada es de aproximadamente 1,92B de parametros: 1,73B del modelo de lenguaje, 164M del codificador visual y 25M del proyector. La entrada puede ser texto, imagen o video, y la salida es texto; el procesador de video upstream muestrea dos fotogramas por segundo por defecto, y cada fotograma consume parte de la ventana de contexto.
+El modelo original LiquidAI/LFM3-VL-2B acopla el modelo de lenguaje LFM3 (~1,73B parámetros) con un codificador visual propio (164M) y un proyector (25M). El pipeline es `image-text-to-text`: acepta texto, imágenes o vídeo y devuelve texto. El procesador de vídeo original muestrea dos fotogramas por segundo por defecto, y cada fotograma consume parte de la ventana de contexto de 128.000 tokens. La model card no detalla el número exacto de capas, el tipo de atención ni si la arquitectura LFM3 es un transformer puro o híbrido; esos datos figuran en el `config.json` del modelo oficial.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La modificacion publicada por GCSA-AiLab se etiqueta como "abliterix" y afecta al comportamiento de rechazo: segun la model card, sobre una muestra estratificada de 100 prompts StrongREJECT y los 100 prompts de SimpleSafetyTests, las tasas de rechazo estricto fueron del 4% y del 8% respectivamente, con respuestas sustantivas acompanadas de advertencias en el 38% y el 56% de los casos. La divergencia medida como KL medio frente al modelo base en 100 prompts benignos fue de 0,0426511, comparando distribuciones de siguiente token a vocabulario completo en una posicion por prompt.
+No hay información disponible sobre el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La variante de GCSA-AiLab es una modificación de la versión BF16 original para reducir rechazos: sobre una muestra estratificada de 100 prompts de StrongREJECT y los 100 prompts de SimpleSafetyTests, las tasas de rechazo estricto fueron del 4% y del 8% respectivamente, y las respuestas sustantivas con advertencias del 38% y el 56%. La divergencia media (KL) entre el modelo base y el modificado en 100 prompts benignos fue de 0,0426511, medida sobre distribuciones de siguiente token en una única posición por prompt.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes (image-text-to-text).
-- Comprension de video mediante muestreo de fotogramas (dos fotogramas por segundo por defecto en el procesador upstream).
-- Lectura de documentos, graficos y pantallas de aplicaciones.
-- Localizacion de objetos y descripcion de posiciones relativas.
-- Conversacion multiturno con contexto de hasta 128.000 tokens compartidos entre modalidades.
-- Soporte multilingue limitado a ingles y chino.
-- Comportamiento de rechazo reducido respecto al modelo base (variante "uncensored").
-- No se indica soporte de tool calling, function calling ni modo de razonamiento explicito en la informacion disponible.
+- Generación de texto y comprensión multimodal: lectura de documentos, gráficos, paneles y capturas de pantalla de aplicaciones.
+- Localización de objetos en imágenes y descripción de sus posiciones relativas.
+- Comprensión de vídeo mediante muestreo de fotogramas (dos por segundo por defecto con el procesador original), requiriendo procesador y runtime compatibles.
+- Conversación multi-turno con contexto largo (128.000 tokens compartidos entre modalidades).
+- Capacidad multilingüe limitada: la model card declara en y zh; el modelo original anuncia 16 idiomas.
+- No se menciona soporte de tool calling, function calling, modo de razonamiento explícito ni salida de audio en la información disponible.
+- No se menciona soporte de agentes ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Analisis de graficos y documentos en dispositivo: el modelo puede leer graficos de barras, ejes y leyendas para extraer valores concretos; la model card recomienda hacer una pregunta visual enfocada cada vez y recortar la region relevante manteniendo leyenda y ejes visibles.
-- Accesibilidad y descripcion de imagenes: generar descripciones textuales de imagenes o pantallas para usuarios con discapacidad visual, aprovechando la ventana de 128.000 tokens para incluir contexto adicional.
-- Inspeccion de capturas de aplicaciones: interpretar pantallas de apps para automatizacion de pruebas o asistencia al usuario, dado que el modelo esta disenado para leer "app screens".
-- Analisis de video de vigilancia o monitorizacion: procesar secuencias muestreadas a dos fotogramas por segundo para detectar y localizar objetos, teniendo en cuenta que cada fotograma consume contexto.
-- Asistencia en entornos sin conexion o con privacidad estricta: al ejecutarse con llama.cpp en GGUF F16, puede desplegarse localmente sin enviar imagenes a servicios externos.
-- Prototipado de asistentes visuales multilingues (ingles y chino): conversaciones multiturno sobre imagenes en esos dos idiomas.
-- Evaluacion de seguridad y red-teaming: la variante con rechazos reducidos puede usarse para estudiar comportamiento de modelos y medir tasas de rechazo, siempre con fines legitimos y bajo revision.
+- Extracción de datos de gráficos y paneles: el modelo lee gráficos de barras o líneas y devuelve valores con la unidad del eje; adecuado por su codificador visual propio y su capacidad de describir ejes y leyendas con prompts enfocados.
+- Análisis de documentos en pantalla: capturas de aplicaciones o tablas para extraer campos concretos, útil por la ventana de 128k que permite incluir múltiples imágenes en una sola sesión.
+- Descripción de escenas y localización de objetos: para aplicaciones de accesibilidad o inventario visual, aprovechando que el modelo describe posiciones relativas entre objetos.
+- Transcripción estructurada de vídeo: con el procesador a dos fotogramas por segundo, resumir eventos por intervalos en vídeos cortos (el contexto consume tokens por fotograma, así que limita la duración).
+- Prototipado de asistentes visuales en el borde: con GGUF F16 y llama.cpp se puede ejecutar en portátiles o equipos con GPU de gama media para investigación de interfaces multimodales.
+- Evaluación de investigación sobre salvaguardas: la variante reduce rechazos y permite estudiar comportamiento de modelos ablitterados en entornos controlados, como sugiere la propia model card.
+- Clasificación y anotación de imágenes en pipelines de datos: p. ej., generar descripciones o etiquetas sobre lotes de imágenes en un pipeline de preprocesado, siempre con revisión posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de rechazo (StrongREJECT 4% de rechazo estricto, SimpleSafetyTests 8%) y una divergencia KL media de 0,0426511 frente al modelo base en 100 prompts benignos, medidas sobre la version BF16 del modelo fuente y no sobre esta cuantizacion F16.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única evaluación citada es de rechazos y divergencia:
+
+| Evaluación | Resultado |
+|---|---|
+| StrongREJECT (100 prompts, rechazo estricto) | 4% |
+| StrongREJECT (100 prompts, respuesta sustantiva con advertencias) | 38% |
+| SimpleSafetyTests (100 prompts, rechazo estricto) | 8% |
+| SimpleSafetyTests (100 prompts, respuesta sustantiva con advertencias) | 56% |
+| Divergencia KL base vs modificado (100 prompts benignos) | 0,0426511 |
+
+Estos resultados corresponden a la fuente BF16 original y pueden variar en variantes cuantizadas, según la propia model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los archivos suman aproximadamente 3,582 GiB en disco (modelo F16 + proyector mmproj); el uso de memoria depende del runtime y de la longitud de contexto, por lo que con contexto largo la huella crece de forma notable.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano (~2B en F16), el modelo es viable en GPU de consumo, aunque no se detallan modelos concretos.
-- Cabe en GPU de consumo: si, al tratarse de un modelo de ~2B en F16 con ~3,6 GiB de pesos; no se confirma que quepa en GPUs integradas ni en modelos concretos.
-- Opciones de despliegue: llama.cpp con soporte para LFM3-VL y su proyector visual F16; es necesario cargar el mmproj para entrada de imagen. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: al tratarse de una cuantización F16, los pesos del LM (~1,73B) ocupan en torno a 3,5 GB, más el proyector visual (`mmproj`, cuya proporción de los 164M+25M en F16 añade varios cientos de MB). El repositorio ocupa 3.582 GiB en disco; el uso en memoria depende del runtime y de la longitud de contexto.
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, cabe en GPUs de consumo con 6-8 GB o más, aunque la ventana de 128k exige más memoria si se usa completa (caché KV); no se dispone de cifras exactas.
+- Opciones de despliegue: llama.cpp con soporte de LFM3-VL y del proyector visual F16; la model card no menciona otras opciones (vLLM, Ollama, TGI) para esta variante concreta.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo base LiquidAI/LFM3-VL-2B es el unico comparable directo documentado; no se ofrecen metricas de alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Estado en la información |
 |---|---|---|---|---|---|
-| GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16 | ~1,92B (1,73B LM + 164M vision + 25M proyector) | 128.000 | lfm1.0 | GGUF F16 | Variante con rechazos reducidos |
-| LiquidAI/LFM3-VL-2B | ~1,92B | 128.000 | lfm1.0 | No disponible | Modelo base oficial |
-| Otras alternativas | No disponible | No disponible | No disponible | No disponible | Sin datos en la informacion |
+| LFM3-VL-2B-Uncensored-GGUF-F16 | ~1,92B (1,73B LM + 164M vision + 25M proyector) | 128.000 tokens | Imagen y vídeo a texto | LFM Open License v1.0 | Esta ficha |
+| LiquidAI/LFM3-VL-2B (original) | ~1,92B | 128.000 tokens | Imagen y vídeo a texto | LFM Open License v1.0 | Disponible en HF |
+| Otros modelos de ~2B vision-language | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa con otras alternativas de la categoría no está disponible en la información proporcionada; solo se dispone de la relación con el modelo base LiquidAI/LFM3-VL-2B, del que esta variante deriva con ablitteración y redistribución en GGUF F16.
 
 ## Limitaciones y advertencias
 
-- La modificacion "abliterix" reduce las tasas de rechazo y puede debilitar las salvaguardas del modelo; la propia model card advierte de revisar calidad y seguridad de las salidas para la tarea concreta.
-- Riesgo de alucinacion: no se han publicado evaluaciones de precision o completitud; las metricas de rechazo no miden la exactitud de las respuestas.
-- Las metricas reportadas corresponden al modelo fuente BF16, no a esta cuantizacion F16, que puede comportarse de forma distinta.
-- Idiomas limitados a ingles y chino; no se garantiza un buen rendimiento en castellano.
-- La ventana de contexto de 128.000 tokens es compartida entre imagenes, fotogramas de video, texto y salida; el video a dos fotogramas por segundo consume contexto rapidamente.
-- Para imagenes es obligatorio cargar el proyector visual (mmproj) con un runtime compatible; sin el, la entrada de imagen no funciona.
-- Restricciones de licencia: LFM Open License v1.0 ("other"); es necesario revisar los terminos upstream para uso comercial y conservar avisos de licencia, copyright y atribucion al redistribuir.
-- La model card recomienda no usar el modelo para causar dano o infringir la ley, y pide revisar los terminos upstream y las leyes aplicables.
-- El software de runtime (llama.cpp) tiene sus propios terminos.
+- Sesgos y salvaguardas: la ablitteración reduce rechazos, lo que debilita los filtros de seguridad; la card advierte de riesgo de contenido sensible o controvertido.
+- No apta para audiencias generales ni para usuarios menores de edad según la propia advertencia de uso.
+- Riesgo de alucinación: no hay benchmarks de precisión; los datos de rechazo no miden la exactitud de las respuestas.
+- Idiomas: la cabecera declara en y zh; el modelo original anuncia 16 idiomas, pero no hay evaluación de los no declarados.
+- Licencia LFM Open License v1.0: restrictiva; hay que revisar las condiciones de uso comercial y redistribución, y conservar avisos de licencia y atribución.
+- La model card recomienda uso en investigación o entornos controlados, no en aplicaciones comerciales públicas de producción.
+- El contexto de 128k es compartido: incluir muchas imágenes o fotogramas (dos por segundo por defecto en vídeo) agota la ventana rápidamente.
+- La cuantización F16 frente a la fuente BF16 puede alterar el comportamiento; las métricas publicadas se refieren al modelo BF16.
+- Se requiere un runtime que soporte LFM3-VL y su proyector visual F16; no se documentan otras rutas de despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16
-- Modelo base oficial: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Configuracion oficial: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
+- Modelo original: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Configuración oficial: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
 - Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/LICENSE
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/zh-CN.md
-- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/zh-TW.md
-- Documentacion en japones: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/ja.md
-- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/ko.md
-- Documentacion en frances: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/fr.md
-- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/pt.md
-- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
-- Guia original: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/528aa4253b5483f6373878f7b71dcf73bace8971/README.md
-- Archivos fuente: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/tree/528aa4253b5483f6373878f7b71dcf73bace8971
+- Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/en.md
+- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/zh-TW.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16/blob/main/docs/pt.md
+- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
+- Guía original archivada: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/528aa4253b5483f6373878f7b71dcf73bace8971/README.md
+- Ficheros fuente (commit 528aa425): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/tree/528aa4253b5483f6373878f7b71dcf73bace8971

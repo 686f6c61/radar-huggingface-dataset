@@ -2,95 +2,103 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct-Mobilint-ARIES es un paquete cuantizado del modelo meta-llama/Llama-3.2-1B-Instruct preparado por Xylolabs en formato `.mxqpack` para ejecutarse sobre la NPU Mobilint ARIES (MLA100). No es un modelo nuevo: es una distribucion de pesos optimizada para hardware de inferencia dedicado, con varios bundles que intercambian precision, tamano y velocidad (W8A16, W8A8 y una variante con cabeza de salida de 6 bits).
+Llama-3.2-1B-Instruct-Mobilint-ARIES es un paquete de pesos cuantizados del modelo meta-llama/Llama-3.2-1B-Instruct empaquetados en formato `.mxqpack` para su ejecución sobre el NPU Mobilint ARIES (MLA100). Lo publica Xylolabs (Jiyong Youn, hletrd) como proyecto comunitario independiente, sin afiliación ni patrocinio de Mobilint, Inc. El objetivo es permitir la inferencia en hardware NPU de borde mediante el runtime `mblt-open-runtime` y el compilador `mblt-open-compiler`, en lugar de GPU convencionales.
 
-El repositorio agrupa cinco variantes, todas construidas con el compilador `aries-open-compiler` (Global8 W8A16 v0.1.2, Global8 W8A8 v0.1.1 y el resto v0.1.0), con tamanos de entre 1,72 GB y 1,79 GB y aproximadamente 1,1 a 1,2 GiB de DRAM en la NPU. La variante mas pequena y rapida mantiene una divergencia KL de 0,0011 frente al modelo en BF16 y un 97,66 % de coincidencia top-1, lo que la hace relevante para despliegue local de baja potencia.
+El repositorio agrupa cinco variantes de cuantización (W8A16 y W8A8, con configuraciones Global8, head de 6 bits, Hadamard y 4-core) que ocupan entre 1,72 GB y 1,79 GB en disco y entre 1.131 MiB y 1.213 MiB de DRAM del NPU. Todos los paquetes derivan del checkpoint `9213176726` del modelo base de Meta, de aproximadamente 1.240 millones de parámetros y 128.000 tokens de contexto.
 
-Su interes ahora es la ejecucion en NPU con consumo medido (22,99-24,53 W y 0,533-0,655 J/token en las pruebas del autor sobre MLA100), una alternativa a GPU para inferencia de texto en entornos con restricciones termicas o energeticas.
+Su relevancia es acotada pero específica: permite desplegar un modelo instructivo multilingüe (inglés, coreano y multilingüe) sobre aceleradores ARIES con consumo energético medido de entre 22,99 W y 24,53 W y tasas de generación de entre 35,09 y 46,03 tokens por segundo, con métricas de degradación explícitas (KL, top-1, MMLU) publicadas para cada variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only del modelo base Llama 3.2 1B Instruct (detalles de capas no disponibles en la informacion) |
-| Parametros totales | 1B en el modelo base; no se detalla el recuento tras la cuantizacion |
+| Arquitectura | Transformer decoder-only (Llama 3.2), empaquetado para NPU ARIES en formato propietario `mxqpack` |
+| Parametros totales | Aproximadamente 1.240 millones (modelo base Llama-3.2-1B-Instruct); no se indica el recuento exacto en la información disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | W8A16 con cabeza de 6 bits y Global8; W8A16 Global8 con m64/h4; W8A16 con Hadamard s8; W8A8 Global8; W8A8 4-core |
-| Idiomas soportados | Ingles, coreano y multilingue (segun etiquetas del repositorio) |
+| Longitud de contexto | 128.000 tokens (heredada del base Llama-3.2-1B-Instruct; no se especifica si el runtime la soporta completa) |
+| Tipos de cuantizacion | W8A16 (pesos INT8, activaciones FP16) y W8A8; variantes Global8, head de 6 bits, Hadamard y 4-core |
+| Idiomas soportados | Inglés, coreano y multilingüe |
 | Licencia | Llama 3.2 Community License Agreement (con Acceptable Use Policy) |
-| Formato de pesos | `.mxqpack` (formato propietario de Mobilint ARIES para bundles NPU) |
+| Formato de pesos | `.mxqpack` (formato propietario de Mobilint/Xylolabs), cinco ficheros en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama-3.2-1B-Instruct, un transformer decoder-only de 1.000 millones de parametros publicado por Meta e instruido mediante fine-tuning. Esta distribucion no aplica entrenamiento adicional: solo cuantiza y empaqueta los pesos de la revision `9213176726` del modelo base.
+El modelo es una cuantización post-entrenamiento del checkpoint oficial `meta-llama/Llama-3.2-1B-Instruct` (revisión `9213176726`). La arquitectura subyacente es la de Llama 3.2 1B: transformer decoder-only denso con Grouped Query Attention y RoPE. No se ha reentrenado ni ajustado el modelo; no hay datos de pretraining, RLHF o DPO propios en la información disponible.
 
-La cuantizacion se realiza con `aries-open-compiler`, con variantes que emplean esquemas Global8 (W8A16 y W8A8), un prefijo Hadamard con precision s8 y, en el bundle mas reciente (22 de diciembre de 2026), una cabeza de salida en 6 bits (`w6head`). Los pesos resultantes se empaquetan en archivos `.mxqpack` que consume el runtime `aries-rt` sobre el dispositivo `/dev/aries0` de la NPU ARIES MLA100.
+La innovación técnica está en el proceso de empaquetado y cuantización: los `.mxqpack` se generaron con builds de desarrollo de `mblt-open-compiler` anteriores a `v0.1.2` (Global8 W8A16), `v0.1.1` (Global8 W8A8) y `v0.1.0` (resto). Se publican cinco configuraciones: `w8a16o16_w6head_global8` (W8A16 con head de salida de 6 bits), `w8a16o16_global8_m64_h4` (W8A16 Global8 con bloque 64 y 4 cabezas), `w8a16o16_hadamard_s8` (W8A16 con transformación Hadamard y escala 8), `w8a8_global8` y `w8a8_4core`. Las métricas de calidad se calculan frente a BF16 con 2.048 tokens de WikiText-2, firmaware MLA100 `1.2.8` y decodificación greedy `tg128`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct, con soporte de chat via `aries-rt pack-llm --chat`.
-- Razonamiento basico y respuesta a preguntas (el autor reporta MMLU 48,6-48,8 % en los bundles W8A16).
-- Capacidades multilingues declaradas: ingles, coreano y cobertura multilingue segun las etiquetas del repositorio.
-- Inferencia en NPU de baja potencia con metricas de consumo y JPL/token publicadas por el autor.
-- No se documentan en la informacion proporcionada capacidades de vision, audio, tool calling ni agentes.
+- Generación de texto instructiva con decodificación greedy (también soporta `--chat` en el runtime).
+- Razonamiento básico y respuesta a preguntas (QA) en inglés y coreano; en los benchmarks internos se reportan 6/8 y 7/8 aciertos de QA para las variantes Hadamard y 4-core.
+- Generación de código y matemáticas: capacidades heredadas del modelo base, aunque no se publican resultados específicos de HumanEval o GSM8K para los paquetes cuantizados.
+- Multilingüismo heredado del modelo base de Meta (inglés, coreano y otros idiomas declarados como "multilingual"), con advertencia de que la cuantización puede degradar idiomas distintos del inglés.
+- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think); el modelo base Llama 3.2 1B tampoco los incorpora de serie.
+- Inferencia en NPU con perfiles medidos (prefill ms por 128 tokens, throughput `tg128` en tokens por segundo, potencia en vatios y energía por token).
 
 ## Casos de uso
 
-- Asistente conversacional local en dispositivos con NPU ARIES MLA100: el modelo puede servir respuestas de chat de contexto corto con un consumo medido de 22,99-24,53 W y sin GPU dedicada.
-- Inferencia en el borde con restricciones energeticas: los bundles de aproximadamente 1,72-1,79 GB y 1,1-1,2 GiB de DRAM NPU encajan en sistemas embebidos que no pueden sostener una GPU de escritorio.
-- Generacion de texto en tiempo real para pantallas o interfaces: con 42,72-46,03 tok/s en `tg128` sobre MLA100, es viable para respuestas interactivas de menos de 100 tokens.
-- Clasificacion y etiquetado ligero de texto en produccion: el modelo a 1B con MMLU cercano al 48 % permite tareas de extraccion o resumen simple con latencia baja.
-- Prototipado de pipelines de inferencia en NPU: el repositorio incluye cinco bundles con compensaciones distintas de precision, tamano y velocidad, utiles para calibrar calidad frente a rendimiento antes de desplegar.
-- Experimentacion academica con cuantizacion W8A16/W8A8 y comparativa de divergencia KL frente a BF16, dado que el autor publica `accuracy-by-size.csv` y `BENCHMARKS.md` con medidas reproducibles.
+- Asistentes conversacionales en dispositivos de borde: el modelo corre en NPU ARIES con 1.131 MiB de DRAM y 24 W, adecuado para dispositivos con poca memoria y presupuesto térmico limitado, gestionando conversaciones multi-turno con `--chat`.
+- Generación de texto en inglés y coreano en aplicaciones locales: la inclusión explícita del coreano en la metadata permite soportar productos bilingües en mercados de Asia oriental sin salida a la nube.
+- Clasificación y respuesta a preguntas (QA) de dominio acotado: los paquetes reportan 6/8 y 7/8 aciertos en QA con transparencia sobre la degradación, útil para tareas de baja cardinalidad y con verificación humana.
+- Prototipado de pipelines de inferencia sobre NPU: los `.mxqpack` y los scripts `aries-rt pack-llm` permiten validar latencia (por ejemplo, `pp128 94 ms`, 46,03 tok/s) y consumo energético antes de llevar una aplicación a producción.
+- Evaluación de cuantización en hardware real: la disponibilidad de cinco variantes con KL, top-1 y MMLU permite medir la relación calidad/tamaño/energía con datos publicados (`BENCHMARKS.md`, CSV, MANIFEST).
+- Despliegue embebido en entornos con restricciones de conectividad: el modelo es autosuficiente en un único NPU y no requiere GPU, lo que facilita instalaciones aisladas.
+- Prototipado con agentes de código: el quickstart mediante prompt para agentes (`Run ... in aries-rt`) permite automatizar el arranque del modelo dentro de flujos de CI o entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor frente a BF16 sobre 2.048 tokens de WikiText-2, en MLA100 (PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5-5200, Ubuntu 26.04.1), decodificacion greedy `tg128`:
+Se reportan métricas de calidad y rendimiento en la model card, medidas sobre WikiText-2 (2.048 tokens), firmware MLA100 `1.2.8` y decodificación greedy `tg128`:
 
-| Bundle | Precision | Tamano | DRAM NPU | KL | Top-1 | MMLU | Prefill / tg128 | Potencia | Eficiencia |
-|---|---|---:|---:|---|---:|---:|---|---:|---:|
-| `llama32_1b_w8a16o16_w6head_global8.mxqpack` | W8A16, W6 head, Global8 | 1,72 GB | 1.131 MiB | 0,0011 (0,0014 live) | 97,66 % | 48,8 % | pp128 94 ms / 46,03 tok/s | 24,53 W | 0,533 J/tok |
-| `llama32_1b_w8a16o16_global8_m64_h4.mxqpack` | W8A16, Global8 | 1,79 GB | 1.194 MiB | 0,0005 (0,0008 live) | 98,34 % | 48,6 % | pp128 94 ms / 43,58 tok/s | 24,42 W | 0,560 J/tok |
-| `llama32_1b_w8a16o16_hadamard_s8.mxqpack` | W8A16, Hadamard s8 | 1,79 GB | 1.213 MiB | 0,0014 (0,0019 live) | 97,85 % | 6/8 QA | pp74 1.637 ms / 35,09 tok/s | 22,99 W | 0,655 J/tok |
-| `w8a8/llama32_1b_w8a8_global8.mxqpack` | W8A8, Global8 | 1,79 GB | 1.192 MiB | 0,0105 (0,0134 live) | 92,29 % | no disponible | pp128 74 ms / 42,72 tok/s | 24,27 W | 0,568 J/tok |
-| `w8a8/llama32_1b_w8a8_4core.mxqpack` | W8A8, 4-core | 1,78 GB | 1.196 MiB | 0,0132 | 92,58 % | 7/8 QA | pp74 1.570 ms / 36,88 tok/s | no disponible | no disponible |
+| Paquete | Precisión | Tamaño | DRAM NPU | KL | Top-1 | MMLU | Prefill / `tg128` | Potencia | Energía |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|
+| `w8a16o16_w6head_global8` | W8A16, head 6 bits, Global8 | 1,72 GB | 1.131 MiB | 0,0011 (0,0014 live) | 97,66 % | 48,8 % | `pp128` 94 ms / 46,03 tok/s | 24,53 W | 0,533 J/tok |
+| `w8a16o16_global8_m64_h4` | W8A16, Global8 | 1,79 GB | 1.194 MiB | 0,0005 (0,0008 live) | 98,34 % | 48,6 % | `pp128` 94 ms / 43,58 tok/s | 24,42 W | 0,560 J/tok |
+| `w8a16o16_hadamard_s8` | W8A16 | 1,79 GB | 1.213 MiB | 0,0014 (0,0019 live) | 97,85 % | 6/8 QA | `pp74` 1.637 ms / 35,09 tok/s | 22,99 W | 0,655 J/tok |
+| `w8a8_global8` | W8A8, Global8 | 1,79 GB | 1.192 MiB | 0,0105 (0,0134 live) | 92,29 % | — | `pp128` 74 ms / 42,72 tok/s | 24,27 W | 0,568 J/tok |
+| `w8a8_4core` | W8A8, 4-core | 1,78 GB | 1.196 MiB | 0,0132 | 92,58 % | 7/8 QA | `pp74` 1.570 ms / 36,88 tok/s | — | — |
 
-Ocupacion de NPU reportada: 91,5 % en el bundle `global8_m64_h4`, 91,3 % en `hadamard_s8` y `w8a8_global8`, y 90,9 % en `w8a8_4core`.
+No se publican resultados de HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Mobilint ARIES MLA100, con `/dev/aries0` y el runtime `aries-rt` v0.1.5 o superior. El bundle de 4 nucleos requiere v0.1.4 como minimo.
-- DRAM en NPU: entre 1.131 MiB y 1.213 MiB segun el bundle.
-- Tamano en disco de los pesos: 1,72-1,79 GB por bundle; el repositorio completo ocupa 8,9 GB.
-- Plataforma de referencia del autor: PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X (6C/12T), placa B850, 64 GB DDR5-5200, Ubuntu 26.04.1 LTS.
-- No se especifican requisitos de GPU ni compatibilidad con CUDA, llama.cpp, Ollama, vLLM o TGI: el formato `.mxqpack` y la libreria `mobilint` apuntan exclusivamente a la NPU ARIES.
-- Rendimiento observado: hasta 46,03 tok/s en `tg128` con 24,53 W y 0,533 J/token en el bundle mas pequeno; el prefill de 128 tokens ronda los 94 ms en los bundles `global8`.
+- VRAM/DRAM de NPU: 1.131 a 1.213 MiB según la variante (frente a 1,72–1,79 GB de tamaño en disco).
+- Acelerador requerido: NPU Mobilint ARIES (MLA100), accesible como `/dev/aries0`. No es un modelo desplegable en GPU CUDA sin reconversión al peso original.
+- Software: `aries-open-driver` y `aries-rt` del repositorio `mblt-open-runtime` (v0.1.5 o superior; el fichero 4-core requiere v0.5.0 o xyloNPU v0.2.3).
+- GPU recomendadas: no aplica; el formato `.mxqpack` no es ejecutable en A100, H100, RTX 4090 u otras GPU convencionales según la información disponible.
+- Cabida en GPU de consumo: no; el modelo está orientado exclusivamente a NPU.
+- Despliegue: `aries-rt pack-llm` con el runtime oficial; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput medidos: `pp128` de 94 ms y 73–46,03 tok/s en `tg128` para las variantes W8A16; `pp128` 74 ms y 42,72 tok/s para W8A8 Global8; 35,09–36,88 tok/s para las variantes Hadamard y 4-core con `pp74`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Formato |
 |---|---|---|---|---|---|
-| Llama-3.2-1B-Instruct-Mobilint-ARIES | 1B | no disponible | Llama 3.2 Community License | Hugging Face (Xylolabs), requiere NPU ARIES | Cuantizado W8A16/W8A8, MMLU ~48,8 %, 43-46 tok/s en MLA100 |
-| meta-llama/Llama-3.2-1B-Instruct | 1B | 128.000 tokens (modelo base) | Llama 3.2 Community License | Hugging Face (Meta) | Version oficial en BF16/FP16, sin cuantizar; se ejecuta en GPU o CPU |
-| Otros bundles `.mxqpack` de Xylolabs | 1B (base Llama 3.2) | no disponible | Llama 3.2 Community License | Hugging Face | Diferentes configuraciones de cuantizacion para MLA100; el presente repositorio agrupa cinco variantes |
+| Llama-3.2-1B-Instruct-Mobilint-ARIES (este) | ~1,24 B | 128.000 tokens | Llama 3.2 Community | NPU ARIES (MLA100) | `.mxqpack` |
+| meta-llama/Llama-3.2-1B-Instruct | ~1,24 B | 128.000 tokens | Llama 3.2 Community | GPU/CPU genéricas | safetensors |
+| Variantes GGUF de Llama-3.2-1B-Instruct | ~1,24 B | 128.000 tokens | Llama 3.2 Community | CPU, GPU consumer | GGUF |
+
+No se dispone de modelos directamente comparables en formato NPU ARIES publicados en la información proporcionada; la comparativa se limita al modelo base y a sus formatos alternativos, de los que este paquete se diferencia por el soporte de hardware y el runtime.
 
 ## Limitaciones y advertencias
 
-- El modelo solo es ejecutable sobre NPU Mobilint ARIES MLA100 con `aries-open-driver` y `aries-rt`; no hay soporte documentado para GPU, CPU estandar ni runtimes genericos como llama.cpp, vLLM u Ollama.
-- El formato `.mxqpack` y la libreria `mobilint` implican dependencia de un ecosistema propietario y de una version concreta del runtime.
-- `aries-rt` anterior a v0.1.5 tokeniza incorrectamente tailandes, hindi y otros alfabetos; el bundle de 4 nucleos falla en runtimes anteriores a v0.1.4 por un error de DDR de 56 MiB por banco.
-- Licencia Llama 3.2 Community License con Acceptable Use Policy: el uso comercial esta restringido por los terminos de Meta y debe revisarse antes de desplegar.
-- La cuantizacion W8A8 degrada notablemente la calidad frente a W8A16: divergencia KL 0,0105 frente a 0,0011-0,0014 y top-1 92,29 % frente a 97,66-98,34 %.
-- Es un proyecto comunitario independiente de Xylolabs, no afiliado ni respaldado por Mobilint; el autor es Jiyong Youn (hletrd).
-- El modelo base es de 1B con MMLU cercano al 48 %, adecuado para tareas ligeras pero limitado para razonamiento complejo, matematicas o generacion de codigo extenso.
-- Riesgo de alucinacion propio de un modelo de 1B cuantizado; no se publican evaluaciones de sesgo en la informacion disponible.
+- Dependencia exclusiva de hardware y software: requiere NPU ARIES (MLA100) y las versiones concretas de `mblt-open-runtime`; no se garantiza soporte fuera de ese entorno.
+- Degradación por cuantización: en W8A8 el KL sube hasta 0,0132 y el top-1 baja al 92,29 %, una pérdida notable frente a W8A16 (KL 0,0005–0,0014, top-1 97,66–98,34 %).
+- Riesgo de alucinación y sesgos heredados del modelo base Llama 3.2 1B, sin ajustes de seguridad adicionales documentados.
+- Idiomas: capacidades multilingües declaradas, pero el coreano y el inglés son los idiomas con evidencia explícita; otros idiomas pueden degradarse más con la cuantización.
+- Licencia: Llama 3.2 Community License con Acceptable Use Policy; existen restricciones para uso comercial (por ejemplo, umbrales de usuarios activos mensuales) que deben revisarse antes de producción.
+- Proyecto comunitario independiente: no está afiliado, patrocinado ni respaldado por Mobilint, Inc.; las marcas Mobilint y ARIES son de Mobilint, Inc.
+- Los builds de `mblt-open-compiler` empleados son versiones de desarrollo anteriores a v0.1.2, lo que puede afectar a la reproducibilidad futura de los paquetes.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de despliegue en producción.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento, por lo que no deben asumirse en aplicaciones que dependan de ellas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-1B-Instruct-Mobilint-ARIES
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct/tree/9213176726f574b556790deb65791e0c5aa438b6
-- Runtime aries-open-runtime: https://github.com/XylolabsInc/aries-open-runtime
-- Repositorio npu-benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio tensix-bfp-gptq: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/
-- Documentacion asociada en el repo: `BENCHMARKS.md`, `accuracy-by-size.csv`, `MANIFEST`, `LICENSE.txt`, `USE_POLICY.md`, `NOTICE` (disponibles en la raiz del repositorio de Hugging Face)
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/llama-3.2-1b-instruct-mobilint-aries/
+- Runtime `mblt-open-runtime`: https://github.com/XylolabsInc/mblt-open-runtime
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia Llama 3.2 Community: `LICENSE.txt` en el repositorio
+- Política de uso aceptable: `USE_POLICY.md` en el repositorio

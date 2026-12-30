@@ -5,7 +5,7 @@
   "author": "Dhruv1000",
   "url": "https://huggingface.co/Dhruv1000/TSRDA",
   "created_at": "2026-08-26T04:28:27.000Z",
-  "updated_at": "2026-11-11T02:55:48.000Z",
+  "updated_at": "2026-12-24T11:51:11.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 33358755889,
+  "storage_bytes": 33360003430,
   "storage_human": "33.4 GB",
   "context_length": null,
   "base_model": null,
@@ -40,22 +40,11 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-12-23T03:12:23.311Z",
-  "removal_pattern": "isolated",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dhruv1000/TSRDA · Hugging Face",
-      "url": "https://huggingface.co/Dhruv1000/TSRDA",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Dhruv1000/TSRDA at main - Hugging Face",
-      "url": "https://huggingface.co/Dhruv1000/TSRDA/tree/main",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

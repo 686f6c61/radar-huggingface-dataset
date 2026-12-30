@@ -1,108 +1,90 @@
 # Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4
 
 ## Resumen
-Muse-Glimmer-1.5-30B-Uncensored-NVFP4 es una exportación cuantizada en NVFP4 del modelo multimodal Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicada por Xylolabs. Se trata de un transformer causal denso de unos 29,6 B de parámetros con un codificador de percepción dedicado (visión) y soporte nativo de imagen y vídeo, orientado a flujos agénticos, código y despliegue local.
 
-El checkpoint subyacente está "abliterado" (sin rechazos): la model card informa de 0 rechazos en 200 prompts de HarmBench, 0 de 26 en modo pensamiento, 0 de 50 de XSTest y 0 de 200 de Alpaca, con una KL media de 0,0592 frente al original. Esta variante NVFP4 reduce el tamaño del repositorio a 21,5 GB, con capas MLP de texto en W4A4 y capas de atención y salida en W4A16 NVFP4 (tamaño de bloque 16), manteniendo el encoder de visión y los embeddings en BF16 para compatibilidad con vLLM.
+Muse-Glimmer-1.5-30B-Uncensored-NVFP4 es una cuantizacion NVFP4 (FP4 de 4 bits con escalado por bloques, segun el formato de NVIDIA ModelOpt) del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario Xylolabs en Hugging Face. El modelo resultante es conversacional y de tipo image-text-to-text: acepta imagenes y texto como entrada y genera texto. La ficha de Hugging Face indica que el proceso incluye "abliteration" (ablacion de las direcciones de rechazo en los pesos) y que el resultado se distribuye como modelo "uncensored".
 
-Su relevancia radica en que combina una ventana de contexto declarada de más de 1 M de tokens, inferencia local acelerada mediante destilación con conciencia de cuantización y decodificación especulativa, y una licencia Apache 2.0 sin restricciones de uso comercial.
+El repositorio ocupa 21,5 GB, se distribuye en formato safetensors para la libreria transformers y esta marcado como endpoint-compatible. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es Apache-2.0 y el modelo base pertenece al autor meta-models, por lo que la ficha tambien refleja la dependencia de la politica del modelo original.
+
+Su relevancia practica es la de una variante multimodal de 30.000 millones de parametros cuantizada a FP4, pensada para reducir la huella de memoria frente a los pesos en BF16 y ejecutarse en GPUs de centro de datos con soporte de FP4. No se dispone de informacion sobre arquitectura interna, longitud de contexto, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepcion (multimodal) |
-| Parametros totales | Aproximadamente 29,6 B (incluyendo el encoder de vision) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Mas de 1 M de tokens segun el modelo base; la guia de vLLM usa max-model-len 32768 |
-| Tipos de cuantizacion | NVFP4 (W4A4 en capas MLP de texto; W4A16 en atencion y salida; bloque de 16); embeddings y encoder de vision en BF16; checkpoint BF16 completo disponible en otro repo |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato ModelOpt, libreria transformers) |
+| Arquitectura | no disponible (etiqueta de arquitectura: muse_glimmer; transformer multimodal image-text-to-text, detalle no especificado) |
+| Parametros totales | no disponible (el identificador indica 30B, no verificado; el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits con ModelOpt); la ficha tambien declara la etiqueta 8-bit |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers); tamano del repo: 21,5 GB |
+
+Otros atributos declarados en la ficha: pipeline image-text-to-text, etiquetas nvfp4, fp4, modelopt, quantized, abliterated, uncensored, multimodal, conversational, endpoints_compatible y region:us. Descargas: 452. Likes: 1. Creado el 2026-12-21 y actualizado el 2026-12-29.
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer causal denso de aproximadamente 29,6 B de parámetros construido sobre la arquitectura Muse Glimmer 1.0, al que se añade un codificador de percepción que permite entrada de imagen y vídeo. El modelo 1.5 mejoró las capacidades agénticas y de código sin aumentar el tamaño, introdujo entrenamiento con contexto extendido (más de 1 M de tokens), destilación con conciencia de cuantización y decodificación especulativa para acelerar la inferencia local.
 
-Sobre el checkpoint original, Xylolabs aplicó una modificación de tipo "abliteration" para eliminar los mecanismos de rechazo, con una divergencia KL media de 0,0592 respecto al modelo original. Después generó la exportación cuantizada con ModelOpt NVFP4: W4A4 para las capas MLP de texto, W4A16 para atención y salida, bloque de 16, y embeddings y encoder de visión en BF16 porque vLLM no puede cargarlos en el diseño de 4 y 8 bits del archivo NVFP4 original de Meta. No se detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO.
+No se ha publicado informacion detallada en la informacion disponible sobre la arquitectura interna del modelo base: se desconoce si emplea atencion completa, atencion lineal, mezcla de expertos o una combinacion hibrida, asi como el numero de capas, cabezas o dimensiones ocultas. La etiqueta de arquitectura registrada es `muse_glimmer`, y el pipeline declarado es image-text-to-text, lo que confirma que el modelo procesa imagenes y texto de forma conjunta.
+
+Respecto al entrenamiento, no hay datos sobre el numero de tokens, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO en el modelo base. Lo que si es verificable en la ficha es el postprocesado aplicado por Xylolabs: cuantizacion NVFP4 mediante ModelOpt (FP4 de 4 bits con escalado por bloques, orientada a GPUs con aceleracion de FP4) y ablacion de pesos para reducir el comportamiento de rechazo. La ficha referencia dos articulos en arXiv (2504.13181 y 2609.19969) como documentacion asociada, pero su contenido no se ha podido consultar en la informacion disponible.
 
 ## Capacidades
-- Generación de texto y razonamiento con modo pensamiento (etiquetas think), según la referencia al modo thinking de la model card.
-- Capacidades de programación y tareas agénticas de varios pasos, con trazas de razonamiento y secuencias de llamadas a herramientas más concisas.
-- Soporte de tool calling y function calling, con parser dedicado `muse_glimmer` y opción `--enable-auto-tool-choice` en vLLM.
-- Entrada multimodal nativa de imagen y vídeo mediante codificador de percepción.
-- Manejo de contexto largo (más de 1 M de tokens declarados en el modelo base) para flujos de trabajo largos de código y agentes.
-- Multilingüismo: no disponible (los idiomas no se especifican).
-- Sin rechazos en las pruebas de refusal citadas por el autor (HarmBench, XSTest, Alpaca), lo que incluye connotaciones de contenido sin filtro.
+
+- Generacion de texto conversacional multirroldo (etiqueta conversational).
+- Comprension de imagenes y texto combinados: el pipeline es image-text-to-text, por lo que admite entrada visual junto a instrucciones textuales.
+- Respuestas con rechazo reducido por ablacion de pesos (etiqueta abliterated/uncensored), lo que cambia el perfil de respuesta en solicitudes que el modelo base rechazaria.
+- Capacidad de ejecucion con transformers y compatibilidad declarada con endpoints (endpoints_compatible).
+- Soporte de cuantizacion NVFP4/FP4 para inferencia de baja precision.
+- No se especifica soporte de tool calling, function calling, agentes, modo de razonamiento extendido ni capacidades de audio.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
-- Asistente de programación en local: el modelo admite tool calling y contexto largo, por lo que puede navegar repositorios, ejecutar herramientas y mantener sesiones de refactorización prolongadas en entornos con GPU de consumo cuantizadas.
-- Pipelines de CI/CD con generación de parches: su soporte de function calling y parser dedicado en vLLM permite integrarlo como agente que consulta el estado de la build y propone cambios de código.
-- Atención al cliente o asistencia en documentación técnica: la ventana de contexto extendida permite mantener conversaciones multi-turno con documentación extensa cargada como contexto.
-- Análisis de capturas y vídeo en flujos de automatización: el encoder de percepción permite procesar imágenes y vídeos junto con texto para clasificación, resumen o extracción de información.
-- Investigación sobre seguridad y alineación: al ser una variante "abliterada", permite estudiar el comportamiento sin rechazos y comparar divergencias frente al modelo original (KL medida de 0,0592).
-- Exploración de contenido sin restricciones editoriales: casos donde el filtrado de seguridad del modelo base resulta limitante, siempre bajo responsabilidad del operador.
-- Despliegue en una NVIDIA DGX Spark: la receta oficial de vLLM arranca el modelo cuantizado con `--gpu-memory-utilization 0.8` y `--max-model-len 32768` en un único nodo.
+
+- Analisis de documentos e imagenes en un flujo de revision interna: el modelo acepta pares imagen-texto y puede resumir capturas, graficos o paginas escaneadas junto a una pregunta textual, usando transformers como runtime y pesos safetensors de 21,5 GB.
+- Anotado y descripcion de imagenes a escala en pipelines de datos: al ser un modelo conversational image-text-to-text, puede generar descripciones y etiquetas para conjuntos de imagenes en un proceso por lotes sobre GPUs con soporte FP4.
+- Asistente conversacional con entrada visual en entornos de investigacion: util para prototipar dialogos en los que el usuario adjunta imagenes y mantiene contexto entre turnos; no se dispone de la longitud de contexto para dimensionar sesiones largas.
+- Evaluacion de tecnicas de abliteracion y cuantizacion: el modelo sirve como objeto de estudio para comparar el efecto de la ablacion y del FP4 frente al modelo base meta-models/Muse-Glimmer-1.5-30B en tareas de seguridad, calidad y coherencia.
+- Generacion de texto en entornos con memoria limitada frente a BF16: los pesos FP4 reducen la huella respecto a la precision completa, lo que permite desplegar una variante de 30B en GPUs donde la version BF16 no cabria.
+- Pruebas de despliegue en infraestructura NVIDIA con aceleracion FP4: la cuantizacion ModelOpt NVFP4 esta pensada para GPUs que ejecutan FP4 de forma nativa, por lo que es adecuada para validar latencia y throughput en ese hardware; los valores concretos no estan disponibles.
 
 ## Benchmarks y rendimiento
-Los benchmarks indicados en la model card corresponden al checkpoint BF16 sin cuantizar, antes de la cuantización y con el modo pensamiento desactivado. Los datos de precisión referidos al archivo NVFP4 son:
 
-| | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| Original | 84,72 % | 94,62 % | 70,99 % | 85,07 % | 70,61 % |
-| Uncensored | 83,96 % | 94,24 % | 69,97 % | 84,33 % | 73,01 % |
-
-Alineación de la cuantización NVFP4 frente a BF16 (ventanas de 512 tokens; 80 de WikiText-2, 39 de chat y 40 held-out):
-
-| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL held-out | KL media | Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 21,45 GB | 0,02456 | 0,05032 | 0,02628 | 0,03372 | 93,36 % | 7/7 (BF16 7/7) |
-| Xylolabs NVFP4 (W4A4) | 21,45 GB | 0,05150 | 0,08033 | 0,05309 | 0,06164 | 90,52 % | 7/7 (BF16 7/7) |
-
-Perplejidad servida en vLLM sobre NVIDIA DGX Spark:
-
-| Configuracion | Cantidades redondeadas | Perplejidad WikiText-2 | Perplejidad held-out |
-|---|---|---:|---:|
-| Xylolabs NVFP4, DGX Spark | pesos y activaciones | 10,8 | 12,5 |
-| BF16, DGX Spark | - | 10,6 | 12,2 |
-
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- Tamaño del repositorio: 21,5 GB, lo que refleja el peso de los archivos NVFP4 con embeddings y encoder de visión en BF16.
-- El autor verificó el arranque en vLLM 0.35.0rc1.dev1031 sobre una NVIDIA DGX Spark con `--gpu-memory-utilization 0.8` y `--max-model-len 32768`.
-- Inferencia NVFP4 (FP4) requiere GPUs con soporte de FP4, como la arquitectura Blackwell; no se confirma compatibilidad con GPUs de consumo anteriores en la información disponible.
-- Opciones de despliegue: vLLM con `--quantization modelopt` y parsers `--reasoning-parser muse_glimmer` y `--tool-call-parser muse_glimmer`. No se menciona soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numérica; la model card afirma aceleración mediante destilación con conciencia de cuantización y decodificación especulativa.
-- Para GPUs sin FP4 está disponible el checkpoint BF16 completo en Xylolabs/Muse-Glimmer-1.5-30B-Uncensored, aunque su tamaño y requisitos de VRAM no se detallan.
+
+- VRAM estimada: no disponible. El tamano del repositorio es de 21,5 GB en safetensors, dato que sirve como referencia del espacio en disco y del piso de memoria de los pesos, pero el recuento de parametros no esta verificado y no se debe inferir VRAM exacta a partir de el.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Al tratarse de pesos NVFP4/FP4 generados con ModelOpt, el formato esta orientado a GPUs NVIDIA con soporte nativo de FP4.
+- Ejecucion en GPU de consumo: no disponible; no se confirma compatibilidad con GPUs consumer.
+- Opciones de despliegue: transformers (libreria declarada) y endpoints_compatible. No se mencionan llama.cpp, Ollama, vLLM ni TGI en la informacion disponible; la cuantizacion FP4 no es un formato GGUF.
+- Latencia y throughput: no disponibles.
+- Acceso: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B (Meta) | ~29,6 B | Mas de 1 M | BF16 | Apache 2.0 | Original con filtros de rechazo; MMLU 84,72 % |
-| Muse-Glimmer-1.5-30B-Uncensored-NVFP4 (Xylolabs) | ~29,6 B | Mas de 1 M (base) | NVFP4 W4A4/W4A16, 21,45 GB | Apache 2.0 | Variante sin rechazos y cuantizada |
-| Muse-Glimmer-1.5-30B-Uncensored (Xylolabs) | ~29,6 B | Mas de 1 M (base) | BF16 | Apache 2.0 | Checkpoint BF16 sin rechazos, previo al NVFP4 |
-| Otros modelos equivalentes de la misma categoria | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion disponible |
+| Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4 | no disponible (30B en el nombre, no verificado) | no disponible | NVFP4 / FP4 (ModelOpt) | apache-2.0 | Publicado, acceso gated |
+| meta-models/Muse-Glimmer-1.5-30B | no disponible (30B en el nombre, no verificado) | no disponible | no disponible | no disponible | Modelo base referenciado |
+
+No se dispone de datos de rendimiento, contexto ni licencia del modelo base en la informacion proporcionada, ni de otros modelos comparables de la misma categoria. La comparativa completa queda como no disponible.
 
 ## Limitaciones y advertencias
-- Al ser una variante "abliterada", no aplica filtros de rechazo: puede generar contenido dañino o inapropiado y no está recomendado para exponer directamente al público sin moderación externa.
-- Necesita hardware con FP4 (arquitectura Blackwell) para funcionar con la cuantización NVFP4; el autor solo verificó DGX Spark.
-- Las pruebas de refusal se realizaron sobre el checkpoint BF16 y no se repitieron sobre la versión NVFP4.
-- Las capas de atención y salida usan W4A16 mientras el checkpoint original de Meta usaba otro diseño, lo que puede implicar diferencias de precisión respecto a otras exportaciones (KL media frente a BF16 de 0,03372 y 0,06164 según la variante).
-- La ventana de contexto de más de 1 M de tokens está declarada en el modelo base; la configuración de ejemplo en vLLM limita a 32 768 tokens.
-- Los idiomas soportados no están documentados, por lo que el rendimiento multilingüe es desconocido.
-- Riesgo de alucinación inherente a un modelo de lenguaje; no se proporcionan mediciones específicas.
-- La licencia Apache 2.0 permite uso comercial, pero los riesgos derivados de los filtros desactivados recaen sobre el operador.
+
+- Riesgo de alucinacion: no hay datos especificos del modelo; en general, la cuantizacion a 4 bits puede degradar la fidelidad de las respuestas frente a los pesos de referencia.
+- Sesgos conocidos: no disponibles. La ablacion de pesos modifica el comportamiento de rechazo, lo que puede aumentar la probabilidad de generar contenido danino o inapropiado; no se documenta ninguna evaluacion de seguridad del resultado.
+- El acceso esta restringido (gated): el uso requiere aceptar las condiciones en Hugging Face y el modelo base pertenece a meta-models, cuyas condiciones de uso no se detallan en la informacion disponible.
+- Licencia: se declara apache-2.0 para esta variante, pero no se confirma que esa licencia sea compatible con las condiciones del modelo base; conviene verificarlo antes de un uso comercial.
+- Idiomas soportados: no disponibles.
+- Longitud de contexto: no disponible, por lo que no se puede garantizar el comportamiento en conversaciones o documentos extensos.
+- La etiqueta 8-bit aparece junto a nvfp4/fp4 en la ficha, lo que genera ambiguedad sobre la precision real de los tensores; la informacion disponible no la resuelve.
+- El recuento de parametros no esta verificado segun la propia ficha; no se debe inferir tamano de pesos ni requisitos de VRAM a partir del identificador 30B.
+- No hay benchmarks publicados: no se recomienda desplegar en produccion sin una evaluacion propia de calidad y latencia.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4
-- Repositorio BF16 sin cuantizar: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
-- Coleccion Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
-- Guia de inicio de Muse Glimmer 1.5: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Referencia arXiv: https://arxiv.org/abs/2504.13181
-- Referencia arXiv: https://arxiv.org/abs/2609.19969
-- Repositorio de utilidades Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4/blob/main/accuracy-by-size.csv
+
+- Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-NVFP4
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Articulo referenciado (arXiv 2504.13181): https://arxiv.org/abs/2504.13181
+- Articulo referenciado (arXiv 2609.19969): https://arxiv.org/abs/2609.19969

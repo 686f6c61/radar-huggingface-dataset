@@ -2,49 +2,51 @@
 
 ## Resumen
 
-RoboAtom-Midtrain-27B es un modelo multimodal de tipo image-text-to-text desarrollado por InternRobotics, derivado mediante ajuste del modelo base Qwen/Qwen3.8-27B. Se trata de la fase de *midtrain* del proyecto RoboAtom, un trabajo de investigacion (arXiv:2610.40207) orientado a la supervision de acciones atomicas a gran escala para aprendizaje de robots. El modelo se publica antes de las fases de SFT especifico de tarea y GRPO, por lo que representa un checkpoint intermedio del pipeline de entrenamiento del proyecto.
+RoboAtom-Midtrain-27B es un modelo multimodal de tipo image-text-to-text desarrollado por InternRobotics, entrenado especificamente en el dominio de la robotica. Se presenta como la fase de "midtraining" del proyecto RoboAtom, previa al ajuste supervisado especifico de tarea (SFT) y al entrenamiento con GRPO, por lo que funciona como modelo base de dominio robotico antes de su especializacion final.
 
-Con 27.781.427.952 parametros (aproximadamente 27,8 mil millones) y un tamano de repositorio de 55,6 GB en formato safetensors, el modelo esta pensado para tareas de robotica que combinan percepcion visual y generacion de texto o acciones. Su relevancia actual radica en que ofrece una base preentrenada en dominio robotico bajo licencia Apache-2.0, lo que facilita su reutilizacion y fine-tuning por parte de la comunidad investigadora.
+El modelo parte de Qwen/Qwen3.8-27B y lo adapta mediante entrenamiento intermedio sobre datos roboticos para la tarea de "Large-scale Atomic-Action Supervision for Robot Learning". Cuenta con unos 27.781 millones de parametros y se distribuye en formato safetensors con licencia Apache-2.0, lo que facilita su uso comercial. Su pipeline declarado es image-text-to-text, lo que implica capacidad de razonamiento conjunto sobre imagen y texto.
 
-La informacion disponible sobre el modelo es limitada: la model card es muy escueta y no detalla composicion del dataset, longitudes de contexto ni resultados de benchmarks. Los datos que faltan se indican explicitamente como "no disponible" a lo largo de esta ficha.
+Resulta relevante porque las fases de midtraining en dominios especificos (robotica, acciones atomicas, trayectorias) ofrecen un punto de partida especializado para quien necesita adaptar un LLM multimodal de 27B a tareas de robotes sin partir de cero. Ademas, su licencia permisiva y la disponibilidad del dataset, codigo y paper asociados lo hacen util para investigacion reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5 (clase `Qwen3_5ForConditionalGeneration`), multimodal image-text-to-text |
-| Parametros totales | 27.781.427.952 (aproximadamente 27,8 B) |
+| Arquitectura | Transformer multimodal (clase Qwen3_5ForConditionalGeneration, familia Qwen3_5) |
+| Parametros totales | 27.781.427.952 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card usa bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; cuantizacion post-publicacion no documentada en la informacion disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia Qwen3_5 y se carga mediante la clase `Qwen3_5ForConditionalGeneration` de la libreria transformers, con un procesador multimodal (`AutoProcessor`) que confirma su naturaleza image-text-to-text. El pipeline declarado en el Hub es `image-text-to-text`, lo que implica un codificador visual acoplado a un modelo de lenguaje generativo. No se dispone de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni si emplea alguna variante MoE; la metadata de parametros activos no esta presente, por lo que se asume un modelo denso, aunque no puede confirmarse con la informacion disponible.
+RoboAtom-Midtrain-27B es un modelo multimodal construido sobre Qwen/Qwen3.8-27B, es decir, de la familia Qwen3_5, y se instancia mediante la clase Qwen3_5ForConditionalGeneration de transformers. Se trata de un modelo image-text-to-text que procesa simultaneamente imagenes y texto, lo que permite razonamiento visual y control de agentes roboticos basado en observacion.
 
-En cuanto al entrenamiento, la model card indica unicamente que se trata de la fase de *midtrain* en dominio robotico del proyecto RoboAtom, previa a las fases de SFT especifico de tarea y GRPO (optimizacion de politica con refuerzo). El paper asociado, "RoboAtom: Large-scale Atomic-Action Supervision for Robot Learning" (arXiv:2610.40207), sugiere que el entrenamiento incorpora supervision de acciones atomicas a gran escala, pero no se proporcionan en la informacion disponible el numero de tokens, la composicion del dataset ni los detalles del proceso de RLHF/DPO. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
+El entrenamiento corresponde a una fase de midtraining en el dominio robotico, realizada antes del SFT especifico de tarea y del GRPO (optimizacion de politica con refuerzo). El objetivo declarado del proyecto es la "Large-scale Atomic-Action Supervision for Robot Learning", es decir, supervision a gran escala de acciones atomicas para aprendizaje de robots. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas como RLHF o DPO en esta fase. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla de la herencia arquitectonica de Qwen3_5.
 
 ## Capacidades
 
-- Generacion de texto multimodal: el pipeline image-text-to-text indica soporte para entradas de imagen y texto y salida de texto.
-- Razonamiento y generacion de codigo: no disponible de forma explicita en la informacion proporcionada; al derivar de Qwen3.8-27B es plausible, pero no se confirma.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas del Hub no esta informado).
-- Capacidades especiales: el modelo esta especializado en dominio robotico (tag `robotics`) y en supervision de acciones atomicas, segun el titulo del paper. No se documentan modos de pensamiento, audio ni otras modalidades.
+- Generacion de texto y razonamiento multimodal con entrada conjunta de imagen y texto.
+- Comprension de escenas e imagenes, orientada a tareas de robotica (percepcion y planificacion visual).
+- Razonamiento de tipo agente y de multiples pasos, por la herencia de la familia Qwen3_5 y su orientacion a "atomic actions".
+- Capacidad conversacional (tag "conversational") y uso via pipeline transformers.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (no se documenta explicitamente).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de audio o video: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje de robots: el modelo sirve como punto de partida para experimentos de supervision de acciones atomicas, ya que ha sido preentrenado en dominio robotico y puede fine-tunearse con SFT y GRPO segun el pipeline del proyecto RoboAtom.
-- Fine-tuning especifico de tarea: al publicarse antes de las fases de SFT y GRPO, es adecuado para equipos que quieran aplicar su propio ajuste supervisado sobre una base ya adaptada al dominio robotico.
-- Percepcion visual para manipulacion: al aceptar entradas de imagen y texto, puede emplearse para interpretar escenas y generar descripciones o instrucciones en tareas de manipulacion robotica.
-- Generacion de instrucciones y planes en entornos simulados: el modelo puede producir texto condicionado por observaciones visuales, util en pipelines de planificacion de alto nivel.
-- Evaluacion comparativa de metodos de midtraining: sirve como referencia para medir el efecto de distintas estrategias de SFT y RL sobre un mismo checkpoint base.
-- Reproduccion de resultados del paper: al estar bajo Apache-2.0 y con enlaces a codigo y dataset, permite reproducir y extender los experimentos de RoboAtom.
-- Integracion en pipelines de investigacion con transformers: la carga mediante `Qwen3_5ForConditionalGeneration` y `AutoProcessor` facilita su incorporacion en notebooks y scripts de evaluacion.
+- Control de brazos roboticos en entornos de laboratorio: el modelo puede interpretar imagenes de la camara del robot y texto de instruccion para generar pianificacion de acciones atomicas, gracias a su entrenamiento especifico en supervision de acciones atomicas para robot learning.
+- Investigacion en robotes de manipulacion: sirve como base congelada o ajustable para experimentos de SFT sobre datasets propios, ya que se distribuye antes de la fase SFT/GRPO y el proyecto publica dataset y codigo de referencia.
+- Prototipado de pipelines de percepcion-accion: el pipeline image-text-to-text permite integrar el modelo en bucles de control donde una imagen observada se traduce en una accion textual o estructurada.
+- Generacion de datos sinteticos de entrenamiento robotico: puede usarse para anotar imagenes con descripciones de acciones atomicas y acelerar la creacion de datasets de supervision.
+- Evaluacion comparativa de modelos de dominio robotico: al ser un punto medio de la cadena de entrenamiento (midtraining), permite medir la contribucion del preentrenamiento especifico de dominio frente al modelo base Qwen3.8-27B.
+- Demos interactivas en Hugging Face y documentacion tecnica: el modelo es compatible con endpoints y transformers, lo que facilita desplegar demos en Spaces o endpoints para mostrar capacidades multimodales.
+- Aprendizaje por refuerzo posterior (GRPO): como base ya mid-trained, es un punto de partida idoneo para aplicar tecnicas de RL sobre tareas concretas de robotica sin volver a entrenar desde el modelo generalista.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27,8 B parametros en bfloat16 (aproximadamente 2 bytes por parametro) se necesitan alrededor de 55-56 GB solo para los pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria los 28 GB y en 4 bits unos 14-15 GB, aunque no se han publicado cuantizaciones oficiales.
-- GPU recomendadas: para bfloat16 completo, GPU de 80 GB como A100 o H100; para cuantizacion 8 bits, GPU de 40-48 GB como A100 40GB o L40S; para 4 bits, GPU de 24 GB como RTX 4090 o RTX 3090.
-- Cabe en consumer GPU: si, en RTX 4090 (24 GB) o RTX 3090 (24 GB) con cuantizacion de 4 bits; en bfloat16 no cabe en GPU de consumo.
-- Opciones de despliegue: transformers (metodo documentado en la model card); no se documentan soporte oficial para vLLM, llama.cpp, Ollama ni TGI, aunque al ser un modelo Qwen3_5 es probable la compatibilidad con vLLM, pero no esta confirmado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en bfloat16, los 27.781 millones de parametros ocupan aproximadamente 55,6 GB de pesos; se necesita al menos esa cantidad mas margen para activaciones y cache. Con cuantizacion a 8 bits se reduciria a unos 28 GB y a 4 bits unos 14 GB (cuantizacion no documentada oficialmente, solo estimacion por disposicion de pesos safetensors).
+- GPU recomendadas: para bfloat16 completo, una A100 de 80 GB o una H100 de 80 GB en una sola tarjeta; en configuraciones multi-GPU, dos A100 40 GB con paralelismo tensorial. Una RTX 4090 de 24 GB no soporta los pesos en bfloat16 sin cuantizar o offloading.
+- Cabe en GPU consumer: en bfloat16 no cabe en GPU consumer (55,6 GB). En cuantizacion a 4 bits podria encajar en una RTX 4090 de 24 GB con margen ajustado, siempre que se aplique cuantizacion no documentada en la informacion proporcionada.
+- Opciones de despliegue: carga nativa via transformers con AutoProcessor y Qwen3_5ForConditionalGeneration (dtype bfloat16 y device_map="auto"); el tag endpoints_compatible indica compatibilidad con Inference Endpoints de Hugging Face. No se documenta soporte oficial para vLLM, llama.cpp ni Ollama en la informacion disponible, aunque por el formato safetensors y la clase Qwen3_5 sería esperable compatibilidad con vLLM/TGI previa adaptacion no confirmada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo de tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RoboAtom-Midtrain-27B | 27,8 B | no disponible | Apache-2.0 | Robotica multimodal (midtrain) | Hugging Face |
-| Qwen/Qwen3.8-27B (base) | 27 B (aproximado) | no disponible | no disponible en la informacion | LLM multimodal generalista | Hugging Face |
-| Alternativas roboticas de ~27B | no disponible | no disponible | no disponible | Robotica | no disponible |
+| RoboAtom-Midtrain-27B | 27,78B | no disponible | image-text-to-text (robotica) | Apache-2.0 | Hub HF, safetensors |
+| Qwen/Qwen3.8-27B (modelo base) | no disponible | no disponible | image-text-to-text | no disponible en la informacion proporcionada | Hub HF |
+| Otros modelos roboticos de 27B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base Qwen/Qwen3.8-27B, del que RoboAtom-Midtrain-27B es un fine-tune en dominio robotico. No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de rendimiento.
+En la informacion proporcionada no se identifican alternativas publicadas directamente comparables en tarea y tamano, por lo que la comparativa se limita al modelo base Qwen3.8-27B y a un espacio generico de modelos roboticos. No se dispone de datos cuantitativos de rendimiento para establecer comparaciones numericas.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de *midtrain*: no ha pasado por SFT especifico de tarea ni por GRPO, por lo que su rendimiento en tareas finales sera inferior al de los modelos completos del proyecto RoboAtom.
-- Sesgos conocidos: no disponible; al derivar de Qwen3.8-27B hereda los sesgos del modelo base, pero no se documentan.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como todo modelo generativo, existe riesgo de alucinacion, especialmente en dominio robotico si se usa fuera de distribucion.
-- Limitaciones de contexto o idioma: no disponible; no se informa la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y modificacion, con obligacion de mantener avisos de licencia y atribucion; se solicita citar el paper de RoboAtom.
-- Caveats para produccion: el modelo no esta disenado para despliegue directo en produccion sin fine-tuning adicional; requiere hardware de alta gama (80 GB en bfloat16) o cuantizacion; la documentacion es escasa y no hay benchmarks publicados que permitan validar su rendimiento.
-- El modelo tiene muy poca traccion en el Hub (36 descargas, 1 like en el momento de la consulta), lo que limita la evidencia comunitaria sobre su comportamiento.
+- No se han publicado resultados de benchmarks en la informacion disponible, por lo que su rendimiento relativo frente a modelos generalistas no esta documentado.
+- Es un modelo de midtraining previo a SFT y GRPO: no esta optimizado para tareas concretas y puede requerir ajuste adicional para uso en produccion.
+- Idiomas soportados no disponibles; no hay garantia de buen rendimiento fuera del ingles o de los idiomas presentes en los datos de midtraining.
+- Longitud de contexto no disponible; para planificacion de agentes con historiales largos se debe validar empiricamente.
+- No se documenta soporte de tool calling, modo de razonamiento explicito ni capacidades de audio/video.
+- Riesgo de alucinacion en descripciones visuales y acciones propuestas: no se reportan tasas de error; en entornos roboticos esto puede traducirse en acciones erroneas, por lo que se recomienda validacion humana o sistemas de seguridad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar de Qwen3.8-27B pueden persistir sesgos de su preentrenamiento.
+- Licencia Apache-2.0: permite uso comercial con atribucion; se pide citar el paper de RoboAtom. Conviene revisar el archivo LICENSE del repositorio para obligaciones exactas.
+- El repo pesa 55,6 GB en safetensors: la descarga y el almacenamiento requieren infraestructura adecuada.
+- El modelo se publica con 67 descargas y 1 "like" en el momento de la consulta; su madurez como artefacto en produccion es baja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/InternRobotics/RoboAtom-Midtrain-27B
-- Pagina del proyecto: https://internrobotics.github.io/RoboAtom/
+- Pagina del proyecto RoboAtom: https://internrobotics.github.io/RoboAtom/
 - Repositorio GitHub: https://github.com/InternRobotics/RoboAtom
-- Paper (arXiv): https://arxiv.org/abs/2610.40207
-- Dataset: https://huggingface.co/datasets/InternRobotics/RoboAtom
-- Coleccion de modelos: https://huggingface.co/InternRobotics/RoboAtom
+- Paper (arXiv:2610.40207): https://arxiv.org/abs/2610.40207
+- Dataset RoboAtom: https://huggingface.co/datasets/InternRobotics/RoboAtom
+- Coleccion de modelos RoboAtom: https://huggingface.co/InternRobotics/RoboAtom
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

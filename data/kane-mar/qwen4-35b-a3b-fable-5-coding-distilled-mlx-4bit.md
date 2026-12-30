@@ -2,86 +2,95 @@
 
 ## Resumen
 
-kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-4bit es una cuantizacion en 4 bits en formato MLX de un modelo de la familia Qwen4 con arquitectura MoE, segun se deduce del identificador del repositorio (35B de parametros totales con 3B activos) y del tag `qwen4_moe`. El nombre del repositorio indica ademas que se trata de una variante "Fable-5 Coding Distilled", es decir, presumiblemente destilada para tareas de codigo.
+Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-4bit es una conversión a formato MLX cuantizado a 4 bits del ajuste fino Qwen4-35B-A3B-Fable-5-Coding-Distilled, que destila flujos de trabajo de codificación y depuración de "Fable 5" sobre el modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario kane-mar, mientras que el ajuste fino original y el modelo base pertenecen a banyohavlusu23 y a Qwen respectivamente; esta variante no reentrena pesos, solo cambia la serialización de BF16 safetensors a safetensors cuantizados para MLX.
 
-El autor del repositorio es kane-mar y se publico el 26 de diciembre de 2026. El repositorio ocupa 31,3 GB, lo que es coherente con pesos cuantizados a 4 bits de un modelo de ~35B parametros, aunque el tamaño final depende de la configuracion exacta de cuantizacion y del modelo base.
+Se trata de un modelo de mezcla de expertos (MoE) de arquitectura Qwen4 con 35 000 millones de parámetros totales y 3000 millones activos por token, lo que permite inferencia local en Apple Silicon con un coste computacional por token mucho menor que un denso equivalente. La cuantización aplicada es de 4 bits con `group_size=64` en modo afín, con un promedio real de 4,505 bits por peso, y el repositorio ocupa 31,3 GB.
 
-El modelo esta pensado para ejecucion local en hardware Apple Silicon mediante la libreria mlx-lm. La model card es minima: incluye unicamente un ejemplo de uso con `mlx_lm` y no aporta detalles sobre arquitectura, entrenamiento, benchmarks ni licencia. La relevancia practica es limitada por la ausencia de documentacion y la falta de validacion por parte de la comunidad (0 descargas, 0 likes en el momento de la consulta).
+Su relevancia actual es doble: por un lado ofrece un asistente especializado en generación y depuración de código que corre en un Mac con memoria unificada; por otro, ilustra el patrón habitual de publicación de un derivado en formato de conversión, con licencia Apache 2.0 heredada del modelo base. El modelo está orientado únicamente a texto y declara solo el idioma inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (tag `qwen4_moe`), familia Qwen4; detalles internos no disponibles |
-| Parametros totales | 35B segun el identificador del repo (no verificado en la model card) |
-| Parametros activos | 3B segun el identificador del repo (no verificado) |
+| Arquitectura | Qwen4 MoE (attention + GatedDeltaNet + shared expert), módulo `qwen4_exp` en mlx-lm |
+| Parámetros totales | 35B (según nomenclatura del base model) |
+| Parámetros activos | 3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | ingles (`en`) segun los metadatos |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Tipos de cuantización | 4-bit (`group_size=64`, `bits=4`, `mode=affine`, 4,505 bits/weight) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX safetensors (`.safetensors` cuantizado) |
+| Librería | mlx / mlx-lm |
+| Dataset de ajuste | DSFFGFG456/fable-5-coding-and-debugging-traces |
+| Tamaño del repositorio | 31,3 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura detallada, el dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El tag `qwen4_moe` indica que el modelo base sigue una arquitectura de mezcla de expertos de la familia Qwen4, y el sufijo del nombre ("Fable-5 Coding Distilled") sugiere un proceso de destilacion orientado a codigo, pero ninguno de esos detalles esta documentado en el repositorio.
+El modelo base Qwen/Qwen4-35B-A3B es una MoE de la familia Qwen4 con 35B de parámetros totales y 3B activos por token; la model card indica que la cómputo activo se reparte entre capas de atención, GatedDeltaNet y un experto compartido (shared expert). El ajuste fino Fable-5 se realizó con un LoRA nativo en BF16 de una época, con rango r=32 y alfa=32, posteriormente fusionado en los pesos base. El dataset utilizado son trazas de codificación y depuración atribuidas a "Fable 5".
 
-La cuantizacion a 4 bits en formato MLX es la innovacion tecnica observable: permite ejecutar el modelo con `mlx-lm` en Apple Silicon, reduciendo el uso de memoria respecto a los pesos en precision completa. No se especifica si la cuantizacion es uniforme o mixta, ni que grupos de cuantizacion se han usado.
+Esta variante concreta es una conversión de formato: los pesos pasaron de BF16 safetensors a safetensors cuantizados para Apple MLX en 4 bits afines con grupos de 64, sin reentrenamiento adicional más allá de la fusión del LoRA del autor original. La model card no documenta número de tokens de entrenamiento, composición del dataset, ni uso de RLHF o DPO; tampoco menciona técnicas de decodificación especulativa ni modo de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto en ingles segun los metadatos del modelo.
-- Orientacion a tareas de codigo, segun indica el nombre del repositorio ("Coding Distilled").
-- Ejecucion local en Apple Silicon mediante `mlx-lm`.
-- Soporte de chat template si el tokenizer lo incluye (la model card lo comprueba con `tokenizer.chat_template`).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
-- Capacidades multilingues: solo ingles declarado; no hay evidencia de soporte de castellano.
+- Generación de texto orientada a código: escritura de funciones y fragmentos en distintos lenguajes de programación.
+- Depuración de código: análisis de errores y trazas de depuración, según la naturaleza del dataset de ajuste.
+- Razonamiento técnico sobre problemas de programación multi-paso dentro de una conversación.
+- Generación en modo conversacional con plantilla de chat del modelo base.
+- Compatibilidad con `mlx_lm.generate` y con el servidor OpenAI-compatible `mlx_lm.server`.
+- Soporte limitado a texto; no se declaran capacidades de visión, audio ni multimodales.
+- Tool calling y function calling: no documentados en la información disponible.
+- Capacidades multilingües: no documentadas; el modelo declara solo inglés.
 
 ## Casos de uso
 
-- Asistente de codigo en local en un Mac con Apple Silicon: el modelo puede cargarse con `mlx-lm` y usarse para autocompletado o explicacion de codigo sin conexion a la nube, aprovechando el formato MLX 4-bit.
-- Prototipado de pipelines de generacion de texto en desarrollo: util para probar integraciones con `mlx_lm.generate` en entornos de investigacion donde no hay GPU NVIDIA.
-- Evaluacion comparativa en investigacion: sirve como punto de partida para medir el impacto de la cuantizacion 4-bit en un MoE de ~35B sobre tareas de codigo, siempre que se valide el comportamiento frente al modelo base.
-- Generacion de fragmentos de codigo en scripts personales: la naturaleza destilada para codigo lo hace adecuado para tareas acotadas de sintesis de codigo en ingles.
-- Docencia y aprendizaje de despliegue local de LLM: el ejemplo de la model card permite ilustrar el flujo `mlx_lm` de carga y generacion en macOS.
-- Experimentos de ajuste fino ligero o prompting sobre MLX: al estar en formato MLX y safetensors, puede integrarse en flujos de trabajo de investigacion con la libreria de Apple.
-- Advertencia: no se recomienda su uso en produccion sin validacion previa, dado que no hay benchmarks ni documentacion de licencia.
+- Asistente de código en local para desarrolladores en Mac: el modelo responde peticiones de escritura de funciones mediante `mlx_lm.generate` o `mlx_lm.server`, con 3B de parámetros activos por token para mantener latencia baja en Apple Silicon.
+- Autocompletado y generación de utilidades en investigación personal: útil para prototipado rápido de scripts en Python y otros lenguajes sin depender de API externa.
+- Depuración asistida en un flujo iterativo: el ajuste sobre trazas de depuración permite analizar errores y proponer correcciones en sesiones de chat.
+- Integración en infraestructura existente vía API compatible OpenAI: `mlx_lm.server` expone un endpoint que agentes o IDEs pueden consumir como backend local.
+- Reproducción de experimentos de ajuste fino y cuantización: el repositorio incluye BUILD.md con una receta reproducible (merge de LoRA, conversión MLX y cuantización), útil para investigar pipelines de derivación.
+- Evaluación de cuantización 4-bit frente a 8-bit en un caso real de código: la misma familia ofrece una variante MLX-8bit con la que comparar calidad y tamaño de forma directa.
+- Experimentación académica con modelos MoE en Apple Silicon: sirve como caso de estudio de despliegue de una MoE de 35B activa de 3B en memoria unificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 31,3 GB, lo que da una estimacion minima de memoria unificada o VRAM en torno a 32 GB solo para los pesos; a ello hay que sumar overhead de ejecucion y KV cache.
-- Requiere hardware Apple Silicon con memoria unificada suficiente (segun el tamaño del repo, equipos con 32 GB o mas; con 36-64 GB hay margen para contexto).
-- No es ejecutable en GPU NVIDIA con MLX; para esas plataformas seria necesario disponer de una conversion a GGUF u otro formato, que no esta incluida en el repositorio.
-- Opcion de despliegue documentada: `mlx-lm` (pip install mlx-lm).
-- No hay datos de latencia ni throughput publicados.
-- No se proporciona informacion sobre si el modelo cabe en GPU de consumo tipo RTX, dado que MLX esta orientado a Apple Silicon.
+- Tamaño de pesos en disco: 31,3 GB para la variante 4-bit; la model card afirma que el modelo corre con eficiencia en Apple Silicon gracias a los 3B activos por token.
+- Memoria disponible: la conversión cuantizada ocupa 31,3 GB, por lo que encaja en Mac con memoria unificada de 36-48 GB o superior; no se especifica VRAM mínima en la información disponible.
+- GPU NVIDIA: el formato MLX está orientado a Apple Silicon; para CUDA se debe usar la variante GGUF del autor original (banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF), cuyo tamaño estimado y VRAM por cuantización no están disponibles en esta ficha.
+- Despliegue en Apple: `mlx-lm` desde `git main` (incluye el módulo `qwen4_exp`), con `mlx_lm.generate` o `mlx_lm.server` como servidor OpenAI-compatible.
+- Despliegue alternativo con CUDA: no disponible para esta variante; consultar la versión GGUF del proyecto progenitor.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-4bit | 35B totales / 3B activos (segun ID) | no disponible | no disponible | Hugging Face, formato MLX 4-bit |
-| Modelo base Qwen4-35B-A3B | 35B totales / 3B activos (segun ID) | no disponible | no disponible en esta ficha | Referencia por nombre; datos no verificados |
-| Otros modelos MoE de ~30-35B con ~3B activos (p. ej. variantes tipo Qwen3-30B-A3B) | ~30-35B / ~3B | variable | variable | Amplia disponibilidad en GGUF, safetensors |
-
-No se dispone de datos verificados de modelos comparables en la informacion proporcionada; la comparativa se limita a lo inferido del identificador del repositorio y debe tratarse como orientativa.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-4bit | 35B totales / 3B activos | no disponible | MLX safetensors 4-bit (~4,505 bits/weight) | Apache 2.0 | Hugging Face, 124 descargas |
+| kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-8bit | 35B totales / 3B activos | no disponible | MLX safetensors 8-bit | Apache 2.0 | Hugging Face |
+| banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF | 35B totales / 3B activos | no disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Hugging Face, ajuste original |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face, modelo base |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia; no se puede asumir uso comercial permitido sin consultar al autor y al modelo base.
-- Repositorio sin validacion de la comunidad (0 descargas, 0 likes) y creado y actualizado en menos de una hora; no hay evidencia de calidad ni de que el proceso de cuantizacion o destilacion haya sido verificado.
-- Solo se declara ingles; no hay garantia de comportamiento en castellano.
-- No hay benchmarks, por lo que no se puede confirmar el rendimiento en tareas de codigo ni compararlo con el modelo base.
-- Al ser una cuantizacion 4-bit de un MoE, es esperable cierta degradacion respecto al modelo original, especialmente en tareas sensibles a precision; no se cuantifica.
-- La etiqueta `qwen4_moe` y el tamaño del repo no permiten confirmar la arquitectura exacta ni el numero de expertos.
-- Riesgo de alucinacion no evaluado; no se recomienda su uso en produccion sin pruebas propias.
-- No se documentan restricciones de uso, pero la ausencia de licencia es en si misma un riesgo legal para despliegues.
+- Solo se declara inglés; no hay información sobre calidad en castellano ni en otros idiomas, por lo que no es recomendable para tareas en castellano sin evaluación previa.
+- Sesgos conocidos: no documentados en la información disponible; al ser un ajuste fino sobre un modelo base Qwen, hereda los sesgos no publicados del modelo original.
+- Riesgo de alucinación en código: no hay benchmarks ni evaluaciones publicadas que cuantifiquen la tasa de respuestas incorrectas en tareas de programación.
+- Longitud de contexto no especificada: impide planificar casos de uso con ventanas largas (por ejemplo, razonamiento sobre repositorios completos) sin consultar el modelo base.
+- Licencia Apache 2.0: permite uso comercial con cumplimiento de la licencia; mantener la atribución al modelo base Qwen y al ajuste fino original.
+- Es una conversión de formato: no se ha reentrenado ni validado calidad más allá de la cuantización; el autor indica que los pesos no se modificaron salvo la fusión de LoRA original y la cuantización.
+- Dependencia de `mlx-lm` desde `git main` para soportar `qwen4_exp`: el despliegue puede romperse con versiones publicadas que no incluyan ese módulo.
+- Formato MLX restringido a Apple Silicon; no es directamente desplegable en GPUs NVIDIA sin recurrir a la variante GGUF.
+- Cifra de descargas baja (124) y sin likes: ecosistema de validación por terceros muy limitado; conviene probar exhaustivamente antes de usos productivos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-4bit
-- Libreria mlx-lm: no se proporciona enlace en la informacion disponible
-- Papers, blogs o demos: no disponible
+- Repositorio Hugging Face: https://huggingface.co/kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-4bit
+- Variante MLX 8-bit: https://huggingface.co/kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-8bit
+- Ajuste fino original en GGUF: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Dataset de ajuste: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
+- Documentación del proceso de construcción: https://huggingface.co/kane-mar/Qwen4-35B-A3B-Fable-5-Coding-Distilled-MLX-4bit/blob/main/BUILD.md

@@ -2,94 +2,106 @@
 
 ## Resumen
 
-Temple-Tiny-Dory2-4B-Complete es un paquete de publicacion autonomo de un modelo de lenguaje de aproximadamente 4.234B de parametros activos, desarrollado por el usuario LeonidasTGBU bajo las etiquetas temple-models y runa-os. Se distribuye como un bundle "completo" que incluye los pesos base en 6 shards safetensors (7,89 GiB), parches de motor para vLLM y kernels de serving, un manifiesto de integridad SHA-256, artefactos de cuantizacion H-Tern de 5 trits y un "cartucho" Engram v2 con metricas de reduccion de perplejidad.
+Temple-Tiny-Dory2-4B-Complete (v2) es un modelo de generacion de texto publicado por el autor LeonidasTGBU dentro de la familia Temple Models y del ecosistema Runa-OS. El nombre y los tags indican una arquitectura Dory2 de aproximadamente 4B de parametros (según la nomenclatura del repo, no verificada), distribuida en formato BF16 completo con un tamaño de repo de 18,4 GB. El modelo incorpora un conjunto de tecnicas propietarias identificadas por el autor: Cuckoo Engram-v2, DFlash-2 (drafter para decodificacion especulativa), KV-QAT (cuantizacion de la cache KV en INT4), WS-Loop k=3 CLR y variantes cuantizadas NVFP4A16 y SuperTern-v3.5.
 
-El modelo emplea una arquitectura propietaria `Dory2ForCausalLM` con 52 capas totales pero solo 6 capas de atencion, atencion multi-cabeza latente (MLA) con subsampleado k4v2 y una ventana nominal de 262.144 posiciones mediante RoPE con theta 1.000.000. Segun el recibo de serving incluido, el modelo declara no ser MoE y cuenta con 24 cabezas de atencion, 8 cabezas KV, dimension oculta 3072 y vocabulario de 131.072 tokens.
+Su relevancia inmediata es de caracter experimental: es un lanzamiento muy reciente (creado el 27 de diciembre de 2026, actualizado el 29 de diciembre de 2026) con una adopcion minima (65 descargas, 0 likes) y una model card centrada en resultados de un suite de benchmarks propio. El autor publica cifras de evaluacion comparando tres variantes (BF16, NVFP4 y Neutrino) y reporta un "Fail-Closed Ship Gate" con 0 fallos, pero no documenta arquitectura, datos de entrenamiento ni idiomas soportados en la informacion disponible.
 
-Su relevancia ahora es limitada pero singular: el repositorio tiene 0 descargas y 0 likes, no declara licencia ni idiomas, y toda la informacion tecnica procede exclusivamente de la model card del autor y del recibo de roofline incluido. Es un artefacto de investigacion de autor individual, orientado a servir contextos muy largos (hasta 200K verificados con recall 1,0 en NIAH) con un consumo de KV cache reducido en ~31x frente a bf16 estandar.
+El interes practico para desarrolladores reside en las tecnicas de compresion y aceleracion integradas (KV-QAT, decodificacion especulativa DFlash-2, cuantizacion ternaria SuperTern-v3.5) y en su licencia Apache 2.0, permisiva para uso comercial, aunque la ausencia de documentacion tecnica detallada limita su evaluacion rigurosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dory2 (`Dory2ForCausalLM`), transformer con atencion latente multicabezas (MLA) y atencion subsampleada; 52 capas, de las cuales 6 son capas de atencion |
-| Parametros totales | no disponible |
-| Parametros activos | 4.234B (no MoE) |
-| Longitud de contexto | 262.144 posiciones (`max_position_embeddings`); evaluado con `ctx_len` 200.000 |
-| Tipos de cuantizacion | Cuantizacion H-Tern de 5 trits incluida en `htern/`; bf16 nativo para el resto |
+| Arquitectura | Dory2 (familia Dory2-4B); detalles internos no disponibles |
+| Parametros totales | Aproximadamente 4B segun nomenclatura del repo (no verificado; el autor advierte que el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la suite de evaluacion incluye un "16K Long-Horizon Suite v2", lo que sugiere soporte de al menos 16K, pero no esta confirmado) |
+| Tipos de cuantizacion | BF16 (variante Complete), NVFP4A16 (variante NVFP4, 4.171 GB), SuperTern-v3.5 vq4d_256 (variante Neutrino, 2.523 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (6 shards, 7,89 GiB) + manifiesto `SHA256SUMS.txt` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers); sidecar adicional `sidecars/kv_qat_fhead_sidecar.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en el recibo de serving es `dory2`: 52 capas con `num_attn_layers: 6`, `hidden_size: 3072`, 24 cabezas de atencion, 8 cabezas KV y `head_dim: 128`. La atencion es MLA con dimension latente `d_c = 256` y dimension RoPE `d_r = 64`, lo que permite un perfil de cache subsampleado k4v2 (`k4v2_g128`) con una tasa de compresion medida de 31,03x frente a KV en bf16 (792 bytes/token frente a 24.576 bytes/token). El recibo reporta que esta compresion pasa la comprobacion de absorcion con diferencia maxima absoluta de 6e-08, aunque la ratio de compresion del probe es 2,194. Asimismo, informa de un unico buffer RoPE de 1.048.576 bytes con error maximo fp64 de 1,192e-07 y `yarn_factor: 1.0`.
+La model card no documenta la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones) ni los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). El identificador "Dory2-4B" y los tags sugieren una arquitectura propia denominada Dory2, de aproximadamente 4B de parametros, pero no hay especificacion tecnica publicada en la informacion disponible.
 
-En cuanto a entrenamiento, la model card no documenta numero de tokens, composicion del dataset, ni si hubo RLHF o DPO. Lo que si describe es un componente "Engram v2 Cuckoo Cartridge" cuyo informe indica `passed=True` con `base_nll=3.409378` y `plugged_nll=0.330306` (ganancia NLL de 3,079). Tambien reporta un recibo de atencion a largo contexto (`check2_200k_rope_niah`) con 4 aciertos sobre 4 needles colocados en posiciones 20.000, 80.000, 140.000 y 190.000, depths 0,1 / 0,4 / 0,7 / 0,95, recall 1,0. Existe un `check2b_dense_256_uuid_niah` cuyo resultado no esta completo en el texto disponible. La supervision de mencion de "bo15_flag: eval.fleet_200k_mla_3x_gate_v1" sugiere un protocolo de evaluacion interno propietario del autor.
+El autor si detalla un conjunto de "palancas" tecnicas incrementales aplicadas sobre el modelo base, con metricas de validacion: Cuckoo Engram-v2 (una capa de memoria o embedding con `nll_gain=+2.2147` y `causal_gain_vs_shuffled=+0.1028`); DFlash-2, un drafter para decodificacion especulativa con reduccion de MSE de 13.30340 a 2.55654 y coseno de 0.8828; KV-QAT Fixed-Well INT4 para cuantizar la cache KV, acompañado de un sidecar en safetensors; WS-Loop k=3 CLR con reduccion de NLL de 0.95749 a 0.92220; y dos esquemas de cuantizacion de pesos: NVFP4A16 (342 capas lineales, coseno medio 0.99560, factor de reduccion 1.97x) y SuperTern-v3.5 vq4d_256 (443 capas lineales, coseno medio 0.94686, factor de reduccion 3.26x). El autor reporta que el "Fail-Closed Ship Gate" (`verify_ship_gate.py --on`) pasa con 0 fallos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en `transformers` con `trust_remote_code=True`.
-- Procesamiento de contextos muy largos: ventana declarada de 262.144 tokens y evaluacion NIAH hasta 200.000 con recall 1,0 en las profundidades probadas.
-- Carga de "cartuchos" Engram v2 para modificar el comportamiento del modelo con diferentes pesos de NLL; el buckled cartridge incluido reduce la NLL de 3,409 a 0,330 sobre el conjunto evaluado.
-- Ejecucion con un plugin de vLLM propietario (`engine_patches/temple_vllm_plugin`) y kernels de serving incluidos.
-- Cuantizacion alternativa mediante artefactos H-Tern de 5 trits junto con un kernel empaquetado (`packed_5trit_kernel.py`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No hay evidencia en la documentacion de soporte de tool calling, function calling, agentes multi-paso, vision, audio ni razonamiento especifico en modo "thinking". La ruta de checkpoint de referencia se llama `p1_nothink_33k_live`, lo cual sugiere que la version publicada no es la variante con etiquetas think.
+- Generacion de texto en ingles, segun los benchmarks publicados (ARC-Challenge, GSM8K, MATH-500, IFEval, HumanEval+, MBPP+).
+- Razonamiento de sentido comun y conocimiento general: ARC-Challenge 45,73% y GPQA-Diamond 28,28% en la variante BF16.
+- Matematicas: GSM8K 61,71% y MATH-500 28,40% en BF16.
+- Generacion de codigo: HumanEval+ 35,37% pass@1 y MBPP+ 37,57% pass@1 en BF16.
+- Seguimiento de instrucciones: IFEval 24,95% prompt_strict en BF16.
+- Tool calling / function calling: BFCL 95,00% Tool AST Exact en BF16 (72,50% en NVFP4, 2,50% en Neutrino).
+- Coherencia en conversacion: 52/64 probes con 0 fugas en Coherency-v2 (BF16 y NVFP4).
+- Decodificacion especulativa integrada mediante el drafter DFlash-2.
+- Capacidades multilingues: no disponibles (idiomas no declarados en la model card).
+- Capacidades de vision o audio: no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Recuperacion de aguja en pajar sobre documentacion corporativa larga: el recibo NIAH 200K con recall 1,0 permite indexar y consultar un "needle" en posiciones intermedias de libros o expedientes extensos con una sola pasada y una cache de KV de 0,1475 GiB frente a 4,578 GiB en bf16.
-- Analisis de codigo a escala de monorepo: la combinacion de 262K de contexto y MLA con compresion 31x permite cargar la totalidad de un repositorio mediano en una sola ventana, util para revisiones de dependencias, busqueda de simbolos o explicacion de modulos.
-- Investigacion sobre decodificacion con cartuchos Engram: el paquete incluye el cartucho `engrams/v2` y scripts de co-adaptacion (`dual_engram_coadapt.py`), por lo que sirve como artefacto reproducible para estudiar la modificacion de NLL con extraccion de memoria externa.
-- Serving en un nodo con GPU consumer: el modelo en bf16 ocupa ~7,89 GiB de pesos mas una cache KV de ~150 MiB para 200K, lo que permite colocar en una unica GPU de 24 GB configuraciones de 16K o 32K con margen sobrado.
-- Prototipado de un servidor compatible con OpenAI: el plugin de vLLM y el tag `endpoints_compatible` facilitan exponer el modelo como endpoint local para evaluacion con la API de chat completions.
-- Evaluacion de cuantizacion de 5 trits: los artefactos H-Tern y el kernel empaquetado permiten medir el impacto en perplejidad de un esquema de baja numeracion alternativo a int4/int5.
-- Pruebas de reproducibilidad de infraestructura de investigacion: el manifiesto `SHA256SUMS.txt` y los scripts `runa_flags.py` y `flags.toml` permiten verificar el estado exacto de pesos y flags de ejecucion en una flota.
+- Evaluacion de tecnicas de cuantizacion en produccion: el modelo publica tres variantes (BF16, NVFP4A16 y SuperTern vq4d_256) con metricas de fidelidad (coseno medio 0.99560 y 0.94686) y de rendimiento por benchmark, lo que permite comparar directamente el impacto de la cuantizacion sobre tareas de codigo (HumanEval+ cae de 35,37% a 23,78% en NVFP4) y de tool calling (BFCL cae de 95% a 72,50%).
+- Agentes con tool calling en entornos controlados: el BFCL de 95,00% Tool AST Exact en BF16 es el punto fuerte del modelo y lo hace adecuado para prototipos de agentes que invocan funciones estructuradas, siempre que se use la variante BF16.
+- Generacion de codigo asistida en pipelines internos: con 35,37% en HumanEval+ y 37,57% en MBPP+, puede emplearse como generador de borradores de codigo o completado en IDE con revision humana obligatoria, no como sustituto de un modelo de codigo especializado.
+- Resolucion de problemas aritmeticos de nivel escolar: GSM8K de 61,71% lo hace util en aplicaciones educativas o de tutorizacion donde se requieran respuestas explicadas paso a paso en tareas de aritmetica basica.
+- Investigacion sobre decodificacion especulativa: el drafter DFlash-2 incluido y sus metricas (MSE 13.30340 a 2.55654, coseno 0.8828) permiten reproducir y medir ganancias de velocidad en inferencia especulativa.
+- Prototipado de sistemas de memoria o "engrams": la capa Cuckoo Engram-v2 con ganancia de NLL documentada (+2.2147) sirve como caso de estudio para experimentar con mecanismos de memoria externa en modelos de lenguaje.
+- Despliegue en hardware con VRAM limitada: la variante Neutrino (2.523 GB) permite cargar el modelo en GPUs consumer o incluso CPU, a costa de una perdida severa de calidad (ARC-Challenge cae a 26,62% y BFCL a 2,50%).
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks estandar publicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son los recibos internos incluidos:
+Resultados publicados por el autor en la model card (suite "Full-Split Expanded Benchmark Suite v2"):
 
-| Prueba | Resultado |
-|---|---|
-| Engram v2 cartridge (`passed`) | `base_nll=3.409378`, `plugged_nll=0.330306`, `nll_gain=3.079072` |
-| NIAH 200K (`check2_200k_rope_niah`) | 4/4 aciertos, `needle_recall=1.0`, posiciones 20K / 80K / 140K / 190K |
-| Compresion de KV shot (MLA k4v2) | `compression_ratio=31.03`, `sub4_probe_compression_ratio=2.194` |
-| Error RoPE fp64 | max 1,192e-07 sobre un buffer de 1 MiB |
-| Absorcion de atencion | max `abs_diff=6e-08` |
+| Benchmark | v2 BF16 (Complete) | v2 NVFP4 | v2 Neutrino |
+|---|---:|---:|---:|
+| ARC-Challenge (1172, acc_norm) | 45,73% | 44,97% | 26,62% |
+| GPQA-Diamond (198, zeroshot) | 28,28% | 25,25% | 18,18% |
+| GSM8K (1319, flexible-extract) | 61,71% | 54,21% | no disponible |
+| MATH-500 (500) | 28,40% | 26,40% | no disponible |
+| IFEval (541, prompt_strict) | 24,95% | 25,14% | no disponible |
+| HumanEval+ (164, pass@1) | 35,37% | 23,78% | no disponible |
+| MBPP+ (378, pass@1) | 37,57% | 31,48% | no disponible |
+| BFCL (40, Tool AST Exact) | 95,00% | 72,50% | 2,50% |
+| Coherency-v2 (64 probes, 0 leaks) | 52/64 | 52/64 | 13/64 |
+| 16K Long-Horizon Suite v2 | 0/6 | 0/6 | no disponible |
+
+No hay comparacion con modelos de terceros en la informacion disponible. Los datos proceden exclusivamente de la model card del autor y no estan verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 8.467.889.560 bytes (~7,89 GiB) en bf16. Hay que sumar activaciones y cache KV; con MLA k4v2 la cache a 200K son 0,1475 GiB y a 16K serian del orden de 12 MiB, muy por debajo de los 4,578 GiB que ocuparia una cache bf16 completa.
-- GPU recomendadas: por debajo de 10 GiB de pesos, cabe con holgura en GPUs consumer de 12 GB (RTX 3060 12 GB, RTX 4070) y de 16/24 GB (RTX 4060 Ti 16 GB, RTX 4090) con contexto ampliado. En gama profesional, A100, H100, L40S o RTX 6000 Ada permiten ademas servirlos con el plugin de vLLM.
-- Encaje en GPU consumer: si, para inferencia en bf16 en una GPU de 12 GB o superior con cuantizacion adicional o contextos volubles.
-- Opciones de despliegue: vLLM con `engine_patches/temple_vllm_plugin` (comando documentado con `--max-model-len 16384 --gpu-memory-utilization 0.85`), `transformers` con `AutoModelForCausalLM` y `trust_remote_code=True`, y kernel de 5 trits empacado. No hay instrucciones de llama.cpp, Ollama, TGI ni GGUF en el repo.
-- Latencia y throughput: no disponibles. El recibo informa de "P4 Roofline Receipt" como marco de medicion, pero no expone numeros de throughput ni latencia por token.
+- VRAM para la variante BF16: el autor declara 8.232 GB de pesos, por lo que se necesitan aproximadamente 9-10 GB de VRAM en inferencia (pesos mas cache KV y overhead de runtime).
+- VRAM para la variante NVFP4A16: 4.171 GB de pesos (1,97x mas pequeña), aproximadamente 5-6 GB de VRAM estimados.
+- VRAM para la variante Neutrino SuperTern-v3.5: 2.523 GB de pesos (3,26x mas pequeña), aproximadamente 3-4 GB de VRAM estimados.
+- GPU recomendadas: no hay recomendaciones publicadas por el autor. Por tamaño, la variante BF16 cabe en GPUs consumer de 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090) y en datacenter (A100, H100, L40S); la variante NVFP4 es apta para GPUs de 6-8 GB; la variante Neutrino puede ejecutarse incluso en CPU o GPUs de 4 GB.
+- Opciones de despliegue: la libreria declarada es transformers; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI. La cuantizacion NVFP4 requiere soporte de dicha precision, limitado a GPUs recientes (Blackwell y, parcialmente, Hopper).
+- Latencia y throughput: no disponibles. La presencia del drafter DFlash-2 sugiere aceleracion por decodificacion especulativa, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento publico | Disponibilidad |
-|---|---|---|---|---|---|
-| Temple-Tiny-Dory2-4B-Complete (LeonidasTGBU) | 4.234B activos, no MoE | 262.144 nominales / 200K NIAH verificado | no disponible | interno (NLL, NIAH) | Hugging Face, 0 descargas |
-| Otros modelos de ~4B con contexto extendido (familia habitual de 4B) | ~4B | hasta 128K en configuraciones tipicas | depende del proveedor | no disponible en esta ficha | no disponible |
-| Otros modelos MLA con contexto muy largo (~4B - 70B) | variable | 128K-1M | variable | no disponible en esta ficha | no disponible |
+No se han proporcionado datos de modelos comparables en la informacion disponible. Por tamaño (aproximadamente 4B), los candidatos naturales serian modelos abiertos de la clase 3-4B como Qwen2.5-3B, Llama 3.2 3B o Gemma 2 2B, pero la informacion disponible no incluye sus resultados bajo la misma suite, por lo que la comparacion directa no esta disponible.
 
-No se dispone de numeros comparables publicados en la informacion proporcionada para establecer una comparativa cuantitativa fiable con modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Temple-Tiny-Dory2-4B-Complete | ~4B (no verificado) | no disponible | Apache 2.0 | Hugging Face (65 descargas) |
+| Alternativas 3-4B de referencia | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No hay licencia declarada en el repositorio. En consecuencia, no se puede asumir permiso de uso comercial, redistribucion ni modificacion derivada. Todo despliegue productivo debe consultarse con el autor antes de ejecutarse.
-- El modelo requiere `trust_remote_code=True` y ejecuta codigo Python incluido en el propio repositorio (`temple_vllm_plugin`, scripts de kernels de 5 trits, scripts de Engram). Esto implica riesgo de ejecucion arbitraria en el entorno de reasoning; requiere revision de seguridad previa.
-- Solo 6 de 52 capas tienen atencion. Esta arquitectura inusual no cuenta con evaluacion publica externa, por lo que su comportamiento fuera de las tareas probadas (NIAH, NLL con engram) es desconocido.
-- Los datos de evaluacion (`nll_gain=3.079`, `needle_recall=1.0`) los aporta el propio autor y no hay evidencia independiente de replicabilidad.
-- No hay documentacion sobre multilingue, sesgos demograficos, ni conducta en produccion (tool calling, agentes).
-- El cartucho Engram reduce la NLL hasta 0,330 sobre el conjunto de prueba propio; esta cifra anormalmente baja sugiere sobreajuste al prefijo o dataset de evaluacion, y no debe extrapolarse a tareas generales.
-- El `yarn_factor: 1.0` en la prueba a 200K indica que la extension se logra con RoPE puro configurado a theta 1e6; el comportamiento mas alla de 200K no esta verificado, a pesar de `max_position_embeddings` de 262.144.
-- El repositorio pesa 9,3 GB, lo que incluye pesos, parches y artefactos H-Tern; el bootstrap en un entorno de CI requiere descarga completa y verificacion de sumas SHA-256.
-- Los tags declarados como `endpoints_compatible` y `runa-os` no tienen documentacion publica que respalde su significado operativo.
+- Documentacion insuficiente: la model card no especifica arquitectura, datos de entrenamiento, idiomas ni longitud de contexto, lo que impide validar muchas de sus afirmaciones tecnicas.
+- Resultados de benchmarks no verificados e inferidos por el propio autor: las cifras proceden exclusivamente de la model card, sin evaluacion independiente.
+- Rendimiento debil en contexto largo: 0/6 en el 16K Long-Horizon Suite v2 en BF16 y NVFP4, lo que indica fallos completos en tareas de razonamiento de largo alcance.
+- Seguimiento de instrucciones limitado: IFEval 24,95% prompt_strict en BF16, bajo para aplicaciones que dependan de formatos estrictos.
+- Codigo y matematicas modestos: HumanEval+ 35,37% y MATH-500 28,40% en BF16; no apto para tareas de programacion o matematicas avanzada sin revision.
+- Degradacion severa por cuantizacion extrema: la variante Neutrino cae a 2,50% en BFCL y 26,62% en ARC-Challenge, lo que la hace inutilizable para tool calling.
+- Riesgo de alucinacion: no disponible; el autor reporta 0 fugas en Coherency-v2, pero no hay evaluacion de veracidad factual.
+- Sesgos: no disponibles en la informacion proporcionada.
+- Adopcion y mantenimiento: 65 descargas, 0 likes, creado el 27 de diciembre de 2026; el modelo es experimental y podria cambiar o desaparecer.
+- Licencia Apache 2.0: permisiva para uso comercial, sin restricciones adicionales declaradas.
+- Advertencia del propio Hugging Face: el recuento de parametros no esta verificado; no se debe inferir el tamaño de pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Dory2-4B-Complete
-- No se han encontrado otros enlaces (paper, blog, repositorio, demo) en la busqueda web.
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

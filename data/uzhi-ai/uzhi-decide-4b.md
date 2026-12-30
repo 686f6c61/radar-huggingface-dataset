@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Uzhi-Decide-4B es un modelo de decisiones calibradas de tipo "System-1" desarrollado por Uzhi AI, ajustado a partir de Qwen/Qwen3.5-4B mediante post-entrenamiento en BF16 sin pérdida (8,8 GB, pesos fusionados en safetensors). Su propósito es sustituir a los LLM generativos en tareas de decisión estructurada: elección entre opciones (choice), clasificación binaria (noul) y puntuación ordinal (score), devolviendo distribuciones de probabilidad calibradas en lugar de texto libre.
+Uzhi-Decide-4B es un modelo de decisión tipada de 4B de parámetros publicado por Uzhi AI bajo licencia Apache-2.0. Se obtiene por post-entrenamiento (WiSE-FT, alpha = 0,70) sobre Qwen/Qwen3.5-4B y se distribuye como safetensors BF16 fusionados de 8,8 GB. Su propósito no es generar texto libre, sino emitir distribuciones de probabilidad calibradas sobre rúbricas acotadas en un único pase de forward (max_tokens = 1).
 
-El modelo está pensado para despliegue en el borde (edge) y entornos de producción con requisitos estrictos de latencia, como enrutamiento de peticiones, guardarraíles y clasificación con umbrales de confianza. Con 4.659.865.088 parámetros totales y una ventana de contexto no especificada en la información disponible, compite en la categoría de modelos de decisión de 4B, donde el autor reporta resultados en el benchmark JevBench Public-231 superiores a Qoder Decision Lite 1 (82,1 de Composite) incluso con vLLM estándar sin early-exit.
+El modelo cubre tres primitivas de decisión: elección entre 2 y 256 opciones con anclas de un solo token en mayúscula, decisión binaria de tipo noul y puntuación ordinal 0..K-1. Se sirve sin modificaciones sobre vLLM estándar, lo que elimina la necesidad de parsear JSON, reintentar respuestas malformadas o instalar plugins de inferencia. Incorpora 8 tokens especiales nativos de Qwen3.5 como registros latentes situados dentro de las etiquetas think, que actúan como representación de prefill para el cálculo de la decisión.
 
-Su relevancia actual radica en dos factores: por un lado, la licencia Apache-2.0 permite uso comercial sin restricciones; por otro, el modelo implementa primitivas de decisión tipadas con calibración explícita (Temperature Scaling híbrido incluido en `calibration.json`) y registro latente en prefill, lo que lo hace adecuado para pipelines donde la fiabilidad probabilística importa más que la generación de texto.
+Es relevante para despliegues de enrutamiento, clasificación y guardrails en el borde, donde interesa una latencia baja (mediana de 54,7 ms en A800 BF16), salida estrictamente estructurada y probabilidades calibradas (ECE 0,0732 en la evaluación pública declarada por el autor). El modelo está entrenado y evaluado únicamente en inglés y chino.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B (post-entrenamiento sobre el modelo base), con registros latentes nativos en prefill y salida temprana adaptativa en capas [12, 16, 20, 24, 28, 32] |
-| Parámetros totales | 4.659.865.088 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (8,8 GB), FP8 (< 5 GB) |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Arquitectura | Transformer basado en Qwen/Qwen3.5-4B (clase Qwen3_5ForConditionalGeneration), post-entrenado con WiSE-FT (alpha = 0,70) |
+| Parámetros totales | 4.659.865.088 (4B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (max-model-len recomendado en el ejemplo de vLLM) |
+| Tipos de cuantización | BF16 (pesos publicados); FP8 soportado en GPUs con esa capacidad según la model card |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (BF16 fusionado, 8,8 GB; tie_word_embeddings = true) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se somete a un post-entrenamiento en BF16 sin pérdida, con pesos fusionados en safetensors de 8,8 GB. Según la información del autor, el checkpoint cumple `visual_keys = 0`, `tie_word_embeddings = true` y `all_finite = true`, lo que indica que se eliminaron las claves correspondientes a visión del modelo base y que los embeddings de entrada y salida están atados. Destaca la inclusión de K = 8 registros latentes nativos en prefill (tokens únicos sin uso previo, IDs 248060..248065 y 248072..248073) dentro de las etiquetas think, lo que permite al modelo mantener estado interno durante el procesamiento.
+El modelo parte de Qwen/Qwen3.5-4B, una arquitectura de tipo Transformer multimodal (Qwen3_5ForConditionalGeneration), aunque la versión aquí se usa como modelo de lenguaje puro: el servicio recomendado activa --language-model-only y la model card indica visual_keys_modified = 0, es decir, 297 claves visuales sin modificar respecto al modelo base. El post-entrenamiento se realizó mediante protocolo WiSE-FT con alpha = 0,70, fusionando adaptadores en FP32 y exportando a BF16. Los metadatos de integridad declaran reload_missing_keys = 0 y all_finite = true.
 
-El entrenamiento y la calibración se protegen con un firewall de cero fugas: descontaminación automática de 8-gramas frente a JevBench (público y sellado), DI-0.3, Route A/B, JudgeBench, RewardBench 2 y Google FACTS, con `final_leaks_in_kept = 0`. El autor declara además `public_split_trained = false` y `public_split_calibrated = false`. No se detalla la composición exacta del dataset de entrenamiento, el número de tokens consumidos ni si hubo RLHF o DPO; esa información es no disponible. La innovación técnica más destacable es el motor opcional Uzhi-Decide Engine, que aplica salida temprana desacoplada a temperatura T=1.0 en las capas antes citadas y una calibración híbrida estrictamente preservadora del orden (incluida en `calibration.json`).
+La innovación técnica principal es la formulación de la salida como decisión tipada en un solo pase de forward. En lugar de generar texto, el modelo lee la distribución del siguiente token restringida a un conjunto de anclas declaradas (letras A..Z y combinaciones AA..JU para hasta 256 opciones, "yes"/"no" para noul y tokens 0..K-1 para score). Además se insertan 8 tokens especiales de Qwen3.5 (IDs 248060..248065 y 248072..248073) como registros latentes de prefill dentro de las etiquetas think, que fijan el estado sobre el que se lee la distribución. La temperatura de lectura por defecto es T = 1,0, sin archivo de calibración post-hoc. El autor declara un firewall de decontaminación por 8-gramas frente a JevBench Public-231, Decision Index 0.3, JudgeBench, RewardBench 2 y Google FACTS, con zero palancas filtradas y sin entrenamiento ni calibración sobre la partición pública.
 
 ## Capacidades
 
-- Decisiones tipadas con tres primitivas: choice con entre 2 y 255 opciones en una sola pasada mediante anclas de un solo token en mayúsculas (A..Z, AA..JU); noul binario con salida {"no": 1-p, "yes": p}; y score ordinal con distribución 0..K-1 y `ordinal_ev`.
-- Probabilidades calibradas: la calibración híbrida OOD y Context Temperature Scaling produce valores ECE reportados de 0,0232 en el perfil EE Strict TV<=0.05.
-- Salida temprana adaptativa por capas (12, 16, 20, 24, 28, 32) cuando se sirve con Uzhi-Decide Engine.
-- Registros latentes en prefill (K = 8) mediante tokens únicos no usados dentro de las etiquetas think.
-- Clasificación de texto (pipeline_tag: text-classification) y enrutamiento.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo está orientado a decisiones de un solo paso (System-1), aunque el perfil de "micro-burst" selectivo `tele_48` permite deliberación acotada de hasta 48 tokens en elementos de alta incertidumbre.
-- Capacidades multilingües limitadas a inglés y chino.
-- Modo thinking: el modelo reutiliza las etiquetas think del base para alojar los registros latentes.
+- Decisión de opción múltiple entre 2 y 256 opciones en un único pase, mediante anclas de token único en mayúscula.
+- Decisión binaria (noul) con salida {"no": 1-p, "yes": p}.
+- Puntuación ordinal (score) con distribución sobre 0..K-1 y cálculo de ordinal_ev.
+- Probabilidades nativas calibradas (probs_source = "native"), sin necesidad de calibración externa.
+- Salida estrictamente estructurada sin generación de prosa ni parseo de JSON.
+- Compatibilidad con tool calling y agentes: no documentado de forma explícita en la model card; no disponible.
+- Capacidades multilingües: limitadas a en y zh.
+- Capacidades especiales: registros latentes de prefill (K = 8) insertados en etiquetas think; diseño de tipo System-1 con latencia baja.
+- Consistencia ante paráfrasis: 88,89% (32/36 pares) en la evaluación pública declarada.
+- Clasificación de rutas y guardrails en pipelines: sí, como uso previsto (etiquetas routing, guardrails).
+- Razonamiento multi-paso extendido: no es el objetivo de diseño; el modelo no produce cadenas de pensamiento como respuesta.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones entre modelos: dado un prompt y un conjunto de candidatos (hasta 255 opciones en una sola pasada), el modelo devuelve la distribución de elección para dirigir la consulta al modelo o servicio adecuado.
-- Guardarraíles de contenido: la primitiva noul binaria con probabilidad calibrada permite decidir si una entrada cumple una política ("yes": p), con umbral configurable según el riesgo tolerado.
-- Clasificación de tickets y correos: la primitiva score ordinal asigna niveles (0..K-1) con `ordinal_ev`, útil para priorizar incidencias por severidad sin generar texto.
-- Sistemas de decisión en el borde: el perfil BF16 (8,8 GB) o FP8 (< 5 GB) y el motor de salida temprana con 18,60 decisiones por segundo en BF16 sobre vLLM permiten desplegar en GPUs de gama alta de consumo o en aceleradores de borde.
-- Evaluación de respuestas de modelos: con choice sobre opciones etiquetadas y calibración ECE baja (0,0232 en el perfil EE), el modelo actúa como juez rápido en pipelines de evaluación.
-- Moderación y auditoría con umbral de confianza: al exponer probabilidades calibradas, las decisiones pueden derivarse a un sistema System-2 (como el companion Uzhi-Verify-9B) cuando la confianza es baja.
-- Enrutamiento en vLLM: el autor indica compatibilidad con vLLM v0.17.1 sin modificaciones, por lo que puede desplegarse como endpoint de clasificación dentro de una infraestructura existente.
+- Enrutamiento de consultas en sistemas multi-agente: dado un texto de entrada, el modelo selecciona en una sola pasada entre un conjunto acotado de agentes o herramientas (choice con hasta 256 opciones). La latencia de p50 54,7 ms permite integrarlo en un router síncrono sin añadir decenas o centenares de milisegundos de generación.
+- Guardrails de entrada y salida: la primitiva noul permite clasificar una muestra como segura o no segura con probabilidad verificable; el umbral se fija externamente y no requiere interpretar texto libre del modelo.
+- Moderación con niveles de severidad: la primitiva score (0..K-1) sirve para clasificar contenido en escalas ordinales y obtener ordinal_ev, útil cuando no basta un binario y se necesita graduación.
+- Clasificación de tickets y enrutamiento de soporte: con 16.384 tokens de contexto puede leer conversaciones largas y emitir una etiqueta de categoría en un solo pase, evitando reintentos por formato inválido.
+- Control de calidad en pipelines de anotación: el modelo actúa como juez de preferencia entre dos o más respuestas candidatas, con probabilidad calibrada (ECE 0,0732 en la evaluación pública) para filtrar por umbral de confianza.
+- Detección y control de alucinación en producción: con la primitiva noul y un prompt que contiene la respuesta y su contexto de origen, el modelo emite la probabilidad de que la respuesta sea factible, sirviendo de segunda capa tras el generador.
+- Selección de ruta en CI/CD o gate de despliegue: dado un resumen de cambios, el modelo elige entre opciones tipadas (aprobar, revisar, bloquear) con una salida que se puede auditar como distribución de probabilidad.
+- Evaluación de decisiones en sistemas de recomendación: la combinación de choice y score permiten puntuar alternativas discretas y ordenarlas sin post-procesado de texto.
 
 ## Benchmarks y rendimiento
 
-El autor reporta resultados en el benchmark JevBench Public-231 (sin fuga de datos según su declaración) para varios perfiles de servicio:
+Datos autoconsignados por el autor en la partición pública JevBench Public-231 (231 ítems, SHA-256 dc3995d8ae1e2fc8e81ce38431add509eb8bb39b85aadfd0c7c32079382dde51), vLLM v0.17.1 stock, BF16 sobre A800, T = 1,0, sin calibración ni reintentos. El autor advierte de que son resultados smoke de la partición pública, que excluyen la partición sellada del mantenedor y no son directamente comparables con las filas oficiales del leaderboard.
 
-| Perfil de servicio | Precisión (Public-231) | Intelligence | Calibration | Capability | Composite (v1.4/v1.8) | Rendimiento |
-|---|---|---|---|---|---|---|
-| vLLM estándar, 1 pasada, FP8 | 81,82 % (189/231) | 75,38 | no disponible | no disponible | 82,28 (All+TVD) / 83,42 (ECE) | Sin runtime personalizado |
-| vLLM estándar, 1 pasada, BF16 | 80,95 % (187/231) | no disponible | no disponible | 81,32 | 82,85 (ECE) | 18,60 dec/s; 12,42 s para 231 elementos |
-| Full-32L + calibración híbrida, FP8 | 80,95 % | no disponible | ECE_hard = 0,0440 | no disponible | 82,99 (Hard+TVD) / 85,33 (ECE) | Sin early-exit |
-| EE Strict TV<=0.05 + híbrida, BF16 | 80,52 % (186/231) | no disponible | 95,36 (ECE = 0,0232) | 84,52 | 82,45 (All+TVD) / 84,84 (ECE) | L = 27,71 |
-| EE Strict TV<=0.05 + híbrida, FP8 | 80,52 % (186/231) | no disponible | 95,36 (ECE = 0,0232) | 84,52 | 83,61 (All+TVD) / 86,06 (ECE) / 82,73 (Hard+TVD) | Media geométrica v13 = 86,58 |
-| Micro-burst selectivo tele_48 (14,7 %) | 82,68 % (191/231) | 76,51 | no disponible | no disponible | no disponible | Deliberación <= 48 tokens en alta incertidumbre |
+| Métrica | Valor |
+|---|---|
+| Intentados / Válidos / Estrictamente válidos (SUM_TOL = 1e-3) | 231 / 231 (100,0%), 0 fallos, 0 renormalizados |
+| Precisión pública Micro / Macro | 80,52% (186/231) / 82,22% |
+| Precisión por nivel (easy / original / hard) | 100,00% (48/48) / 94,44% (68/72) / 63,06% (70/111) |
+| Precisión por primitiva (choice / noul / score) | 81,29% (113/139) / 79,73% (59/74) / 77,78% (14/18) |
+| Calibración (probs_source = "native", T = 1,0) | ECE = 0,0732; Brier = 0,2579; Ordinal MAE = 0,2443 |
+| Consistencia ante paráfrasis (36 pares) | 88,89% (32/36 ambos válidos y ambos correctos) |
+| Latencia serial de pared (equipo A800 BF16) | p50 = 54,7 ms; p95 = 172,5 ms (50,5 s totales para 231 ítems en serie) |
+| Longitud de prompt / cobertura de anclas | media 709,8 tok, máx. 4.000 tok; 231/231 (100,0%) |
 
-Referencia externa citada: Qoder Decision Lite 1, con Composite 82,1 y Capability 81,0.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,8 GB en BF16 y menos de 5 GB en FP8.
-- GPU recomendadas: no se especifican en la información; por tamaño, el modelo encaja en GPUs de consumo de gama alta (por ejemplo, RTX 4090 de 24 GB) en BF16 y FP8.
-- Cabe en GPU de consumo: sí, con holgura en BF16 en tarjetas de 12 GB o más y en FP8 en tarjetas de 8 GB o más; los datos concretos de compatibilidad con modelos específicos son no disponibles.
-- Opciones de despliegue: vLLM v0.17.1 estándar (validado por el autor), Uzhi-Decide Engine para early-exit adaptativo y calibración híbrida; otras opciones como llama.cpp, Ollama o TGI no están confirmadas en la información disponible.
-- Latencia y throughput: 18,60 decisiones por segundo en BF16 sobre vLLM estándar (12,42 s para 231 elementos); el resto de perfiles no reporta métricas de latencia.
+- VRAM estimada: 8,8 GB en BF16 para pesos; la model card indica que con --gpu-memory-utilization 0,25 --max-num-seqs 64 puede ejecutarse en torno a 16 GB de VRAM totales. En FP8 se reduce el peso, aunque no se ofrece cifra exacta.
+- GPUs recomendadas: la evaluación del autor se hizo sobre A800. Cualquier GPU con al menos 12-16 GB de VRAM en BF16 debería bastar; en FP8, GPUs con soporte de FP8 (H100, L40S, RTX 4090 según su soporte configurado en vLLM).
+- Consumer GPU: cabe en RTX 4090 (24 GB) en BF16 con la configuración de memoria reducida; en GPUs de 12 GB el margen es ajustado y no está confirmado por el autor.
+- Opciones de despliegue: vLLM v0.17.1 con --language-model-only, --enable-prefix-caching, --max-logprobs 256, --max-model-len 16384 y --trust-remote-code. No se documentan instrucciones para llama.cpp, Ollama ni TGI, aunque al ser safetensors y transformers, en principio son compatibles con conversiones a GGUF no validadas por el autor.
+- Latencia y throughput: latencia serial p50 54,7 ms y p95 172,5 ms en A800 BF16; throughput exacto no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Composite (JevBench) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Uzhi-Decide-4B | 4.659.865.088 (BF16 8,8 GB) | no disponible | 82,28–86,06 según perfil (ECE) | Apache-2.0 | Hugging Face, vLLM v0.17.1 |
-| Qoder Decision Lite 1 (referencia externa) | no disponible | no disponible | 82,1 Composite / 81,0 Capability | no disponible | externo |
-| Qwen/Qwen3.5-4B (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Uzhi-Decide-9B (versión insignia, multimodal) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Uzhi-Decide-4B | 4B | 16.384 | Decisión tipada calibrada en un pase | Apache-2.0 |
+| Uzhi-Decide-9B | 9B (19,3 GB BF16) | no disponible | Decisión tipada con visión nativa intacta | Apache-2.0 |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible en la información | Modelo generalista generativo | Apache-2.0 (base Qwen) |
+| Modelos clasificadores encoder (BERT, RoBERTa) | 110M–355M | 512 tok | Clasificación tradicional de una etiqueta por entrada | Apache-2.0 / MIT según familia |
+
+El modelo de referencia de la propia familia es Uzhi-Decide-9B, con visión nativa intacta. Frente al modelo base Qwen3.5-4B, la diferencia es el formato de salida: una distribución nativa por ancla, sin generación de texto ni parseo. Frente a los clasificadores encoder, Uzhi-Decide-4B aporta contexto de 16K, multiple choice hasta 256 opciones y calibración explícita, a costa de un tamaño y unos requisitos de memoria mucho mayores. No se han publicado comparativas de estos modelos en la misma batería de pruebas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está orientado a decisiones tipadas (choice, noul, score) y no a generación de texto abierta; usar fuera de ese contrato puede degradar el comportamiento.
-- Idiomas soportados únicamente inglés y chino; no hay evidencia de rendimiento en castellano.
-- La longitud de contexto no se declara en la información disponible, por lo que no puede garantizarse el comportamiento con prefill prolongado.
-- Riesgo de alucinación no evaluado en la información disponible; al ser un modelo de clasificación, el riesgo se desplaza a decisiones incorrectas con alta confianza, mitigado por la calibración pero no eliminado.
-- Sesgos conocidos no documentados en la información disponible.
-- El benchmark JevBench Public-231 y los perfiles de servicio son reportados por el propio autor; no se han citado evaluaciones independientes.
-- El perfil "micro-burst selectivo" registra una precisión más alta (82,68 %) con deliberación de hasta 48 tokens, pero no reporta Composite ni calibración.
-- El uso de las etiquetas think para albergar registros latentes exige que el runtime respete el contrato de tokens (IDs 248060..248065 y 248072..248073); un tokenizer o plantilla incorrectos pueden invalidar el comportamiento.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B, no detalladas aquí.
+- Sesgos: no hay estudios de sesgo publicados; dado el entrenamiento y evaluación en en y zh, el comportamiento en otros idiomas (incluido el español) no está validado.
+- Alucinación: al no generar texto, el riesgo no es de alucinación textual sino de clasificación errónea; el piso técnico queda en la precisión de 80,52% en la evaluación pública y 63,06% en el nivel hard.
+- Calibración: ECE 0,0732 y Brier 0,2579 son valores modestos; en aplicaciones críticas se recomienda umbralizar y no confiar en probabilidades extremas.
+- Límite de opciones: máximo 256 opciones por decisión y longitud de prompt; las anclas no pueden colisionar con el texto del prompt (la model card reporta cobertura 231/231, pero es responsabilidad del desarrollador diseñar prompts sin ambigüedad).
+- Evaluación autoconsignada: las cifras de JevBench son smoke de la partición pública, sin la partición sellada ni comparación oficial del leaderboard; su validez está pendiente de evaluación independiente solicitada por el autor.
+- Licencia: Apache-2.0 permite uso comercial, modificación y redistribución, incluyendo utilidades de patentes en los términos estándar del modelo base, que es Qwen.
+- Producción: depende de vLLM v0.17.1 y de --trust-remote-code; ejecutar con versiones más antiguas de vLLM no está garantizado. No se documenta comportamiento en cuantizaciones GGUF o AWQ.
+- Idiomas: entrenado y evaluado en en y zh; el uso en español requerirá evaluación propia y no está respaldado por el autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Uzhi-AI/Uzhi-Decide-4B
-- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Versión insignia Uzhi-Decide-9B: https://huggingface.co/Uzhi-AI/Uzhi-Decide-9B
-- Dataset de resultados DI-0.3: https://huggingface.co/datasets/Uzhi-AI/Uzhi-Decide-DI03-Runs
-- Auditor System-2 complementario Uzhi-Verify-9B: https://huggingface.co/Uzhi-AI/Uzhi-Verify-9B
-- Paper, blog, repositorio de código y demos: no disponible en la información proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Miembro Flagship 9B: https://huggingface.co/Uzhi-AI/Uzhi-Decide-9B
+- Dataset de evaluación Decision Index 0.3: https://huggingface.co/datasets/Uzhi-AI/Uzhi-Decide-DI03-Runs
+- Harness de evaluación JevBench (referenciado por el autor): https://github.com/fstandhartinger/jevbench
+- vLLM: https://github.com/vllm-project/vllm

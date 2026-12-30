@@ -1,110 +1,94 @@
 # porkr/CodeExplainer-8Lang
 
 ## Resumen
+CodeExplainer-8Lang es un modelo Transformer encoder-decoder de arquitectura MoE (mixture-of-experts) dispersa, desarrollado por el usuario porkr, entrenado al 100 % desde inicializacion aleatoria y sin pesos preentrenados externos. Con 401,5 M de parametros totales y 128,98 M activos por peticion, esta especializado en explicar bloques de codigo en lenguaje natural (ingles) para ocho familias de lenguajes: JavaScript/TypeScript, Python, Rust, Go/C/C++/Java/Swift, SQL, Bash/Shell, HTML/XML/SVG y CSS/Config.
 
-CodeExplainer-8Lang es un modelo encoder-decoder de tipo Mixture-of-Experts (MoE) desarrollado por el usuario porkr, entrenado desde inicialización aleatoria por completo (sin pesos preentrenados externos) y orientado a la explicación de código de forma local, offline y en dispositivo. Con 401,5 millones de parámetros totales y 129 millones activos por petición, destaca por ser un modelo pequeño de arquitectura mixta diseñado específicamente para generar una etiqueta de dominio breve y una explicación en inglés de bloques de código en ocho ecosistemas de lenguaje.
+El modelo resuelve un problema concreto de herramienta de desarrollo: generar tarjetas de explicacion de codigo en el propio dispositivo (on-device) con baja latencia, algo que las alternativas generalistas de tamano similar no logran. Emite una etiqueta de dominio de 2-3 palabras mediante decodificacion restringida y una explicacion concisa en ingles anclada en identificadores del codigo fuente mediante una cabeza copy-pointer normalizada por espacios.
 
-El modelo emplea un vocabulario BPE de 24.576 tokens preservando mayúsculas, RoPE, RMSNorm, activaciones SwiGLU y una cabeza de copia normalizada por espacios que enlaza los identificadores del código fuente con la explicación generada, evitando uniones artificiales de fragmentos BPE dentro de palabras. El enrutamiento MoE es determinista por lenguaje, lo que permite extraer ocho rebanadas densas ONNX sin operaciones Gather en tiempo de ejecución.
-
-Su relevancia actual radica en el enfoque de despliegue: el paquete completo on-device se comprime un 70,4 % (de 2.296,6 MB a 677,1 MB / 645,7 MiB) mediante troncos compartidos en FP16 con deduplicación por contenido y expertos cuantizados en int8 por canal, con latencias de 94,3 ms (sin gating) y 107,0 ms (híbrido end-to-end) en CPU de Apple Silicon a p50 en caliente.
+Su relevancia radica en la combinacion de tres factores: entrenamiento desde cero a coste cero de API en una estacion con una NVIDIA GB10, destilacion en runtime a slices ONNX densos de 14 expertos/6 decodificadores con cuantizacion FP16 e int8 por canal, y una latencia p50 caliente de 94,3 ms en CPU Apple Silicon con 2 hilos, dentro del presupuesto de 120 ms para mostrar la explicacion al pasar el raton en un IDE. El modelo tiene licencia Apache 2.0 y se distribuye en formatos PyTorch, ONNX y safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder con Mixture-of-Experts (8 expertos por capa, enrutamiento Top-1 determinista por lenguaje, en encoder y decoder) |
+| Arquitectura | Transformer encoder-decoder con Mixture-of-Experts dispersa (8 expertos de idioma), RoPE, SwiGLU y cabeza copy-pointer normalizada por espacios |
 | Parametros totales | 401.477.761 |
-| Parametros activos | 128.979.073 por petición (rebanada activa 14E / 6D, 32,1 %) |
+| Parametros activos | 128.979.073 por peticion |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 en troncos compartidos y wo-int8 por canal en expertos (ONNX); pesos PyTorch en safetensors |
-| Idiomas soportados | Inglés (en) y código en 8 ecosistemas: JavaScript/TypeScript, Python, Rust, Go/C/C++/Java/Swift, SQL, Bash/Shell, HTML/XML/SVG y CSS/Config |
+| Tipos de cuantizacion | FP16 (troncos compartidos) e int8 por canal en las proyecciones wo de los expertos; exportacion ONNX |
+| Idiomas soportados | Ingles para las explicaciones y codigo de 8 familias de lenguajes: JS/TS, Python, Rust, Go/C/C++/Java/Swift, SQL, Bash/Shell, HTML/XML/SVG y CSS/Config |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (rebanadas densas) |
-| Vocabulario | BPE ByteLevel de 24.576 tokens preservando mayúsculas |
-| Dimension de modelo | d_model = 576; 9 cabezas de atencion; d_ff = 1536 (shared encoder) y 2048 (FFN MoE y decoder) |
-| Capas | 6 del encoder compartido + 8 del encoder MoE; 3 del decoder compartido + 3 del decoder MoE |
-| Cabeza adicional | Space-Normalized CopyPointer (664.705 parametros) con puerta p_gen pointer-generator |
-| Tamano del repositorio | 2,3 GB |
+| Formato de pesos | PyTorch, safetensors y ONNX (slices densos por lenguaje) |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder-decoder Transformer con una capa MoE dispersa en la que cada uno de los ocho lenguajes soportados dispone de su propio experto de FFN. Incorpora RoPE (rotary position embeddings) para la codificacion posicional, activacion SwiGLU en las FFN y una cabeza copy-pointer con normalizacion de espacios (`SpaceNormalizedCopyPointerHead`) que copia identificadores del codigo fuente a la explicacion, evitando la fragmentacion de tokens BPE a mitad de palabra.
 
-El modelo es un encoder-decoder denso compartido con bloques MoE intercalados, sumando 14 capas de encoder y 6 de decoder en la rebanada activa. La atención usa RoPE, normalización RMSNorm y MLP SwiGLU; el decoder añade atención cruzada sobre la salida del encoder. Los embeddings y la cabeza LM no están atados, con un coste de 28,3 millones de parámetros. El vector de embeddings es de 576 dimensiones, y las FFN MoE operan con d_ff = 2048 por experto.
-
-El enrutamiento es Top-1 determinista, seleccionado por `(language, file_extension, syntax_heuristics)` en lugar de por un router aprendido. Esto elimina la interferencia entre lenguajes que afectaba al modelo denso v3 de 130M (subir SQL y Rust hacía descender Python y Bash) y permite extraer ocho rebanadas `14E / 6D` densas y sin operaciones Gather con una diferencia numérica de 0,00e+00 frente al MoE completo en PyTorch. La cabeza `SpaceNormalizedCopyPointerHead` añade un mecanismo pointer-generator con puerta p_gen que enlaza identificadores del código fuente a la explicación generada y evita fragmentaciones BPE a mitad de palabra. La generación del badge de dominio usa decodificado restringido a 2–3 palabras (≤ 32 caracteres) antes del separador `||`.
-
-El entrenamiento completo es desde inicialización aleatoria (origin="random", external_weights_loaded=false), sin pesos preentrenados externos y con coste 0 en APIs en la nube, ejecutado en una estación NVIDIA GB10. Existe una progresión documentada de 4 generaciones con escalado de tokens: v1 (0,46B), v2 (2,75B), v3 (5,9B) y la versión MoE de 8 lenguajes. La versión publicada incluye un checkpoint SFT (`model.safetensors`) y uno afinado con DPO (`dpo_8lang/`). No se dispone de detalle de composición del dataset ni de proporciones de RLHF más allá del DPO mencionado.
+El entrenamiento se realizo al 100 % desde inicializacion aleatoria, con `origin="random"` y `external_weights_loaded=false`, es decir, sin pesos preentrenados de terceros. El autor indica que el coste de API en la nube fue de 0 dolares, ejecutandose en una estacion local con NVIDIA GB10. No se dispone en la informacion proporcionada de datos sobre el numero total de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. En despliegue, cada experto de idioma se extrae a un slice ONNX denso de 14 expertos y 6 decodificadores sin operaciones `Gather`, con troncos compartidos deduplicados por contenido en FP16 y expertos con `wo-int8` por canal, lo que reduce el paquete on-device de 2.296,6 MB a 645,7 MiB (209,0 MiB para un solo idioma activo).
 
 ## Capacidades
-
-- Generación de explicaciones en inglés de bloques de código en los 8 ecosistemas soportados.
-- Emisión de un badge de dominio mediante decodificado restringido a 2–3 palabras (≤ 32 caracteres).
-- Copia guiada de identificadores del código fuente mediante CopyPointer con normalización de espacios.
-- Resumen de código (pipeline `summarization`) y encuadre en tareas de explicación y documentación.
-- Selección determinista de experto por lenguaje, extensión y heurísticas sintácticas.
-- Migración a ONNX con rebanadas densas sin Gather para despliegue on-device.
-- Ejecución en CPU (Apple Silicon con onnxruntime a 2 hilos) sin GPU.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni un modo de razonamiento separado.
+- Explicacion de codigo en ingles llano, anclada en identificadores reales del codigo fuente.
+- Clasificacion del dominio del codigo con una etiqueta de 2-3 palabras (maximo 32 caracteres) mediante decodificacion restringida.
+- Cobertura de ocho familias de lenguajes: JavaScript/TypeScript, Python, Rust, Go/C/C++/Java/Swift, SQL, Bash/Shell, HTML/XML/SVG y CSS/Config.
+- Modo de inferencia on-device optimizado con slices ONNX densos y cuantizacion mixta FP16/int8.
+- Copy-pointer para reducir alucinaciones y copiar nombres de funciones, variables y simbolos directamente del fuente.
+- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-
-- Explicación interactiva en IDE: al resaltar un bloque de código en el editor, el modelo genera una etiqueta de dominio y una explicación en inglés en menos de 110 ms en Mac Apple Silicon, lo que viabiliza el uso dentro del fervor de `hover` o `quick info`.
-- Documentación automática de repositories grandes: cargando únicamente la rebanada ONNX del lenguaje activo (requiere solo ~645,7 MiB en el paquete completo), se puede analizar código sin salida a red en un CI offline o en un contenedor aislado.
-- Asistente local de code review: el modelo justifica bloques concretos y cita identificadores exactos del código fuente vía CopyPointer, lo que reduce las alucinaciones identificadoras; la variante con Confidence-Gated Hybrid baja la tasa de alucinación reportada al 3 %.
-- Incorporación de nuevos desarrolladores en entornos con restricciones de datos: como la inferencia es 100 % offline y la licencia Apache 2.0 permite uso comercial sin restricciones, se puede desplegar en estaciones de trabajo sin enviar código a servicios externos.
-- Análisis de SQL y scripts en herramientas de datos: en el benchmark cal-100 se reporta útil en un 46 % de los casos en modo un-gated, y la combinación híbrida logra un 98,9 % de victorias frente a la versión densa v3.0.7.
-- Enseñanza y entrenamiento de junior developers: permite explicar fragmentos de Bash/Shell, Go, Rust o TypeScript con latencia de dos cifras de milisegundos, útil para herramientas de terminal o plugins de linters.
-- Emparejamiento con la app de escritorio PorkiCoder: el modelo se distribuye como parte del bundle on-device del editor, con lazy loading por lenguaje para mantener el arranque ligero.
+- Tarjetas de ayuda al pasar el raton en editores de codigo: con 94,3 ms p50 caliente en CPU, el modelo puede generar la explicacion y la etiqueta de dominio dentro del presupuesto de 120 ms de un tooltip de IDE, sin necesidad de GPU.
+- Asistentes de revision de codigo en el propio portatil: al integrar los slices ONNX por lenguaje (209 MiB por idioma activo), se puede sumar una descripcion de proposito a cada bloque en herramientas de fuzzado o analisis estatico sin enviar codigo a la nube.
+- Generacion de documentacion automatica de fragmentos de codigo heredado: el copy-pointer garantiza que la explicacion cite los identificadores reales del fuente, útil para anotar codigo SQL o Bash sin comentarios.
+- Complemento de seguridad en entornos aislados: el modelo opera offline en CPU y con licencia Apache 2.0, por lo que encaja en entornos corporativos donde el codigo no puede salir a APIs externas.
+- Hibrido con analisis AST para filtrar falsas explicaciones: combinado con el Confidence-Gated AST Hybrid del autor, las tarjetas erróneas caen de 36/100 a 5/100 manteniendo 107,0 ms de latencia, útil en productos que muestran explicaciones al usuario final.
+- Clasificacion rapida de dominio de snippets en pipelines de formacion o analisis: la etiqueta de dominio de 2-3 palabras (precisión declarada del 76 % bruto y 71 % con AST híbrido) puede alimentar sistemas de etiquetado o filtrado de repositorios.
+- Integracion en aplicaciones de escritorio de bajo consumo: el despliegue en ONNX sobre CPU Apple Silicon con 2 hilos permite ofrecer explicaciones de codigo en herramientas de escritorio sin GPU dedicada.
 
 ## Benchmarks y rendimiento
+Evaluacion ciega sobre `code_eval_cal_100` (100 fragmentos de codigo en 8 lenguajes, sin solapamiento de ficheros), puntuada por Gemini Carbon con identidades ocultas y orden aleatorio. Las lineas base preentrenadas recibieron 2 ejemplos sinteticos de formato; CodeExplainer-8Lang se evaluo 0-shot.
 
-Evaluación documentada en el modelo sobre el conjunto `code_eval_cal_100` (100 selecciones discretas, 0 fugas por archivo/chunk/8-grama) con dos jueces ciegos independientes y desempate de posición.
+| Modelo | Origen y parametros activos | Huella | p50 CPU Mac (2 hilos) | Etiqueta correcta | Explicacion especifica y precisa | Resumen superficial verdadero | Incorrecto o alucinado | Total factualmente correcto |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Gemini Flash | LLM en la nube | API | ~1.500 ms red | 100/100 | 99/100 | 0/100 | 1/100 | 99/100 |
+| Qwen2.5-Coder-1.5B-Instruct | Preentrenado (5,5 T tokens), 1.544 M activos (12,0x) | 2.944 MiB | 2.254,1 ms | 71/100 | 41/100 | 35/100 | 24/100 | 76/100 |
+| Qwen2.5-Coder-0.5B-Instruct | Preentrenado (5,5 T tokens), 494 M activos (3,8x) | 942 MiB | 766,8 ms | 60/100 | 15/100 | 51/100 | 34/100 | 66/100 |
+| CodeExplainer-8Lang (mejor slice) | 100 % desde cero, 129 M activos | 209 MiB por idioma / 645,7 MiB total | 94,3 ms | 76/100 | 14/100 | 50/100 | 36/100 | 64/100 |
+| CodeExplainer-8Lang + AST Hybrid | 100 % desde cero, 129 M activos | 209 MiB por idioma | 107,0 ms | 71/100 | no disponible | no disponible | 5/100 | 95/100 |
 
-| Variante | Total / Activos | Qwen útil | Qwen aluc. | Qwen vs v3.0.7 | Gemini aluc. | Gemini vs v3.0.7 | p50 Apple Silicon |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| v3.0.7 (Regex AST + badge) | 75,2M / 75,2M | 4,0 % | 5,0 % | — | 4,0 % | — | 54,4 ms |
-| v1: 75M MoE (10E/4D) | 136,3M / 75,2M | 7,0 % | 69,0 % | 67,7 % (44–21) | 87,0 % | 66,7 % (2–1) | 67,1 ms |
-| v2: 97M (10E/8D) + CopyPointer | 97,1M / 97,1M | 34,0 % | 29,0 % | 93,9 % (77–5) | 47,0 % | 100,0 % (13–0) | 93,1 ms |
-| v3: 130M (12E/10D) untied | 129,9M / 129,9M | 38,0 % | 19,0 % | 92,7 % (76–6) | — | — | 115,8 ms |
-| 8-Lang MoE SFT (un-gated) | 401,5M / 129,0M | 46,0 % | 22,0 % | 92,0 % (80–7) | — | — | 94,3 ms |
-| 8-Lang MoE DPO (un-gated) | 401,5M / 129,0M | 42,0 % | 22,0 % | 95,6 % (86–4) | — | — | 94,3 ms |
-| Confidence-Gated Hybrid v2 | 401,5M / 129,0M | 26,0 % | 6,0 % | 98,9 % (87–1) | 3,0 % | 100,0 % (25–0) | 107,0 ms |
+Datos adicionales declarados por el autor:
+- La precisión de etiqueta de dominio por lenguaje alcanza el 90 % en Bash, HTML/CSS y Rust/Go y el 80 % en JS/TS.
+- Entre los slices con mejor resultado, CodeExplainer-8Lang supera a Qwen2.5-Coder-1.5B-Instruct en etiquetas (76/100 frente a 71/100) y en explicaciones de HTML/CSS (50 % frente a 30 %) y Rust/Go (30 % frente a 20 %).
+- El modelo es 6,1x, 8,1x y 23,9x más rápido por lo tanto en CPU de 2 hilos que SmolLM2-135M-Instruct, Qwen2.5-Coder-0.5B-Instruct y Qwen2.5-Coder-1.5B-Instruct, respectivamente.
 
-Enrutamiento por mejor rebanada por lenguaje (DPO para js_ts, go y bash_shell; SFT para python, rust, sql, html_markup y css_config) alcanza un 49,0 % de utilidad en modo standalone un-gated con 19,0 % de alucinación. La variante híbrida con puerta de confianza reduce la alucinación de Gemini 15,7× respecto a v2 (de 47,0 % a 3,0 %), por debajo del umbral de promoción del 5 %, con 0,0 % de alucinación en JS/TS, Rust/Go, Bash, selecciones a mitad de función y casos límite difíciles. El conjunto de reserva `code_eval_reserve_100` permanece sellado y sin abrir.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el bundle ONNX on-device completo ocupa 677,1 MB / 645,7 MiB en FP16 con expertos wo-int8; cargando una única rebanada de lenguaje (14E/6D) la huella es proporcional (del orden de decenas de MB), aunque el tamaño exacto por rebanada no está publicado.
-- Recomendación de GPU: el modelo está diseñado principalmente para CPU. Para GPU, las cargas son bajas y cualquier tarjeta consumer reciente (RTX 3060 o superior) o integrada puede manejar la rebanada densa. No se publican recomendaciones de A100, H100 o RTX 4090.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier tarjeta con al menos 1–2 GB libres para la rebanada única y unos 3 GB para la versión completa en FP16/BF16.
-- Opciones de despliegue: onnxruntime (principal runtime para on-device), PyTorch para la versión completa con safetensors. No se mencionan soporte oficial de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: 94,3 ms p50 un-gated y 107,0 ms p50 híbrido e2e en CPU de Apple Silicon con onnxruntime a 2 hilos; 93,1 ms para v2 y 115,8 ms para v3. No se aportan cifras de throughput (tokens/s) ni de latencia en GPU.
+- VRAM estimada para inferencia: no disponible explícitamente; los slices ONNX usan 209,0 MiB (un idioma) o 645,7 MiB (los ocho idiomas) con cuantizacion FP16 en troncos e int8 en expertos, lo que cabe de sobra en memoria unificada de Apple Silicon o en cualquier GPU consumer.
+- GPU recomendadas: el caso de despliegue declarado es CPU Apple Silicon con 2 hilos; el entrenamiento se ejecutó en una NVIDIA GB10. No se documentan GPU de inferencia concretas (A100, H100, RTX 4090).
+- Cabe en GPU consumer: sí, por huella (209 MiB por idioma); no se han publicado pruebas concretas en RTX 4090 u otras.
+- Opciones de despliegue: exportación ONNX (slices densos sin `Gather`); el repo incluye pesos PyTorch y safetensors; no se documenta integración con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: p50 caliente de 94,3 ms con 2 hilos en CPU Apple Silicon (107,0 ms con el fallback AST con puerta de confianza).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto | Licencia | Enfoque |
-|---|---|---:|---|---|---|
-| CodeExplainer-8Lang | 401,5M total / 129M activos | Encoder-decoder MoE, RoPE, SwiGLU, CopyPointer | no disponible | Apache 2.0 | Explicación de código en 8 lenguajes on-device |
-| v3 denso 130M (mismo autor) | 130M / 130M | Transformer denso untied | no disponible | Apache 2.0 | Explicación de código, interferencia entre lenguajes |
-| TabNamer-75M (mismo autor) | 75M | no disponible | no disponible | no disponible | Nombrado de pestañas de terminal (0 % pesos compartidos) |
-| Otros modelos de explicación de código de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Comparativa técnica principal: frente a la generación v3 densa del mismo autor, la versión MoE de 8 lenguajes multiplica por más de 3 los parámetros totales pero mantiene los activos en 129,0M, eliminando la interferencia entre lenguajes y bajando la latencia p50 de 115,8 ms a 94,3 ms en unión con la cuantización. No se dispone de comparativas con modelos abiertos de terceros de tamaño o tarea equivalente (p. ej. CodeT5/StarCoder) en la información proporcionada.
+| Modelo | Parametros activos | Contexto | Licencia | Precisión de etiqueta | Explicacion especifica | Latencia p50 CPU (2 hilos) | Huella |
+|---|---|---|---|---|---|---|---|
+| CodeExplainer-8Lang | 129 M | no disponible | Apache 2.0 | 76/100 | 14/100 | 94,3 ms | 209 MiB por idioma / 645,7 MiB total |
+| Qwen2.5-Coder-0.5B-Instruct | 494 M (3,8x) | no disponible | Apache 2.0 | 60/100 | 15/100 | 766,8 ms | 942 MiB |
+| Qwen2.5-Coder-1.5B-Instruct | 1.544 M (12,0x) | no disponible | Apache 2.0 | 71/100 | 41/100 | 2.254,1 ms | 2.944 MiB |
+| SmolLM2-135M-Instruct | 135 M | no disponible | Apache 2.0 | 20/100 | no disponible | 574,5 ms | no disponible |
+| Gemini Flash (referencia en la nube) | no aplica (API) | no disponible | propietaria | 100/100 | 99/100 | ~1.500 ms (red) | no disponible |
 
 ## Limitaciones y advertencias
-
-- Techo de generalización en dominio abierto: con 129M de parámetros activos, la calidad fuera de los 8 lenguajes y los patrones vistos en entrenamiento está acotada; el autor lo reconoce explícitamente.
-- Riesgo de alucinación: 22 % en modo un-gated (SFT y DPO) y 6 % en SFT con gating Qwen; la propia model card recomienda la variante Confidence-Gated Hybrid, que baja al 3 % en el juez Gemini.
-- Idiomas: solo inglés y código; no está entrenado para explicar en castellano u otros idiomas naturales.
-- Contexto máximo: no se documenta, lo que limita el análisis de bloques muy grandes sin troceado previo.
-- Licencia Apache 2.0 sin cláusulas adicionales; no se restringe el uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento (no documentada en la información disponible).
-- Evaluación limitada: los benchmarks proceden de un conjunto propio (`cal-100`) con jueces automáticos; la reserva `reserve_100` no se ha abierto, por lo que la robustez real en dominios distintos no está verificada.
-- Reproducibilidad: el entrenamiento se hizo en una única estación GB10; no se detalla el dataset ni el proceso exacto de DPO.
-- No dispone de tool calling, agentes, visión ni audio; no es apto para tareas multimodales o de razonamiento multi-paso complejo.
-- Cero descargas y cero likes en el Hub en el momento de la consulta; no hay evidencia de desplegado en producción por terceros.
+- Explicaciones genéricas en codigo desconocido: en el límite abierto de 129 M, cuando el codigo llama a helpers internos de un repositorio no presentes en corpus publicos, las explicaciones específicas caen a 14/100 frente a 41/100 de Qwen2.5-Coder-1.5B y 99/100 de Gemini Flash.
+- Tasa de respuestas incorrectas: sin el fallback AST, 36 de 100 predicciones son incorrectas o alucinadas; el autor recomienda la puerta de confianza con AST para bajarla a 5/100.
+- Cobertura lingüística de salida solo en inglés; no se han documentado capacidades multilingües mas alla del análisis de codigo.
+- Especialización estrecha: no es un modelo conversacional ni de generacion general; no dispone de tool calling, agentes ni razonamiento multi-paso documentados.
+- Tamano de contexto no disponible; no es adecuado para ficheros muy largos ni conversaciones multi-turno.
+- Licencia Apache 2.0: uso comercial permitido con atribución; se recomienda revisar obligaciones de aviso de cambios y patentes.
+- Al ser un modelo muy reciente (creado el 27 de diciembre de 2026) y con pocas descargas (82) y ningún like, carece de validación independiente; los resultados proceden del autor.
+- La comparativa se realizo con un juez LLM (Gemini Carbon) y con dos ejemplos sinteticos para los modelos preentrenados; conviene tomarla como orientativa.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/porkr/CodeExplainer-8Lang
-- Artículo de investigación: https://porkicoder.com/research/code-explainer-8lang-2026-12-26.html
-- Aplicación de escritorio PorkiCoder: https://porkicoder.com
-- Modelo hermano TabNamer-75M: https://huggingface.co/porkr/TabNamer-75M
+- Articulo de investigacion: https://porkicoder.com/research/code-explainer-8lang-2026-12-26.html
+- Aplicacion de escritorio: https://porkicoder.com
+- Modelo hermano (TabNamer-75M): https://huggingface.co/porkr/TabNamer-75M

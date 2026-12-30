@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "rootonchair/SANA-Video_2.5-nunchaku-lite-int4",
+  "slug": "rootonchair-sana-video_2-5-nunchaku-lite-int4",
+  "author": "rootonchair",
+  "url": "https://huggingface.co/rootonchair/SANA-Video_2.5-nunchaku-lite-int4",
+  "created_at": "2026-12-30T03:56:23.000Z",
+  "updated_at": "2026-12-30T03:57:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "sana",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "sana",
+    "nunchaku-lite",
+    "svdquant",
+    "quantized",
+    "int4",
+    "text-to-audio-video",
+    "SANA-Video-2.5",
+    "text-to-video",
+    "en",
+    "zh",
+    "base_model:Efficient-Large-Model/SANA-Video_2.5",
+    "base_model:quantized:Efficient-Large-Model/SANA-Video_2.5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 89865614,
+  "storage_human": "90 MB",
+  "context_length": null,
+  "base_model": "Efficient-Large-Model/SANA-Video_2.5",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "'xxxxxxx' Search - XNXX.COM",
+      "url": "https://www.xnxx.com/search/xxxxxxx",
+      "snippet": "XNXX.COM 'xxxxxxx' Search, free sex videos LOLA BLACK XXX CREAMY ASS FINE SHIT PRETTY PUSSY 13.1k 86% 11sec - 1440p"
+    },
+    {
+      "title": "Xxxx Porn Videos | xHamster",
+      "url": "https://xhamster.com/search/xxxx",
+      "snippet": "Watch xxxx porn videos. Explore tons of XXX movies with sex scenes in 2026 on xHamster!"
+    },
+    {
+      "title": "'xxxxxxx' Search - XNXX.COM",
+      "url": "https://www.xnxx.com/search/xxxxxxx+",
+      "snippet": "XNXX.COM 'xxxxxxx' Search, free sex videos Images / Animated Gifs / Stories Terms of service - Privacy policy - Cookie …"
+    },
+    {
+      "title": "Xxxxx ' ' Porn Videos | xHamster",
+      "url": "https://xhamster.com/search/xxxxx+%27+%27",
+      "snippet": "XXX Schoolgirl 18 Mom Xxxxxxxxx 69 69 69 69 Xxxxxx Xxxxx Xxxx Xxxxxxx Virgin First Time Sex Big Cock Xxxxxxxxx Movies XXX …"
+    },
+    {
+      "title": "xxxxxxx videos - XVIDEOS.COM",
+      "url": "https://www.xvideos.com/tags/xxxxxxx",
+      "snippet": "Cumboy X QueenToonBitch :Bonus Footage. See all premium xxxxxxx content on XVIDEOS 1440p"
+    }
+  ]
+}

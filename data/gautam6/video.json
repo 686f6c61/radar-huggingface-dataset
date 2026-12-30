@@ -5,7 +5,7 @@
   "author": "Gautam6",
   "url": "https://huggingface.co/Gautam6/Video",
   "created_at": "2026-12-17T08:36:37.000Z",
-  "updated_at": "2026-12-17T09:41:30.000Z",
+  "updated_at": "2026-12-29T15:03:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Canva: Visual Suite for Everyone",
-      "url": "https://www.canva.com/?msockid=03906f7e2366659d2d98774b22cd64a6",
-      "snippet": "Canva is a free-to-use online graphic design tool. Use it to create social media posts, presentations, posters, videos, logos and more."
-    }
-  ]
+  "sources": []
 }

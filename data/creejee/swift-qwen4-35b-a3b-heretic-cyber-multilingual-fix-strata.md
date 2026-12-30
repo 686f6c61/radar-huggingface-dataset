@@ -2,101 +2,112 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B Heretic-Cyber-Multilingual-Fix-Strata es un modelo derivado por merge de multiples variantes de la familia Qwen4-35B-A3B, publicado por el usuario CreeJee en Hugging Face. Combina un tronco de razonamiento conciso (Swift) con reduccion direccional de rechazos (Heretic), dos ajustes finos de ciberseguridad ofensiva y defensiva (Cyber-Frost y Qwen4-Cyber v3) y correcciones multilingues (langleak-fix y Multilingual-Fix v3.2). El resultado es un modelo MoE de aproximadamente 20.480 millones de parametros totales, con 3B activos segun la nomenclatura A3B, orientado a tareas de seguridad autorizada, red-team, blue-team y AppSec.
+Swift-Qwen4-35B-A3B Heretic Cyber Multilingual-Fix Strata es un paquete de pesos en formato Strata (versión 3) para el motor Strata `0.2.35+` (engine `0.1.85`), publicado por el usuario CreeJee a partir de una fusión de ocho modelos derivados de la familia Qwen4-35B-A3B. Combina un tronco MoE de razonamiento conciso con reducción direccional de rechazos ("heretic"/abliterated), dos ajustes finos de ciberseguridad (ofensivo y defensivo) y correcciones de fuga multilingüe. El resultado es un modelo de 35B de parámetros totales con 3B activos por token que acepta entradas de texto e imagen.
 
-La relevancia del modelo radica en su empaquetado nativo en formato Strata (`strata-0-2-35`, geometria `q4s-v6`), que permite ejecutarlo en el motor principal Strata `0.2.35+` sobre CUDA, HIP, SYCL y Metal, ademas de ofrecer una ruta alternativa de importacion GGUF. Incluye soporte multimodal (image-text-to-text), modulos MTP, `dflash2` y cuantizacion `S8_K` con transformada FWHT. Su licencia Apache 2.0 y su caracter "uncensored" lo hacen atractivo para laboratorios de investigacion en seguridad, aunque con caveats importantes de responsabilidad.
+El paquete destaca por su combinación de tres capas técnicas: la recurrencia linear attention del tronco Swift-Qwen4 con las 150 módulos `linear_attn` congelados (Frozen-GDN), la proyección ortogonal en FP64 de subespacios duales que fusiona los ajustes de ciberseguridad de Cyber-Frost y rezraf Cyber v3, y la cuantización QAT en `S8_K` con transformada FWHT-128 (fidelidad mínima reportada de 0,9999821). Se distribuye en tres niveles de cuantización (Compact-v3, Balanced-v3 y Ultra) junto con pesos de embeddings (`PLE-Q4.gguf`, `PLE-Q8_0.gguf`), módulos de visión, `MTP` e imágenes `dflash2/*.pack`.
 
-## Especificaciones tecnicas
+Es relevante ahora porque ofrece, bajo licencia Apache 2.0, un modelo multimodal de contexto declarado de 1M tokens orientado a ingeniería de seguridad (red-team, blue-team, AppSec, reglas YARA) con trazas de razonamiento concisas y soporte multilingüe, empaquetado para un motor que funciona en CUDA 12/13, HIP, SYCL de Intel Arc y Metal de Apple Silicon.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida con Gated DeltaNet (linear attention recurrente) + QSA, segun los tags y la model card |
-| Parametros totales | 20.480.395.008 |
-| Parametros activos | 3B (indicado por la nomenclatura A3B; no se detalla en la informacion disponible) |
-| Longitud de contexto | 1M (mencionado como "1M-context recurrence" en la model card) |
-| Tipos de cuantizacion | `q4s-v6`, `S8_K` con FWHT128, Q4 y BF16 (mencionados); `PLE-Q4.gguf` y `PLE-Q8_0.gguf` |
-| Idiomas soportados | Multilingue con enfasis en coreano y CJK (por los modulos langleak-fix y Multilingual-Fix); lista completa no disponible |
+| Arquitectura | Transformer MoE híbrido con módulos de recurrencia linear attention (GDN congelado en 150 módulos `linear_attn` + 40 QSA) y rama visual; razonamiento conciso con etiquetas think |
+| Parámetros totales | 20.480.395.008 según metadatos del Hub (nomenclatura comercial: 35B) |
+| Parámetros activos | 3B (sufijo A3B; solo MoE) |
+| Longitud de contexto | 1M tokens declarado en la model card (recurrencia "zero-loop") |
+| Tipos de cuantización | QAT `S8_K` con FWHT-128; tres niveles Strata v3 (Compact-v3, Balanced-v3, Ultra); `PLE-Q4.gguf` y `PLE-Q8_0.gguf`; importación directa de GGUF de 2 shards |
+| Idiomas soportados | No disponibles como lista oficial; la tarjeta cita correcciones multilingües (`Multilingual-Fix v3.2`, `langleak-fix`) y menciona coreano |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Strata v3 (`.strata`), GGUF (repositorio hermano), safetensors no confirmado |
+| Formato de pesos | Paquetes `.strata` v3 nativos, GGUF (2 shards + PLE), `dflash2/*.pack`, `MTP` (1207), `Vision`, `tokenizer/*`, `SHA256SUMS.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un merge multi-fuente construido sobre `ukisai/Swift-Qwen4-35B-A3B`, con 150 modulos `linear_attn` recurrentes completamente congelados (134 intactos y 16 con modificaciones Heretic+Baguvics en `out_proj`) y 40 modulos QSA. La arquitectura combina atencion lineal recurrente (Gated DeltaNet) con modulos QSA y expertos compartidos, lo que permite mantener contexto de 1M tokens sin bucles. Los tags confirman que se trata de un MoE con arquitectura hibrida.
+El modelo es una fusión iterativa (relación `merge`) sobre `ukisai/Swift-Qwen4-35B-A3B`, que aporta el tronco de razonamiento conciso y los módulos recurrentes `linear_attn` (150 módulos, de los cuales 134 permanecen intactos y 16 son `out_proj` de Heretic+Baguvics) más 40 QSA. Sobre ese tronco se aplican, en una pasada FP32, las correcciones `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA`, una eliminación direccional de rechazos con 44 escritores BF16 2D en las capas 18 a 39 procedente de `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic`, y dos ajustes de ciberseguridad: `Blackfrost-AI/Cyber-Frost-35B` y `rezraf/Qwen4-35B-A3B-Cyber@v3` (r=32, alpha=32, escala 0,80, entrenado con datos de programación/uso de herramientas y Dr. GRPO). La fusión de los dos subespacios de ciberseguridad se realiza mediante proyección ortogonal en FP64, con residuo ortogonal máximo declarado de 1,53e-16 y coseno medio entre Cyber-Frost y rezraf v3 de 0,006322.
 
-El proceso de merge es un "Frozen-GDN Purple-Team Dual-Cyber v4" que aplica proyeccion ortogonal en FP64 (`max_orth_res = 1.53e-16`) sobre dos subespacios: uno de reduccion de rechazos (44 escritores BF16 en capas L18..39, con las top-6 direcciones SVD de Heretic protegidas mediante `(I - Q Q^T)`) y otro de ciberseguridad dual (160 matrices no recurrentes con escala 0.80 para el ancla GRPO de rezraf v3, y pesos 0.35/0.25 para QSA y shared_expert de Cyber-Frost). El ajuste `rezraf/Qwen4-35B-A3B-Cyber@v3` emplea Fable-5 Coding/Tool-Use y Dr. GRPO, con resultados reportados por el autor de SecBench EN 83.0% en Q4, Rook-SecOps 96.1% y SecLog-Bench 36.1% con 0 loops. Los modulos de correccion multilingue provienen de Baguvics (langleak-fix LoRA) y LPFchan (Multilingual-Fix v3.2), con 190 matrices modificadas en `u_lang`.
+La cuantización se lleva a cabo de forma consciente del entrenamiento: 160 tensores `S8_K` en una sola pasada desde BF16 con transformada FWHT-128, con fidelidad mínima reportada de 0,9999821 y media de 0,9999829. Se incluyen además artefactos de decodificación especulativa (`dflash2/*.pack`) y un módulo `MTP` de 1207 parámetros canónicos. El paquete también incorpora pesos de visión y un módulo de bucle ("Loop"), y puede ejecutarse de dos formas: convirtiendo los paquetes `.strata` v3 a GGUF mediante el flujo `qwen4_strata_to_gguf.py` + `iq_pack.py --compat-bf16` + `qwen4_strata_pack_fix.py --q4s --strata`, o importando directamente el repositorio GGUF hermano de 2 shards en Strata `0.2.35+`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conciso con trazas de razonamiento (etiquetas think) acotadas.
-- Capacidades de ciberseguridad ofensiva y defensiva: red-team, blue-team, purple-team, AppSec, reglas YARA, analisis de vulnerabilidades.
-- Soporte multimodal (image-text-to-text) segun el pipeline tag.
-- Capacidades multilingues reforzadas, con enfasis en coreano y CJK (correccion de fuga de idioma).
-- Tool calling / function calling implicito en el ajuste Fable-5 Coding/Tool-Use.
-- Razonamiento multi-paso y comportamiento anti-bucle (0 loops en benchmarks reportados).
-- Modo "uncensored" / abliterated: reduccion direccional de rechazos.
-- Contexto largo de hasta 1M tokens mediante recurrencia linear attention.
-- Soporte MTP (multi-token prediction) y `dflash2`.
+- Generación de texto y razonamiento con trazas concisas (etiquetas think) y modo de razonamiento multi-paso.
+- Capacidades multimodales de imagen a texto (`image-text-to-text`, rama `Vision`).
+- Programación y uso de herramientas: los ajustes de ciberseguridad se entrenaron con datos de programación y tool-use (rezraf v3: Fable-5 Coding/Tool-Use).
+- Conocimiento y asistencia en ciberseguridad: red-team, blue-team, purple-team, AppSec y redacción de reglas YARA.
+- Multilingüismo, con correcciones específicas de fuga de idioma (`langleak-fix`, `Multilingual-Fix`) y soporte mencionado para coreano.
+- Decodificación especulativa mediante `dflash2` y predicción multi-token (`MTP`).
+- Política de rechazo reducida ("abliterated"/"heretic"), orientada a experimentación local controlada.
 
 ## Casos de uso
 
-- Analisis de vulnerabilidades en laboratorios autorizados: el modelo puede asistir en revision de codigo y generacion de hipotesis de explotacion en entornos controlados, gracias al ajuste Cyber-Frost y Qwen4-Cyber.
-- Redaccion de reglas de deteccion (YARA, Sigma): el ajuste blue-team permite generar y refinar reglas de deteccion a partir de descripciones de amenazas.
-- Investigacion en seguridad ofensiva (CTF, red-team labs): el caracter uncensored y el contexto de 1M tokens permiten mantener cadenas de razonamiento largas sobre binarios o trazas.
-- Analisis de logs de seguridad: el modelo puede procesar ventanas extensas de logs y correlacionar eventos, apoyandose en el ajuste SecLog-Bench y la ventana de 1M.
-- Asistente de AppSec en pipelines de revision: integrable mediante tool calling para consultar repositorios y generar informes de hallazgos.
-- Traduccion y normalizacion multilingue de informes tecnicos: los modulos langleak-fix y Multilingual-Fix reducen fugas de idioma en contenido tecnico en coreano, CJK y otros idiomas.
-- Experimentacion local en consumer GPU: el empaquetado Strata q4s-v6 permite ejecutar el modelo en GPUs de consumo con cuantizacion agresiva.
+- Análisis de vulnerabilidades en laboratorio: el modelo puede revisar fragmentos de código y describir vectores de ataque y mitigaciones, aprovechando el ajuste rezraf Cyber v3 y el contexto de 1M tokens para cargar repositorios completos.
+- Redacción de reglas de detección YARA y firmas de blue-team: el ajuste heredado de Cyber-Frost y SecOps permite generar reglas a partir de tráfico o muestras descritas en texto, con trazas de razonamiento concisas para auditar la decisión.
+- Asistente de AppSec en revisión de código: con soporte de tool calling puede integrarse en un pipeline que consulte el repositorio y devuelva hallazgos priorizados.
+- Ejercicios de CTF y purple-team: el modo sin censura permite explorar técnicas ofensivas en entornos controlados, con el contexto largo para mantener el estado de una cadena de explotación.
+- Automatización de triaje de logs de seguridad: el modelo puede resumir y clasificar eventos en lotes largos, gracias a la ventana de 1M tokens y al modo `Loop`.
+- Procesamiento de documentación técnica con imágenes: al aceptar entradas de imagen puede extraer información de diagramas de red, capturas de paneles o esquemas de arquitectura y convertirlos en texto estructurado.
+- Evaluación de fusión y cuantización para investigadores: los tres niveles de cuantización (Compact-v3, Balanced-v3, Ultra) permiten medir el impacto de `S8_K`/FWHT-128 frente al BF16 de origen en tareas de seguridad.
+- Despliegue multilingüe de asistentes técnicos: las correcciones de fuga de idioma y el soporte de coreano lo hacen adecuado para equipos con documentación mixta en inglés, coreano y otros idiomas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos numericos disponibles provienen de la model card y corresponden al ajuste upstream `rezraf/Qwen4-35B-A3B-Cyber@v3`, no necesariamente al modelo final:
+Los únicos resultados numéricos publicados en la información disponible corresponden al modelo upstream `rezraf/Qwen4-35B-A3B-Cyber@v3`, no a esta fusión:
 
-| Benchmark | Resultado reportado (rezraf v3) | Notas |
+| Benchmark | rezraf Cyber v3 (Q4) | rezraf Cyber v3 (BF16) |
 |---|---|---|
-| SecBench EN (Q4) | 83.0% | Reportado por el autor upstream |
-| SecBench EN (BF16) | 78.0% | Reportado por el autor upstream |
-| Rook-SecOps | 96.1% | Reportado por el autor upstream |
-| SecLog-Bench | 36.1% | Reportado por el autor upstream |
-| Bucles | 0 | Anti-loop GRPO |
+| SecBench EN | 83,0 % | 78,0 % |
+| Rook-SecOps | 96,1 % | no disponible |
+| SecLog-Bench | 36,1 % | no disponible |
+| Bucles detectados | 0 | no disponible |
 
-No se han publicado resultados de benchmarks del modelo final en la informacion disponible.
+No se han publicado resultados de benchmarks propios (MMLU, HumanEval, GSM8K u otros) para este paquete en la información disponible. Las métricas de fidelidad de cuantización reportadas son `s8_k_fwht128_176_min = 0,9999821` y media `0,9999829`, y la métrica de ortogonalidad de la fusión `max_orth_res = 1,53e-16`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 103.6 GB en total (incluye multiples tier y formatos). Para inferencia con cuantizacion Q4 (`PLE-Q4.gguf`, 10.73 GiB) se estima un minimo de 12-16 GB de VRAM; con Q8 (`PLE-Q8_0.gguf`, 20.27 GiB) se necesitan al menos 24 GB.
-- GPU recomendadas: A100 40/80 GB, H100, RTX 4090 (24 GB) para Q4/Q8; GPUs con menos VRAM pueden usar cuantizaciones mas agresivas.
-- Cabe en consumer GPU: si, en RTX 4090 con Q4, y potencialmente en GPUs de 16 GB con cuantizaciones mas bajas.
-- Opciones de despliegue: motor Strata `0.2.35+` (CUDA 12/13, AMD HIP, Intel Arc SYCL, Apple Silicon Metal), importacion GGUF directa en Strata, y el repositorio hermano `Heretic-Cyber-Multilingual-Fix-GGUF` para llama.cpp/Ollama si se convierte a GGUF estandar.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el repositorio ocupa 103,6 GB e incluye tres niveles de cuantización más pesos PLE (`PLE-Q4.gguf` 10,73 GiB y `PLE-Q8_0.gguf` 20,27 GiB); cada nivel cuantizado se carga de forma independiente.
+- GPU recomendadas: el motor Strata soporta NVIDIA CUDA 12/13, AMD HIP (RDNA2/3/3.5/4, Strix Halo, Radeon 890M), Intel Arc SYCL y Apple Silicon Metal (con diseño Metal en `pack_fix`).
+- GPU de consumo: no se especifica una recomendación concreta; el flujo GGUF de 2 shards y las variantes Unsloth UD permiten despliegues en GPU de consumo, aunque no se detalla VRAM mínima.
+- Opciones de despliegue: motor Strata `0.2.35+` (vía principal), conversión a GGUF con `qwen4_strata_to_gguf.py`, `iq_pack.py`, `qwen4_strata_pack_fix.py`, `qwen4_mtp_strata_rt.py` y `qwen4_vision_strata_to_gguf.py`; repositorios GGUF hermanos para `llama.cpp`/Ollama mediante importación de 2 shards.
+- Latencia y throughput: no disponibles. La tarjeta menciona decodificación especulativa `dflash2` y `MTP`, que reducen la latencia de generación, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Strata | 20.48B totales / 3B activos | 1M | Ciberseguridad + uncensored + multilingue | Apache 2.0 | Hugging Face (Strata, GGUF hermano) |
-| ukisai/Swift-Qwen4-35B-A3B | No disponible | 1M | Razonamiento conciso base | No disponible | Hugging Face |
-| Blackfrost-AI/Cyber-Frost-35B | No disponible | No disponible | Red-team / reversing | No disponible | Hugging Face |
-| rezraf/Qwen4-35B-A3B-Cyber (v3) | No disponible | No disponible | Blue-team / AppSec | No disponible | Hugging Face |
+| Swift-Qwen4-35B-A3B Heretic Cyber Multilingual-Fix Strata (este) | 20,48B totales / 3B activos | 1M (declarado) | MoE multimodal, seguridad + heretic | Apache 2.0 | Hub, formato Strata y GGUF |
+| `ukisai/Swift-Qwen4-35B-A3B` | 35B clase MoE | no disponible | Razonamiento conciso, base del tronco | no disponible | Hub |
+| `rezraf/Qwen4-35B-A3B-Cyber@v3` | 35B clase MoE | no disponible | Ciberseguridad (programación/tool-use) | no disponible | Hub; SecBench EN 83 % Q4 |
+| `Blackfrost-AI/Cyber-Frost-35B` | 35B clase MoE | no disponible | Ciberseguridad ofensiva/defensiva | no disponible | Hub |
+| `OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic` | 35B clase MoE | no disponible | Reducción de rechazos | no disponible | Hub |
+
+Los modelos comparables pertenecen todos a la misma familia Qwen4-35B-A3B y comparten tronco, por lo que las diferencias principales son el enfoque de ajuste (seguridad, heretic, multilingüe) y el empaquetado para el motor Strata.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" / abliterated: la reduccion de rechazos puede incrementar la generacion de contenido sensible o peligroso. Uso restringido a investigacion autorizada.
-- Riesgo de alucinacion: como todo LLM, puede fabricar comandos, reglas o exploits plausibles pero incorrectos; requiere validacion humana.
-- El modelo es un merge de 8 fuentes; los benchmarks reportados son del upstream `rezraf v3`, no del modelo final, por lo que el rendimiento real puede diferir.
-- La licencia Apache 2.0 permite uso comercial, pero el autor declara que el modelo se distribuye "AS IS" y que los usuarios asumen total responsabilidad sobre las salidas.
-- El despliegue requiere el motor Strata `0.2.35+` o conversion a GGUF; no es un formato estandar de safetensors directo.
-- La informacion sobre idiomas soportados y parametros activos es incompleta en la model card.
-- El tamano del repo (103.6 GB) y la multiplicidad de tier y formatos complican la gestion de artefactos en produccion.
+- La model card declara explícitamente que el modelo se distribuye "AS IS" bajo Apache 2.0, sin garantías, y que el usuario asume toda la responsabilidad sobre las salidas; está destinado solo a ingeniería de seguridad autorizada, análisis de vulnerabilidades, reglas de blue-team y laboratorios controlados.
+- Los ajustes "heretic"/"abliterated" reducen deliberadamente los rechazos, lo que aumenta el riesgo de generar contenido dañino o instrucciones ofensivas fuera de un contexto autorizado.
+- Los benchmarks de seguridad citados corresponden al modelo upstream, no a esta fusión; no hay evaluación independiente publicada del paquete combinado.
+- No se documenta la composición exacta del conjunto de entrenamiento (número de tokens, proporción de datos por idioma), lo que dificulta evaluar sesgos.
+- La lista oficial de idiomas no está disponible; las correcciones multilingües son heurísticas de fusión y no una garantía de calidad en todos los idiomas.
+- El contexto de 1M tokens se declara sobre la arquitectura recurrente GDN, pero no hay mediciones publicadas de degradación a longitudes extremas.
+- La cuantización `S8_K` con FWHT-128 introduce una pérdida muy pequeña según las métricas del autor, pero puede afectar a tareas sensibles a precisión no evaluadas.
+- El despliegue requiere el motor Strata `0.2.35+` (o el flujo de conversión a GGUF); no es un modelo de carga directa en transformers estándar.
+- El tamaño del repositorio (103,6 GB) exige espacio en disco y planificación de descarga de los niveles de cuantización de forma selectiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Strata
-- Repositorio GGUF hermano: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF
-- Base upstream: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Qwen4-Cyber: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
-- Strata engine base: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
-- Langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo en Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Strata
+- Repositorio GGUF hermano (importación directa de 2 shards): https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF
+- Versión unificada para Apple Silicon: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Unified-oMLX
+- GGUF GSQ/RCO: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-GSQ-RCO-GGUF
+- GGUF Unsloth UD: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Unsloth-UD-GGUF
+- GGUF Heretic: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-GGUF
+- Strata estándar: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Strata
+- Basalt: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
+- Modelo base del tronco: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Reducción de rechazos: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Ajuste Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Ajuste rezraf Cyber v3: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
+- Tronco Strata: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Módulo Dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

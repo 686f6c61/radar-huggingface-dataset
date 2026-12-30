@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "honglian666/pagination-test-model-12",
+  "slug": "honglian666-pagination-test-model-12",
+  "author": "honglian666",
+  "url": "https://huggingface.co/honglian666/pagination-test-model-12",
+  "created_at": "2026-12-30T04:01:47.000Z",
+  "updated_at": "2026-12-30T04:01:56.000Z",
+  "license": "cc0-1.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "synthetic_bow_classifier",
+    "test-fixture",
+    "synthetic",
+    "pagination-test",
+    "zh",
+    "license:cc0-1.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14,
+  "parameters_human": "14",
+  "storage_bytes": 280,
+  "storage_human": "280 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

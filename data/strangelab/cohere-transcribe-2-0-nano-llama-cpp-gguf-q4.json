@@ -373,6 +373,12 @@
       "dataset": "whisper.el in batch Emacs 31.1, 80 LibriSpeech test-clean English files, 40 speakers, Apple M4. Warm server.",
       "metric": "2B Q4 word edits across 1,731 reference words",
       "value": 38
+    },
+    {
+      "task": null,
+      "dataset": "Wondernotes 1.3.1 Mac command, Nano Q4, llama-server b13418, two English clips padded to 30 seconds with constructed endings",
+      "metric": "Silent final chunks with invented words out of 4",
+      "value": 3
     }
   ],
   "sources": []

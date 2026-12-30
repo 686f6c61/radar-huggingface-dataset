@@ -2,95 +2,97 @@
 
 ## Resumen
 
-NAFSR es un modelo de restauracion de imagen supervisado que combina reduccion de ruido de tipo speckle y superresolucion 2x sobre imagenes en escala de grises. Lo desarrolla el usuario sujalchauhan y se publica en Hugging Face bajo el identificador `sujalchauhan/kla-speckle-sr-model`, con licencia MIT. Transforma una entrada ruidosa de 128x128 pixeles en una salida limpia de 256x256.
+NAFSR es un modelo de restauración de imagen que combina eliminación de ruido speckle con superresolución 2× en un único paso. Desarrollado por el usuario de Hugging Face `sujalchauhan` en el contexto del proyecto KLA, toma una imagen en escala de grises de 128×128 píxeles contaminada y devuelve una imagen limpia de 256×256. Es relevante porque resuelve en una sola inferencia dos tareas que habitualmente se encadenan de forma separada, y porque su entrenamiento está orientado a una degradación concreta: ampliación seguida de ruido speckle multiplicativo gamma de orden 3.
 
-El modelo se basa en una arquitectura NAFNet con forma de U-Net (variante interna `warp`) con 11,17 millones de parametros, implementada en PyTorch como tarea `image-to-image`. Su relevancia radica en que ataca un tipo de degradacion muy especifico (ruido speckle multiplicativo con amplificacion 2x) y lo hace con un modelo pequeno, entrenado de forma reproducible con codigo publico.
+La arquitectura es una NAFNet con forma de U y configuración `warp`, con 11,17 millones de parámetros. El modelo se distribuye con pesos en PyTorch (repositorio de 0,1 GB) bajo licencia MIT y pipeline `image-to-image`, pensado para aplicaciones de inspección, imagen médica o teledetección donde el ruido speckle es habitual.
 
-Con 0 descargas y 0 likes en el repositorio en el momento de la consulta, se trata de un modelo reciente y poco difundido, orientado a usos de investigacion o pipelines concretos donde el ruido speckle sea el problema dominante.
+El modelo es muy reciente (publicado el 27 de diciembre de 2026) y cuenta con 62 descargas y 1 like en Hugging Face, por lo que la documentación y los datos de evaluación disponibles son limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet U-Net (variante `warp`), image-to-image en PyTorch |
+| Arquitectura | NAFNet U-Net (variante `warp`) |
 | Parametros totales | 11,17 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 128x128, salida 256x256) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen, entrada fija 128×128 en escala de grises) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repo figura con 0,0 GB de tamano) |
+| Formato de pesos | PyTorch (repositorio de 0,1 GB, cargado mediante `kla_restore.Restorer`) |
+| Pipeline | image-to-image |
+| Entrada | imagen en escala de grises de 128×128 |
+| Salida | imagen en escala de grises de 256×256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una red NAFNet con estructura de U-Net, identificada en la model card como arquetipo `warp`. NAFNet (Nonlinear Activation Free Network) es una arquitectura de restauracion de imagen que sustituye funciones de activacion y normalizacion clasicas por modulos de atencion simplificada y operaciones linealmente eficientes, lo que reduce coste computacional frente a transformers de vision habituales. Con 11,17 millones de parametros, opera en un regimen muy compacto.
+El modelo sigue el diseño NAFNet (*Nonlinear Activation Free Network*), una red convolucional en forma de U que elimina las funciones de activación convencionales (ReLU/GELU) en favor de un bloque de atención simplificado y una multiplicación por puertas no lineal. La variante usada en este modelo se denomina `warp` en el proyecto original. La red opera directamente sobre la imagen, sin condicionamiento por texto ni por otro tipo de entrada.
 
-El entrenamiento se ha realizado sobre una degradacion concreta y sintetica definida como `zoom(clean × gamma speckle, 0.5, order=3)`, es decir, se aplica un ruido speckle multiplicativo con distribucion gamma (parametros 0,5 y orden 3) a la imagen limpia y despues se reduce la resolucion a la mitad. El metodo de optimizacion, el numero de pasos, el dataset de origen y si hubo fases de ajuste fino no se detallan en la informacion disponible. Si se indica que el repositorio de GitHub del autor contiene codigo y detalles de entrenamiento.
+La degradación objetivo declarada por el autor es `zoom(clean × gamma speckle, 0.5, order=3)`: un ruido speckle multiplicativo con distribución gamma de orden 3 aplicado a la imagen limpia, seguido de un reescalado (*zoom*). No se detalla en la información disponible el número de ejemplos de entrenamiento, la composición del dataset, ni si se emplearon técnicas como DPO, RLHF o entrenamiento adversarial. El código de entrenamiento está enlazado en el repositorio de GitHub del proyecto, pero no se han extractado sus detalles en la información proporcionada.
 
 ## Capacidades
 
-- Restauracion de imagenes en escala de grises: elimina ruido speckle y aplica simultaneamente un factor de superresolucion 2x.
-- Entrada de 128x128 pixeles, salida de 256x256.
-- Interfaz via Python mediante `snapshot_download` de `huggingface_hub` y la clase `Restorer` del paquete `kla_restore`.
-- Trabaja con arrays NumPy de punto flotante como entrada y salida.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling ni agentes.
-- Sin capacidades multilingues: no es un modelo de lenguaje.
-- No se documentan modos especiales como thinking, audio u otros.
+- Eliminación de ruido speckle multiplicativo sobre imágenes en escala de grises.
+- Superresolución 2× (de 128×128 a 256×256) integrada en el mismo pase de inferencia.
+- Restauración conjunta en una sola llamada, sin necesidad de encadenar un denoiser y un upscaler por separado.
+- Entrada y salida como arrays de NumPy en coma flotante, gestionados por la utilidad `kla_restore.Restorer`.
+- Carga directa desde Hugging Face mediante `snapshot_download`.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto ni audio.
 
 ## Casos de uso
 
-- Restauracion de imagenes de radar de apertura sintetica (SAR): el ruido speckle es nativo en estas imagenes y el modelo puede aplicarse para obtener una version suavizada y el doble de resolucion.
-- Imagenes medicas con ruido multiplicativo: ecografias, tomografia o resonancia con speckle donde se necesite mejora previa a la segmentacion.
-- Preprocesado en pipelines de vision por computador: limpiar y ampliar imagenes degradadas antes de pasarlas a un detector o clasificador.
-- Mejora de capturas de microscopia: reconstruccion de imagenes con ruido de speckle optico en microscopia de coherencia.
-- Superresolucion de grabaciones infrarrojas o termicas: sistemas con ruido multiplicativo y baja resolucion.
-- Procesado de imagenes en sistemas de sensado remoto: teledeteccion o monitorizacion con sensores grayscale de bajo coste.
-- Reproduccion y experimentacion en investigacion: gracias al codigo publico y a la licencia MIT, puede replicarse el entrenamiento y adaptarse a otras distribuciones de ruido.
+- Inspección industrial con imagen de ultrasonidos o radar: el ruido speckle es intrínseco a estas modalidades; el modelo puede ampliar una captura de baja resolución y reducir el speckle en una sola inferencia antes de pasar a un clasificador de defectos.
+- Teledetección (SAR): las imágenes de radar de apertura sintética tienen speckle aplazado; el modelo permite limpiar y duplicar la resolución de recortes de 128×128.
+- Imagen médica (ecografía, OCT): reducción de speckle y ampliación 2× de parches de bajo tamaño antes de su análisis por otro modelo.
+- Restauración como preprocesado en pipelines de detección: se puede situar como primera capa de una cadena PyTorch junto a un detector o segmentador que espere 256×256.
+- Reproducción de experimentos de denoising: sirve como punto de partida (`nafsr_warp_full`) para comparar contra baseline bicúbica o desenfoque + bicúbica en una tarea concreta y reproducible.
+- Integración educativa o de investigación: el modelo pesa solo 0,1 GB y 11,17 M de parámetros, lo que lo hace manejable para experimentación en portátiles con GPU consumer.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 320 imagenes de validacion (SSIM con implementacion de `skimage`):
+Resultados sobre 320 imágenes de validación según la model card (SSIM calculado con `skimage`, PSNR en dB):
 
-| Metodo | SSIM | PSNR (dB) |
+| Método | SSIM | PSNR (dB) |
 |---|---|---|
-| Bicubic (`align_corners=False`) | 0,5278 | 22,68 |
-| Bicubic (`align_corners=True`) | 0,5386 | 22,93 |
-| Blur 0.8 + bicubic | 0,6384 | 25,92 |
-| `nafsr_warp_full` | 0,7884 | 28,68 |
-| `nafsr_warp_full` + opciones seleccionadas en validacion | 0,7905 | 28,78 |
+| bicubic (align_corners=False) | 0,5278 | 22,68 |
+| bicubic (align_corners=True) | 0,5386 | 22,93 |
+| blur 0.8 + bicubic | 0,6384 | 25,92 |
+| nafsr_warp_full | 0,7883 | 28,68 |
+| nafsr_warp_full + opciones elegidas en validación | 0,7905 | 28,77 |
 
-La ganancia frente a la linea base bicubica es de aproximadamente +0,25 en SSIM y +6 dB en PSNR.
+Los baselines se refieren a interpolaciones bicúbicas y desenfoque seguidos de bicúbica, sin aprendizaje. No se han publicado resultados frente a otros modelos de restauración aprendidos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de 11,17 M de parametros en formato de punto flotante de 32 bits, el peso de la red se situa en torno a 45 MB; la huella total en GPU es muy baja (tipicamente por debajo de 1 GB con batch reducido).
-- GPU recomendadas: cualquier GPU consumer sirve; no se requiere A100, H100 ni similar.
-- Cabe sin problema en consumer GPU: RTX 3060, RTX 4060, RTX 4090, incluso en GPU integrada o ejecucion en CPU con latencias mayores.
-- Opciones de despliegue: no se documentan runners; el uso ofrecido es una clase Python `Restorer` sobre PyTorch, por lo que sirve cualquier entorno Python con PyTorch y `huggingface_hub`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
+- VRAM estimada: con 11,17 M de parámetros, el modelo ocupa del orden de 45 MB en FP32 y unos 22 MB en FP16; la VRAM real dependerá del framework y del tamaño de la entrada (128×128 fija), no de la longitud de contexto.
+- GPU recomendadas: no crítico por tamaño; cualquier GPU con soporte CUDA puede ejecutarlo. Funciona también en CPU para lotes pequeños.
+- Cabe en GPU consumer (RTX 4050, RTX 3060, RTX 4090, etc.) sin problemas.
+- Despliegue: la opción documentada es Python con `kla_restore` (instalado desde `git+https://github.com/sujalchauhan25/KLA-`) y `huggingface_hub`. No se ha documentado exportación a ONNX, TensorRT ni GGUF.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se proporciona informacion sobre modelos comparables de speckle-denoising + 2x superresolution.
-
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NAFSR | 11,17 M | 128x128 -> 256x256 | MIT | Hugging Face (0 descargas) |
-| Bicubic (linea base) | 0 | sin restriccion | no aplica | implementado en scikit-image |
-| Otros modelos de speckle denoising | no disponible | no disponible | no disponible | no disponible |
+| NAFSR (este) | 11,17 M | Denoising speckle + SR 2× | MIT | Hugging Face (62 descargas) |
+| NAFNet original | del orden de 17-29 M (no disponible aquí) | Denoising de imagen general | MIT | Repositorio oficial de Megvii |
+| Baseline blur + bicúbica | 0 | Denoising suave + SR 2× | — | Implementación trivial con OpenCV/Pillow |
+| Modelos genéricos de SR (por ejemplo, Real-ESRGAN) | no disponible en la información | SR perceptual recalada | BSD-3 | Varios |
+
+Los baselines bicúbicos y de desenfoque + bicúbica aparecen en la propia model card con SSIM 0,54 y 0,64 y PSNR 22,9 y 25,9 dB respectivamente, por debajo de NAFSR (0,79 SSIM y 28,8 PSNR). No se dispone de comparación con otros modelos de restauración aprendidos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado para una degradacion muy especifica (`zoom(clean x gamma speckle, 0.5, order=3)`); su rendimiento fuera de esa distribucion de ruido no esta garantizado.
-- Solo escala de grises; no apto para imagenes RGB sin conversion previa.
-- Resolucion de entrada fija de 128x128: imagenes de mayor tamano deben trocearse o redimensionarse, lo que puede introducir artefactos.
-- No se indica el origen de los datos ni el sesgo potencial de la distribucion de entrenamiento.
-- Riesgo de alucinacion: como todo modelo de superresolucion, puede generar detalles inexistentes en la reconstruccion; particularmente en zonas de alta frecuencia o bordes.
-- Licencia MIT muy permisiva, sin restricciones conocidas de uso comercial; el autor no ha publicado avisos sobre uso medico o de seguridad.
-- Repositorio recien creado y sin descargas ni evaluaciones externas; robustez y estabilidad en produccion no estan verificadas.
-- El tamano del repo en Hugging Face figura como 0,0 GB, por lo que el contenido real de pesos debe residir en otra ubicacion o no haberse subido correctamente; conviene verificar antes de desplegar.
+- El modelo está entrenado para una degradación muy concreta (zoom + speckle gamma de orden 3, bicanal 2×). Puede degradarse en otros tipos de ruido o en factores de reescalado distintos.
+- Entrada y salida son de tamaño fijo: 128×128 → 256×256 en escala de grises. No procesa imágenes en color ni de otros tamaños sin preprocesado.
+- El autor no detalla el dataset de entrenamiento ni el tamaño del conjunto de validación; los 320 parches de validación son un conjunto reducido.
+- No se han publicado medidas de sesgo, riesgo de alucinaciones (el modelo puede añadir texturas que no estaban en la imagen original durante la superresolución) ni evaluación perceptual más allá de SSIM/PSNR.
+- La licencia MIT es permisiva y permite uso comercial sin restricciones significativas, pero no hay garantías de robustez en producción.
+- La documentación es escasa: no hay paper ni demo pública enlazada; las comparaciones son solo contra baselines triviales.
+- El proyecto es muy reciente y con bajo número de descargas; no hay evidencia madura de su calidad fuera del conjunto de validación del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sujalchauhan/kla-speckle-sr-model
-- Codigo y detalles de entrenamiento: https://github.com/sujalchauhan25/KLA-
+- Repositorio de código: https://github.com/sujalchauhan25/KLA-
+- Perfil del autor: https://huggingface.co/sujalchauhan

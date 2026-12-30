@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "gorpix/Hieronymus-9.9M",
+  "slug": "gorpix-hieronymus-9-9m",
+  "author": "gorpix",
+  "url": "https://huggingface.co/gorpix/Hieronymus-9.9M",
+  "created_at": "2026-12-30T02:48:14.000Z",
+  "updated_at": "2026-12-30T02:48:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "hieronymus-9.9m",
+    "tiny-lm",
+    "looped-transformer",
+    "ngram-ple",
+    "tool-use",
+    "quant-aware-training",
+    "int8",
+    "windows-nt",
+    "rust",
+    "offline",
+    "text-generation",
+    "en",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26687556,
+  "parameters_human": "26.7M",
+  "storage_bytes": 131881647,
+  "storage_human": "132 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy (300-question ASCII subset)",
+      "metric": "per-byte normalized",
+      "value": 35.7
+    },
+    {
+      "task": null,
+      "dataset": "SciQ (300-question ASCII subset",
+      "metric": "per-byte normalized",
+      "value": 34.3
+    },
+    {
+      "task": null,
+      "dataset": "bAbI tasks 1 + 15 (50 each)",
+      "metric": "greedy",
+      "value": 50
+    },
+    {
+      "task": null,
+      "dataset": "BLiMP (500 minimal pairs)",
+      "metric": null,
+      "value": 81.6
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (300-question ASCII subset)",
+      "metric": "per-byte normalized",
+      "value": 55.7
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (300-question ASCII subset)",
+      "metric": "per-byte normalized",
+      "value": 39.7
+    }
+  ],
+  "sources": []
+}

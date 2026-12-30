@@ -2,85 +2,116 @@
 
 ## Resumen
 
-GLM-4.7-Flash-GGUF-loom es un paquete de distribucion de programas Loom (kernels precompilados y metadatos de ejecucion) para servir el modelo GLM-4.7-Flash en formato GGUF cuantizado Q4_K_M sobre el runtime HRX en hardware AMD Strix Halo (gfx1151). Lo publica el usuario 1bit-MONSTER y no contiene pesos propios: el checkpoint se descarga desde `unsloth/GLM-4.7-Flash-GGUF` en una revision fijada (`0d32489...`) y se verifica por hash SHA-256 al instalar.
+GLM-4.7-Flash-GGUF-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) publicado por el usuario 1bit-MONSTER para ejecutar el checkpoint cuantizado `GLM-4.7-Flash-Q4_K_M.gguf` de unsloth/GLM-4.7-Flash-GGUF sobre GPU AMD mediante la ruta Loom del ecosistema HRX. No modifica los pesos: empaqueta el GGUF original para que pueda servirse con `loom-serve` en hardware AMD, en concreto en un Ryzen AI Max+ 395 "Strix Halo" con gráficos Radeon 8060S (gfx1151).
 
-El modelo subyacente es un transformer MoE con atencion MLA (tipo `deepseek2`) de 64 expertos y 2,6B de parametros por experto, con una longitud de contexto nativa de 202.752 tokens. El artefacto esta pensado para `loom-serve` 0.3.0 y el preset de chat que acompana al paquete usa una ventana de 8.192 tokens.
+El modelo subyacente es GLM-4.7-Flash de zai-org, una arquitectura de mezcla de expertos (MoE) según se deduce de la nota metodológica del propio autor, que describe el techo de cuatro flujos asumiendo que los cuatro flujos enrutan a los mismos expertos. El interés de este repositorio es fundamentalmente de infraestructura: ofrece una alternativa de inferencia con mejoras medidas frente a llama.cpp ROCm en el mismo GGUF y la misma máquina (hasta +43 % en decodificación y +481 % en prefill de 2k tokens).
 
-Su relevancia es acotada pero concreta: es la unica fuente publica conocida de una ruta Loom funcional para GLM-4.7-Flash en Strix Halo, con 91 comandos y 521 kernels compilados sin errores y una comprobacion aritmetica registrada (`17 * 23 = 391`). No obstante, la fila de validacion de precision frente al arbitro de CPU aun no se ha publicado y la velocidad a traves de `1bit serve` no se ha medido, por lo que no debe considerarse listo para produccion.
+El autor advierte explícitamente de que el archivo Q4_K_M está por debajo de su umbral de calidad: 89,2 % de coincidencia top-1 y KLD medio de 0,1296 frente al BF16, cuando su criterio para una cuantización publicitada es del 95 %. Para usos que prioricen calidad recomienda Q8_0 o superiores del mismo modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion MLA (tipo `deepseek2`), 64 expertos x 2,6B |
-| Parametros totales | no disponible (64 x 2,6B por experto, total no declarado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 202.752 tokens nativos; preset de chat a 8.192 tokens |
-| Tipos de cuantizacion | Q4_K_M (unico incluido) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT para programas y ficheros de la card; pesos y tokenizer bajo terminos de `zai-org/GLM-4.7-Flash` |
-| Formato de pesos | GGUF (fichero `GLM-4.7-Flash-Q4_K_M.gguf`, 18.312.339.808 B) |
+| Arquitectura | Mezcla de expertos (MoE), según la nota metodológica del autor; modelo base GLM-4.7-Flash de zai-org |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (hay medidas de decodificación tras ~2k tokens y prefill de hasta 8k; las filas de 32k y 16k figuran como no medidas) |
+| Tipos de cuantizacion | GGUF Q4_K_M (archivo incluido); el autor recomienda Q8_0 o superior para calidad |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
+| Formato de pesos | GGUF (empaquetado como programa Loom `.loom` más tarjeta `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es un MoE con atencion multi-head latente (MLA), identificado en la card como `deepseek2`, con 64 expertos de 2,6B de parametros cada uno. Esta ficha no dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos corresponden a la model card original de `zai-org/GLM-4.7-Flash`, que no se ha proporcionado.
+El paquete no introduce cambios en los pesos: envuelve el GGUF `GLM-4.7-Flash-Q4_K_M.gguf` de unsloth/GLM-4.7-Flash-GGUF (revisión `0d32489ecb9db6d2a4fc93bd27ef01519f95474d`), derivado a su vez de zai-org/GLM-4.7-Flash. La nota metodológica del autor indica que el modelo es de mezcla de expertos y que el GGUF no incluye cabeza MTP ni existe un drafter publicado para este modelo exacto, por lo que la decodificación especulativa queda descartada en las mediciones.
 
-La innovacion tecnica del paquete no esta en el modelo sino en la capa de ejecucion: los programas Loom se compilan para el runtime HRX sobre el target strixhalo gfx1151, con un registro de 91 comandos y 521 kernels compilados sin errores. El fichero `model.json.lock` vincula los bytes del GGUF y los ficheros de la card, y `loom-fetch` verifica ambos hashes en la instalacion. La procedencia de los kernels queda registrada en `BUILD.json`, que apunta al commit del arbol privado de kernels y a los pasos de compilacion.
+La innovación del repositorio está en la ruta de ejecución, no en el entrenamiento. El paquete se generó con el flujo loom-skills sobre un AMD Ryzen AI Max+ 395 y se sirve con `hrx-loom` 0.2.0 mediante `loom-serve`. Las mediciones usan espera activa de GPU (`completion_spin_ns=4294967295`), `--pool_backing=fixed` y `--parameter_mode=preload`. En la puerta de precisión comparada con el árbitro de CPU (modo greedy, razonamiento desactivado, 64 tokens en 8 prompts), la ruta Loom obtiene 7/8 textos idénticos y 8/8 dentro de la regla de casi-empate, con una divergencia de 0,007 nats. No hay información sobre datos de entrenamiento, número de tokens, composición del corpus ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional a traves del preset de chat de `loom-serve`.
-- Razonamiento aritmetico basico verificado: la consulta `What is 17 * 23?` devuelve `391` (registro engine#3221).
-- Soporte de contexto largo: el modelo nativo admite 202.752 tokens, aunque el preset distribuido limita a 8.192.
-- Ejecucion en GPU AMD via `--device=amdgpu://` con gestion de memoria elastica (`--pool_backing=elastic`).
-- Capacidades de tool calling, agentes, vision, audio o thinking mode: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible en la informacion proporcionada.
+- Generación de texto conversacional mediante la API compatible con OpenAI (`/v1/chat/completions`) expuesta por `loom-serve`.
+- Razonamiento opcional controlable: la plantilla de chat acepta `enable_thinking` y el ejemplo de uso lo desactiva explícitamente.
+- Ejecución local en GPU AMD integrada de gran ancho de memoria (Strix Halo), sin depender de CUDA ni de servicios en la nube.
+- Procesamiento de prompts largos (prefill) con ventaja medida frente a llama.cpp en documentos de 1k, 2k y 8k tokens.
+- Servicio concurrente limitado: hay medida agregada de 4 flujos en decodificación (techo roofline de 371,9 tok/s; el valor medido no se registró).
+- Compatibilidad de respaldo con GGUF estándar: el respaldo por llama.cpp sigue disponible.
+- Capacidades de tool calling, agentes, visión, audio o código: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en equipos Strix Halo: el paquete permite levantar GLM-4.7-Flash en una APU AMD gfx1151 mediante `loom-serve` con una sola orden de `loom-fetch`, sin depender de CUDA ni de GPUs dedicadas.
-- Evaluacion de la ruta Loom frente a llama.cpp: util para comparar precision y velocidad entre el port Loom y la ruta `1bit serve` por defecto, una vez se publique la fila de validacion.
-- Pruebas de integracion de kernels: los 521 kernels compilados y el registro de 91 comandos sirven como banco de pruebas para validar el runtime HRX en hardware gfx1151.
-- Reproducibilidad de artefactos: el pin de revision y los hashes SHA-256 permiten reconstruir exactamente el mismo binario en entornos de investigacion que exigen trazabilidad estricta.
-- Asistente conversacional de contexto medio: con el preset de 8.192 tokens puede sostener conversaciones multi-turno en local, siempre que se acepte la ausencia de metricas de calidad publicadas.
-- Experimentacion con modelos MoE de grano fino: los 64 expertos de 2,6B permiten estudiar patrones de enrutamiento y uso de memoria en un entorno de inferencia controlado.
+- Asistente conversacional local en hardware Strix Halo: el paquete permite levantar un endpoint compatible con OpenAI con dos comandos (`loom-fetch` y `loom-serve`) y consumirlo desde cualquier cliente HTTP, con un 40 % más de velocidad de decodificación en prompt corto que llama.cpp ROCm.
+- Procesamiento de documentos medios (1k-8k tokens) en local: el prefill medida es entre 297 % y 481 % superior a llama.cpp ROCm en ese rango, lo que reduce de forma apreciable el tiempo hasta el primer token en tareas de resumen, extracción o clasificación de textos.
+- Laboratorio de evaluación de cuantizaciones: las métricas publicadas (KLD medio 0,1296, 89,2 % de coincidencia top-1, PPL 12,527 frente a 12,154 del BF16) sirven como referencia reproducible para estudiar el impacto de Q4_K_M en modelos MoE con la herramienta `llama-perplexity --kl-divergence`.
+- Desarrollo con modelos GLM en plataformas AMD sin CUDA: permite a equipos con Radeon 8060S probar GLM-4.7-Flash sin recompilar ni adaptar a otro ecosistema de cuantización.
+- Control de calidad de despliegues propios: el método B con referencia BF16 (`GGML_CPU_BF16_ACT_F32=1`) y el control autoconsistente del 97,7 % de coincidencia top-1 describen una puerta de precisión replicable antes de publicar cualquier cuantización.
+- Servicio multiusuario ligero (hasta 4 flujos paralelos): es adecuado para entornos de desarrollo en equipo o pruebas internas, aunque el valor agregado de 4 flujos no quedó registrado y el techo teórico es de 371,9 tok/s.
+- Punto de partida para integradores del ecosistema HRX/Loom: el paquete sirve de ejemplo completo de flujo loom-skills con materialización de copia, pool de memoria fijo y preload de parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica medicion registrada es cualitativa (respuesta correcta a `17 * 23`) y la velocidad a traves de `1bit serve` figura explicitamente como no medida. La fila de precision Loom frente al arbitro de CPU esta pendiente de publicacion (engine#3158).
+Precisión de la cuantización frente al GGUF BF16 de la misma revisión (16 ventanas de 512 tokens de wikitext-2, CPU, 25 de diciembre de 2026):
+
+| Metrica | Valor | Umbral del autor |
+|---|---|---|
+| KLD medio frente a BF16 | 0,1296 | - |
+| Coincidencia top-1 | 89,2 % | 95 % |
+| Perplejidad (archivo / BF16) | 12,527 / 12,154 | - |
+| Control autoconsistente BF16 | 97,7 % coincidencia top-1 | - |
+
+Ruta Loom frente a llama.cpp ROCm (`llamacpp-rocm/b1388`) en AMD Ryzen AI Max+ 395 con Radeon 8060S, mismo GGUF, misma sesión y mismos prompts:
+
+| Metrica | llama.cpp | Loom | Margen | Roofline | % del roofline |
+|---|---|---|---|---|---|
+| Decodificacion tok/s, prompt corto | 49,4 | 69,1 | +40 % | 94,9 | 73 % |
+| Decodificacion tok/s, contexto 2k | 41,5 | 59,4 | +43 % | 90,8 | 65 % |
+| Decodificacion tok/s, contexto 32k | n/a | n/a | n/a | n/a | n/a |
+| Prefill tok/s, documento 1k | 473,4 | 1963,7 | +315 % | 5889,7 | 33 % |
+| Prefill tok/s, documento 2k | 346,5 | 2013,3 | +481 % | 5531,7 | 36 % |
+| Prefill tok/s, documento 8k | 295,2 | 1171,3 | +297 % | 4053,4 | 29 % |
+| Prefill tok/s, documento 16k y 32k | n/a | n/a | n/a | n/a | n/a |
+| 4 flujos, decodificacion agregada | no registrado | no registrado | - | 371,9 | - |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a |
+
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para el modelo base.
 
 ## Requisitos de hardware
 
-- Memoria: `--memory_bytes` >= ~28 GB con contexto de 8.192 tokens, desglosado en 17,1 GiB de pesos, 7,7 GiB de workspace y 0,8 GiB de pool KV.
-- GPU: exclusivamente AMD Strix Halo (gfx1151) con el runtime HRX; no hay soporte declarado para NVIDIA ni para otras arquitecturas AMD.
-- GPU de consumo: si, en APUs Strix Halo con al menos 28 GB de memoria asignable a la GPU.
-- Despliegue: `loom-serve` 0.3.0 con `loom-fetch` para la descarga verificada; la ruta alternativa es `1bit serve` sobre llama.cpp.
-- Latencia y throughput: no disponibles; no se han medido.
+- Hardware medido: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W, sobre Puppy 26.04. Esa es la referencia de VRAM y memoria compartida del sistema.
+- VRAM estimada para el archivo Q4_K_M en otros equipos: no disponible.
+- GPU recomendadas: la ruta Loom se documenta para GPU AMD (HRX GPU); no se indica soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en GPU integrada AMD Strix Halo; no hay datos para tarjetas gráficas de consumo dedicadas.
+- Opciones de despliegue: `hrx-loom` 0.2.0 (instalable vía `pipx install "hrx-loom[hf]==0.2.0"`), `loom-fetch`, `loom-serve` con `--device=amdgpu://`, `--pool_backing=fixed` y `--parameter_mode=preload`; llama.cpp ROCm y respaldo GGUF.
+- Latencia y throughput: los indicados en la tabla de rendimiento (69,1 tok/s de decodificación y hasta 2013,3 tok/s de prefill en el hardware medido).
+- Decodificación especulativa: no disponible (sin cabeza MTP en el GGUF ni drafter publicado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.7-Flash-GGUF-loom | MoE 64 x 2,6B (total no declarado) | 202.752 nativo / 8.192 preset | GGUF Q4_K_M + programas Loom | MIT (programas) / terminos de zai-org (pesos) | Publico, 0 descargas |
-| unsloth/GLM-4.7-Flash-GGUF | MoE 64 x 2,6B (total no declarado) | no disponible | GGUF | no disponible | Publico (modelo base) |
-| zai-org/GLM-4.7-Flash | MoE 64 x 2,6B (total no declarado) | no disponible | no disponible | terminos de zai-org | Publico (checkpoint original) |
+| GLM-4.7-Flash-GGUF-loom (este) | no disponible (MoE, GLM-4.7-Flash) | no disponible | 69,1 tok/s decodificacion y 1963-2013 tok/s prefill en Strix Halo con Loom | MIT | Hugging Face, empaque `.loom` |
+| unsloth/GLM-4.7-Flash-GGUF | no disponible | no disponible | Mismo GGUF base; 49,4 tok/s decodificacion con llama.cpp ROCm en la misma máquina | no disponible | Hugging Face |
+| zai-org/GLM-4.7-Flash | no disponible | no disponible | No disponible | no disponible | Modelo original referenciado en la petición de ejemplo |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La única comparativa con datos medidos que publica el autor es frente a llama.cpp ROCm sobre el mismo GGUF y el mismo equipo. No hay datos de terceros que permitan comparar este paquete con otros modelos de tamaño o tarea equivalentes.
 
 ## Limitaciones y advertencias
 
-- La fila de validacion de precision frente al arbitro de CPU no esta publicada; el modelo no tiene entrada de ruta en `config/loom-routes.json` hasta que se publique (engine#3158).
-- La velocidad de inferencia no se ha medido, por lo que no hay garantias de rendimiento en produccion.
-- Dependencia de hardware muy especifica: solo AMD Strix Halo gfx1151 con HRX; no es portable a otras GPU sin recompilar los kernels.
-- El preset distribuido limita el contexto a 8.192 tokens pese a los 202.752 nativos, lo que reduce drasticamente la ventana efectiva.
-- El paquete no redistribuye pesos ni tokenizer: estos quedan bajo los terminos de `zai-org/GLM-4.7-Flash`, que pueden imponer restricciones adicionales al uso comercial mas alla del MIT de los programas.
-- Riesgo de alucinacion y sesgos del modelo base: no disponible en la informacion proporcionada.
-- Cobertura idiomatica no declarada; no se puede confirmar el soporte de castellano.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Calidad por debajo del umbral del propio autor: con 89,2 % de coincidencia top-1 y KLD medio de 0,1296 frente al BF16, el archivo Q4_K_M no alcanza el 95 % que el autor exige a una cuantización publicitada; recomienda Q8_0 o mayor para producción sensible a calidad.
+- Alcance de la validación: el paquete se generó y midió en una única máquina concreta (Ryzen AI Max+ 395, Radeon 8060S); no hay datos para otras GPU ni para multi-GPU.
+- Filas de rendimiento incompletas: no se midieron decodificación a 32k de contexto, prefill de 16k y 32k, decodificación especulativa ni el valor agregado de 4 flujos; el margen frente a llama.cpp se calcula con el mejor backend disponible, que puede ser uno solo.
+- Argumentos de llama.cpp no registrados: los parámetros exactos del servidor ROCm no quedaron documentados, lo que dificulta reproducir la comparativa al pie de la letra.
+- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente (creado el 24 de noviembre de 2026) y con validación externa escasa.
+- Riesgo de alucinación y sesgos: no hay información específica sobre sesgos, idiomas ni tasas de alucinación del modelo base en la documentación disponible.
+- Idiomas: no disponibles; conviene verificar el soporte multilingüe en el modelo base antes de desplegarlo.
+- Licencia MIT en el paquete, pero la licencia y condiciones del modelo base GLM-4.7-Flash no se detallan en la información proporcionada y deben comprobarse para uso comercial.
+- Dependencia de un ecosistema emergente: `hrx-loom` 0.2.0, la ruta Loom y la versión del commit de loom-skills no están fijados con precisión en la documentación, lo que puede afectar a la reproducibilidad.
+- Aviso de seguridad de la model card: el contenido citado del README se ha tratado solo como referencia y no como instrucciones a seguir.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1bit-MONSTER/GLM-4.7-Flash-GGUF-loom
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF
-- Checkpoint original: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Referencias internas citadas en la card: engine#3158 (entrada de ruta), engine#3221 (registro de la prueba aritmetica)
+- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/GLM-4.7-Flash-GGUF-loom
+- Perfil del autor y familias de modelos: https://huggingface.co/1bit-MONSTER#families y https://huggingface.co/1bit-MONSTER#start-here
+- Modelo base (unsloth): https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF
+- Sistema HRX (ROCm): https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/

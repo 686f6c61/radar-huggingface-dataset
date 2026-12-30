@@ -2,84 +2,91 @@
 
 ## Resumen
 
-`merlin-pico` es un modelo publicado en Hugging Face por el usuario SrivatsaOO5 el 27 de diciembre de 2026, bajo licencia Apache 2.0. La ficha del repositorio no incluye pipeline declarado, idiomas soportados ni descripción funcional, y la model card se limita a la cabecera YAML con la licencia. Por tanto, no hay informacion verificable sobre que arquitectura implementa, que problema resuelve ni sobre su proceso de entrenamiento.
+Merlin Pico es un modelo de lenguaje experimental de pequeno tamaño (51,1 millones de parametros) desarrollado por el usuario SrivatsaOO5 y publicado en Hugging Face bajo licencia Apache 2.0. Su interes tecnico radica en que implementa un diseno de mezcla de expertos (MoE) con enrutado disperso top-1: un router transformer causal decide, para cada token, a cual de los 90 expertos feed-forward identicos se envia la activacion, de modo que solo el router y un unico experto estan activos por paso.
 
-El nombre sugiere un modelo de dimension reducida ("pico" como diminutivo), pero se trata de una inferencia nominal sin respaldo en la documentacion. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que no existe validacion de la comunidad ni evidencia publica de uso.
+El modelo usa una arquitectura transformer causal con atencion de 5 capas y anchura 128, enrutado top-1 sobre 90 expertos con dimensiones 128 -> 1953 -> 128, y una ventana de contexto de 512 tokens. Fue entrenado sobre texto en ingles procedente del dataset Cosmopedia (streaming de los primeros 4500 MB), con aproximadamente 1.030 millones de tokens en una sola pasada.
 
-Su relevancia actual es, por tanto, limitada: puede interesar unicamente como objeto de inspeccion por parte de quien quiera auditar el contenido real de los pesos o el tokenizador, pero no es un candidato recomendable para evaluaciones comparativas ni para integracion en produccion sin una revision previa del repositorio.
+Su relevancia es fundamentalmente investigadora y didactica: sirve como implementacion minima y reproducible de enrutado MoE disperso, con codigo propio (modelling.py y train.py) que no carga con la libreria transformers estandar. No esta alineado con instrucciones ni con criterios de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal con mezcla de expertos dispersa (top-1 routing); router de 5 capas (anchura 128, 4 cabezas, RoPE) |
+| Parametros totales | 51.157.632 |
+| Parametros activos | Router (5.010.048) + un experto de 44.997.120/90 (499.968) + embeddings (1.150.464); activos por token aprox. 6,66 M |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | No disponible (pesos en fp16; no se documentan variantes GGUF ni cuantizacion) |
+| Idiomas soportados | Ingles (tag `en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo Mixture of Experts, una arquitectura hibrida con componentes de estado recurrente o cualquier otra variante.
+El modelo separa el calculo en tres componentes: un router causal de 5 capas con anchura 128 y 4 cabezas de atencion con RoPE (5.010.048 parametros), 90 expertos feed-forward identicos con forma 128 -> 1953 -> 128 (44.997.120 parametros en total), y una capa de embeddings de 8.988 tokens compartida con la proyeccion de salida (1.150.464 parametros). Para cada token, el router lee el contexto y enruta la activacion a exactamente un experto; solo ese experto se actualiza en el paso de entrenamiento correspondiente, incluidos weight decay y momentum.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal.
+El entrenamiento se realizo sobre los primeros 4500 MB de texto en streaming de `HuggingFaceTB/cosmopedia` (subconjunto `web_samples_v2`), con el tokenizador `flexitok/bpe_ltr_fw_edu_8000_v3`. Se procesaron 1.030.968.923 tokens durante 15.732 pasos en una sola pasada, con AdamW, warmup y cosine decay, learning rate maximo de 0,002, batch de 64 y precision fp16.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la informacion disponible.
-- No hay evidencia publicada de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se declara soporte de tool calling ni de function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se mencionan modos especiales como modo de razonamiento extendido, audio o multimodalidad.
-- El campo de pipeline en Hugging Face figura como no disponible, por lo que ni siquiera consta la tarea prevista del modelo.
+- Generacion de texto autocompletado en ingles a partir de un prompt.
+- Enrutado disperso top-1 sobre 90 expertos, activando solo un experto por token.
+- Ventana de contexto de 512 tokens para continuar texto.
+- Modelo base de preentrenamiento: no esta ajustado para instrucciones ni para dialogos.
+- No disponible: tool calling, function calling, uso de agentes, razonamiento multietapa, vision, audio o modo de pensamiento.
 
 ## Casos de uso
 
-- Auditoria de repositorios: un equipo de seguridad puede descargar el repositorio y revisar los pesos y el tokenizador para determinar si el artefacto es realmente un modelo utilizable o un contenedor vacio o mal etiquetado.
-- Pruebas de infraestructura de descarga: sirve como caso de prueba para validar pipelines internos de ingesta de modelos desde Hugging Face, dado su bajo perfil de uso y su licencia permisiva.
-- Estudio de catalogacion: un investigador que analice la proliferacion de repositorios sin documentacion puede usar esta ficha como ejemplo de modelo con metadatos minimos.
-- Referencia para plantillas de model card: el repositorio ilustra el caso extremo de una model card reducida a la licencia, util como contraste en guias de documentacion de modelos.
-- Evaluacion de riesgos de cadena de suministro: permite comprobar como tratan las plataformas y los escaneres de modelos los repositorios sin pipeline declarado ni idiomas.
-- Formacion interna: puede emplearse en sesiones sobre higiene de publicacion de modelos, mostrando que la ausencia de pipeline, idiomas y formato de pesos impide cualquier evaluacion tecnica.
+- Investigacion sobre arquitecturas MoE dispersas: el modelo permite estudiar el impacto del enrutado top-1 y la especializacion de expertos con un coste computacional muy bajo, ya que cabe en una sola GPU.
+- Experimentos didacticos de enrutado: al tener 90 expertos identicos y mostrar que los 90 se usan en validacion, sirve para analizar la distribucion de tokens entre expertos y detectar colapsos de enrutado.
+- Aprendizaje de implementacion de transformer con codigo propio: los scripts `modelling.py` y `train.py` sirven de plantilla minima para construir y entrenar un modelo MoE desde cero.
+- Pruebas de preentrenamiento en corpus pequenos: la opcion `--data` de `train.py` permite entrenar desde cero o continuar pesos con un fichero de texto propio en un unico GPU.
+- Evaluacion comparativa de tokenizadores: al depender la perdida del tokenizador, el modelo puede usarse como banco de pruebas para comparar tokenizadores BPE con el mismo flujo de datos.
+- Generacion de texto en entornos de recursos limitados: con 51 M de parametros puede ejecutarse en CPU o en GPUs de gama baja para tareas de autocompletado exploratorio en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion (entropia cruzada sobre 10.425.010 tokens reservados) | 2,5868 |
+| Perplejidad de validacion | 13,29 |
+| Perdida de entrenamiento (ultima ventana de registro) | 2,5897 |
+| Expertos usados en validacion | 90 / 90 |
+
+El autor advierte de que las perdidas dependen del tokenizador y solo deben compararse con modelos que usen el mismo tokenizador y los mismos datos. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos proporcionados.
-- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ningun otro motor de inferencia. Ademas, el formato de pesos es desconocido.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 (51 M de parametros, aproximadamente 102 MB de pesos), mas el estado de activaciones para contexto de 512 tokens.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; no requiere A100, H100 ni RTX 4090.
+- GPU de consumo: cabe en cualquier GPU de consumo moderna (por ejemplo, RTX 3060 o superior) y en GPUs integradas con CUDA; tambien funciona en CPU, segun la model card.
+- Opciones de despliegue: el modelo usa codigo propio y no carga con `transformers`; el flujo indicado es `pip install torch safetensors "tokenizers<1"` y ejecutar `python modelling.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa tecnica porque se desconocen arquitectura, parametros, contexto y rendimiento del modelo. Como referencia de categoria, la tabla siguiente recoge las alternativas mas habituales para modelos pequenos de licencia permisiva, aunque la equivalencia con `merlin-pico` no esta verificada:
+| Modelo | Parametros | Contexto | Licencia | Carga con transformers | Rendimiento publicado |
+|---|---|---|---|---|---|
+| Merlin Pico | 51,1 M (MoE top-1) | 512 | Apache 2.0 | No (codigo propio) | Perplejidad 13,29 en validacion |
+| Modelos densos de ~50 M de la misma familia experimental | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MoE pequenos de referencia | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato de pesos |
-|---|---|---|---|---|
-| merlin-pico | no disponible | no disponible | Apache 2.0 | no disponible |
-| Qwen2.5-0.5B | 0,5 B | 32 768 tokens | Apache 2.0 | safetensors, GGUF |
-| Llama 3.2 1B | 1,2 B | 128 000 tokens | Llama 3.2 Community License | safetensors, GGUF |
-| SmolLM2-135M | 135 M | 8 192 tokens | Apache 2.0 | safetensors, GGUF |
+No se dispone de datos de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia, por lo que no hay base para evaluar sesgos, calidad o comportamiento.
-- Riesgo de artefacto incompleto: con 0 descargas, 0 likes y sin pipeline declarado, existe la posibilidad de que el repositorio no contenga un modelo entrenado o que los pesos no se correspondan con el nombre.
-- Riesgo de alucinacion: no evaluable sin informacion sobre entrenamiento ni pruebas publicadas.
-- Idiomas: no declarados, por lo que no puede asumirse soporte de castellano ni de ninguna otra lengua.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero dicha licencia no garantiza la calidad ni la procedencia de los datos de entrenamiento.
-- Produccion: no debe integrarse en sistemas productivos sin una inspeccion previa del contenido del repositorio y sin pruebas de inferencia propias.
-- Fecha: el repositorio se creo y actualizo el mismo dia (27 de diciembre de 2026), sin historial posterior de mantenimiento.
+- Es un modelo de investigacion pequeno entrenado con una cantidad limitada de texto web; las salidas pueden ser incorrectas, incoherentes o contener contenido ofensivo.
+- No esta ajustado con instrucciones ni con tecnicas de seguridad (sin instruction tuning ni safety tuning).
+- La longitud de contexto esta limitada a 512 tokens, insuficiente para documentos largos o conversaciones extensas.
+- El modelo esta orientado al ingles; no se documentan otros idiomas.
+- No es compatible con la libreria `transformers` estandar: requiere el codigo del repositorio y versiones especificas de dependencias (`tokenizers<1`).
+- La licencia Apache 2.0 permite uso comercial, pero el rendimiento del modelo no lo hace adecuado para tareas de produccion que requieran fiabilidad.
+- Las perdidas reportadas no son comparables con las de modelos que usan otro tokenizador o dataset.
+- `train.py` es un script compacto para una sola GPU que mantiene los datos en memoria y no reanuda el estado del optimizador.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SrivatsaOO5/merlin-pico
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/SrivatsaOO5/merlin-pico
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia
+- Tokenizador: https://huggingface.co/flexitok/bpe_ltr_fw_edu_8000_v3
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

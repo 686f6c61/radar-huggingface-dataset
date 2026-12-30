@@ -5,7 +5,7 @@
   "author": "IamPradeep",
   "url": "https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU",
   "created_at": "2026-07-24T10:38:09.000Z",
-  "updated_at": "2026-11-28T09:37:48.000Z",
+  "updated_at": "2026-12-29T11:59:33.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 359,
+  "downloads_30d": 356,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

@@ -61,6 +61,60 @@
       "dataset": "LibriSpeech clean validation and MLS dev (48 clips, four languages)",
       "metric": "Pooled word error rate (%)",
       "value": 2.142
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech clean validation (12 English clips, 12 speakers, Blood Hex 4.0.0-beta.7 on one Apple M4)",
+      "metric": "Median WAV command time with --cpu including loading (s)",
+      "value": 0.985
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech clean validation (12 English clips, 12 speakers, Blood Hex 4.0.0-beta.7 on one Apple M4)",
+      "metric": "Median WAV command time on Metal including loading (s)",
+      "value": 5.435
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech clean validation (12 English clips, 12 speakers, Blood Hex 4.0.0-beta.7 on one Apple M4)",
+      "metric": "Median time saved per clip with --cpu versus Metal (%)",
+      "value": 82.8
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech clean validation (12 English clips, 12 speakers, Blood Hex 4.0.0-beta.7 on one Apple M4)",
+      "metric": "Identical CPU and Metal transcripts out of 12",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech clean validation (12 English clips, 12 speakers, Blood Hex 4.0.0-beta.7 on one Apple M4)",
+      "metric": "CPU word error rate on 190 reference words (%)",
+      "value": 0.526
+    },
+    {
+      "task": null,
+      "dataset": "German MLS test (4 selected speakers, Voxtype 1.4.4 auto, Linux ARM64 GTK editor)",
+      "metric": "Recognized er and um out of 6 spoken",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "German MLS test (4 selected speakers, Voxtype 1.4.4 auto, Linux ARM64 GTK editor)",
+      "metric": "Default cleanup retained out of 5 recognized",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "German MLS test (4 selected speakers, Voxtype 1.4.4 auto, Linux ARM64 GTK editor)",
+      "metric": "Filter off retained out of 5 recognized",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "German MLS test (4 selected speakers, Voxtype 1.4.4 auto, Linux ARM64 GTK editor)",
+      "metric": "German cleanup retained out of 5 recognized",
+      "value": 5
     }
   ],
   "sources": []

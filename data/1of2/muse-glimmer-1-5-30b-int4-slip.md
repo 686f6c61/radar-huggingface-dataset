@@ -2,52 +2,59 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B INT4 (Slipstream `.slip` v2) es un paquete de inferencia empaquetado por el usuario 1of2 a partir del checkpoint cuantizado en INT4 de Meta `meta-models/Muse-Glimmer-1.5-30B-INT4`. No se trata de un modelo nuevo entrenado desde cero, sino de una redistribución en el formato propietario de Slipstream (`.slip` v2) optimizada para ejecutarse sobre Apple Silicon mediante Metal. El paquete incluye el modelo de lenguaje, el codificador de imágenes, el tokenizador, la plantilla de chat y un modelo asistente INT4 de Meta para decodificación especulativa DFlash2.
+Muse Glimmer 1.5 30B INT4-slip es un paquete unificado en formato `.slip` v2 (SLIP-T346 v1) pensado para ejecutar en Apple Silicon (Metal y Neural Engine) el modelo multimodal Muse Glimmer 1.5 30B de Meta, del que deriva como finetune/cuantización. Incluye, en un mismo paquete, el checkpoint BF16 original cuantizado con atención en BF16 nativo, el codificador visual ViT-G/14 y un asistente especulativo DFlash2 en BF16. El pipeline declarado es `image-text-to-text`, por lo que cubre generación de texto a partir de imagen y texto.
 
-El modelo base es multimodal de tipo image-text-to-text, con 30B parámetros en el nombre comercial y cuantización INT4 fraccional repackada por el importador de Slipstream para sus kernels de Metal. El interés de esta publicación radica en que permite ejecutar un modelo de 30B con capacidades de visión en hardware Apple Silicon con un requisito recomendado de 32 GiB o más de memoria unificada, algo relevante para desarrolladores que trabajan en local sin GPUs dedicadas.
+El modelo resuelve un problema muy concreto: ejecutar localmente un modelo multimodal de 30B parámetros, con decodificación especulativa, en Macs de 24 a 48 GiB de RAM unificada, algo que la versión BF16 completa no permite. El autor publica tres cuantizaciones (q3, q4, q6) con distintos presupuestos de memoria y tamaños en disco de 14,37 GiB, 17,94 GiB y 23,16 GiB, respectivamente. La licencia es Apache 2.0.
 
-La relevancia es coyuntural: el repo tiene 0 descargas y 0 likes, se publicó el 20 de diciembre de 2026 y depende exclusivamente del runtime Slipstream, por lo que su utilidad está condicionada a disponer de una build de Slipstream compatible con esta familia de modelos.
+Es relevante ahora porque el ejemplo usa un formato propio (Slipstream) con verificación SHA-256, pesos empaquetados y inferencia optimizada para Metal/ANE, alternativa a GGUF/llama.cpp en el ecosistema macOS. No obstante, el repositorio tiene 0 descargas y 0 likes, y no se han publicado resultados de evaluación ni datos de entrenamiento detallados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; el paquete no detalla la arquitectura interna) |
-| Parametros totales | 30B (según nombre del modelo base; recuento exacto no disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (cuantización fraccional de Meta, repackada para kernels Metal de Slipstream); tamaño en disco 16,43 GiB |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con Muse Glimmer Usage Policy adicional) |
-| Formato de pesos | `.slip` v2 (formato propietario de Slipstream); tamaño del repo 17,6 GB |
+| Arquitectura | Transformer multimodal (image-text-to-text) con codificador visual ViT-G/14; asistente especulativo DFlash2; empaquetado SLIP-T346 v1 |
+| Parametros totales | 30B (según nombre del modelo; el número exacto de parámetros no se detalla en la model card) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | `t346-q3` (14,37 GiB en disco), `t346-q4` (17,94 GiB), `t346-q6` (23,16 GiB); bpw variables según componente (ver notas) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.slip` v2 (Slipstream, Apple Silicon); no safetensors ni GGUF |
+
+Notas de cuantización declaradas:
+
+| Cuant | Disco | Memoria GPU fija | Experts enroutados | PLE en streaming | Sidecars | RAM recomendada |
+|---|---:|---:|---:|---:|---|---:|
+| `t346-q3` | 14,37 GiB | 11,97 GiB | 0,00 GiB | 0,00 GiB | ninguno | >= 24 GiB |
+| `t346-q4` | 17,94 GiB | 15,28 GiB | 0,00 GiB | 0,00 GiB | ninguno | >= 32 GiB |
+| `t346-q6` | 23,16 GiB | 19,88 GiB | 0,00 GiB | 0,00 GiB | ninguno | >= 48 GiB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base: no se especifica si es un transformer denso, un MoE ni el mecanismo de atención. Lo que sí se detalla es la composición del paquete: incluye el modelo de lenguaje, un codificador de imágenes, el tokenizador, la plantilla de chat y un asistente INT4 de Meta para decodificación especulativa DFlash2, lo que confirma que el modelo base es multimodal con entrada de imagen y texto.
+El paquete se construye a partir del checkpoint completo en BF16 de Muse Glimmer 1.5 30B de Meta, al que se añade el codificador visual ViT-G/14 y el asistente especulativo DFlash2 en BF16. Las cuantizaciones conservan las proyecciones K/V de atención en BF16 nativo y aplican cuantización ponderada por importancia (importance-weighted tiles). En concreto: `t346-q3` usa 5,5 bpw en la cabeza LM, 4,5 bpw en atención y embeddings, y 3,25 bpw en FFN con permutación SwiGLU; `t346-q4` emplea embeddings y cabeza LM puros T6, 5,5 bpw en atención, 4,25 bpw en FFN SwiGLU permutado, y mantiene visión y DFlash2 en BF16; `t346-q6` usa atención, embeddings y cabeza LM puros T6 con 6,0 bpw en FFN SwiGLU permutado.
 
-En cuanto al empaquetado, el importador de Slipstream repackea los pesos y escalas INT4 fraccionales de Meta para adaptarlos a sus kernels de Metal. Esta build emplea token splitting Inkling2 y el token de padding del modelo original. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni si se aplicaron técnicas de RLHF o DPO; todo ello corresponde al modelo base de Meta, cuya model card no se incluye en la información proporcionada.
+La decodificación especulativa se apoya en el asistente DFlash2 incluido en el paquete. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detalla si el backbone emplea atención lineal o alguna variante híbrida. El paquete se instala y verifica mediante `manifest.json`, que fija tamaño exacto en bytes, SHA-256, `content_id` y sidecars por cada cuantización.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas de texto e imagen (pipeline image-text-to-text).
-- Comprensión de imágenes mediante el codificador de imágenes incluido en el paquete.
-- Conversación multi-turno mediante la plantilla de chat incluida.
-- Decodificación especulativa DFlash2 gracias al modelo asistente INT4 empaquetado, orientada a reducir latencia de generación.
-- Ejecución en Apple Silicon mediante Metal a través de Slipstream.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto condicionada por imagen y texto (pipeline `image-text-to-text`): descripción de imágenes, preguntas y respuestas visuales y transcripción de contenido visual.
+- Comprensión multimodal mediante el codificador ViT-G/14 incluido en el paquete.
+- Generación de texto de propósito general (inferida del modelo base, sin benchmarks publicados que lo constaten).
+- Decodificación especulativa integrada con el asistente DFlash2, orientada a reducir la latencia de generación en Apple Silicon.
+- Ejecución optimizada para Apple Silicon con backend Metal y uso declarado de ANE.
+- Soporte de cuantizaciones con distintos presupuestos de memoria (q3, q4, q6) y verificación de integridad por SHA-256.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Asistente visual local en macOS: el paquete permite consultar imágenes y documentos escaneados desde un Mac con 32 GiB o más de memoria unificada, sin GPU dedicada, usando el codificador de imágenes incluido y la plantilla de chat.
-- Prototipado de aplicaciones image-text-to-text en Apple Silicon: desarrolladores que quieran validar flujos de pregunta-respuesta sobre imágenes antes de moverlos a infraestructura con GPU pueden usar este `.slip` como entorno de pruebas reproducible.
-- Evaluación de cuantización INT4 en hardware de consumo: el paquete permite medir la degradación de calidad y la latencia de un modelo de 30B en INT4 frente al checkpoint original de Meta.
-- Inferencia con baja latencia mediante decodificación especulativa: el asistente DFlash2 incluido está pensado para acelerar la generación en escenarios interactivos donde la latencia percibida importa.
-- Despliegue offline en entornos con requisitos de privacidad: al ejecutarse íntegramente en local con Slipstream, el modelo no requiere enviar datos a servicios externos, lo que encaja en flujos con datos sensibles.
-- Benchmarking de runtimes Metal: investigadores interesados en comparar el rendimiento de kernels Metal de Slipstream frente a otras soluciones (llama.cpp, MLX) pueden usar este paquete como carga de trabajo de referencia de 30B multimodal.
-- Integración en pipelines de análisis documental: extracción de información de capturas, formularios o PDF renderizados a imagen mediante el pipeline image-text-to-text, siempre que el contexto disponible sea suficiente (longitud no declarada).
+- Preguntas y respuestas visuales locales en Mac: usar `t346-q4` en un Mac de 32-36 GiB para responder sobre imágenes sin enviar datos a la nube, aprovechando que el codificador ViT-G/14 y el asistente DFlash2 se conservan en BF16.
+- Descripción automática de imágenes en flujos de trabajo personales: etiquetar carpetas de fotos o capturas con `t346-q3` en Macs de 24 GiB, límite mínimo declarado por el autor.
+- Prototipado de aplicaciones multimodales: integrar el paquete con `slipstream >= 0.2.0` para entornos de desarrollo en macOS con backend Metal, sin depender de GPUs NVIDIA.
+- Evaluación de cuantizaciones en producción macOS: comparar `t346-q3`, `t346-q4` y `t346-q6` en el mismo hardware para medir el compromiso entre 11,97, 15,28 y 19,88 GiB de memoria GPU fija.
+- Acceso a asistentes visuales en equipos con poca memoria: `t346-q3` reduce la huella a 14,37 GiB en disco y 11,97 GiB de GPU fija, útil en Macs de 24 GiB que no pueden cargar BF16.
+- Investigación sobre decodificación especulativa: el paquete incluye DFlash2 en BF16, lo que permite estudiar el efecto del asistente especulativo junto con distintas cuantizaciones del modelo principal.
+- Procesamiento de documentación con imágenes en local: extraer texto y responder sobre diagramas o capturas usando el pipeline `image-text-to-text` sin salida de datos.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +62,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- RAM recomendada: 32 GiB o más de memoria unificada en Apple Silicon, según la tabla del autor.
-- Tamaño en disco: 16,43 GiB para la cuantización INT4; el repositorio completo ocupa 17,6 GB.
-- Memoria fija en GPU: 13,38 GiB según la tabla del autor; expertos enrutados en GPU: 0,00 GiB; PLE en streaming: 0,00 GiB; sidecars: ninguno.
-- GPU recomendadas: Apple Silicon con Metal (el paquete está etiquetado como apple-silicon y metal). No se indican modelos concretos de chip (M1, M2, M3, M4) ni generaciones mínimas.
-- Compatibilidad con GPU de consumo NVIDIA: no disponible; el formato `.slip` requiere Slipstream y está orientado a Metal.
-- Opciones de despliegue: Slipstream (`slipstream pull` y `slipstream --model`), o descarga manual con la CLI de Hugging Face (`hf download`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor advierte que la longitud de contexto y la concurrencia afectan al uso de memoria, pero no publica cifras.
+- RAM unificada mínima según el autor: 24 GiB para `t346-q3`, 32 GiB para `t346-q4` y 48 GiB para `t346-q6`.
+- Memoria GPU fija declarada: 11,97 GiB (`t346-q3`), 15,28 GiB (`t346-q4`) y 19,88 GiB (`t346-q6`).
+- Tamaño en disco: 14,37 GiB, 17,94 GiB y 23,16 GiB; el repositorio completo ocupa 77,2 GB porque empaqueta las tres cuantizaciones.
+- Hardware objetivo: Apple Silicon con Metal y ANE; no se mencionan GPUs NVIDIA (A100, H100, RTX 4090) ni CUDA.
+- Cabe en Apple Silicon de consumo: sí, en Macs de 24 GiB o más, siempre que se elija la cuantización adecuada.
+- Opciones de despliegue: Slipstream `>= 0.2.0` (`slipstream pull 1of2/Muse-Glimmer-1.5-30B-INT4-slip`) o descarga con el CLI de Hugging Face (`hf download`); no se soportan vLLM, llama.cpp, Ollama ni TGI para el formato `.slip`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formatos | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse Glimmer 1.5 30B INT4 (Slipstream `.slip`) | 30B (según nombre) | no disponible | `.slip` v2 (solo Slipstream) | Apache 2.0 + Usage Policy | Hugging Face, 0 descargas |
-| meta-models/Muse-Glimmer-1.5-30B-INT4 (checkpoint base de Meta) | 30B (según nombre) | no disponible | no disponible | Apache 2.0 | Hugging Face (referenciado en la model card) |
-| meta-models/Muse-Glimmer-1.5-30B-INT4-assistant | no disponible (asistente de decodificación especulativa) | no disponible | no disponible | no disponible | Hugging Face (referenciado en la model card) |
+| Muse Glimmer 1.5 30B INT4-slip (`t346-q4`) | 30B | No disponible | `.slip` v2 | Apache 2.0 | Paquete Apple Silicon con cuantización, ViT-G/14 y DFlash2; 17,94 GiB |
+| Muse Glimmer 1.5 30B (base de Meta) | 30B | No disponible | BF16 | No disponible | Checkpoint de referencia; el paquete `t346-q4` se deriva de él |
+| Otros modelos multimodales de 30B en cuantización INT4 | No disponible | No disponible | No disponible | No disponible | No hay datos proporcionados para comparar |
 
-No se dispone de datos de rendimiento ni de contexto para establecer comparaciones cuantitativas con alternativas de la misma categoría. La diferencia principal entre el paquete `.slip` y el checkpoint base es el formato y el runtime: el primero solo funciona con Slipstream en Apple Silicon, mientras que el segundo es el artefacto original de Meta.
+No se dispone de información sobre modelos equivalentes con resultados comparables; la comparativa se limita al propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de Slipstream: el archivo `.slip` no es un formato estándar y no puede cargarse con llama.cpp, vLLM, Ollama, TGI ni MLX. Sin una build de Slipstream compatible con esta familia de modelos, el paquete es inutilizable.
-- Restricción de plataforma: orientado a Apple Silicon con Metal; no hay soporte declarado para NVIDIA, AMD ni CPU.
-- Requisito de memoria elevado para hardware de consumo: 32 GiB de memoria unificada recomendados, lo que excluye la mayoría de configuraciones Mac base.
-- Ausencia de datos técnicos críticos: no se declaran longitud de contexto, idiomas soportados, arquitectura interna ni número exacto de parámetros; esto dificulta evaluar su idoneidad para producción.
-- Sin benchmarks: no hay evidencia publicada de calidad ni de la degradación introducida por la cuantización INT4 fraccional.
-- Adopción nula: 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento ni issues que permitan valorar la fiabilidad del empaquetado.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo multimodal de 30B cuantizado, debe asumirse el riesgo habitual de generación no fiel a la imagen.
-- Licencia: Apache 2.0, pero el autor remite además a la Muse Glimmer Usage Policy, cuyos términos no se detallan en la información proporcionada y deben revisarse antes de uso comercial.
-- Sesgos: no disponibles; no se documenta ninguna evaluación de sesgos del modelo base ni del proceso de cuantización.
+- Dependencia exclusiva de Apple Silicon y de Slipstream `>= 0.2.0`: no es ejecutable en CUDA ni en otras plataformas con ese formato.
+- No se han publicado benchmarks, evaluaciones de calidad ni información sobre el dataset de entrenamiento; el rendimiento real es desconocido.
+- El modelo base no está descrito en detalle: no se conocen la longitud de contexto, los idiomas soportados ni el número exacto de parámetros.
+- Riesgo de alucinación no evaluado; como modelo multimodal de 30B, cabe esperar errores en contenido visual ambiguo o textos largos.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- La segunda generación de `t346-q3` (3,25 bpw en FFN) implica una pérdida de precisión mayor que `t346-q6`; la propia model card recomienda q3 solo para Macs de 24 GiB.
+- Licencia Apache 2.0, pero la model card remite también a una política de uso (`USAGE_POLICY.md`) de Muse Glimmer que conviene revisar antes de uso comercial.
+- El repositorio presenta 0 descargas y 0 likes; no hay validación externa de la comunidad sobre la calidad del paquete.
+- El repositorio completo ocupa 77,2 GB; descargarlo con `hf download` baja las tres cuantizaciones y sus sidecars.
 
 ## Enlaces
 
-- [Hugging Face: 1of2/Muse-Glimmer-1.5-30B-INT4-slip](https://huggingface.co/1of2/Muse-Glimmer-1.5-30B-INT4-slip)
-- [Modelo base: meta-models/Muse-Glimmer-1.5-30B-INT4 (revisión a40eef960bfb)](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf)
-- [Asistente: meta-models/Muse-Glimmer-1.5-30B-INT4-assistant (revisión 1966a87abdb3)](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/tree/1966a87abdb368b106ae19d1382667ecf6d0b928)
-- [Manifiesto del paquete](./manifest.json)
-- [Licencia Apache 2.0](./LICENSE)
-- [Muse Glimmer Usage Policy](./USAGE_POLICY.md)
+- Hugging Face: https://huggingface.co/1of2/Muse-Glimmer-1.5-30B-INT4-slip
+- Modelo base (referenciado en metadatos): meta-models/Muse-Glimmer-1.5-30B (no hay URL directa en la información proporcionada)
+- Licencia: https://huggingface.co/1of2/Muse-Glimmer-1.5-30B-INT4-slip/blob/main/LICENSE
+- Política de uso: https://huggingface.co/1of2/Muse-Glimmer-1.5-30B-INT4-slip/blob/main/USAGE_POLICY.md
+- Manifiesto de integridad: https://huggingface.co/1of2/Muse-Glimmer-1.5-30B-INT4-slip/blob/main/manifest.json

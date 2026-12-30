@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 71,
   "trending_score": 0,
   "parameters": 26386412544,
   "parameters_human": "26.39B",
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Shield Finance completes a $780K round to create a Defi Insurance ...",
+      "url": "https://coincheckup.com/blog/shield-finance-completes-a-780k-round-to-create-a-defi-insurance-aggregator-leading-up-to-an-ido",
+      "snippet": "May 11, 2021 · Shield Finance is a Multi-Chain DeFi Insurance Aggregator that allows users to buy protection against major market …"
+    }
+  ]
 }

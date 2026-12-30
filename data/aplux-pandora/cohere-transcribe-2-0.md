@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Cohere-Transcribe-2.0 es un modelo de reconocimiento automático del habla (ASR) adaptado por APLUX-Pandora a partir del modelo base CohereLabs/cohere-transcribe-03-2026. Su particularidad es que está diseñado para ejecutarse en dispositivo (on-device) sobre la NPU Qualcomm Hexagon, mediante el formato propietario AIDEM y un SDK propio, en lugar de sobre GPU convencional. Cubre 14 idiomas y ofrece marcas de tiempo a nivel de palabra de forma nativa, además de control de estilo de transcripción (verbatim frente a clean).
+Cohere-Transcribe-2.0 es un paquete de inferencia de reconocimiento automatico del habla (ASR) multilingue en 14 idiomas publicado por APLUX-Pandora, derivado mediante ajuste fino del modelo CohereLabs/cohere-transcribe-03-2026 de CohereLabs. El problema que resuelve es ejecutar transcripcion de voz en dispositivos con NPU de Qualcomm (SoCs QCS8550, QCS9075, QCS8625 y QCS8275) sin necesidad de GPU dedicada ni de entornos de inferencia convencionales. La relevancia actual radica en que traslada un modelo de ASR de gran tamano a aceleracion especifica en hardware de borde mediante el formato propietario `.pnpu` y el runtime Pandora PNPU.
 
-El modelo resuelve el problema de la transcripción de voz con baja latencia y sin dependencia de la nube en hardware embebido basado en SoC Qualcomm (QCS8550, QCS9075, QCS8625 y QCS8275). Es relevante para integradores de dispositivos edge que necesitan ASR local con marcas temporales, algo poco habitual en modelos de este tamaño desplegados sobre NPU.
+El repositorio ocupa 7.3 GB y contiene pesos cifrados: un decodificador cuantizado en Q8_0 y un codificador de audio (`mmproj`) tambien en Q8_0. La carga se realiza a traves del SDK `pandora_cohere_transcribe`, que expone una clase `ASRModel` con un metodo `transcribe()` que devuelve el texto y un motivo de finalizacion. El autor indica que se trata de un modelo privado, por lo que las descargas requieren autenticacion previa con `hf auth login`.
 
-La información pública disponible es escasa: no se detallan parámetros, contexto de audio, composición del dataset ni resultados de benchmarks. El repositorio ocupa 4,9 GB e incluye pesos compartidos más carpetas específicas por SoC. La licencia es mixta: los ficheros originales conservan Apache-2.0 y las adaptaciones de APLUX se rigen por el acuerdo Pandora.
+La ficha se publica con informacion limitada: la model card no documenta arquitectura interna, numero de parametros, longitud de contexto, benchmarks ni cuantizaciones alternativas. Los datos no disponibles se marcan explicitamente como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR; se ejecuta sobre NPU Qualcomm Hexagon) |
+| Arquitectura | no disponible (modelo de ASR con decodificador y codificador de audio; arquitectura interna del modelo base no documentada en la informacion disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (audio; no se especifica duración máxima) |
-| Tipos de cuantizacion | no disponible (formato AIDEM específico por SoC; QNN 2.48) |
-| Idiomas soportados | 14 idiomas (no se detalla la lista) |
-| Licencia | mixta: Apache-2.0 para pesos/config originales; acuerdo Pandora para adaptaciones de APLUX |
-| Formato de pesos | AIDEM (cargado por el SDK `pandora_cohere_transcribe`), empaquetado por target de SoC |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (decodificador y codificador de audio, formato `.pnpu` cifrado) |
+| Idiomas soportados | 14 idiomas (la model card no enumera la lista) |
+| Licencia | `aplux-pandora-model-adaptations` (categoria `other`); el modelo original, tokenizador y configuracion conservan Apache-2.0 |
+| Formato de pesos | `.pnpu` cifrado, cargado mediante el SDK Pandora; archivo adicional `mmproj` para el codificador de audio |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base CohereLabs/cohere-transcribe-03-2026 en la documentación proporcionada (tipo de encoder/decoder, número de capas, dimensión oculta o mecanismo de atención). Tampoco se detallan los datos de entrenamiento, el número de horas de audio, la composición del corpus ni si hubo ajuste fino supervisado o preferencias.
+La model card no detalla la arquitectura interna del modelo. Indica que se trata de un ajuste fino de CohereLabs/cohere-transcribe-03-2026 orientado a inferencia acelerada en NPU de Qualcomm mediante Pandora PNPU. El paquete incluye dos componentes cuantizados en Q8_0: el decodificador (`cohere-transcribe-2.0-Q8_0.pnpu`) y el codificador de audio (`mmproj-cohere-transcribe-2.0-Q8_0.pnpu`), ambos en formato cifrado.
 
-Lo que sí se documenta es el proceso de adaptación de APLUX-Pandora: el modelo se convierte al formato AIDEM y se compila para la NPU Hexagon mediante Qualcomm QNN 2.48, con artefactos separados por SoC. La inferencia requiere Aidlux LMS en el dispositivo (`sudo lms check` debe devolver true) y no precisa una instalación independiente de QNN. El SDK expone una API Python (`ASRModel.from_pretrained` y `model.transcribe`) que devuelve texto y un `finish_reason`, lo que sugiere gestión de truncamiento o límites de duración en la decodificación.
+No se publican datos sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Tampoco se especifica si el ajuste fino fue unicamente de cuantizacion y empaquetado o incluyo entrenamiento adicional de parametros. Respecto al despliegue, la model card indica que el dispositivo debe tener Aidlux LMS activo (la comprobacion `sudo lms check` debe devolver verdadero) y que no hace falta instalar un runtime adicional.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en 14 idiomas.
-- Marcas de tiempo a nivel de palabra de forma nativa.
-- Control de estilo de transcripción: modo verbatim (incluye muletillas y repeticiones) y modo clean (texto normalizado).
-- Ejecución on-device sobre NPU Qualcomm Hexagon, sin conexión a la nube.
-- API Python con salida estructurada (texto y motivo de finalización).
-- Demo web incluida en el repositorio de GitHub.
-- Soporte de despliegue por SoC objetivo: QCS8550, QCS9075, QCS8625 y QCS8275.
-- No se documenta soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automatico del habla multilingue en 14 idiomas (lista no publicada).
+- Transcripcion de ficheros de audio mediante la API `ASRModel.transcribe()`, que devuelve el texto transcrito y un `finish_reason`.
+- Ejecucion sobre NPU de Qualcomm en los SoCs QCS8550, QCS9075, QCS8625 y QCS8275 con el mismo paquete `targets/pnpu`.
+- Inferencia en dispositivos de borde mediante el SDK Pandora y el runtime Aidlux LMS, sin instalacion de runtime adicional.
+- No se documentan capacidades de traduccion, diarizacion de hablantes, timestamps a nivel de palabra, tool calling, modo agente ni procesamiento de vision o audio mas alla de ASR.
 
 ## Casos de uso
 
-- Subtitulado local en dispositivos edge: las marcas de tiempo a nivel de palabra permiten generar subtítulos sincronizados sin enviar audio a un servidor, útil en cámaras, wearables o terminales industriales con SoC Qualcomm.
-- Transcripción de reuniones en equipos embebidos: el modo clean produce texto listo para actas, mientras que el modo verbatim sirve para análisis lingüístico o auditoría de lo dicho literalmente.
-- Asistentes de voz offline: al ejecutarse sobre la NPU Hexagon, el modelo puede alimentar pipelines de comandos por voz en entornos sin conectividad (vehículos, maquinaria, retail).
-- Accesibilidad: generación de subtítulos en tiempo real en quioscos o pantallas informativas desplegadas en hardware QCS, con 14 idiomas cubiertos.
-- Análisis de llamadas y atención al cliente en el borde: transcripción con timestamps para indexar y buscar fragmentos concretos sin salir del dispositivo, reduciendo exposición de datos personales.
-- Documentación clínica o legal dictada: el modo verbatim ayuda a preservar fidelidad literal, y el procesamiento local facilita el cumplimiento de requisitos de privacidad.
-- Investigación en ASR multilingüe sobre NPU: el SDK y los artefactos por SoC permiten medir latencia y precisión en hardware embebido, un entorno poco explorado frente a GPU.
+- Transcripcion de reuniones en dispositivos de borde: integrar `ASRModel.transcribe()` en una aplicacion local sobre un SoC QCS8550 para transcribir audio sin enviar datos a la nube, aprovechando que los pesos Q8_0 caben en el paquete de 7.3 GB del repositorio y que el runtime no requiere instalacion adicional.
+- Subtitulado y actas en tiempo casi real en equipos embebidos: el modelo procesa audio localmente y devuelve texto con un `finish_reason` util para gestionar truncamientos o finalizacion anticipada en un pipeline de captura continua.
+- Atencion al cliente con voz en dispositivos dedicados: desplegar el modelo en terminales con NPU Qualcomm para transcribir locuciones de usuarios y pasarlas a un sistema de gestion de tickets, manteniendo el audio dentro del dispositivo.
+- Asistentes de accesibilidad para personas con discapacidad auditiva: transcripcion en dispositivos portatiles con QCS8275 o QCS8625 para mostrar en pantalla lo dicho en una conversacion cercana, con ejecucion local que evita dependencia de conectividad.
+- Digitalizacion de audio archivistico en flotas de dispositivos: procesar grabaciones en lotes en equipos con NPU y el SDK Pandora, reduciendo el coste frente a inferencia en GPU en la nube para volumenes medios de audio y 14 idiomas.
+- Demos web y prototipos: el repositorio de GitHub incluye una demo web y ejemplos, lo que permite validar el rendimiento del modelo en hardware objetivo antes de integrarlo en una aplicacion final.
+- Integracion en aplicaciones Python de terceros: mediante `pandora_cohere_transcribe.ASRModel` se puede incorporar la transcripcion en scripts de procesamiento de audio existentes, con la restriccion de que el entorno debe tener Aidlux LMS y el dispositivo soportado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido habitual; el modelo se ejecuta sobre NPU Hexagon, no sobre GPU. El repositorio ocupa 4,9 GB, pero no se indica el consumo de memoria en tiempo de ejecución.
-- GPU recomendadas: no disponibles; el despliegue documentado es exclusivamente sobre SoC Qualcomm con NPU Hexagon.
-- Cabe en GPU de consumo: no se documenta soporte para GPU NVIDIA/AMD ni para llama.cpp u Ollama.
-- SoC soportados: QCS8550, QCS9075, QCS8625 y QCS8275, con carpeta de target específica (`qcs8550_qnn248`, `qcs9075_qnn248`, `qcs8625_qnn248`, `qcs8275_qnn248`).
-- Requisito de software: Aidlux LMS activo en el dispositivo (`sudo lms check` debe devolver true); QNN 2.48 incluido en el paquete.
-- Opciones de despliegue: SDK `pandora_cohere_transcribe` (Python) y demo web del repositorio de GitHub.
-- Latencia y throughput: no disponibles.
+- El modelo no se ejecuta en GPU generica segun la model card: el formato `.pnpu` esta pensado para NPU de Qualcomm, por lo que no se puede cargar con vLLM, llama.cpp, Ollama ni TGI.
+- SoCs soportados: QCS8550, QCS9075, QCS8625 y QCS8275, todos con la carpeta `targets/pnpu`.
+- Requisito de software: Aidlux LMS activo en el dispositivo (`sudo lms check` debe devolver verdadero); no hace falta instalar un runtime adicional.
+- Peso del paquete cuantizado Q8_0: el repositorio completo ocupa 7.3 GB; la descarga recomendada incluye solo `targets/pnpu/*`, por lo que el espacio final depende de los ficheros incluidos en esa ruta, dato no disponible.
+- VRAM, latencia y throughput estimados: no disponibles. No se publican medidas de rendimiento en la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (ASR on-device sobre NPU Qualcomm) ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cohere-Transcribe-2.0 (APLUX-Pandora) | ASR en NPU Qualcomm, formato `.pnpu` cifrado | no disponible | no disponible | `aplux-pandora-model-adaptations` (modelo base Apache-2.0) | Repositorio privado con autenticacion; SDK y demo en GitHub |
+| CohereLabs/cohere-transcribe-03-2026 | Modelo base de ASR | no disponible | no disponible | no disponible en la informacion proporcionada | Referenciado como modelo base del ajuste fino |
+| Otras alternativas de ASR de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar rendimiento con modelos equivalentes; la informacion disponible solo identifica el modelo base y no incluye benchmarks ni especificaciones detalladas de terceros.
 
 ## Limitaciones y advertencias
 
-- Información técnica muy escasa: no se publican parámetros, arquitectura, contexto de audio ni composición del dataset, lo que dificulta evaluar su calidad frente a alternativas.
-- Dependencia de hardware propietario: solo funciona en SoC Qualcomm soportados con Aidlux LMS; no hay ruta documentada para GPU, CPU genérica ni contenedores estándar.
-- Formato AIDEM propietario: los pesos no son safetensors ni GGUF, lo que limita la portabilidad y la inspección con herramientas habituales.
-- Licencia mixta y potencialmente restrictiva: los ficheros originales son Apache-2.0, pero las adaptaciones de APLUX se rigen por el acuerdo Pandora, cuyos términos conviene revisar antes de un uso comercial.
-- Idiomas: se indican 14, pero no se enumeran; no es posible confirmar cobertura de castellano ni de variantes regionales.
-- Riesgo de alucinación y errores de transcripción: inherente a los modelos ASR, especialmente en audio con ruido, acentos o solapamiento de hablantes; no se documentan tasas de error (WER).
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión ni de latencia en los SoC soportados.
-- Modelo con cero descargas y cero likes en el momento de la ficha: ecosistema y soporte comunitario inexistentes.
-- La demo de grabación está reservada para una publicación posterior, según la model card.
+- La model card no publica la lista de los 14 idiomas soportados, por lo que no se puede verificar la cobertura de un idioma concreto sin consultar el modelo base.
+- El modelo esta distribuido en formato `.pnpu` cifrado y solo se carga con el SDK Pandora en hardware Qualcomm de la lista; no es portable a GPU ni a CPU convencionales.
+- Requiere Aidlux LMS activo en el dispositivo; la comprobacion `sudo lms check` es un paso previo obligatorio.
+- El repositorio esta marcado como modelo privado: la descarga exige `hf auth login` y credenciales con acceso.
+- El paquete de 7.3 GB incluye pesos Q8_0; no se indican versiones con menor cuantizacion ni alternativas FP16/FP32 para posibles diferencias de calidad.
+- La licencia `aplux-pandora-model-adaptations` es propietaria y aplica a las contribuciones que APLUX puede licenciar; el modelo original, tokenizador y configuracion conservan Apache-2.0. Es necesario revisar `LICENSES/Pandora-Model-SDK.en.txt` y `NOTICE` antes de uso comercial.
+- No hay datos publicados de benchmarks, sesgos, tasas de alucinacion, latencia ni consumo energetico; la evaluacion en produccion debe hacerse con pruebas propias sobre audio representativo.
+- La model card indica que la grabacion de demo esta reservada para una grabacion posterior al lanzamiento, por lo que no hay muestra publica de calidad de transcripcion.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que no permite inferir validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/APLUX-Pandora/Cohere-Transcribe-2.0
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
 - Repositorio de demo en GitHub: https://github.com/APLUX-Pandora/cohere-transcribe-2.0-demo
 - API Python del SDK: https://github.com/APLUX-Pandora/cohere-transcribe-2.0-demo/blob/main/sdk/PYTHON_API.md
 - Ejemplos: https://github.com/APLUX-Pandora/cohere-transcribe-2.0-demo/blob/main/examples/README.md
-- Acuerdo Pandora: https://huggingface.co/APLUX-Pandora/Cohere-Transcribe-2.0/blob/main/LICENSES/Pandora-Model-SDK.en.txt
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
+- Licencia Pandora: https://huggingface.co/APLUX-Pandora/Cohere-Transcribe-2.0/blob/main/LICENSES/Pandora-Model-SDK.en.txt

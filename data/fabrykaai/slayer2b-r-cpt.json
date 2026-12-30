@@ -5,7 +5,7 @@
   "author": "FabrykaAI",
   "url": "https://huggingface.co/FabrykaAI/Slayer2B-R-CPT",
   "created_at": "2026-12-29T14:12:18.000Z",
-  "updated_at": "2026-12-29T14:26:45.000Z",
+  "updated_at": "2026-12-29T15:20:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,6 +15,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "slayer",
     "depth-up-scaling",
     "continued-pretraining",
@@ -32,13 +33,15 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "parameters": 1740959269,
+  "parameters_human": "1.74B",
+  "storage_bytes": 6963873772,
+  "storage_human": "7.0 GB",
   "context_length": null,
   "base_model": "SlayerLab/Slayer1B-1.12-checkpoints",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

@@ -5,7 +5,7 @@
   "author": "INSAIT-Institute",
   "url": "https://huggingface.co/INSAIT-Institute/iSEE",
   "created_at": "2026-12-29T14:10:29.000Z",
-  "updated_at": "2026-12-29T14:10:29.000Z",
+  "updated_at": "2026-12-29T15:27:14.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
     "object-permanence",
     "object-centric-learning",
     "slot-attention",
+    "arxiv:2610.01201",
     "license:mit",
     "region:us"
   ],

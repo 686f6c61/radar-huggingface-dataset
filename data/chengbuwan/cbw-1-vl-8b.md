@@ -2,99 +2,83 @@
 
 ## Resumen
 
-cbw-1-vl-8b es un modelo multimodal de tipo imagen-texto-a-texto publicado por el usuario `chengbuwan` en Hugging Face, con 8.767.123.696 parámetros y licencia Apache-2.0. Por los metadatos y la model card asociada, se corresponde con un reempaquetado del modelo Qwen3-VL-8B-Instruct de la familia Qwen, orientado a tareas de visión y lenguaje y ejecutable con la librería `transformers` mediante la clase `Qwen3VLForConditionalGeneration`.
+cbw-1-vl-8b es un modelo vision-language de tipo chat, derivado de Qwen/Qwen3-VL-8B-Instruct mediante un ajuste fino con QLoRA realizado por el autor chengbuwan. El modelo procesa entradas de texto e imagen (pipeline `image-text-to-text`) y genera respuestas conversacionales, con un sesgo claro hacia el idioma chino y el ingles.
 
-Resuelve tareas que combinan imagen o vídeo con texto: descripción e interpretación visual, OCR en documentos, razonamiento multimodal, generación de código a partir de capturas y comprensión de vídeo de larga duración. Su relevancia ahora radica en que el tamaño de 8B permite desplegarlo en GPUs de consumo o de gama profesional con cuantización, mientras la ventana de contexto nativa declarada alcanza 256K tokens y es ampliable a 1M.
+El ajuste se oriento a tareas concretas: estilo de conversacion en chino, comprension de capturas de errores, problemas matematicos presentados como imagen, OCR de recibos y deteccion de paginas de inicio de sesion sospechosas de phishing. El repositorio publica el modelo fusionado completo en 16 bits, por lo que no es necesario cargar un adaptador LoRA por separado.
 
-Conviene tener presente que el repositorio tiene 0 descargas y 0 likes y se creó el 26 de diciembre de 2026, por lo que no hay evidencia pública de validación independiente. Los datos técnicos de esta ficha provienen de los metadatos del Hub y de la model card incluida, que replica la documentación oficial de Qwen3-VL.
+Es relevante para desarrolladores que quieran un modelo multimodal pequeno (categoria 8B) con licencia permisiva Apache-2.0 y capacidades de reconocimiento de imagen, aunque el entrenamiento descrito es muy limitado (60 pasos en una T4 de Colab) y el autor no ha publicado evaluaciones comparativas frente al modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de tipo vision-language (clase `Qwen3VLForConditionalGeneration`, tag `qwen3_vl`); variante dense, no MoE |
-| Parámetros totales | 8.767.123.696 (8,77B), según metadatos del Hub |
-| Parámetros activos | No aplica (arquitectura dense) |
-| Longitud de contexto | 256K tokens nativos, ampliable a 1M según la model card |
-| Tipos de cuantización | No disponible en la ficha; el repo contiene pesos safetensors en precisión completa (17,5 GB) |
-| Idiomas soportados | No disponibles en los metadatos de idioma; la model card declara OCR en 32 idiomas |
+| Arquitectura | Transformer vision-language de la familia Qwen3-VL (`qwen3_vl`) |
+| Parametros totales | No disponible (el recuento del repositorio no esta verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; el modelo se publica en 16 bits y el autor menciona que puede cargarse cuantizado |
+| Idiomas soportados | zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (4 shards, aprox. 17,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un modelo de dos componentes fundamentales: un codificador de visión (ViT) y un modelo de lenguaje de tipo transformer, unidos mediante proyecciones para procesar entradas intercaladas de imagen, vídeo y texto. La arquitectura introduce tres innovaciones declaradas: Interleaved-MRoPE, que distribuye frecuencias de embedding posicional sobre tiempo, anchura y altura para el razonamiento en vídeo de largo horizonte; DeepStack, que fusiona características del ViT a varios niveles para afinar el alineamiento imagen-texto; y Text-Timestamp Alignment, orientado a la localización temporal de eventos en vídeo.
+El modelo hereda la arquitectura `qwen3_vl` de su base Qwen/Qwen3-VL-8B-Instruct, un modelo multimodal que combina un codificador visual con un LLM para tareas de imagen a texto. El repositorio contiene los pesos fusionados (no un adaptador LoRA) con libreria `transformers` y pipeline `image-text-to-text`.
 
-La model card cite como referencias los informes técnicos de Qwen3 (arXiv:2505.09388) y Qwen2.5-VL (arXiv:2502.13923), además de los papers de los tags arXiv:2409.12191 y arXiv:2308.12966. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF, DPO u otras técnicas de optimización por preferencias. Los hiperparámetros de generación recomendados figuran en la model card: para visión, top_p 0.8, top_k 20, temperature 0.7, presence_penalty 1.5 y hasta 16.384 tokens de salida; para texto, top_p 1.0, top_k 40, repetition_penalty 1.0, presence_penalty 2.0, temperature 1.0 y hasta 32.768 tokens de salida.
+El ajuste fino se realizo con QLoRA sobre una GPU Colab T4, completando 60 de 60 pasos, con una perdida que bajo de 4,584748 en el paso 5 a 0,012987 en el paso 60. Los datos de entrenamiento se orientaron a conversacion en chino, comprension de capturas de errores, imagenes con problemas de matematicas, OCR de recibos, identificacion de paginas de inicio de sesion sospechosas de phishing y comportamiento de rechazo seguro. El autor indica que realizo comprobaciones basicas en cuatro categorias (texto puro, vision, rechazo seguro y seguridad imagen-texto), pero no las presenta como resultados de benchmark. No se documenta el volumen de datos, ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal en tareas de ciencia, tecnología, ingeniería y matemáticas, con análisis causal y respuestas basadas en evidencia según la model card.
-- Procesamiento de imagen y vídeo: percepción visual, comprensión de dinámica temporal y de eventos con indexación a nivel de segundo.
-- OCR en 32 idiomas, con declarada robustez ante poca luz, desenfoque, inclinación, caracteres raros o antiguos y jerga técnica, además de análisis de estructura de documentos largos.
-- Percepción espacial avanzada: posición relativa de objetos, puntos de vista y oclusiones, con grounding 2D y 3D para razonamiento espacial.
-- Agente visual: interacción con interfaces gráficas de escritorio y móvil, reconocimiento de elementos, invocación de herramientas y ejecución de tareas.
-- Generación de código visual: produce Draw.io, HTML, CSS y JavaScript a partir de imágenes o vídeos.
-- Reconocimiento visual ampliado: personajes, productos, monumentos, flora y fauna, según la model card.
-- Soporte de conversación multi-turno mediante plantillas de chat (`apply_chat_template`).
-- Compatible con endpoints del Hub (tag `endpoints_compatible`).
-- No se documenta explícitamente en la información disponible soporte de function calling, modo thinking ni entrada de audio.
+- Generacion de texto e interpretacion de imagenes (vision-language) mediante entradas de texto e imagen combinadas.
+- Conversacion multi-turno en espanol de chat (estilo chino) e ingles segun los datos de entrenamiento declarados.
+- Comprension de capturas de pantalla de mensajes de error.
+- Resolucion de problemas matematicos presentados como imagen.
+- OCR de recibos y documentos.
+- Identificacion de paginas de inicio de sesion sospechosas de phishing.
+- Capacidad de rechazo seguro ante solicitudes inapropiadas, entrenada como objetivo parcial.
+- No se documenta soporte explicito de tool calling, function calling, agentes o modo de razonamiento tipo think; debe considerarse heredado del modelo base y no verificado.
 
 ## Casos de uso
 
-- Automatización de documentos con OCR multilingüe: extraer texto y estructura de facturas, contratos o escaneos degradados aprovechando los 32 idiomas de OCR declarados y la robustez ante inclinación y desenfoque.
-- Atención al cliente con imagen: responder consultas donde el usuario adjunta una captura, un recibo o una foto de producto, gestionando conversaciones multi-turno con el contexto largo del modelo.
-- Agentes de automatización de escritorio y móvil: localizar elementos de interfaz por descripción y ejecutar acciones, aprovechando la capacidad de agente visual declarada en la model card.
-- Conversión de prototipos a código front-end: generar HTML, CSS y JavaScript o exportables de Draw.io a partir de capturas de diseño o maquetas.
-- Análisis de vídeo de larga duración: localizar eventos con marcas de tiempo en vídeos de horas y libros, usando la ventana de 256K tokens y la alineación texto-marca temporal.
-- Verificación de calidad en líneas de producción: inspección visual automatizada de piezas a partir de fotografías, con anotación de posición y oclusiones en 2D o 3D.
-- Asistente de accesibilidad: describir imágenes y localizar elementos para ayudar a personas con discapacidad visual a orientarse en un entorno controlado.
-- Extracción de información estructurada de paneles y gráficos: solicitar datos concretos de una visualización y recibir una respuesta textual contrastada.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con texto e imagenes, por ejemplo cuando el usuario envia una captura de un error o un recibo y pide ayuda.
+- Soporte tecnico con capturas de errores: integrado en un chat de soporte, el modelo analiza la captura enviada y sugiere diagnosticos a partir del mensaje de error visible.
+- Verificacion de recibos y facturas: OCR de recibos para extraer campos clave en flujos de contabilidad o reembolsos, seguido de una respuesta estructurada.
+- Asistencia en problemas matematicos escolares: el usuario envia una foto de un ejercicio y el modelo explica el proceso de resolucion.
+- Deteccion de phishing en formularios de acceso: analisis de imagenes de paginas de inicio de sesion para senalar patrones sospechosos, integrable en un filtro previo a revision humana.
+- Moderacion y rechazo seguro: capa auxiliar de moderacion que rechaza peticiones inapropiadas, combinada con un sistema de auditoria propio.
+- Prototipado rapido de asistentes multimodales en chino o ingles con licencia Apache-2.0 y despliegue directo con Transformers.
 
 ## Benchmarks y rendimiento
 
-La model card remite a dos figuras externas con resultados comparativos de Qwen3-VL-4B y 8B frente a otros modelos vision-language (rendimiento multimodal y rendimiento en texto puro), pero no se incluyen las tablas numéricas en la información proporcionada. El repositorio `chengbuwan/cbw-1-vl-8b` no publica resultados propios de benchmarks.
-
-"No se han publicado resultados de benchmarks en la información disponible."
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no ha realizado una comparativa formal de rendimiento frente al modelo base y que las comprobaciones realizadas no deben considerarse resultados de benchmark.
 
 ## Requisitos de hardware
 
-- Peso bruto del repositorio: 17,5 GB en safetensors, lo que corresponde aproximadamente a bf16 con el sobredimensionado de componentes no LLM. La inferencia en bf16 exige dentro de una GPU o con `device_map="auto"` repartido entre dispositivos.
-- Se recomienda `attn_implementation="flash_attention_2"` y bf16 para escenarios con múltiples imágenes o vídeo, según la model card, con el consiguiente ahorro de memoria y aceleración.
-- No se especifican cuantizaciones ni el tamaño de los ficheros GGUF en la información disponible; no obstante, el tamaño de 8,77B es compatible con cuantizaciones de 4 y 8 bits mediante herramientas externas como llama.cpp o Ollama, que no están documentadas por el autor.
-- GPU recomendadas: no disponibles en la información proporcionada. La model card no cita modelos concretos de GPU.
-- No se declara explícitamente compatibilidad consumer, pero un modelo de 8,77B en 4 bits (unos 4-5 GB de pesos) o en bf16 (unos 17,5 GB) es compatible con GPUs de 24 GB como las de la gama RTX 4090 en el caso de bf16 con carga completa de pesos, extremo que la ficha no puede confirmar sin pruebas independientes.
-- Opciones de despliegue documentadas: `transformers` (recomendado instalar desde el repositorio principal para la clase `Qwen3VLForConditionalGeneration`), endpoints del Hub y el entorno de Chat de Qwen. No se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 17 GB para carga en 16 bits, segun la model card; puede reducirse cargando el modelo cuantizado.
+- GPU recomendadas: el autor entreno con una Colab T4; para inferencia en 16 bits se requiere una GPU con al menos 17 GB de VRAM (por ejemplo, A100, H100, RTX 3090, RTX 4090 o similares).
+- Cabe en GPU de consumo: en 16 bits encaja en GPUs de 24 GB como la RTX 3090 o RTX 4090; en GPUs con menos VRAM seria necesario cargar el modelo cuantizado.
+- Opciones de despliegue: Transformers con `Qwen3VLForConditionalGeneration` y `AutoProcessor`; la model card no documenta vLLM, llama.cpp, Ollama ni TGI, aunque el modelo es compatible con `endpoints_compatible` segun las etiquetas.
+- Latencia y throughput: no disponibles. Se requiere una version reciente de `transformers` con soporte para Qwen3-VL.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| cbw-1-vl-8b | 8,77B | 256K (ampliable a 1M) | Apache-2.0 | Reempaquetado de la comunidad; 0 descargas, 0 likes, sin benchmarks propios |
-| Qwen3-VL-8B-Instruct (original) | 8B | 256K (ampliable a 1M) | Apache-2.0 | Modelo base del reempaquetado; documentado y con figuras de evaluación en su model card |
-| Qwen3-VL-4B-Instruct | 4B | 256K (ampliable a 1M) | Apache-2.0 | Versión de menor tamaño, comparada junto al 8B en las figuras de la model card |
-| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | Sin nombres ni datos en la información disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| chengbuwan/cbw-1-vl-8b | No disponible (categoria 8B) | No disponible | Apache-2.0 | Hugging Face, 54 descargas | Ajuste fino QLoRA de 60 pasos sobre Qwen3-VL-8B-Instruct |
+| Qwen/Qwen3-VL-8B-Instruct | No disponible | No disponible | Apache-2.0 | Hugging Face (oficial) | Modelo base; el autor no publica comparativa frente a el |
+| Otros modelos multimodales 8B de la familia Qwen3-VL | No disponibles en la informacion proporcionada | No disponibles | No disponible | No disponible | No se han aportado datos concretos |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; la model card original no documenta el dataset ni el análisis de sesgos.
-- Riesgo de alucinación: no cuantificado en la información disponible; los modelos vision-language pueden generar descripciones plausibles pero falsas de imágenes, texto en documentos o marcas de tiempo de vídeo.
-- Repositorio sin tracción publicada: 0 descargas y 0 likes, con creación el 26 de diciembre de 2026; no hay señales de revisión o validación por parte de terceros.
-- Idiomas: el campo de idiomas en los metadatos está vacío; solo la model card declara OCR en 32 idiomas, sin lista exhaustiva ni cobertura verificable para generación de texto.
-- Contexto ampliable a 1M: se declara como extensión de la ventana nativa de 256K, pero la información disponible no incluye evidencia de calidad en contextos superiores a 256K.
-- Licencia Apache-2.0: permite uso comercial con obligaciones de atribución y conservación de avisos; conviene conservar el paper y avisos de Qwen Team citados.
-- Dependencia de código reciente: la model card advierte de que la clase `Qwen3VLForConditionalGeneration` requiere una versión de `transformers` aún no publicada (4.57.0) o instalada desde el repositorio.
-- Tareas no documentadas: soporte de function calling o herramientas de agentes no se detalla, y las capacidades de agente visual requieren validación propia en el entorno de destino.
-- Riesgo de confusión de identidad: el repositorio está publicado bajo la cuenta de un particular; conviene verificar el hash de los ficheros frente al repositorio oficial de Qwen antes de usarlo en producción.
+- El ajuste fino es muy corto (60 pasos en una T4 de Colab) y el autor reconoce que no ha comparado el modelo con su base; el rendimiento esperado puede diferir poco del base o degradarse en tareas no entrenadas.
+- El estilo y los datos de entrenamiento estan sesgados hacia el chino; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion y de confundir texto o elementos de la imagen, especialmente en OCR de documentos; no se han publicado tasas de error.
+- El rechazo seguro es un objetivo de entrenamiento, pero no sustituye una capa de moderacion en produccion; cualquier servicio publico debe mantener su propia moderacion y cuotas.
+- La licencia Apache-2.0 permite uso comercial, pero exige conservar la licencia y los avisos de copyright y declarar que el modelo es una version ajustada de Qwen3-VL-8B-Instruct.
+- El estado de la longitud de contexto y de las capacidades de tool calling o agentes no esta documentado en la model card; deben validarse contra la documentacion de Qwen3-VL-8B-Instruct.
+- El recuento de parametros del repositorio no esta verificado; no debe inferirse el tamano de los pesos a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/chengbuwan/cbw-1-vl-8b
-- Modelo original referenciado en la model card: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Chat de Qwen: https://chat.qwenlm.ai/
-- Informe técnico Qwen3 (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Informe técnico Qwen2.5-VL (arXiv:2502.13923): https://arxiv.org/abs/2502.13923
-- Referencia arXiv:2409.12191: https://arxiv.org/abs/2409.12191
-- Referencia arXiv:2308.12966: https://arxiv.org/abs/2308.12966
-- Repositorio de `transformers` indicado en la model card: https://github.com/huggingface/transformers
+- Repositorio en Hugging Face: https://huggingface.co/chengbuwan/cbw-1-vl-8b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct

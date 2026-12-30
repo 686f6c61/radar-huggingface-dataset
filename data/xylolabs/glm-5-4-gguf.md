@@ -1,102 +1,115 @@
 # Xylolabs/GLM-5.4-GGUF
 
 ## Resumen
-Xylolabs/GLM-5.4-GGUF es la cuantizacion en formato GGUF para llama.cpp del modelo zai-org/GLM-5.4-BF16, publicado por el proyecto Xylolabs. El modelo subyacente es GLM-5.4, desarrollado por Z.ai, y su cifra de parametros completos en los metadatos del Hub alcanza 743.377.032.194 (unos 743 B), con arquitectura MoE y ademas "looped-model", es decir, un Transformer de bucles.
 
-El modelo resuelve un problema de despliegue del modelo base: el repo cuantizado ocupa 1.443,8 GB en total y ofrece cinco variantes de archivo desde 183,8 GB (IQ1_M) hasta 427,6 GB (Q4_K_M), pensadas para ejecutar el modelo en llama.cpp en vez de en BF16 fuera de rango de memoria. La publicacion es relevante ahora porque el 26 de diciembre de 2026 se reemplazaron varios ficheros (IQ3_S, IQ2_S e IQ1_M) con problemas de divergencia KL corregidos, y porque incluye una rama fijada de llama.cpp con la implementacion de GLM-5.4.
+GLM-5.4-GGUF es la cuantizacion en formato GGUF para llama.cpp del modelo GLM-5.4 de Z.ai, publicado por Xylolabs el 24 de diciembre de 2026. El modelo original es el primer modelo insignia de Z.ai construido sobre la arquitectura Loop Transformer, segun el autor, con un rendimiento comparable a modelos de 2-3 billones de parametros. La ficha del repositorio declara 743.377.032.194 parametros segun los metadatos del Hub, aunque la model card lo describe como un modelo MoE de tipo *looped-model*.
 
-Incluye cada cuantizacion con su divergencia KL frente al modelo BF16 y su tasa de acuerdo top-1, datos que permiten elegir entre precision y tamaño. El modelo esta etiquetado como solo texto, en ingles y chino, y se publico bajo la licencia propietaria GLM-5.4.
+El modelo aborda el razonamiento, la generacion de codigo y las tareas agénticas, y se distribuye en cinco cuantizaciones que van desde IQ1_M (183,8 GB) hasta Q4_K_M (427,6 GB), pensadas para su uso en equipos con memoria limitada como un Mac Studio de 256 GB o GPU de 288 GB. La relevancia del lanzamiento reside en que permite ejecutar localmente un modelo de esta escala con llama.cpp, con cuantizaciones de imatrix optimizadas y datos de divergencia KL frente al modelo BF16 original.
+
+La ventana de contexto documentada en la model card llega hasta 256K en la cuantizacion IQ3_S sobre un Mac Studio de 512 GB, y 32K en IQ1_M sobre un Mac Studio de 256 GB. El modelo esta orientado a texto unicamente y su licencia es la GLM-5.4 License.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y arquitectura de bucles ("looped-model"), tipo "GLM-5.4" segun el modelo base |
-| Parametros totales | 743.377.032.194 (metadatos del Hub, pesos completos del modelo base) |
+| Arquitectura | Loop Transformer (looped-model) con mezcla de expertos (MoE) segun etiquetas |
+| Parametros totales | 743.377.032.194 (metadatos del Hub); el autor no detalla desglose |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la ficha; el ejemplo de llama-server usa -c 32768 (32 768 tokens) |
-| Tipos de cuantizacion | GGUF: Q4_K_M, IQ3_S, IQ2_M, IQ2_S e IQ1_M; el metodo de cuantizacion indica imatrix |
-| Idiomas soportados | ingles y chino (en, zh) |
-| Licencia | GLM-5.4 License (license_name: glm-5.4, "other"), igual que el modelo original |
-| Formato de pesos | GGUF (llama.cpp), cuantizados a partir de zai-org/GLM-5.4-BF16 |
-
-Tamaños de fichero publicados:
-
-| Cuantizacion | Tamano | KL, respuestas A | KL, respuestas B | KL, WikiText-2 | KL, held-out | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Q4_K_M | 427,6 GB | 0,0203 | 0,0191 | 0,0386 | 0,0354 | 96,3 % |
-| IQ3_S | 331,1 GB | 0,0298 | 0,0274 | 0,0575 | 0,0508 | 95,4 % |
-| IQ2_M | 268,5 GB | 0,0620 | 0,0545 | 0,1244 | 0,0944 | 93,7 % |
-| IQ2_S | 232,9 GB | 0,1124 | 0,0910 | 0,2378 | 0,1535 | 91,4 % |
-| IQ1_M | 183,8 GB | 0,2450 | 0,2331 | 0,6502 | 0,4247 | 86,5 % |
+| Longitud de contexto | hasta 256K (IQ3_S en 512 GB); 32K en IQ1_M; 64K en IQ2_M |
+| Tipos de cuantizacion | Q4_K_M (427,6 GB), IQ3_S (331,1 GB), IQ2_M (268,5 GB), IQ2_S (232,9 GB), IQ1_M (183,8 GB); imatrix; version EXL3 2.25 bpw (212,7 GB) en otro repo |
+| Idiomas soportados | en, zh (segun model card y metadatos) |
+| Licencia | GLM-5.4 License (license: other, license_name: glm-5.4) |
+| Formato de pesos | GGUF (safetensors en el modelo base zai-org/GLM-5.4-BF16) |
 
 ## Arquitectura y entrenamiento
-La arquitectura del modelo base es un Transformer con mezcla de expertos y un componente de reutilizacion de bloques en bucle (Loop Transformer), segun la model card de Z.ai. La ficha de Z.ai describe GLM-5.4 como su primer modelo insignia construido sobre la arquitectura de bucles, con niveles de calidad que, segun la propia compania, son comparables a modelos de 2T-3T de parametros. La cuantizacion se ha generado con imatrix sobre los pesos BF16 del modelo base; no se detalla en la informacion disponible que datos de calibracion se emplearon.
 
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO) no estan disponibles en la informacion proporcionada. Tampoco se describe el mecanismo exacto de bucle en esta ficha; remite al informe tecnico del modelo base. El modelo cuantizado conserva el temperamento del base en lo relativo a modo de razonamiento: el autor indica que el esfuerzo de razonamiento es "alto" por defecto y se reduce con la opcion `--chat-template-kwargs '{"reasoning_effort": "low"}'`, lo que implica que el modelo base usa "thinking" internamente con etiquetas think.
+GLM-5.4 se presenta como el primer modelo insignia de Z.ai basado en la arquitectura Loop Transformer, una topologia de tipo *looped-model* que segun la documentacion alcanza niveles de inteligencia comparables a modelos de 2-3 billones de parametros con un tamano declarado de 743.377.032.194 parametros en los metadatos del Hub. El autor tambien etiqueta el modelo como MoE. No se detallan en la informacion disponible numero de tokens de entrenamiento, composicion del dataset, ni si se aplico RLHF o DPO. La model card del modelo base menciona el concepto de "Generalized Coding" y el paso del "Vibe Coding" al "Agentic Engineering" como eje del desarrollo.
+
+La cuantizacion la ha realizado Xylolabs con su metodologia basada en imatrix (tag `imatrix`) y ofrece metricas de divergencia KL y concordancia Top-1 frente al modelo BF16. El repositorio ocupa 1.443,8 GB en total. La implementacion requiere una rama especifica de llama.cpp fijada a un commit concreto (`67ce250e9d576a90185001e307ecc5f0ef1655c0`). El autor indica que las cuantizaciones Q4_K_M y la familia IQ estan calibradas para el modelo y que la exportacion de conversacion emplea plantilla Jinja con `--jinja`, temperatura recomendada 1.0 y top-p 0.95. Existe un modo de razonamiento (etiquetas think) con nivel de esfuerzo `reasoning_effort` configurable, por defecto `high` segun la model card.
 
 ## Capacidades
-- Generacion de texto conversacional de un solo turno y mult-turno, con plantilla de chat Jinja (`--jinja` en llama-server).
-- Razonamiento y thinking: por defecto se ejecuta con esfuerzo de razonamiento maximo, configurable a nivel bajo mediante `reasoning_effort`.
-- Codificacion: la model card de Z.ai destaca "Generalized Coding", es decir, uso del codigo como base para resolver tareas mas amplias y agentes de codificacion.
-- Datos comparativos de estas capacidades no se han publicado en el cuantizado; el benchmark propia del proyecto mide solo fidelidad de cuantizacion.
-- Capacidades multilingues limitadas a ingles y chino segun la etiqueta del modelo.
-- Uso como backend compatible con endpoints (tag `endpoints_compatible`) y llama-server; llama.cpp lo ejecuta con llama-server, sin dependencias de servidores externos.
-- Soporte de agentes: la propia model card sugiere usar el modelo con agentes de codificacion, y el repo indica "Quickstart with agents".
-- Solo texto: el modelo no incluye vision ni audio.
+
+- Generacion de texto conversacional y no conversacional, con plantilla de chat Jinja compatible con llama.cpp.
+- Razonamiento en modo *thinking* con nivel de esfuerzo configurable (`reasoning_effort`: por defecto alto, reducible a `low`).
+- Generacion de codigo y tareas agénticas, segun la orientacion del modelo base hacia coding agéntico.
+- Razonamiento multi-paso y flujos de agente segun el enfoque del modelo base.
+- Capacidades multilingues limitadas a ingles y chino (segun model card y metadatos).
+- No se documentan capacidades de vision, audio ni tool calling en la informacion proporcionada.
 
 ## Casos de uso
-- Servidores de inferencia locales sin GPU de clase H100/B200: el cuantizado IQ1_M (183,8 GB) o IQ2_S (232,9 GB) permiten cargar un modelo de ~743 B en configuraciones de memoria mas modestas que BF16.
-- Despliegue en llama-server como API compatible: el repo ofrece comandos concretos (`-hf Xylolabs/GLM-5.4-GGUF:Q4_K_M -c 32768 -fitt 4096`) y un endpoint local en `localhost:8080`, util para integrar con clientes compatibles con OpenAI.
-- Evaluacion y seleccion de cuantizacion: gracias a las tablas de KL y Top-1, se puede decidir cuantizacion segun presupuesto de memoria, tolerando un degradado de 0,02 a 0,25 de KL en funcion de la variante.
-- Codificacion asistida y agentes multi-turno: el modo `reasoning_effort` permite modular el presupuesto de pensamiento, por ejemplo con nivel bajo en tareas simples y alto en tareas de razonamiento complejo.
-- Chat con contexto extenso en aplicaciones de conversacion multi-turno: el ejemplo oficial usa 32 768 tokens de contexto y la ficha indica que solo se añaden unos 6 GB por encima del tamano del archivo para ese contexto.
-- Investigacion sobre cuantizacion y metodos de imatrix: el repo incluye metodologia en `BENCHMARKS.md` y permite reproducir las mediciones de divergencia KL.
-- Ejecucion en entornos multi-GPU con llama.cpp: la configuracion recomendada mantiene `-fitt 4096` para evitar agotamiento de memoria, lo que la hace apta para nodos mult-GPU con memoria repartida entre GPU y RAM.
+
+- **Desarrollo asistido por codigo en local**: el modelo puede usarse mediante llama-server como servidor HTTP local para autocompletar y refactorizar codigo, manteniendo la privacidad al ejecutarse en hardware propio y con ventana de hasta 32K o 64K en cuantizaciones reducidas.
+- **Agentes de codigo autonomos**: la orientacion del modelo base hacia "coding agéntico" y su modo de razonamiento configurable lo hacen adecuado para pipelines de agentes que iteran sobre repositorios, con la cuantizacion IQ3_S como opcion para contextos de 256K.
+- **Analisis de documentos extensos**: con ventana de hasta 256K tokens en IQ3_S, se puede procesar codigo, documentacion tecnica o logs completos en una sola pasada en un Mac Studio de 512 GB.
+- **Investigacion reproductible con llama.cpp**: el repositorio documenta metricas de KL y Top-1 frente al modelo BF16, lo que permite comparar calidad de cuantizaciones en entornos con memoria restringida.
+- **Despliegue en estaciones con memoria unificada**: los archivos de 183,8 GB a 331,1 GB caben en un Mac Studio de 256 GB o 512 GB, lo que permite sustituir API remotas por inferencia local.
+- **Servicio conversacional en ingles y chino**: el soporte de plantilla Jinja, configuracion de temperatura y top-p sugeridos (1.0, 0.95) permite desplegar un servicio de chat con LLM local para usuarios angloparlantes y sinohablantes.
+- **Evaluacion de calidad post-cuantizacion**: el changelog documenta correcciones de KL para IQ2_S (de 0.1124 a 0.1049) e IQ1_M (de 0.2450 a 0.2360), util para equipos que validan cuantizaciones frente al BF16 antes de adoptarlas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks (por ejemplo MMLU, HumanEval, GSM8K) en la informacion disponible. Lo que si se publican son metricas de fidelidad de la cuantizacion frente al modelo BF16, recogidas en la tabla de la seccion de especificaciones (KL y top-1). El autor indica que el Q4_K_M de Xylolabs es 17,2 GB mas pequeño que el otro archivo publico comparable y presenta una divergencia KL entre un 41 % y un 53 % menor en los cuatro textos evaluados. Tambien menciona que su IQ2_M tiene una KL entre un 35 % y un 54 % menor que el otro archivo publico de ese tamaño.
+
+La model card proporciona metricas de divergencia KL y concordancia Top-1 frente al modelo BF16 (menor KL y mayor Top-1 son mejores). No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K).
+
+| Cuantizacion | Tamano | KL (replies A) | KL (replies B) | KL WikiText-2 | KL held-out | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs Q4_K_M | 427,6 GB | 0,0203 | 0,0191 | 0,0386 | 0,0354 | 96,3% |
+| Xylolabs IQ3_S | 331,1 GB | 0,0298 | 0,0274 | 0,0575 | 0,0508 | 95,4% |
+| Xylolabs IQ2_M | 268,5 GB | 0,0620 | 0,0545 | 0,1244 | 0,0944 | 93,7% |
+| Xylolabs IQ2_S | 232,9 GB | 0,1049 | 0,0893 | 0,2284 | 0,1398 | 91,8% |
+| Xylolabs IQ1_M | 183,8 GB | 0,2360 | 0,1989 | 0,5270 | 0,2854 | 87,1% |
+
+El autor indica que el Q4_K_M es 17,2 GB mas pequeno que otra publicacion publica y que su KL es 41-53% menor en los cuatro textos de evaluacion. Existe ademas una version EXL3 2.25 bpw (212,7 GB) en otro repositorio, que segun el autor queda mas cerca del original que IQ2_S en los cinco textos evaluados.
 
 ## Requisitos de hardware
-- VRAM: para 32 768 tokens de contexto, el autor estima el tamano del fichero mas aproximadamente 6 GB repartidos entre GPU y RAM. Con Q4_K_M (427,6 GB) implica un nodo con al menos ~434 GB de memoria total; con IQ2_S (232,9 GB), ~239 GB.
-- GPUs recomendadas: no hay una lista cerrada en la informacion disponible; el repo indica que la configuracion puede fallar en memoria en multi-GPU si se deja el valor por defecto de `-fitt 1 GB`, por lo que recomienda `-fitt 4096`. Por tamano, el modelo de ~743 B no cabe en GPUs de consumo.
-- Cabe en GPU de consumo: no; ninguna de las variantes (minimo 183,8 GB) cabe en una GPU de consumo individual; solo con reparto entre varias GPUs o con memoria del sistema.
-- Opciones de despliegue: llama.cpp (rama fijada `glm-5.4` del repo de Xylolabs, commit `67ce250e9d576a90185001e307ecc5f0ef1655c0`) para este GGUF; para el modelo base, la model card original menciona SGLang, vLLM, TokenSpeed y Transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM/memoria estimada: tamano del archivo mas aproximadamente 6 GB adicionales a 32.768 tokens, repartidos entre GPU y RAM. La sugerencia del autor es fijar `-fitt 4096` (el valor por defecto de 1 GB puede agotar memoria en configuraciones multi-GPU).
+- Combinaciones recomendadas por el autor:
+  - Mac Studio de 256 GB con IQ1_M (183,8 GB) a 32K de contexto.
+  - GPU tipo B300 con 288 GB con IQ2_M (268,5 GB) a 64K.
+  - Mac Studio de 512 GB con IQ3_S (331,1 GB) a 256K.
+- No cabe en GPU de consumo (Las cuantizaciones minimas son de 183,8 GB).
+- Opciones de despliegue: exclusivamente llama.cpp en este repositorio, mediante la rama `glm-5.4` de Xylolabs fijada a un commit concreto, con `llama-server`, `--jinja`, `--temp 1.0`, `--top-p 0.95`. Para el modelo base BF16 se mencionan SGLang, vLLM, TokenSpeed y Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No hay datos suficientes para una comparativa con otros modelos de 743 B. La unica comparacion que aporta el propio autor es con los otros archivos publicos del mismo modelo: el Q4_K_M de Xylolabs es 17,2 GB mas pequeno que el otro publico comparable y con KL un 41-53 % menor; el IQ2_M tiene KL un 35-54 % menor que el otro archivo de su tamaño.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/GLM-5.4-GGUF (Q4_K_M) | 743 B (metadatos) | 32 768 tokens en el ejemplo oficial | KL 0,0203 / 0,0191; Top-1 96,3 % | GLM-5.4 | Hugging Face, 1.443,8 GB de repo |
-| zai-org/GLM-5.4-BF16 (base) | 743 B | no disponible | modelo de referencia BF16 | GLM-5.4 | Hugging Face |
-| Xylolabs/GLM-5.4-EXL3-2.25bpw | 743 B | no disponible | 212,7 GB; mas cercano al original que IQ2_S en cinco textos | GLM-5.4 | Hugging Face |
+| GLM-5.4-GGUF (Xylolabs) | 743.377.032.194 | hasta 256K (segun cuantizacion) | GGUF (llama.cpp) | GLM-5.4 License | Hugging Face, 66.979 descargas |
+| GLM-5.4-BF16 (zai-org) | segun modelo base | no disponible en la informacion | safetensors | GLM-5.4 License | Hugging Face |
+| GLM-5.4-EXL3-2.25bpw (Xylolabs) | modelo base | no disponible | EXL3 (212,7 GB) | GLM-5.4 License | Hugging Face |
+| Otras publicaciones GGUF publicas de GLM-5.4 | no disponible | no disponible | GGUF | GLM-5.4 License | el autor indica que el Q4_K_M propio es 17,2 GB mas pequeno y de menor KL |
+
+No se dispone de datos suficientes para comparar con modelos de otras familias de la misma categoria. El autor afirma que GLM-5.4 alcanza niveles de inteligencia comparables a modelos de 2-3 billones de parametros, pero no aporta comparativas publicas detalladas en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Requisitos de memoria muy por encima de cualquier estacion de trabajo; el uso en produccion exige nodos multi-GPU con al menos ~184 GB solo para el archivo mas pequeno.
-- Riesgo de alucinacion: no se han publicado metricas de evaluacion de calidad en la informacion disponible; la ficha solo valida fidelidad frente a BF16, no exactitud factual.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- El modelo solo soporta ingles y chino de forma declarada; no se indica capacidad de otros idiomas.
-- Licencia propietaria (GLM-5.4 License); no es una licencia abierta estandar y hay que revisar sus terminos antes de un uso comercial.
-- Las cuantizaciones de 2 bits (IQ2_S, IQ1_M) tienen degradacion notable: KL de 0,1124 y 0,2450 en respuestas A y Top-1 del 91,4 % y 86,5 %; ademas el autor advierte de que se reemplazaron ficheros el 25 y 26 de diciembre de 2026, por lo que conviene asegurarse de descargar la version actualizada.
-- `-fitt 4096` es obligatorio en la configuracion recomendada: el valor por defecto de 1 GB puede agotar la memoria en configuraciones multi-GPU.
-- Requiere una rama especifica de llama.cpp; el merge upstream esta en la PR 35707, por lo que versiones anteriores del binario no soportan GLM-5.4.
-- Es un cuantizado solo de texto; no incluye vision ni audio.
-- El repo tiene un tamaño de 1.443,8 GB, lo que implica un coste de descarga y almacenamiento considerable.
+
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: inherente a modelos generativos; el autor no aporta evaluaciones especificas.
+- Limitaciones de contexto e idioma: solo ingles y chino; la ventana practica depende de la cuantizacion (32K en IQ1_M, 64K en IQ2_M, 256K en IQ3_S).
+- Restricciones de licencia: GLM-5.4 License (license: other, license_name: glm-5.4). Las condiciones concretas de uso comercial no estan detalladas en la informacion proporcionada; debe revisarse el archivo LICENSE del repositorio y su NOTICE.
+- Caveat de produccion: requiere una rama y un commit especificos de llama.cpp; la cuantizacion Q4_K_M y familia IQ se generaron con metodologia imatrix propia. Los archivos IQ2_S e IQ1_M se reemplazaron el 2026-12-27, por lo que descargas anteriores deben repetirse.
+- Configuracion recomendada por el autor: `--fitt 4096`, `-c 32768`, `--jinja`, `--temp 1.0`, `--top-p 0.95`; valores por defecto pueden provocar problemas de memoria en multi-GPU.
+- Modo de razonamiento por defecto en esfuerzo alto, lo que incrementa consumo de tokens y latencia; puede reducirse con `reasoning_effort: low`.
+- No soporta vision ni audio segun la informacion disponible.
 
 ## Enlaces
-- Hugging Face del cuantizado: https://huggingface.co/Xylolabs/GLM-5.4-GGUF
+
+- Hugging Face: https://huggingface.co/Xylolabs/GLM-5.4-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.4-BF16
-- Variante EXL3 2,25 bpw: https://huggingface.co/Xylolabs/GLM-5.4-EXL3-2.25bpw
-- Blog de GLM-5.4: https://z.ai/blog/glm-5.4
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/glm-5.4-gguf/
+- llama.cpp (repositorio del autor): https://github.com/XylolabsInc/llama.cpp
+- llama.cpp oficial: https://github.com/ggml-org/llama.cpp
+- EXL3 2.25 bpw: https://huggingface.co/Xylolabs/GLM-5.4-EXL3-2.25bpw
+- Blog GLM-5.4: https://z.ai/blog/glm-5.4
 - Informe tecnico: https://arxiv.org/abs/2602.15763
-- Documentacion de la API de Z.ai para GLM-5.4: https://docs.z.ai/guides/llm/GLM-5.4
-- Repositorio de llama.cpp con la rama glm-5.4: https://github.com/XylolabsInc/llama.cpp
-- PR de llama.cpp 35707: https://github.com/ggml-org/llama.cpp/pull/35707
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Metodologia y benchmarks de cuantizacion: https://huggingface.co/Xylolabs/GLM-5.4-GGUF/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/Xylolabs/GLM-5.4-GGUF/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/Xylolabs/GLM-5.4-GGUF/blob/main/NOTICE
-- Receta de SGLang: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
-- Recetas de vLLM: https://recipes.vllm.ai/zai-org/GLM-5.4
-- Documentacion de Transformers para GLM-5.4: https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md
+- API Z.ai: https://docs.z.ai/guides/llm/GLM-5.4
+- SGLang: https://github.com/sgl-project/sglang
+- Cookbook SGLang: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
+- vLLM: https://github.com/vllm-project/vllm
+- Recipes vLLM: https://recipes.vllm.ai/zai-org/GLM-5.4
+- TokenSpeed: https://github.com/lightseekorg/tokenspeed
+- Recipes TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#glm-5-4
+- Transformers: https://github.com/huggingface/transformers
+- Documentacion Transformers GLM Loop: https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md
+- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

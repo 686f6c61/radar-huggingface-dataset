@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "marinarosa/caipirinha-1.2",
+  "slug": "marinarosa-caipirinha-1-2",
+  "author": "marinarosa",
+  "url": "https://huggingface.co/marinarosa/caipirinha-1.2",
+  "created_at": "2026-12-29T21:39:45.000Z",
+  "updated_at": "2026-12-29T21:39:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "tool-output",
+    "log-distillation",
+    "structured-output",
+    "en",
+    "base_model:openbmb/MiniCPM5-1B",
+    "base_model:adapter:openbmb/MiniCPM5-1B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 89697856,
+  "storage_human": "90 MB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM5-1B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

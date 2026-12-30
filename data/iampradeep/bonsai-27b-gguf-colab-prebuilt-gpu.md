@@ -1,91 +1,86 @@
 # IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU
 
 ## Resumen
+Bonsai-27B es un modelo de lenguaje denso de 27 000 millones de parametros con capacidades multimodales (vision) y modo de razonamiento opcional, distribuido en formato GGUF por el usuario IamPradeep a traves de un repositorio orientado a ejecutar el modelo en Google Colab (GPU T4 gratuita) en menos de un minuto. El repositorio no solo publica los pesos cuantizados, sino tambien un paquete de binarios precompilados de llama.cpp, un proyector multimodal (mmproj) y un notebook de dos celdas con interfaz de chat interactiva, de modo que el usuario final puede pasar de cero a inferencia sin compilar nada.
 
-Bonsai-27B es un modelo de lenguaje de aproximadamente 26.900 millones de parámetros (26.895.998.464 según los pesos en safetensors) distribuido por el usuario IamPradeep en Hugging Face como un repositorio de cuantizaciones GGUF orientado a su ejecución rápida en Google Colab y entornos con GPU modesta. El repositorio no contiene el modelo original, sino un paquete precompilado que incluye binarios de `llama-cli`, un proyector multimodal y variantes cuantizadas del modelo, con el objetivo declarado de arrancar en menos de un minuto en una GPU T4 de Colab.
+La propuesta tecnica clave es una cuantizacion personalizada de 1 bit (`Q1_0`) que reduce el modelo de 53,8 GB en F16 a unos 3,8 GB, manteniendo, segun la model card, razonamiento de contexto largo y soporte de vision en GPUs consumer. El repo incluye ademas la variante `F16` sin comprimir, el proyector de vision en `Q8_0` (~629 MB) y `BF16`, y una ventana de contexto configurable por defecto en 128K (131 072 tokens).
 
-La propuesta diferencial es una cuantización propia de 1 bit denominada `Q1_0`, que reduce el modelo de 53,8 GB en F16 a unos 3,8 GB, manteniendo según el autor soporte de razonamiento de contexto largo y visión multimodal. El autor indica además una ventana de contexto por defecto de 128K tokens (131.072) y modos de inferencia "Think" e "Instant" en la interfaz de chat incluida.
+El interes actual radica en que permite evaluar un modelo de casi 27B en hardware muy limitado (15 GB de VRAM de una T4, o incluso menos) con un flujo de trabajo reproducible, sin depender de API remotas. La informacion publicada es escasa en cuanto a procedencia de los pesos, datos de entrenamiento, licencia y benchmark, por lo que esta ficha deja esos campos explicitamente como no disponibles.
 
-La relevancia del repositorio es fundamentalmente práctica: demuestra una vía para ejecutar un modelo de escala 27B en hardware de consumo o en instancias gratuitas de Colab mediante cuantización extrema y binarios precompilados. No obstante, la información técnica sobre el modelo base (arquitectura, datos de entrenamiento, licencia, idiomas) es muy escasa en la model card, que se centra casi por completo en el procedimiento de despliegue.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base no documentado en la model card) |
-| Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (128K, valor por defecto en la interfaz del autor) |
-| Tipos de cuantizacion | Q1_0 (~3,8 GB), F16 (53,8 GB); proyector de visión en Q8_0 (~629 MB) y BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones) y safetensors (pesos originales de referencia) |
+| Arquitectura | Transformer denso con capacidades multimodales y modo de razonamiento alternativo (proyector de vision separado tipo mmproj); detalles internos no disponibles |
+| Parametros totales | 26 895 998 464 (~27B) segun metadatos del Hub |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 131 072 tokens (128K) configurable; valor por defecto en el notebook 128K, ejemplo CLI con `-c 8192` |
+| Tipos de cuantizacion | GGUF `Q1_0` (~3,8 GB), `F16` (~53,8 GB), proyector de vision `Q8_0` (~629 MB) y `BF16` |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (compatible con llama.cpp); binarios precompilados `llama-cli` incluidos |
 
 ## Arquitectura y entrenamiento
+La model card no documenta la arquitectura interna del modelo original. El repositorio describe un modelo de lenguaje de 27B parametros, denso, con soporte de razonamiento opcional (interruptor `--reasoning on/off` en `llama-cli` y modo "Think / Instant" en la interfaz) y vision multimodal resuelta mediante un proyector externo (`Bonsai-27B-mmproj-Q8_0.gguf`), lo que es la convencion habitual en modelos tipo LLaVA/MLP projector convertidos a GGUF.
 
-La model card no documenta la arquitectura interna del modelo base: no se especifica si es un transformer denso, un MoE, un modelo híbrido con atención lineal ni detalles sobre el mecanismo de atención. El dato disponible es el recuento de parámetros (26,9B) y la existencia de un proyector multimodal (`mmproj`) que habilita entrada de imágenes, lo que implica una arquitectura multimodal tipo vision-language con codificador visual y proyector hacia el espacio del modelo de lenguaje.
-
-Tampoco se detallan los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF/DPO) ni innovaciones técnicas del modelo original. La única innovación documentada es de despliegue: la cuantización `Q1_0` de 1 bit aplicada por el autor del repositorio, que comprime los pesos a ~3,8 GB. La model card menciona un modo de razonamiento ("thinking mode") con recomendaciones de muestreo específicas (temperatura 1.0, top-p 0.95, top-k 20, mínimo 8192 tokens de salida), lo que sugiere que el modelo base fue entrenado con capacidades de razonamiento extendido, pero no se aportan más detalles.
+No se indican datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF/DPO, corte de conocimiento) ni innovaciones tecnicas del autor original. La contribucion tecnica verificable de este repositorio es la cuantizacion `Q1_0` a 1 bit, que comprime los pesos a 3,8 GB, junto con la infraestructura de arranque en Colab: binarios de llama.cpp precompilados, dependencias CUDA 12 (`nvidia-cuda-runtime-cu12`, `nvidia-cublas-cu12`) y el ajuste de `LD_LIBRARY_PATH` para que `libcudart.so.12` se resuelva sin compilacion.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno, con system prompt configurable.
-- Razonamiento extendido mediante modo "thinking" (`--reasoning on`), con consumo declarado de más de 3000 tokens de pensamiento en prompts complejos.
-- Modo "Instant" (sin razonamiento) para respuestas directas de baja latencia.
-- Visión multimodal: procesamiento de imágenes mediante proyector `mmproj` en Q8_0 o BF16, con carga de imágenes en la interfaz de Colab.
-- Contexto largo: ventana de hasta 131.072 tokens configurable en la interfaz del autor.
-- Renderizado de matemáticas con KaTeX en la interfaz de chat incluida (capacidad de la UI, no del modelo).
-- Adjuntado de archivos de código en la interfaz de chat.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el modo thinking es compatible con ese uso.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional multi-turno en ingles (el prompt de sistema de ejemplo esta en ingles).
+- Modo de razonamiento explicito (`--reasoning on` / "Think"), con recomendacion de >= 8192 tokens de salida porque el razonamiento puede consumir mas de 3000 tokens; e etiquetas think se emiten internamente durante ese modo.
+- Vision multimodal: carga de imagenes mediante el proyector `Q8_0` o `BF16`, con subida de imagen desde el propio notebook.
+- Adjuntas archivos de codigo e imagen en la interfaz interactiva, y renderizado de matematicas con KaTeX en las respuestas.
+- Contexto largo: 128K tokens declarados, util para documentos extensos y conversaciones largas, aunque en la CLI de ejemplo se usa `-c 8192` por limites de memoria de la T4.
+- Control fino de muestreo: temperatura, top-p, top-k, min-p, presence-penalty, repeat-penalty y repeat-last-n, con ajustes distintos recomendados para modo razonamiento y modo instantaneo.
+- Sesiones persistidas en JSON con firma y navegacion por la linea temporal del prompt.
+- Tool calling / function calling y capacidades de agente: no documentadas en la informacion disponible (el tag `endpoints_compatible` sugiere compatibilidad con endpoints, pero no se especifica soporte de herramientas).
+- Idiomas soportados: no disponibles; solo hay evidencia de prompts en ingles.
 
 ## Casos de uso
-
-- Prototipado rápido en Google Colab: el paquete precompilado permite arrancar el modelo en una T4 en menos de un minuto, lo que lo hace adecuado para pruebas de concepto y demos sin aprovisionar infraestructura propia.
-- Evaluación de modelos de 27B en hardware de consumo: con la cuantización Q1_0 (~3,8 GB) se puede explorar el comportamiento de un modelo de gran escala en portátiles con GPU modesta, comparando calidad frente a cuantizaciones mayores.
-- Asistentes conversacionales con contexto largo: la ventana de 128K tokens permite mantener conversaciones o procesar documentos extensos en una sola sesión, útil para resumen y análisis de informes largos.
-- Análisis de imágenes en flujos de trabajo ligeros: con el proyector Q8_0 se pueden describir capturas, extraer texto de imágenes o responder preguntas sobre diagramas desde Colab.
-- Educación e investigación: el notebook interactivo con renderizado KaTeX y modo thinking facilita experimentar con razonamiento matemático paso a paso y estudiar cadenas de pensamiento.
-- Generación asistida de código en entornos de prueba: la interfaz admite adjuntar archivos de código, lo que permite usarla para explicar, revisar o completar fragmentos en sesiones exploratorias.
-- Demostraciones y workshops: al reducir el coste de puesta en marcha a menos de un minuto, es práctico para talleres donde varios asistentes ejecutan el modelo en instancias gratuitas.
+- Evaluacion rapida de un modelo 27B en hardware gratuito: con `Q1_0` (~3,8 GB) y los binarios precompilados del repo, un investigador puede medir calidad y latencia en una T4 sin descargar 54 GB ni compilar llama.cpp.
+- Asistente conversacional con contexto largo: el notebook configura la ventana en 128K tokens, adecuado para resumir o consultar documentos extensos en una sesion interactiva.
+- Analisis de imagenes bajo demanda: el proyector `Q8_0` (~629 MB) permite subir una imagen y pedir descripciones, extraccion de texto o interpretacion de diagramas desde el entorno Colab.
+- Demostraciones docentes y prototipos de chat: la interfaz de dos celdas con renderizado KaTeX y adjunta de archivos de codigo sirve para explicar matematicas o revisar fragmentos de codigo en un taller o curso.
+- Pruebas de cuantizacion extrema: util para comparar `Q1_0` frente a `F16` sobre las mismas prompts y medir la degradacion real de un modelo de 1 bit por debajo de 4 GB.
+- Generacion de respuestas con razonamiento controlado: el modo "Think" con presupuestos de salida de 8192 tokens permite resolver problemas de razonamiento o matematicas en una sesion, activandolo o desactivandolo segun la tarea.
+- Integracion como endpoint compatible: el tag `endpoints_compatible` sugiere uso en modo servidor (`llama-server` en la celda 1), util para levantar una API local de chat durante una demostracion o una prueba de integracion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: ~3,8 GB de pesos en Q1_0, más overhead de contexto KV; con contexto de 8192 tokens y `-ngl 99` cabe holgadamente en una GPU de 16 GB. Para 128K tokens de contexto el consumo de KV crece de forma significativa y no se especifica en la model card.
-- GPU recomendadas: el autor valida el funcionamiento en Google Colab T4 (16 GB). Para el modo F16 (53,8 GB) se requiere una GPU de 80 GB (A100/H100) o múltiples GPU.
-- Cabe en GPU de consumo: sí, en Q1_0 cabe en tarjetas de 8-16 GB (RTX 3060, 4060, 4070, T4), siempre que el contexto se mantenga moderado.
-- Opciones de despliegue: `llama-cli` con binarios precompilados incluidos en el repositorio, CUDA 12 (`nvidia-cuda-runtime-cu12`, `nvidia-cublas-cu12`); al ser GGUF es compatible con llama.cpp y, previsiblemente, con otros runners GGUF, aunque la model card solo documenta llama.cpp.
-- Latencia y throughput: no se proporcionan cifras concretas; el autor afirma que la descarga y puesta en marcha completa se realiza en menos de un minuto en Colab, sin especificar tokens por segundo.
+- VRAM estimada para inferencia: `Q1_0` ~3,8 GB de pesos mas el proyector de vision `Q8_0` (~629 MB) y la cache KV; con `-c 8192` el consumo cabe con holgura en los 15 GB de una T4. El repo apunta a Colab Free Tier T4-GPU ("T4-GPU" se cita en la model card) como objetivo de referencia.
+- GPU recomendadas: segun el diseno del repo, NVIDIA T4 (Colab gratis); cualquier GPU consumer con 6-8 GB o mas deberia poder ejecutar la variante `Q1_0`. Para `F16` (~53,8 GB) se necesita hardware de muy alta gama o multi-GPU, no especificado.
+- Cabe en consumer GPU: si, con la variante `Q1_0`; el notebook usa `-ngl 99` (todas las capas en GPU) y `-fa on` (flash attention).
+- Opciones de despliegue: llama.cpp (`llama-cli` y servidor de la celda 1 con telemetria de GPU/VRAM), binarios precompilados en `llama_bin.tar.gz`; requiere CUDA 12 runtime (`nvidia-cuda-runtime-cu12`, `nvidia-cublas-cu12`).
+- Latencia y throughput: no disponible de forma numerica; la model card afirma que la descarga e instalacion completas ocurren en menos de un minuto en Colab, y que el modelo arranca "en menos de 1 minuto".
+- Ajustes de decodificacion recomendados: modo instantaneo `--temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 --presence-penalty 1.5 --repeat-penalty 1.0 --repeat-last-n 64`; modo razonamiento `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 1.0 --repeat-penalty 1.0`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base (arquitectura, licencia, benchmarks) para establecer una comparativa rigurosa con alternativas de la misma categoría. La comparación se limita a aspectos de despliegue:
-
-| Modelo | Parametros | Contexto | Cuantizacion minima documentada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Bonsai-27B (este repo) | ~26,9B | 131.072 tokens (por defecto en la UI) | Q1_0 (~3,8 GB) | no disponible | Hugging Face (GGUF precompilado) |
-| Alternativas de ~27B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Bonsai-27B `Q1_0` (este repo) | ~27B densos | 128K declarado | GGUF, binarios llama.cpp, notebook Colab | No disponible | Cuantizacion 1 bit a ~3,8 GB; vision via mmproj |
+| Bonsai-27B `F16` (mismo repo) | ~27B densos | 128K declarado | GGUF F16 (~53,8 GB) | No disponible | Referencia sin cuantizar, no apta para T4 |
+| Alternativas de misma categoria | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos de modelos comparables |
 
 ## Limitaciones y advertencias
-
-- La model card no identifica el modelo base ni su autor original, lo que impide verificar la procedencia de los pesos y sus condiciones de uso.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; en producción debe tratarse como riesgo legal hasta verificarlo con el autor.
-- Idiomas soportados no documentados: no hay garantía de calidad en castellano ni en otros idiomas distintos del inglés.
-- La cuantización Q1_0 de 1 bit implica una pérdida de calidad sustancial frente a F16; no se aportan métricas de degradación (perplejidad, benchmarks) que permitan cuantificarla.
-- Riesgo de alucinación inherente a modelos de lenguaje de esta escala, agravado por la cuantización extrema; no se documentan evaluaciones de fidelidad.
-- El modo thinking puede consumir más de 3000 tokens de razonamiento; el autor advierte de no usar decodificación greedy (`--temp 0`) en ese modo.
-- La reproducibilidad depende de binarios precompilados de terceros incluidos en el repositorio (`llama_bin.tar.gz`), sin verificación de integridad documentada; conviene auditar antes de usar en entornos sensibles.
-- El contexto de 128K es un valor por defecto de la interfaz, no una especificación verificada del modelo base; el rendimiento real en contextos muy largos no está documentado.
-- Sesgos conocidos: no disponibles.
+- Procedencia y licencia no declaradas: no figura quien entrena el modelo base ni bajo que licencia se distribuye; no es posible determinar si el uso comercial esta permitido.
+- Cuantizacion a 1 bit: `Q1_0` reduce los pesos de 53,8 GB a 3,8 GB, una compresion de aproximadamente 14x sobre F16, con la degradacion de calidad que implica la cuantizacion extrema; la model card no aporta mediciones de esa perdida.
+- Ausencia total de benchmarks: no hay MMLU, HumanEval, GSM8K ni evaluaciones de vision que respalden las afirmaciones de calidad.
+- Idiomas no declarados: la documentacion solo muestra prompts en ingles; el rendimiento en castellano u otros idiomas es desconocido.
+- Riesgo de alucinacion en un 27B cuantizado a 1 bit no cuantificado por el autor; conviene validar en el dominio de aplicacion.
+- Modo razonamiento con presupuesto alto: consumir mas de 3000 tokens de pensamiento por respuesta exige >= 8192 tokens de salida y desaconseja temperatura 0, lo que incrementa coste y latencia.
+- Contexto de 128K declarado pero los ejemplos usan 8192 tokens; la memoria de la T4 no permitira aprovechar el contexto maximo sin reducir otras partidas o recurrir a offload.
+- Sesgos: no disponibles, aunque no se documenta ninguna auditoria de sesgo o seguridad.
+- Dependencias de ejecucion fragiles: el procedimiento depende de rutas concretas de `nvidia/cuda_runtime` y `nvidia/cublas` en `site-packages` y de `LD_LIBRARY_PATH`; cambios en el entorno de Colab pueden romper la carga.
+- Repositorio con 356 descargas y 0 likes: bajo respaldo de la comunidad y sin revisiones visibles de terceros.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU
-- Notebook interactivo de Colab: https://colab.research.google.com/#fileId=https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/blob/main/Bonsai-27B-GGUF-Interactive-UI.ipynb
-- Captura de configuración del servidor: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/resolve/main/Bonsai-27B-Server-Setup.png
-- Demostración de generación de respuestas: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/resolve/main/Bonsai-27B-Response-Generation.gif
+- Repositorio en Hugging Face: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU
+- Notebook interactivo (2 celdas): https://colab.research.google.com/#fileId=https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/blob/main/Bonsai-27B-GGUF-Interactive-UI.ipynb
+- Pesos cuantizados `Bonsai-27B-Q1_0.gguf`: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/blob/main/Bonsai-27B-Q1_0.gguf
+- Proyector de vision `Bonsai-27B-mmproj-Q8_0.gguf`: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/blob/main/Bonsai-27B-mmproj-Q8_0.gguf
+- Binarios precompilados `llama_bin.tar.gz`: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/blob/main/llama_bin.tar.gz
+- Capturas del notebook: https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/resolve/main/Bonsai-27B-Server-Setup.png y https://huggingface.co/IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU/resolve/main/Bonsai-27B-Response-Generation.gif
+- Paper, blog del modelo base, repositorio original y demo: no disponibles en la informacion proporcionada.

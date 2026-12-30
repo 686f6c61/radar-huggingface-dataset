@@ -2,98 +2,82 @@
 
 ## Resumen
 
-Stellar TWAP es una herramienta de ejecución de órdenes fragmentadas (TWAP, iceberg, VWAP y órdenes de participación) sobre la red Stellar, publicada por el usuario `nootxlm` en el repositorio `nootxlm/stellar-twap`. A diferencia de un modelo de lenguaje o de aprendizaje automático, el artefacto publicado es un sistema de contratos inteligentes en Soroban escritos en Rust, junto con un keeper, un servicio de relay, componentes de billetera y el código del sitio web asociado.
+Stellar TWAP no es un modelo de inteligencia artificial, sino una herramienta de ejecución de órdenes sobre la red Stellar: un contrato Soroban (vault) en Rust, un "keeper" que trocea y ejecuta las órdenes, un servicio de relay y una cartera con passkeys. La publicación en Hugging Face (nootxlm/stellar-twap) contiene el código y la documentación del release, no pesos de red neuronal, por lo que las filas de arquitectura, parámetros y cuantización aparecen como "no disponible".
 
-El problema que resuelve es la ejecución de órdenes grandes en mercados poco profundos: un único intercambio desplaza el precio en contra del operador, por lo que la herramienta divide la orden en porciones pequeñas que se ejecutan a lo largo del tiempo y solo cuando el precio se sitúa cerca del precio medio. El depósito y las reglas de la orden (par, dirección, importe total, duración y número de porciones) se custodian en un contrato de bóveda Soroban, y un keeper ejecuta cada porción por la ruta más favorable disponible entre el exchange clásico y los pools de Soroban.
+El problema que resuelve es el slippage de órdenes grandes en libros de poca liquidez: en lugar de enviar una única operación que mueva el precio en contra del operador, divide la orden en rodajas ejecutadas a lo largo del tiempo y solo cuando el precio está cerca del precio medio, de modo que el precio medio de ejecución se mantenga próximo al justo. Soporta TWAP (basado en reloj), iceberg (porción visible reducida), órdenes de participación (porcentaje del volumen del mercado) y VWAP (siguiendo el perfil de volumen del mercado).
 
-La relevancia del proyecto radica en su estado de despliegue: la bóveda se encuentra en la red principal de Stellar en la versión 7, con ejecuciones reales registradas y auditorías informales documentadas. No se trata de un modelo con pesos, arquitectura neuronal ni tarjeta de modelo en el sentido habitual, y el repositorio de Hugging Face ocupa 0.0 GB, por lo que no contiene parámetros ni artefactos de inferencia.
+Es relevante porque el contrato está desplegado y probado en la red principal de Stellar (versión 8, con migración y autoridad de administración multifirma de dos claves), con tres ejecuciones reales del operador y una primera orden de un usuario externo mediante cartera con passkey. La comisión del servicio es del 0,1 % sobre lo recibido por la orden, configurada en el vault y mostrada en la propia orden.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el artefacto es un sistema de contratos inteligentes Soroban en Rust con keeper, relay y billetera; no es un modelo neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la documentación se publica en inglés) |
-| Licencia | no disponible (la model card indica "Use it, learn from it, build on it. It is a gift", sin licencia formal especificada) |
-| Formato de pesos | no disponible (código fuente Rust, contratos desplegados y pruebas; no hay pesos) |
+| Arquitectura | No es un modelo de IA: sistema de ejecución de órdenes compuesto por contrato Soroban (Rust), keeper, relay y front-end de cartera |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No aplica; el repositorio contiene código fuente, build desplegado, tests y documentación (tamaño de repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de una bóveda Soroban (contrato en Rust, versión 7 en la red principal de Stellar) que almacena cada depósito y las reglas de la orden: activo a intercambiar, dirección de compra o venta, importe total, duración y número de porciones. Un keeper externo ejecuta las porciones seleccionando la mejor ruta disponible en cada momento entre el exchange clásico y los pools de Soroban. La bóveda es actualizable, lo que permite desplegar mejoras sin que los usuarios tengan que mover sus depósitos manualmente.
+No hay arquitectura de red neuronal ni datos de entrenamiento que describir. El sistema se compone de: un vault Soroban en Rust que custodia cada depósito y las reglas de su orden (activo a comprar o vender, importe total, duración y número de rodajas); un keeper que ejecuta cada rodaja allí donde la operación sea mejor en ese momento (exchange Classic, pools Soroban), que sopesa rutas, elige la ruta de comisión, reconcilia cualquier ejecución dudosa contra la cadena antes de volver a operar, vincula un sobre a cada rodaja y contabiliza la cuenta de trading común frente al remanente de cada orden en cada ciclo; y un servicio de relay activo en mainnet que transporta órdenes firmadas y paga sus comisiones de red sin autorizar nada por sí mismo.
 
-Además del TWAP basado en tiempo, el keeper implementa órdenes iceberg (que muestran solo una porción visible cada vez), órdenes de participación (que operan como una cuota fija del volumen que ejecuta el mercado) y órdenes VWAP (que siguen la forma de volumen del propio mercado). El keeper incorpora conciliación contra la cadena ante aterrizajes de operaciones ambiguos, vincula un sobre firmado a cada porción y contabiliza la cuenta de trading compartida frente al remanente de cada orden en cada ciclo. El servicio de relay, activo en la red principal, transporta órdenes firmadas y paga sus comisiones de red por medio de OpenZeppelin Channels cuando estos pueden transportarlas, con alternativa directa.
-
-No se describe ningún entrenamiento con datos: no hay corpus, fases de ajuste (RLHF/DPO) ni proceso de optimización de parámetros. El componente de tipo "política" es determinista y se valida con un arnés de pruebas propio contra contratos de token y pool construidos en casa. La comisión del servicio es del 0,1% sobre lo que recibe la orden completada, fijada en la bóveda y visible en la propia orden; una orden cancelada no paga nada.
+Entre los detalles de ingeniería destacables: el vault es actualizable, las órdenes se pueden pausar o cancelar en cualquier momento devolviendo al titular lo no ejecutado, y lo ya recibido se puede retirar mientras la orden sigue activa. La versión 8 se sembró con una regla corregida (suma de los saldos de cada orden, nunca la fórmula de contador antigua) y la autoridad de actualización pasó a una cuenta dedicada con dos claves firmantes obligatorias, verificado en mainnet (una firma rechazada, dos aceptadas). Las comisiones de la actualización se pagaron a través de OpenZeppelin Channels, sin coste para la tesorería. Existe un registro completo de pruebas, rondas adversarias y un estudio público de las ejecuciones terminadas, incluidas las partes que fallaron.
 
 ## Capacidades
 
-- Ejecución fraccionada de órdenes grandes en el tiempo (TWAP) con duraciones desde una hora hasta más de un mes.
-- Ejecución iceberg con porción visible reducida, órdenes de participación sobre el volumen del mercado y órdenes VWAP ajustadas a la forma de volumen.
-- Selección dinámica de ruta de ejecución entre el exchange clásico y los pools de Soroban.
-- Pausa y cancelación de órdenes en cualquier momento, con devolución del remanente no ejecutado al titular.
-- Retirada de lo ya recibido mientras la orden sigue en curso, de modo que una orden larga no bloquea los fondos generados.
-- Conexión mediante billeteras existentes o billetera con passkey sin clave secreta.
-- Pago de comisiones de red mediante un relay sobre OpenZeppelin Channels, con opción de que el creador de la orden pague la comisión directamente.
-- Compatibilidad con cualquier par que las rutas puedan soportar, eligiendo el usuario activo y activo recibido.
-- Bóveda actualizable por versiones sucesivas sin migración manual de depósitos.
+- Ejecución temporal de órdenes: TWAP por reloj, iceberg con porción visible reducida, órdenes de participación por porcentaje del volumen del mercado y VWAP según el perfil de volumen del mercado.
+- Duraraciones configurables: desde una hora hasta un día, semana, mes o más.
+- Cancelación y pausa en cualquier momento, con devolución del remanente al titular.
+- Retirada de lo ya recibido mientras la orden sigue ejecutándose.
+- Selección de par arbitario: el usuario elige activo entregado y activo recibido dentro de las rutas disponibles.
+- Enrutamiento dinámico entre el exchange Classic y los pools Soroban, con elección de la ruta de comisión.
+- Cartera con clave secreta convencional o cartera con passkey sin clave secreta.
+- Patrocinio de comisiones de red mediante relay por OpenZeppelin Channels, con opción de que el creador de la orden pague la comisión él mismo (fallback directo).
+- Integración con Wallets Kit para el front-end.
 
 ## Casos de uso
 
-- Ejecución de ventas de gran tamaño en mercados con poca liquidez: la orden se divide en porciones y solo se ejecuta cuando el precio se acerca al precio medio, reduciendo el impacto acumulado frente a una sola operación.
-- Tesorerías de proyectos que necesitan deshacerse de un importe de token a lo largo de días o semanas sin mover la cotización: la duración, el número de porciones y la cancelación son parámetros del depósito en la bóveda.
-- Estrategias de acumulación de posiciones mediante órdenes de participación: la orden ejecuta una cuota fija del volumen que el mercado está haciendo, lo que la aproxima al comportamiento de un inversor institucional.
-- Distribución de recompensas o tesorería mediante órdenes VWAP: la ejecución sigue la forma de volumen del mercado, buscando un precio medio coherente con el mercado a lo largo de la operación.
-- Operaciones con passkey en dispositivos sin gestión de clave privada: el usuario crea la orden desde una billetera con passkey y el relay paga las comisiones de red por medio de OpenZeppelin Channels.
-- Coinhabilitación de rutas entre el exchange clásico y los pools de Soroban: el keeper evalúa qué ruta ofrece mejor precio para cada porción, útil cuando el mejor precio cambia entre mercados.
-- Uso educativo o de referencia para construir sistemas de ejecución sobre Soroban: el repositorio incluye la bóveda, el keeper, el relay, el arnés de pruebas y las notas de diseño completas.
+- Ejecución de ventas grandes sin impacto en el precio: una orden de 10 000 AQUA vendida en 24 rodajas durante 24 horas se ejecutó a un precio medio un 0,233 % por debajo del precio medio inicial; el mismo esquema aplica a cualquier tamaño que excedería la profundidad del libro.
+- Tesorerías de proyectos Stellar: el repositorio incluye una lista de siete proyectos con tesorerías on-chain susceptibles de usar la herramienta, con evidencia leída en primera persona y notas enviadas a cada uno; el caso típico es convertir ingresos recurrentes de un token nativo a XLM o USDC sin mover el mercado.
+- Órdenes iceberg para posiciones persistentes: muestra solo una rodaja pequeña a la vez, útil para no revelar el tamaño total de la posición en mercados con formadores que detectan tamaños.
+- Órdenes de participación: ejecutar un porcentaje fijado del volumen que el propio mercado genera, adecuado para fondos que quieren alinearse con la liquidez real y no superarla.
+- VWAP para seguimiento de un índice de referencia: replicar el perfil de volumen del mercado para comparar el precio de ejecución contra el VWAP del periodo.
+- Integración en flujos con passkeys y patrocinio de gas: usuarios sin conocimiento de claves secretas pueden crear órdenes desde una cartera con passkey y pagar cero comisiones de red, con el coste asumido por el relay o por el creador de la orden.
+- Custodia de tesorería con control multifirma: el vault admite upgrades in situ sin que los depositantes muevan fondos, y la autoridad de administración exige dos firmas, lo que permite gobernar la configuración sin un único punto de fallo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La documentación registra datos de ejecución real, no de evaluación comparativa:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Ejecución | Operación | Resultado |
-|---|---|---|
-| Prueba en red principal 1 | 10.000 AQUA vendidos a XLM en 24 porciones | Precio medio final 0,233% por debajo del precio medio inicial |
-| Prueba en red principal 2 | 300 AQUA en 3 porciones a través de la bóveda | Comisión del 0,1% cobrada exactamente en cadena |
-| Prueba en red principal 3 | 300 AQUA en 6 porciones a través de la bóveda | Comisión del 0,1% cobrada exactamente en cadena |
-| Usuario externo | 500 AQUA a USDC desde una billetera con passkey de un tercero | Orden completada, ejecutada por el keeper en su propia máquina |
-| Usuario externo | 500 AQUA a XLM desde la misma billetera | Orden creada desde el sitio web |
+Los únicos datos de rendimiento proporcionados son ejecuciones en mainnet: la primera venta de 10 000 AQUA en 24 rodajas terminó un 0,233 % por debajo del precio medio inicial; las ejecuciones segunda y tercera operaron a través del vault (300 AQUA cada una, en 3 y 6 rodajas) con la comisión del 0,1 % cargada exactamente en cadena.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica, el artefacto no contiene un modelo con pesos ni requiere GPU.
-- GPU recomendadas: no aplica; el sistema es un conjunto de contratos on-chain y servicios en red.
-- Ejecución en consumidor: sí, cualquier máquina capaz de ejecutar un keeper y un nodo o cliente de Stellar.
-- Opciones de despliegue: el contrato de bóveda está desplegado en la red principal de Stellar en la versión 7; el keeper y el relay se ejecutan como servicios independientes. El repositorio de Hugging Face ocupa 0.0 GB y no incluye artefactos pesados.
-- Latencia y throughput: no disponible. No se proporcionan mediciones de latencia por porción ni de námero de órdenes por ciclo.
+- No aplica cómputo de GPU: no hay pesos ni inferencia de modelos de IA.
+- Para operar el keeper se requiere un nodo/endpoint de la red Stellar y la capacidad de firmar transacciones; se desconoce el coste o los requisitos mínimos de máquina a partir de la información disponible.
+- Opciones de despliegue: el contrato se despliega en Soroban (Stellar mainnet, ya activo en versión 8), el keeper y el relay son servicios independientes, y el front-end se sirve como página web con Wallets Kit y cartera de passkeys.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Cadena | Estado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Stellar TWAP (nootxlm/stellar-twap) | Ejecución fraccionada TWAP, iceberg, VWAP y participación en Soroban | Stellar | Bóveda en versión 7 en mainnet, ejecuciones registradas | No disponible (documentación abierta) | Repositorio de Hugging Face, sitio y registro público de órdenes |
-| Kits de TWAP en DEX de EVM | Ejecución fraccionada on-chain | EVM | no disponible | no disponible | no disponible |
-| Herramientas de TWAP centralizadas de brokers | Ejecución fraccionada off-chain | No aplica | no disponible | no disponible | no disponible |
-
-No se han identificado modelos comparables en la información proporcionada; los alternativas de la tabla son descripciones genéricas de la categoría y no cuentan con datos verificados en este repositorio.
+No disponible. La información proporcionada no incluye comparaciones con otras herramientas de ejecución de órdenes o contratos TWAP equivalentes en Stellar ni en otras cadenas.
 
 ## Limitaciones y advertencias
 
-- El elemento publicado en Hugging Face no es un modelo de lenguaje: no tiene pesos, tokenizador, configuración de inferencia ni tarjeta de modelo orientada a evaluación. Cualquier solicitud de inferencia de texto no tiene sentido sobre este repositorio.
-- Licencia: no disponible de forma explícita. La card invita a usar, aprender y construir, pero no se indica una licencia formal, por lo que el uso comercial requiere confirmación para el código y para los contratos desplegados.
-- Riesgo de fallo operativo del keeper: la documentación registra un fallo del keeper que ejecutó una porción dos veces; el visitante afectado fue resarcido con fondos de la casa y la corrección está incluida en el keeper actual.
-- Riesgo de seguridad en contratos: se describe una ronda de seguridad informal en la que cuentas ajenas intentaron mover, modificar y retirar fondos de órdenes de otras personas, sin éxito, y un escaneo posterior que encontró una brecha adicional entre órdenes; las correcciones se probaron en red de test y se llevaron a la versión 7. No se menciona una auditoría formal de terceros.
-- Concentración de la ejecución: depende de que el keeper opere correctamente en el momento previsto; las órdenes son de ejecución temporal y no una garantía de precio.
-- Comisión: el servicio retiene un 0,1% sobre lo que recibe la orden completa; las órdenes canceladas no pagan nada.
-- Idiomas: la documentación está en inglés; el sistema no tiene capacidades lingüísticas como tales.
-- Estado de las órdenes de tipos avanzados: las formas iceberg, de participación y VWAP están probadas de extremo a extremo en red de test, no en red principal según la documentación.
+- No es un modelo de IA ni un LLM: cualquier uso que busque inferencia, generación de texto u otras capacidades de machine learning es inapropiado.
+- La licencia no está declarada en la información disponible; debe verificarse antes de cualquier uso comercial o redistribución.
+- El depósito y el uso implican custodia de fondos reales en mainnet; el contrato permite upgrades por la autoridad administradora, por lo que los usuarios dependen de la higiene de esa gobernanza multifirma.
+- El servicio cobra un 0,1 % sobre lo recibido por cada orden completada; las órdenes canceladas no pagan nada.
+- El patrocinio de comisiones por relay depende de que la red Channels pueda transportar la orden; existe fallback directo, pero en ese caso la comisión la paga el creador de la orden.
+- El propio registro documenta un intento inicial detenido limpiamente antes de mover nada en el vault, por falta de fondos de la cartera de la tesorería para la reserva de la nueva cuenta administradora; conviene planificar la financiación previa a cualquier migración.
+- Se documenta un estudio público de partes que no funcionaron y de dónde se rompen; conviene leerlo antes de operar con importes relevantes.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado y con tamaño de 0,0 GB; la evidencia de uso se limita a tres ejecuciones del propio operador y una orden inicial de un usuario externo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nootxlm/stellar-twap
-- Registro público de órdenes: https://aemb.pro/twap/orders
-- Sitio del proyecto: https://aemb.pro
+- [Hugging Face: nootxlm/stellar-twap](https://huggingface.co/nootxlm/stellar-twap)
+- No se han proporcionado en la búsqueda web otros enlaces (paper, blog, repositorio de código o demo) que verificar.

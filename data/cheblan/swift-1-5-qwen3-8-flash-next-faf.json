@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 154,
+  "downloads_30d": 156,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "NIST releases final digital identity guidelines after years of drafts",
+      "url": "https://www.nextgov.com/digital-government/2025/08/nist-releases-final-digital-identity-guidelines-after-years-drafts/407204/",
+      "snippet": "Aug 4, 2025 · The National Institute of Standards and Technology released new digital identity guidelines on Friday, updating …"
+    }
+  ]
 }

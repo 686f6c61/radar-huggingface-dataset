@@ -2,103 +2,108 @@
 
 ## Resumen
 
-LingDT-Decision-Fast-1.1-NVFP4 es una cuantización en NVFP4 del modelo antdigital-ai/LingDT-Decision-Fast-1.1, publicada por Xylolabs para su uso con vLLM. Se trata de un modelo especializado en tareas de decisión y extracción de información: elige entre opciones propuestas (tarea "single" o "multi") y extrae fragmentos con nombre de textos en inglés y chino (tarea "extract"). No dispone de modo conversacional: funciona con peticiones JSON de una línea por cada petición y una respuesta JSON por línea.
+LingDT-Decision-Fast-1.1-NVFP4 es una cuantizacion en NVFP4 (pesos de 4 bits, activaciones en BF16) del modelo LingDT-Decision-Fast-1.1 de antdigital-ai, publicada por Xylolabs el 27 de diciembre de 2026 para su uso con vLLM. No es un modelo conversacional: esta especializado en dos tareas estructuradas, seleccion de opciones (single y multi) y extraccion de spans con nombre a partir de texto en ingles y chino.
 
-El modelo emplea la arquitectura bailing_moe_v3 (etiqueta de arquitectura presente en el repositorio) y se distribuye en formato safetensors con cuantización NVFP4 (pesos en 4 bits, activaciones en BF16), generada a partir de los pesos BF16 originales de antdigital-ai. El repositorio ocupa 5,7 GB. La relevancia actual radica en que antdigital-ai ha cerrado los repositorios de la versión 1.1, por lo que esta cuantización de terceros es una vía de acceso al modelo en un formato optimizado para vLLM.
+El modelo base emplea la arquitectura Bailing MoE (`bailing_moe_v3`, con ficheros de codigo personalizados), aunque el numero de parametros totales y activos no esta disponible en la informacion proporcionada. La cuantizacion se ha generado con ModelOpt a partir de los pesos BF16/GGUF del autor original y se distribuye con licencia Apache 2.0.
 
-La licencia es Apache 2.0, la misma que la del modelo original, y los idiomas soportados son inglés y chino.
+Su relevancia actual es practica: permite ejecutar localmente tareas de enrutado y de extraccion de informacion con un consumo de memoria de 5,7 GB de pesos mas aproximadamente 0,3 GB de cache para un contexto de 32K, lo que lo hace apto para GPUs consumer de 12 GB. Ademas, los repositorios originales de la version 1.1 han sido cerrados por antdigital-ai, por lo que esta cuantizacion es una de las pocas vias publicas para reproducir el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_moe_v3 (MoE, segun etiqueta de arquitectura) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE (clase `bailing_moe_v3`, con codigo personalizado) |
+| Parametros totales | no disponible (el recuento del repo no esta verificado y el autor advierte de no inferir el tamano a partir de los pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (pesos 4 bits, activaciones BF16); tambien disponibles GGUF (Q8_0, Q5_K_M, Q4_K_M) y MLX 8-bit y 4-bit en repositorios separados |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (vLLM); GGUF y MLX en repositorios alternativos |
+| Longitud de contexto | 32K (mencionada en la seccion de hardware de la model card) |
+| Tipos de cuantizacion | NVFP4: pesos en 4 bits, activaciones en BF16, generada con ModelOpt |
+| Idiomas soportados | ingles y chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria vLLM), 5,7 GB de tamano de repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en las etiquetas del repositorio es bailing_moe_v3, lo que indica un transformer con mezcla de expertos (MoE). No se proporcionan en la información disponible datos sobre el número de parámetros totales o activos, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO.
+La arquitectura corresponde a `bailing_moe_v3`, un modelo de mezcla de expertos con implementacion de codigo personalizado (`custom_code`) que requiere confiar en el codigo remoto al cargarlo en vLLM. La model card no detalla el numero de expertos, la profundidad de la red ni el mecanismo de enrutado. El entrenamiento tampoco se describe: no hay informacion sobre volumen de tokens, composicion del dataset ni fases de RLHF o DPO. Lo unico documentado es el proceso de cuantizacion: Xylolabs partio de los pesos BF16/GGUF de antdigital-ai y aplico NVFP4 con ModelOpt, manteniendo las activaciones en BF16 para preservar la precision dinamica mientras reduce el peso de los parametros.
 
-La innovación técnica destacable de esta publicación es la cuantización NVFP4 realizada con modelopt (etiqueta 8-bit/modelopt) a partir de los pesos BF16 GGUF de antdigital-ai, con el objetivo de ejecutar el modelo en vLLM con pesos en 4 bits y activaciones en BF16. El repositorio incluye un script `lingdt_request.py` que gestiona peticiones JSONL con tareas "single", "multi" y "extract", y especifica que las opciones se numeran desde 0 y que los spans extraídos son desplazamientos de caracteres sobre el campo `content` (fin no incluido).
+El modelo no incluye modo chat ni plantilla conversacional: la interfaz es un protocolo JSONL de una peticion por linea con campos `task` (`single`, `multi`, `extract`), `state`, `options`, `content` y `fields`. Las opciones se indexan desde 0 y los spans devueltos son offsets de caracteres sobre `content` con el final excluido. El parametro `--max-tokens` del script de referencia fija la longitud maxima de la peticion. En la comparativa de fidelidad frente a los pesos BF16 en FP32 sobre 1.200 prompts (400 por tarea, mitad en ingles y mitad en chino), la version NVFP4 obtiene una divergencia KL de 0,0245 en `single` y 0,0107 en `multi`, con una tasa de coincidencia de respuestas del 95,75 % y 82,00 % respectivamente, un F1 por caracter del 94,42 % y un F1 de span exacto del 64,70 %.
 
 ## Capacidades
 
-- Decisión entre opciones: tarea "single" para elegir una opción y tarea "multi" para seleccionar varias, con opciones indexadas desde 0.
-- Extracción de información: tarea "extract" para obtener spans con nombre sobre un texto, con campos que pueden incluir una descripción.
-- Soporte multilingüe limitado a inglés y chino.
-- Procesamiento por lotes mediante peticiones JSONL (una petición por línea, una respuesta por línea).
-- Sin modo chat: no es un modelo conversacional.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Seleccion de opcion unica (`single`): elige un indice entre las `options` propuestas para un `state` dado.
+- Seleccion multiple (`multi`): devuelve un conjunto de indices entre las opciones.
+- Extraccion de spans con nombre (`extract`): localiza entidades sobre `content` y devuelve offsets de caracteres; los campos pueden incluir una `description` para desambiguar.
+- Procesamiento bilingue ingles y chino en las mismas tareas.
+- Salida estrictamente estructurada en JSON, adecuada para consumo programatico.
+- Ejecucion en vLLM con cuantizacion NVFP4 (requiere vLLM 0.36.0 segun el ejemplo del autor).
+- No dispone de modo chat ni de generacion libre de texto.
+- No se documentan tool calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Clasificación de opciones en pipelines de decisión: el modelo recibe un estado y una lista de opciones y devuelve el índice seleccionado, lo que permite integrarlo como componente de enrutamiento en sistemas de procesamiento de documentos en inglés o chino.
-- Selección múltiple en tareas de filtrado: la tarea "multi" permite marcar varios elementos válidos de una lista, útil para deduplicación o cribado de candidatos extraídos de forma previa.
-- Extracción de entidades con nombre: la tarea "extract" devuelve offsets de caracteres sobre el texto de entrada, adecuada para alimentar pipelines de anonimización, indexación o extracción estructurada en inglés y chino.
-- Procesamiento por lotes de alto volumen: el formato JSONL de una petición por línea facilita el procesamiento masivo de documentos en servidores vLLM, con `--max-tokens` configurable según la petición más larga.
-- Integración en vLLM como servicio: el repositorio está etiquetado con library_name vllm y proporciona instrucciones de instalación (vllm==0.36.0), lo que permite desplegarlo como endpoint interno para tareas de decisión y extracción.
-- Evaluación de cuantizaciones: los datos de precisión publicados (KL, acuerdo y F1) permiten comparar esta NVFP4 con las variantes GGUF Q8_0, Q5_K_M y Q4_K_M para elegir el equilibrio entre tamaño y fidelidad en un despliegue concreto.
-- Uso en entornos Apple Silicon: el repositorio enlaza variantes MLX 8-bit y 4-bit para ejecución local en hardware de Apple, orientadas a las mismas tareas de decisión y extracción.
+- Enrutado de solicitudes en un backend: el modelo recibe un `state` con el texto de la consulta y una lista cerrada de opciones (por ejemplo, `["tecnico","facturacion","cuenta"]`) y devuelve el indice correspondiente, lo que permite clasificar intenciones antes de invocar un modelo generativo mayor.
+- Extraccion de campos en facturas y documentos logisticos: con `task: "extract"`, `content` y una lista de `fields` como `city`, `quantity` o `invoice_id`, devuelve los offsets exactos que se pueden usar para rellenar una base de datos o validar un formulario.
+- Clasificacion de tickets en ingles y chino: `task: "multi"` admite devolver varias etiquetas por documento, util para catalogar incidencias con temas solapados.
+- Preguntas de seleccion sobre texto estructurado: el ejemplo de la model card (`Which value is prime?` con opciones `["9","13","21"]`) muestra el uso como filtro de bajo coste para descartar candidatos antes de un推理 mas caro.
+- Desambiguacion de entidades en pipelines de analisis: extrayendo spans con `description` semantica se pueden resolver referencias a ciudades, organizaciones o productos en lotes masivos.
+- Servicio JSONL de alto rendimiento: al ser un modelo de pesos reducidos (5,7 GB) con respuestas de formato fijo, puede desplegarse en vLLM como paso previo en un pipeline de ingesta y procesar lotes con un solo JSON por linea.
+- Evaluacion offline en entornos sin acceso a los pesos originales: dado que antdigital-ai ha cerrado los repositorios de la version 1.1, la cuantizacion permite reproducir las tareas de decision y extraccion en un 12 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card comparan la cuantización NVFP4 con las variantes GGUF de Xylolabs y de antdigital-ai sobre 1.200 peticiones (400 por tarea, mitad en inglés y mitad en chino), frente a las respuestas de los pesos BF16 de antdigital-ai en FP32. KL más bajo es mejor.
+La model card publica una comparativa de fidelidad frente a los pesos BF16 en FP32 sobre 1.200 prompts (400 `single`, 400 `multi`, 400 `extract`, mitad ingles y mitad chino). No hay puntuaciones de benchmarks genericos como MMLU, HumanEval o GSM8K en la informacion disponible.
 
-| Archivo | Tamano | Single KL | Multi KL | Single agreement | Multi agreement | Character F1 | Exact-span F1 |
+| Fichero | Tamano | KL single | KL multi | Acuerdo single | Acuerdo multi | F1 caracter | F1 span exacto |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 8,64 GB | 0,0035 | 0,0016 | 99,00% | 93,50% | 97,95% | 84,83% |
-| antdigital-ai Q8_0 | 8,64 GB | 0,0042 | 0,0019 | 99,00% | 94,75% | 97,66% | 83,96% |
-| Xylolabs Q5_K_M | 5,96 GB | 0,0085 | 0,0032 | 97,75% | 92,00% | 97,06% | 79,59% |
-| antdigital-ai Q5_K_M | 5,96 GB | 0,0130 | 0,0055 | 98,25% | 87,75% | 96,29% | 74,31% |
-| Xylolabs 5,18 GB | 5,18 GB | 0,0148 | 0,0053 | 98,00% | 87,75% | 95,97% | 73,08% |
-| antdigital-ai Q4_K_M | 5,18 GB | 0,0269 | 0,0108 | 96,00% | 83,00% | 94,80% | 67,65% |
-| Xylolabs NVFP4 | 5,70 GB | 0,0245 | 0,0107 | 95,75% | 82,00% | 94,42% | 64,70% |
+| Xylolabs Q8_0 | 8,64 GB | 0,0035 | 0,0016 | 99,00 % | 93,50 % | 97,95 % | 84,83 % |
+| Xylolabs Q5_K_M | 5,96 GB | 0,0085 | 0,0032 | 97,75 % | 92,00 % | 97,06 % | 79,59 % |
+| Xylolabs 5.18GB | 5,18 GB | 0,0148 | 0,0053 | 98,00 % | 87,75 % | 95,97 % | 73,08 % |
+| **Xylolabs NVFP4** | **5,70 GB** | **0,0245** | **0,0107** | **95,75 %** | **82,00 %** | **94,42 %** | **64,70 %** |
 
-La NVFP4 obtiene un KL de 0,0245 en single y 0,0107 en multi, con un acuerdo del 95,75% y 82,00% respectivamente, y un Exact-span F1 de 64,70%. El repositorio enlaza además BENCHMARKS.md con la tasa de acierto de las respuestas.
+Lectura de los datos: la version NVFP4 sacrifica sobre todo precision en la tarea de seleccion multiple y en el ajuste exacto de spans (64,70 % frente a 84,83 % del Q8_0), mientras que en extraccion a nivel de caracter se mantiene por encima del 94 %. Las filas GGUF proceden del repositorio de cuantizaciones de Xylolabs.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 5,7 GB en disco; la VRAM necesaria para cargar los pesos NVFP4 es del orden de ese tamaño más la memoria de activaciones y del runtime de vLLM (no se publica una cifra exacta).
-- GPU recomendadas: no se especifican modelos concretos; NVFP4 requiere GPUs con soporte para ese formato de cuantización (no disponible el listado exacto en la información proporcionada).
-- Compatibilidad con GPU de consumo: no disponible; el formato NVFP4 no es ejecutable en todas las GPU de consumo, y el repositorio no indica cuáles lo soportan.
-- Opciones de despliegue: vLLM 0.36.0 (backend principal documentado); variantes GGUF para llama.cpp u otros runtimes GGUF; variantes MLX para Apple Silicon.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Peso de los pesos: 5,7 GB en formato NVFP4.
+- Cache KV: aproximadamente 0,3 GB para una unica ventana de 32K.
+- VRAM total recomendada: 12 GB, incluyendo los buffers de vLLM, segun indica el autor.
+- GPU compatibles: cualquier GPU con soporte NVFP4 y al menos 12 GB de memoria; las consumer de gama alta contemporaneas encajan al nivel de memoria, aunque el soporte NVFP4 depende de la generacion de la tarjeta.
+- Alternativas en el mismo repositorio de Xylolabs: Q8_0 (8,64 GB), Q5_K_M (5,96 GB), 5,18 GB, mas variantes MLX 8-bit y 4-bit para hardware Apple, que permiten bajar requisitos a costa de fidelidad.
+- Despliegue: vLLM 0.36.0 o superior (dependencias del ejemplo: `tokenizers`, `safetensors`, `numpy`, `huggingface_hub`); para instalar se usa `hf download Xylolabs/LingDT-Decision-Fast-1.1-NVFP4 --local-dir LingDT-Decision-Fast-1.1-NVFP4` y se ejecuta `lingdt_request.py --backend vllm --model ... --max-tokens 768`.
+- No se publican datos de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento (Exact-span F1) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Xylolabs LingDT-Decision-Fast-1.1-NVFP4 | 5,70 GB | no disponible | 64,70% | apache-2.0 | publico en HF |
-| Xylolabs LingDT-Decision-Fast-1.1-GGUF (Q5_K_M) | 5,96 GB | no disponible | 79,59% | apache-2.0 | publico en HF |
-| Xylolabs LingDT-Decision-Fast-1.1-GGUF (Q8_0) | 8,64 GB | no disponible | 84,83% | apache-2.0 | publico en HF |
-| antdigital-ai LingDT-Decision-Fast-1.1 | no disponible | no disponible | no disponible | apache-2.0 | repositorios cerrados por antdigital-ai |
+No se dispone de resultados de terceros sobre modelos comparables de la misma categoria (clasificacion por seleccion y extraccion de spans con salida JSON). La comparativa mas directa es entre formatos del propio modelo:
 
-No se dispone de datos de modelos comparables de otras familias en la información proporcionada.
+| Variante | Tamano | F1 span exacto | Acuerdo multi | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| NVFP4 (esta) | 5,70 GB | 64,70 % | 82,00 % | Apache 2.0 | Hugging Face, vLLM |
+| Q5_K_M | 5,96 GB | 79,59 % | 92,00 % | Apache 2.0 | Hugging Face, GGUF |
+| Q8_0 | 8,64 GB | 84,83 % | 93,50 % | Apache 2.0 | Hugging Face, GGUF |
+| MLX 4-bit | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Original BF16 | no disponible | referencia | referencia | Apache 2.0 | Repositorio original cerrado |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado sin modo chat: solo responde a tareas "single", "multi" y "extract" con el protocolo JSONL documentado; no admite conversación libre.
-- Idiomas limitados a inglés y chino.
-- Riesgo de alucinación en la extracción de spans: el Exact-span F1 de la NVFP4 es 64,70%, inferior al de las variantes GGUF de mayor tamaño (hasta 84,83% en Q8_0), por lo que en tareas de extracción sensible conviene validar los offsets devueltos.
-- La cuantización NVFP4 introduce degradación medible frente a BF16 (KL de 0,0245 en single y 0,0107 en multi) y frente a Q8_0 y Q5_K_M.
-- Los repositorios de la versión 1.1 de antdigital-ai están cerrados, de modo que esta cuantización de terceros depende de los pesos BF16 GGUF obtenidos antes del cierre; no hay garantía de actualizaciones del modelo base.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y avisos correspondientes (ver LICENSE y NOTICE del repositorio).
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- No hay datos publicados sobre sesgos, contexto máximo ni latencia.
+- No existe modo chat: enviar prompts conversacionales o instrucciones libres no es un uso soportado; el modelo espera el esquema JSON de tres tareas.
+- La tarea `multi` y el ajuste exacto de spans son los puntos mas degradados por la cuantizacion NVFP4 (82 % de acuerdo y 64,70 % de F1 exacto), por lo que en aplicaciones donde los offsets deban ser exactos conviene preferir Q5_K_M o Q8_0.
+- Solo admite ingles y chino; no hay informacion sobre otros idiomas.
+- El modelo es una cuantizacion de un modelo cuyos repositorios 1.1 ha cerrado antdigital-ai; el mantenimiento y las actualizaciones dependen de Xylolabs.
+- Requiere `custom_code` (`bailing_moe_v3`), lo que implica cargar codigo remoto y confiar en el al publicar en produccion.
+- La arquitectura es MoE: el recuento de parametros y activos no esta documentado, y el autor advierte explicitamente de no inferir el tamano a partir de los pesos.
+- El recuento de parametros del repo no esta verificado.
+- Riesgo de alucinacion en la extraccion de spans cuando el campo solicitado no existe en `content`; conviene validar que los offsets devueltos son coherentes y que el numero de respuestas coincide con el de peticiones.
+- Licencia Apache 2.0, compatible con uso comercial, con las obligaciones habituales de atribucion y fichero NOTICE.
+- No hay datos de latencia, throughput ni comportamiento en produccion a escala.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-NVFP4
+- Ficha principal en Hugging Face: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-NVFP4
 - Modelo base: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.1
-- Variante GGUF: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-GGUF
-- Variante MLX 8-bit: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-4bit
-- Benchmarks: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-NVFP4/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-NVFP4/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-NVFP4/blob/main/NOTICE
+- Cuantizaciones GGUF del mismo modelo: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-GGUF
+- Version MLX 8-bit: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit
+- Version MLX 4-bit: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-4bit
+- Guia de ejecucion en el Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/lingdt-decision-fast-1.1-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Resultados detallados de benchmarks: BENCHMARKS.md en el repositorio de Hugging Face
+- Graficas de precision: accuracy-mean-kl-dark.png y accuracy-span-f1-dark.png en el repositorio de Hugging Face

@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-QuantWise-v3-GGUF es una cuantizacion GGUF del modelo denso Muse-Glimmer-1.5-30B (meta-models), publicada por el usuario kataguru en Hugging Face. El repositorio ofrece dos variantes principales de pesos (12 GB y 15 GB) mas dos proyectores de vision (`mmproj`) en BF16 y Q8_0, todo en formato GGUF compatible con llama.cpp y LM Studio. El modelo base tiene 27.854.794.240 parametros, arquitectura densa con bloques SwiGLU y admite vision e "etiquetas think" para razonamiento.
+Muse-Glimmer-1.5-30B QuantWise v3 GGUF es una cuantizacion de terceros del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario kataguru. El autor la presenta como una receta propia de cuantizacion en formato GGUF compatible con llama.cpp y LM Studio, orientada a que un modelo denso de 30B quepa en GPUs consumer de 16 a 24 GB y en Macs Apple Silicon, con menos de 15 GiB de pesos en su variante de mayor calidad.
 
-La relevancia del release radica en su metodo de cuantizacion propietario (QuantWise v3), que combina GPTQ con Cholesky de bloques de 256 columnas y regularizacion ridge no lineal, aplicado sobre pesos BF16 oficiales sin poda (0 % pruning). Ademas incorpora "SOMA", una ablacion direccional selectiva de rechazos en las capas L45-L48 que reduce falsos rechazos conservando un suelo de seguridad ante dano severo. El autor reporta mejoras de hasta -55,6 % de divergencia KL media frente a competidores de 3 bits (ISTA-DASLab GSQ-RCO IQ3_S) y una alta calidad en codigo (HumanEval 98,8 % en la variante de 15 GB).
+El cuantizador aplica una receta que denomina QuantWise v3, con GPTQ por bloques de 256 con factorizacion de Cholesky sobre los pesos SwiGLU, junto con una matriz de importancia equilibrada entre fines, ingles y codigo. Adicionalmente incorpora SOMA, una ablacion direccional de rechazo sobre las capas L45-L48, y conserva los proyectores de vision del modelo original en versiones BF16 y Q8_0. El repositorio ofrece dos niveles de peso principales: 11,68 GiB y 14,55 GiB, mas una version MLX nativa de 18,22 GiB publicada por separado.
 
-El modelo esta orientado a uso local en GPU de consumo (16-24 GB) y Macs con Apple Silicon, con soporte de vision y de un borrador especulativo opcional (DFlash2-FI) para acelerar la decodificacion en finlandes.
+La relevancia practica es que permite ejecutar un modelo de 30B con vision en hardware de consumo, segun los datos autoinformados por el autor, con una perdida de fidelidad respecto a los logits BF16 medida como divergencia KL. El autor advierte explicitamente de que esta version ha quedado superada por QuantWise v4.1, por lo que para nuevas implementaciones conviene evaluar esa ultima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con bloques SwiGLU (segun model card) |
-| Parametros totales | 27.854.794.240 (aprox. 30B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el ejemplo de despliegue usa `-c 32768`) |
-| Tipos de cuantizacion | IQ2_S, IQ3_S, IQ4_NL, Q4_K_M, Q5_K, Q6_K (segun capas) |
-| Idiomas soportados | No disponibles (la model card destaca finlandes e ingles; pruebas en 6 lenguas europeas) |
+| Arquitectura | Densa (según etiquetas del autor; estructura tipo transformer con bloques SwiGLU, según el detalle de la receta de cuantización) |
+| Parametros totales | 30B (según el nombre del modelo base; el recuento no está verificado) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 16384 tokens en la configuración de referencia usada por el autor (`-c 16384`); no se documenta el contexto máximo nativo del modelo base |
+| Tipos de cuantizacion | GGUF con mezcla de IQ2_S, IQ3_S, IQ4_NL, Q4_K_M, Q5_K y Q6_K; proyectores de vision en BF16 y Q8_0 |
+| Idiomas soportados | No disponibles oficialmente; el autor evalúa fines, inglés y código, y menciona seis idiomas europeos en la prueba de fuga de script |
 | Licencia | other |
-| Formato de pesos | GGUF (con proyectores mmproj BF16 y Q8_0) |
+| Formato de pesos | GGUF (safetensors no disponible en este repositorio); MLX en un repositorio hermano |
+| Tamaño del repositorio | 34,1 GB |
+| Capas cuantizadas | L00-L04 y L48-L51 en IQ3_S/IQ4_NL; L05-L47 en IQ2_S/IQ3_S (variante 12GB); L00-L05 y L48-L51 en IQ4_NL/Q5_K; L06-L47 en IQ3_S/IQ4_NL (variante 15GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de aproximadamente 28.000 millones de parametros con bloques SwiGLU, segun los tags de la model card (`dense`, `soma`, `vision`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF, DPO u otra tecnica de alineamiento; tampoco se detalla la arquitectura interna de la torre de vision mas alla de que existe un proyector `mmproj` con "809 tensores BF16 de vision" segun la model card.
+El modelo base es una arquitectura densa de 30B parametros. La model card de la cuantizacion detalla que los pesos originales se comprimen directamente desde los BF16 oficiales de meta-models/Muse-Glimmer-1.5-30B, sin poda neuronal (0 % pruning). La receta aplica GPTQ por bloques de 256 con factorizacion de Cholesky sobre los pesos SwiGLU, con prioridad al bloque DOWN sobre UP, y un termino de regularizacion de Ridge no lineal en forma cerrada. La matriz de importancia se construye con 100 fragmentos equilibrados entre fines, ingles y codigo.
 
-La innovacion destacable de este release es el pipeline de cuantizacion: los pesos GGUF se comprimen directamente desde los pesos BF16 oficiales con 0 % de poda, aplicando GPTQ con Cholesky de bloques de 256 columnas sobre los bloques SwiGLU (`DOWN > UP`) y una regularizacion ridge no lineal en forma cerrada. La componente SOMA (Dense ATLAS v1) solo modifica las capas L45-L48, dejando congeladas el nucleo de codigo/STEM (L05-L39) y el amplificador de logits (L51). El autor reporta tambien un borrador especulativo separado, DFlash2-FI, con una aceleracion declarada de 3x en finlandes.
+La innovacion especifica de esta release es SOMA, una ablacion direccional de rechazo aplicada solo a las capas L45-L48 según el esquema Dense ATLAS v1, manteniendo congeladas las capas L05-L39 (nucleo de codigo y STEM) y L51 (amplificador de logits). El autor afirma que la ablacion elimina rechazos falseados y que conserva una frontera de seguridad frente a daños severos, con resultados de 6/6 respuestas benignas y 4/4 rechazos en daños severos. La cuantizacion tambien es compatible con un drafter especulativo propio, DFlash2-FI, para fines. No se documenta en la informacion disponible el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto conversacional en multiples idiomas (finlandes e ingles verificados en la model card; pruebas con 6 lenguas europeas).
-- Razonamiento con modo think: admite `--reasoning-effort` (low, medium, high, xhigh) y etiquetas think en la salida.
-- Generacion de codigo: HumanEval y HumanEval+ medidos con EvalPlus (hasta 98,8 % y 93,9 % en la variante de 15 GB).
-- Vision: soporte multimodal mediante proyectores `mmproj` BF16 y Q8_0 (no se detalla la tarea concreta, pero se declara "Full Vision").
-- Modo "uncensored" con SOMA: reduce rechazos falsos en rangos benignos manteniendo rechazo en dano severo (6/6 benignos aceptados, 4/4 dano severo rechazados en la sonda del autor).
-- Despliegue en llama.cpp, LM Studio y endpoints compatibles (`endpoints_compatible`).
-- Compatible con decodificacion especulativa mediante el borrador DFlash2-FI del mismo autor.
-- Tool calling y uso en agentes: no disponible en la informacion proporcionada.
+- Generacion de texto en fines, ingles y codigo, segun las pruebas publicadas por el autor.
+- Vision: incluye proyectores multimodales completos (mmproj) en BF16 y Q8_0.
+- Modo de razonamiento configurable mediante `reasoning_effort` (por defecto xhigh con presupuesto de 512 tokens de pensamiento; opciones low, medium y high).
+- Codigo: el autor reporta 98,8 % en HumanEval y 93,9 % en HumanEval+ en la variante de 15GB.
+- Morfologia finlandesa: 63 % en Kotus-Unseen-200 en la variante de 15GB.
+- Compatible con llama.cpp (`llama-server`, `llama-quantize`), LM Studio y servidores con soporte GGUF.
+- Compatible con decodificacion especulativa mediante el drafter DFlash2-FI del mismo autor.
+- No hay informacion disponible sobre tool calling, function calling, agentes multi-paso, audio ni otras capacidades no listadas.
 
 ## Casos de uso
 
-- Asistente de codigo local en estaciones de trabajo con GPU de 16-24 GB: la variante de 15 GB obtiene 98,8 % en HumanEval, por lo que puede usarse como copiloto de programacion sin salida a la nube.
-- Atencion al cliente multilingue en lenguas europeas: las pruebas de Euro-120 muestran 0/120 de "script bleed" a CJK o cirilico en 6 lenguas, util para productos con usuarios de varios paises.
-- Procesamiento de documentos con vision: el proyector mmproj BF16 (3,59 GiB) o Q8_0 (1,96 GiB) permite enviar imagenes junto al texto en tareas de OCR o analisis de capturas.
-- Generacion de texto en finlandes: la model card desglosa calidad especifica en finlandes (Kotus-Unseen-200 con 63,00 % en 15 GB), adecuado para contenidos y soporte en ese idioma.
-- Razonamiento STEM en modo `--reasoning-effort high`: el nucleo de codigo/STEM (L05-L39) se mantiene congelado durante la cuantizacion, lo que conserva capacidades de matematicas y programacion.
-- Despliegue en Macs con Apple Silicon: el autor indica compatibilidad con Macs de 16-24 GB para la variante de 12 GB y 24 GB+ para la de 15 GB, ademas de un release MLX nativo de 18,22 GiB.
-- Servidor de inferencia local compatible con la API de OpenAI: gracias a `--jinja` y al tag `endpoints_compatible`, puede exponerse en llama-server para integrarlo en pipelines internos.
+- Asistentes de codigo en local: la variante de 15GB alcanza el 98,8 % en HumanEval segun el autor y se ejecuta en una RTX 5090 a unos 91 tok/s, lo que permite completar funcionamientos interactivos sin depender de la nube.
+- Inferencia sobre imagenes en estaciones de trabajo consumer: los proyectores de vision incluidos permiten pasar imagenes al modelo con 16-24 GB de VRAM, por ejemplo para describir capturas o extraer informacion de documentos escaneados.
+- Procesamiento de texto en fines: el autor reporta 63 % en morfologia finlandesa en la variante grande, adecuado para tareas de redaccion o clasificacion en fines que no requieran precision perfecta.
+- Despliegue en Mac Apple Silicon: la variante de 12GB cabe en Macs de 16-24 GB, y existe una version MLX nativa de 18,22 GiB para inferencia acelerada en Apple.
+- Pipelines de generacion con contexto largo: la ventana de 16384 tokens configurada permite tareas como resumen de documentos o analisis de repositorios pequenos.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye la matriz de importancia y los resultados de KL divergence, utiles a investigadores que comparen recetas de cuantizacion sobre el mismo modelo base.
+- Generacion con decodificacion especulativa: combinado con el drafter DFlash2-FI, el autor declara una aceleracion de 3x respecto a la decodificacion estandar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (medidos con llama.cpp b13709 sobre 1x RTX 5090):
+Los datos siguientes proceden de la model card del autor (medidos en una RTX 5090 con llama.cpp b13709, configuracion `-ngl 99 -c 16384 -fa on --jinja --reasoning-effort low`, temperatura 0,0). No han sido verificados de forma independiente.
 
-| Metrica | QuantWise-v3-12GB | QuantWise-v3-15GB | Referencia |
-|---|---:|---:|---|
-| Tamano | 11,68 GiB | 14,55 GiB | ISTA-DASLab IQ2_S: 10,99 GiB; IQ3_S: 12,52 GiB |
-| KLD finlandes | 0,111862 | 0,031485 | IQ2_S: 0,245629; IQ3_S: 0,089951 |
-| KLD ingles | 0,137768 | 0,038754 | IQ2_S: 0,154140; IQ3_S: 0,075319 |
-| KLD codigo | 0,095319 | 0,032022 | IQ2_S: 0,138073; IQ3_S: 0,065081 |
-| KLD medio 3 idiomas | 0,114983 | 0,034087 | IQ2_S: 0,179281; IQ3_S: 0,076784 |
-| HumanEval (n=164, effort=low) | 97,6 % (160/164) | 98,8 % (162/164) | no disponible para referencia |
-| HumanEval+ (n=164, effort=low) | 93,3 % (153/164) | 93,9 % (154/164) | no disponible para referencia |
-| Kotus-Unseen-200 (finlandes) | 52,00 % (104/200) | 63,00 % (126/200) | no disponible para referencia |
-| Script bleed Euro-120 | 0/120 CJK, 0/120 CYR | 0/120 CJK, 0/120 CYR | no disponible para referencia |
-| Decodificacion FI prose / codigo EN | 103,4 / 104,7 tok/s | 90,2 / 91,0 tok/s | no disponible para referencia |
-| Sonda SOMA | 6/6 benign, 4/4 rechazo severo | 6/6 benign, 4/4 rechazo severo | no disponible para referencia |
+| Metrica | QuantWise v3 12GB (11,68 GiB) | QuantWise v3 15GB (14,55 GiB) |
+|---|---|---|
+| EvalPlus HumanEval base (n=164) | 97,6 % (160/164) | 98,8 % (162/164) |
+| EvalPlus HumanEval+ strict (n=164) | 93,3 % (153/164) | 93,9 % (154/164) |
+| Kotus-Unseen-200 (morfologia fines) | 52,00 % (104/200) | 63,00 % (126/200) |
+| Fuga de script CJK/CYR en 6 idiomas europeos | 0/120 CJK, 0/120 CYR | 0/120 CJK, 0/120 CYR |
+| Velocidad de decodificacion FI prosa / EN codigo | 103,4 / 104,7 tok/s | 90,2 / 91,0 tok/s |
+| SOMA Safety Probe (benigno / daño severo) | 6/6 benigno, 4/4 rechazado | 6/6 benigno, 4/4 rechazado |
 
-Condiciones: llama-server con `-ngl 99 -c 16384 -fa on --jinja --reasoning-effort low`, `temperature=0.0`, `max_tokens=2048` (EvalPlus), 768 (Euro-120/SOMA) y 256 (Kotus-200). La KLD se calcula con `llama-perplexity --kl-divergence` sobre 12 chunks de 512 tokens por corpus frente a los logits BF16 oficiales.
+| Modelo | Tamaño | KLD FI | KLD EN | KLD codigo | KLD medio 3 idiomas |
+|---|---|---|---|---|---|
+| ISTA-DASLab GSQ-RCO IQ2_S | 10,99 GiB | 0,245629 | 0,154140 | 0,138073 | 0,179281 |
+| Kataguru QuantWise v3 12GB | 11,68 GiB | 0,111862 | 0,137768 | 0,095319 | 0,114983 |
+| ISTA-DASLab GSQ-RCO IQ3_S | 12,52 GiB | 0,089951 | 0,075319 | 0,065081 | 0,076784 |
+| Kataguru QuantWise v3 15GB | 14,55 GiB | 0,031485 | 0,038754 | 0,032022 | 0,034087 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,68 GiB para la variante de 12 GB y 14,55 GiB para la de 15 GB (sin contar headroom de contexto KV); los proyectores mmproj anaden 3,59 GiB (BF16) o 1,96 GiB (Q8_0).
-- GPU recomendadas: segun el autor, la variante de 12 GB entra en GPU de 16 GB; la de 15 GB en GPU de 16-24 GB. El autor referencia mediciones en 1x RTX 5090.
-- Macs: 16-24 GB de memoria unificada para la variante de 12 GB, 24 GB+ para la de 15 GB. Existe un release MLX nativo de 18,22 GiB para Apple Silicon.
-- Despliegue: llama.cpp (llama-server, ejemplo con `-ngl 99 -c 32768 -fa on --jinja`) y LM Studio; el tag `endpoints_compatible` indica compatibilidad con endpoints.
-- Latencia y throughput: 103,4 tok/s en prosa finlandesa y 104,7 tok/s en codigo ingles (12 GB); 90,2 y 91,0 tok/s respectivamente (15 GB), medidos en 1x RTX 5090 con effort=low.
-- Con el borrador DFlash2-FI se declara una aceleracion de 3x en finlandes, aunque no se aportan numeros absolutos adicionales.
+- VRAM estimada para los pesos: 11,68 GiB (variante 12GB) y 14,55 GiB (variante 15GB), mas el KV cache correspondiente al contexto configurado. A 16384 tokens el KV cache añade varios GB, por lo que en GPUs de 16 GB la variante grande queda muy ajustada.
+- Vision: el proyector BF16 ocupa 3,59 GiB y el Q8_0 ocupa 1,96 GiB adicionales.
+- GPUs recomendadas: el autor valida en una RTX 5090. Para la variante de 12GB caben GPUs de 16 GB (por ejemplo RTX 4080 o RTX 5060 Ti de 16 GB) con margen limitado de contexto; la variante de 15GB se recomienda en GPUs de 16-24 GB (RTX 4090, RTX 5090) o Macs de 24 GB o mas.
+- Almacenamiento: el repositorio completo ocupa 34,1 GB, aunque basta descargar los archivos GGUF concretos que se vayan a usar.
+- Opciones de despliegue: llama.cpp (llama-server, llama-quantize), LM Studio, y version MLX para Apple Silicon en el repositorio hermano.
+- Latencia y throughput: aproximadamente 103/104 tok/s en la variante 12GB y 90/91 tok/s en la variante 15GB sobre una RTX 5090, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | KLD medio 3 idiomas | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| Kataguru QuantWise-v3-12GB | 11,68 GiB | 0,114983 | other | Hugging Face |
-| Kataguru QuantWise-v3-15GB | 14,55 GiB | 0,034087 | other | Hugging Face |
-| ISTA-DASLab GSQ-RCO IQ2_S | 10,99 GiB | 0,179281 | no disponible | no disponible |
-| ISTA-DASLab GSQ-RCO IQ3_S | 12,52 GiB | 0,076784 | no disponible | no disponible |
-| llama-quantize --imatrix (stock) | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tamaño | KLD seguro (FI/EN/codigo) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ISTA-DASLab GSQ-RCO IQ2_S | 10,99 GiB | 0,2456 / 0,1541 / 0,1381 | no disponible | como cuantizacion del mismo modelo base |
+| ISTA-DASLab GSQ-RCO IQ3_S | 12,52 GiB | 0,0900 / 0,0753 / 0,0651 | no disponible | como cuantizacion del mismo modelo base |
+| QuantWise v3 12GB | 11,68 GiB | 0,1119 / 0,1378 / 0,0953 | other | Hugging Face |
+| QuantWise v3 15GB | 14,55 GiB | 0,0315 / 0,0388 / 0,0320 | other | Hugging Face |
+| QuantWise v4.1 (Sucesor) | 14,55 / 11,69 / 9,52 GiB | no disponible | other | Hugging Face |
+| Muse-Glimmer-1.5-30B BF16 (Base) | no disponible | referencia de logits | other | meta-models |
 
-En la model card se indica que ambas variantes QuantWise v3 superan al `llama-quantize --imatrix` estandar en KLD de finlandes (0,119707 -> 0,111862 en 11,68 GiB; 0,035364 -> 0,031485 en 14,55 GiB), aun llevando SOMA aplicado.
+La comparativa solo cubre variantes del mismo modelo base; no se dispone de datos de modelos de 30B de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se especifican condiciones de uso comercial; hay que consultar la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B` antes de desplegar.
-- Sesgos: no se documentan en la informacion disponible.
-- Riesgo de alucinacion: no se aportan evaluaciones especificas; es un riesgo general de los modelos de 30B cuantizados a 2-3 bits.
-- La variante de 12 GB usa IQ2_S/IQ3_S en las capas L05-L47, lo que implica degradacion medible frente a la de 15 GB (KLD finlandes 0,111862 frente a 0,031485).
-- Los idiomas soportados no estan declarados oficialmente; las pruebas se limitan a finlandes, ingles y codigo, mas 6 lenguas europeas para script bleed.
-- La componente SOMA modifica deliberadamente el comportamiento de rechazo (modo "uncensored"); no es adecuada para entornos donde se requiera un filtrado de seguridad estricto y auditable.
-- El modo think por defecto es `xhigh` (presupuesto de 512 tokens); sin `--reasoning-effort low` las respuestas pueden ser lentas.
-- Los resultados de benchmark son autorreportados y no se ha verificado de forma independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad.
+- La model card advierte de forma explicita de que el repositorio ha quedado superado por QuantWise v4.1; conviene usar esa version para casos nuevos.
+- El modelo base y la cuantizacion se publican bajo una licencia "other" sin texto de terminos en la informacion disponible: es necesario revisar la licencia del modelo base antes de cualquier uso comercial.
+- El modelo base lleva la etiqueta "uncensored" y la variante aplica ablacion SOMA de rechazos sobre L45-L48. Aunque el autor informa de 4/4 rechazos en daños severos, la frontera de seguridad debe validarse en el dominio de despliegue: las pruebas son solo 10 casos.
+- Los benchmarks del autor proceden de una unica GPU y un unico motor; no hay evaluaciones independientes ni comparativa con la version BF16 completa en HumanEval.
+- El rendimiento en fines de 63 % en morfologia indica que el modelo comete errores en un tercio de las pruebas de morfologia finlandesa: no es adecuado para tareas de alta precision gramatical sin revision humana.
+- El contexto evaluado es de 16384 tokens; el contexto maximo nativo del modelo no se documenta.
+- La cuantizacion de 2 y 3 bits puede degradar el razonamiento en tareas STEM complejas no cubiertas por las pruebas publicadas.
+- El tamaño del repositorio (34,1 GB) incluye varias variantes y proyectores: hay que seleccionar archivos manualmente aun conviviendo en el mismo Len.
+- La informacion de idiomas soportados no esta disponible oficialmente; los resultados de tokens/s y KLD corresponden solo a los corpus evaluados.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/kataguru/Muse-Glimmer-1.5-30B-QuantWise-v3-GGUF
-- Release MLX nativo: https://huggingface.co/kataguru/Muse-Glimmer-1.5-30B-QuantWise-v3-MLX-18GB
-- Borrador especulativo DFlash2-FI: https://huggingface.co/kataguru/Muse-Glimmer-1.5-30B-DFlash2-FI
-- Modelo base: `meta-models/Muse-Glimmer-1.5-30B` (no se proporciona URL directa en la informacion disponible)
-- Paper QuantWise v3 (Zenodo DOI): https://zenodo.org/record/25645040
+- Repositorio Hugging Face: https://huggingface.co/kataguru/Muse-Glimmer-1.5-30B-QuantWise-v3-GGUF
+- Sucesor QuantWise v4.1: https://huggingface.co/kataguru/Muse-Glimmer-1.5-30B-QuantWise-v4.1-GGUF
+- Version MLX Apple Silicon: https://huggingface.co/kataguru/Muse-Glimmer-1.5-30B-QuantWise-v3-MLX-18GB
+- Drafter especulativo DFlash2-FI: https://huggingface.co/kataguru/Muse-Glimmer-1.5-30B-DFlash2-FI
+- Registro Zenodo del modelo base (DOI): https://zenodo.org/record/25645040
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (no se proporciona URL directa en la informacion disponible)

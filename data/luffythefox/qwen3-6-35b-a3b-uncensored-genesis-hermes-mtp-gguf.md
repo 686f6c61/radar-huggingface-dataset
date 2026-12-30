@@ -2,91 +2,102 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-MTP-GGUF es una distribución en formato GGUF de un modelo Mixture-of-Experts (MoE) de aproximadamente 34.660 millones de parámetros totales, derivado del modelo base HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive y enriquecido con un finetune orientado a uso agéntico (DJLougen/hermes-qwen3.5-35b-a3b-GGUF). Lo publica LuffyTheFox, un desarrollador independiente que aplica su método propietario "Genesis", una técnica de calibración y reparación de tensores en GGUF basada en la distribución de Marchenko–Pastur.
+Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-MTP-GGUF es una distribucion en formato GGUF de un modelo de lenguaje multimodal de arquitectura MoE (Mixture of Experts) derivado de la familia Qwen3.6 y publicado por el usuario LuffyTheFox. El repositorio empaqueta un ajuste fino orientado a function calling (Hermes) transferido sobre una base "uncensored" de HauhauCS, al que se ha aplicado un proceso propietario de correccion numerica de pesos denominado Genesis.
 
-El modelo resuelve el problema de la degradación de señal en tensores durante el entrenamiento (lo que el autor denomina "Noise Gate"), combinando un base sin censura con capacidades multimodales (image-text-to-text), soporte de function calling y un perfil explícitamente orientado a agentes. Su relevancia actual reside en que ofrece un MoE de tamaño medio-alto con contexto largo, multimodalidad y comportamiento agéntico en un formato listo para inferencia local y despliegue con backends compatibles con GGUF.
+El modelo tiene 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token (256 expertos, 8 enrutados), 40 capas y una arquitectura hibrida de atencion lineal y atencion softmax completa en proporcion 3:1, con una ventana de contexto nativa de 262.000 tokens. Es relevante para desarrolladores que necesitan un modelo MoE grande con soporte multimodal (texto, imagen y video) y function calling, ejecutable en GPU de consumo mediante cuantizacion MXFP4 y decodificacion especulativa MTP.
 
-La ficha se basa exclusivamente en la información pública de la model card y los metadatos de Hugging Face; muchos detalles técnicos (número de tokens de entrenamiento, benchmarks, contexto exacto) no están disponibles y se indican como tal.
+La licencia declarada es Apache 2.0 y el repositorio ocupa 59,8 GB, con 1.969 descargas y 2 "likes" en el momento de la consulta (creado el 27 de diciembre de 2026).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), derivada de Qwen3.6-35B-A3B; incluye tensores `ssm_conv1d` (procesado de memoria de contexto largo) |
-| Parámetros totales | 34.660.610.688 (~34,7 B) |
-| Parámetros activos | no disponible (la nomenclatura A3B sugiere ~3 B activos, pero no se confirma en la información proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (múltiples niveles; el repo pesa 131,2 GB); perfil de cuantización con soporte Unsloth mencionado, sin detalle numérico |
-| Idiomas soportados | en, zh, multilingual |
+| Arquitectura | Transformer MoE hibrido: atencion lineal + atencion softmax completa (ratio 3:1), 40 capas, 256 expertos con 8 enrutados por token |
+| Parametros totales | 35B (segun model card; recuento sin verificar) |
+| Parametros activos | ~3B por pasada forward |
+| Longitud de contexto | 262K nativa |
+| Tipos de cuantizacion | GGUF en varias precisiones; el autor recomienda MXFP4 |
+| Idiomas soportados | Ingles (en), chino (zh), multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con etiqueta `imatrix`) |
+| Formato de pesos | GGUF (repo hermano en BF16 safetensors) |
+| Pipeline | image-text-to-text |
+| Decodificacion especulativa | MTP (Multi-Token Prediction), con max draft tokens = 2 recomendado |
+| Modalidades | Texto, imagen y video (vision requiere el archivo mmproj junto al GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una arquitectura transformer con mezcla de expertos (MoE) heredada de la familia Qwen3.6-35B-A3B, con aproximadamente 34,7 mil millones de parámetros totales. La model card menciona tensores `ssm_conv1d`, que el autor asocia a la gestión de memoria de contexto largo, lo que sugiere componentes híbridos o de convolución de estado en el bloque. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo es un transformer MoE de 40 capas que combina atencion lineal y atencion softmax completa en proporcion 3:1, con 256 expertos y 8 expertos enrutados por token, lo que da unos 3B de parametros activos sobre 35B totales. Esta arquitectura hibrida reduce el coste de atencion en contextos largos (hasta 262K tokens) frente a un transformer de atencion cuadratica pura. El pipeline declarado es image-text-to-text, y la model card indica soporte multimodal nativo para texto, imagen y video.
 
-El proceso de construcción consta de dos capas: por un lado, la transferencia de datos de un finetune Hermes (DJLougen/hermes-qwen3.5-35b-a3b-GGUF) sobre el base sin censura de HauhauCS, con aproximadamente 2.000 bloques de dos tensores de expertos FFN transferidos; por otro, la aplicación del método Genesis, que escanea y "repara" tensores en tres etapas (balanceo de cabezas en `ssm_conv1d`, sustitución de chunks nulos y reducción de ruido mediante SVD custom basado en la ley de Marchenko–Pastur, preservando el 99 % de la señal). El autor indica que el procesado se realizó en Google Colab gratuito con GPU Tesla T4. No hay información sobre datos de entrenamiento originales del base ni sobre el volumen del corpus.
+El proceso de construccion consta de dos etapas declaradas por el autor: (1) transferencia binaria sin perdida de los pesos de un ajuste fino Hermes Qwen3.5-35B-A3B (DJLougen) sobre la base "Uncensored" de HauhauCS; (2) aplicacion del algoritmo Genesis, descrito como una reconstruccion de datos basada en estadistica matematica que corrige bloques corruptos, saturaci\on de pesos, desajustes de escala, deriva de la media y espectros de pesos distorsionados. Segun el autor, el ajuste se realiza en base tensorial "normalized-sylvester-walsh-hadamard" con un presupuesto de preservacion del conocimiento del 1% de la norma de Frobenius. La model card cita como referencia parcial el paper arXiv:2605.29843. El dataset asociado en los tags es NousResearch/hermes-function-calling-v1. No se detalla el numero de tokens de entrenamiento ni si hubo RLHF o DPO. El autor advierte que el proceso no anade conocimiento nuevo al modelo, sino que estabiliza la inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y respuesta a instrucciones (perfil "aggressive" del base).
-- Capacidades multimodales: pipeline `image-text-to-text`, con soporte de visión según los tags.
-- Tool calling / function calling, reforzado por el finetune sobre `NousResearch/hermes-function-calling-v1`.
-- Comportamiento agéntico y razonamiento multi-paso (tag `agentic`).
-- Multilingüe, con foco en inglés y chino.
-- Modo sin censura: el base reporta 0/465 rechazos según la model card.
-- Compatibilidad con endpoints (`endpoints_compatible`).
+- Generacion de texto y razonamiento en modo "thinking" y no-thinking, con ajustes de muestreo diferenciados para cada modo.
+- Function calling y tool calling, con ajuste fino sobre NousResearch/hermes-function-calling-v1.
+- Razonamiento multi-paso y uso como agente conversacional multi-turno.
+- Capacidades multimodales de entrada: texto, imagen y video (requiere el archivo mmproj).
+- Capacidades multilingues: ingles, chino y soporte multilingue adicional; la model card incluye prompt de sistema en ingles y ruso.
+- Decodificacion especulativa mediante MTP para acelerar la generacion.
+- Comportamiento "uncensored": el autor indica que acepta instrucciones en lenguaje natural sin necesidad de prompt de sistema.
+- Compatible con plantillas de chat tipo Jinja (se recomienda un chat template especifico de Qwen3.6), y con endpoints compatibles.
 
 ## Casos de uso
 
-- Agentes autónomos con tool calling: el modelo puede encadenar llamadas a funciones y APIs gracias al finetune sobre el dataset de function calling de Hermes, adecuado para orquestadores de tareas.
-- Asistente conversacional sin filtros editoriales: útil en investigación sobre comportamiento de modelos, red teaming y evaluación de sesgos, al no aplicar rechazos por defecto.
-- Procesamiento de documentos con imágenes: al ser image-text-to-text, permite extraer y razonar sobre información de capturas, diagramas o formularios en pipelines de digitalización.
-- Automatización de soporte técnico multi-idioma: cubre inglés, chino y otros idiomas, con capacidad de mantener contexto conversacional.
-- Generación de código asistida en local: desplegable en GGUF con llama.cpp u Ollama para entornos sin conectividad o con requisitos de privacidad.
-- Experimentación con cuantizaciones: el repo de 131,2 GB incluye múltiples niveles GGUF, lo que permite comparar calidad/latencia en distintas GPU.
-- Investigación sobre calibración de tensores: sirve como caso de estudio del método Genesis frente al base sin procesar.
+- Atencion al cliente automatizada: con 262K tokens de contexto y modo thinking, el modelo puede mantener conversaciones multi-turno largas con historial extenso y decidir cuando escalar a un operador mediante tool calling.
+- Automatizacion de agentes con herramientas: el ajuste Hermes sobre function calling permite integrar el modelo en un orquestador que llame a APIs, bases de datos o acciones de escritorio a partir de instrucciones en lenguaje natural.
+- Analisis de documentos con imagenes: al ser nativamente multimodal, puede recibir capturas, escaneos o fotografias junto con preguntas, util en extraccion de datos de facturas, tickets o informes.
+- Revision y generacion de codigo asistida: integrable en pipelines de CI/CD o en asistentes de IDE mediante endpoints compatibles, usando el modo thinking para tareas de depuracion.
+- Resumen y descripcion de video: la modalidad de video permite generar descripciones, subtitulos o resumenes estructurados de contenido audiovisual.
+- Roleplay y generacion creativa: la base "uncensored" y la guia de prompts de sistema del autor estan orientadas a escritura creativa y personajes, con control de estilo mediante prompt de sistema o plantilla.
+- Clasificacion y enrutado de consultas en pipelines internos: los ~3B activos por token permiten latencia baja en despliegues con offload de expertos a CPU, apto para entornos con GPU limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card no incluye tablas comparativas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales. El autor solo aporta un registro de reparacion con metricas internas de saturacion sigmoidea y deriva 1-Wasserstein antes y despues de aplicar Genesis en capas concretas (por ejemplo, L036.linear_attn.conv1 con alpha=0.57733 y W1 0.0038 a 0.0009). No se han facilitado resultados de calidad de tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con ~34,7 B de parámetros totales, una cuantización Q4 requeriría del orden de 20 GB y Q8 en torno a 35 GB, aunque estos cálculos no están confirmados por el autor.
-- GPU recomendadas: no especificadas; el autor procesó el modelo en una Tesla T4 (16 GB) para tareas de calibración, no de inferencia completa.
-- GPU de consumo: probablemente viable en RTX 4090 (24 GB) con cuantizaciones bajas (Q4/Q5) si el perfil MoE reduce los parámetros activos, pero no hay confirmación.
-- Despliegue: llama.cpp, Ollama y otros backends compatibles con GGUF; el autor menciona un script de cuantización con soporte de perfiles Unsloth.
+- VRAM estimada: no disponible de forma verificada. El recuento de parametros no esta verificado y el author no publica tabla de VRAM por cuantizacion. Como referencia, el repositorio completo ocupa 59,8 GB; la cuantizacion recomendada (MXFP4) es sensiblemente menor, pero no se especifica el tamano exacto del archivo.
+- GPU recomendadas: el autor documenta ajustes concretos para una RTX 3060 de 12 GB con capacidad de offload de expertos MoE a CPU y offload de GPU al maximo, lo que indica que el modelo es ejecutable en GPU consumer mediante esa configuracion.
+- GPU de gama alta (A100, H100, RTX 4090): no se indican configuraciones recomendadas en la model card.
+- Cabe en GPU consumer: si, segun la configuracion recomendada para RTX 3060 12 GB (forzando pesos MoE a CPU, GPU offload al maximo, Expert Cache 4096, seed 42).
+- Opciones de despliegue: llama.cpp (se indica usar el flag `--jinja` para el chat template), LM Studio (ajustes de sampling documentados para modo thinking y no-thinking), endpoints compatibles; no se mencionan vLLM, Ollama ni TGI de forma explicita.
+- Decodificacion especulativa: MTP con max draft tokens = 2 para mejorar throughput en la configuracion recomendada.
+- Vision: requiere el archivo mmproj junto al GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-MTP-GGUF | ~34,7 B (MoE) | no disponible | Apache 2.0 | GGUF | Multimodal, agéntico, sin censura |
-| HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive (base) | ~34,7 B (MoE) | no disponible | no disponible | safetensors/GGUF | Base sin censura, sin calibración Genesis |
-| DJLougen/hermes-qwen3.5-35b-a3b-GGUF | ~35 B (MoE) | no disponible | no disponible | GGUF | Finetune Hermes, fuente de los bloques transferidos |
+| LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-MTP-GGUF | 35B totales / ~3B activos | 262K | Texto, imagen, video | Apache 2.0 | Derivado de HauhauCS con Genesis; GGUF, MTP, formato seguro verificable solo parcialmente |
+| HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive | 35B totales / ~3B activos (base) | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Modelo base declarado |
+| DJLougen/hermes-qwen3.5-35b-a3b-GGUF | 35B totales / ~3B activos | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Ajuste fino Hermes del que se transfieren pesos |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks para comparar rendimiento entre los tres. La comparativa se limita a parametros, contexto y disponibilidad segun lo declarado.
 
 ## Limitaciones y advertencias
 
-- El modelo es explícitamente "uncensored": puede generar contenido sensible, ofensivo o inseguro sin rechazo, lo que exige filtros externos en producción.
-- El método Genesis es propietario y no ha sido validado de forma independiente; sus afirmaciones sobre reducción de ruido y estabilidad no están respaldadas por benchmarks públicos.
-- Riesgo de alucinación inherente a los LLM, agravado por la ausencia de datos de evaluación.
-- Idiomas: foco en inglés y chino; el rendimiento en castellano no está documentado.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir políticas de terceros o normativa local.
-- El repo es muy pesado (131,2 GB) y contiene múltiples cuantizaciones; conviene descargar solo el archivo necesario.
-- No hay información sobre longitud de contexto efectiva ni sobre estabilidad en contextos largos más allá de la mención a `ssm_conv1d`.
-- La model card incluye llamadas a donaciones y datos de contacto del autor; no constituyen aval técnico.
+- Los pesos provienen de una modificacion binaria (Genesis) no estandar y el recuento de parametros no esta verificado; conviene validar el comportamiento en tareas reales antes de usarlo en produccion.
+- Al ser una base "uncensored", el modelo puede generar contenido sensible o inapropiado sin filtros por defecto; en despliegues comerciales puede requerir moderacion externa.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que midan fiabilidad factual.
+- El ajuste fino sobre function calling proviene de un dataset de terceros (NousResearch/hermes-function-calling-v1); la precision real de las llamadas a herramientas no esta verificada en la model card.
+- La licencia declarada es Apache 2.0, pero el modelo combina pesos de terceros; conviene revisar las licencias de las bases (HauhauCS y DJLougen) antes de uso comercial.
+- El soporte multimodal exige el archivo mmproj y configuracion especifica en llama.cpp; sin el, la entrada de imagen y video no funciona.
+- Se recomienda mantener al menos 128K de contexto para conservar las capacidades de thinking, segun el autor.
+- La model card esta orientada a uso en LM Studio y llama.cpp con ajustes muy concretos; otros motores (vLLM, TGI) no estan documentados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-MTP-GGUF
+- Repositorio Hugging Face: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-MTP-GGUF
 - Modelo base: https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
-- Finetune Hermes de origen: https://huggingface.co/DJLougen/hermes-qwen3.5-35b-a3b-GGUF
-- Dataset de function calling: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
-- Script de cuantización con perfiles Unsloth: https://pastebin.com/hXhcMJn9
+- Ajuste Hermes de origen: https://huggingface.co/DJLougen/hermes-qwen3.5-35b-a3b-GGUF
+- Repo hermano BF16 safetensors: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors
+- Log de reparacion: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors/raw/main/Qwen3.6-35B-A3B_Uncensored_Genesis_safetensors.log
+- Paper de referencia: https://arxiv.org/pdf/2605.29843
+- Chat template recomendado: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates/raw/main/archive/qwen3.6/chat_template-v19.jinja
+- System prompt base (EN): https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF/raw/main/System_Prompt_Base_EN.txt
+- System prompt base (RU): https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF/raw/main/System_Prompt_Base_RU.txt
 - Discord del autor: https://discord.gg/SZ5vacTXYf
-- Distribución de Marchenko–Pastur (referencia matemática): https://en.wikipedia.org/wiki/Marchenko%E2%80%93Pastur_distribution

@@ -2,103 +2,114 @@
 
 ## Resumen
 
-GigaAM-Multilingual v2 en formato ONNX es una conversión del modelo de reconocimiento automático del habla (ASR) `ai-sage/GigaAM-Multilingual-v2` desarrollado por ai-sage / SberDevices (familia GigaAM). Se trata de un sistema de reconocimiento de voz en streaming basado en arquitectura RNN-T con encoder ZapFormer, con 776 millones de parámetros y soporte para 21 idiomas, entre ellos el castellano. Esta versión concreta, publicada por el usuario DimQ1, no modifica los pesos originales: solo cambia el formato a ONNX Runtime con cuantización de solo pesos (INT4 e INT8) y añade un runtime en C# orientado a ejecución en CPU.
+`DimQ1/gigaam-multilingual-v2-onnx` es una conversión a ONNX del modelo de reconocimiento automático del habla (ASR) `ai-sage/GigaAM-Multilingual-v2`, desarrollado originalmente por SberDevices (GigaAM) y publicado con licencia MIT. El repositorio no reentrena ni modifica los pesos: únicamente cambia el formato y aplica cuantización *weight-only* (INT4 e INT8) para ejecutar el modelo sobre CPU con ONNX Runtime, sin GPU. El modelo base tiene 776 millones de parámetros y cubre 21 idiomas, entre ellos ruso, inglés, español, francés, alemán o portugués.
 
-La relevancia de esta conversión está en que permite desplegar un ASR multilingüe de calidad en hardware sin GPU, con un consumo de memoria de entre 650 MB (INT4) y 1,2 GB (INT8) en streaming. El modelo original está pensado para entornos de producción con requisitos de baja latencia, y la exportación ONNX cachea explícitamente las claves sin rotar y los valores con puerta del encoder, de modo que cada paso procesa solo los frames nuevos en lugar de recomputar 32 frames cacheados como hace la exportación streaming original.
-
-El repositorio incluye dos cabezas de decodificación (una con puntuación, mayúsculas y dígitos, de 4027 clases, y otra en minúsculas sin puntuación, de 2027 clases), un manifiesto `config.json` que lee el reconocedor, y un modelo Silero VAD para implementar una compuerta de pausas. La licencia es MIT, heredada del modelo original.
+La pieza más relevante es `int4-v2/`, una build de 503 MB en disco que ejecuta el modelo en su modo de contexto completo sobre una ventana deslizante con contexto izquierdo cacheado (62 filas de 80 ms, unos 5 s), en lugar del modo troceado (*chunked*) de las builds `int4/` e `int8/`. En Common Voice 17 TEST sobre nueve idiomas, `int4-v2` obtiene un WER agregado del 6,62 % frente al 8,47 % de `int4`, con un *real-time factor* de 0,16 sobre CPU. Incluye estimación de marcas temporales por palabra y no necesita detector de pausas externo, lo que simplifica el despliegue en aplicaciones de dictado y transcripción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN-T con encoder ZapFormer (transducer) |
+| Arquitectura | Encoder RNN-T con ZapFormer (arquitectura del modelo base, no disponible en detalle en la model card) |
 | Parametros totales | 776 M (modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (streaming por chunks de 40 ms; ventana de contexto futuro de 160, 320 o 640 ms) |
-| Tipos de cuantizacion | INT4 (MatMulNBits, bloque 32, simetrico) e INT8 (MatMulNBits, bloque 32, accuracy_level 4); decoders y joints en fp32 |
+| Parametros activos | No es MoE |
+| Longitud de contexto | Ventana de streaming: paso de 0,64 s, contexto derecho de 1,28 s, contexto izquierdo cacheado de unas 5 s (62 filas de 80 ms) |
+| Tipos de cuantizacion | INT4 (MatMulNBits, bloque 32, simetrico); INT8 (MatMulNBits, bloque 32, accuracy_level 4); decodificadores y joints en fp32 |
 | Idiomas soportados | 21: ru, en, kk, ky, uz, be, fr, es, ba, ka, hy, ro, tk, az, tg, de, it, nl, pl, pt, tt |
-| Licencia | MIT |
-| Formato de pesos | ONNX (encoder_step.onnx, decoder_e2e.onnx, joint_e2e.onnx, decoder_raw.onnx, joint_raw.onnx) |
+| Licencia | MIT (pesos derivados de ai-sage/GigaAM-Multilingual-v2, MIT; Silero VAD, MIT) |
+| Formato de pesos | ONNX (onnxruntime); `encoder-model.onnx` + `.onnx.data`, `decoder_joint-model.onnx`, `nemo128.onnx`, `vocab.txt`, `config.json` |
+
+| Variante | Encoder | Tamano en disco | Memoria en streaming |
+|---|---|---:|---:|
+| `int4-v2/` | Contexto completo sobre ventana, MatMulNBits 4 bits | 503 MB | 614 MB privados en clips cortos; 761 MB en una grabacion de una hora |
+| `int4/` | MatMulNBits 4 bits, modo troceado | 521 MB | unos 650 MB de *working set* (565 MB privados) |
+| `int8/` | MatMulNBits 8 bits, modo troceado | 906 MB | unos 1,2 GB de *working set* (1,1 GB privados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transducer RNN-T cuyo encoder emplea la arquitectura ZapFormer. La conversión a ONNX exporta el encoder como un grafo de un solo paso que procesa 4, 8 o 16 frames por step (40 ms por frame, es decir, 160, 320 o 640 ms de contexto futuro) junto con 104 tensores de caché. A diferencia de la exportación streaming original, que cachea las entradas de cada capa y recomputa claves y valores de 32 frames cacheados en cada paso, este grafo cachea las claves sin rotar y los valores con puerta, de forma que cada paso solo proyecta los frames nuevos. Un único grafo sirve para los tres tamaños de chunk.
+El modelo base `ai-sage/GigaAM-Multilingual-v2` sigue la arquitectura RNN-T con encoder ZapFormer descrita en la model card del repositorio convertido. El modelo fue entrenado sin troceado (*chunking*), por lo que opera mejor en modo de contexto completo; la build `int4-v2/` aprovecha ese régimen mediante una ventana deslizante de 0,64 s con 1,28 s de contexto derecho, recodificando los fotogramas posteriores a la frontera comprometida en cada paso y avanzando la frontera solo tras palabras finales. Se cachean las claves, los valores con compuerta y las entradas de convolución de los fotogramas ya comprometidos.
 
-La cuantización se aplica sobre las 236 matrices grandes del encoder, todas ellas nodos `MatMul` simples, lo que permite usar directamente `MatMulNBitsQuantizer` de ONNX Runtime sin reescritura de convoluciones puntuales. Se midieron y descartaron otras variantes: INT4 con `accuracy_level` 4, INT4 asimétrico, bloque 128 y feed-forward mixto 8/4 bits. La paridad con el encoder streaming original se sitúa entre 5e-6 y 5e-5 de diferencia absoluta máxima, y el texto generado por ONNX coincide con el stream de PyTorch en los clips comparados (6 en ruso, 6 en inglés). No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni el uso de RLHF o DPO en la información proporcionada.
+La conversión no incluye entrenamiento: los pesos son los del modelo original cuantizados a 4 y 8 bits con MatMulNBits. El idioma se pasa como entrada explícita del encoder (`language_vector`, 32 posiciones: 0 automático y 21 idiomas, con reparto equitativo cuando se indican varios). Tras una pausa, el contexto se reinicia (`fresh_context_after_pause`), lo que reduce el WER en clips encadenados con silencio del 27,9 % al 10,1 %. La model card no detalla el tamaño del corpus de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming con latencia controlada por el tamaño de chunk (160, 320 o 640 ms de contexto futuro).
-- Dos cabezas de decodificación: `e2e` con puntuación, mayúsculas y dígitos (4027 clases) y `raw` en minúsculas sin puntuación (2027 clases).
-- Decodificación greedy RNN-T implementada en C# en el runtime incluido.
-- Soporte multilingüe para 21 idiomas, incluido el castellano.
-- Compuerta de pausas basada en Silero VAD con umbral 0,3, pre-roll de 1 s y hangover de 0,6 s, que reinicia el estado del stream tras silencios.
-- Control automático de ganancia (AGC) con puerta por sílabas para entradas de bajo nivel (una entrada a -40 dB penaliza 9 puntos de WER en inglés sin AGC).
-- Ejecución en CPU mediante ONNX Runtime, sin dependencia de GPU.
-- No se mencionan capacidades de tool calling, agentes, visión ni audio más allá del propio ASR.
+- Reconocimiento de voz en streaming en 21 idiomas, con detección automática de idioma o indicación explícita de uno o varios.
+- Estimación de marcas temporales por palabra directamente desde el decodificador (desplazadas 0,18 s); error mediano de inicio de palabra de +1 ms en inglés y +69 ms en ruso sobre grabaciones alineadas.
+- Funcionamiento en modo de contexto completo sobre ventana (`int4-v2`) o en modo troceado (`int4`, `int8`).
+- Ejecución íntegra en CPU con ONNX Runtime, sin GPU.
+- Diseño de "caché explícita" compatible con el layout de exportaciones Parakeet TDT (el reconocedor `ParakeetTdtRecognizer` puede ejecutar la carpeta `int4-v2/`).
+- Reinicio de contexto tras pausas, que evita transcripciones espurias después de una frase terminada.
+- Compatibilidad con el repositorio VoiceType / SpeechLib (`libraries/SpeechLib/src/SpeechLib.Providers/GigaAm`).
 
 ## Casos de uso
 
-- Subtitulado en directo: el encoder por pasos con 640 ms de contexto futuro permite generar texto conforme se habla, adecuado para transcripción de reuniones o retransmisiones con latencia de menos de un segundo.
-- Transcripción de reuniones multilingües: con 21 idiomas y dos cabezas de salida, se puede elegir la cabeza `e2e` para actas con puntuación y mayúsculas o la `raw` para indexación y búsqueda.
-- Asistentes de voz en aplicaciones de escritorio: el runtime en C# y el consumo de 650 MB en INT4 permiten integrar el reconocedor en aplicaciones .NET sin GPU dedicada.
-- Dictado por voz en castellano: la compuerta VAD con reinicio de estado evita la degradación del WER cuando el dictado incluye pausas largas, un escenario habitual en herramientas de productividad.
-- Transcripción de llamadas y atención al cliente: el procesamiento en CPU abarata el despliegue por instancia y la compuerta de pausas separa turnos de habla, lo que facilita el troceado por intervenciones.
-- Indexación de archivos de audio en servidores sin acelerador: con 906 MB en INT8 y ONNX Runtime, se puede procesar lotes de audio en máquinas estándar sin GPU.
-- Sistemas de subtitulado para vídeo bajo demanda: la exportación ONNX permite ejecutar el reconocedor en pipelines batch sobre CPU, con la cabeza `e2e` para generar subtítulos con puntuación.
+- Dictado y voz a texto en escritorio: ejecutar `int4-v2/` en CPU con un consumo de 614 MB permite dictado en tiempo real (RTF 0,16) en portátiles sin GPU, con marcas temporales por palabra para resaltar el texto.
+- Transcripción de reuniones y grabaciones largas: el consumo crece a 761 MB privados en una hora de audio, lo que hace viable procesar sesiones completas en memoria modesta.
+- Subtitulado y sincronización: las marcas temporales por palabra permiten alinear subtítulos sin un aligner adicional.
+- Aplicaciones multilingües en Europa del Este y Asia Central: cobertura de ruso, kazajo, kirguís, uzbeko, tártaro, georgiano, armenio y azerbaiyano en un único modelo, útil para localización de productos.
+- Transcripción de contenido en español, francés, alemán, italiano, portugués y neerlandés: WER de 4,4 % a 9,2 % en Common Voice 17 con `int4-v2`, adecuado para actas, podcasts o atención al cliente.
+- Integración en aplicaciones .NET: al seguir el layout de Parakeet TDT y estar consumido por SpeechLib, permite añadir ASR a aplicaciones C# sin dependencias de Python.
+- Pipelines de voz en tiempo real con VAD: aunque `int4-v2/` no requiere detector de pausas, las builds `int4/` e `int8/` incorporan `silero_vad.onnx` para el filtrado de silencios.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles se limitan a evaluaciones internas del autor de la conversión sobre Common Voice 17 (test, 16 kHz), con el reconocedor detrás de la compuerta VAD y ejecución solo en CPU (.NET 11, ONNX Runtime 1.32, hilos por defecto).
+Resultados en Common Voice 17 TEST (250 clips por idioma, idioma indicado, `tools/WerEval --streaming`, CPU; "ё" cuenta como "е", sin ajuste sobre estos clips):
 
-| Metrica | Resultado |
-|---|---|
-| WER en DEV, clips limpios individuales, INT4, con compuerta | 9,13 % frente a 8,82 % sin compuerta (coste de ~0,3 puntos; sign test p = 0,05) |
-| WER en DEV, clips empalmados con pausas de 3 s, INT4, con compuerta | 12,9 % frente a 53,0 % sin compuerta |
-| WER en DEV, clips empalmados con pausas de 3 s, INT4, sin compuerta | 53,0 % |
-| WER en DEV, clips limpios individuales, INT4, sin compuerta | 8,82 % |
-| WER en inglés, 50 clips DEV, C# fp32 frente a PyTorch | 14,82 % en ambos |
-| Diferencia maxima absoluta encoder ONNX frente a streaming original | 5e-6 a 5e-5 |
+| Idioma | `int4` (errores) | `int4-v2` (errores) |
+|---|---:|---:|
+| en | 13,23 % (298) | 11,50 % (259) |
+| ru | 3,77 % (78) | 3,34 % (69) |
+| de | 6,45 % (152) | 5,39 % (127) |
+| es | 5,40 % (129) | 5,02 % (120) |
+| fr | 9,77 % (256) | 9,20 % (241) |
+| it | 6,91 % (175) | 5,29 % (134) |
+| nl | 15,97 % (342) | 8,31 % (178) |
+| pt | 5,52 % (87) | 4,44 % (70) |
+| pl | 8,56 % (157) | 6,05 % (111) |
+| **agregado 9 idiomas** | **8,47 % (1674)** | **6,62 % (1309)** |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo ASR.
+| Otras pruebas | `int4` | `int4-v2` |
+|---|---:|---:|
+| Ingles, 26 grabaciones de 77 a 90 s | 3,10 % | 2,67 % (p = 0,12) |
+| Ruso, 20 grabaciones de 8 a 60 s | 5,56 % | 4,46 % (p = 0,008) |
+| Ruido babble a 15 dB, 6 grabaciones con pausas (errores) | 280 | 297 (ru 125 -> 82, en 155 -> 215) |
+| Ruido rosa a 12 dB, mismas 6 grabaciones (errores) | 83 | 69 |
+| *Real-time factor*, 80 clips cortos | 0,11 | 0,16 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible; los datos anteriores son métricas de ASR específicas del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para CPU. Memoria en streaming: aproximadamente 650 MB de working set (565 MB privados) en INT4 y aproximadamente 1,2 GB de working set (1,1 GB privados) en INT8.
-- GPU recomendadas: no se especifican; el runtime incluido es CPU-only con ONNX Runtime.
-- Cabe en CPU consumer: sí, con 650 MB en INT4 y 906 MB en disco; en INT8, 906 MB en disco y 1,2 GB en memoria.
-- Opciones de despliegue: ONNX Runtime (versión 1.32 en las pruebas), con runtime propio en C# (`GatedUtteranceRecognizer`, `IUtteranceStreamingRecognizer`) dentro del repositorio VoiceType / SpeechLib; también se puede usar ONNX Runtime desde Python u otros lenguajes cargando los grafos exportados.
-- Latencia y throughput: no se proporcionan cifras de latencia ni de throughput; el tamaño de chunk (160, 320 o 640 ms) determina la latencia mínima de emisión de texto.
+- Ejecución únicamente en CPU mediante ONNX Runtime; no requiere GPU.
+- Memoria: 614 MB privados en clips cortos con `int4-v2/`, 761 MB en una grabación de una hora; 650 MB de *working set* con `int4/`; 1,2 GB con `int8/`.
+- Tamano en disco: 503 MB (`int4-v2`), 521 MB (`int4`), 906 MB (`int8`); el repositorio completo ocupa 1,9 GB.
+- GPU recomendadas: no aplica; la model card no reporta uso de GPU.
+- Despliegue: ONNX Runtime directo; compatible con el layout Parakeet TDT que consume `ParakeetTdtRecognizer`, y con el proveedor `SpeechLib.Providers.GigaAm`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF 0,16 con `int4-v2` y 0,11 con `int4` sobre 80 clips cortos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / modo | WER (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GigaAM-Multilingual v2 ONNX (esta ficha) | 776 M | Streaming por chunks de 40 ms, contexto futuro 160-640 ms | 21 | MIT | ONNX (INT4/INT8) |
-| Whisper large-v3 (referencia de la categoria) | 1550 M | No streaming nativo; ventanas de 30 s | ~99 | MIT | safetensors, GGUF, ONNX |
-| Whisper small (referencia de la categoria) | 244 M | No streaming nativo; ventanas de 30 s | ~99 | MIT | safetensors, GGUF, ONNX |
-| Vosk / Kaldi (referencia de la categoria) | no disponible | Streaming nativo | variable | Apache 2.0 | varios |
-
-Los datos de Whisper y Vosk se incluyen como referencia de categoría; no se dispone de comparaciones de WER entre estos modelos y GigaAM-Multilingual v2 en la información proporcionada.
+| `DimQ1/gigaam-multilingual-v2-onnx` (`int4-v2`) | 776 M | Ventana de streaming con 5 s de contexto izquierdo cacheado | 6,62 % agregado en 9 idiomas (Common Voice 17 TEST) | MIT | Hugging Face, ONNX para CPU |
+| `ai-sage/GigaAM-Multilingual-v2` | 776 M | Modelo original sin cuantizar; contexto completo | No disponible en esta ficha | MIT | Hugging Face |
+| Build `int4` del mismo repositorio | 776 M | Modo troceado, 0,64 s por delante | 8,47 % agregado en 9 idiomas | MIT | Incluido en el mismo repositorio |
+| Build `int8` del mismo repositorio | 776 M | Modo troceado, 0,64 s por delante | No disponible en la información proporcionada | MIT | Incluido en el mismo repositorio |
 
 ## Limitaciones y advertencias
 
-- Degradación ante pausas largas: un único stream que cruza un silencio de varios segundos deja de emitir texto a continuación (53 % de WER frente a 13 % con clips individuales en DEV, INT4). Es imprescindible usar la compuerta VAD con reinicio de estado en aplicaciones en vivo.
-- La compuerta VAD introduce un coste de aproximadamente 0,3 puntos de WER en clips limpios individuales (9,13 % frente a 8,82 %).
-- Entradas de bajo nivel: sin el AGC con puerta por sílabas, una entrada a -40 dB penaliza 9 puntos de WER en inglés en DEV.
-- Concatenación de texto: la compuerta reporta cada pausa como fin de enunciado y un stream nuevo no escribe un espacio inicial, por lo que concatenar el texto directamente pega las frases ("...his house.The municipality..."). Hay que unir con `UtteranceText` o usar el texto de `ProcessAudio`, que sí inserta un espacio.
-- Idiomas: aunque soporta 21 idiomas, las pruebas de paridad y WER documentadas se centran en ruso e inglés; no hay cifras de WER publicadas para el castellano en la información disponible.
-- Sesgos y alucinaciones: no se documentan sesgos específicos ni tasas de alucinación; como todo ASR, puede producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados.
-- Licencia MIT: permite uso comercial, pero obliga a conservar el aviso de copyright de Giga y de Silero VAD; el `LICENSE` original se copia en cada carpeta y en `licenses/GigaAM-MIT.txt`.
-- El modelo base es de 2026 según el aviso de copyright; verificar la vigencia de la versión upstream antes de desplegar en producción.
-- Esta conversión solo cambia el formato y añade cuantización; cualquier limitación del modelo original se hereda.
+- El punto débil declarado de `int4-v2/` es el ruido de otras voces en segundo plano: en inglés llega a transcribir parte del habla de fondo, mientras que `int4/` permanece más a menudo en silencio.
+- En ruido babble a 15 dB el número de errores empeora de 280 a 297 con `int4-v2` respecto a `int4`, aunque mejora en ruso (125 a 82 errores).
+- No se han medido telefonía, macOS, micrófono en directo ni los 12 idiomas sin fila en la tabla de benchmarks; el rendimiento en ellos es desconocido.
+- El repositorio es una conversión de formato y cuantización, sin reentrenamiento: hereda los sesgos y errores del modelo base.
+- Riesgo de alucinación en ASR: la transcripción puede incluir habla o texto no presentes en el audio (especialmente en inglés con voz de fondo).
+- Las builds `int4/` e `int8/` existen por compatibilidad con versiones ya publicadas de la aplicación; para nuevos despliegues se recomienda `int4-v2/`.
+- Licencia MIT en todo el paquete (pesos GigaAM y Silero VAD), sin restricciones comerciales declaradas, pero conviene conservar los ficheros `LICENSE` incluidos.
+- Repositorio con 0 descargas y 0 *likes* en el momento de la consulta y creado en diciembre de 2026: soporte de la comunidad limitado; el mantenimiento depende del autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DimQ1/gigaam-multilingual-v2-onnx
+- Repositorio en Hugging Face: https://huggingface.co/DimQ1/gigaam-multilingual-v2-onnx
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-Multilingual-v2
-- Silero VAD: https://github.com/snakers4/silero-vad
+- Silero VAD (dependencia de las builds `int4/` e `int8/`): https://github.com/snakers4/silero-vad
 - Licencia Silero VAD: https://raw.githubusercontent.com/snakers4/silero-vad/master/LICENSE
-- Repositorio VoiceType / SpeechLib (runtime C#): no disponible como URL en la información proporcionada
-- Paper de GigaAM: no disponible en la información proporcionada

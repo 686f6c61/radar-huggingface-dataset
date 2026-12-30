@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "AlElG/ZONOS3-Small-MLX",
+  "slug": "alelg-zonos3-small-mlx",
+  "author": "AlElG",
+  "url": "https://huggingface.co/AlElG/ZONOS3-Small-MLX",
+  "created_at": "2026-12-29T23:18:47.000Z",
+  "updated_at": "2026-12-29T23:22:03.000Z",
+  "license": "upstream-apache-2.0-and-separate-source-terms",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "apple-silicon",
+    "nvfp4",
+    "offline",
+    "text-to-speech",
+    "en",
+    "base_model:Zyphra/ZONOS3-Small",
+    "base_model:finetune:Zyphra/ZONOS3-Small",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 40303251528,
+  "storage_human": "40.3 GB",
+  "context_length": null,
+  "base_model": "Zyphra/ZONOS3-Small",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

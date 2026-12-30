@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "marinarosa/caipirinha-1.2-GGUF",
+  "slug": "marinarosa-caipirinha-1-2-gguf",
+  "author": "marinarosa",
+  "url": "https://huggingface.co/marinarosa/caipirinha-1.2-GGUF",
+  "created_at": "2026-12-29T21:40:19.000Z",
+  "updated_at": "2026-12-29T21:40:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "lora",
+    "tool-output",
+    "log-distillation",
+    "en",
+    "base_model:openbmb/MiniCPM5-1B",
+    "base_model:adapter:openbmb/MiniCPM5-1B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22413312,
+  "parameters_human": "22.4M",
+  "storage_bytes": 831716352,
+  "storage_human": "832 MB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM5-1B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

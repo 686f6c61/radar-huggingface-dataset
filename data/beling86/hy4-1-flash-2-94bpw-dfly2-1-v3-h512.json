@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": 15607723133,
   "parameters_human": "15.61B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Beling86/Hy4.1-Flash-3.0BPW",
+  "renamed_at": "2026-12-30T02:50:30.991Z",
   "benchmarks": [],
   "sources": []
 }

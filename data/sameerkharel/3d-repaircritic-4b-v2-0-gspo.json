@@ -60,5 +60,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Models by Samir Kharel - Hugging Face",
+      "url": "https://huggingface.co/models?author=sameerkharel&sort=modified",
+      "snippet": "Featherless AI · Fireworks · fal · Cohere · Together AI · CoreWeave. + 12 + 14 + ... sameerkharel/3D-RepairCritic-4B-v2.0-GSPO. Image-Text-to-Text • Updated about ..."
+    }
+  ]
 }

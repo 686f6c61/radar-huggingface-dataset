@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Ocean_R1_7B_Instruct-GGUF",
+  "slug": "mradermacher-ocean_r1_7b_instruct-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Ocean_R1_7B_Instruct-GGUF",
+  "created_at": "2025-04-30T16:42:24.000Z",
+  "updated_at": "2026-12-30T01:25:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:minglingfeng/Ocean_R1_7B_Instruct",
+    "base_model:quantized:minglingfeng/Ocean_R1_7B_Instruct",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 185,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146887680,
+  "storage_human": "68.1 GB",
+  "context_length": 128000,
+  "base_model": "minglingfeng/Ocean_R1_7B_Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

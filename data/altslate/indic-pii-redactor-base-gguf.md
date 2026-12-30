@@ -2,107 +2,113 @@
 
 ## Resumen
 
-`altslate/indic-pii-redactor-base-GGUF` es la version en formato GGUF del modelo `altslate/indic-pii-redactor-base`, un encoder de 306.939.648 parametros (aproximadamente 307M) especializado en deteccion de datos personales (PII) en texto en ingles, hindi, hinglish y seis idiomas indicos adicionales (marati, bengali, tamil, telugu, gujarati y kannada). Lo desarrolla Altslate Labs y su proposito es localizar y enmascarar informacion personal india antes de enviar texto a registros, sistemas de analitica o a un LLM.
+`altslate/indic-pii-redactor-base-GGUF` es la version cuantizada en formato GGUF del modelo `altslate/indic-pii-redactor-base`, un encoder de 306.939.648 parametros (~307M) especializado en deteccion y redaccion de datos personales indios (PII) para su uso con llama.cpp. Lo publica el usuario altslate el 27 de diciembre de 2026 y esta pensado para enmascarar informacion sensible antes de escribir logs, hacer analitica o enviar texto a un LLM, con ejecucion local, incluso en CPU.
 
-El modelo detecta 16 tipos de entidades: Aadhaar, PAN, GSTIN, IFSC, UPI ID, numero de cuenta bancaria, telefono, voter ID, pasaporte, carnet de conducir, matricula de vehiculo, codigo PIN, nombre, direccion, correo electronico y fecha de nacimiento. Es relevante porque ofrece una alternativa Apache-2.0, ejecutable en CPU propia mediante llama.cpp, frente a modelos PII genericos que no conocen identificadores especificos del contexto indio.
+El modelo cubre 16 tipos de entidad: Aadhaar, PAN, GSTIN, IFSC, UPI ID, cuenta bancaria, telefono, voter ID, pasaporte, permiso de conducir, numero de vehiculo, codigo PIN, nombre, direccion, correo electronico y fecha de nacimiento. Soporta ingles, hindi, hinglish, marathi, bengali, tamil, telugu, gujarati y kannada. No es un modelo conversacional: llama.cpp ejecuta el encoder y devuelve un vector por token, y un cliente Python (`redact.py`) aplica las ultimas capas y convierte esos vectores en etiquetas.
 
-Esta version GGUF no es un modelo conversacional: llama.cpp ejecuta el encoder y devuelve un vector por token, y el script cliente `redact.py` (que depende solo de numpy) aplica las capas finales almacenadas en `head.npz` y convierte esos vectores en etiquetas.
+Es relevante ahora porque la deteccion de PII en textos indios e hinglish es un problema poco cubierto por los NER multilingues genericos, y este modelo ofrece una alternativa Apache-2.0 de 307M ejecutable en hardware modesto. El propio autor advierte, sin embargo, que el rendimiento en nombres es debil (69% en ingles, 14% en escritura nativa y mixta en el benchmark IndicPIIDetX), por lo que recomienda complementarlo o usar CobuildX Indic PII 58M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer para token-classification (base: altslate/indic-pii-redactor-base) |
+| Arquitectura | Encoder (transformer) usado como extractor de rasgos por token; la model card no detalla la arquitectura interna |
 | Parametros totales | 306.939.648 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens configurados en llama-server; el modelo fue entrenado con secuencias de hasta 256 tokens |
-| Tipos de cuantizacion | Q8_0 y F16 |
-| Idiomas soportados | en, hi, mr, bn, ta, te, gu, kn (mas hinglish en el texto de la model card) |
+| Longitud de contexto | 8192 tokens configurados en servidor (`-c 8192`); entrenado con hasta 256 tokens |
+| Tipos de cuantizacion | F16 y Q8_0 |
+| Idiomas soportados | en, hi, mr, bn, ta, te, gu, kn (ademas de hinglish, segun la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (encoder) + head.npz (cabezal en float32) |
+| Formato de pesos | GGUF (`indic-pii-redactor-base-Q8_0.gguf`, `indic-pii-redactor-base-F16.gguf`), mas `head.npz` y `redact.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 307M de parametros utilizado como backbone de NER/token-classification. En lugar de generar texto, produce una etiqueta por token tras aplicar las capas finales de clasificacion, que en esta version GGUF se distribuyen aparte en el archivo `head.npz`. La conversion a GGUF se realizo con `convert_hf_to_gguf.py` de llama.cpp sin reentrenar nada: los pesos del encoder son identicos a los del modelo original en PyTorch.
+La model card describe el modelo como un encoder de 307M parametros que en llama.cpp se ejecuta con `--embedding --pooling none`, devolviendo un vector por token. Las capas finales se distribuyen aparte en `head.npz` y se aplican desde el cliente `redact.py` para convertir esos vectores en etiquetas de token-classification. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
 
-Los datos de entrenamiento, la composicion exacta del dataset y los detalles de refinamiento (RLHF/DPO u otros) no se especifican en esta model card; la informacion remite al card del modelo base `altslate/indic-pii-redactor-base`. Se sabe que se evaluo frente a los conjuntos publicos `indiapii-bench` (969 textos) y `ylemis` (4462 textos), que se usaron para identificar debilidades pero no para entrenar. El modelo fue probado con llama.cpp b12282.
+Como innovacion practica, el formato permite inferencia local de un clasificador de PII sin GPU: con el archivo Q8_0 en 4 hilos de CPU ARM (NVIDIA DGX Spark) y cliente incluido, un mensaje de mediana 167 caracteres tarda una mediana de 38 ms (95% por debajo de 107 ms). El modelo esta entrenado con secuencias de hasta 256 tokens, por lo que documentos largos deben dividirse en pasajes. Si el servidor devuelve numeros invalidos, `redact.py` se detiene con error para no dar por limpio un texto que no lo esta.
 
 ## Capacidades
 
-- Deteccion de entidades PII en texto: 16 tipos (Aadhaar, PAN, GSTIN, IFSC, UPI ID, cuenta bancaria, telefono, voter ID, pasaporte, carnet de conducir, matricula, codigo PIN, nombre, direccion, correo y fecha de nacimiento).
-- Salida con offsets de caracteres (`spans`) y funcion de enmascarado directo (`redact`) mediante `redact.py`.
-- Soporte multilingue en 8 idiomas: ingles, hindi, marati, bengali, tamil, telugu, gujarati y kannada, ademas de hinglish.
-- Ejecucion local sobre CPU mediante llama.cpp, con el servidor en modo `--embedding --pooling none`.
-- Verificacion de integridad: si el servidor devuelve numeros invalidos, `redact.py` aborta con error en lugar de tratar el texto como limpio.
-- No soporta generacion de texto, chat, tool calling ni modo thinking.
+- Deteccion de 16 tipos de PII india: Aadhaar, PAN, GSTIN, IFSC, UPI ID, cuenta bancaria, telefono, voter ID, pasaporte, permiso de conducir, numero de vehiculo, codigo PIN, nombre, direccion, correo electronico y fecha de nacimiento.
+- Redaccion de texto devolviendo el texto con etiquetas entre corchetes (por ejemplo, `Mera PAN [PAN] hai, call [PHONE]`) o posiciones (`spans`) de cada entidad.
+- Cobertura multilingue: ingles, hindi, hinglish, marathi, bengali, tamil, telugu, gujarati y kannada.
+- Clasificacion por token (token-classification) con precision de caracteres.
+- Cliente Python (`redact.py`) que solo requiere numpy y habla con un servidor llama-server.
+- No es un modelo de chat y no ofrece generacion de texto, tool calling, razonamiento ni capacidades de agente.
 
 ## Casos de uso
 
-- Desidentificacion previa a envio a LLM: pasar los mensajes por `redact.py` con el modelo en servidor local para sustituir Aadhaar, PAN o telefonos por marcadores como `[PAN]` antes de enviarlos a una API externa.
-- Sanitizacion de logs y trazas de aplicacion: procesar por lotes los mensajes registrados (fragmentos de unos 167 caracteres, ~38 ms de mediana en Q8_0) para eliminar identificadores personales antes de almacenarlos o enviarlos a sistemas de analitica.
-- Cumplimiento de privacidad en atencion al cliente: enmascarar datos personales en conversaciones de soporte en hindi, hinglish o ingles antes de que las transcriba un sistema de QA o de que se reenvien a otro modelo.
-- Preprocesado para pipelines de datos y datasets: anonimizar corredores de texto en bengali, tamil o telugu antes de agregarlos o compartirlos con terceros.
-- Aplicacion de escritorio o movil en entorno local: al requerir solo numpy y un servidor llama.cpp, permite proteger datos en equipos sin GPU; la model card reporta 38 ms de mediana con Q8_0 en 4 hilos ARM (NVIDIA DGX Spark).
-- Filtro en formularios y mensajes de usuario de una aplicacion india: detectar y resaltar antes de persistir identificadores como GSTIN, IFSC o UPI ID que un usuario haya introducido en campos no previstos.
+- Enmascarado previo a logs y analitica: antes de persistir mensajes de usuario o trazas de aplicacion, el modelo detecta Aadhaar, PAN, telefonos y correos y los sustituye por etiquetas, evitando almacenar datos personales bajo la licencia Apache-2.0.
+- Anonimizacion de prompts antes de llamar a un LLM: se redacta el texto del usuario en local con `redact.py` y se envia al modelo generativo solo el texto con marcadores como `[PAN]` o `[PHONE]`.
+- Atencion al cliente por chat en hindi o hinglish: el modelo reconoce numeros de telefono y documentos en mensajes mixtos de escritura latina y devanagari, con latencia mediana de 38 ms por mensaje de ~167 caracteres en CPU.
+- Cumplimiento normativo en backend de pagos o banca: detecta IFSC, UPI ID, cuentas bancarias y GSTIN en formularios o logs de transacciones antes de exportarlos a sistemas de analitica.
+- Procesado por lotes en CPU sin GPU: con Q8_0 (341 MB) y llama-server en modo embedding se pueden procesar documentos divididos en pasajes de hasta 256 tokens en servidores sin acelerador.
+- Prefiltrado de PII en datasets de investigacion: identificar y redactar datos personales en corpus de texto indio antes de aplicar tecnicas de anonimizacion adicionales o publicar el dataset.
+- Integracion como paso de saneamiento en pipelines CI/CD de aplicaciones: comprobar que fixtures y logs de pruebas no contienen datos personales antes de empaquetar artefactos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre conjuntos de desarrollo (no son los tests finales) y comparacion con modelos PII en GGUF:
-
-| Conjunto | Metrica | Original (PyTorch) | F16 | Q8_0 |
-|---|---|---|---|---|
-| Dev en/hi/hinglish, 500 mensajes | recall / precision | 0.998 / 0.994 | 0.998 / 0.994 | 0.998 / 0.994 |
-| Dev seis idiomas, 300 | recall / precision | 0.984 / 0.987 | 0.984 / 0.987 | 0.984 / 0.987 |
-| Dev seis idiomas con nombres no vistos, 300 | recall / precision | 0.859 / 0.983 | 0.859 / 0.983 | 0.859 / 0.983 |
-| indiapii, 969 textos | F1 | 0.952 | 0.952 | 0.952 |
-| ylemis, 4462 textos | F1 | 0.983 | 0.983 | 0.983 |
-
-Comparativa con otros modelos PII pequenos (mitades de desarrollo, precision / recall / F1 a nivel de caracter):
-
-| Modelo | indiapii | ylemis |
+| Modelo | indiapii (F1) | ylemis (F1) |
 |---|---|---|
-| small (141M) | 0.963 / 0.981 / 0.972 | 0.993 / 0.931 / 0.961 |
-| base (307M, este modelo) | 0.912 / 0.997 / 0.952 | 0.968 / 0.998 / 0.983 |
-| Kavach-PII-270M (F16) | 0.900 / 0.968 / 0.933 | 0.999 / 0.985 / 0.992 |
-| PII-Tracer (0.6B, F16) | 0.854 / 0.998 / 0.920 | 0.865 / 0.999 / 0.927 |
+| our small (141M) | 0.972 | 0.961 |
+| este modelo (base, 307M) | 0.952 | 0.983 |
+| Kavach-PII-270M (F16) | 0.933 | 0.992 |
+| PII-Tracer (0.6B, F16) | 0.920 | 0.927 |
+
+Resultados en las mitades de desarrollo de `indiapii-bench` y `ylemis`, precision por caracteres en los tipos cubiertos por cada modelo. El modelo ofrece la misma puntuacion en F16 y Q8_0 que la version original en PyTorch: 0.998 de recall y 0.994 de precision en el conjunto de desarrollo ingles/hindi/hinglish (500 mensajes), 0.984 / 0.987 en el conjunto de seis lenguas (300), 0.859 / 0.983 con nombres no vistos (300), y 0.952 / 0.983 de F1 en indiapii y ylemis respectivamente.
+
+Benchmark IndicPIIDetX (desarrollo, ocho idiomas, 1.282 documentos, 14 tipos, evaluado el 27 de diciembre de 2026):
+
+| Modelo | Precision / recall / F1 | Nombres ingles | Nombres nativos y mixtos | Nombres romanizados | Documentos sin PII con falsos positivos |
+|---|---|---|---|---|---|
+| Este modelo | 0.733 / 0.514 / 0.604 | 69% | 14% | 27% | 54% |
+| CobuildX Indic PII 58M | 0.948 / 0.920 / 0.934 | 99% | 89% | 100% | 17% |
+| Chitragupta | 0.891 / 0.975 / 0.931 | 100% | 100% | 99% | 53% |
+| Kavach-PII-270M | 0.878 / 0.729 / 0.797 | 95% | 74% | 88% | 11% |
+
+Segun el autor, la deteccion de numeros de identificacion, telefonos, correos y direcciones se mantiene bastante mejor que la de nombres, pero en nombres es debil.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: Q8_0 ocupa 341 MB en disco y F16 629 MB; puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: cualquier GPU con mas de 1 GB de memoria libre es suficiente; no requiere A100, H100 ni RTX 4090.
-- GPU de consumo: cabe con holgura en cualquier GPU consumer.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--embedding --pooling none`, `-c 8192 -b 8192 -ub 8192`) y `redact.py` como cliente Python (solo numpy). Ollama y LM Studio no sirven solos porque no aplican el cabezal de clasificacion.
-- Latencia reportada: mediana de 38 ms por mensaje (mediana de 167 caracteres), con el 95% por debajo de 107 ms, en Q8_0 con 4 hilos ARM (NVIDIA DGX Spark), cliente incluido.
-- En documentos largos hay que trocear en pasajes de hasta 256 tokens, que es la longitud de entrenamiento.
+- VRAM/tamano: Q8_0 ocupa 341 MB y F16 ocupa 629 MB; el repositorio completo ocupa 1.0 GB. La ejecucion en CPU es viable.
+- CPU: medida una latencia mediana de 38 ms por mensaje (95% bajo 107 ms) con Q8_0 en 4 hilos ARM en NVIDIA DGX Spark, incluyendo cliente.
+- GPU: no disponible; no se han publicado requisitos ni pruebas con GPU concretas.
+- Consumer GPU: no hay datos especificos, aunque el tamano de los ficheros (341/629 MB) permite alojarlos sin dificultad en cualquier GPU de consumo.
+- Despliegue: llama-server con `--embedding --pooling none -c 8192 -b 8192 -ub 8192`, mas el cliente `redact.py` (solo requiere numpy y huggingface_hub para la descarga). Ollama y LM Studio no pueden usar estos ficheros por si solos porque no funciona como modelo de chat.
+- Longitud de pasaje: dividir documentos largos en pasajes, ya que el modelo se entreno con hasta 256 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cobertura | indiapii F1 | ylemis F1 | Licencia |
-|---|---|---|---|---|---|
-| indic-pii-redactor-base (este) | 307M | 16 tipos, 8 idiomas | 0.952 | 0.983 | Apache-2.0 |
-| indic-pii-redactor-small | 141M | 3 idiomas (en, hi, hinglish) | 0.972 | 0.961 | no disponible en esta ficha (repo Apache-2.0 en el original) |
-| Kavach-PII-270M | 270M | 52 tipos, incluye organizaciones | 0.933 | 0.992 | licencia Gemma |
-| PII-Tracer | 0.6B | multilingue general | 0.920 | 0.927 | no disponible |
+| Modelo | Parametros | Licencia | F1 indiapii | F1 ylemis | F1 IndicPIIDetX | Notas |
+|---|---|---|---|---|---|---|
+| Este modelo (base, 307M, GGUF) | 307M | Apache-2.0 | 0.952 | 0.983 | 0.604 | 16 tipos, debil en nombres |
+| altslate indic-pii-redactor-small | 141M | Apache-2.0 | 0.972 | 0.961 | no disponible | mitad de tamano, menor recall |
+| Kavach-PII-270M | 270M | licencia Gemma | 0.933 | 0.992 | 0.797 | 52 tipos, incluye organizaciones |
+| PII-Tracer | 0.6B | no disponible | 0.920 | 0.927 | no disponible | modelo multilingue general |
+| CobuildX Indic PII 58M | 58M | Apache-2.0 | no disponible | no disponible | 0.934 | muy fuerte en nombres |
 
-Kavach-PII-270M rinde mejor en ylemis y cubre mas tipos, pero su licencia es la de Gemma; este modelo es Apache-2.0. PII-Tracer casi no pierde entidades, pero enmascara mas texto no sensible.
+Kavach-PII-270M obtiene mejor F1 en ylemis (0.992) y detecta organizaciones, pero su licencia es la de Gemma. PII-Tracer tiene muy alto recall pero oculta mas texto ordinario y no esta orientado especificamente a identificadores indios. CobuildX Indic PII 58M, aunque mucho mas pequeno, supera ampliamente a este modelo en IndicPIIDetX, especialmente en nombres.
 
 ## Limitaciones y advertencias
 
-- Confunde numeros de pedido o factura con identificadores: oculta 280 de 280 numeros de pedido de indiapii (la version small oculta el 39%).
-- Bajo recall con nombres en escritura nativa no vistos en entrenamiento: solo el 31% de los caracteres se detectan, frente al 97% con nombres comunes.
-- No tiene etiquetas para organizaciones, lugares, IDs de salud ni IDs de cliente o cuenta.
-- Enmascara numeros que solo se parecen a un Aadhaar; no debe usarse como unico mecanismo en escenarios con consecuencias legales o de seguridad.
-- No funciona como modelo de chat: necesita llama.cpp en modo embedding y el cliente `redact.py`; no es usable directamente en Ollama ni en LM Studio.
-- Longitud de entrenamiento limitada a 256 tokens; documentos mas largos requieren troceado manual.
-- Los resultados de la tabla son de conjuntos de desarrollo, no de tests finales; los tests finales estan en el card del modelo base.
-- Numero de descargas y likes en el Hub: 0 en el momento de la consulta, lo que indica que es una publicacion muy reciente.
+- La model card incluye un aviso explicito: no confiar en este modelo para detectar nombres. Solo encuentra el 69% de los nombres en ingles y el 14% en escritura nativa y mixta segun IndicPIIDetX.
+- Alto ratio de falsos positivos en documentos sin PII: el 54% de los documentos sin datos personales son marcados con alguna entidad en IndicPIIDetX.
+- No funciona como modelo de chat: Ollama y LM Studio no pueden usarlo por si solos, y hay que aplicar `head.npz` desde `redact.py`.
+- Entrenado con hasta 256 tokens, por lo que textos largos deben dividirse en pasajes.
+- Si el servidor devuelve numeros invalidos, el cliente lanza error y no devuelve el texto como si estuviera limpio.
+- Rendimiento inferior en precision global en IndicPIIDetX (F1 0.604 frente a 0.934 de CobuildX Indic PII 58M), lo que supone un riesgo relevante en entornos regulados si se usa como filtro unico.
+- No cubre organizaciones entre sus 16 etiquetas, a diferencia de Kavach.
+- Licencia Apache-2.0, que permite uso comercial, a diferencia de Kavach-PII-270M con licencia Gemma.
+- Los demas resultados presentados por el autor son de conjuntos de desarrollo, no de test finales.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/altslate/indic-pii-redactor-base-GGUF
-- Modelo base: https://huggingface.co/altslate/indic-pii-redactor-base
-- Version small GGUF: https://huggingface.co/altslate/indic-pii-redactor-small-GGUF
-- Dataset indiapii-bench: https://huggingface.co/datasets/maskflow-ai/indiapii-bench
-- Dataset ylemis: https://huggingface.co/datasets/Pranshurs/ylemis-india-pii-benchmark
-- Modelo comparado Kavach-PII-270M-GGUF: https://huggingface.co/inboxpraveen/Kavach-PII-270M-GGUF
-- Modelo comparado PII-Tracer-GGUF: https://huggingface.co/perplexity-ai/PII-Tracer-GGUF
+- Modelo GGUF: https://huggingface.co/altslate/indic-pii-redactor-base-GGUF
+- Modelo base original: https://huggingface.co/altslate/indic-pii-redactor-base
+- Modelo small: https://huggingface.co/altslate/indic-pii-redactor-small-GGUF
+- CobuildX Indic PII 58M: https://huggingface.co/CobuildX-AI/cbx-indic-pii-extractor-58M
+- Benchmark IndicPIIDetX: https://huggingface.co/datasets/CobuildX-AI/IndicPIIDetX
+- Benchmark indiapii: https://huggingface.co/datasets/maskflow-ai/indiapii-bench
+- Benchmark ylemis: https://huggingface.co/datasets/Pranshurs/ylemis-india-pii-benchmark
+- Kavach-PII-270M-GGUF: https://huggingface.co/inboxpraveen/Kavach-PII-270M-GGUF
+- PII-Tracer-GGUF: https://huggingface.co/perplexity-ai/PII-Tracer-GGUF

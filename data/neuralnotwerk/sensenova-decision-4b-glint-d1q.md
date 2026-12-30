@@ -2,106 +2,101 @@
 
 ## Resumen
 
-SenseNova-Decision-4B-Glint-d1q es una conversión cuantizada a 8 bits del modelo SenseNova-Decision-4B de SenseNova, publicada por NeuralNotwerk para el Glint Decision Server (`gds`). Se trata de un modelo de decisión y clasificación de texto que responde preguntas tipadas (`noul`, `choice` y `score`) sobre un estado o contexto dado, y que está diseñado para ejecutarse sobre hardware de matrices enteras de Intel, AMD y NVIDIA, así como en CPU.
+SenseNova-Decision-4B-Glint-d1q es una conversión cuantizada del modelo sensenova/SenseNova-Decision-4B publicada por NeuralNotwerk el 27 de diciembre de 2026. No es un modelo de generación de texto al uso: es un modelo de decisión tipada que responde preguntas estructuradas (`noul`, elección, puntuación, cajas delimitadoras y intervalos temporales) sobre un estado, imágenes o vídeo. El autor lo empaqueta en el formato entero `d1q` para su servidor de decisión Glint (`gds`), que ejecuta la inferencia sobre hardware de matrices enteras de Intel, AMD y NVIDIA, o bien en CPU.
 
-La build reencodea 200 matrices del trunk como códigos enteros de 8 bits (almacenados como 208 lineales enteros), dejando en coma flotante el embedding, la cabeza de clasificación de 255 filas, las normas y algunos componentes del gated-delta-net y de la atención. Frente al original, esta versión elimina la torre de visión y las dos cabezas de localización (cajas y tramos temporales), por lo que solo procesa texto.
+Los pesos derivan del modelo base SenseNova-Decision-4B (unos 4.000 millones de parámetros) y se han re-codificado 200 matrices del tronco en códigos de 8 y 4 bits, enteros o flotantes, almacenados como 208 lineales enteras. Todos los formatos están calibrados con GPTQ sobre estadísticas de activaciones de peticiones reales; ningún peso se ha redondeado de forma ingenua. El repositorio ocupa 54,3 GB y contiene seis variantes de cuantización, además de la torre de visión sin cuantizar en un archivo aparte.
 
-Su relevancia radica en que demuestra una cuantización GPTQ de activaciones y pesos a 8 bits calibrada con tráfico real de decisión (161 peticiones, 401 preguntas, 345.467 tokens) que conserva el comportamiento del modelo en float32 con una diferencia media de 0,0101 a 0,0108 en los backends evaluados, a cambio de cambiar entre el 0,8 % y el 2,5 % de las decisiones en umbrales de 0,5.
+La relevancia es doble: por un lado demuestra un pipeline de calibración y empaquetado para formatos enteros de baja precisión con métricas explícitas de deriva frente al modelo en float32; por otro, ofrece una alternativa de despliegue economico (6,13 GB en w8a8) para tareas de clasificación y localización con modelo de 4B, con soporte declarado para SYCL, HIP, CUDA, Vulkan, Metal y NPU Rockchip RK3588.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Trunk híbrido de 32 capas con atención completa cada cuarta capa y bloques gated-delta-net; cabeza de clasificación separada de 255 filas |
-| Parametros totales | 4B (modelo base); el tamaño del repo es de 6,1 GB |
+| Arquitectura | no disponible en detalle; el modelo base es de tipo transformer con tronco con secciones `gdn` y atención, más torre de visión y cuatro cabezas de localización (cajas y tramos temporales) |
+| Parametros totales | ~4B (según el nombre del modelo base, no confirmado en la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A8: pesos de 8 bits por activaciones de 8 bits (formato `d1q`, 208 lineales enteros) |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`sensenova-decision-4b-w8a8.d1q.safetensors`); solo ejecutable en Glint Decision Server |
+| Tipos de cuantizacion | int8 x int8 (w8a8), int4 x int8 (w4a8), int4 x int4 mixto con secciones críticas en int8 (`int4`), int4 x int4 completo (`int4-all`), FP8 (E4M3) x FP8; todas calibradas con GPTQ |
+| Idiomas soportados | inglés y chino (en, zh) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.d1q.safetensors` (formato propio de Glint Decision Server), más `sensenova-decision-4b.vision.safetensors` sin cuantizar para la torre de visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SenseNova-Decision-4B es un transformer híbrido de 32 capas en el que cada cuarta capa aplica atención completa sobre la secuencia y el resto de bloques emplean gated-delta-net, junto con matrices de proyección de feed-forward y una cabeza de clasificación separada de 255 filas. En esta build se mantienen en entero las proyecciones de gated-delta-net y atención y las matrices de feed-forward de las 32 capas; permanecen en float el embedding, la cabeza de clasificación, las normas, la convolución del gated-delta-net, las puertas, la recurrencia, la norma de salida y los productos de atención.
+La model card no describe el entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO). Lo que sí detalla es el proceso de conversión: 200 matrices del tronco se re-codifican en 8 y 4 bits, enteras o flotantes, empaquetadas como 208 lineales enteras. GPTQ resuelve cada código de peso contra estadísticas de activación de peticiones reales y los escalares de peso salen de una búsqueda sobre esas mismas estadísticas. En los archivos enteros, el factor de paso de entrada se calibra por matriz; en los de coma flotante, el paso se toma en tiempo de ejecución del mayor valor de cada fila, y los pesos se resuelven contando el ruido que añade ese esquema.
 
-La cuantización se realizó mediante GPTQ: cada código se resolvió contra estadísticas de activación obtenidas de 161 peticiones reales de decisión (401 preguntas y 345.467 tokens, con una matriz Hessiana sobre 102.446 filas de tokens por cada entrada) y ninguna ponderación fue redondeada. La build se generó desde la revisión `f48ea9667c425ceb47a5caff4fcd4946a59f1020` del modelo original, ejecutando la referencia con transformers 5.7.0 y torch 2.11.0, mientras que el original fija transformers 5.13.1. No se aplicó ecualización de canales. Las peticiones de calibración se seleccionaron mediante una regla escrita que ajusta el presupuesto de tokens y que está documentada en `docs/sensenova.md` del repositorio de Glint.
+La variante `int4` reparte la precisión de forma asimétrica: las matrices int4 x int4 cubren el 44 % del trabajo de multiplicación y el 15 % del archivo (salidas de feed-forward en capas L8-L30 y entradas de feed-forward en L9-L30), mientras que el 56 % restante del cómputo y el 37 % del archivo permanecen en int8 x int8 (capas `gdn_out` y `gdn_in` pares, entradas y salidas de feed-forward de borde y proyecciones de atención en L3, L7, L11... L31). La torre de visión, su proyector y las cuatro cabezas de localización se distribuyen aparte, sin cuantizar, con los bytes originales del modelo base (682 MB); solo son necesarias para imágenes y vídeo.
 
 ## Capacidades
 
-- Clasificación de texto y respuesta de preguntas tipadas sobre un estado: `noul` (sí/no), `choice` (de 1 a 255 opciones) y `score` (de 1 a 10 niveles entregados como array).
-- Modelo de decisión orientado a puntuación con umbral configurable y perfil de respuesta `raw`, el predeterminado del original.
-- Ejecución sobre backends CPU, CUDA, HIP, SYCL y Vulkan a través de Glint Decision Server.
-- Soporte multilingüe en inglés y chino.
-- Modelo solo de texto: no procesa imagen ni vídeo, y no atiende preguntas `box` ni `temporal_grounding` (devuelve HTTP 400).
-- Sin soporte documentado de tool calling, function calling ni razonamiento multi-paso.
+- Clasificación de texto con `pipeline_tag: text-classification` sobre preguntas tipadas.
+- Preguntas de tipo `noul` (sí/no o nulo), elección entre opciones y puntuación (`score`).
+- Localización espacial mediante cajas delimitadoras y localización temporal mediante intervalos (tramos temporales).
+- Respuesta sobre estados, imágenes y vídeo, siempre que se cargue el archivo de visión con `--vision`.
+- Modelo de decisión, no de chat: no se documenta generación libre de texto ni razonamiento multi-paso.
+- Soporte multilingüe limitado a inglés y chino.
+- No se documenta tool calling, function calling ni modo de razonamiento explícito.
+- Ejecución nativa en matriz entera en SYCL (Intel), HIP (AMD), CUDA (NVIDIA hasta Ada) y Vulkan; en CUDA para Blackwell la w8a8 es nativa pero no se ha probado; NVFP4 solo sería nativo en Blackwell y el autor declara no haberlo ejecutado nunca allí.
 
 ## Casos de uso
 
-- Clasificación binaria de textos candidatos o solicitudes en pipelines de moderación: el modelo responde preguntas `noul` sobre un estado y permite aplicar un umbral alejado de 0,5 para compensar la variación entre backends.
-- Enrutamiento entre opciones acotadas: con preguntas `choice` de hasta 255 opciones se puede seleccionar la categoría de una petición o de un documento sin reentrenar la cabeza de salida.
-- Priorización mediante puntuaciones graduadas: las preguntas `score` de 1 a 10 niveles permiten ordenar tickets, leads o solicitudes según un criterio definido en la propia petición.
-- Evaluación de prompts y modelos con hardware heterogéneo: al descargar la inferencia sobre matrices enteras, permite verificar en CPU, GPU Intel, AMD y NVIDIA que el comportamiento numérico se mantiene, con sumas enteras idénticas bit a bit a la simulación en Python (208 de 208 productos de una petición de referencia).
-- Despliegue en entornos sin GPU: el backend CPU ejecuta el modelo a unos 44 tokens por segundo en 10 hilos ocupados, suficiente para volúmenes bajos de decisiones por lotes.
-- Servicio de decisión de baja latencia: con una mediana de 132 ms en CUDA (RTX 4090) para peticiones de menos de 1.500 tokens y 8.030 tokens por segundo, es adecuado para clasificación en línea de contenido corto.
-- Investigación sobre cuantización W8A8 calibrada con datos reales: la build incluye la receta de generación (`RECIPE.md`) y perfiles de error respecto a float32, lo que sirve de referencia para evaluar el impacto de la cuantización de activaciones en arquitecturas híbridas.
+- Moderación y clasificación de contenido: el modelo responde preguntas tipadas de elección y puntuación sobre un estado de texto, de modo que se pueden integrar umbrales de decisión en un pipeline de moderación en tiempo real con la variante w8a8 de 6,13 GB.
+- Detección espacial en imágenes industriales: cargando la torre de visión (`--vision`), el modelo devuelve cajas delimitadoras sobre una imagen; encaja en inspección visual de línea de producción donde solo se requiere localizar, no describir.
+- Segmentación temporal de vídeo: las cabezas de intervalos permiten marcar tramos de interés en un vídeo, por ejemplo para resaltar eventos en grabaciones de vigilancia o de partidos con inferencia sobre GPU de gama media.
+- Enrutado y triaje de tickets: el modelo emite una elección entre categorías cerradas sobre el estado del ticket, lo que permite construir un clasificador de enrutado de bajo coste (4,35 GB en `int4`) en hardware AMD o Intel sin numpy.
+- Despliegue en CPU y aceleradores embebidos: la model card cita ejecución en Vulkan y un NPU Rockchip RK3588; sirve para clasificadores locales en dispositivos de borde donde no hay GPU discreta, aceptando la latencia de 76-80 s por 106 peticiones (219.395 tokens) medida en Vulkan Intel/AMD.
+- Evaluación de cuantización en entornos de investigación: el repositorio publica, para cada archivo, la tasa de respuestas cambiadas sobre 399 peticiones (2,5 % en w8a8 hasta 12,0 % en `int4-all`), lo que lo convierte en un banco de pruebas reproducible para estudiar el efecto de la precisión entera en modelos de decisión.
+- Servicio de decisión unificado en producción: el servidor Glint expone un único endpoint que responde preguntas tipadas de clasificación, cajas y tiempos; esto simplifica la arquitectura frente a mantener modelos separados de visión, detección y clasificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos reportados son de fidelidad numérica frente al modelo original en float32, medida sobre 106 peticiones reales retiradas de la calibración (399 respuestas: 333 `noul` y 66 `choice`; 219.395 tokens):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí ofrece métricas de deriva respecto al modelo float32 sobre 399 peticiones:
 
-| Run | Diferencia media | Percentil 99 | Maximo | Decisiones cambiadas |
+| Archivo | Tamaño | Media / p99 / máximo | Respuestas cambiadas | Nota del autor |
 |---|---|---|---|---|
-| Glint, CPU | 0,0101 | 0,061 | 0,092 | 3 (0,8 %) |
-| Glint, CUDA (RTX 4090) | 0,0108 | 0,058 | 0,113 | 4 (1,0 %) |
-| Glint, HIP (Radeon AI PRO R9700) | 0,0105 | 0,071 | 0,092 | 10 (2,5 %) |
-| Glint, SYCL (Arc Pro B70) | 0,0106 | 0,065 | 0,112 | 5 (1,3 %) |
-| Glint, Vulkan (las tres tarjetas) | 0,0099 a 0,0104 | 0,062 a 0,075 | 0,08 a 0,10 | 6 a 8 |
+| w8a8 | 6,13 GB | 0,0108 / 0,075 / 0,113 | 10 de 399 (2,5 %) | dentro de sus límites |
+| w4a8 | 4,35 GB | 0,0319 / 0,198 / 0,646 | 18 de 399 (4,5 %) | fuera de sus límites |
+| int4 (mixto) | 5,34 GB | 0,0473 / 0,288 / 0,333 | 23 de 399 (5,8 %) | fuera de sus límites |
+| int4-all | 4,35 GB | 0,1119 / 0,557 / 0,624 | 48 de 399 (12,0 %) | fuera de sus límites, no recomendado |
+| fp8 (E4M3) | 6,13 GB | 0,0163 / 0,103 / 0,119 | 10 de 399 (2,5 %) | disponible en la tabla |
 
-Mediciones de velocidad para las mismas 106 peticiones (219.395 tokens), ejecutadas de una en una, con otro servicio cargado en cada tarjeta y con las GPU AMD y NVIDIA limitadas a 210 W y 150 W:
-
-| | CUDA, RTX 4090 | HIP, R9700 | SYCL, Arc Pro B70 | Vulkan, 4090 / B70 / R9700 |
-|---|---|---|---|---|
-| 106 peticiones | 27,3 s | 32,4 s | 39,0 s | 71,6 / 76,6 / 80,0 s |
-| Tokens por segundo | 8.030 | 6.760 | 5.620 | 3.070 / 2.860 / 2.740 |
-| Mediana por peticion (<1.500 tokens) | 132 ms | 142 ms | 176 ms | 331 / 336 / 357 ms |
+Tiempos medidos con w8a8 sobre 106 peticiones (219.395 tokens): 39,0 s en SYCL (Intel), 32,4 s en HIP (AMD), 27,3 s en CUDA (NVIDIA hasta Ada), 71,6 s en Metal (Apple), 76,6 s en Vulkan (Intel) y 80,0 s en Vulkan (AMD). En CPU figura como "runs, slow".
 
 ## Requisitos de hardware
 
-- Tamaño del peso cuantizado: 6,1 GB en un único archivo safetensors; no se indica la VRAM exacta necesaria para inferencia en cada backend.
-- GPU recomendadas según las mediciones publicadas: RTX 4090 (CUDA), Radeon AI PRO R9700 (HIP) y Arc Pro B70 (SYCL); también se ha validado Vulkan sobre las tres.
-- CPU: ejecución funcional a unos 44 tokens por segundo con 10 hilos ocupados.
-- No se indica si cabe en GPU de consumo; la RTX 4090 (24 GB) es la única GPU de gama de consumo citada en las pruebas y ejecuta el modelo íntegramente.
-- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`), con backends CPU, CUDA, HIP, SYCL y Vulkan; no hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 132 a 357 ms por petición de menos de 1.500 tokens y de 2.740 a 8.030 tokens por segundo según backend y tarjeta.
-- Coste computacional: el coste de una petición es el tamaño del estado multiplicado por el número de preguntas, ya que el estado se relee para cada pregunta.
-- Requisito de backend: el backend debe declarar soporte de full-attention (los cinco lo hacen).
+- VRAM estimada: 6,13 GB para w8a8 y fp8; 5,34 GB para `int4` mixto; 4,35 GB para `w4a8` y `int4-all`. Dos únicos 4,35-6,13 GB, por lo que cabe en consumer GPU de 8 GB o más de NVIDIA, AMD o Intel.
+- GPU recomendadas: NVIDIA con CUDA (hasta Ada, donde w8a8 corre nativa), AMD vía HIP, Intel vía SYCL; también Vulkan en Intel, AMD y NVIDIA. Blackwell solo soporta w8a8 de forma nativa y está sin probar. El formato `int4-all` e `int4` requieren instrucciones int4 nativas, ausentes en varios drivers.
+- Cabe en consumer GPU: sí, en cualquier tarjeta con 8 GB o más; para NVFP4 el autor advierte de que no lo ha ejecutado en Blackwell.
+- Despliegue: únicamente en Glint Decision Server (`gds`) del repositorio de NeuralNotwerk; los archivos `.d1q` no se cargan en vLLM, llama.cpp, Ollama ni TGI. La torre de visión se añade con `--vision`.
+- Latencia y throughput: 27,3 s (CUDA), 32,4 s (HIP) y 39,0 s (SYCL) para 106 peticiones y 219.395 tokens en w8a8; en Vulkan Intel 76,6 s y en Vulkan AMD 80,0 s; en CPU está marcado como lento. No hay más datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Idiomas | Licencia | Estado |
 |---|---|---|---|---|---|
-| SenseNova-Decision-4B-Glint-d1q (este) | 4B, W8A8 | no disponible | safetensors `d1q`, solo Glint | Apache 2.0 | Hugging Face, 0 descargas y 0 likes en la fecha de creación |
-| sensenova/SenseNova-Decision-4B (base) | 4B | no disponible | float original | Apache 2.0 | Hugging Face; incluye visión y cabezas de localización |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SenseNova-Decision-4B-Glint-d1q | ~4B | `d1q` (int8/int4/FP8, safetensors) | en, zh | apache-2.0 | Publicado, 0 descargas y 0 likes en el momento de la consulta |
+| sensenova/SenseNova-Decision-4B | ~4B | safetensors original en coma flotante | no disponible en la ficha | no disponible en la ficha | Modelo base sin cuantizar |
+| NVFP4 u otras conversiones int4 de modelos de 4B (p. ej. Gemma, Qwen) | ~4B | GGUF / safetensors cuántico | varios | variables | No disponible información de rendimiento comparable en esta ficha |
 
-La única comparación cuantitativa publicada es frente al modelo base en float32: la diferencia media de salida es de 0,0101 a 0,0108 según backend, con entre el 0,8 % y el 2,5 % de decisiones cambiadas en un umbral de 0,5. Dos ejecuciones correctas de la propia build en backends distintos difieren entre sí una media de 0,012 a 0,014, ligeramente más que cada una respecto al modelo en float.
+Nota: la comparación de rendimiento con alternativas está limitada porque la model card solo publica la deriva respecto a su propio modelo float32, no benchmarks estandarizados.
 
 ## Limitaciones y advertencias
 
-- No sirve entrada multimodal: imágenes, vídeo, preguntas `box` y `temporal_grounding` han sido eliminadas y se rechazan con HTTP 400; para esas tareas debe usarse el modelo original.
-- Solo se ejecuta en Glint Decision Server: no se puede cargar en frameworks estándar como transformers, vLLM o llama.cpp.
-- Existe un 128 cuantizadores de activación de 8 bits en un trunk de 32 capas, de modo que una diferencia en el último bit de un float cambia códigos y provoca que entre el 1 % y el 3 % de las decisiones cambien con umbral 0,5, con variación según el backend. La recomendación del autor es usar umbrales alejados de 0,5 o el modelo en float cuando ese margen importe.
-- No se ha medido el comportamiento de preguntas `score` sobre tráfico real: las 12 peticiones sintéticas en CPU dieron una media de 0,009 respecto a float32 sin cambios de nivel; tampoco se ha medido la simulación entera exacta más allá de 10 peticiones y falta validación con peticiones ajenas al tráfico del autor.
-- Idiomas limitados a inglés y chino; no hay datos de rendimiento en castellano.
-- El modelo es una versión cuantizada de un modelo de decisión; no se documentan evaluaciones de sesgo, robustez o alucinación.
-- Los archivos de vectores de referencia y las peticiones de calibración y evaluación son privados porque provienen de tráfico real, lo que impide reproducir la evaluación completa.
-- El repositorio presenta 0 descargas y 0 likes en la fecha de creación (27 de diciembre de 2026), por lo que no hay validación de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, con las obligaciones de atribución e inclusión de aviso de licencia.
+- El modelo solo funciona en Glint Decision Server: los pesos `.d1q` no son compatibles con otros runtimes y no se pueden reconvertir a GGUF sin pasar por el formato original en coma flotante.
+- Rustiquez de resultado: `int4-all` cambia el 12 % de las respuestas en la peor ejecución (48 de 399), y el propio autor lo desaconseja. `w4a8` e `int4` están declarados "fuera de nuestros límites" (hasta 4,5 % y 5,8 % de respuestas cambiadas) y solo se ofrecen para quien acepte esa deriva.
+- Varias combinaciones de hardware están explícitamente sin probar: CUDA en Blackwell (w8a8 nativa sin testear, NVFP4 nunca ejecutada), HIP y CUDA para `int4` y `int4-all`, Vulkan para formatos de 4 bits, y Roadchip NPU solo como opción para `int4`.
+- Idiomas limitados a inglés y chino; no hay soporte de español documentado.
+- Es un modelo de decisión, no un generador: no expresa texto, no hace razonamiento abierto ni soporta conversaciones multi-turno.
+- La torre de visión y las cabezas de localización son necesarias para imagenes y vídeo; sin `--vision` no hay localización, y no están cuantizadas.
+- Al ser un modelo de decisión sobre estados, existe riesgo de alucinación/clasificación incorrecta en entradas ambiguas; no se publican análisis de sesgo.
+- Licencia apache-2.0 permite uso comercial, pero no se ha verificado la licencia del modelo base (no disponible en la ficha).
+- El modelo tiene 0 descargas y 0 likes y fue creado dos días antes de la consulta: no hay evidencia de uso en producción.
+- La arquitectura y el entrenamiento del modelo base no están documentados en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/SenseNova-Decision-4B-Glint-d1q
+- Hugging Face: https://huggingface.co/NeuralNotwerk/SenseNova-Decision-4B-Glint-d1q
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Decision-4B
-- Repositorio del servidor Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
-- Documentación de la build en el repositorio (`docs/sensenova.md`): https://github.com/NeuralNotwerk/Glint-Decision-Server/blob/main/docs/sensenova.md
+- Repositorio del servidor: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Archivo de receta de conversión: `RECIPE.md` dentro del repositorio de Hugging Face
+- Configuración de la release: `release/sensenova_decision/config.json` y `release/native/tokenizer.json` dentro del repositorio

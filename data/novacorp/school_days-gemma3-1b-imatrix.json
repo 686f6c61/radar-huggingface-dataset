@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "NovaCorp/SCHOOL_DAYS.Gemma3-1B-iMatrix",
+  "slug": "novacorp-school_days-gemma3-1b-imatrix",
+  "author": "NovaCorp",
+  "url": "https://huggingface.co/NovaCorp/SCHOOL_DAYS.Gemma3-1B-iMatrix",
+  "created_at": "2026-12-29T14:16:55.000Z",
+  "updated_at": "2026-12-29T23:59:22.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "es",
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "school-days",
+    "psychological-drama",
+    "romance",
+    "social-simulation",
+    "visual-novel",
+    "interactive-fiction",
+    "roleplay",
+    "multiple-endings",
+    "gemma",
+    "gemma-3",
+    "rp",
+    "1b",
+    "imatrix",
+    "quantization",
+    "not-for-all-audiences",
+    "text-generation",
+    "es",
+    "en",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 999885952,
+  "parameters_human": "999.9M",
+  "storage_bytes": 3774809580,
+  "storage_human": "3.8 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "9 Best DeFi Yield Aggregators in 2027 | CoinCodex",
+      "url": "https://coincodex.com/article/37867/best-defi-yield-aggregators/",
+      "snippet": "6 days ago · The 9 best automated DeFi yield aggregator platforms in 2027 By juggling positions behind the scenes, aggregators …"
+    }
+  ]
+}

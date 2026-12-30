@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-Vedic-GGUF es una distribucion de pesos pre-cuantizados en formato GGUF del modelo base meta-llama/Llama-3.1-Instruct-8B, publicada por el usuario Mihirt10 el 27 de diciembre de 2026. La ficha corresponde a una cuantizacion experimental orientada a inferencia en equipos con recursos limitados (portatiles con 4-8 GB de VRAM y 8 GB de RAM), generada especificamente para el fork vedic-llama.cpp v1.0.0.
+Llama-3.1-8B-Instruct-Vedic-GGUF es una redistribucion en formato GGUF del modelo instructivo Llama 3.1 8B de Meta, cuantizada con un metodo propio del autor (Mihirt10) denominado "Vedic" y orientada a ejecucion en dispositivos con poca memoria (portatiles con 8 GB de RAM y GPU de 4 GB de VRAM). El modelo base es `meta-llama/Llama-3.1-8B-Instruct`, un transformer denso de 8.030.261.312 parametros con 128.000 tokens de contexto nominales.
 
-El modelo parte de Llama-3.1-8B-Instruct de Meta, un transformer decoder-only denso de 8.030.261.312 parametros con licencia llama3.1 y ventana de contexto de 128.000 tokens segun las especificaciones del modelo original. La contribucion de esta distribucion no es arquitectonica sino de cuantizacion: aplica matrices de importancia (imatrix) para reducir el tamano de los pesos a 2,78-3,07 GiB manteniendo una perplejidad en WikiText-2 competitiva con cuantizaciones estandar como Q2_K.
+El problema que aborda es el desbordamiento de memoria de las cuantizaciones estandar Q4_K_M (4,58 GiB) y Q2_K (2,96 GiB) en equipos de gama baja. Los ficheros publicados reducen el peso a 2,87 GiB (variante para 8 GB) y 3,23 GiB (variante para 16 GB), acompanados de una implementacion propia del runtime llama.cpp llamada `vedic-llama.cpp` v1.0.0 con cuantizacion de cache KV (`kv_nq4_h`) y soporte de `-fa on`.
 
-Es relevante ahora porque propone una alternativa concreta al compromiso habitual entre calidad y huella de memoria en modelos de 8B: el archivo etiquetado como "laptop-8gb" pesa 2,78 GiB, obtiene una perplejidad de 9.33 frente a 9.45 de Q2_K estandar y reporta 49.72 tok/s en generacion, un 32,3 % mas que la linea base Q2_K. El repositorio ocupa 6,5 GB en total y no registra descargas ni likes en el momento de la consulta.
+Su relevancia es limitada pero concreta: demuestra una via para desplegar un modelo de 8B en hardware de consumo con perdida controlada de perplejidad, aunque el ecosistema asociado (runtime, benchmarks y metodo) es externo al proyecto oficial de llama.cpp y la informacion publicada sobre el mismo es muy escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (modelo base Llama 3.1 8B Instruct) |
+| Arquitectura | Transformer denso (Llama 3.1, inferida del modelo base); el repositorio no documenta cambios arquitectonicos |
 | Parametros totales | 8.030.261.312 |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 128.000 tokens (segun especificaciones del modelo base) |
-| Tipos de cuantizacion | GGUF; dos variantes propietarias: vedic-laptop-8gb (2,78 GiB) y vedic-laptop-16gb (3,07 GiB), construidas con imatrix |
-| Idiomas soportados | No disponible en la informacion proporcionada (segun el modelo base, 8 idiomas oficiales) |
-| Licencia | llama3.1 |
-| Formato de pesos | GGUF (+ imatrix) |
-| Tamano del repositorio | 6,5 GB |
-| Modelo base | meta-llama/Llama-3.1-8B-Instruct |
-| Runtime objetivo | vedic-llama.cpp v1.0.0 (fork de llama.cpp) |
-| Pipeline declarado | No disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3.1 declara 128.000 tokens) |
+| Tipos de cuantizacion | GGUF cuantizado con metodo propio "Vedic"; dos ficheros: `laptop-8gb` (2,87 GiB) y `laptop-16gb` (3,23 GiB); soporte de cuantizacion de cache KV `kv_nq4_h` y Flash Attention (`-fa on`) en el runtime vedic-llama.cpp; la model card menciona `imatrix` en los tags del Hub |
+| Idiomas soportados | No disponible (no declarados en la model card del repositorio) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer decoder-only denso de 8.030.261.312 parametros. Esta distribucion no modifica el modelo, sino que produces cuantizaciones GGUF del mismo. La ficha del autor no detalla datos de entrenamiento, tokens vistos, composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponde al modelo original de Meta y no se replica aqui.
+No hay informacion sobre entrenamiento: el repositorio es una cuantizacion del checkpoint instructivo oficial de Meta (`meta-llama/Llama-3.1-8B-Instruct`) y no documenta continuacion de preentrenamiento, fine-tuning, RLHF ni DPO propios. Los unicos cambios declarados son de compresion: cuantizacion con el esquema "Vedic", proteccion de capas tempranas y tardias, y un `output.weight` adicional que, segun el autor, anade aproximadamente 0,1 GiB respecto a la barrida de benchmarks congelada (`credibility-matrix-v1.0.md`).
 
-La innovacion tecnica declarada es el metodo de cuantizacion denominado "vedic" e implementado en vedic-llama.cpp v1.0.0. Incluye el uso de imatrix (matrices de importancia por capa) y soporte en el comando de ejemplo para cache KV cuantizada con los parametros `-ctk kv_nq4_h` y `-ctv kv_nq4_h`. El autor reporta mediciones comparativas frente a dos lineas base de llama.cpp: la linea "vedic-laptop-8gb" (2,78 GiB) alcanza una perplejidad en WikiText-2 de 9.33 frente a 9.45 de Q2_K estandar y una velocidad `tg128` de 49.72 tok/s frente a 37.59 tok/s; la linea "vedic-laptop-16gb" (3,07 GiB) obtiene perplejidad 8.48 y 47.20 tok/s. Como referencia, el autor incluye Q4_K_M estandar (4.58 GiB, PPL 7.08, 44.32 tok/s) como linea base que desborda 4 GB de VRAM.
+La innovacion tecnica reclamada es doble. Por un lado, los ficheros propios: el autor reporta que su variante `laptop-8gb` obtiene menor perplejidad que el `Q2_K` estandar (9,33 frente a 9,45 en WikiText-2) con un fichero ligeramente mas pequeno (2,87 GiB frente a 2,96 GiB). Por otro lado, el runtime `vedic-llama.cpp` v1.0.0, bifurcacion/derivado de llama.cpp que anade cuantizacion de los tensores KV a 4 bits con factores de normalizacion (`kv_nq4_h`) y que el autor asocia a una implementacion de matematicas "sin multiplicadores" para IA en chip. Ninguno de estos datos ha sido verificado de forma independiente en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en varios turnos, heredada del modelo Instruct de Llama 3.1.
-- Razonamiento de un solo turno y multi-turno en el rango típico de un modelo de 8B.
-- Instrucciones en formato chat de Llama 3.1 Instruct.
-- Inferencia en GPU con offload completo (`-ngl 99`) y flash attention (`-fa on`) segun el comando de ejemplo.
-- Cache KV cuantizada a 4 bits (parametros `kv_nq4_h` en el runtime vedic-llama.cpp).
-- Capacidades de tool calling, agentes omulti-step reasoning: no verificables en la ficha del autor; se heredan de las capacidades del modelo base segun Meta, pero no se documentan pruebas en esta model card.
-- Capacidades multilenguaje: no documentadas en la model card; el modelo base Llama 3.1 soporta oficialmente 8 idiomas.
+- Generacion de texto conversacional en formato instructivo y multi-turno, heredada del checkpoint `Llama-3.1-8B-Instruct`.
+- Razonamiento general, codigo y matematicas: no hay evaluaciones publicadas en el repositorio para estas tareas, por lo que la capacidad es la del modelo base sin cambios declarados.
+- Soporte de tool calling / function calling: el modelo base Llama 3.1 lo incluye; el repositorio no aporta plantilla de chat ni confirmacion de que el formato GGUF lo preserve.
+- Uso como agente y razonamiento multi-paso: no documentado en el repositorio.
+- Capacidades multilingues: no disponibles; el repositorio no lista idiomas.
+- Modo thinking: no disponible.
+- Vision: no disponible.
+- Ejecucion local con tamano reducido: unica capacidad diferencial documentada, con dos perfiles de memoria dirigidos (4 GB VRAM / 8 GB RAM y 6 GB VRAM / 16 GB RAM).
+- Compatibilidad con endpoints del Hub (`endpoints_compatible` en los tags).
 
 ## Casos de uso
 
-- Despliegue en portatiles con 4 GB de VRAM y 8 GB de RAM: la variante "vedic-laptop-8gb" (2,78 GiB) cabe en dichos equipos, segun las mediciones del autor, mientras que Q4_K_M (4.58 GiB) desborda la VRAM y provoca swapping en portatiles de 8 GB.
-- Prototipado local de asistentes conversacionales: el modelo puede servir como asistente de chat en una maquina de escritorio economica o en un mini-PC con 8 GB de RAM, usando la variante 8gb y el runtime vedic-llama.cpp.
-- Evaluacion de cuantizaciones en entornos de investigacion: este repositorio permite reproducir las metricas de perplejidad WikiText-2 y throughput `tg128` del autor, y comparar con Q2_K y Q4_K_M estandar.
-- Inferencia con contexto largo en equipos modestos: la ventana del modelo base (128.000 tokens) permite tareas de resumen de documentos extensos siempre que la memoria disponible soporte el coste adicional del cache KV; el autor incluye cuantizacion KV a 4 bits para mitigar el consumo.
-- Despliegue en entornos de edge AI con runtime llama.cpp personalizado: los tags incluyen "edge-ai" y "endpoints_compatible", lo que apunta a uso en servidores de inferencia compatibles con la API de endpoints.
-- Generacion de codigo asistida en estaciones de desarrollo sin GPU dedicada: el modelo 8B Instruct de Llama 3.1 gestiona tareas de autocompletado y explicacion de codigo; al no haber benchmarks de codigo en la ficha, la idoneidad debe validarse empiricamente.
-- Desarrollo y pruebas de chat offline en terminal mediante `llama-completion` con el prompt indicado por el autor.
+- Asistentes locales en portatiles de 8 GB de RAM: el fichero `laptop-8gb` (2,87 GiB) permite cargar un instructivo de 8B sin recurrir a swap, algo que el autor reporta que ocurre con el `Q4_K_M` estandar (4,58 GiB).
+- Pruebas de concepto en GPU de 4 GB de VRAM: la variante pequena cabe en el presupuesto de memoria de tarjetas de gama de entrada, util para validar prompts e integraciones antes de escalar a un despliegue mayor.
+- Clasificacion y resumen de documentos en entornos sin conexion: al ejecutarse con llama.cpp sobre CPU o Metal sin llamadas a API, encaja en flujos de trabajo con datos sensibles que no pueden salir de la maquina.
+- Generacion de codigo y autocompletado en IDE local: el modelo base rinde razonablemente en tareas de programacion; la cuantizacion agresiva lo hace viable en equipos de desarrollo modestos, con revalidacion necesaria de la calidad del codigo generado.
+- Redaccion y reescritura de texto en tono conversacional: el formato instructivo del checkpoint base permite uso directo como chatbot de escritorio en herramientas lanzadas con `llama-completion`.
+- Evaluacion comparativa de cuantizaciones: el par de ficheros publicados sirve para medir el compromiso entre perplejidad (WikiText-2) y velocidad (`tg128`) frente a `Q2_K` y `Q4_K_M` en un equipo Apple Silicon, replicando la tabla del autor.
+- Experimentacion en entornos de investigacion sobre cuantizacion y caches KV de 4 bits: el tag `kv_nq4_h` y el runtime asociado permiten probar reducciones de memoria de la cache KV con el modelo base Llama 3.1 como referencia.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de perplejidad en WikiText-2 y velocidad de generacion en GPU (`tg128`, tokens por segundo) para las cuatro variantes comparadas:
+Datos publicados por el autor en la model card (equipo Apple M4 Pro, 24 GB, backend Metal GPU, metrica `tg128` en tokens por segundo y perplejidad en WikiText-2):
 
-| Archivo | Tamano | WikiText-2 PPL | tg128 (tok/s) | Dispositivo objetivo |
-|---|---:|---:|---:|---|
-| Q4_K_M estandar (referencia) | 4,58 GiB | 7.08 | 44.32 | Desborda 4 GB de VRAM; swapping en portatiles de 8 GB |
-| Q2_K estandar (referencia) | 2,96 GiB | 9.45 | 37.59 | Linea base |
-| Vedica laptop 8gb | 2,78 GiB | 9.33 | 49.72 | GPU de 4 GB de VRAM y portatiles de 8 GB de RAM |
-| Vedica laptop 16gb | 3,07 GiB | 8.48 | 47.20 | GPU de 6 GB+ de VRAM y portatiles de 16 GB |
+| Fichero | Tamano | WikiText-2 PPL | Metal GPU `tg128` |
+|---|---:|---:|---:|
+| Stock `Q4_K_M` (referencia) | 4,58 GiB | 7,08 | 44,32 tok/s |
+| Stock `Q2_K` (referencia) | 2,96 GiB | 9,45 | 37,59 tok/s |
+| `Llama-3.1-8B-Instruct-vedic-laptop-8gb.gguf` | 2,87 GiB | 9,33 | 49,72 tok/s (+32,3 % frente a Q2_K) |
+| `Llama-3.1-8B-Instruct-vedic-laptop-16gb.gguf` | 3,23 GiB | 8,48 | 47,20 tok/s (+25,6 % frente a Q2_K) |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras de PPL y throughput anteriores proceden de la model card del autor y no han sido verificadas de forma independiente.
+Advertencias sobre estos datos: el propio autor indica que los valores de perplejidad y velocidad proceden de una barrida congelada (`credibility-matrix-v1.0.md`) en la que los ficheros medidos pesaban 2,78 GiB y 3,07 GiB, mientras que los GGUF subidos en v1.0.0 anaden aproximadamente 0,1 GiB. Los numeros no son, por tanto, de los artefactos exactos publicados. No hay resultados publicados de MMLU, HumanEval, GSM8K ni otras tareas estandar, ni mediciones en GPU NVIDIA.
 
 ## Requisitos de hardware
 
-- VRAM: la variante 8gb (2,78 GiB en disco) esta disenada para caber en GPU de 4 GB de VRAM; la variante 16gb (3,07 GiB) para GPU de 6 GB o mas. El consumo real de VRAM excede al tamano del archivo por el cache KV y otros búferes; la cuantizacion KV a 4 bits reduce ese consumo.
-- GPU recomendadas: segun la ficha del autor, GPU con 4 GB de VRAM (categoria de portatiles economicos) para la variante 8gb y GPU con 6 GB o mas para la variante 16gb. No se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la informacion proporcionada.
-- Cabe en GPU de consumo: si, segun el autor cabe en equipos de 4 GB de VRAM (por ejemplo, GPUs de portatiles con esa memoria) y en portatiles con 8 GB o 16 GB de RAM.
-- Opciones de despliegue: vedic-llama.cpp v1.0.0 con el binario `llama-completion`; el uso de flags `-ngl 99 -fa on -ctk kv_nq4_h -ctv kv_nq4_h` especificos del runtime es necesario para obtener el rendimiento y el uso de memoria reportados.
-- Latencia y throughput: 49.72 tok/s (`tg128`) con la variante 8gb y 47.20 tok/s con la variante 16gb, medidos por el autor en GPU. No se documenta hardware exacto de medicion ni latencia de primer token.
+- VRAM estimada para inferencia: los propios nombres y tamano de los ficheros fijan el objetivo en 4 GB de VRAM / 8 GB de RAM para `laptop-8gb` (2,87 GiB) y 6 GB de VRAM / 16 GB de RAM para `laptop-16gb` (3,23 GiB), sin contar la cache KV cuantizada a 4 bits que usa el runtime asociado.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El autor solo publica mediciones en un Apple M4 Pro de 24 GB con backend Metal. Los tags `edge-ai` y `laptop` apuntan a iGPU y GPU de gama baja.
+- Tarjetas de consumo: si, cabe en especificaciones de 4 GB y 6 GB de VRAM con las variantes correspondientes, siempre que la cache KV se mantenga dentro del presupuesto.
+- Opciones de despliegue: `vedic-llama.cpp` v1.0.0 (runtime de referencia del autor, con `-ngl 99 -fa on -ctk kv_nq4_h -ctv kv_nq4_h`); llama.cpp generico por tratarse de GGUF (la compatibilidad de las opciones `kv_nq4_h` fuera de este runtime no esta documentada); Ollama, vLLM y TGI no aparecen en la informacion disponible.
+- Latencia y throughput estimados: segun la tabla del autor, 49,72 tok/s (`laptop-8gb`) y 47,20 tok/s (`laptop-16gb`) frente a 37,59 tok/s del `Q2_K` estandar en M4 Pro. No hay datos de latencia por peticion ni de rendimiento en CPU x86 o GPU NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL WikiText-2 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Llama-3.1-8B-Instruct-Vedic-GGUF (8gb) | 8,03 B | 128.000 tokens (base) | 9.33 | llama3.1 | Hugging Face, autor Mihirt10 |
-| Llama-3.1-8B-Instruct Q2_K estandar | 8,03 B | 128.000 tokens (base) | 9.45 | llama3.1 | llama.cpp / GGUF de terceros |
-| Llama-3.1-8B-Instruct Q4_K_M estandar | 8,03 B | 128.000 tokens (base) | 7.08 | llama3.1 | llama.cpp / GGUF de terceros |
-| Llama-3.1-8B-Instruct (original, BF16) | 8,03 B | 128.000 tokens (base) | No disponible en la ficha | llama3.1 | meta-llama en Hugging Face |
+| Modelo | Parametros | Contexto | Calidad reportada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.1-8B-Instruct-Vedic-GGUF (`laptop-8gb` / `laptop-16gb`) | 8.030 M | No disponible en el repo (base: 128.000) | WikiText-2 PPL 9,33 / 8,48; 49,72 / 47,20 tok/s en M4 Pro | llama3.1 | Hugging Face, 1461 descargas, 1 like |
+| Llama 3.1 8B Instruct GGUF stock `Q4_K_M` (referencia del autor) | 8.030 M | 128.000 (base) | WikiText-2 PPL 7,08; 44,32 tok/s en M4 Pro | llama3.1 | Amplia, multiples repos comunitarios |
+| Llama 3.1 8B Instruct GGUF stock `Q2_K` (referencia del autor) | 8.030 M | 128.000 (base) | WikiText-2 PPL 9,45; 37,59 tok/s en M4 Pro | llama3.1 | Amplia |
+| Otros instructivos GGUF de 8B para hardware de gama baja | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a distintas cuantizaciones del mismo modelo base, ya que la ficha no contiene datos sobre modelos alternativos. La comparativa con modelos de otros proveedores en el rango de 8B: no disponible.
+La comparativa se limita a las tres referencias que aparecen en la propia model card; no se han aportado datos que permitan situar el modelo frente a alternativas de 7B-9B de otros laboratorios.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion agresiva a 2,78-3,07 GiB implica perdida de calidad frente a Q4_K_M: la PPL de 9.33 y 8.48 frente a 7.08 de Q4_K_M indica un aumento de perplejidad del 20-32 %, con mayor riesgo de degradacion en razonamiento, codigo y tareas multilingues.
-- El repositorio no registra descargas ni likes en el momento de la consulta y esta vinculado a un runtime fork (vedic-llama.cpp v1.0.0) de un autor individual; no hay evidencia de validacion independiente de las mediciones.
-- Las cuantizaciones GGUF de 2-3 GiB de un modelo de 8B tienden a sufrir alucinaciones y degradacion en contextos largos; el autor no publica evaluaciones de seguridad, sesgos ni toxicidad.
-- No hay informacion sobre idiomas soportados en la ficha; debe asumirse el soporte del modelo base Llama 3.1 (8 idiomas oficiales) sin verificar con estas cuantizaciones.
-- La licencia llama3.1 impone restricciones especificas de la Llama 3.1 Community License, incluida una clausula de uso aceptable y requisitos de atribucion; para uso comercial deben revisarse los terminos de la licencia del modelo base.
-- Los parametros `-ctk kv_nq4_h` y `-ctv kv_nq4_h` son especificos de vedic-llama.cpp y pueden no ser compatibles con versiones estandar de llama.cpp, vLLM, Ollama o TGI.
-- No hay datos sobre pipeline, benchmarks de tareas o rendimiento multilingue verificables; el modelo no debe usarse en produccion sin una evaluacion propia.
+- Sesgos: no documentados en el repositorio; los sesgos heredados del checkpoint base de Meta aplican intactos salvo que la cuantizacion los amplifique, algo no evaluado.
+- Alucinacion: los ficheros pequenos operan en un regimen de perplejidad (8,48-9,33 en WikiText-2) muy por encima de `Q4_K_M` (7,08); se espera mayor tasa de errores factuales y de coherencia, aunque no hay evaluacion cuantitativa de generacion.
+- Calidad y coherencia en contextos largos: no se ha medido; el autor solo publica la cuantizacion de cache KV a 4 bits (`kv_nq4_h`), que degrada la fidelidad de la atencion a medida que crece el contexto.
+- Metodo de cuantizacion no verificado: "Vedic" e `imatrix` aparecen sin descripcion tecnica; no hay codigo que documente el esquema mas alla del runtime externo.
+- Dependencia de un runtime comunitario: las opciones `-ctk kv_nq4_h -ctv kv_nq4_h` pertenecen a `vedic-llama.cpp`, un proyecto personal; el uso con llama.cpp estandar puede requerir recompilar o renunciar a esas optimizaciones, y no hay garantia de mantenimiento.
+- Discrepancia de artefactos: los benchmarks de la model card se midieron sobre ficheros de 2,78 GiB y 3,07 GiB, no sobre los 2,87 GiB y 3,23 GiB subidos.
+- Licencia: llama3.1 (Llama 3.1 Community License) impone restricciones de uso, inclusiones obligatorias de aviso de licencia y un umbral de 700 millones de usuarios mensuales que exige autorizacion expresa de Meta; la redistribucion cuantizada debe cumplir los terminos de uso aceptable del modelo base.
+- Idiomas: no declarados; el comportamiento multilingue de la version cuantizada es desconocido.
+- Trazabilidad escasa: repositorio creado el 2026-12-27 y actualizado el mismo dia, con 1 like y sin discusion ni verificaciones de terceros; el pipeline del Hub figura como no disponible.
+- Soporte de tool calling en el artefacto: no confirmado; puede requerir plantilla de chat manual o plantillas compatibles con Llama 3.1.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Mihirt10/Llama-3.1-8B-Instruct-Vedic-GGUF
-- Runtime vedic-llama.cpp v1.0.0: https://github.com/mihirtailoraipm-ux/vedic-llama.cpp
+- Repositorio en Hugging Face: https://huggingface.co/Mihirt10/Llama-3.1-8B-Instruct-Vedic-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Runtime `vedic-llama.cpp` v1.0.0: https://github.com/mihirtailoraipm-ux/vedic-llama.cpp
+- Notion Benchmark Hub (vedic-llama.cpp v1.0.0): https://gold-magician-df3.notion.site/vedic-llama-cpp-v1-0-0-Faster-Small-Memory-Local-LLMs-and-Multiplier-Free-AI-Chip-Math-442bd9a4a0d681bb897cc3202ff1ebea
+- Licencia Llama 3.1 Community (referencia en el repositorio): archivo `llama3.1` asociado al modelo base

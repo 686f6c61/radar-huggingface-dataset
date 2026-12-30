@@ -2,86 +2,93 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Pascal-sm61-GGUF es una cuantización GGUF v3 del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario Beer-Gut-Boomer bajo la marca "Pascal Factory". El objetivo declarado es ofrecer una build específicamente optimizada para GPUs NVIDIA Pascal (`sm_61`, como P6000, P40 o GTX 1080 Ti) con soporte de instrucciones `dp4a`, evitando cuantizaciones `IQ*` con tablas de consulta, anchos de bit impares (`Q3_K`/`Q5_K`) y tensores `BF16`/`F16` en el tronco. El pipeline declarado es `image-text-to-text`, e incluye un proyector de visión separado en `Q8_0`.
+NemoChonk-Nano-95B-A7B-Pascal-sm61-GGUF es una recuantizacion GGUF v3 del modelo Mistral NemoChonk Nano 95B-A7B Preview, publicada por el usuario Beer-Gut-Boomer bajo el sello "Pascal Factory". El modelo base es un Mixture of Experts (MoE) de aproximadamente 95,2 mil millones de parametros totales con unos 7 mil millones activos por token, orientado a tareas de imagen y texto a texto (image-text-to-text). El objetivo de esta publicacion es ofrecer una version ejecutable en GPUs NVIDIA Pascal (compute capability 6.1, sm_61) con instrucciones dp4a, sin cuantizaciones exoticas incompatibles con esa arquitectura.
 
-El modelo base es un híbrido de capas de recurrencia lineal (Gated Delta Product) y atención dispersa (DeepSeek Sparse Attention), con 28 capas Latent-MoE sobre un tronco denso de 5.034B parámetros. La build publicada corresponde a la variante sin podar (512/512 expertos por capa, 95.2B parámetros, 100.2B incluyendo MTP y visión), con un tamaño objetivo de 54.91 GiB repartido en dos shards GGUF. Es relevante ahora porque propone una vía para ejecutar modelos MoE de gran tamaño en hardware Pascal antiguo mediante cuantización `Q4_K-FP64M`, imatrix en FP64 y streaming de capas.
+La ficha tecnica documenta un pipeline de optimizacion en tres niveles (imatrix FP64, DoRA y requantizacion Pascal), con dos shards principales de cuantizacion Q4_K_M (54,91 GiB sin DoRA y 54,88 GiB con DoRA) y un proyector visual mmproj en Q8_0 de 1,70 GiB. El repositorio ocupa 120,3 GB en total. La model card advierte de que no se ha ejecutado aun la bateria de evaluacion Z420 (GSM8K, ARC-C, MMLU-Pro, HumanEval), por lo que este lanzamiento es una version preliminar sin benchmarks publicados.
 
-## Especificaciones técnicas
+La relevancia de este modelo radica en su enfoque especial: permitir despliegue local de un MoE grande en hardware legacy como Tesla P40 o Quadro P6000, donde las cuantizaciones IQ* o los tensores BF16/F16 resultan problemáticos. La licencia es la Mistral 5 Ecosystem Open-Weight License (con restricciones de atribucion condicional), no una licencia permisiva como Apache 2.0, lo que exige revision legal antes de uso comercial.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 29 capas Gated Delta Product (recurrencia lineal) + 7 (+1 NextN) capas DeepSeek Sparse Attention + 28 (+1) capas Latent-MoE sobre tronco denso |
-| Parámetros totales | 95.2B (100.2B incluyendo MTP y visión) |
-| Parámetros activos | 7B (A7B, según el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | `Q4_K-FP64M` (pesos del tronco), `Q8_0` (proyector de visión `mmproj`), imatrix FP64 |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun la designacion "A7B" del nombre |
+| Parametros totales | 98.492.739.727 (metadatos Hub); la model card cita 95,2B sin MTP y vision, 100,2B incluyendolos |
+| Parametros activos | ~7B (indicado por "A7B" en el nombre del modelo) |
+| Longitud de contexto | 65.536 tokens (contexto); 32.768 tokens de presupuesto de razonamiento (etiquetas think) segun la cabecera de la model card |
+| Tipos de cuantizacion | Q4_K_M (tronco), Q8_0 (mmproj); sin BF16/F16/IQ*/Q3_K/Q5_K en el tronco; normas, routers y SSM en F32 |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other` en HF); herramienta de cuantización bajo GNU AGPL-3.0-or-later |
-| Formato de pesos | GGUF v3 (2 shards `≤44 GiB`), más `mmproj` GGUF y fichero `.imatrix` |
+| Licencia | mistral-5-ecosystem-open-weight-license (otra) |
+| Formato de pesos | GGUF v3 (shards); mmproj en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El tronco del modelo base combina tres componentes: 29 capas Gated Delta Product (GDP) de recurrencia lineal con estado en `F32` (~21.8 MiB totales), 7 capas DeepSeek Sparse Attention con 16 cabezas de consulta y 1 KV (`topk=2048`, KV+Indexer en `Q8_0` a 8.50 KiB/token) más una capa NextN adicional, y 28 capas Latent-MoE (más una NextN) con proyección `3072 <-> 768` y experto compartido. El tronco denso incluye 3 MLPs `squared_relu` (`h=3072, ff=12288`), un mezclador Hyper-Connection de 3 flujos y embeddings de vocabulario 262.144. Los pesos base se declaran 100% sin modificar (sin abliteration).
+El modelo base es Mistral NemoChonk Nano 95B-A7B Preview, un Mixture of Experts con 512 expertos por capa en la version sin podar. La recuantizacion publicada aplica un pipeline documentado en tres niveles: imatrix acumulada en FP64, adaptadores DoRA/LoRA/QLoRA fusionados en FP64 y una pasada final de requantizacion especifica para Pascal (sm_61). La model card distingue explicitamente entre ejes de optimizacion (Tier-1 a Tier-4) y detalla en la tabla de archivos que los dos shards principales corresponden a Tier-2 (imatrix FP64, sin DoRA) y Tier-3 (imatrix FP64 + DoRA completo, 160 pasos con fusion en FP64 CUDA).
 
-El proceso de cuantización emplea una imatrix FP64 de 64 chunks (541.8 MiB) y cuantización por capas en streaming para evitar desbordamiento de memoria. Para las variantes podadas (REAP) se define una puntuación de saliencia dual por experto calculada en FP64 combinando normas de `W_down` con estadísticas `in_sum2` de la imatrix, y una puntuación espectral para la capa MTP `blk.40`. En esta build concreta (512/512) no se aplica poda. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO).
+El repositorio declara auditoria de "cero IQ*/Q3_K/Q5_K/BF16/F16 en el tronco" y "cero tensores F64 en disco", de modo que el conjunto de pesos resultante sea homogeneo con las combinaciones de instrucciones del chip GP104/GP102 de Pascal. La model card menciona que los pesos del modelo base no han sido abliterados (100% unmodified base weights). No hay informacion detallada sobre el dataset de entrenamiento original, numero de tokens, composicion ni uso de RLHF/DPO en la documentacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo híbrido MoE de 95.2B con 7B activos.
-- Capacidad de visión a través del proyector `mmproj-Q8_0.gguf` (pipeline `image-text-to-text`).
-- Decodificación especulativa mediante la capa NextN (MTP) incluida en el modelo.
-- Atención dispersa con `topk=2048` para reducir coste de contexto largo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno.
+- Procesamiento multimodal de entrada: imagen y texto (pipeline image-text-to-text) mediante el proyector `mmproj` en Q8_0.
+- Razonamiento explicito con etiquetas think, con un presupuesto de 32.768 tokens configurado.
+- Contexto largo de 65.536 tokens.
+- Soporte de tool calling y function calling: no documentado especificamente en la model card.
+- Capacidades de agente y multi-step reasoning: no documentadas explicitamente.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales adicionales: la cabecera menciona "MTP+Vision" en el recuento de parametros, lo que sugiere soporte de Multi-Token Prediction junto con el modulo de vision.
 
 ## Casos de uso
 
-- Inferencia en hardware Pascal legacy: ejecutar un MoE de 95.2B en GPUs como P6000, P40 o GTX 1080 Ti gracias a la build `sm_61` con `dp4a` y cuantización `Q4_K-FP64M`, evitando kernels incompatibles con Pascal.
-- Despliegue en configuraciones de doble GPU de 48 GB: los dos shards de 54.91 GiB están dimensionados para dual P6000/P40 o una GPU de 24 GB con `PF-Strata` (streaming desde RAM del host).
-- Tareas de imagen-texto: el proyector de visión `Q8_0` permite procesar entradas visuales junto con texto en pipelines de descripción de imágenes o extracción de información de documentos.
-- Experimentación con cuantización de precisión mixta: el uso de imatrix FP64 y `Q4_K-FP64M` sirve como referencia para estudiar el impacto de cuantización en modelos MoE híbridos.
-- Evaluación de decodificación especulativa: la capa NextN (MTP) permite medir ganancias de throughput en hardware con poca memoria de banda ancha.
-- Investigación en poda de expertos (REAP): la escalera de versiones publicada (95B, 73B, 50B, 39B) sirve para comparar calidad frente a número de expertos retenidos.
+- Analisis de imagenes on-premise en hardware legacy: el proyector `mmproj` en Q8_0 permite alimentar imagenes a un pipeline de descripcion o extraccion de informacion sobre estaciones GP104/GP102, sin requerir GPUs Ampere o posteriores.
+- Atencion al cliente automatizada con contexto extenso: el contexto de 65.536 tokens admite conversaciones multi-turno largas con historial extenso, sin recortar el hilo.
+- Razonamiento en dos fases: el presupuesto think de 32.768 tokens permite al modelo producir un borrador de razonamiento antes de la respuesta final, lo que resulta util en tareas de planificacion y clasificacion compleja.
+- Migracion de cargas MoE a granjas de GPUs P40/P6000: el repositorio ofrece cuantizacion Q4_K_M compatible con dp4a, permitiendo servir un MoE de ~95B totales y ~7B activos en dos tarjetas de 24 GB sin conversion adicional.
+- Investigacion comparativa de recuantizacion para sm_61: los shards Tier-2 (sin DoRA) y Tier-3 (con DoRA) sirven como tasas A/B para medir el impacto de DoRA tras la requantizacion.
+- Integracion con runtimes locales que soportan GGUF v3 y `mmproj` (por ejemplo llama.cpp), mediante la GPU seleccionada y el mecanismo de reparto por capas documentado en la model card ("single 24 GB + Host RAM PF-Strata").
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha ejecutado la suite `N=200 Z420` (GSM8K, ARC-C, MMLU-Pro, HumanEval) sobre esta publicacion y que las puntuaciones se anadiran cuando finalicen las evaluaciones en `sm_61`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~54.91 GiB para el tronco `Q4_K-FP64M` (dos shards) más ~1.70 GiB del proyector de visión.
-- GPU recomendadas según el autor: dual P6000 o dual P40 (48 GB) para carga completa en VRAM; una GPU de 24 GB con streaming desde RAM del host (`PF-Strata`).
-- Compatibilidad consumer: no cabe en GPUs consumer modernas de 24 GB sin streaming; las variantes podadas (39B, ~21.5 GiB) están diseñadas para una P6000/P40 de 24 GB o dual GTX 1080 Ti (22 GB) 100% en VRAM.
-- Opciones de despliegue: llama.cpp (formato GGUF v3), con soporte de `mmproj` para visión; no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (Q4_K_M, shards de 54,91 GiB y 54,88 GiB): no cabe en una GPU consumer de 24 GB completa; la model card sugiere configuraciones "Dual P6000/P40 (48 GB) or Single 24 GB + Host RAM (PF-Strata)".
+- GPUs recomendadas: NVIDIA Pascal GP104/GP102, en particular Tesla P40 (24 GB) y Quadro P6000 (24 GB), configuradas en doble tarjeta (48 GB) o con offload a RAM del host.
+- ¿Cabe en consumer GPU?: no en una sola tarjeta de 24 GB por el tamano del shard Q4_K_M; con una tarjeta de 24 GB y RAM del host, si es posible segun la propia model card.
+- Controladores y stack: Driver 580 LTS o superior, CUDA 12.6-12.9 (menor que 13.0), GGUF v3 estandar. El repositorio tambien menciona soporte `sFNX`, `BAR1_P2P` y `PF-Strata`.
+- Opciones de despliegue: llama.cpp con backend GGUF v3 y `mmproj`; no se documenta soporte para vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Pascal-sm61-GGUF (esta build) | 95.2B (7B activos) | no disponible | mistral-5-ecosystem-open-weight-license | GGUF v3, 2 shards, 0 descargas |
-| NemoChonk-Nano-73B-A7B-REAP384-Pascal-sm61-GGUF | ~72.7B (384/512 expertos) | no disponible | misma licencia | en construcción, retenida tras test gate |
-| NemoChonk-Nano-50B-A7B-REAP256-Pascal-sm61-GGUF | ~50.1B (256/512 expertos) | no disponible | misma licencia | en construcción |
-| NemoChonk-Nano-39B-A7B-REAP192-Pascal-sm61-GGUF | ~38.9B (192/512 expertos) | no disponible | misma licencia | en construcción |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95.2B | no disponible | mistral-5-ecosystem-open-weight-license | modelo base en BF16 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Pascal-sm61-GGUF (este) | 98,5B totales, ~7B activos | 65.536 | mistral-5-ecosystem-open-weight-license | Hugging Face (GGUF) | Requantizacion Pascal sm_61 con imatrix FP64 y DoRA opcional |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B totales | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face | Modelo original del que derivan estas cuantizaciones |
+| NemoChonk-Nano-73B-A7B-REAP384-Pascal-sm61-GGUF | ~72,7B totales (384/512 expertos) | no disponible | no disponible | Hugging Face | Variante esta publicada por el mismo autor, 42,22 GiB, orientada a 48 GB en VRAM |
+| NemoChonk-Nano-50B-A7B-REAP256-Pascal-sm61-GGUF | ~50B (256/512 expertos) | no disponible | no disponible | Hugging Face | Variante esta publicada, en desarrollo segun la model card |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y el autor indica que los pesos de 54.91 GiB estaban "subiendo" en el momento de la publicación; la integridad de los shards no está verificada (SHA-256 "pending").
-- El recuento de parámetros no está verificado por Hugging Face; no debe inferirse VRAM a partir de él.
-- Las variantes podadas (73B, 50B, 39B) están retenidas tras un test gate de precisión en hardware `sm_61` y no están disponibles públicamente.
-- La licencia `mistral-5-ecosystem-open-weight-license` es condicional (AMBER Conditional Attribution) e incluye un `USAGE_POLICY.md`; es necesario revisar restricciones de uso comercial.
-- La herramienta de cuantización se distribuye bajo GNU AGPL-3.0-or-later, lo que puede afectar a integraciones derivadas.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- No se especifican idiomas soportados ni longitud de contexto máxima.
-- El hardware objetivo (Pascal `sm_61`) limita el soporte de kernels y operaciones disponibles en comparación con arquitecturas más recientes.
+- No se han ejecutado todavia las evaluaciones Z420 (`GSM8K`, `ARC-C`, `MMLU-Pro`, `HumanEval`), por lo que no existen datos publicados de calidad para esta cuantizacion; los resultados podrian diferir de los del modelo base.
+- La cuantizacion Q4_K_M introduce perdida de precision frente a los pesos originales; el impacto de DoRA tras la requantizacion esta documentado (Tier-3) pero no medido en benchmarks.
+- Licencia restrictiva: `mistral-5-ecosystem-open-weight-license` es una licencia condicional con obligaciones de atribucion ("AMBER Conditional Attribution"), lo que exige revision legal y cumplimiento del aviso de atribucion antes de uso comercial.
+- El pipeline `Pascal Factory` y las herramientas empleadas estan bajo GNU AGPL-3.0-or-later, separadamente de la licencia de los pesos.
+- Requisitos de driver y CUDA estrictos: Driver 580 LTS y CUDA 12.6-12.9 (no 13.0). Plataformas fuera de esta ventana no estan soportadas segun la model card.
+- El repositorio incluye un proyector `mmproj` separado (1,70 GiB en Q8_0); sin el, las capacidades de vision no estan disponibles.
+- No hay idiomas declarados en los metadatos del Hub, por lo que el soporte multilingue no puede verificarse a priori.
+- La etiqueta `license:other` con `license_name` distinto del id del Hub implica que la informacion de licencia en el catalogo puede no reflejar la version vigente del texto en `LICENSE.md`.
+- El modelo base pertenece a una version "Preview"; pueden existir diferencias entre esta version y futuras versiones estables del modelo.
+- El tamanio por shard Q4_K_M (54,9 GiB) imposibilita despliegues en una unica GPU de 24 GB sin offload a RAM del host, lo que degrada la latencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/NemoChonk-Nano-95B-A7B-Pascal-sm61-GGUF
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante 73B: https://huggingface.co/Beer-Gut-Boomer/NemoChonk-Nano-73B-A7B-REAP384-Pascal-sm61-GGUF
-- Variante 50B: https://huggingface.co/Beer-Gut-Boomer/NemoChonk-Nano-50B-A7B-REAP256-Pascal-sm61-GGUF
-- Variante 39B: https://huggingface.co/Beer-Gut-Boomer/NemoChonk-Nano-39B-A7B-REAP192-Pascal-sm61-GGUF
+- Repositorio Hugging Face del modelo: https://huggingface.co/Beer-Gut-Boomer/NemoChonk-Nano-95B-A7B-Pascal-sm61-GGUF
+- Modelo base (upstream): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Guia de arquitectura sm_61 (Hub GPU Finder): https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/index.html
+- Coleccion Tier (REAP y PolyStrata): https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-giant-moe-reap-and-polystrata-39b177b-6b32251f70350b9df5679f18
+- Suite completa sm_61: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Documentacion del pipeline FP64: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/training.html
+- Variante REAP384 (73B): https://huggingface.co/Beer-Gut-Boomer/NemoChonk-Nano-73B-A7B-REAP384-Pascal-sm61-GGUF
+- Variante REAP256 (50B): https://huggingface.co/Beer-Gut-Boomer/NemoChonk-Nano-50B-A7B-REAP256-Pascal-sm61-GGUF

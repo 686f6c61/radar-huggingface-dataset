@@ -2,101 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Aether es una cuantización de precisión mixta de 4 bits del modelo MoE Qwen/Qwen4-35B-A3B, desarrollada por Hadrian Labs (Nueva Zelanda) y publicada en formato propietario `.aether` para su runtime Hadrian Aether. El modelo conserva la torre de visión en BF16 embebida y cuantiza los pesos de texto y de los 10.240 expertos con una mezcla NVFP4 + MXFP8 de aproximadamente 4,2 bits por peso (32,81 GiB en total, 17,93 GiB de expertos enrutados).
+Qwen4-35B-A3B-Aether es una cuantización de 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por HadrianLabs el 17 de diciembre de 2026. Se distribuye como un único archivo de 35,23 GB (32,81 GiB) que empaqueta el modelo, su drafter para decodificación especulativa y su codificador de imagen, pensado para ejecutarse en una GPU Blackwell de 32 GB o en dos GPU de 16 GB. La arquitectura subyacente es un MoE de Qwen con 35 000 millones de parámetros totales y 3 000 millones activos por token.
 
-Su relevancia radica en que permite ejecutar un modelo MoE multimodal de 35.000 millones de parámetros totales con residencia completa en VRAM sobre una única GPU Blackwell de 32 GB (RTX 5090 o RTX PRO) o sobre dos GPUs de 16 GB en modo peer, manteniendo una divergencia KL frente a BF16 inferior a la del NVFP4 estándar (0,0429 nats en dominios fuera de distribución). Está orientado a sm_120/sm_121 y a decodificación especulativa `dflash2`, con velocidades declaradas de hasta 189,9 tok/s en conversación y 7.808 tok/s de prefill en frío a 64K.
+El modelo es relevante porque permite ejecutar localmente un MoE de 35B con capacidades de razonamiento, generación de código y visión en hardware de consumo de gama alta, usando formatos de cuantización de baja precisión propios de Blackwell (NVFP4 y MXFP8). Solo funciona con el motor Aether de HadrianLabs, un fork de Basalt, y no es compatible con llama.cpp, Ollama ni LM Studio; para esos entornos el autor publica archivos GGUF alternativos.
 
-## Especificaciones técnicas
+La model card reporta buenos resultados en HumanEval (92,07%), MATH-500 (90,4%) y GPQA Diamond (68,69%), todos con el modo de pensamiento desactivado y sin verificación independiente.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con torre de visión BF16 embebida; modelo base Qwen4-35B-A3B |
-| Parámetros totales | No disponible en la información proporcionada (denominación 35B-A3B: 35.000 M totales según el nombre del modelo) |
-| Parámetros activos | No disponible en la información proporcionada (denominación A3B: 3.000 M activos según el nombre del modelo) |
-| Longitud de contexto | Al menos 134.220 tokens verificados en NIAH multi-needle; ventana nominal no disponible |
-| Tipos de cuantización | Precisión mixta NVFP4 + MXFP8 (~4,2 bpw); torre de visión en BF16; edición alternativa Single-GPU con STQ-PAIR1 v8 Trellis (3,102 bpw) |
-| Idiomas soportados | Inglés, chino, francés, alemán y japonés |
+| Arquitectura | MoE (transformer con mezcla de expertos) |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | 65 536 tokens (configurado con `--max-context 65536`) |
+| Tipos de cuantizacion | 4 bits (NVFP4, MXFP8); KV cache en int8 |
+| Idiomas soportados | en, zh, fr, de, ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.aether` (runtime Hadrian Aether, librería `aether-lib`); el modelo base Qwen4-35B-A3B está disponible como referencia |
+| Formato de pesos | `.aether` (formato propietario de Aether, 35,23 GB) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una cuantización, no de un entrenamiento desde cero: el modelo parte de Qwen/Qwen4-35B-A3B y aplica un esquema de precisión mixta con capas en NVFP4 y MXFP8, orientado a las arquitecturas Blackwell `sm_120`/`sm_121`. Los 10.240 expertos comparten pesos cuantizados idénticos y el modelo mantiene una torre de visión en BF16 embebida que puede activarse dinámicamente (`--vision dynamic`), de modo que no ocupa VRAM de forma permanente hasta que se invoca.
+El modelo base es Qwen/Qwen4-35B-A3B, un MoE con 35B parámetros totales y 3B activos. Aether redistribuye los pesos en formatos de baja precisión (NVFP4 y MXFP8) orientados a las tensor cores de las GPU Blackwell, y añade al archivo un drafter (`dflash2`) para decodificación especulativa y un codificador de imagen para tareas image-text-to-text. No se dispone de detalles sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si hubo fases de RLHF o DPO; la model card no los documenta.
 
-El runtime Hadrian Aether soporta decodificación especulativa (`dflash2`) y permite cargar el conjunto completo en una GPU de 32 GB o repartirlo entre dos GPUs de 16 GB en modo peer. Hadrian Labs reporta una divergencia KL fuera de distribución frente a BF16 de 0,04290 nats (frente a 0,04608 del NVFP4 estándar, una mejora del 6,9 %) y un 93,57 % de acuerdo top-1 en tokens. No se dispone de datos sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset o métodos de alineación).
+La cuantización conserva un grado de fidelidad alto respecto al modelo original: según el autor, en 8 pasajes cortos (1571 tokens) la coincidencia del siguiente token con el Qwen4-35B-A3B sin cuantizar es del 93,6%. El autor indica también que no ha ejecutado los benchmarks de la model card sobre el modelo original, por lo que no hay comparación directa de rendimiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento científico y matemático (GPQA Diamond, MATH-500).
-- Generación de código con ejecución estricta (HumanEval, HumanEval+, MBPP+).
-- Seguimiento de instrucciones (IFEval).
-- Tool calling y JSON estructurado (92,50 % declarado en JSON y tool calling).
-- Recuperación de aguja en pajar de múltiples agujas hasta 134.220 tokens (100 %, 45/45).
-- Capacidades multimodales de imagen y texto (pipeline `image-text-to-text` y torre de visión BF16).
-- Razonamiento de varios pasos con modo de pensamiento controlable (benchmarks medidos con `thinking=off`).
-- Multilingüe en inglés, chino, francés, alemán y japonés.
+- Generación de texto en inglés, chino, francés, alemán y japonés.
+- Razonamiento científico y matemático (GPQA Diamond, MATH-500 evaluados con el modo de pensamiento desactivado).
+- Generación y ejecución de código (HumanEval, HumanEval+, MBPP+).
+- Seguimiento de instrucciones y salida estructurada, incluido JSON y llamadas a herramientas (92,5% en la prueba de 40 casos).
+- Capacidad de visión con `--vision dynamic`; el autor advierte que solo se han probado imágenes de prueba sencillas.
+- Recuperación de información en contextos largos: 45 de 45 passkeys encontradas en hasta 134 220 tokens.
+- Decodificación especulativa integrada mediante el drafter `dflash2`.
+- No se documenta soporte de agentes multi-paso ni otros modos especiales en la información disponible.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada:** con más de 134.000 tokens de contexto verificados, el modelo puede mantener conversaciones multi-turno de largo recorrido con historial e información de producto extensa sin perder referencias intermedias.
-- **Asistente de código en producción:** con 92,07 % en HumanEval y 85,98 % en HumanEval+, puede integrarse en pipelines de CI/CD para generación de parches, revisión de código y autocompletado asistido con latencias de 201,2 tok/s en código.
-- **Generación de JSON y llamadas a herramientas en agentes:** el 92,50 % declarado en tool calling y 264,4 tok/s en JSON estructurado permiten construir agentes orquestadores que emiten salidas estrictamente formateadas.
-- **Análisis de documentos extensos:** la recuperación multi-aguja al 100 % hasta 134K tokens es adecuada para revisión de contratos, expedientes o documentación técnica de varias decenas de miles de palabras.
-- **Tutoría de matemáticas y ciencias:** con 90,40 % en MATH-500 y 68,69 % en GPQA Diamond, puede servir de ayuda en resolución razonada de problemas y preguntas de nivel avanzado.
-- **Procesamiento de documentos en pantalla o visor de capturas:** la torre de visión embebida permite describir imágenes, extraer datos de gráficos y transcribir contenido visual dentro del mismo modelo.
-- **Despliegue local en una estación de trabajo con RTX 5090:** el tamaño de 32,81 GiB encaja en una única tarjeta de 32 GB con residencia completa, sin depender de servicios en la nube.
+- Asistente de programación local: el modelo obtiene 92,07% en HumanEval y 76,19% en MBPP+, y soporta salida JSON y tool calls, por lo que puede integrarse en editores o IDE para autocompletado, generación de tests y refactorizaciones sin enviar código a la nube.
+- Atención al cliente multilingüe: cubre inglés, chino, francés, alemán y japonés con una ventana de 65 536 tokens, suficiente para mantener conversaciones multi-turno con historial largo.
+- Recuperación en documentos extensos: la prueba de passkeys en hasta 134 220 tokens indica que el modelo puede localizar datos concretos en contratos, manuales o expedientes de cientos de páginas.
+- Análisis de documentación técnica con imágenes: con `--vision dynamic` puede leer capturas de pantalla, gráficos sencillos o diagramas junto a texto; útil en soporte técnico y revisión de documentación.
+- Tutoría de matemáticas: con 90,4% en MATH-500 (modo de pensamiento desactivado) es adecuado para resolver y explicar problemas de nivel universitario.
+- Clasificación y extracción estructurada: el 92,5% en JSON y tool calls lo hace viable para pipelines de extracción de datos y enrutamiento de peticiones mediante function calling.
+- Despliegue en estación de trabajo aislada: al ejecutarse en una o dos GPU de consumo se adapta a entornos con requisitos de privacidad o sin conectividad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Valor | Notas |
-|---|---|---|---|
-| WikiText-2 Raw (test, ctx=512) | Perplejidad | 7,4833 | `thinking=off` |
-| GPQA Diamond | Accuracy pass@1 | 68,69 % | `thinking=off`, +1,52 pp frente a NVFP4 estándar (dato del autor) |
-| HumanEval | pass@1 estricto | 92,07 % | `thinking=off`, +1,22 pp frente a NVFP4 estándar (dato del autor) |
-| HumanEval+ | pass@1 EvalPlus estricto | 85,98 % | Mediana de 363,8 tok/s |
-| MBPP+ | pass@1 EvalPlus estricto | 76,19 % | Mediana de 277,6 tok/s |
-| MATH-500 | Accuracy equivalencia SymPy | 90,40 % | `thinking=off`, +1,80 pp frente a NVFP4 estándar (dato del autor) |
-| IFEval | Prompt-level strict / loose | 78,19 % / 82,62 % | `thinking=off` |
-| JSON y tool calling | Precisión | 92,50 % | Dato del autor |
-| NIAH multi-aguja | Recuerdo | 100 % (45/45) | Hasta 134.220 tokens; 7.355 tok/s de prefill en frío y 216,1 tok/s de decodificación a 128K |
+Resultados declarados por el autor con `hadrian-labs/evals`, temperature=0, seed=42, modo de pensamiento desactivado y Aether v1.0.0 sobre RTX 5060 Ti de 16 GB. Una sola ejecución por prueba; no verificados de forma independiente.
 
-El autor indica que la mejora frente a NVFP4 estándar es pequeña en cada benchmark y que ninguna es estadísticamente significativa por sí sola. Los resultados se obtuvieron en 1.138 solicitudes de evaluación consecutivas sin errores de servidor. No se han publicado comparaciones con el modelo base BF16 ni con otros modelos de referencia en la información disponible.
+| Prueba | Resultado | Muestra |
+|---|---|---|
+| WikiText-2 Raw (perplexity, ctx=512) | 7,4833 | test |
+| GPQA Diamond | 68,69% | n=198 |
+| MATH-500 (equivalencia SymPy) | 90,40% | n=500 |
+| IFEval estricto | 78,19% | n=541 |
+| IFEval laxo | 82,62% | n=541 |
+| HumanEval (pass@1 estricto) | 92,07% | n=164 |
+| HumanEval+ (pass@1 EvalPlus) | 85,98% | n=164 |
+| MBPP+ (pass@1 EvalPlus) | 76,19% | n=378 |
+| JSON y tool calls | 92,5% | n=40 |
+| Passkeys en hasta 134 220 tokens | 45 de 45 | - |
+
+Nota del autor: la puntuación de matemáticas se corrigió en diciembre de 2026 (antes 84,2%) por un error en el marcador de respuestas; el resto de pruebas no cambió.
+
+No se proporcionan resultados comparativos frente a modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM para inferencia:** 32,81 GiB completos (31,97 GiB de pesos de texto/MoE + 0,84 GiB de torre de visión BF16), lo que exige una GPU de 32 GB o una partición peer de dos GPU de 16 GB para residencia al 100 %. Con la torre de visión activada dinámicamente, su peso no permanece en VRAM fuera de la invocación.
-- **GPU recomendadas:** RTX 5090 (32 GB), RTX PRO (32 GB) y arquitecturas Blackwell sm_120/sm_121; en modo peer, dos tarjetas de 16 GB (familia RTX 5060 Ti / 5070 Ti / 5080).
-- **Alternativa para 16 GB:** la edición `Qwen4-35B-A3B-Single-GPU-Aether` (27,38 GiB, 3,102 bpw) está pensada para tarjetas individuales de 16 GB con residencia completa.
-- **Despliegue:** el formato `.aether` requiere el runtime Hadrian Aether; no se mencionan soportes para vLLM, llama.cpp, Ollama o TGI.
-- **Latencia y throughput declarados:** 189,9 tok/s en conversación, 201,2 tok/s en código y 264,4 tok/s en JSON estructurado con especulación `dflash2`; 7.808 tok/s de prefill en frío a 64K; 216,1 tok/s de decodificación a 128K.
-- **Compatibilidad:** el modelo está específicamente optimizado para Blackwell; el comportamiento en generaciones anteriores de GPU no está documentado.
+- VRAM: archivo de 35,23 GB (32,81 GiB). La model card indica una GPU Blackwell de 32 GB o dos de 16 GB; no se detalla la VRAM adicional para el KV cache.
+- GPU compatibles: RTX 50-series o RTX PRO Blackwell (compatibilidad con NVFP4/MXFP8). El autor probó con RTX 5060 Ti de 16 GB; no probó con GPU de 32 GB.
+- Memoria del sistema: PC con 32 GB de RAM, con unos 24 GB libres.
+- Configuración con una sola GPU de 16 GB: el autor remite a su archivo Single-GPU, aunque este también funciona con parte del modelo en memoria del sistema.
+- Despliegue: exclusivamente Aether (fork de Basalt), versión v1.0.2 o superior; la instalación rápida requiere v1.2.0. No compatible con llama.cpp, Ollama ni LM Studio; para esos motores existe el archivo GGUF `Qwen4-35B-A3B-Hadrian-Compact-IQ4-GGUF`.
+- Comandos de referencia: `aether serve Qwen4-35B-A3B.aether --gpu 0,1 --gpu-mode peer --drafter dflash2 --kv int8 --max-context 65536` (dos GPU) y `aether serve Qwen4-35B-A3B.aether --gpu 0 --drafter dflash2 --kv int8 --max-context 65536` (una GPU).
+- Latencia y throughput: no disponibles; la model card menciona una tabla de velocidad pero no incluye sus cifras en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato y precisión | Tamaño | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Aether | `.aether` (NVFP4 + MXFP8, ~4,2 bpw) | 32,81 GiB (17,93 GiB expertos enrutados) | 1x 32 GB o 2x 16 GB peer | Apache 2.0 | Hugging Face (HadrianLabs) |
-| Qwen4-35B-A3B-Single-GPU-Aether | `.aether` (STQ-PAIR1 v8 Trellis, 3,102 bpw) | 27,38 GiB (11,78 GiB expertos enrutados) | 1x 16 GB Blackwell | Apache 2.0 | Hugging Face (HadrianLabs) |
-| Qwen/Qwen4-35B-A3B (base) | Pesos sin cuantizar (formato de pesos no disponible) | No disponible en la información | No disponible | No disponible en la información | Hugging Face (Qwen) |
+| Qwen4-35B-A3B-Aether | 35B totales, 3B activos (cuantizado 4 bits) | 65 536 | Apache 2.0 | `.aether`, motor Aether | GPQA 68,69; MATH-500 90,40; HumanEval 92,07 |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | no disponible | pesos originales | Autor: no ejecutó los benchmarks sobre el original; coincidencia del 93,6% en siguiente token |
+| Qwen4-35B-A3B-Hadrian-Compact-IQ4-GGUF | 35B totales, 3B activos (IQ4) | no disponible | no disponible | GGUF, llama.cpp / Ollama / LM Studio | no disponible |
+| Qwen4-35B-A3B-Single-GPU-Aether | 35B totales, 3B activos (cuantizado) | no disponible | no disponible | `.aether`, motor Aether | no disponible |
 
-No se dispone de datos sobre modelos competidores de otros autores ni de comparaciones de rendimiento con el modelo base BF16 en la información proporcionada.
+No se dispone de datos de otros modelos de la misma categoría en la información facilitada.
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad de hardware restringida:** el formato `.aether` y los kernels NVFP4/MXFP8 están optimizados para Blackwell (sm_120/sm_121); su uso en GPU anteriores o en CPU no está documentado.
-- **Dependencia de runtime propietario:** requiere el runtime Hadrian Aether; no hay rutas de despliegue en vLLM, llama.cpp, Ollama o TGI indicadas, lo que limita la portabilidad.
-- **Rendimiento de benchmarks no verificado:** las métricas tienen `verified: false` y las mejoras frente a NVFP4 estándar se describen como no significativas estadísticamente.
-- **Riesgo de alucinación:** no se ofrecen tasas de alucinación ni evaluaciones de robustez; al ser un modelo cuantizado a ~4 bits, la deriva frente a BF16 (0,0429 nats de KL) puede manifestarse en tareas fuera de distribución.
-- **Sesgos:** no se documentan análisis de sesgo en la información disponible.
-- **Cobertura lingüística:** solo se declaran inglés, chino, francés, alemán y japonés; el español no figura entre los idiomas soportados.
-- **Licencia:** el modelo declara Apache 2.0, sin restricciones adicionales indicadas, pero su runtime de ejecución condiciona el uso en producción.
-- **Madurez del proyecto:** Hadrian Labs es un laboratorio pequeño, el modelo tiene 2 likes y 0 descargas en el repositorio, y la versión se actualizó el 26 de diciembre de 2026, por lo que la estabilidad a largo plazo y el soporte no están garantizados.
-- **Repositorio de 69,6 GB:** el tamaño total del repositorio duplica aproximadamente el peso del modelo, lo que debe tenerse en cuenta para el almacenamiento y la descarga.
+- Dependencia de hardware: requiere GPU Blackwell; no funciona en generaciones anteriores.
+- Dependencia de software: solo se abre en Aether v1.0.2 o superior; incompatible con llama.cpp, Ollama, LM Studio, vLLM o TGI.
+- Visión poco probada: el autor solo ha verificado imágenes de prueba sencillas; no se garantiza fiabilidad en documentos complejos.
+- Resultados de una sola ejecución y no verificados de forma independiente; el autor no ha ejecutado los mismos tests sobre el modelo original.
+- Riesgo de alucinación: no evaluado en la model card; los benchmarks incluidos no miden fidelidad factual ni tasa de invención.
+- Sesgos: no documentados por el autor.
+- Idiomas: la ficha declara cinco idiomas (en, zh, fr, de, ja); no hay evaluación de calidad por idioma.
+- Licencia Apache 2.0: permite uso comercial, pero el motor Aether y el código de `hadrian-labs/evals` tienen licencias propias que deben revisarse por separado.
+- Consumo de memoria del sistema: oscila entre 24 GB libres como mínimo para la ejecución estándar; la opción single-GPU mueve parte del modelo a RAM, con degradación de velocidad presumible.
+- Scores con modo de pensamiento desactivado; no hay datos sobre el rendimiento con «thinking» activado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Aether
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Edición Single-GPU: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Single-GPU-Aether
-- Repositorio del runtime: https://github.com/hadrian-labs/aether
-- Organización en GitHub: https://github.com/hadrian-labs
+- Variante single-GPU: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Single-GPU-Aether
+- Variante GGUF: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Hadrian-Compact-IQ4-GGUF
+- Motor Aether: https://github.com/hadrian-labs/aether
+- Motor Basalt (fork origen): https://github.com/jesdga95/basalt
+- Suite de evaluación: https://github.com/hadrian-labs/evals
+- Instalador Windows: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.ps1
+- Instalador Linux: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.sh

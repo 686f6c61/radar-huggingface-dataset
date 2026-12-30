@@ -2,110 +2,108 @@
 
 ## Resumen
 
-3D-RepairCritic-4B-v2.0-GSPO es un critico multimodal de 4.000 millones de parametros desarrollado por el usuario sameerkharel, afinado sobre `unsloth/Qwen3.5-4B` mediante LoRA y optimizacion GSPO (variante de GRPO) en el marco de RLVR. Su proposito es detectar defectos estructurales, cinematicos, de cuerpo rigido y de simulacion de telas en flujos de trabajo agenticos con Blender y CAD, analizando una hoja de contacto etiquetada de 864x576 pixeles con dos vistas y tres pasos temporales.
+3D-RepairCritic-4B-v2.0-GSPO es un modelo multimodal de tipo vision-language de 4.000 millones de parametros, afinado mediante LoRA sobre `unsloth/Qwen3.5-4B`, que actua como critico y verificador (critic/verifier) de defectos en escenas 3D generadas en flujos agenticos de Blender y CAD. Recibe una hoja de contactos de 864x576 pixeles con seis teselas (dos vistas de camara, V1 y V2, en tres pasos temporales: t0 en reposo, t50 intermedio y t100 limite) y devuelve un veredicto JSON estructurado con el tipo de defecto, la pieza afectada, las teselas que sirven de evidencia, un diagnostico y una sugerencia de reparacion.
 
-El modelo es relevante porque las tareas de reparacion de 3D requieren detectar fallos que solo se manifiestan en movimiento (puertas que giran hacia dentro, telas que atraviesan solidos), algo que los modelos de vision-lenguaje estaticos no detectan. La propuesta combina vision, razonamiento en varios pasos y salida estructurada en JSON con tipos de defecto, evidencia por tile y sugerencias de reparacion, lo que permite encadenarlo como verificador en bucles agenticos.
+El modelo se entrena con aprendizaje por refuerzo a partir de retroalimentacion verificable (RLVR) usando GSPO (Group Sequence Policy Optimization), una variante de GRPO, sobre dos conjuntos de datos propios: uno procedural PBR de 1.800 escenas y otro de 320 escenas con mallas reales de ReplicaCAD y simulacion de tela. El autor reporta un F1 macro de defectos del 94,2 % al 97,5 % en modo solo imagen y del 98,2 % al 100,0 % con telemetria completa, con un 0,0 % de falsas alarmas en escenas limpias.
 
-Segun la model card, alcanza un F1 macro de 97,5% en modo solo imagen y 100,0% en modo telemetria completa sobre 80 escenas reales `ReplicaCAD` no vistas, con 0,0% de falsas alarmas en escenas limpias. Los pesos se publican como adaptador LoRA en safetensors (tamano del repositorio 0,6 GB) y existe una compilacion GGUF en un repositorio hermano.
+Su relevancia radica en que detecta fallos kinematicos y fisicos que solo se manifiestan en movimiento (puertas que giran hacia dentro, telas que atraviesan la mesa, objetos flotantes) y que los VLM de una sola vista estatica no capturan. Incluye un servidor MCP de doble pasada listo para integrarse como sidecar en Blender.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-4B, afinado con LoRA y RLVR/GSPO |
+| Arquitectura | Transformer multimodal vision-language derivado de Qwen3.5-4B con adaptador LoRA |
 | Parametros totales | 4B (modelo base `unsloth/Qwen3.5-4B`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF `Q4_K_M` (2,8 GB) y `Q8_0` (4,6 GB) con `mmproj` en el repositorio hermano GGUF; pesos base en safetensors (LoRA) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA sobre Qwen3.5-4B); GGUF en repositorio separado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF `Q4_K_M` (2,8 GB) y `Q8_0` (4,6 GB), con `mmproj`; el repo principal usa safetensors (0,6 GB, adaptador LoRA) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (LoRA) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen3.5-4B`, un transformer multimodal de 4B parametros, y se adapta mediante LoRA. El entrenamiento usa RLVR (RL con recompensa verificable) con el optimizador GSPO, tag concreto de esta version v2.0. La entrada no es una imagen suelta sino una hoja de contacto `3x2` de 864x576 pixeles con tiles de 288x288 (vistas `V1` y `V2` en los pasos `t0`, `t50` y `t100`), lo que expone fallos cinematicos y fisicos ocultos en reposo. Existe un modo adicional con telemetria completa de la escena que mejora los resultados.
+El modelo parte de `unsloth/Qwen3.5-4B`, un transformer multimodal de 4B parametros con pipeline `image-text-to-text`, sobre el que se aplica un adaptador LoRA. La entrada es una unica imagen de 864x576 pixeles compuesta por teselas de 288x288 con etiquetas de vista y paso temporal (V1/V2 x t0/t50/t100), disenada para exponer deterioros fisicos que no se aprecian en una instantanea estatica. La salida es un objeto JSON con `has_defect`, `findings`, `defect_type`, `affected_part`, `evidence_tiles`, `diagnosis` y `repair_hint`.
 
-Los datos de entrenamiento son dos datasets del mismo autor: `sameerkharel/3D-RepairCritic-Dataset` (1.800 escenas PBR procedurales) y `sameerkharel/3D-RepairCritic-RealMesh-Cloth-Dataset` (320 escenas con muebles reales `ReplicaCAD` y telas). La model card documenta una progresion de ablacion: base Qwen3.5-4B sin tocar (12,0% F1 solo imagen, 17,2% con telemetria, 91,1% de falsas alarmas), v1.0 con SFT a 512 px (59,3% / 84,8%), v1.1 con SFT equilibrado solo respuesta a 864x576 (89,2% / 95,8%) y la version v2.0-GSPO que cierra la serie. No se detallan el numero total de tokens de entrenamiento ni el uso de RLHF/DPO adicionales.
+El ajuste se realiza mediante RLVR con GSPO (variante de GRPO del grupo de investigacion de Qwen), es decir, recompensas verificables sobre el acierto del defecto detectado y la coincidencia exacta de la pieza afectada, no mediante RLHF ni DPO clasicos. El autor publica una progresion de ablaciones Base -> v1.0 -> v1.1 -> v2.0-GSPO sobre 200 escenas procedurales no vistas, y menciona el uso de Unsloth para el entrenamiento. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta de los datasets ni la longitud de contexto soportada.
 
 ## Capacidades
 
-- Inspeccion visual de escenas 3D a partir de una hoja de contacto multivista y multi-paso temporal.
-- Deteccion de defectos estructurales (objetos flotantes, piezas desancladas) y de interpenetracion.
-- Deteccion de defectos cinematicos, como movimientos de articulaciones invertidos que solo se ven en `t50`/`t100`.
-- Deteccion de inestabilidad fisica en simulacion de telas (atravesar solidos por falta de colision).
-- Salida estructurada en JSON con `has_defect`, `findings`, `defect_type`, `affected_part`, `evidence_tiles`, `diagnosis` y `repair_hint`.
-- Razonamiento de multiples pasos y soporte de modo con telemetria completa de la escena.
-- Integracion como critico/verificador dentro de flujos agenticos, con servidor MCP incluido (`mcp_server/`).
-- Capacidad multimodal imagen-texto; no se declaran capacidades de audio ni tool calling generico.
-- Solo ingles en la model card.
+- Critica y verificacion de defectos en escenas 3D representadas como hojas de contactos multi-vista y multi-paso temporal.
+- Deteccion de defectos estructurales, cinematicos, de rigid-body y de simulacion de tela; el autor ejemplifica `structure.floating_object`, `kinematics.reversed_motion`, `physics.cloth_instability`, `detached_part` e `interpenetration`.
+- Identificacion de la pieza afectada y de las teselas concretas que prueban el defecto.
+- Generacion de diagnosticos en lenguaje natural y sugerencias de reparacion con acciones concretas sobre Blender (invertir el signo de la articulacion, anadir modificador COLLISION, desplazar en Z).
+- Soporte de modo con telemetria completa (datos de escena) ademas del modo solo imagen, con mejores resultados en el primero.
+- Pensamiento en modo agente con soporte de MCP (Model Context Protocol); el repositorio incluye un servidor MCP de doble pasada para Blender.
+- Multilingue: solo ingles, segun la model card.
+- El tag `conversational` indica aptitud para dialogo, aunque la salida principal es JSON estructurado.
 
 ## Casos de uso
 
-- Reparacion automatica de escenas en Blender: el modelo recibe la hoja de contacto generada por el agente y devuelve `repair_hint` concreta (por ejemplo, invertir el signo de rotacion de una bisagra), que el agente puede aplicar sin revision humana en el 81,8% de los casos segun la model card.
-- Verificacion de simulaciones de tela en produccion de assets: detecta telas que atraviesan mesas por falta de modificador de colision y sugiere `distance_min` concretos.
-- Control de calidad de flujos CAD agenticos: actua como critico entre iteraciones del generador para evitar que se entreguen modelos con objetos flotantes o piezas desancladas.
-- Integracion como sidecar MCP en herramientas de autoria 3D: el servidor `mcp_server/` permite llamar al critico desde pipelines existentes sin reescribir el agente.
-- Generacion de datos de evaluacion y verificacion: usado como juez para etiquetar escenas propias o construir conjuntos de defectos con evidencia por tile.
-- Validacion de activos para simulacion fisica y robotica: al detectar errores de cinematica antes de exportar a motores fisicos, reduce fallos en fases posteriores.
-- Despliegue en entornos sin GPU: la version GGUF `Q4_K_M` (2,8 GB) y el hermano `0.8B-RSI` (702 MB, listo para CPU) permiten ejecutar el critico en estaciones de trabajo modestas.
+- Validacion automatica de escenas generadas por agentes de modelado procedural en Blender: el modelo revisa la hoja de contactos de cada escena antes de exportarla y bloquea el pipeline si emite `has_defect: true`, reduciendo el coste de revision manual en cientos de escenas por lote.
+- Sidecar MCP en Blender: la carpeta `mcp_server/` implementa un servidor de doble pasada que expone la critica como herramienta consumible por un agente LLM que controla Blender, permitiendo un bucle de generacion, critica, reparacion y revalidacion dentro de la misma sesion.
+- Deteccion de articulaciones cinematicas mal configuradas en CAD y mobiliario domestico: al incluir pasos t50 y t100, detecta puertas o cajones que se abren hacia el interior del cuerpo, fallos invisibles en la pose de reposo y que un VLM de vista unica no identificaria.
+- Control de calidad de simulaciones de tela: comprueba que las telas no atraviesan superficies rigidas y sugiere anadir modificadores COLLISION o ajustar `distance_min`, util en pipelines de previsualizacion de interiores y moda.
+- Verificacion de escenas fisicas para robots y simuladores: revisa que objetos, piezas enganchadas y colisiones cumplan las restricciones fisicas antes de cargar la escena en un entorno de entrenamiento o un gemelo digital.
+- Filtrado de datasets 3D a escala: como clasificador con F1 superior al 94 % en modo solo imagen y 0,0 % de falsas alarmas en escenas limpias, puede usarse para etiquetar o descartar escenas defectuosas de un corpus sin intervencion humana.
+- Integracion en CI/CD de activos 3D: el formato JSON con `affected_part` y `repair_hint` permite escribir pruebas automatizadas que fallan la build si aparece un tipo de defecto concreto.
 
 ## Benchmarks y rendimiento
 
+Resultados reportados por el autor en la model card:
+
 | Benchmark | Modo | Defect Macro-F1 | Exact Defect Match | 2-Bug Hard Exact | Clean False Alarms |
 |---|---|---|---|---|---|
-| Real `ReplicaCAD` Furniture + Cloth (`n=80` no vistas) | Solo imagen | 97,5% | 96,2% | 100,0% | 0,0% |
-| Real `ReplicaCAD` Furniture + Cloth (`n=80` no vistas) | Telemetria completa | 100,0% | 100,0% | 100,0% | 0,0% |
-| Procedural PBR 3D (`n=200` no vistas) | Solo imagen | 94,2% (base: 12,0%) | 92,0% | 91,1% | 0,0% |
-| Procedural PBR 3D (`n=200` no vistas) | Telemetria completa | 98,2% (base: 17,2%) | 97,5% | 95,6% | 0,0% |
+| ReplicaCAD real + tela (n=80, no vistos) | Solo imagen | 97,5 % | 96,2 % | 100,0 % | 0,0 % |
+| ReplicaCAD real + tela (n=80, no vistos) | Telemetria completa | 100,0 % | 100,0 % | 100,0 % | 0,0 % |
+| PBR procedural 3D (n=200, no vistos) | Solo imagen | 94,2 % (base: 12,0 %) | 92,0 % | 91,1 % | 0,0 % |
+| PBR procedural 3D (n=200, no vistos) | Telemetria completa | 98,2 % (base: 17,2 %) | 97,5 % | 95,6 % | 0,0 % |
 
-Ablacion sobre 200 escenas procedurales no vistas:
-
-| Version | F1 solo imagen | F1 telemetria | Falsas alarmas solo imagen | `detached_part` (telemetria) | `interpenetration` (solo imagen) |
-|---|---|---|---|---|---|
-| Base Qwen3.5-4B | 12,0% | 17,2% | 91,1% | 3,6% | 24,0% |
-| v1.0 (SFT 512 px, desequilibrado) | 59,3% | 84,8% | 93,3% | 64,3% | 48,0% |
-| v1.1 (SFT equilibrado solo respuesta 864x576) | 89,2% | 95,8% | No disponible (cifra truncada en la informacion disponible) | No disponible | No disponible |
-
-En la model card se cita ademas un 81,8% de reparacion en un turno sobre Blender en vivo y 0,0% de falsas alarmas en escena limpia. No hay resultados publicados de MMLU, HumanEval, GSM8K ni benchmarks generalistas; todas las metricas son del dominio 3D propio del autor.
+Ademas, el autor reporta un 81,8 % de reparacion en un solo turno frente a Blender en vivo. La tabla de ablacion Base -> v1.0 -> v1.1 -> v2.0-GSPO aparece truncada en la informacion disponible, por lo que no se pueden citar sus valores completos. No hay resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generalistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio principal ocupa 0,6 GB (adaptador LoRA sobre el base de 4B); los GGUF del repositorio hermano ocupan 2,8 GB (`Q4_K_M`) y 4,6 GB (`Q8_0`) mas el `mmproj` visual.
-- GPU recomendadas: no hay datos especificos del autor; por tamano, una GPU consumer de 8 GB puede alojar la version `Q4_K_M` y una de 12-16 GB la version en safetensors con el base en precision reducida.
-- Cabe en GPU consumer (RTX 3060 Ti/4060 de 8 GB en GGUF; RTX 4070/4080/4090 para mayor precision). El hermano `0.8B-RSI` se anuncia como apto para CPU.
-- Opciones de despliegue: llama.cpp/GGUF (via los builds del repositorio GGUF con `mmproj`), Ollama si se convierte el GGUF, vLLM o TGI con el adaptador LoRA sobre el base, e integracion directa con el script `infer.py` y el servidor `mcp_server/` incluidos en el repositorio.
-- Latencia y throughput: no disponibles.
+- Peso del adaptador LoRA en safetensors: 0,6 GB sobre el repositorio principal; requiere cargar el base `unsloth/Qwen3.5-4B`.
+- VRAM estimada en fp16 para la pila completa de 4B con proyector visual: aproximadamente 8-10 GB, permitiendo ejecucion en GPU de consumo de 12 GB o superiores (RTX 3060 12 GB, RTX 4070, RTX 4090).
+- GGUF `Q4_K_M` de 2,8 GB y `Q8_0` de 4,6 GB con `mmproj`: el `Q4_K_M` puede ejecutarse en GPU de 6-8 GB (RTX 3060, RTX 4060) y, previsiblemente, en CPU con llama.cpp, aunque no se publican mediciones de latencia en CPU.
+- Opciones de despliegue: llama.cpp y Ollama mediante los GGUF publicados por el autor, transformers con el adaptador LoRA, y el servidor MCP propio incluido en el repositorio.
+- Latencia y throughput: no disponible.
+- El autor publica hermanos mas ligeros de su familia (`2B-RSI` de 1,99 GB y `0.8B-RSI` de 702 MB con GGUF y, este ultimo, descrito como apto para CPU) como alternativas de despliegue en hardware muy limitado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 3D-RepairCritic-4B-v2.0-GSPO | 4B (LoRA sobre Qwen3.5-4B) | No disponible | Critico/verificador visual de defectos 3D y fisica | Apache-2.0 | Hugging Face + GGUF + repo GitHub |
-| 3D-RepairCritic-0.8B-RSI | 0,8B | No disponible | Mismo enfoque, version ligera para CPU | No indicada en la informacion disponible | Hugging Face + GGUF |
-| Base Qwen3.5-4B | 4B | No disponible | VLM generalista sin afinado 3D | No indicada en la informacion disponible | Hugging Face (`unsloth/Qwen3.5-4B`) |
-| Criticos 3D no visuales (reglas/analisis mesh) | No aplica | No aplica | Verificacion geometrica determinista | Variable | Herramientas CAD/Blender |
+| 3D-RepairCritic-4B-v2.0-GSPO | 4B | no disponible | 97,5 % solo imagen (ReplicaCAD) / 98,2 % telemetria | Apache 2.0 | HF safetensors + GGUF |
+| 3D-RepairCritic-2B-RSI (mismo autor) | ~2B | no disponible | 98,8 % en Real+Cloth segun el autor | no disponible en la informacion | HF + GGUF (1,99 GB) |
+| 3D-RepairCritic-0.8B-RSI (mismo autor) | ~0,8B | no disponible | no disponible | no disponible en la informacion | HF + GGUF (702 MB) |
+| Qwen3.5-4B (modelo base) | 4B | no disponible | 12,0 % F1 en modo solo imagen procedimental | no disponible en la informacion | HF |
 
-La comparativa con LLM criticos generalistas no es directa: el modelo esta especializado en un dominio estrecho y sus metricas no son comparables con benchmarks generales. Frente al base Qwen3.5-4B, la model card reporta una mejora de F1 de 12,0% a 94,2% en el benchmark procedural solo imagen.
+No se han encontrado en la informacion disponible modelos de terceros directamente comparables para la tarea de critica de defectos fisicos y cinematicos en escenas 3D; la comparativa se limita a la familia propia y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Entrada muy especifica: el modelo espera una hoja de contacto `3x2` de 864x576 con etiquetas `V1`/`V2` y `t0`/`t50`/`t100`; otras resoluciones o disposiciones no estan validadas.
-- Idioma: solo se declara ingles en la model card; el uso con prompts en castellano no esta verificado.
-- Dominio acotado a defectos 3D y fisica de mallas/telas; no se han publicado resultados en tareas generales de vision-lenguaje, por lo que no debe usarse como VLM generico.
-- Riesgo de alucinacion en escenas fuera de distribucion: los datasets de entrenamiento son PBR procedurales y `ReplicaCAD`; otros renderers, motores fisicos o estilos visuales pueden degradar la precision.
-- Las metricas publicadas son del propio autor y no hay evaluacion independiente; la cifra de F1 de v1.1 esta truncada en la informacion disponible.
-- Licencia Apache-2.0 favorable para uso comercial, pero el modelo base `unsloth/Qwen3.5-4B` tiene su propia licencia que debe respetarse al redistribuir el modelo fusionado.
-- El modelo es un critico/verificador: su salida (`repair_hint`) son sugerencias, no reparaciones garantizadas; los cambios deben validarse de vuelta en la escena 3D.
-- La model card advierte de falsas alarmas del 0,0% en escena limpia, pero este dato proviene de su evaluacion interna; en produccion conviene añadir umbrales de confianza y validacion geometrica.
-- Tamano del adaptador (0,6 GB) frente a la necesidad de cargar el modelo base Qwen3.5-4B completo para inferencia.
+- Sesgo de dominio: entrenado sobre escenas de ReplicaCAD (mobiliario) y sobre un generador procedural PBR propio; el rendimiento en otros dominios (industrial, videojuegos, arquitectura, personajes) no esta verificado.
+- Todos los resultados de benchmarks son autoevaluados por el autor y los conjuntos de evaluacion comparten origen con los de entrenamiento en cuanto a motor de simulacion y diseno de las hojas de contactos.
+- Idioma: solo ingles. Las respuestas en castellano degradarian la calidad de los diagnosticos.
+- Riesgo de alucinacion: el autor reporta 0,0 % de falsas alarmas en escenas limpias, pero esa cifra corresponde a sus propios conjuntos; el modelo puede emitir `defect_type` o `repair_hint` plausibles pero incorrectos en escenas fuera de distribucion.
+- Dependencia del formato de entrada: el rendimiento reportado se obtiene con hojas de contactos de 864x576 y esta rejilla de teselas; otras resoluciones o composiciones no estan evaluadas.
+- La sugerencia de reparacion es un texto no ejecutado: el modelo no garantiza que la accion propuesta sea valida en una escena concreta y conviene validarla antes de aplicarla en un agente.
+- Las tablas de ablacion y buena parte de la model card aparecen truncadas en la informacion disponible; faltan datos de contexto, tokens de entrenamiento y licencias de los modelos hermanos.
+- El repositorio tiene 0 descargas y 1 like en el momento de redactar la ficha: el ecosistema de usuarios y la validacion independiente son practicamente inexistentes.
+- Licencia Apache 2.0 en el historial de modelos de Hugging Face, pero debe verificarse que se cumpla en los pesos base y en los conjuntos de datos derivados antes de un uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sameerkharel/3D-RepairCritic-4B-v2.0-GSPO
-- Builds GGUF: https://huggingface.co/sameerkharel/3D-RepairCritic-4B-v2.0-GSPO-GGUF
-- Dataset PBR procedural: https://huggingface.co/datasets/sameerkharel/3D-RepairCritic-Dataset
-- Dataset ReplicaCAD + telas: https://huggingface.co/datasets/sameerkharel/3D-RepairCritic-RealMesh-Cloth-Dataset
-- Repositorio GitHub: https://github.com/sameerkharel/3d-repair-critic
+- Versiones GGUF: https://huggingface.co/sameerkharel/3D-RepairCritic-4B-v2.0-GSPO-GGUF
+- Servidor MCP incluido en el repo: https://huggingface.co/sameerkharel/3D-RepairCritic-4B-v2.0-GSPO/tree/main/mcp_server
+- Dataset procedural PBR (1.800 escenas): https://huggingface.co/datasets/sameerkharel/3D-RepairCritic-Dataset
+- Dataset RealMesh + Cloth (320 escenas): https://huggingface.co/datasets/sameerkharel/3D-RepairCritic-RealMesh-Cloth-Dataset
+- Repositorio GitHub y scripts de evaluacion: https://github.com/sameerkharel/3d-repair-critic
+- Hermano 2B-RSI: https://huggingface.co/sameerkharel/3D-RepairCritic-2B-RSI
+- GGUF del 2B-RSI: https://huggingface.co/sameerkharel/3D-RepairCritic-2B-RSI-GGUF
 - Hermano 0.8B-RSI: https://huggingface.co/sameerkharel/3D-RepairCritic-0.8B-RSI
-- Hermano 0.8B-RSI GGUF: https://huggingface.co/sameerkharel/3D-RepairCritic-0.8B-RSI-GGUF
+- GGUF del 0.8B-RSI: https://huggingface.co/sameerkharel/3D-RepairCritic-0.8B-RSI-GGUF
+- Listado de modelos del autor: https://huggingface.co/models?author=sameerkharel&sort=modified
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B

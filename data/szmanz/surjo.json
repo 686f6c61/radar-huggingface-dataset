@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "szmanz/surjo",
+  "slug": "szmanz-surjo",
+  "author": "szmanz",
+  "url": "https://huggingface.co/szmanz/surjo",
+  "created_at": "2026-12-26T00:48:01.000Z",
+  "updated_at": "2026-12-29T23:49:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "bn",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "education",
+    "retrieval-augmented-generation",
+    "text-generation",
+    "bn",
+    "en",
+    "base_model:google/gemma-4-E4B-it-qat-q4_0-unquantized",
+    "base_model:finetune:google/gemma-4-E4B-it-qat-q4_0-unquantized",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7463013674,
+  "parameters_human": "7.46B",
+  "storage_bytes": 5052398496,
+  "storage_human": "5.1 GB",
+  "context_length": 131072,
+  "base_model": "google/gemma-4-E4B-it-qat-q4_0-unquantized",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

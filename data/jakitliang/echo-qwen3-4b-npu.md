@@ -2,86 +2,83 @@
 
 ## Resumen
 
-Echo-Qwen3-4B-NPU es un repositorio alojado en Hugging Face por el usuario jakitliang, publicado el 26 de diciembre de 2026 bajo licencia Apache 2.0. Por el identificador se infiere que se trata de una variante o adaptacion del modelo Qwen3 de 4.000 millones de parametros orientada a ejecucion en NPU (unidades de procesamiento neuronal), si bien la model card no aporta ninguna descripcion tecnica que confirme el alcance de la modificacion.
+Echo-Qwen3-4B-NPU es una exportación no oficial del modelo Qwen3-4B de Qwen (Alibaba) a formato OpenVINO IR, cuantizada en INT4 simétrico con tamaño de grupo 128 y optimizada para su ejecución en las NPU de Intel. El repositorio lo publica el usuario jakitliang como artefacto de distribución para el proyecto Echo, un servidor de inferencia local, y no constituye una publicación oficial de Qwen.
 
-El repositorio ocupa 0,0 GB, no registra descargas ni likes, no declara pipeline y no incluye idiomas en sus metadatos. La model card se limita a la declaracion de licencia, sin documentacion sobre arquitectura, entrenamiento, cuantizaciones ni formatos de pesos. Esto sugiere un espacio de trabajo personal o un artefacto en fase muy temprana de publicacion, no un modelo listo para evaluacion.
+El modelo resuelve un problema concreto de despliegue: llevar un LLM de 4.000 millones de parámetros a hardware consumer con NPU Intel manteniendo un peso de repositorio de 2,3 GB gracias a la cuantización INT4. Es relevante porque demuestra la ruta de conversión Qwen3 → OpenVINO IR → INT4 para aceleración NPU, un patrón cada vez más habitual en inferencia local en PC y dispositivos edge con silicio Intel.
 
-Su relevancia actual es, por tanto, limitada: puede interesar a quienes sigan el despliegue de modelos Qwen3 en aceleradores NPU, pero no hay evidencia publicada que permita recomendar su uso en produccion ni compararlo con alternativas.
+La información disponible procede únicamente de la model card y de los metadatos de Hugging Face; no se publican parámetros activos, longitud de contexto, ni resultados de evaluación específicos para esta exportación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere Qwen3, sin confirmar en la model card) |
-| Parametros totales | no disponible (el nombre indica 4B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer derivada de Qwen3-4B (detalle de arquitectura no disponible en la informacion proporcionada) |
+| Parametros totales | 4B (heredados de Qwen/Qwen3-4B) |
+| Parametros activos | no disponible (el modelo base no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | INT4 simetrico con group size 128 (OpenVINO IR) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio figura con 0,0 GB, sin archivos de pesos visibles) |
+| Formato de pesos | OpenVINO IR (no safetensors ni GGUF en este repo) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo. El identificador apunta a la familia Qwen3, desarrollada por Alibaba, de la que se conocen variantes densas de 4B con soporte de modo de razonamiento, pero la model card de este repositorio no confirma que se conserve esa arquitectura ni que el entrenamiento original se haya mantenido.
+El repositorio es una conversión de Qwen/Qwen3-4B a OpenVINO IR, seguida de cuantización a INT4 simétrico con tamaño de grupo 128. No se ha entrenado ni ajustado el modelo: hereda íntegramente los pesos y el entrenamiento del Qwen3-4B original. La model card no documenta detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, ya que esos datos corresponden al modelo base y no se reproducen aquí.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre el procedimiento de conversion a NPU que sugiere el sufijo del nombre. Cualquier afirmacion al respecto seria especulativa.
+La innovación técnica de esta distribución es el pipeline de conversión y cuantización para Intel NPU: el artefacto está diseñado para cargarse desde el servidor Echo mediante `echo_server.exe serve qwen3-4b-npu`, lo que implica que el runtime gestiona la inferencia sobre el backend OpenVINO/NPU. No se detalla en la información disponible si la conversión preserva mecanismos específicos de Qwen3 como el modo de razonamiento o el control de "thinking mode" del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: no confirmadas en la documentacion del repositorio; solo cabria esperarlas si se trata de un Qwen3-4B sin modificar.
-- Codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta declarado).
-- Capacidades especiales (modo think, vision, audio): no disponible.
-- Ejecucion en NPU: inferida unicamente por el sufijo "-NPU" del nombre del repositorio, sin documentacion que la respalde.
+- Generación de texto en el formato que exige el runtime Echo (pipeline_tag: text-generation).
+- Hereda las capacidades del modelo base Qwen3-4B, aunque la model card no las detalla explícitamente.
+- Ejecución en NPU Intel mediante el runtime OpenVINO.
+- Integración con el modelo y tokenizador colocados conjuntamente en `models/qwen3-4b-npu` dentro de la biblioteca de modelos de Echo.
+- No se documenta soporte de tool calling, agentes, visión, audio ni capacidades multilingües para esta exportación concreta.
 
 ## Casos de uso
 
-- Inferencia en dispositivos con NPU integrada: el sufijo del nombre apunta a esta finalidad, pero al no haber pesos ni instrucciones de despliegue publicados no es posible describir un flujo de uso concreto.
-- Evaluacion comparativa de Qwen3-4B en aceleradores: solo tendria sentido tras verificarse que el repositorio contiene pesos validos y documentacion de conversion.
-- Integracion en pipelines de texto: no recomendable sin model card, benchmarks ni archivos de pesos disponibles.
-- Atencion al cliente automatizada: no es un caso de uso viable con la informacion existente, al no conocerse contexto ni capacidades.
-- Generacion de codigo en produccion: no disponible.
-- Prototipado de agentes con tool calling: no disponible.
-
-Nota: no se pueden detallar seis casos de uso realistas porque el repositorio no contiene pesos, documentacion tecnica ni metadatos de capacidad que permitan justificarlos.
+- Inferencia local en PC con NPU Intel: el modelo se carga en el servidor Echo y se ejecuta sobre el backend NPU con pesos INT4, reduciendo el consumo energético y liberando la GPU para otras tareas.
+- Asistentes de escritorio offline: al ocupar 2,3 GB en disco y no requerir conexión a la nube, es apto para aplicaciones de escritorio que necesitan un LLM embebido con licencia permisiva (Apache 2.0).
+- Prototipado de pipelines OpenVINO: sirve como referencia para equipos que quieran reproducir la conversión Qwen3 → OpenVINO IR → INT4 y validar el flujo con un ejemplo público.
+- Despliegue en dispositivos edge con silicio Intel: escenarios de fábrica, kiosco o estación de trabajo donde la NPU es el acelerador principal y no hay GPU dedicada.
+- Evaluación comparativa de cuantización INT4: útil para medir degradación de calidad frente al Qwen3-4B en BF16/FP16 al aplicar group size 128 en NPU.
+- Servicio de generación de texto en entornos con restricciones de memoria: el formato IR INT4 permite cargar el modelo en equipos con poca VRAM o memoria unificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de velocidad de inferencia en NPU para esta exportación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si se confirmase un modelo denso de 4B en bfloat16, el calculo usual rondaria los 8 GB de pesos mas cache KV, pero es una estimacion no respaldada por el repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se han publicado pesos ni configuraciones.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria estimada: el repositorio ocupa 2,3 GB en disco; en ejecución INT4 con group size 128 se espera un consumo del mismo orden, aunque no se publica la cifra exacta en la información disponible.
+- Aceleradores compatibles: Intel NPU (es el destino declarado por los tags `openvino` e `intel-npu`).
+- Cabe en hardware consumer con NPU Intel; no se documenta compatibilidad con GPU NVIDIA ni AMD en esta model card.
+- Opciones de despliegue: servidor Echo (`echo_server.exe serve qwen3-4b-npu`); el resto de runtimes OpenVINO no se detallan en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización en repo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Echo-Qwen3-4B-NPU (jakitliang) | no disponible (nombre indica 4B) | no disponible | Apache 2.0 | Solo linea de licencia | Repositorio de 0,0 GB, 0 descargas |
-| Qwen3-4B (Alibaba, modelo base presumible) | 4B | no disponible en esta busqueda | Apache 2.0 en variantes publicadas | Model card oficial | Publicado en Hugging Face |
-| Alternativas del mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| jakitliang/Echo-Qwen3-4B-NPU | 4B | no disponible | INT4 simétrica (group 128), OpenVINO IR | Apache 2.0 | HF, 21 descargas, 0 likes |
+| Qwen/Qwen3-4B (base) | 4B | no disponible en la información proporcionada | safetensors en BF16/FP16 | Apache 2.0 | HF oficial |
+| Otras exportaciones OpenVINO de Qwen3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a senalar la relacion aparente con Qwen3-4B; no hay datos de este repositorio que permitan contrastar rendimiento.
+La única comparación fiable es frente al modelo base Qwen/Qwen3-4B: ambos comparten pesos y licencia Apache 2.0, pero esta distribución Reduce el peso a INT4/OpenVINO IR y se orienta exclusivamente a la NPU Intel vía Echo, mientras que el original ofrece los pesos sin cuantizar para GPU/CPU con runtimes habituales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, entrenamiento, capacidades ni limitaciones.
-- Repositorio sin contenido visible (0,0 GB): no consta que se hayan subido pesos, tokenizador o ficheros de configuracion.
-- Sin descargas ni likes: no hay senales de validacion por parte de la comunidad.
-- Sin benchmarks ni evaluaciones: imposible estimar calidad, riesgo de alucinacion o sesgos.
-- Licencia Apache 2.0 declarada, pero el autor no aclara si el modelo deriva de Qwen3-4B y que terminos adicionales pueda exigir el modelo base.
-- Soporte NPU no verificado: no se publican requisitos de runtime, drivers ni herramientas de conversion.
-- No apto para produccion con la documentacion actual.
+- Exportación no oficial: el autor declara explícitamente que "not an official Qwen export"; no hay garantía de soporte ni validación por parte de Qwen.
+- Repositorio muy reciente (creado el 26-12-2026) con 21 descargas y 0 likes: no hay evidencia comunitaria de estabilidad ni de calidad de la cuantización.
+- Cuantización INT4 con group size 128: cabe esperar degradación de precisión frente al modelo en BF16/FP16, especialmente en tareas de razonamiento y matemáticas, aunque no se publican mediciones.
+- Compatibilidad limitada: los tags apuntan a OpenVINO e Intel NPU; el uso en otros backends no está documentado.
+- No se documentan idiomas soportados, contexto máximo, sesgos, ni comportamiento de alucinación para esta exportación.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3-4B conviene revisar también los términos del modelo base.
+- Dependencia del runtime Echo: el flujo de carga descrito está ligado a `echo_server.exe`, por lo que la portabilidad a otros servidores OpenVINO requerirá trabajo adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU
-- Modelo base presumible, no confirmado en la model card: no disponible en esta busqueda
-- Paper, blog, repositorio de codigo o demo: no disponibles
+- Repositorio en Hugging Face: https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Proyecto Echo (GitHub): https://github.com/jakitliang/echo
+- Guía de usuario de Echo: https://github.com/jakitliang/echo/blob/main/docs/user-guide.md

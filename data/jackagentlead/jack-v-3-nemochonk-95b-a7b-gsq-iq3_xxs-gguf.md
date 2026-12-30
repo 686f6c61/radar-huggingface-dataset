@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS es una cuantización GGUF de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 95.192.439.439 parámetros totales y unos 7.000 millones de parámetros activos (nomenclatura A7B), derivada del modelo base ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO. Está publicado por JackAgentLead (Jonathan Michael Langford, investigador independiente) dentro del proyecto denominado Jack Kernel, y se distribuye en formato llama.cpp con cuantización IQ3_XXS (pesos principales) e IQ4_XS (proyecciones de salida).
+Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS-GGUF es una cuantización GGUF en formato IQ3_XXS de un modelo MoE de 95.192.439.439 parámetros totales (unos 95B) con 7B de parámetros activos, publicada por el usuario JackAgentLead sobre el modelo base ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF. Se distribuye dentro de la librería llama.cpp, con pipeline image-text-to-text, etiquetas de vision-language, tool-calling y agentic, y una ventana declarada de 128k tokens en las pruebas descritas por el autor.
 
-El modelo se presenta con orientación *agentic*: soporta tool calling, conversaciones multi-turno, modo de razonamiento (etiquetas think) y capacidades de visión-lenguaje según su pipeline `image-text-to-text`. La propuesta técnica del autor no es mejorar el modelo base, sino recuperar problemas de comportamiento introducidos por la cuantización agresiva a 3 bits: bucles de auto-duda, reescritura completa de ficheros durante el razonamiento y fugas de prosa en las llamadas a herramientas.
+El problema que aborda no es el rendimiento en métricas clásicas, sino las regresiones de comportamiento que introduce la cuantización agresiva a 3 bits en un MoE de 512 expertos: en sesiones de codificación y agentes (MCP) el modelo entra en bucles de duda ("Perhaps", "Could", "Maybe", "Hmm"), reescribe ficheros completos dentro de la zona de razonamiento hasta agotar el contexto y filtra narración de estado antes de invocar herramientas. El autor aplica "Trace-Driven Anchor Calibration": un ajuste del plantilla de chat incrustada en el tokenizador (4.958 bytes, SHA-256 a6569b8e826edb51) y un amortiguamiento FP16 de 0,97 sobre las escalas de bloque de 13 de las 262.144 filas (0,0050%) de output.weight, dejando intactas las filas de verificación ("Wait", "Actually", "Should") a 1,0000.
 
-Es relevante porque ejemplifica una línea de trabajo incipiente en el ecosistema abierto: calibrar modelos MoE de 95B totales para que quepan en GPU de consumo mediante *offload* de expertos a CPU, mediante ajustes quirúrgicos de filas del `output.weight` y plantillas de chat. La parte "de pesos" queda mayoritariamente heredada del base; el "tune" consiste sobre todo en calibración y plantilla, no en reentrenamiento completo.
+Es relevante porque propone una vía de bajo coste y sin reentrenamiento para recuperar comportamiento de agentes en modelos de razón cuantizados que corren en GPUs de consumo de 16 GB con descarga de expertos a CPU, y porque documenta un método reproducible de evaluación en lazo cerrado en lugar de confiar en perplejidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (512 expertos), del linaje NemoChonk/Mistral-5, formato Tekken-v7, vocabulario de 262.144 tokens |
-| Parametros totales | 95.192.439.439 |
-| Parametros activos | ~7B (nomenclatura A7B) |
-| Longitud de contexto | no disponible oficialmente; las pruebas del autor usan ventanas de 32.768, 128.000 y hasta 120.000 tokens de generación |
-| Tipos de cuantizacion | IQ3_XXS para los pesos principales; IQ4_XS para `output.weight`; cuantización con matriz de importancia (*imatrix*) |
+| Arquitectura | MoE de tipo transformer, 512 expertos, formato Mistral-5 / Tekken-v7, vocabulario de 262.144 tokens |
+| Parametros totales | 95.192.439.439 (95B) |
+| Parametros activos | 7B (A7B) |
+| Longitud de contexto | 128k tokens (usada en las pruebas del autor; no figura como límite oficial del modelo) |
+| Tipos de cuantizacion | IQ3_XXS en el grueso de los pesos, con output.weight en IQ4_XS; calibración con imatrix |
 | Idiomas soportados | no disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como `other`, con `LICENSE.md` en el repo) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | mistral-5-ecosystem-open-weight-license (campo license: other en Hugging Face) |
+| Formato de pesos | GGUF (llama.cpp); tamano del artefacto validado 34,47 GB; tamano del repo 77,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE disperso de 512 expertos, con 95B parámetros totales y ~7B activos por token, procedente del linaje NemoChonk / Mistral-5 en formato Tekken-v7 y con un vocabulario de 262.144 tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset del modelo base, ni sobre etapas de RLHF o DPO.
+El modelo es un Mixture-of-Experts de 512 expertos con 95B de parámetros totales y 7B activos por token, sobre una base de tipo Mistral-5 con vectorizador Tekken-v7 de 262.144 entradas. La cabecera de salida (output.weight) se mantiene en IQ4_XS mientras el resto se comprime a IQ3_XXS con matriz de importancia (imatrix), de modo que el artefacto principal ocupa 34,47 GB. No se detallan en la información disponible ni el número de tokens de entrenamiento ni la composición del dataset ni si hubo RLHF o DPO.
 
-El trabajo de JackAgentLead no reentrena los pesos nucleares, sino que aplica "Trace-Driven Anchor Calibration (MoE Edition)": (1) una plantilla `tokenizer.chat_template` de longitud exacta (4.958 bytes, SHA-256 `d042a602da4728e2`) aplicada *in-place* sobre el tokenizador, y (2) amortiguación de escalas de bloque en FP16 sobre 20 de las 262.144 filas (0,0076 %) de `output.weight`, calculada desde el modelo base sin "tocar" (`rest_eq = True`). La hipótesis subyacente distingue tokens de contenido/sintaxis (márgenes amplios en logits, robustos a perturbaciones de cuantización) de tokens de control/bifurcación (<1 % del vocabulario: `Could`, `Should`, `Maybe`, `Perhaps`, `Wait`, `Actually`, `Hmm`, `Alternatively` y delimitadores estructurales), cuyo pequeño desplazamiento de probabilidad se amplifica en rollouts largos y provoca bucles de duda o reescrituras reiteradas.
-
-El autor reporta, frente al base cuantizado con las mismas condiciones de carga (LM Studio, razonamiento `max`): reducción de hasta −48,4 % en tokens de razonamiento en tareas de construcción completa con contexto de 128k, entre −30 % y −54 % en tareas complejas de código y depuración no vistas, y eliminación de fugas de prosa en turnos de herramienta (2 → 0) en pruebas de aislamiento 2×2 con 18 ejecuciones por brazo.
+La intervención específica de esta publicación no es entrenamiento: es una calibración derivada de trazas ("Trace-Driven Anchor Calibration") que combina dos capas. La primera es la higiene del chat template, reescrito en el propio tokenizador para eliminar etiquetas de control literales del texto y la narración previa de turnos de herramientas, lo que evita que el modelo razone en prosa dentro de la zona de pensamiento y que filtre estado antes de llamar a una herramienta. La segunda es un amortiguamiento de las escalas de bloque (d) en FP16 con factor 0,97 aplicado a 13 filas de 262.144 (0,0050%) de output.weight, calculado directamente desde el base sin tocar ("rest_eq = True"), lo que deja las filas de verificación a 1,0000. La publicación del 28 de diciembre de 2026 reduce el énfasis inicial en la reducción de tokens frente a un equilibrio mayor. No se menciona decodificación especulativa ni atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en pipeline `image-text-to-text` (entrada de imagen y texto).
-- Modo de razonamiento explícito mediante etiquetas think, con niveles de esfuerzo (`max` / `off` en las pruebas del autor).
-- Tool calling / function calling y protocolo de llamadas a herramientas (`[TOOL_CALLS]`), con mitigación específica de narración espuria antes de invocar herramientas.
-- Flujos agentic multi-paso, incluido el uso de MCP (Model Context Protocol) mencionado en la model card.
-- Generación de código en múltiples lenguas, con edición de ficheros y depuración iterativa.
-- Capacidades multilingües: no disponibles (no se declara lista de idiomas).
-- *Scratchpad* interno para borradores y razonamiento extenso de larga duración.
-- Compatibilidad con el ecosistema llama.cpp / GGUF e *endpoints_compatible* en el Hub.
+- Generación de texto y razonamiento avanzado, con gestión de "max effort" (razonamiento máximo) documentada en las pruebas.
+- Codificación: genera proyectos completos en lenguajes como JavaScript y HTML; en la prueba de sandbox orbital produjo JavaScript válido y en la de creación de ficheros un index.html válido sin negativas.
+- Llamada a herramientas (tool calling) y uso de función en bucle, con soporte para diálogo de tipo MCP; declara 0 fugas de prosa en turnos de herramientas en 18 de 18 ejecuciones.
+- Comportamiento agente multietapa: listado de directorio, escritura de ficheros y edición directa mediante herramientas, tras corregir la ambigüedad del chat template que hacía que los agentes de código no invocasen herramientas de edición de ficheros.
+- Multimodalidad de entrada texto-imagen (pipeline image-text-to-text), aunque no se detallan tareas de visión concretas.
+- Ventana de trabajo de hasta 128k tokens en horizontes largos de construcción.
+- Ajuste de esfuerzo de razonamiento (los modos "max" / "off" se describen respecto al base de referencia).
 
 ## Casos de uso
 
-- Agentes de programación local en PC con GPU de 16 GB: el MoE de ~7B activos y cuantización IQ3_XXS permite cargar un 95B con offload de expertos a CPU y ejecutar bucles de edición y depuración de código en contextos de hasta 32k-128k tokens.
-- Integración con MCP y herramientas externas: el tune reduce la narración de estado antes de `[TOOL_CALLS]` y evita invocaciones prematuras de `run_tests`, lo que hace más fiable un bucle de herramientas conservador en local.
-- Construcción de aplicaciones completas desde cero: el autor reporta 2/2 tareas superadas en una sandbox de gravedad orbital con 128k de contexto y ~96k tokens de razonamiento, útil para generación de proyectos largos con presupuesto de tokens acotado.
-- Atención al cliente multi-turno con contexto largo: la ventana de generación observada (>120k tokens) y el perfil conversacional permiten sesiones extensas, aunque el idioma y la licencia deben revisarse antes de desplegar.
-- Automatización de depuración y refactorización: con 7/7 superadas en la suite "unseen generalization" descendiendo de ~85,7k a ~61,9k tokens de razonamiento y un −38,5 % de bloques de código en el scratchpad, es adecuado para iterar sobre bases de código medianas sin agotar la ventana.
-- Investigación en cuantización y calibración: ideal como artefacto reproducible para estudiar cómo pequeñas perturbaciones en tokens de control afectan a rollouts largos, usando el base como control y el tune como tratamiento.
-- Prototipado multimodal ligero: la etiqueta `image-text-to-text` sugiere entrada de imagen junto con texto, aunque las capacidades concretas y su calidad no están detalladas.
+- Agentes de codificación autónomos: el modelo puede ejecutar bucles de edición con herramientas sobre ficheros reales; la corrección del chat template hace que llame directamente a herramientas de edición en lugar de narrar la intención, y el tarado elimina reescrituras completas repetidas dentro de la zona de razonamiento.
+- Construcción de proyectos de 128k tokens en un solo horizonte: el autor valida casos de hasta 120.000 tokens de generación máxima con JS válido, lo que encaja en tareas de generación de prototipos o scripts largos que requieren coherencia mantenida durante decenas de miles de tokens.
+- Integración con MCP (Model Context Protocol): el modelo muestra 0 fugas de estado en turnos de herramientas, por lo que es adecuado como cliente de herramientas en orquestaciones donde cualquier texto extraño rompe el analizador del protocolo.
+- Asistentes de edición de repositorio: combinación de list_dir y write_file en un flujo controlado, útil para rellenar ficheros de configuración, index.html o esqueletos de proyecto a partir de una especificación.
+- Ejecución local en estación de trabajo con GPU de 16 GB: con cuantización IQ3_XXS y descarga de expertos a CPU permite servir un MoE de 95B en hardware de consumo, escenario pensado para desarrollo privado de agentes sin depender de la nube.
+- Evaluación comparativa de cuantizaciones: el método de calibración descrito sirve como caso de estudio para equipos que cuantizan modelos de razón y quieren medir degradación de comportamiento en lazo cerrado en lugar de perplejidad.
+- Prototipado de agentes de visión y texto: al declarar pipeline image-text-to-text, se puede usar como base para flujos donde se combinan capturas o diagramas con instrucciones textuales de edición, aunque la información disponible no detalla el rendimiento en visión.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Jack v.3 IQ3_XXS | Base IQ3_XXS | Delta |
-|---|---|---|---|
-| Sandbox 128k (semillas 107, 419; max_tokens 120.000) | 2/2 PASS, 96.096 r_tok | 1/2 PASS, 186.061 r_tok | −48,4 % r_tok |
-| Generalización 128k + reloj analógico (7 tareas) | 7/7 PASS, 61.897 r_tok, 123 bloques scratchpad | 7/7 PASS, 85.705 r_tok, 200 bloques | −27,8 % r_tok; −38,5 % bloques |
-| Progresión multitarea bloqueada (seed 733, 6 tareas, ctx 32.768) | 5/6 PASS, 37.627 r_tok | 4/6 efectivas, 58.750 r_tok | −36,0 % r_tok |
-| Aislamiento de herramientas 2×2 (6 semillas, 18 ejecuciones/brazo) | 0 fugas, r_tok reducidos | 2 fugas | −30,5 % vs. solo plantilla; −23,2 % vs. base |
+Los únicos resultados publicados son los del autor, en su propio banco de pruebas y sin comparativa externa alineada. Se reproducen tal cual, con la advertencia de que no son benchmarks estándar como MMLU o HumanEval. En la model card aparece además la broma "Trust Me, Bro: 110%", que no debe tomarse como dato.
 
-No se reportan MMLU, HumanEval, GSM8K ni otros benchmarks estandarizados en la información disponible. La cifra "Trust Me, Bro: 110 %" citada en la model card es humorística y no equivale a un resultado medido.
+| Prueba | Configuración | Resultado Jack v3 (IQ3_XXS) | Base de referencia |
+|---|---|---|---|
+| Sandbox orbital de gravedad a 128k | seeds 107 y 419, max_tokens 120.000, esfuerzo max | 2/2 PASS; 91.079 tokens de razonamiento (36.315 en seed 107, 54.764 en seed 419); −51,1% frente a base | 186.061 tokens de razonamiento |
+| Suite profunda de uso de herramientas (eval_deep_tools) | 6 seeds: 6, 107, 419, 523, 883, 911 | 18/18 PASS, issues = [], 0 fugas de prosa en turnos de herramientas, 0 stubs, 0 errores | no disponible |
+| Creación de ficheros por agente (list_dir + write_file) | seed 1337, esfuerzo max | 2.615 tokens de razonamiento frente a 5.405 (−51,6%); 226,4 s frente a 256,4 s; 0 fugas de herramientas frente a 2 del base; index.html válido sin negativa | 5.405 tokens; 256,4 s; 2 fugas |
 
 ## Requisitos de hardware
 
-- Peso del GGUF validado: 34,47 GB (el repo total pesa 40,4 GB), lo que exige ~35 GB de almacenamiento en disco para una sola cuantización.
-- VRAM estimada: entre 32 y 40 GB para ejecución completa en GPU; con `llama.cpp` y offload de expertos MoE a CPU puede funcionar en tarjetas de 16 GB de VRAM + ~16-24 GB de RAM según la configuración de `n_gpu_layers` y de expertos.
-- GPUs recomendadas: A100 40/80 GB, H100, RTX 6000 Ada, o configuraciones duales tipo RTX 3090/4090 (24 GB × 2). En una sola RTX 4090 (24 GB) requiere offload parcial.
-- GPUs consumer: cabe en RTX 3090/4090 con offload CPU, y en 16 GB (ej. RTX 4060 Ti 16 GB, RTX 5060 Ti 16 GB) con offload de expertos sustancial como describe el autor.
-- Despliegue: llama.cpp, LM Studio (condiciones usadas en las pruebas), Ollama (si se añade compatibilidad MoE), vLLM y TGI solo con soporte GGUF/MoE validado; no se documenta despliegue en vLLM/TGI en la información disponible.
-- Latencia y throughput: no disponibles de forma cuantificada; las pruebas reportan alto uso de tokens de razonamiento (96k-186k por tarea larga), lo que implica tiempos de minutos por trabajo en equipos consumer con offload.
+- VRAM estimada: el artefacto principal pesa 34,47 GB en IQ3_XXS con output.weight en IQ4_XS; el repo completo ocupa 77,4 GB. Con descarga de expertos a CPU, el autor indica que el modelo es práctico en GPU de consumo de 16 GB.
+- GPU recomendadas: no hay lista explícita en la información disponible; por volumen de pesos, encaja en GPUs de 24 GB o más (RTX 4090, A6000) con o sin descarga de expertos, y en A100/H100 de 80 GB si se quiere mantener todo en VRAM. Con 16 GB es necesario el modo de descarga de expertos a CPU.
+- Compatibilidad con GPU de consumo: sí, según el autor, con 16 GB y offload de expertos a CPU.
+- Opciones de despliegue: llama.cpp (librería declarada) y llama-server, versión b13728 citada en las pruebas; GGUF permite también otros motores compatibles, no confirmados en la ficha. La etiqueta endpoints_compatible figura en Hub.
+- Latencia y rendimiento: en la prueba de creación de ficheros, 226,4 s para 2.615 tokens de razonamiento, es decir, del orden de 11,6 tokens por segundo en la configuración de prueba del autor. No se publican más cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS | 95,19B totales / ~7B activos, MoE 512 expertos | ≥128k en pruebas (no oficial) | Mejor comportamiento agentic que su base cuantizado en tareas específicas del autor; sin benchmarks estandarizados | mistral-5-ecosystem-open-weight-license | GGUF en HF, 1 like, 0 descargas en el momento de la ficha |
-| ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO (base) | 95B / ~7B activos | Similar | Punto de referencia; 1/2 PASS en sandbox 128k; mayor gasto de tokens de razonamiento | misma familia | GGUF en HF (repo del autor original) |
-| Jack-v.3-Sub-Agent-MTP (trabajo previo del autor) | Modelo denso de 27B con MTP | no disponible | Referencia previa de la metodología Trace-Driven Anchor Calibration | no disponible | mencionado en la documentación del autor |
+| Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS | 95B totales / 7B activos (MoE, 512 expertos) | 128k en pruebas del autor | 18/18 PASS en eval_deep_tools; −51,1% de tokens de razonamiento frente al base en 128k | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face, 2.240 descargas, 4 likes |
+| NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS (base) | 95B / 7B activos | no disponible | 186.061 tokens de razonamiento en el sandbox; 2 fugas de herramientas en creación de ficheros | no disponible (base de la jerarquía) | GGUF en Hugging Face |
+| Jack-v.3-Sub-Agent-MTP (dense 27B MTP, citado por el autor) | 27B | no disponible | Método de calibración previo; sin resultados comparables en la información disponible | no disponible | no disponible |
 
-No se dispone de comparaciones con alternativas de terceros (p. ej. Mixtral, DeepSeek MoE, Qwen MoE) en la información proporcionada; por tanto, no se ofrecen cifras comparativas adicionales.
+No hay datos de benchmarks públicos de terceros ni comparaciones con otros MoE de 95B en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no disponibles; el modelo no documenta evaluación de sesgos ni composición de datos.
-- Riesgo de alucinación: propio de cualquier LLM; además el base está cuantizado a 3 bits (IQ3_XXS), lo que puede amplificar derivas probabilísticas que el tune mitiga pero no elimina, según la propia hipótesis del autor.
-- Idiomas soportados no declarados: conviene validar el idioma de destino antes de usarlo en producción en español.
-- Licencia: `mistral-5-ecosystem-open-weight-license` (etiquetada `other`, con `LICENSE.md` en el repo); las condiciones de uso comercial no se detallan en la información disponible y deben revisarse en el fichero de licencia del repo antes de desplegar.
-- Modelo muy reciente (creado el 26-12-2026) con 0 descargas y 1 like: escasa validación por parte de terceros y ausencia de benchmarks independientes.
-- El autor declara explícitamente que es un proyecto de investigación en curso y no "el mejor tune", y que su objetivo es restaurar problemas introducidos por la cuantización, no igualar al modelo en precisión completa.
-- La etiqueta `image-text-to-text` indica entrada de imagen, pero no se documenta arquitectura de visión ni calidad de la modalidad; espere comportamiento limitado sin validarlo.
-- La calibración de tokens de control se hizo con prompts y tareas inglesas (terminología como `Maybe`, `Hmm`, `Alternatively`, `Wait`); puede no generalizar a otros idiomas ni a dominios distintos.
-- Despliegue: requiere llama.cpp o LM Studio recientes con soporte MoE; no se garantiza disponibilidad en otros motores (vLLM, TGI) en este momento.
-- Consumo elevado de tokens de razonamiento: incluso con el tune, las tareas agentic compuestas requieren decenas de miles de tokens, lo que puede agotar presupuestos de inferencia.
+- Es un proyecto de investigación en curso según el propio autor, que declara que no es "el mejor tune" sino una demostración; el benchmark presentado no es estándar y no es verificable de forma independiente.
+- La cuantización IQ3_XXS introduce regresiones de comportamiento ya documentadas en el propio texto: bucles de duda, reescrituras completas dentro de la zona de razonamiento y filtrado de estado en llamadas a herramientas. El ajuste las mitiga, no las elimina de forma garantizada.
+- El ajuste se basa en 13 filas de 262.144 (0,005%) de output.weight y en un cambio de plantilla de chat; es altamente sensible: el autor describe que al amortiguar "maybe"/"Maybe" la variante minúscula con espacio ("Ġperhaps") saltó de 2 a 191 apariciones hasta aplicar corrección.
+- Los resultados proceden de pruebas del propio autor con 6 seeds y configuración fija de llama-server; el riesgo de sobreajuste al banco de pruebas es relevante.
+- No hay información sobre idiomas soportados, sesgos conocidos ni tasas de alucinación; deltas de comportamiento en dominios fuera de herramienta y código no están evaluados.
+- La licencia es la mistral-5-ecosystem-open-weight-license, no una licencia Apache o MIT; hay que revisar LICENSE.md antes de cualquier uso comercial y verificar obligaciones de atribución o restricciones de uso.
+- El hash SHA-256 del chat template incrustado (a6569b8e826edb51) hace que cualquier conversión o re-empaquetado posterior deba revisarse, ya que un template distinto cambia el comportamiento del modelo.
+- Al correr con descarga de expertos a CPU, la latencia puede degradarse de forma notable según el hardware; las cifras de velocidad del autor (unos 11,6 tokens/s) corresponden a su propia configuración y no son garantía.
+- La afirmación sobre capacidades de visión deriva de la etiqueta image-text-to-text y no de detalles técnicos publicados; conviene validarla antes de depender de ella en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JackAgentLead/Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS-GGUF
-- Modelo base: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
-- GitHub del proyecto Jack Kernel: https://github.com/mlangford75-lgtm/Jack-Kernel
-- Licencia en el repo: https://huggingface.co/JackAgentLead/Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS-GGUF/blob/main/LICENSE.md
+- [Modelo en Hugging Face: JackAgentLead/Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS-GGUF](https://huggingface.co/JackAgentLead/Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS-GGUF)
+- [Modelo base: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF)
+- [Repositorio GitHub de Jack Kernel](https://github.com/mlangford75-lgtm/Jack-Kernel)
+- [Fichero LICENSE.md del modelo](https://huggingface.co/JackAgentLead/Jack-v.3-NemoChonk-95B-A7B-GSQ-IQ3_XXS-GGUF/blob/main/LICENSE.md)
+- Contacto del autor: mlangford75@protonmail.com (Jonathan Michael Langford)

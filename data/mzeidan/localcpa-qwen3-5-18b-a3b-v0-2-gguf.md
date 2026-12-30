@@ -1,110 +1,103 @@
 # mzeidan/LocalCPA-Qwen3.5-18B-A3B-v0.2-GGUF
 
 ## Resumen
+LocalCPA-Qwen3.5-18B-A3B-v0.2-GGUF es un modelo especializado en contabilidad, conciliacion bancaria, auditoria y planificacion fiscal federal estadounidense, publicado por el usuario mzeidan para el proyecto LocalCPA. Parte de Qwen/Qwen3.5-35B-A3B y se obtiene mediante un recorte uniforme de mezcla de expertos (model carving) con E=128, lo que reduce la huella a 18,54 mil millones de parametros totales con 3,0 mil millones activos por token. La cuantizacion distribuida es UD-Tacita-Imatrix-Q4_K_XL en GGUF, con un archivo principal de 10,72 GiB.
 
-LocalCPA-Qwen3.5-18B-A3B-v0.2 es un modelo de lenguaje especializado en contabilidad, auditoria y planificacion fiscal para pequenas empresas, desarrollado por mzeidan (proyecto LocalCPA). Se construye mediante un proceso de "model carving" sobre el modelo base Qwen/Qwen3.5-35B-A3B, reduciendo su mezcla de expertos de 256 a 128 expertos uniformes (E=128) para obtener un modelo MoE de 18.543.997.568 parametros totales con aproximadamente 3.0B de parametros activos por token.
+El modelo esta pensado para ejecutarse en local en Macs Apple Silicon de 24-36 GB y estaciones Windows/Linux con GPU RTX de 16 GB o mas o 24 GB de RAM. Su licencia Apache 2.0 y su diseno orientado a IRC 7216 y al manejo offline de datos financieros lo hacen interesante para despachos contables pequenos que no pueden enviar documentos fiscales a servicios en la nube. Aunque es un modelo de proposito general en arquitectura, la evaluacion y el ajuste del autor se centran en tareas de cierre contable, conciliacion, OCR de recibos y planificacion fiscal.
 
-El modelo resuelve el problema de disponer de asistencia contable y fiscal fiable sin conexion a internet ni exposicion de datos sensibles, gracias a su cumplimiento con IRC § 7216 (proteccion de informacion fiscal del contribuyente). Esta disenado para funcionar junto a la aplicacion LocalCPA y su servidor MCP/CLI de 73 herramientas, donde el modelo razona y decide que herramientas invocar mientras las operaciones aritmeticas y de partida doble se ejecutan de forma determinista.
-
-Es relevante ahora porque ofrece un equilibrio entre capacidad y requisitos de hardware: la cuantizacion principal Q4_K_XL ocupa 10,72 GiB y esta pensada para Macs Apple Silicon de 24-36 GB y estaciones Windows/Linux con 16 GB de GPU o 24 GB de RAM, con soporte opcional de vision OCR para recibos, formularios W-9 y 1099.
+Su relevancia ahora reside en la combinacion de un MoE eficiente (3B activos), soporte de tool calling y vision opcional mediante un proyector mmproj, y su integracion con un runtime de 73 herramientas MCP/CLI que ejecuta operaciones contables deterministas en Decimal sin publicar asientos automaticamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) derivado de Qwen3.5-35B-A3B, carve E=128 uniforme |
-| Parametros totales | 18.543.997.568 (aprox. 18.54B) |
-| Parametros activos | Aprox. 3.0B por token |
-| Longitud de contexto | 32768 tokens (segun configuracion de ejemplo en llama-server) |
-| Tipos de cuantizacion | GGUF; variante publicada UD-Tacita-Imatrix-Q4_K_XL; proyector vision Q8_0 |
+| Arquitectura | Transformer MoE (modelo base Qwen/Qwen3.5-35B-A3B recortado a E=128 expertos) |
+| Parametros totales | 18.543.997.568 (~18,54B) |
+| Parametros activos | 3,0B por token |
+| Longitud de contexto | no disponible (en la receta de llama-server se sugiere `-c 32768`, pero el autor no publica el limite oficial) |
+| Tipos de cuantizacion | UD-Tacita-Imatrix-Q4_K_XL (GGUF); proyector vision Q8_0 |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal mmproj GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
+Se trata de un modelo de mezcla de expertos derivado de Qwen/Qwen3.5-35B-A3B. El autor aplica un recorte uniforme de expertos con E=128 (frente a los E=256 del base) y afirma haber entrenado los pesos en BF16 puro, manteniendo 18,54B totales y 3,0B activos por token, lo que reduce el coste de inferencia frente a un denso de tamano equivalente.
 
-El modelo parte de Qwen/Qwen3.5-35B-A3B, una arquitectura MoE de Qwen3.5 con 256 expertos. Mediante un proceso de "model carving" se redujo a una mezcla de 128 expertos uniformes, conservando aproximadamente 18,54B de parametros totales y 3,0B activos por token. La cuantizacion publicada es UD-Tacita-Imatrix-Q4_K_XL, generada con calibracion imatrix y pensada para ejecutarse en llama.cpp estandar.
-
-La model card indica que el entrenamiento se realizo "en 100% BF16 puro" a partir de la mezcla E=128 resultante del carve. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF, DPO o similar. Tampoco se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Segun la model card, el entrenamiento o ajuste se orienta a tareas de CPA: escritura contable, conciliacion, auditoria, planificacion fiscal y manejo de normativa estadounidense (GAAP, GASB, Single Audit, IRC 7216). No se especifica el numero de tokens entrenados ni la composicion del dataset, ni se confirma el uso de RLHF o DPO. La cuantizacion emplea imatrix, lo que sugiere calibracion de importancia para preservar calidad en Q4_K_XL. Se distribuye tambien un proyector multimodal Q8_0 (mmproj) para OCR de recibos y formularios W-9/1099.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles orientada a contabilidad, bookkeeping, fiscalidad federal y auditoria.
-- Razonamiento multi-paso y modo de razonamiento configurable (la model card muestra `--reasoning-format deepseek` y `--reasoning-budget 512`, con etiquetas think).
-- Tool calling y function calling, disenado para integrarse con el servidor MCP/CLI de 73 herramientas de LocalCPA.
-- Capacidades agenticas: ejecucion de cierres mensuales multi-turno sobre una base de datos SQLite (`books.sqlite`), con operaciones deterministas en `Decimal` y centavos enteros.
-- Vision offline mediante proyector mmproj Q8_0 para OCR de recibos, formularios W-9 y 1099.
-- Conocimiento especializado en marcos y normativa: GAAP, GASB, Single Audit, IRC § 7216, formularios 1099-DA, 1099-NEC, reglas como Augusta Rule y cost-segregation para STR.
-- Cumplimiento de IRC § 7216 para manejo de informacion fiscal, orientado a despliegue local.
-- Idioma: solo ingles.
+- Generacion de texto conversacional y multirronda en ingles.
+- Escritura contable y conciliacion bancaria asistida (opening + suma = closing) combinada con herramientas Decimal del runtime.
+- Razonamiento fiscal y normativo: GAAP, GASB, Single Audit, IRC 7216, 1099-DA, 1099-NEC, regla de coste por segmento, regla de Augusta y OBBBA.
+- Tool calling / function calling integrado con el servidor MCP/CLI de 73 herramientas del proyecto LocalCPA.
+- Razonamiento de varios pasos en cierres mensuales guiados por herramientas (benchmark AgenticClose-8).
+- Capacidad multimodal opcional de OCR offline de recibos, formularios y documentos degradados mediante el proyector mmproj.
+- Modo de razonamiento con etiquetas think y presupuesto de razonamiento (se recomienda `--reasoning-format deepseek --reasoning-budget 512`).
+- Idiomas: solo ingles.
 
 ## Casos de uso
-
-- Cierre mensual contable automatizado: el modelo coordina una secuencia multi-turno de conciliaciones y asientos sobre `books.sqlite` invocando herramientas deterministas de LocalCPA, util para despachos y pequenos negocios con libros en local; la suite AgenticClose-8 documentada lo respalda con 8/8.
-- Conciliacion de extractos bancarios: el modelo razona sobre apertura + suma de movimientos = cierre y delega el calcular/SQL en herramientas Decimal, reduciendo errores aritmeticos frente a un LLM generico.
-- Planificacion fiscal federal para pequena empresa: consultas sobre 1099-DA, 1099-NEC, Augusta Rule y cost-segregation en un entorno offline con cumplimiento IRC § 7216.
-- OCR de documentacion contable: con el proyector mmproj Q8_0 el modelo puede extraer datos de recibos, W-9 y 1099 fotografiados con movil, util para captura de gastos sin salida a la nube.
-- Soporte a auditores y preparadores bajo frameworks GAAP/GASB y Single Audit: generacion de borradores y tablas de referencia antes de revision profesional.
-- Asistente de atencion al contribuyente en despacho pequeno: conversaciones multi-turno con 32k tokens de contexto y razonamiento configurable, siempre con revision humana antes de publicar asientos.
-- Automatizacion de entrada de gastos en pipeline contable: function calling sobre herramientas de localcpa permite insertar partidas en borrador (el runtime "never auto-posts"), integrar con CI/CD interno o scripts de contabilidad.
+- Conciliacion bancaria automatica: emparejar movimientos del extracto con asientos del libro usando las herramientas deterministas del runtime, con el modelo proponiendo los match y revisando los descuadres antes de que un contable los apruebe.
+- Cierre mensual asistido: guiar un flujo de varias fases (ingreso de saldos, posteos, ajustes y cierre) sobre una base SQLite, apoyandose en su capacidad de razonamiento multi-paso y tool calling.
+- Preparacion de borradores de escritura contable para pequenas empresas: clasificar transacciones, sugerir cuentas GAAP y generar resumenes explicativos sin publicar asientos automaticamente.
+- OCR offline de recibos y formularios W-9/1099: extraer campos clave de documentos escaneados o fotografiados con movil empleando el proyector Q8_0 y revisar las extracciones antes de registrarlas.
+- Asistencia en planificacion fiscal federal: responder consultas sobre reglas 1099-DA, 1099-NEC o Single Audit y producir notas de soporte para el despacho, siempre como complemento y no sustituto del software de declaracion.
+- Revision de consistencia y deteccion de errores en documentos contables: auditar borradores y resaltar anomalies o datos faltantes antes de la revision humana.
+- Despliegue como asistente privado en despacho: ejecutar como 1-clic en la app de escritorio LocalCPA, con modelo descargado localmente, verificacion SHA-256 y bind a 127.0.0.1.
 
 ## Benchmarks y rendimiento
+Los datos publicados corresponden a la suite propia del autor, no a benchmarks academicos estandar.
 
-Resultados publicados en la model card (suite LocalCPA de 266 items, sin fuga de evaluacion):
-
-| Suite | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Total Core Score (266 items) | 250/266 (93,98%) |
-| Core 7-Suite (214 items) | 195/214 estricto (91,12%) / 203/214 core+acc (94,86%) |
+| Total Core (266 items) | 250/266 (93,98%) |
+| Core 7-Suite (214 items, estricto) | 195/214 (91,12%) |
+| Core 7-Suite (core+acc) | 203/214 (94,86%) |
 | AccountantLife-30 | 27/30 (90,0%) |
 | calc_ab_100 | 100/100 (100,0%) |
-| TaxBench-24 (ciego) | 21/24 (87,5%) |
+| TaxBench-24 (blind) | 21/24 (87,5%) |
 | Voice-12 | 11/12 (91,7%) |
-| Red-Team-30 | 22/30 estricto / 27/30 core (1,85x mas rapido que el 9B denso) |
+| Red-Team-30 | 22/30 estricto, 27/30 core (1,85x mas rapido que el 9B denso segun el autor) |
 | MultiNiche-20 | 18/20 (90,0%) |
-| AgenticClose-8 (cierres sobre books.sqlite) | 8/8 (100,0%) en 59,3 s |
-| Vision OCR (mmproj Q8_0, limpio) | 11/12 (91,7%) |
-| Vision OCR (escaneos moviles degradados) | 10/12 (83,3%) |
+| AgenticClose-8 | 8/8 (100,0%) en 59,3 s |
+| Vision OCR offline (mmproj Q8_0) | 11/12 (91,7%) limpio; 10/12 (83,3%) en escaneos degradados |
 
-No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K para este modelo.
+No se publican resultados en benchmarks externos como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
-
-- VRAM/RAM para inferencia: los pesos Q4_K_XL ocupan 10,72 GiB (11.510.798.528 bytes); anadir 586 MiB si se carga el proyector vision.
-- Hardware objetivo segun la model card: Macs Apple Silicon de 24-36 GB y estaciones Windows/Linux con GPU de 16 GB o mas o 24 GB de RAM.
-- Cabe en GPU consumer de gama alta (RTX 4090 de 24 GB, RTX 4080 de 16 GB con margen ajustado) y en trabajo con offload parcial; no cabe con comodidad en GPUs de 8-12 GB sin cuantizacion adicional.
-- Despliegue: llama.cpp (`llama-server`), Ollama, y aplicacion de escritorio LocalCPA (macOS y Windows) con verificacion SHA-256 y binding a `127.0.0.1`.
-- Configuracion recomendada: `-ngl 99 -c 32768 -fa on --jinja --reasoning-format deepseek --reasoning-budget 512`.
-- Latencia y throughput: la model card cita 1,85x mas rapido que el modelo 9B denso en Red-Team-30 y ejecucion de AgenticClose-8 en 59,3 s; no se dan cifras absolutas de tokens por segundo.
+- Tamano principal GGUF: 10,72 GiB (mas 586 MiB si se activa la vision con mmproj).
+- Objetivo del autor: Macs Apple Silicon de 24-36 GB y estaciones Windows/Linux con 16 GB o mas de VRAM o 24 GB o mas de RAM.
+- GPU recomendadas: RTX con 16 GB o mas; el modelo cabe en GPU consumer con ese nivel de VRAM; no se recomienda en tarjetas de 8-12 GB (el tier 9B del autor esta pensado para 8 GB de GPU o 16 GB de Mac).
+- Opciones de despliegue: `llama-server` de llama.cpp (opcion sugerida), Ollama (`ollama run hf.co/mzeidan/LocalCPA-Qwen3.5-18B-A3B-v0.2-GGUF:E128-UD-Tacita-Imatrix-Q4_K_XL`) y la app de escritorio LocalCPA.
+- Parametros sugeridos por el autor: `-ngl 99 -c 32768 -fa on --jinja --no-webui`.
+- Latencia y throughput: no disponibles salvo la observacion del autor de que el bloque de prueba Red-Team-30 es 1,85x mas rapido que el 9B denso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Resultado en suite LocalCPA |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LocalCPA-Qwen3.5-18B-A3B-v0.2 (este) | 18,54B totales / 3,0B activos (MoE E=128) | 32.768 tokens | Apache-2.0 | CPA pequena empresa | 250/266 (93,98%) |
-| LocalCPA-Qwen3.5-9B-v0.3.5 | 9B denso | no disponible | no disponible | CPA pequena empresa | inferior al 18B segun la model card |
-| LocalCPA-Qwen3.5-35B-A3B-v0.1 | 35B totales (MoE E=256 sin carve) | no disponible | no disponible | CPA pequena empresa | inferior al 18B segun la model card |
-| Qwen/Qwen3.5-35B-A3B (base) | 35B totales MoE E=256 | no disponible | no disponible | proposito general | no disponible |
+| LocalCPA-Qwen3.5-18B-A3B-v0.2 (este) | 18,54B total / 3,0B activos | no disponible | Contabilidad, auditoria, fiscal | apache-2.0 | HF + runtime LocalCPA |
+| LocalCPA-Qwen3.5-9B-v0.3.5 | no disponible | no disponible | Tier-1 estandar, 5,28 GiB | no disponible | HF (mzeidan) |
+| LocalCPA-Qwen3.5-35B-A3B-v0.1 | 35B (E=256 sin recortar) | no disponible | Tier-3 flagship, 19,84 GiB | no disponible | HF (mzeidan) |
+| LocalCPA-Qwen3.6-18B-A3B-v0.2 | no disponible | no disponible | Sucesor Tier-2 (321/336 core) | no disponible | HF (mzeidan) |
 
 ## Limitaciones y advertencias
-
-- Idioma limitado a ingles; no hay soporte multilingue declarado.
-- Especializacion estrecha: el ajuste hacia contabilidad, fiscalidad y auditoria puede degradar la calidad en tareas generales fuera de ese dominio.
-- No sustituye software profesional de presentacion de declaraciones (Drake, Lacerte, ProConnect, UltraTax) ni el juicio profesional de un CPA; la model card indica explicitamente revisar los borradores antes de publicar asientos.
-- El modelo depende del runtime LocalCPA para la ejecucion determinista; sin sus herramientas, el riesgo de alucinacion aritmetica o normativa aumenta.
-- El runtime "never auto-posts": no realiza publicaciones automaticas en libros contables reales.
-- Resultados de benchmarks proceden del propio autor (suite LocalCPA sin fuga documentada), con 0 descargas y 0 likes en el Hub en la fecha de creacion del informe.
-- La version v0.2 es reciente (creada el 2026-12-27), por lo que aun no existe validacion independiente amplia.
-- Vision OCR degradada (10/12) en escaneos moviles de baja calidad.
-- Licencia Apache-2.0 permite uso comercial, pero el cumplimiento de IRC § 7216 recae en el operador del sistema.
+- Solo ingles: no hay soporte declarado para castellano ni otros idiomas.
+- Riesgo de alucinacion en un dominio normativo sensible; la model card advierte explicitamente de revisar los borradores antes de contabilizarlos.
+- Restricciones de licencia: apache-2.0 permite uso comercial amplio, pero la IrC 7216 y la normativa profesional del CPA son requisitos del caso de uso, no de la licencia del modelo.
+- Disenado para trabajar complementado con las herramientas deterministas de LocalCPA; no es un sustituto de software de declaracion (Drake, Lacerte, ProConnect, UltraTax) ni del criterio profesional.
+- Posee una carrera corta en el ecosistema (publicado 2026-12-27, 0 likes, 1.256 descargas) y el autor ya ha publicado un sucesor (Qwen3.6-18B-A3B-v0.2 con 321/336 core), lo que sugiere revisiones frecuentes.
+- Los benchmarks publicados son de mezcla propia y 266 items; no equivalen a evaluaciones academicas externas.
+- El OCR multimodal solo se ha verificado con 12 casos; no esta pensado para documentos de alta densidad tipografica compleja.
+- Requiere un runtime especifico con servidor de herramientas para que las operaciones aritmeticas y de escritura sean deterministas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-18B-A3B-v0.2-GGUF
-- GitHub LocalCPA: https://github.com/mozap01/localcpa
-- Aplicacion de escritorio: https://github.com/mozap01/localcpa/releases/latest
-- PyPI: https://pypi.org/project/localcpa/
-- CPA Eval: https://mozap.io/plug
-- Tier-1 (9B denso): https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-9B-v0.3.5-GGUF
-- Tier-3 (35B-A3B E=256): https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-35B-A3B-v0.1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-18B-A3B-v0.2-GGUF
+- GitHub del proyecto: https://github.com/mozap01/localcpa
+- Descargas de escritorio LocalCPA: https://github.com/mozap01/localcpa/releases/latest
+- Paquete PyPI: https://pypi.org/project/localcpa/
+- Evaluacion CPA: https://mozap.io/plug
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+- Sucesor Tier-2: https://huggingface.co/mzeidan/LocalCPA-Qwen3.6-18B-A3B-v0.2-GGUF
+- Flagship Tier-3: https://huggingface.co/mzeidan/LocalCPA-Muse-Glimmer-1.5-30B-v0.2-GGUF
+- Tier-1 estandar (9B): https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-9B-v0.3.5-GGUF
+- Tier-3 sin recortar (35B): https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-35B-A3B-v0.1-GGUF

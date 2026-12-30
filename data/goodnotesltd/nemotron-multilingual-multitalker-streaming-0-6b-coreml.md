@@ -2,97 +2,108 @@
 
 ## Resumen
 
-Nemotron multilingual multitalker streaming 0.6B Core ML es un reconocedor de voz en streaming para Macs con Apple silicon, desarrollado por Goodnotes para su aplicación Goodmeet. El modelo transcribe en tiempo real las palabras de un hablante seleccionado incluso cuando otras personas hablan simultáneamente, lo que lo hace especialmente útil para reuniones y conversaciones multiparticipante.
+Nemotron multilingual multitalker streaming 0.6B Core ML es una conversión a Core ML de un modelo híbrido de reconocimiento automático del habla (ASR) en streaming, orientado a Macs con Apple silicon. Lo publica GoodnotesLtd para su aplicación Goodmeet, fusionando dos modelos de NVIDIA: `multitalker-parakeet-streaming-0.6b-v1` (multihablante) y `nemotron-3.5-asr-streaming-0.6b` (multilingüe). El resultado transcribe en tiempo real las palabras de un hablante seleccionado incluso cuando otras personas hablan simultáneamente, lo que lo hace útil para reuniones y grabaciones con múltiples voces solapadas.
 
-Se trata de un modelo híbrido que fusiona dos redes de NVIDIA: las primeras seis capas del encoder de `multitalker-parakeet-streaming-0.6b-v1`, condicionadas por las marcas temporales de quién habla, y las capas 7 a 24 del encoder, el prompt de idioma y el decoder de `nemotron-3.5-asr-streaming-0.6b`. Cuando nadie más habla, las primeras seis capas del modelo multilingüe sustituyen a las del modelo multitalker.
-
-Con aproximadamente 0,6 mil millones de parámetros, ventana de audio de 560 ms por paso y pesos en fp16 convertidos a Core ML, el modelo está pensado para ejecutarse localmente en macOS 14 o superior, sin dependencia de la nube. Requiere un diarizador externo que proporcione los turnos de palabra y se ejecuta una instancia por hablante.
+El modelo tiene aproximadamente 0.6B parámetros, procesa audio en bloques de 560 ms y requiere macOS 14 o superior. La versión actual (segunda) cuantiza el encoder a pesos de 8 bits, pasando de 1.545 MB a 799 MB, sin reentrenamiento y manteniendo el decoder y el tokenizador originales. Necesita un diarizador externo que indique quién habla en cada momento, y se ejecuta una pasada por hablante. El interés radica en que permite ASR multilingüe multihablante en local sobre hardware de consumo Apple, con latencia baja (el 95% de los pasos por debajo de 96 ms por 560 ms de audio en un M4 Pro).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida streaming ASR: encoder multitalker (6 capas) + encoder Nemotron (capas 7-24) + decoder joint (prediction y joint networks), convertida a Core ML |
-| Parametros totales | 0,6B (aproximado; tamaño de repo 1,5 GB en fp16) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de streaming de 560 ms de audio por paso; contexto acumulado gestionado por cachés del modelo (tamaños en `metadata.json`) |
-| Tipos de cuantizacion | fp16 (16-bit) en los pesos del encoder; no se documentan otras cuantizaciones |
-| Idiomas soportados | Multilingüe; datos de entrenamiento en 12 idiomas (neerlandés, francés, alemán, hindi, italiano, japonés, coreano, mandarín, polaco, portugués, ruso y español). El autor advierte que `metadata.json` lista más idiomas de los que el modelo multilingüe base escribe bien |
-| Licencia | OpenMDW-1.1 y NVIDIA Open Model License (ver `LICENSES.md` en el repo) |
-| Formato de pesos | Core ML (`joined_fp16.mlmodelc`, `decoder_joint.mlmodelc`), tokenizer en `tokenizer.json`, metadatos en `metadata.json` y `MANIFEST.json` |
+| Arquitectura | Híbrida por fusión de dos modelos NVIDIA: 6 capas encoder de `multitalker-parakeet-streaming-0.6b-v1` + capas 7-24 del encoder, prompt de idioma y decoder de `nemotron-3.5-asr-streaming-0.6b`, unidas por una capa lineal |
+| Parametros totales | 0.6B (modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de audio en streaming de 560 ms por bloque) |
+| Tipos de cuantizacion | Encoder con pesos enteros simétricos de 8 bits (un scale por canal de salida); cachés y cálculos en 16 bits; existe versión de 16 bits en el commit `084a830236d162999b693c0c09d143b542bbe3f1` |
+| Idiomas soportados | Multilingüe (la model card cita mandarín, francés, neerlandés, finés, vietnamita, alemán, español e inglés en las pruebas; no se publica lista exhaustiva) |
+| Licencia | `openmdw-1.1-and-nvidia-open-model-license` (ver `LICENSES.md`) |
+| Formato de pesos | Core ML (`.mlmodelc`), con `tokenizer.json` y `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos redes de NVIDIA mediante una capa lineal de paso. Las primeras seis capas del encoder de `multitalker-parakeet-streaming-0.6b-v1` reciben el audio junto con las marcas temporales del hablante objetivo y de los demás hablantes; su salida pasa por una capa lineal hacia las capas 7 a 24 del encoder de `nemotron-3.5-asr-streaming-0.6b`, que junto con el prompt de idioma y el decoder generan el texto. En tramos sin solapamiento de voces, las primeras seis capas del modelo multilingüe sustituyen a las del modelo multitalker. El decoder y el tokenizer son copias sin cambios de la conversión de FluidInference del modelo multilingüe, y el encoder se convirtió con coremltools 9.0 y PyTorch 2.9.1.
+El modelo combina dos redes de NVIDIA mediante una capa lineal de adaptación. Las seis primeras capas del encoder multihablante (`multitalker-parakeet-streaming-0.6b-v1`) reciben el audio junto con las marcas temporales de cuándo habla el hablante seleccionado y de cuándo hablan los demás. Su salida pasa por una capa lineal a las capas 7-24 del encoder multilingüe (`nemotron-3.5-asr-streaming-0.6b`), que junto con el prompt de idioma y el decoder producen el texto. En los tramos donde nadie más habla, las seis primeras capas del modelo multilingüe se ejecutan en lugar de las multihablante.
 
-El entrenamiento ajustó tres componentes: un adaptador de rango 64 sobre 60 matrices de peso de las seis capas multitalker, las capas que procesan las marcas temporales del hablante y la capa lineal de conexión; el resto de pesos de ambos modelos permaneció congelado. Los pesos publicados contienen la mitad del cambio de ese entrenamiento y el adaptador está fusionado en los pesos. Los datos provienen de AliMeeting (197 reuniones en mandarín), AMI (24 reuniones en inglés), NOTSOFAR-1 (10 reuniones en inglés) y FLEURS (32.660 clips en 12 idiomas): aproximadamente 195 horas de habla de reuniones, cerca del 90 % de AliMeeting, más 91,5 horas de FLEURS. El objetivo de entrenamiento fue el texto que el modelo multilingüe escribe a partir del micrófono de cada persona o del clip limpio de FLEURS, no la transcripción humana. Se usaron 14 reuniones adicionales para parada temprana y selección de checkpoint, y 18 reuniones más 179 clips de FLEURS para inicializar la capa lineal.
+Durante el desarrollo se entrenaron tres componentes: un adaptador LoRA de rango 64 sobre 60 matrices de pesos de las seis capas multihablante, las capas que procesan los tiempos de hablante y la capa lineal. No se entrenó el resto de los dos modelos. Los pesos publicados recogen la mitad del cambio de ese entrenamiento y el adaptador está fusionado en los pesos. La conversión a Core ML se hizo con coremltools 9.0 y PyTorch 2.9.1; el decoder y el tokenizador son copias sin cambios de la conversión de FluidInference. Los datos de entrenamiento citados incluyen AliMeeting (197 reuniones, mandarín), AMI (24 reuniones, inglés), NOTSOFAR-1 (10 reuniones, inglés) y FLEURS (32.660 clips en 12 idiomas).
 
 ## Capacidades
 
-- Reconocimiento de voz en streaming con pasos de 560 ms de audio.
-- Transcripción condicionada por hablante: escribe solo las palabras del hablante seleccionado, incluso con solapamiento de voces.
-- Multilingüe en 12 idiomas de entrenamiento (neerlandés, francés, alemán, hindi, italiano, japonés, coreano, mandarín, polaco, portugués, ruso y español).
-- Integración con diarización externa: consume las marcas temporales de inicio y fin de habla por hablante.
-- Ejecución local en Apple silicon mediante Core ML, sin llamadas a servicios en la nube.
-- Cambio automático de comportamiento en tramos sin solapamiento, donde delega en las capas del modelo multilingüe.
-- Soporte de prompt de idioma para guiar la transcripción.
-- No soporta tool calling, agentes, visión ni otras modalidades distintas del audio.
+- Reconocimiento de voz en streaming con bloques de 560 ms.
+- Separación por hablante condicionada: transcribe las palabras de un hablante elegido aunque otros hablen a la vez (requiere diarizador externo y una pasada por hablante).
+- Multilingüe (12 idiomas en los datos de FLEURS; pruebas documentadas en ocho idiomas).
+- Ejecución local en Apple silicon con Neural Engine.
+- Salida de texto con puntuación y mayúsculas según el decoder del modelo multilingüe.
+- Soporte de tool calling, agentes, visión o audio generativo: no disponible (modelo exclusivamente ASR).
 
 ## Casos de uso
 
-- Transcripción de reuniones multiparticipante: el modelo permite generar una transcripción separada por hablante alimentando una instancia por participante con las marcas temporales de un diarizador, manteniendo la coherencia del texto de cada voz aunque varios hablen a la vez.
-- Aplicaciones de notas en tiempo real en macOS: integrado en apps nativas para Apple silicon, transcribe en local durante videollamadas o sesiones presenciales sin enviar audio a la nube, lo que reduce latencia y costes de privacidad.
-- Subtitulado en directo de sesiones con varios ponentes: el streaming de 560 ms permite emitir subtítulos con retardo bajo mientras se filtra el habla de fondo de otros participantes.
-- Actas automáticas de reuniones en inglés o mandarín: los datos de entrenamiento de reuniones reales provienen de AMI, NOTSOFAR y AliMeeting, por lo que el modelo está ajustado a esos escenarios; para inglés el autor recomienda su conversión específica del modelo multitalker.
-- Investigación en ASR multihablante: sirve como referencia reproducible en Core ML para estudiar el efecto de la condición de hablante en reconocimiento con solapamiento, con pesos y manifiesto de integridad publicados.
-- Transcripción de clips multilingües de lectura: aunque el ajuste en reuniones es solo en mandarín e inglés, los datos de FLEURS cubren 12 idiomas, lo que permite experimentar en otros idiomas con audio relativamente limpio.
-- Procesamiento por lotes de grabaciones de reuniones en Mac: el modelo puede ejecutarse sobre archivos almacenados con un diarizador previo, generando transcripciones por hablante para archivo o análisis posterior.
+- Transcripción de reuniones con varias voces: usando un diarizador que marque los turnos, se ejecuta el modelo una vez por participante y se obtienen transcripciones limpias de cada hablante aunque haya solapamientos.
+- Notas automáticas en aplicaciones de reuniones para macOS: integrado en una app nativa (como Goodmeet), el modelo procesa audio en tiempo real con 879 MB de memoria en un M4 Pro.
+- Subtitulado en directo en Mac: los bloques de 560 ms y la latencia inferior a 96 ms por paso permiten subtítulos con retardo mínimo en conversaciones.
+- Análisis offline de grabaciones largas: las pruebas con flujos de unas tres horas no muestran degradación dependiente de la duración.
+- Dictado multilingüe para usuarios de varios idiomas: cubre al menos ocho idiomas en pruebas (español, inglés, alemán, francés, neerlandés, finés, vietnamita y mandarín).
+- Extracción de actas por participante en entornos de reunión: al condicionar por hablante, se puede asociar cada frase a su orador sin postprocesado pesado.
+- Transcripción de contenido de aprendizaje de idiomas (FLEURS procede de lecturas en voz alta) con dos voces de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card sí incluye una comparación interna de tasa de error de caracteres entre los pesos de 8 y 16 bits (8 bits menos 16 bits; valores negativos indican menos errores con 8 bits):
+
+| Grabaciones de prueba | Número | Diferencia (puntos) | Intervalo del 95% |
+|---|---:|---:|---|
+| Conversaciones en mandarín | 8 | 0.00 | -0.16 a 0.13 |
+| Conversaciones en francés | 5 | -0.06 | -0.21 a 0.01 |
+| Conversaciones en neerlandés | 4 | 0.12 | -0.02 a 0.28 |
+| Finés, dos voces de lectura | 406 | 0.14 | -0.10 a 0.37 |
+| Vietnamita, dos voces de lectura | 344 | -0.46 | -0.92 a 0.00 |
+| Alemán, dos voces de lectura | 331 | 0.13 | -0.38 a 0.59 |
+| Español, dos voces de lectura | 392 | -0.08 | -0.22 a 0.06 |
+| Inglés, dos voces de lectura | 378 | -0.41 | -0.78 a -0.06 |
+
+La media de los ocho idiomas es de 0,08 puntos menos de error, interpretada por los autores como ausencia de pérdida. No se ofrecen WER/CER absolutos frente a modelos similares.
 
 ## Requisitos de hardware
 
-- Ejecución en Macs con Apple silicon (macOS 14 o superior); el modelo está convertido a Core ML y no se distribuye en formatos para GPU NVIDIA o AMD.
-- Tamaño de pesos: aproximadamente 1,5 GB en fp16 para el encoder (`joined_fp16.mlmodelc`) más unos 49 MB para el decoder conjunto; el consumo de memoria en inferencia será algo superior por cachés y activaciones.
-- No cabe en GPU consumer con CUDA en el formato publicado; para Apple silicon no se especifican requisitos mínimos de memoria unificada en la información disponible.
-- Despliegue mediante Core ML y coremltools; no se documenta soporte con vLLM, llama.cpp, Ollama ni TGI, que no aplican a Core ML.
-- Latencia y throughput: no disponibles; el modelo procesa bloques de 560 ms de audio, pero no se publican cifras de RTF ni de latencia extremo a extremo.
-- Requiere un diarizador externo y una ejecución del modelo por cada hablante, lo que multiplica el coste computacional en reuniones con muchos participantes.
+- Plataforma: macOS 14 o superior con Apple silicon (Core ML y Neural Engine).
+- VRAM/memoria: en un M4 Pro con Neural Engine, cinco minutos de una reunión en mandarín con cuatro personas en tiempo real consumen 879 MB de memoria (frente a 1.642 MB de la versión de 16 bits).
+- Tamaño en disco: el repo pesa 2,3 GB; el encoder `joined_int8.mlmodelc` ocupa 750,3 MB, el decoder `decoder_joint.mlmodelc` 48,8 MB, el tokenizador 285 KB y los metadatos 3,8 KB (11 archivos en total).
+- GPU compatibles: no disponible (el formato Core ML es específico de Apple; no hay despliegue en A100, H100 o RTX 4090).
+- Opciones de despliegue: Core ML nativo en macOS; no se citan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en el M4 Pro, el 95% de los pasos tarda como máximo 96 ms para 560 ms de audio, lo que da un margen holgado para tiempo real; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GoodnotesLtd/nemotron-multilingual-multitalker-streaming-0.6b-coreml | 0,6B | 560 ms por paso en streaming | Streaming ASR multihablante multilingüe en Core ML | OpenMDW-1.1 y NVIDIA Open Model License | Hugging Face, formato Core ML |
-| nvidia/multitalker-parakeet-streaming-0.6b-v1 | 0,6B (aproximado) | Streaming | Streaming ASR multihablante (base del modelo) | Licencia NVIDIA (ver model card) | Hugging Face, formato original NVIDIA |
-| nvidia/nemotron-3.5-asr-streaming-0.6b | 0,6B (aproximado) | Streaming | Streaming ASR multilingüe (base del modelo) | OpenMDW-1.1 (según el autor) | Hugging Face, formato original NVIDIA |
-| FluidInference/Nemotron-3.5-ASR-Streaming-Multilingual-0.6b-CoreML | 0,6B (aproximado) | Streaming | Conversión Core ML del modelo multilingüe | OpenMDW-1.1 (según el autor) | Hugging Face, formato Core ML |
+| Modelo | Parámetros | Contexto / bloque | Licencia | Notas |
+|---|---|---|---|---|
+| GoodnotesLtd/nemotron-multilingual-multitalker-streaming-0.6b-coreml | 0.6B | Streaming, 560 ms | openmdw-1.1 + NVIDIA Open Model License | Solo Core ML (macOS 14+, Apple silicon); requiere diarizador externo |
+| nvidia/nemotron-3.5-asr-streaming-0.6b | 0.6B | Streaming | no disponible | Modelo base multilingüe de NVIDIA |
+| nvidia/multitalker-parakeet-streaming-0.6b-v1 | 0.6B | Streaming | no disponible | Modelo base multihablante de NVIDIA |
+| FluidInference/Nemotron-3.5-ASR-Streaming-Multilingual-0.6b-CoreML | 0.6B | no disponible | no disponible | Conversión a Core ML del modelo multilingüe; fuente del decoder y tokenizador reutilizados |
+
+No se dispone de datos comparativos de rendimiento (WER/CER) frente a estos u otros modelos.
 
 ## Limitaciones y advertencias
 
-- La mejora se obtiene cuando hay habla simultánea; cuando una persona habla sola, el comportamiento es el del modelo multilingüe, sin ganancia adicional.
-- En conversaciones de prueba en mandarín, francés y neerlandés, el modelo omitió más texto que el modelo multilingüe por separado, aunque produjo menos texto incorrecto; es decir, hay un compromiso entre cobertura y precisión.
-- Las reuniones de entrenamiento solo cubren mandarín e inglés; el resto de idiomas procede de frases leídas de FLEURS, por lo que la generalización a conversaciones reales en esos idiomas es limitada.
-- Las pruebas con conversaciones reales solo se realizaron en mandarín, francés, neerlandés y alemán; en dos conversaciones en alemán no se observó una mejora clara.
-- `metadata.json` lista más idiomas de los que el modelo multilingüe base escribe bien; consultar la model card de `nvidia/nemotron-3.5-asr-streaming-0.6b` para los idiomas realmente soportados.
-- Para inglés, el propio autor recomienda usar su conversión del modelo multitalker (`GoodnotesLtd/multitalker-parakeet-streaming-0.6b-v1-coreml`).
-- Las pruebas del autor usaron grabaciones almacenadas, no micrófono en directo; el comportamiento con audio en vivo no está validado.
-- Requiere un diarizador externo que determine quién habla cuándo, y una ejecución por hablante; sin diarizador, el modelo no puede aprovecharse como multihablante.
-- La licencia es una combinación de OpenMDW-1.1 y NVIDIA Open Model License; es necesario revisar `LICENSES.md` para los términos de uso comercial y atribución.
-- NVIDIA no ha fabricado, revisado ni respaldado esta conversión; es un trabajo de Goodnotes.
-- El modelo no incluye audio de los corpus de entrenamiento y no se proporcionan datos de sesgo ni de evaluación sistemática; el riesgo de alucinación o de transcripción errónea en audio con ruido o voces muy solapadas no está cuantificado.
+- Requiere un diarizador externo que asigne quién habla en cada instante; debe ejecutarse una pasada por cada participante.
+- Solo funciona en macOS 14 o superior sobre Apple silicon; no hay soporte para Linux, Windows, GPU NVIDIA o despliegue en servidores.
+- Es una creación de Goodnotes; NVIDIA no lo ha revisado ni lo respalda.
+- Multilingüismo limitado a los idiomas vistos en entrenamiento y pruebas (documentados ocho); el rendimiento en otros no está garantizado ni evaluado.
+- Entre los pesos de 8 y 16 bits el texto difiere entre un 2 y un 6% de caracteres en conversaciones, pese a diferencias medias pequeñas en CER.
+- El entrenamiento se hizo con corpus pequeños de reuniones (AliMeeting, AMI, NOTSOFAR) y lecturas (FLEURS), con dominio acotado a voz; el rendimiento en audio fuera de dominio (música, ruido extremo, llamadas telefónicas) no está documentado.
+- Las pruebas de longitudes de tres horas se realizaron con streams de audio extensos, pero no se aseguran la cobertura de todos los contenidos.
+- Restricciones legales múltiples: openmdw-1.1 y NVIDIA Open Model License; revisar `LICENSES.md` antes de uso comercial.
+- El repositorio no tiene descargas ni likes en el momento de la consulta, lo que limita la evidencia comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GoodnotesLtd/nemotron-multilingual-multitalker-streaming-0.6b-coreml
+- Hugging Face: https://huggingface.co/GoodnotesLtd/nemotron-multilingual-multitalker-streaming-0.6b-coreml
 - Licencias: https://huggingface.co/GoodnotesLtd/nemotron-multilingual-multitalker-streaming-0.6b-coreml/blob/main/LICENSES.md
-- Modelo base multitalker: https://huggingface.co/nvidia/multitalker-parakeet-streaming-0.6b-v1
+- Modelo base multihablante: https://huggingface.co/nvidia/multitalker-parakeet-streaming-0.6b-v1
 - Modelo base multilingüe: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Conversión Core ML de referencia (decoder y tokenizer): https://huggingface.co/FluidInference/Nemotron-3.5-ASR-Streaming-Multilingual-0.6b-CoreML
-- Conversión Core ML recomendada para inglés: https://huggingface.co/GoodnotesLtd/multitalker-parakeet-streaming-0.6b-v1-coreml
-- Corpus AliMeeting: https://www.openslr.org/119/
-- Corpus AMI: https://groups.inf.ed.ac.uk/ami/corpus/
-- Desafío y corpus NOTSOFAR-1: https://github.com/microsoft/NOTSOFAR1-Challenge
-- Corpus FLEURS: https://huggingface.co/datasets/google/fleurs
+- Conversión FluidInference: https://huggingface.co/FluidInference/Nemotron-3.5-ASR-Streaming-Multilingual-0.6b-CoreML
+- Dataset AliMeeting: https://www.openslr.org/119/
+- Dataset AMI Meeting Corpus: https://groups.inf.ed.ac.uk/ami/corpus/
+- Dataset NOTSOFAR-1: https://github.com/microsoft/NOTSOFAR1-Challenge
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Revisión de 16 bits: commit `084a830236d162999b693c0c09d143b542bbe3f1` del repositorio de GoodnotesLtd

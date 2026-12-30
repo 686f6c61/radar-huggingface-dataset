@@ -1,98 +1,100 @@
 # Kawlyn/minicpm5-15b-a2.5b-q4_k_m-loom
 
 ## Resumen
-`Kawlyn/minicpm5-15b-a2.5b-q4_k_m-loom` es un paquete de inferencia nativo del runtime HRX Loom (`v0.3.0`) para el modelo MoE open source `openbmb/MiniCPM5-15B-A2.5B`, cuantizado en formato Q4_K_M. Lo publica el usuario Kawlyn como parte de su bateria de benchmarks de runtime en GPU AMD, con builds especificos para RDNA 4 (gfx1201) y RDNA 3 (gfx1103).
 
-El modelo base es un transformer Mixture-of-Experts de 15.002.556.640 parametros totales con 2,5B de parametros activos, 160 expertos de los cuales se activan 16 por token, y una ventana de contexto de 32.768 tokens. El paquete ocupa 9,1 GB en el Hub (menciona 8,5 GiB de pesos y 2,1 GiB de pool KV para el contexto completo).
+MiniCPM5-15B-A2.5B (Q4_K_M) en formato HRX Loom es una cuantizacion del modelo Mixture of Experts de OpenBMB, empaquetada por el usuario Kawlyn como bundle nativo para las arquitecturas de GPU AMD RDNA 4 (`gfx1201`) y RDNA 3 (`gfx1103`). El modelo original cuenta con 15.002.556.640 parametros totales y 2,5B activos por token, con 160 expertos y `KU = 16` activos, y una ventana de contexto de 32.768 tokens.
 
-Su relevancia radica en que no es un GGUF generico para llama.cpp, sino un bundle precompilado con IREE/HRX Loom para acelerar MoE sobre GPU integrada y dedicada de AMD, con servidor OpenAI-compatible y resultados medidos en RX 9070 XT, Radeon 780M y Ryzen Z1 Extreme.
+La relevancia de este bundle no reside en el modelo base, sino en la infraestructura de ejecucion: se compila para el runtime HRX Loom v0.3.0, que expone una API compatible con OpenAI (`/v1/chat/completions`) y permite ejecutar el MoE cuantizado sobre GPUs de escritorio AMD y APUs integradas, un terreno habitualmente desatendido por los stacks de inferencia mainstream. El repositorio ocupa 9,1 GB en el Hub, lo que corresponde a aproximadamente 8,5 GiB de pesos Q4_K_M mas un pool de KV de 2,1 GiB para los 32.768 tokens de contexto.
+
+El interes practico es doble: por un lado, ofrece una alternativa de inferencia local de un MoE de 15B en hardware AMD sin depender de CUDA; por otro, los benchmarks publicados por el autor permiten estimar el rendimiento real en tres configuraciones (RX 9070 XT, Ryzen Z1 Extreme y Radeon 780M) antes de descargar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), 160 expertos con 16 activos por token |
+| Arquitectura | Transformer Mixture of Experts (MoE), 160 expertos con `KU = 16` activos; compilado para IREE sobre AMDGPU RDNA 3 / RDNA 4 |
 | Parametros totales | 15.002.556.640 (15B) |
 | Parametros activos | 2,5B |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q4_K_M (con matriz de importancia, imatrix) |
+| Tipos de cuantizacion | Q4_K_M (imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundle HRX Loom (libreria `hrx-loom`) con compilacion IREE por target (`@rdna4`, `@rdna3`) |
+| Formato de pesos | Bundle HRX Loom con pesos GGUF (libreria `hrx-loom`, targets `@rdna4` y `@rdna3`) |
 
 ## Arquitectura y entrenamiento
-El modelo base `openbmb/MiniCPM5-15B-A2.5B` es una red MoE de 160 expertos con enrutamiento que activa 16 expertos por token, lo que da un cociente de 15B parametros totales frente a 2,5B activos. Esta relacion reduce el coste de inferencia frente a un modelo denso de 15B a cambio de mayor huella de memoria. El paquete Q4_K_M aplica cuantizacion de 4 bits con importancia de matriz (imatrix) y se compila con IREE sobre HRX Loom v0.3.0 para los perfiles `gfx1201` (RX 9070 XT) y `gfx1103` (Radeon 780M, Ryzen Z1 Extreme).
 
-No se dispone de informacion sobre composicion del dataset de entrenamiento, numero de tokens, fases de RLHF/DPO ni innovaciones de attention. El bundle expone el conmutador de razonamiento (`enable_thinking`) heredado del modelo base mediante `chat_template_kwargs` en el endpoint OpenAI-compatible; las instrucciones sobre etiquetas think se delegan a la model card del modelo base.
+El modelo base es un Mixture of Experts de 15B parametros totales con 2,5B activos por token, distribuidos en 160 expertos de los que se activan 16 en cada paso (`KU = 16`). Esta estructura permite que el coste computacional por token se acerque al de un modelo denso de 2,5B mientras la capacidad representacional corresponde a un modelo de 15B. El contexto maximo es de 32.768 tokens y la model card menciona soporte nativo de modo de razonamiento conmutable mediante etiquetas think.
+
+La ficha disponible no incluye datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documenta si la atencion es estandar o lineal. El elemento diferencial de este repositorio es el proceso de compilacion: Kawlyn empaqueta los pesos Q4_K_M con una matriz de importancia (`imatrix`) y los compila para el runtime HRX Loom v0.3.0 mediante IREE, generando variantes especificas para RDNA 4 (`gfx1201`, RX 9070 XT) y RDNA 3 (`gfx1103`, Radeon 780M y Ryzen Z1 Extreme).
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno, segun el tag `conversational` y el endpoint `/v1/chat/completions`.
-- Modo de razonamiento conmutable: `enable_thinking` puede activarse o desactivarse por peticion mediante `chat_template_kwargs`.
-- Atencion a contexto largo de hasta 32.768 tokens, validada con una prueba Mini-NIAH (3/3).
-- Servidor OpenAI-compatible: el paquete arranca con `loom-serve` y expone `/v1/chat/completions`.
-- Inferencia sobre GPU AMD RDNA 4 y RDNA 3 mediante IREE-AMDGCN, sin capa de traduccion a otra libreria.
-- Capacidades de codigo: el autor reporta throughput de decodificacion en tarea de codigo (160,2 tok/s en RX 9070 XT).
-- No disponible: vision, audio, tool calling, function calling, agentes y multi-step reasoning no aparecen documentados en la informacion disponible.
-- Idiomas: no disponible (no se enumeran lenguas soportadas).
+
+- Generacion de texto conversacional en formato multi-turno, con plantilla de chat compatible con la API de OpenAI.
+- Modo de razonamiento conmutable: el bundle permite activar o desactivar el razonamiento extendido mediante `chat_template_kwargs` con `enable_thinking` (etiquetas think).
+- Ejecucion de tareas de codigo y redaccion, con velocidades de decodificacion medidas por el autor para ambos dominios (160,2 tok/s en codigo y 180,1 tok/s en redaccion libre sobre RX 9070 XT).
+- Recuperacion de informacion en contexto largos: la prueba Mini-NIAH con 8K de prefill obtuvo 3/3 aciertos en RX 9070 XT.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Cobertura multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Servidor local de chat en escritorio con GPU AMD: arrancar `loom-serve --device=amdgpu://0 --model=./model.json` y consumir `/v1/chat/completions` desde cualquier cliente compatible con la API de OpenAI. Adecuado porque el bundle evita compilar IREE y ya trae kernels para RDNA 4 y RDNA 3.
-- Asistente de codigo en tiempo real sobre una RX 9070 XT: con 160,2 tok/s de decodificacion en tarea de codigo y 10.291,5 tok/s de prefill a 1K, el modelo permite completado y refactorizacion interactivos en IDE local sin salir del equipo.
-- Procesado de documentos y resumen con ventana larga: los 32.768 tokens de contexto, validados con Mini-NIAH, permiten ingerir informes o log completos en una sola pasada y generar resumenes o extracciones.
-- Despliegue en portatil de memoria unificada (Legion Go, Ryzen Z1 Extreme): con `@rdna3` se logran alrededor de 44,3 tok/s de decodificacion, suficiente para asistencia offline en movilidad.
-- Automatizacion batch en iGPU Radeon 780M: con 20,1 tok/s de decodificacion y 666,9 tok/s de prefill a 1K sobre DDR5, sirve para clasificacion, extraccion de datos estructurados o generacion de borradores sin GPU dedicada.
-- Evaluacion comparativa de runtimes en AMD: integrar los numeros publicados de Loom frente a Lemonade y otros entornos en el dashboard del proyecto para decidir que runtime usar en produccion.
+
+- Asistentes conversacionales locales en equipos con GPU AMD: el bundle se sirve con `loom-serve` y expone un endpoint compatible con OpenAI, por lo que puede conectarse a clientes de chat existentes sin adaptar el codigo de la aplicacion.
+- Inferencia en portatiles y consolas con memoria unificada: con 8,5 GiB de pesos y 2,1 GiB de pool KV, el modelo cabe en los 12 GB de GTT del Ryzen Z1 Extreme y rinde a 44,3 tok/s, lo que lo hace viable para un asistente offline en una handheld.
+- Generacion de codigo asistida en un escritorio AMD: los 160,2 tok/s de decodificacion en tareas de codigo sobre RX 9070 XT permiten ciclos de autocompletado y explicacion de codigo interactivos sin salida a la nube.
+- Analisis de documentos extensos: la ventana de 32.768 tokens junto con la prueba Mini-NIAH 3/3 a 8K de prefill lo habilita para resumir y consultar contratos, informes tecnicos o actas de reunion que superen el tamano de un prompt puntual.
+- Sumarizacion y redaccion de documentos largos con un throughput de prefill superior a 10.000 tok/s en RX 9070 XT, lo que reduce el coste de entrada en tareas de digestion de material extenso.
+- Replicacion reproducible de benchmarks de inferencia en hardware AMD: el repositorio de scripts `kawlyn/rx9070xt-loom-models` y el informe interactivo `lemoncream.paniclab.org` permiten reproducir las cifras de TTFT y decodificacion, util para comparar runtime y cuantizaciones.
+- Servicio interno de bajo coste en iGPU: con 20,1 tok/s de decodificacion y 666,9 tok/s de prefill en una Radeon 780M con DDR5, es adecuado para tareas por lotes no interactivas (etiquetado, clasificacion, resumenes) en equipos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
-Datos medidos por el autor con HRX Loom 0.3.0 y `enable_thinking: false`:
 
-| GPU | Target | Carga | TTFT | Decodificacion (ensayo) | Decodificacion (codigo) | Prefill 1K | Prefill 8K | Mini-NIAH |
-|---|---|---|---|---|---|---|---|---|
+Resultados publicados por el autor con HRX Loom 0.3.0 y `enable_thinking: false`:
+
+| GPU | Target | Carga | TTFT | Decode (ensayo) | Decode (codigo) | Prefill 1K | Prefill 8K | Mini-NIAH |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Radeon RX 9070 XT (16 GB) | `@rdna4` | 2,02 s | 26,4 ms | 180,1 tok/s | 160,2 tok/s | 10.291,5 tok/s | 9.694,7 tok/s | 3/3 |
 | Legion Go Z1 Extreme (12 GB GTT) | `@rdna3` | 67,7 s | 1.968 ms | 44,3 tok/s | no disponible | no disponible | no disponible | no disponible |
 | Radeon 780M iGPU (DDR5) | `@rdna3` | 2,02 s | 315,0 ms | 20,1 tok/s | 17,6 tok/s | 666,9 tok/s | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados comparativos con modelos similares (MMLU, GSM8K, HumanEval u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-- Pesos: 8,5 GiB con Q4_K_M.
-- Pool KV: 2,1 GiB para los 32.768 tokens de contexto; el repo en el Hub ocupa 9,1 GB.
-- En 16 GB de memoria unificada el bundle queda cerca del techo de 12 GB GTT de dispositivos como Legion Go / Z1 Extreme.
-- Caben en GPU de consumo de 12 GB o mas (Radeon 780M con DDR5, Ryzen Z1 Extreme) y con holgura en 16 GB (RX 9070 XT).
-- GPU recomendadas por el autor: AMD RX 9070 XT (gfx1201) y AMD Radeon 780M / Ryzen Z1 Extreme (gfx1103). No se documentan targets NVIDIA ni CUDA.
-- Despliegue: HRX Loom (`l真想`loom-serve`), sin dependencia de vLLM, llama.cpp, Ollama o TGI segun la informacion disponible.
-- Latencia y throughput medidos: TTFT de 26,4 ms en RX 9070 XT, 315 ms en 780M y 1.968 ms en Z1 Extreme; throughput de decodificacion entre 20,1 y 180,1 tok/s segun hardware.
+
+- VRAM estimada: 8,5 GiB de pesos Q4_K_M mas 2,1 GiB de pool KV para la ventana completa de 32.768 tokens; en configuracion completa conviene reservar entre 11 y 12 GB.
+- GPU validadas por el autor: AMD Radeon RX 9070 XT (RDNA 4, 16 GB) con el target `@rdna4`; Radeon 780M iGPU (RDNA 3) y Ryzen Z1 Extreme (12 GB GTT, handheld Legion Go) con el target `@rdna3`.
+- Compatibilidad con GPU NVIDIA: no disponible; el bundle esta compilado especificamente para objetivos AMDGPU (`gfx1201`, `gfx1103`).
+- Cabe en hardware consumer: si, en iGPUs y APUs AMD con al menos 12 GB de memoria unificada, y en GPUs dedicadas RDNA 3 o RDNA 4 con 12 GB o mas.
+- Opciones de despliegue: comando `loom-serve --device=amdgpu://0 --listen=127.0.0.1:8080 --model=./model.json`, que expone `/v1/chat/completions`. Otros sistemas de despliegue (vLLM, llama.cpp, Ollama, TGI) no estan soportados por este bundle al ser especifico de HRX Loom.
+- Latencia y throughput estimados: en RX 9070 XT la carga tarda 2,02 s, el TTFT es de 26,4 ms y la decodificacion oscila entre 160 y 180 tok/s. En Ryzen Z1 Extreme la carga se eleva a 67,7 s y el TTFT a 1.968 ms, con 44,3 tok/s en decodificacion. En Radeon 780M el TTFT es de 315 ms y la decodificacion se queda en 17,6-20,1 tok/s.
+- Advertencia de memoria: el propio autor senala que en dispositivos handheld de 16 GB con 12 GB de GTT asignables, el bundle queda cerca del limite, ya que 8,5 GiB de pesos mas 2,1 GiB de KV casi llenan la ventana de memoria disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este bundle (MiniCPM5-15B-A2.5B Q4_K_M, Loom) | MiniCPM5-15B-A2.5B (safetensors, base) | GGUF generico para llama.cpp |
-|---|---|---|---|
-| Parametros totales | 15B | 15B | 15B |
-| Parametros activos | 2,5B | 2,5B | 2,5B |
-| Contexto | 32.768 | 32.768 | 32.768 |
-| Cuantizacion | Q4_K_M con imatrix | BF16/FP16 original | Q4_K_M y otras |
-| Runtime objetivo | HRX Loom con IREE | Transformers / vLLM / TGI | llama.cpp, Ollama, LM Studio |
-| Aceleracion GPU AMD | Si, precompilada para gfx1201 y gfx1103 | Segun runtime | Si, compilada en el cliente |
-| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
-| Rendimiento publicado | 180,1 tok/s en RX 9070 XT | no disponible | no disponible |
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. A modo de referencia estructural, esta cuantizacion se situa en la categoria de MoE de 15B parametros totales con 2,5B activos y 32.768 tokens de contexto, lo que la aproxima a familias MoE de rango 12-30B, pero no hay cifras de benchmarks del modelo base ni de alternativas para establecer una comparacion cuantitativa honesta.
 
-No hay comparativas con modelos de otro autor en la informacion disponible.
+| Modelo | Parametros totales / activos | Contexto | Cuantizacion | Licencia | Runtime |
+|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B (Q4_K_M, HRX Loom) | 15B / 2,5B | 32.768 | Q4_K_M (imatrix) | Apache 2.0 | HRX Loom (AMDGPU) |
+| openbmb/MiniCPM5-15B-A2.5B (base) | 15B / 2,5B | no disponible | no disponible | Apache 2.0 | no disponible en esta ficha |
+| Alternativas MoE de rango comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Paquete especifico de runtime: solo funciona con HRX Loom v0.3.0, no es un GGUF portable para llama.cpp pese a la etiqueta `gguf`.
-- Targets de GPU limitados a AMD RDNA 4 y RDNA 3; no hay builds para NVIDIA ni CUDA.
-- En dispositivos de 16 GB de memoria unificada el bundle se acerca al limite de 12 GB GTT con contexto maximo.
-- Descargas en el Hub: 0; no hay evidencia de uso comunitario ni validacion independiente.
-- Mini-NIAH 3/3 indica retencion basica, no garantia de calidad en todas las tareas de contexto largo.
-- No hay datos de idiomas soportados; no asumir calidad multilingue sin evaluarla.
-- Riesgo de alucinacion no cuantificado; no se publican resultados de MMLU u otros benchmarks generales.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de terceros (OpenBMB): verificar los terminos del modelo base.
-- El conmutador `enable_thinking` se maneja con `chat_template_kwargs`; errores en la plantilla pueden degradar la salida.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
+
+- Dependencia exclusiva de hardware AMD con soporte RDNA 3 o RDNA 4 y del runtime HRX Loom v0.3.0: no hay caminos de ejecucion documentados para CUDA, ROCm generico o CPU en esta ficha.
+- La nomenclatura numera el modelo como 15B y el Q4_K_M ocupa 8,5 GiB, pero el consumo total con el pool KV de contexto completo eleva el requisito a unos 12 GB; en equipos de 16 GB con memoria unificada el margen es minimo.
+- Tiempo de carga muy alto en Ryzen Z1 Extreme (67,7 s), lo que penaliza el arranque de servicios que reinician el modelo con frecuencia.
+- No se han documentado sesgos, tasa de alucinacion ni cobertura idiomatica; la lista de idiomas soportados figura como no disponible.
+- No hay informacion sobre soporte de tool calling ni de razonamiento multi-paso, por lo que no deberia asumirse su uso en pipelines de agentes sin validacion previa.
+- La licencia Apache 2.0 permite uso comercial del modelo base, pero el bundle es un artefacto derivado publicado por un tercero (Kawlyn); conviene verificar la licencia y las condiciones del runtime HRX Loom antes de un despliegue comercial.
+- Los benchmarks son autoconsumo del autor, con un conjunto de pruebas reducido (Mini-NIAH de tres puntos y velocidad de decode en dos dominios), y no sustituyen a evaluaciones estandarizadas de calidad.
+- La cuantizacion Q4_K_M introduce perdida de precision frente al modelo base; no se ha publicado una comparacion de calidad entre cuantizaciones en la informacion disponible.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Kawlyn/minicpm5-15b-a2.5b-q4_k_m-loom
+
+- Repositorio Hugging Face: https://huggingface.co/Kawlyn/minicpm5-15b-a2.5b-q4_k_m-loom
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
 - Runtime HRX Loom: https://github.com/loom-fun/loom
-- Repositorio de benchmarks y scripts de build: https://github.com/kawlyn/rx9070xt-loom-models
-- Dashboard interactivo de benchmarks: https://kawlyn.github.io/rx9070xt-loom-models/
+- Scripts y benchmarks: https://github.com/kawlyn/rx9070xt-loom-models
+- Informe interactivo de benchmarks: https://lemoncream.paniclab.org/

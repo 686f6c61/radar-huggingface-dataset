@@ -2,62 +2,58 @@
 
 ## Resumen
 
-`ayourtch/cherrin` es un conjunto de pesos cuantizados publicados bajo licencia Apache 2.0 del modelo base `thinkingmachines/Inkling-2-Mini`, una arquitectura MoE con 26.400 millones de parametros totales, 8 de 128 expertos activos por token y un nucleo "looped" de 3 pasadas (`inkling2_loop`). El autor, `ayourtch`, los genera desde cero a partir de la publicacion BF16 del modelo base usando datos publicos, en un formato propietario denominado `FV51MAC1`, pensado para su motor de inferencia en Rust llamado **cherrin**.
+`cherrin` es una redistribucion de pesos cuantizados del modelo `thinkingmachines/Inkling-2-Mini` (`inkling2_loop`, 26.4B parametros totales en arquitectura MoE con 8 de 128 expertos activos y un nucleo en bucle de 3 pasadas), publicada por el desarrollador ayourtch. Los pesos se han generado desde cero a partir de la release oficial en BF16 (Apache-2.0) mediante un proceso "clean-room" con datos publicos, y se distribuyen en el formato nativo `FV51MAC1` que consume el motor de inferencia `cherrin`, escrito en Rust y con backend para Apple silicon (Metal), NVIDIA CUDA y CPU.
 
-La relevancia practica del repositorio no esta en el modelo en si, sino en el empaquetado: ofrece dos builds cuantizados de 7,092 GB (`cherrin-big`, 2,0 bpw uniformes) y 4,830 GB (`cherrin-a1`, tasa mixta de 1,33 bpw) que caben en GPUs de consumo de 12 GB y en Macs de 16 GB de memoria unificada. El motor incluye cabeza especulativa de borrador (MTP), codificador de vision para la variante multimodal de Inkling-2-Mini y servicio compatible con la API de OpenAI.
+El modelo resuelve el problema de ejecutar un MoE de 26.4B en hardware de consumo o de gama de estacion de trabajo: la variante `cherrin-big` ocupa 7.092 GB con cuantizacion uniforme de 2.0 bits por peso (bpw), y `cherrin-a1` ocupa 4.830 GB con una tasa mixta de 1.33 bpw, cabiendo en Macs de 16 GB y GPUs de 12 GB. Ademas, el repo incluye (via el gestor de descargas) tokenizer compartido, cabecera especulativa de borrador/MTP y encoder de vision de Inkling-2-Mini.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, se creo y actualizo el 27 de diciembre de 2026, y la model card no incluye informacion sobre idiomas soportados ni sobre el pipeline de Hugging Face.
+Es relevante ahora porque demuestra una via de cuantizacion agresiva con fidelidad de logits verificada frente al modelo BF16 de referencia (KL entre 0,1276 y 0,2477 y coincidencia top-1 de hasta 93,6 % en prompts largos) y con aceleracion por decodificacion especulativa nativa (+54 % sobre el modo sin borrador en M4 Pro). No obstante, el modelo presenta muy poca traccion publica: 0 descargas y 1 like en el momento de la consulta, y no dispone de resultados de benchmarks externos independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con nucleo de 3 pasadas en bucle (`inkling2_loop`), 8 de 128 expertos activos |
-| Parametros totales | 26,4 B (segun la model card del modelo base) |
-| Parametros activos | No disponible (la model card indica 8 de 128 expertos, sin cifra de parametros activos) |
-| Longitud de contexto | 65.536 tokens (configuracion de ejemplo del motor con `--context 65536`); en GPU se reporta una ejecucion con ~18,8K de contexto |
-| Tipos de cuantizacion | Formatos propietarios `FV51MAC1`: `cherrin-big` a 2,0 bpw uniformes y `cherrin-a1` a tasa mixta de 1,33 bpw; KV cache cuantizable a 8 bits (`--kv-bits 8`) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `cherrin-*.weights` (formato nativo `FV51MAC1`, no safetensors ni GGUF) |
-| Modelo base | `thinkingmachines/Inkling-2-Mini` |
-| Biblioteca declarada | `trellis` |
-| Tamano de los artefactos | `cherrin-big.weights`: 7.091.857.408 B (7,092 GB); `cherrin-a1.weights`: 4.829.752.576 B (4,830 GB) |
+| Arquitectura | MoE transformer con nucleo en bucle de 3 pasadas (inkling2_loop); heredada de Inkling-2-Mini |
+| Parametros totales | 26.4B (modelo base Inkling-2-Mini) |
+| Parametros activos | 8 de 128 expertos por token (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | 65536 tokens (configurado con `--context 65536` y `--kv-bits 8` en las pruebas) |
+| Tipos de cuantizacion | `cherrin-big`: uniforme 2.0 bpw; `cherrin-a1`: tasa mixta 1.33 bpw; formato `FV51MAC1` (trellis) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `FV51MAC1` (nativo de cherrin); no se publica GGUF ni safetensors en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con 26,4 B de parametros totales, 128 expertos de los que se activan 8 por token, y un nucleo que aplica tres pasadas en bucle sobre el bloque principal antes de producir la salida. Esta estructuracion por capas repetidas reduce el numero de capas distintas manteniendo profundidad funcional, a costa de un mayor coste de computo por token frente a un transformer plano de igual numero de parametros.
+El modelo base `Inkling-2-Mini` es un MoE con 26.4B de parametros totales, 128 expertos de los cuales se activan 8 por token, y un nucleo que se ejecuta en bucle tres pasadas (`inkling2_loop`). Sobre esa base, `cherrin` no entrena un modelo nuevo: produce pesos cuantizados en formato `FV51MAC1` (trellis) desde la release BF16, con dos presupuestos de precision distintos (2.0 bpw uniforme y 1.33 bpw mixto). No se especifica el proceso de entrenamiento original de Inkling-2-Mini en la informacion disponible (tokens, composicion del dataset, uso de RLHF o DPO: no disponible).
 
-Sobre el entrenamiento del modelo base no hay datos en la informacion disponible: no se especifican tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO o etapas de post-entrenamiento. Lo que si documenta la model card es el proceso de cuantizacion: los pesos se derivan integramente de la publicacion BF16 de Inkling-2-Mini usando unicamente datos publicos, en un enfoque que el autor califica de "clean-room". Se preservan la cabeza de borrador especulativo (MTP) y el codificador de vision, lo que permite al motor aplicar decodificacion especulativa y procesar imagenes. La cuantizacion en `cherrin-a1` usa una asignacion de bits en tasa mixta de 1,33 bpw, con presupuesto discreto mas ajustado en las capas que la autora considera menos sensibles, mientras que `cherrin-big` mantiene 2,0 bpw uniformes.
+La innovacion tecnica destacable del ecosistema `cherrin` es el emparejamiento de la cuantizacion trellis con una cabecera especulativa de borrador/MTP y un decoder de vision, de modo que la inferencia se acelera sin cambiar la salida: con el borrador activado, la decodificacion pasa de 32.1 tok/s a 49.5 tok/s en Apple M4 Pro (Metal, KV en 8 bits, contexto de 65536) y el prompt de 8K se prellena a 192.1 tok/s. En NVIDIA DGX Spark GB10 (CUDA) se reportan entre 101 y 145 tok/s de decodificacion y 477-518 tok/s de lectura de prompt. La fidelidad respecto al BF16 se reporta con KL de 0,2477 (prompt corto de 23 tokens), 0,1276 (prompt largo de 1969 tokens) y 0,2293 (prompt de codigo de 2937 tokens), con coincidencia top-1 de 80,8 %, 93,6 % y 80,8 % respectivamente.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un solo turno, evaluado en MMLU-Pro y MATH-500.
-- Generacion de codigo (HumanEval) y resolucion de problemas matematicos (GSM8K, MATH-500).
-- Seguimiento de instrucciones con formato estricto (IFEval).
-- Llamada a funciones y herramientas (BFCL), con 80,0 % en `cherrin-big` sobre 30 tareas.
-- Servicio compatible con la API de OpenAI a traves de `cherrin serve`, lo que facilita integrarlo en clientes y frameworks existentes.
-- Decodificacion especulativa mediante cabeza de borrador/MTP incluida en la descarga.
-- Vision: la descarga incluye el codificador de vision de Inkling-2-Mini (el motor lo integra).
-- Contexto extenso: configuracion de 65.536 tokens con KV cache de 8 bits.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento de dominio general.
+- Resolucion de problemas matematicos (GSM8K, MATH-500) a nivel de prompting directo.
+- Generacion de codigo, con 93,3 % en HumanEval en ambas variantes (`cherrin-big` y `cherrin-a1`).
+- Seguimiento de instrucciones formateadas (IFEval, 96,7 % en ambas variantes).
+- Function calling / tool use, evaluado mediante BFCL (80,0 % en `cherrin-big`, 66,7 % en `cherrin-a1`).
+- Capacidades multimodales de entrada: el repositorio incluye el encoder de vision de Inkling-2-Mini.
+- Decodificacion especulativa nativa mediante cabecera borrador/MTP.
+- Modo servidor compatible con API OpenAI (`cherrin serve`) con contexto de hasta 64K y KV cache cuantizada a 8 bits.
+- Capacidad multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portatiles Apple silicon de 16 GB: `cherrin-a1` (4,83 GB) con KV cache de 8 bits y contexto de 65.536 tokens cabe en memoria unificada y ofrece 32,1 tok/s de decodificacion en M4 con el borrador desactivado, suficiente para asistentes de codigo interactivos sin salida a la nube.
-- Servicio en GPU de gama de consumo de 12 GB: la model card indica explicitamente que `cherrin-a1` cabe en GPUs de 12 GB, lo que permite desplegar un asistente privado en una estacion de trabajo con una sola tarjeta.
-- Automatizacion de atencion al cliente: el formato de chat con plantilla de mensajes y la ventana de 65.536 tokens permiten conversaciones multi-turno con politicas e historial largos, servidas por un endpoint compatible con OpenAI.
-- Generacion de codigo asistida con llamada a herramientas: el 93,3 % en HumanEval y el soporte de function calling lo hacen apto para agentes de edicion de repositorio que leen ficheros, ejecutan parches y consultan APIs mediante herramientas.
-- Agentes multi-paso con presupuesto limitado: `cherrin-big` obtiene 80,0 % en BFCL sobre 30 tareas, lo que permite orquestar flujos de dos o tres pasos con verificacion cuando no se necesita un modelo mayor.
-- Procesamiento de documentos largos en local: con 65.536 tokens de contexto y KV a 8 bits se pueden resumir contratos, informes tecnicos o expedientes completos en una pasada, sin fragmentacion, en un equipo sin GPU dedicada.
-- Evaluacion y benchmarking reproducible: el repositorio documenta un arnes de 180 tareas (6 benchmarks x 30) con `temperature=0` y `seed=0`, reutilizable como referencia interna para comprobar regresiones al cambiar de cuantizacion o de motor.
-- Despliegue en hardware ARM de escritorio con GPU integrada (DGX Spark GB10): con borrador activo se miden 101-145 tok/s de decodificacion y 477-518 tok/s de lectura de prompt, cifras utiles para aplicaciones por lotes.
+- Asistente de programacion en portatil de 16 GB: `cherrin-a1` (4.830 GB) mas el encoder de vision cabe en Macs de 16 GB con contexto de 64K, lo que permite autocompletado y conversacion de codigo sin conexion usando Metal.
+- Automatizacion de tareas de codigo en CI/CD: el 93,3 % en HumanEval y el soporte de tool calling permiten exponer el modelo via `cherrin serve` (endpoint compatible OpenAI) para tareas de generacion de parches o scripts en pipelines.
+- Agentes de function calling en servidores de gama media: `cherrin-big` llega al 80,0 % en BFCL con 7.092 GB, adecuado para orquestar flujos de varias herramientas en GPU de 12 GB o DGX Spark.
+- Razonamiento matematico en entornos aislados: 100 % en GSM8K (30/30) con `cherrin-big` en modo greedy, util para tutorizacion o verificacion de operaciones con trazabilidad reproducible (temperature=0, seed=0).
+- Asistencia sobre documentacion larga: con 65536 tokens de contexto, `cherrin-a1` mantiene 93,6 % de coincidencia top-1 en prompts de casi 2000 tokens, por lo que sirve para revision de contratos o resumenes de codigo fuente extenso.
+- Despliegue en NVIDIA DGX Spark GB10: la variante a1 alcanza 101-145 tok/s de decodificacion en CUDA, apta para demos interactivas de baja latencia en entorno de escritorio/estacion de trabajo.
+- Evaluacion comparativa y investigacion de cuantizacion: el repo proporciona datos de fidelidad KL y throughput que sirven de referencia para estudiar el compromiso entre bits por peso y calidad en MoE.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del arnes de 180 tareas del autor (6 benchmarks x 30 tareas, decodificacion voraz con `temperature=0`, `seed=0`, `max_tokens=4096`), todos ejecutados a traves del mismo endpoint `cherrin serve`:
+Evaluacion en tareas emparejadas: 180 tareas (6 benchmarks x 30), greedy (`temperature=0`, `seed=0`, `max_tokens=4096`), ejecutado con `cherrin serve`.
 
-| Benchmark (30 tareas cada uno) | `cherrin-big` (7,09 GB) | Neutrino-2 (4,84 GB) | `cherrin-a1` (4,83 GB) |
+| Benchmark (30 tareas) | `cherrin-big` (7.09 GB) | `Neutrino-2` (4.84 GB) | `cherrin-a1` (4.83 GB) |
 |---|---:|---:|---:|
 | GSM8K | 100,0 % (30/30) | 100,0 % (30/30) | 96,7 % (29/30) |
 | HumanEval | 93,3 % (28/30) | 90,0 % (27/30) | 93,3 % (28/30) |
@@ -67,58 +63,54 @@ Los datos provienen del arnes de 180 tareas del autor (6 benchmarks x 30 tareas,
 | MATH-500 | 93,3 % (28/30) | 93,3 % (28/30) | 70,0 % (21/30) |
 | Media (180 tareas) | 90,56 % | 88,89 % | 82,78 % |
 
-Fidelidad de logits frente a Inkling-2-Mini en BF16 (`cherrin compare`, 125 pasos por prompt):
-
-| Prompt | KL de `cherrin-a1` | Coincidencia Top-1 |
-|---|---:|---:|
-| `tests/reference/short.json` (23 tokens) | 0,2477 | 80,8 % |
-| `tests/reference/long.json` (1.969 tokens) | 0,1276 | 93,6 % |
-| `tests/reference/code.json` (2.937 tokens) | 0,2293 | 80,8 % |
-
-Velocidad medida por el autor:
-
-| Hardware y modo | Modelo | Decodificacion | Lectura de prompt |
+| Medida de velocidad | Hardware y modo | Decodificacion | Lectura de prompt |
 |---|---|---:|---:|
-| Apple M4 (Metal, `--kv-bits 8`, contexto 65.536, `--draft off`) | `cherrin-a1` (4,83 GB) | 32,1 tok/s | 190,3 tok/s (prompt de 8K) |
-| Apple M4 (Metal, `--kv-bits 8`, contexto 65.536, `--draft off`) | Neutrino-2 (4,84 GB) | 23,0 tok/s | ~104 tok/s (prompt de 8K) |
-| NVIDIA DGX Spark GB10 (CUDA, `--kv-bits 8`, `--draft on`, ~18,8K de contexto) | `cherrin-a1` (4,83 GB) | 101-145 tok/s | 477-518 tok/s |
+| `cherrin-a1` (4.83 GB trellis) | Apple M4 Pro, Metal, KV 8 bits, ctx 65536, borrador on | 49,5 tok/s | 192,1 tok/s (prompt 8K) |
+| `cherrin-a1` | Apple M4 Pro, Metal, KV 8 bits, ctx 65536, borrador off | 32,1 tok/s | 190,3 tok/s (prompt 8K) |
+| `Neutrino-2` (4.84 GB trellis) | Apple M4 Pro, Metal, KV 8 bits, ctx 65536, borrador off | ~29-32 tok/s | ~184 tok/s (prompt 3K) |
+| `Majorana-1` (1.716 bpw GGUF) | Apple M4 Pro, Metal, borrador off / on | 24,7 / 35,2 tok/s | ~106 tok/s (prompt 8K) |
+| `cherrin-a1` | NVIDIA DGX Spark GB10, CUDA, KV 8 bits, borrador on, ~18,8K ctx | 101-145 tok/s | 477-518 tok/s |
+
+Fidelidad de logits frente al BF16 (`cherrin compare`, 125 pasos por prompt): KL 0,2477 y top-1 80,8 % en prompt corto (23 tokens); KL 0,1276 y top-1 93,6 % en prompt largo (1969 tokens); KL 0,2293 y top-1 80,8 % en prompt de codigo (2937 tokens). No hay resultados de benchmarks externos independientes ni publicados por terceros en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria para pesos: 7,09 GB para `cherrin-big` y 4,83 GB para `cherrin-a1`. Con KV cache de 8 bits y contexto de 65.536 tokens hay que anadir la memoria de la cache, cuya cifra exacta no se publica.
-- Consumer GPU: `cherrin-a1` esta declarado para GPUs de 12 GB; `cherrin-big` requiere mas de 7 GB solo en pesos, por lo que una tarjeta de 12 GB es el minimo razonable y 16 GB o mas deja margen para cache y contexto largo.
-- Apple silicon: `cherrin-a1` cabe con holgura en Macs de 16 GB de memoria unificada, segun la model card; `cherrin-big` necesita un equipo de 16 GB o superior con contexto reducido.
-- GPU de centro de datos: no hay datos especificos para A100 ni H100, pero el motor soporta CUDA y se ha medido en un DGX Spark GB10 con resultados de 101-145 tok/s.
-- Backends de despliegue: el repositorio usa exclusivamente el motor **cherrin** (Rust) en modo `chat` o `serve` compatible con OpenAI. No se publican pesos en safetensors ni GGUF, por lo que vLLM, llama.cpp, Ollama y TGI no son compatibles en el estado actual.
-- Descarga e integridad: `cherrin download` recupera pesos, tokenizador compartido, cabeza especulativa/MTP y codificador de vision, reanuda descargas interrumpidas y verifica sumas SHA-256.
+- `cherrin-big` (7.092 GB): requiere aproximadamente 8-9 GB de VRAM solo para pesos; con KV cache de 8 bits y contexto de 65536 conviene reservar 12 GB o mas. Cabe en RTX 3060 12 GB, RTX 4070/4080/4090 (16-24 GB), Apple silicon de 16-32 GB y NVIDIA A100/H100/L40S.
+- `cherrin-a1` (4.830 GB): segun la documentacion del autor, cabe comodamente en Macs de 16 GB y GPUs de 12 GB; con KV cache de 8 bits admite contexto de 65536 en M4 Pro.
+- Rendimiento en GPU de consumo: no se publican medidas con RTX 4090 del autor; solo M4 Pro (49,5 tok/s con borrador) y DGX Spark GB10 (101-145 tok/s).
+- Despliegue: el unico runtime soportado es `cherrin` (Rust), con comandos `download`, `chat` y `serve`; el servidor expone API compatible OpenAI (`cherrin serve --model cherrin-a1 --kv-bits 8 --context 65536 --cache ~/cherrin-cache`). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, porque el formato `FV51MAC1` no es estandar.
+- Red: `cherrin download` trae pesos, tokenizer, cabecera especulativa/MTP y encoder de vision a `./models/`, reanuda descargas y verifica SHA-256.
+- Aceleracion: decodificacion especulativa activa por defecto con `--draft on` (+54 % en M4 Pro frente a off); decodificacion a 8K prompt con 192,1 tok/s de prefill.
 
 ## Comparativa con modelos similares
 
-La unica alternativa con datos en la informacion disponible es Neutrino-2, comparada por el propio autor en el mismo arnes:
+| Modelo | Parametros activos/totales | Contexto | Media en 180 tareas | Tamano en disco | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `cherrin-big` | 8 de 128 expertos MoE / 26.4B | 65536 | 90,56 % | 7.092 GB | Apache-2.0 | Repo HF ayourtch/cherrin |
+| `cherrin-a1` | 8 de 128 expertos MoE / 26.4B | 65536 | 82,78 % | 4.830 GB | Apache-2.0 | Repo HF ayourtch/cherrin |
+| `Neutrino-2` | no disponible | no disponible | 88,89 % | 4.84 GB | no disponible | Mencionado en la model card; sin enlace |
+| `Majorana-1` | no disponible | no disponible | no disponible | 1.716 bpw GGUF (tamano exacto no disponible) | no disponible | Mencionado en la model card; sin enlace |
+| `thinkingmachines/Inkling-2-Mini` (BF16) | 8 de 128 expertos MoE / 26.4B | no disponible | no disponible | release BF16 (tamano no disponible) | Apache-2.0 | HF thinkingmachines/Inkling-2-Mini |
 
-| Modelo | Tamano del fichero | Contexto | Media en 180 tareas | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| `cherrin-big` | 7,092 GB | 65.536 tokens | 90,56 % | Apache 2.0 | Repositorio `ayourtch/cherrin` |
-| `cherrin-a1` | 4,830 GB | 65.536 tokens | 82,78 % | Apache 2.0 | Repositorio `ayourtch/cherrin` |
-| Neutrino-2 | 4,84 GB | No disponible | 88,89 % | No disponible | No disponible |
-| `thinkingmachines/Inkling-2-Mini` (BF16) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
-
-`cherrin-big` gana a Neutrino-2 en HumanEval (+3,3 puntos) e IFEval (+6,7 puntos) y empata en GSM8K, MATH-500, MMLU-Pro y BFCL, a cambio de 2,25 GB mas de pesos. La diferencia de `cherrin-a1` frente a Neutrino-2 es sobre todo el tamano (12,2 MB menos) y la velocidad (+40 % de decodificacion y +83 % de prefill en M4), con un coste claro en MATH-500 y BFCL.
+Notas: `cherrin-big` supera a `Neutrino-2` en HumanEval (+3,3 puntos) e IFEval (+6,7 puntos) y empata en GSM8K, MATH-500, MMLU-Pro y BFCL. `cherrin-a1` supera a `Neutrino-2` en HumanEval (93,3 % frente a 90,0 %) e IFEval (96,7 % frente a 90,0 %) con 12,2 MB menos de peso, pero queda por debajo en MATH-500 y BFCL por el presupuesto de 1.33 bpw.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados son de 30 tareas por benchmark y la licencia de los datos de evaluacion no se detalla; son insuficientes para conclusiones estadisticamente firmes.
-- `cherrin-a1` pierde enteros frente a `cherrin-big` en MATH-500 (93,3 % frente a 70,0 %) y BFCL (80,0 % frente a 66,7 %), por lo que la cuantizacion a 1,33 bpw no es adecuada para tareas matematicas o agenticas exigentes.
-- La coincidencia Top-1 frente al BF16 llega a bajar al 80,8 % en prompts cortos y de codigo, lo que implica divergencias de logits y mayor probabilidad de alucinacion en tareas sensibles al detalle numerico o al identificador exacto.
-- Los pesos solo existen en el formato propietario `FV51MAC1` y requieren el motor `cherrin` para ejecutarse; no hay ruta de conversion publicada ni soporte de safetensors o GGUF.
-- El repositorio tiene 0 descargas y 0 likes, se creo y actualizo el mismo dia y no declara pipeline ni idiomas: el ecosistema de usuarios y herramientas asociadas esta, a efectos practicos, practicamente inexistente.
-- El proceso de cuantizacion es "clean-room" sobre datos publicos, pero no hay informacion sobre validaciones independientes de seguridad, sesgos o toxicidad.
-- La licencia Apache 2.0 es permisiva para uso comercial, republicacion y modificacion; el modelo base tambien es Apache 2.0, por lo que no hay restricciones de licencia conocidas, aunque conviene conservar ambos avisos de licencia.
-- Las cifras de velocidad proceden de un M4 y un DGX Spark GB10, con `--draft off` en el primer caso y `--draft on` en el segundo: no son comparables entre si ni extrapolables a otras configuraciones.
+- Traccion limitada: el repositorio tenia 0 descargas y 1 like en la fecha de la ficha; los resultados proceden del propio autor, sin replicacion independiente.
+- Muestras pequenas: los benchmarks son de 30 tareas por conjunto (180 en total), por lo que los intervalos de confianza son amplios y la diferencia de 1,7 puntos entre `cherrin-big` y `Neutrino-2` puede no ser significativa.
+- Formato propietario: los pesos `FV51MAC1` solo funcionan con el motor `cherrin` en Rust; no se puede usar con vLLM, llama.cpp, Ollama, TGI ni transformadores de Hugging Face directamente.
+- Perdida de precision en tareas de razonamiento: `cherrin-a1` cae a 70,0 % en MATH-500 y 66,7 % en BFCL, y su fidelidad de logits es baja en prompts cortos (KL 0,2477, top-1 80,8 %), lo que puede traducirse en respuestas menos fieles en producción.
+- Riesgo de alucinacion no cuantificado: no se publican evaluaciones de calibracion, veracidad ni tasas de alucinacion.
+- Multilingue e idiomas no disponibles: la ficha del repo no declara idiomas soportados; no se puede asumir rendimiento fuera del ingles sin validar.
+- Sesgos no evaluados: no hay informes de sesgo demografico, toxicidad ni red-teaming.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion y conservacion del aviso de licencia; no obstante, el modelo base es Apache-2.0 y el repo no incluye los datos de entrenamiento ni garantiza origen limpio de esos datos.
+- Mantenimiento: el repo se creo el 2026-12-27 y se actualizo el 2026-12-29; es un proyecto muy reciente con un unico autor y sin versionado de releases.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ayourtch/cherrin
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Motor de inferencia cherrin (Rust): https://github.com/ayourtch-llm/cherrin
-- Paper, blog y demo: no disponible
+- Licencia en el repo: https://huggingface.co/ayourtch/cherrin/blob/main/LICENSE
+- Benchmarks y fidelidad, dentro de la model card: https://huggingface.co/ayourtch/cherrin#quality-measurements
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

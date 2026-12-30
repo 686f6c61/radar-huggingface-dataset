@@ -2,113 +2,119 @@
 
 ## Resumen
 
-SubPolar-RLVR-Checkpoints es un repositorio de 22 checkpoints independientes en BF16 (132 archivos, 218,92 GB) generados mediante RLVR (Reinforcement Learning with Verifiable Rewards) con el algoritmo Dr.GRPO sobre los modelos base Qwen3-4B-Base y Qwen3-8B-Base. El repositorio lo publica el usuario BellXP como material complementario del artículo "SubPolar: Subspace Polar Optimization for Memory-Efficient Full-Parameter LLM Pretraining and Post-Training", una técnica de optimización en subespacios orientada a reducir el estado del optimizador durante el entrenamiento completo de parámetros.
+SubPolar RLVR Checkpoints es una colección de 27 checkpoints de investigacion publicados por BellXP que documentan el entrenamiento con refuerzo verificable (RLVR) mediante Dr.GRPO sobre los modelos base Qwen3-4B-Base y Qwen3-8B-Base. El repositorio acompana al trabajo "SubPolar: Moving-Subspace Polar Optimization Across Language Model Training", que propone un optimizador de subespacios en movimiento para actualizar pesos lineales `m x n` con estado `O(r(m + n))`.
 
-Cada subcarpeta contiene un checkpoint autónomo con pesos `model.safetensors` en BF16 y tokenizer propio, entrenado durante 300 pasos online de Dr.GRPO sobre el dataset DAPO-Math-17k de BytedTsinghua-SIA, especializado en razonamiento matemático. El repositorio compara sistemáticamente distintos optimizadores (Muon, AdamW, AdamW-8bit, APOLLO, LoRA y SubPolar con distintos rangos y vocabularios) bajo un protocolo de evaluación dual-temperature sobre MATH-500, AIME24, AIME25, AMC23 y OlympiadBench.
+El interes practico del repositorio no es un modelo final listo para produccion, sino la evidencia empirica: 27 checkpoints comparables (162 ficheros, 275,88 GB) entrenados bajo un protocolo identico de 300 pasos online sobre DAPO-Math-17k, evaluados a dos temperaturas (`T=0.6, top_p=0.95` y `T=1.0, top_p=1.0`) en un conjunto de matematicas denominado Math-5. Esto permite comparar directamente optimizadores (Muon, AdamW, AdamW-8bit, APOLLO, LoRA y SubPolar) y regimens de rango (`r=8`, `r=16`, `r=64`) sobre la misma base.
 
-Su relevancia radica en que documenta de forma reproducible el compromiso entre memoria del estado del optimizador, pico de VRAM y rendimiento matemático en RLVR, incluyendo checkpoints de control con divergencia deliberada. No es un modelo único listo para producción, sino una colección de artefactos de investigación para estudiar métodos de optimización con memoria reducida.
+La relevancia actual reside en que SubPolar demuestra contraccion de rango in-place de `SFT r=64 -> RL r=8` manteniendo el 100,0% de los modos de senal bi-ULP del SFT (214,7 frente a 214,5), lo que abre la puerta a pipelines de ajuste con huella de estado muy reducida. La licencia es Apache 2.0 y los pesos se distribuyen como carpetas autonomas de safetensors en bfloat16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) |
-| Parametros totales | 4B y 8B (según checkpoint base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | No disponible; pesos publicados en BF16 |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajustado con optimizador SubPolar / RLVR (Dr.GRPO) |
+| Parametros totales | 4B y 8B (dos familias base: Qwen3-4B-Base y Qwen3-8B-Base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible; los checkpoints se publican en bfloat16 safetensors |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16), 6 archivos por subcarpeta |
-| Modelo base | Qwen/Qwen3-4B-Base y Qwen/Qwen3-8B-Base |
-| Dataset de entrenamiento | BytedTsinghua-SIA/DAPO-Math-17k |
-| Algoritmo | Dr.GRPO (RLVR online, 300 pasos) |
-| Tamaño del repositorio | 218,92 GB (132 archivos) |
+| Formato de pesos | safetensors (bfloat16), 6 ficheros por subcarpeta |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints parten de la arquitectura Qwen3 densa (transformer decoder-only con atención causal estándar) en variantes de 4B y 8B parámetros. El entrenamiento es RLVR online con Dr.GRPO durante 300 pasos sobre DAPO-Math-17k, un dataset matemático de verificación automática. La evaluación se realiza en dos configuraciones de muestreo: T=0,6 con top_p=0,95 y T=1,0 con top_p=1,0, sobre cinco benchmarks (MATH-500, AIME24, AIME25, AMC23 y OlympiadBench), agregados como "Math-5".
+El repositorio parte de Qwen3-4B-Base y Qwen3-8B-Base, transformers decoder-only, y sobre ellos aplica un protocolo de 300 pasos de RLVR online con Dr.GRPO sobre el dataset BytedTsinghua-SIA/DAPO-Math-17k. La innovacion tecnica es el optimizador SubPolar: actualiza pesos lineales `m x n` sin modificar la matriz original, con estado `O(r(m + n))`, desacoplando el rango instantaneo del paso `r` del rango acumulado del parametro a lo largo de `T` pasos (hasta el rango completo `min(m, n)`), mediante equivariancia de isometria izquierda y transporte de proyeccion continuo `Q_t = P_t^⊤ P_{t-1}`.
 
-La innovación principal es SubPolar, un optimizador que proyecta las actualizaciones en un subespacio de baja dimensión para reducir el estado del optimizador manteniendo el entrenamiento de parámetros completos. Los checkpoints SubPolar con r=8 y vocabulario 16 reducen el estado a 37,72 MiB y el pico de VRAM a 35,24 GB, frente a los 30.689 MiB de estado y 75,30 GB de pico de AdamW en FP32. El repositorio incluye además checkpoints LoRA (exportados como pesos BF16 fusionados), APOLLO, Muon y AdamW-8bit, así como un control de divergencia con LoRA r=64 y LR 3e-5 que colapsa a 3,88% en Math-5 a T=0,6.
+Esto permite contraer el rango en el sitio (`SFT r=64 -> RL r=8`) preservando el 100,0% de los modos de senal bi-ULP del SFT (214,7 frente a 214,5). Los checkpoints incluyen tanto corridas R1-Zero sobre la base como regimens SFT-to-RLVR, y tambien lineas base con Muon, AdamW, AdamW-8bit, APOLLO y LoRA (con las fusiones de LoRA). Todos los checkpoints, incluidas las lineas base LoRA fusionadas, se distribuyen como carpetas standalone de bfloat16 safetensors para carga uniforme.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a razonamiento matemático.
-- Resolución de problemas matemáticos de competición (MATH-500, AIME, AMC, OlympiadBench).
-- Razonamiento multi-paso implícito en el protocolo RLVR (cadenas de razonamiento verificables).
-- Evaluación bajo dos temperaturas de muestreo (0,6 y 1,0) para medir robustez.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües más allá del inglés.
-- No se documenta modo thinking explícito ni etiquetas think en la información disponible.
+- Generacion de texto autoregresiva en ingles (`pipeline_tag: text-generation`, libreria `transformers`).
+- Razonamiento matematico verificable entrenado mediante RLVR: el protocolo de evaluacion es Math-5 a dos temperaturas.
+- Modo de razonamiento tipo R1-Zero en las corridas denominadas `r1-zero` (el modelo genera trazas de razonamiento antes de la respuesta).
+- Ajuste de rango controlado: los checkpoints SubPolar permiten operar con `r=8`, `r=16` o `r=64` segun variante.
+- Compatibilidad con `endpoints_compatible` en Hugging Face y con despliegue en vLLM (indicado en el quickstart).
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación en optimizadores de memoria reducida: los checkpoints SubPolar r=8 permiten reproducir experimentos de RLVR con un pico de VRAM de 35,24 GB, adecuado para estudiar el compromiso memoria-rendimiento frente a AdamW (75,30 GB).
-- Estudio de estabilidad de RLVR: el checkpoint LoRA r=64 con LR 3e-5 (divergencia a 3,88% en Math-5) sirve como control negativo para analizar colapsos de entrenamiento.
-- Evaluación de estrategias de muestreo: la comparación dual-temperature (T=0,6 vs T=1,0) permite analizar cómo varía el rendimiento matemático con la temperatura; por ejemplo, el checkpoint SFT-to-RLVR SubPolar r64-to-r8 alcanza 34,02% a T=0,6 y 29,42% a T=1,0.
-- Reproducción de resultados del preprint SubPolar: cada subcarpeta es un checkpoint autónomo cargable con `transformers` y desplegable en vLLM sin configuración raíz adicional.
-- Fine-tuning posterior sobre Qwen3-4B/8B: los checkpoints RLVR pueden servir como inicialización para tareas matemáticas específicas en inglés.
-- Benchmarking de infraestructura de entrenamiento: los registros de estado del optimizador y pico de VRAM permiten calibrar requisitos de hardware para campañas RLVR de 300 pasos.
+- Investigacion comparativa de optimizadores: los 27 checkpoints comparten protocolo (300 pasos, DAPO-Math-17k, mismo evaluador Math-5 a `T=0.6` y `T=1.0`), lo que permite aislar el efecto de Muon, AdamW, APOLLO, LoRA y SubPolar sin variaciones de datos.
+- Estudio de la contraccion de rango SFT-to-RLVR: los pares `qwen3-4b/sft-to-rlvr/subpolar/r64-to-r8` y `r64-to-r64` permiten medir el coste en precision (29,42% frente a 28,10% a `T=1.0`) de reducir el rango efectivo.
+- Reproduccion de curvas de aprendizaje en RLVR: el estado por checkpoint (37,72 MiB en SubPolar r=8 frente a 30.689 MiB en AdamW) hace viable mantener y estudiar muchos puntos de la trayectoria.
+- Analisis de estabilidad numerica: la linea base `qwen3-4b/r1-zero/lora/r64-lr3e-5` diverge (3,88% a `T=0.6`, 166 skips) y sirve como control negativo documentado.
+- Seleccion de configuracion para ajuste con VRAM contenida: una corrida SubPolar r=8 alcanza 36,67% a `T=0.6` con pico de 35,24 GB, frente a 36,78% con 75,30 GB de pico en AdamW.
+- Evaluacion de tecnicas de bajo rango para despliegue: los pesos fusionados en safetensors permiten cargar directamente con `AutoModelForCausalLM` y servir en vLLM desde la subcarpeta correspondiente.
+- Docencia y benchmarking interno de RLVR: el protocolo dual-temperature (`T=0.6` y `T=1.0`) evidencia la caida de rendimiento a alta temperatura (por ejemplo, 35,76% frente a 21,67% en `r8-lr1e-6`), util para disenar evaluaciones mas realistas.
 
 ## Benchmarks y rendimiento
 
-Resultados Math-5 (media de MATH-500 / AIME24 / AIME25 / AMC23 / OlympiadBench) a T=0,6 y T=1,0. Líneas base step-0 a T=0,6: Qwen3-4B-Base 30,77%, Qwen3-8B-Base 37,75%.
+Evaluacion uniforme en Math-5 con el protocolo descrito (300 pasos Dr.GRPO sobre DAPO-Math-17k). Lineas base en paso 0 a `T=0.6`: Qwen3-4B-Base 30,77%; Qwen3-8B-Base 37,75%.
 
-| Checkpoint | Optimizador | Estado (MiB) | Pico (GB) | Math-5 T=0,6 (%) | Math-5 T=1,0 (%) |
-|---|---|---:|---:|---:|---:|
-| qwen3-4b/r1-zero/muon/lr3e-6 | Muon | 9.899,00 | 53,50 | 38,48 | 13,42 |
-| qwen3-4b/r1-zero/muon/lr1e-6 | Muon | 9.899,00 | 53,50 | 37,82 | 22,86 |
-| qwen3-4b/r1-zero/lora/r64/seed-1337 | LoRA r=64 | 1.008,00 | 37,18 | 36,79 | 20,10 |
-| qwen3-4b/r1-zero/adamw/seed-1337 | AdamW FP32 | 30.689,00 | 75,30 | 36,78 | 15,95 |
-| qwen3-4b/r1-zero/subpolar/r8/seed-1338 | SubPolar r=8 | 37,72 | 35,24 | 36,67 | 8,15 |
-| qwen3-4b/r1-zero/subpolar/r8/seed-1339 | SubPolar r=8 | 37,72 | 35,24 | 36,67 | 7,42 |
-| qwen3-4b/r1-zero/adamw/8bit | AdamW-8bit | 10.007,28 | 53,61 | 36,59 | 19,70 |
-| qwen3-4b/r1-zero/apollo/r64 | APOLLO r=64 | 3.846,50 | 47,15 | 36,13 | 9,28 |
-| qwen3-4b/r1-zero/adamw/seed-1338 | AdamW FP32 | 30.689,00 | 75,30 | 36,05 | 10,22 |
-| qwen3-4b/r1-zero/lora/r64/seed-1338 | LoRA r=64 | 1.008,00 | 37,18 | 35,63 | 13,60 |
-| qwen3-4b/r1-zero/subpolar/r64 | SubPolar r=64 | 272,42 | 35,49 | 34,98 | 6,07 |
-| qwen3-4b/r1-zero/lora/r16 | LoRA r=16 | 252,00 | 35,60 | 33,73 | 18,08 |
-| qwen3-4b/r1-zero/lora/r64-lr3e-5 | LoRA r=64 (divergente) | 1.008,00 | 37,18 | 3,88 | 0,00 |
-| qwen3-4b/sft-to-rlvr/subpolar/r64-to-r8-lr1e-6 | SubPolar r64→r8 | 37,72 | 35,24 | 34,02 | 29,42 |
-| qwen3-4b/sft-to-rlvr/subpolar/r64-to-r64-lr3e-6 | SubPolar r64→r64 | 272,42 | 35,49 | 32,71 | no disponible |
+| Checkpoint (subcarpeta) | Regimen | Optimizador | LR | T=0.6 (%) | T=1.0 (%) | H_term | Estado (MiB) | Pico (GB) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| `qwen3-4b/r1-zero/muon/lr3e-6` | 4B R1-Zero | Muon (3e-6) | 3e-6 | 38,48 | 13,42 | 7,212 | 9.899,00 | 53,50 |
+| `qwen3-4b/r1-zero/muon/lr1e-6` | 4B R1-Zero | Muon | 1e-6 | 37,82 | 22,86 | 0,172 | 9.899,00 | 53,50 |
+| `qwen3-4b/r1-zero/lora/r64/seed-1337` | 4B R1-Zero | LoRA r=64 (PEFT) | 1e-5 | 36,79 | 20,10 | 0,213 | 1.008,00 | 37,18 |
+| `qwen3-4b/r1-zero/adamw/seed-1337` | 4B R1-Zero | AdamW | 1e-6 | 36,78 | 15,95 | 0,205 | 30.689,00 | 75,30 |
+| `qwen3-4b/r1-zero/subpolar/r8/seed-1338` | 4B R1-Zero | SubPolar r=8, Voc16 | 3e-6 | 36,67 | 8,15 | 0,563 | 37,72 | 35,24 |
+| `qwen3-4b/r1-zero/subpolar/r8/seed-1339` | 4B R1-Zero | SubPolar r=8, Voc16 | 3e-6 | 36,67 | 7,42 | 0,806 | 37,72 | 35,24 |
+| `qwen3-4b/r1-zero/subpolar/r8-lr1e-6` | 4B R1-Zero | SubPolar r=8, Voc16 | 1e-6 | 35,76 | 21,67 | 0,190 | 37,72 | 35,24 |
+| `qwen3-4b/r1-zero/adamw/8bit` | 4B R1-Zero | AdamW-8bit | 1e-6 | 36,59 | 19,70 | 0,252 | 10.007,28 | 53,61 |
+| `qwen3-4b/r1-zero/apollo/r64` | 4B R1-Zero | APOLLO r=64 | 5e-6 | 36,13 | 9,28 | 0,356 | 3.846,50 | 47,15 |
+| `qwen3-4b/r1-zero/adamw/seed-1338` | 4B R1-Zero | AdamW | 1e-6 | 36,05 | 10,22 | 0,390 | 30.689,00 | 75,30 |
+| `qwen3-4b/r1-zero/lora/r64/seed-1338` | 4B R1-Zero | LoRA r=64 (PEFT) | 1e-5 | 35,63 | 13,60 | 0,372 | 1.008,00 | 37,18 |
+| `qwen3-4b/r1-zero/subpolar/r64` | 4B R1-Zero | SubPolar r=64, Voc64 | 3e-6 | 34,98 | 6,07 | 0,604 | 272,42 | 35,49 |
+| `qwen3-4b/r1-zero/lora/r16` | 4B R1-Zero | LoRA r=16 (fusionado) | 1e-5 | 33,73 | 18,08 | 0,242 | 252,00 | 35,60 |
+| `qwen3-4b/r1-zero/lora/r64-lr3e-5` | 4B R1-Zero | LoRA r=64 (divergido) | 3e-5 | 3,88 | 0,00 | 4,915 | 1.008,00 | 37,18 |
+| `qwen3-4b/sft-to-rlvr/subpolar/r64-to-r8-lr1e-6` | 4B SFT to RLVR | SubPolar r64 to r8 | 1e-6 | 34,02 | 29,42 | 0,233 | 37,72 | 35,24 |
+| `qwen3-4b/sft-to-rlvr/subpolar/r64-to-r64-lr1e-6` | 4B SFT to RLVR | SubPolar r64 to r64 | 1e-6 | 33,53 | 28,10 | 0,311 | 272,42 | 35,49 |
+| `qwen3-4b/sft-to-rlvr/subpolar/r64-to-r8-lr3e-6` | 4B SFT to RLVR | SubPolar r64 to r8 | 3e-6 | 28,51 | 11,99 | 1,938 | 37,72 | 35,24 |
 
-Desglose por sub-tarea del mejor checkpoint a T=0,6 (Muon lr3e-6): MATH-500 75,00 / AIME24 12,29 / AIME25 12,71 / AMC23 53,44 / OlympiadBench 38,95. A T=1,0 el mejor checkpoint es SFT-to-RLVR SubPolar r64→r8 con 29,42% Math-5 (62,90 / 6,04 / 5,63 / 44,06 / 28,45).
+Notas de la model card: la media de 3 semillas de `qwen3-4b/r1-zero/subpolar/r8-lr1e-6` en el paper es `T=0.6 35,93 ± 0,16%`, `T=1.0 21,00 ± 0,97%`, `H_term = 0,191`, 0 skips. Para `qwen3-8b/r1-zero/subpolar/r8-lr1e-6` y `qwen3-8b/r1-zero/muon/lr1e-6` se listan estado canonico single-GPU sin sharding (53,51 / 22.746,35 MiB) y pico de VRAM (43,60 / 83,64 GB); las corridas DDP en 2 GPU alcanzaron 46,37 GB y 63,22 GB respectivamente. Los resultados de las variantes de 8B no se detallan en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en BF16 de un checkpoint Qwen3-4B: aproximadamente 8 GB de VRAM para pesos más overhead de activaciones y KV cache.
-- Inferencia en BF16 de un checkpoint Qwen3-8B: aproximadamente 16 GB de VRAM.
-- GPU recomendadas para entrenamiento según los registros del repositorio: los picos de VRAM durante RLVR oscilan entre 35,24 GB (SubPolar r=8) y 75,30 GB (AdamW FP32), lo que exige GPUs de 40-80 GB como A100 40/80GB o H100.
-- En consumer GPU: los checkpoints 4B en BF16 caben en RTX 4090 (24 GB) para inferencia; el entrenamiento RLVR documentado no cabe en GPUs de consumo.
-- Despliegue: compatible con `transformers` (carga por subcarpeta) y con vLLM usando `snapshot_download` y la ruta de la subcarpeta como `vllm_model_path`. No se documenta compatibilidad con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Los checkpoints de 4B en bfloat16 requieren aproximadamente 8-9 GB de pesos; los de 8B, en torno a 16-17 GB, si bien no se detalla el desglose exacto en la documentacion.
+- Pico de VRAM medido durante entrenamiento: SubPolar r=8 sobre 4B, 35,24 GB; LoRA r=64, 37,18 GB; APOLLO r=64, 47,15 GB; AdamW-8bit, 53,61 GB; AdamW completo, 75,30 GB. En 8B, SubPolar r=8 alcanza 43,60 GB y Muon 83,64 GB (single GPU); con DDP en 2 GPU, 46,37 GB y 63,22 GB.
+- Estado del optimizador: 37,72 MiB para SubPolar r=8; 272,42 MiB para SubPolar r=64; 252 MiB para LoRA r=16 fusionado; 1.008 MiB para LoRA r=64; 3.846,50 MiB para APOLLO r=64; 9.899 MiB para Muon; 30.689 MiB para AdamW.
+- GPU recomendadas: el entrenamiento de las corridas 4B en AdamW exige mas de 75 GB, por lo que necesita A100 80GB o H100; las corridas SubPolar r=8 (35,24 GB) caben en una A100 40GB y rozan las tarjetas de 32 GB. No se especifican GPU consumer soportadas para inferencia.
+- Despliegue: el quickstart usa `transformers` con `torch_dtype=torch.bfloat16` y `device_map="auto"`; se documenta explicitamente el uso de vLLM con `snapshot_download` y `allow_patterns` sobre la subcarpeta, ya que el repositorio multi-checkpoint no tiene `config.json` en la raiz.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo / linea base | Parametros | Contexto | Rendimiento Math-5 T=0.6 (%) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SubPolar-RLVR (Qwen3-4B/8B) | 4B / 8B | No disponible | RLVR matemático, comparativa de optimizadores | Apache 2.0 | Hugging Face (22 checkpoints) |
-| Qwen3-4B-Base | 4B | No disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| Qwen3-8B-Base | 8B | No disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Base (paso 0) | 4B | No disponible | 30,77 | Apache 2.0 | Hugging Face |
+| SubPolar r8-lr1e-6 (3 semillas) | 4B | No disponible | 35,93 ± 0,16 | Apache 2.0 | Este repositorio |
+| Muon lr1e-6 | 4B | No disponible | 37,82 | Apache 2.0 | Este repositorio |
+| AdamW seed-1337 | 4B | No disponible | 36,78 | Apache 2.0 | Este repositorio |
+| LoRA r=64 seed-1337 | 4B | No disponible | 36,79 | Apache 2.0 | Este repositorio |
+| Qwen3-8B-Base (paso 0) | 8B | No disponible | 37,75 | Apache 2.0 | Hugging Face |
+| SubPolar r8-lr1e-6 (8B) | 8B | No disponible | No disponible | Apache 2.0 | Este repositorio |
 
-Los checkpoints SubPolar parten de Qwen3-4B-Base y Qwen3-8B-Base y se diferencian por el post-entrenamiento RLVR sobre DAPO-Math-17k. A T=0,6, los checkpoints 4B alcanzan hasta 38,48% en Math-5 frente al 30,77% de la línea base Qwen3-4B-Base; la línea base Qwen3-8B-Base parte de 37,75%. No se proporcionan resultados comparativos con otros modelos RLVR matemáticos como DeepSeek-R1-Distill o Qwen2.5-Math en la información disponible.
+No se dispone de comparativas frente a modelos RLVR de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en matemáticas en inglés; no se documenta rendimiento en otras tareas ni idiomas.
-- Riesgo de alucinación inherente a modelos de razonamiento matemático; los benchmarks muestran resultados bajos en AIME24/AIME25 (por debajo del 13% en la mayoría de checkpoints), lo que indica capacidad limitada en problemas de competición de alta dificultad.
-- Sensibilidad extrema a la temperatura: varios checkpoints caen drásticamente a T=1,0 (por ejemplo, SubPolar r=8 pasa de 36,67% a 8,15%), lo que desaconseja su uso con temperaturas altas.
-- El checkpoint LoRA r=64 con LR 3e-5 diverge (3,88% a T=0,6, 0,00% a T=1,0) y no debe usarse en producción; está incluido como control.
-- El repositorio no contiene un `config.json` raíz; la carga requiere especificar la subcarpeta o descargarla con `snapshot_download`.
-- Licencia Apache 2.0 permite uso comercial, pero los checkpoints son artefactos de investigación sin garantías de calidad para producción.
-- Tamaño del repositorio (218,92 GB) implica costes significativos de almacenamiento y descarga; se recomienda descargar solo la subcarpeta necesaria.
+- Desequilibrio severo entre temperaturas: en varias configuraciones el rendimiento a `T=1.0` cae drasticamente respecto a `T=0.6` (por ejemplo, Muon lr3e-6 pasa de 38,48% a 13,42%; SubPolar r=64 de 34,98% a 6,07%). No conviene reportar un unico numero de temperatura.
+- Las corridas de mayor LR muestran inestabilidad: `lora/r64-lr3e-5` diverge (3,88% a `T=0.6`, 166 skips, `H_term=4,915`); `muon/lr3e-6` registra 10 skips y `H_term=7,212`.
+- Solo se evalua en Math-5 y solo en ingles; no hay evidencia de generalizacion a otros dominios ni a otros idiomas (`language: en`).
+- Repositorio de investigacion con 0 descargas y 0 likes en el momento de la consulta: los checkpoints no han sido validados de forma independiente.
+- Repositorio multi-checkpoint sin `config.json` en la raiz: cargar con `AutoModelForCausalLM` o vLLM requiere especificar la subcarpeta o usar `snapshot_download` con patrones.
+- Algunos checkpoints de AdamW y Muon requieren 75-84 GB de VRAM para entrenamiento, lo que los descarta en hardware consumer.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), no se documentan evaluaciones de seguridad, sesgos ni alucinacion.
+- No se documenta la longitud de contexto efectiva del ajuste ni se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BellXP/SubPolar-RLVR-Checkpoints
-- Colección Hugging Face: https://huggingface.co/collections/BellXP/subpolar-6b2bb6cbe50f7c173a4e6f15
-- GitHub: https://github.com/BellXP/subpolar
+- Repositorio Hugging Face: https://huggingface.co/BellXP/SubPolar-RLVR-Checkpoints
+- Coleccion Hugging Face: https://huggingface.co/collections/BellXP/subpolar-6b2bb6cbe50f7c173a4e6f15
+- Repositorio GitHub: https://github.com/BellXP/subpolar
 - Preprint PDF: https://github.com/BellXP/subpolar/releases/download/v1.0/SubPolar_preprint.pdf
-- Dataset de logs: https://huggingface.co/datasets/BellXP/SubPolar-Logs
-- Checkpoints de pretraining: https://huggingface.co/BellXP/SubPolar-Pretrain-Checkpoints
-- Checkpoints de SFT: https://huggingface.co/BellXP/SubPolar-SFT-Checkpoints
-- Dataset de entrenamiento: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k
+- Datos de registro de la campana: https://huggingface.co/datasets/BellXP/SubPolar-Logs
+- Checkpoints de preentrenamiento (39 modelos): https://huggingface.co/BellXP/SubPolar-Pretrain-Checkpoints
+- Checkpoints de SFT (21 modelos): https://huggingface.co/BellXP/SubPolar-SFT-Checkpoints
+- Modelo base Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Modelo base Qwen3-8B-Base: https://huggingface.co/Qwen/Qwen3-8B-Base
+- Dataset DAPO-Math-17k: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k

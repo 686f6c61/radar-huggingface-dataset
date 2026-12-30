@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "opensearch-project/opensearch-semantic-highlighter-ja-v1",
+  "slug": "opensearch-project-opensearch-semantic-highlighter-ja-v1",
+  "author": "opensearch-project",
+  "url": "https://huggingface.co/opensearch-project/opensearch-semantic-highlighter-ja-v1",
+  "created_at": "2026-12-28T17:01:38.000Z",
+  "updated_at": "2026-12-30T00:24:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "feature-extraction",
+    "opensearch",
+    "semantic-search",
+    "highlighting",
+    "sentence-highlighter",
+    "text-classification",
+    "pytorch",
+    "custom_code",
+    "ja",
+    "base_model:sbintuitions/modernbert-ja-130m",
+    "base_model:finetune:sbintuitions/modernbert-ja-130m",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 132141570,
+  "parameters_human": "132.1M",
+  "storage_bytes": 528578416,
+  "storage_human": "529 MB",
+  "context_length": null,
+  "base_model": "sbintuitions/modernbert-ja-130m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home - OpenSearch",
+      "url": "https://opensearch.org/",
+      "snippet": "OpenSearch is a community-driven, Apache 2.0-licensed open source search and analytics suite that makes it easy to ingest, …"
+    },
+    {
+      "title": "Download & Get Started - OpenSearch",
+      "url": "https://opensearch.org/downloads/",
+      "snippet": "Download OpenSearch and deploy our open source search and analytics suite along with tools to support log analytics, …"
+    },
+    {
+      "title": "OpenSearch documentation",
+      "url": "https://docs.opensearch.org/latest/",
+      "snippet": "OpenSearch documentation Explore the documentation for the OpenSearch engine and its companion tools. Get started"
+    },
+    {
+      "title": "OpenSearch (software) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/OpenSearch_(software)",
+      "snippet": "OpenSearch is a family of software consisting of a search engine (also named OpenSearch), and OpenSearch Dashboards, a data …"
+    },
+    {
+      "title": "Introduction to OpenSearch",
+      "url": "https://docs.opensearch.org/latest/getting-started/intro/",
+      "snippet": "OpenSearch is a distributed search and analytics engine that supports various use cases, from implementing a search box on a …"
+    }
+  ]
+}

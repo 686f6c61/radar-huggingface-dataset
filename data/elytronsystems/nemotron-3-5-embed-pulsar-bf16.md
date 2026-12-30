@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Nemotron-3.5-Embed-pulsar-bf16 es un contenedor de inferencia del modelo de embeddings Nemotron-3.5-Embed-8B de NVIDIA, empaquetado por ElytronSystems para su motor pulsar. El modelo es un encoder multimodal (texto e imagen) orientado a recuperacion de informacion y generacion aumentada por recuperacion (RAG), con 8.381.155.328 parametros en BF16 sin cuantizar y una longitud de contexto de 16.384 tokens.
+Nemotron-3.5-Embed-pulsar-bf16 es un contenedor de pesos en BF16 del modelo de embeddings NVIDIA Nemotron-3.5-Embed-8B, empaquetado por ElytronSystems para su motor de inferencia pulsar. Incluye el modelo completo de NVIDIA, torre de visión mediante, sin cuantizar ni redondear, con el objetivo de servir embeddings de recuperación (retrieval) en GPUs con tensor cores BF16.
 
-El contenedor conserva los pesos exactamente como los distribuye NVIDIA, incluyendo la torre de vision y el proyector multimodal, y expone una API compatible con el endpoint `/v1/embeddings` de OpenAI, ampliado con el parametro `input_type` de NVIDIA NIM (valores `query` y `passage`). Los vectores resultantes son de 4096 dimensiones con normalizacion L2 y pooling de media sobre los tokens de entrada.
+El modelo resuelve la tarea de feature extraction multilingüe y multimodal: genera vectores de 4096 dimensiones, normalizados a longitud unitaria, a partir de texto o de pares imagen-texto, con ventana de 16.384 tokens. La arquitectura corresponde a un decoder Mistral3 de 8B parámetros orientado a embeddings, según los metadatos del Hub.
 
-Es relevante porque permite desplegar el modelo de embeddings de NVIDIA en GPUs Ampere o posteriores con un servidor HTTP propio, sin necesidad de cuantizacion, y ofrece una alternativa de 4 bits (repo `Nemotron-3.5-Embed-pulsar-k4`, 4,5 GB) para entornos con menos memoria. El autor advierte de que el contenedor aun no se ha ejecutado en GPU; la validacion realizada fue la comprobacion byte a byte de todos los tensores frente al checkpoint de NVIDIA.
+Es relevante porque permite desplegar un modelo de embeddings de última generación con soporte multimodal en infraestructura local mediante una API compatible con OpenAI (`/v1/embeddings`) enriquecida con el parámetro `input_type` de NVIDIA NIM (`query` y `passage`). El repositorio ocupa 32,7 GB y los pesos pesan aproximadamente 16,8 GB en disco y en GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo decoder (mistral3) con torre de vision y proyector multimodal |
+| Arquitectura | Transformer decoder (mistral3), con torre de vision y proyector multimodal |
 | Parametros totales | 8.381.155.328 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplicable (no es MoE) |
 | Longitud de contexto | 16.384 tokens por entrada |
-| Tipos de cuantizacion | BF16 (este contenedor); existe un contenedor 4-bit separado (`Nemotron-3.5-Embed-pulsar-k4`, 4,5 GB) |
+| Tipos de cuantizacion | BF16 sin cuantizar en este contenedor; existe version 4-bit (pulsar-k4, 5,7 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (modelo base Ministral-3-8B-Instruct-2512 bajo Apache-2.0) |
-| Formato de pesos | safetensors (BF16), repo de 32,7 GB, ~16,8 GB en disco y en memoria GPU |
+| Licencia | OpenMDW-1.1 (licencia `other` en el Hub) |
+| Formato de pesos | safetensors en BF16, formato de contenedor pulsar |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de embeddings basado en la familia Mistral3, con un tronco de tipo decoder y una torre de vision y proyector multimodal que permiten embeber imagenes o pares imagen-texto como pasajes. Las linears del decoder (attention q/k/v/o y MLP gate/up/down), los embeddings de tokens, las normas, la torre de vision y el proyector se distribuyen en BF16 tal cual los publica NVIDIA. El pooling es la media sobre los tokens de entrada seguida de normalizacion L2, igual que en el modelo original.
+El modelo base es NVIDIA Nemotron-3.5-Embed-8B, derivado a su vez de Ministral-3-8B-Instruct-2512 (Apache-2.0). La arquitectura es un decoder tipo Mistral3 con capas lineales de atención (q/k/v/o) y MLP (gate/up/down) en BF16, más un módulo de embedding de tokens, capas de normalización, una torre de visión y un proyector multimodal. El pooling es la media sobre los tokens de entrada seguida de normalización L2, idéntico al original de NVIDIA. Los vectores resultantes son de 4096 dimensiones.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base declarado en el Hub es `nvidia/Nemotron-3.5-Embed-8B-BF16`, y el contenedor es un finetune/empaquetado de ese checkpoint. La innovacion tecnica destacable es el formato de despliegue: un contenedor para el motor pulsar que expone las funciones de embeddings de NVIDIA NIM (prefijos de rol `query`/`passage` gestionados por el servidor) y soporta entradas multimodales (PNG/JPEG inline, hasta 128 imagenes por peticion).
+Este repositorio concreto no entrena ni modifica el modelo: es un contenedor de pesos verificado byte a byte contra el checkpoint de NVIDIA. El autor indica que todos los tensores se han comprobado con `SHA256SUMS`. Los detalles de entrenamiento del modelo base (composición del dataset, número de tokens, uso de RLHF/DPO, estrategia de preentrenamiento) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 4096 dimensiones con normalizacion L2.
-- Embeddings multimodales: pasajes que pueden ser imagenes o pares imagen-texto; las consultas son solo texto.
-- Recuperacion de informacion y RAG: prefijos de rol gestionados por el servidor (`input_type`: `query` o `passage`).
-- Contexto de hasta 16.384 tokens por entrada, con opcion `truncate: END` para conservar los primeros 16.384 tokens.
-- API compatible con OpenAI `/v1/embeddings`, ampliada con `input_type` de NVIDIA NIM.
-- Formatos de salida de vector: floats en JSON o `base64` con f32 little-endian.
-- Modo sin vision (`--no-vision`) para omitir la torre de vision.
-- No se documentan capacidades de tool calling, agentes ni modo thinking (es un modelo de extraccion de caracteristicas, no generativo).
+- Generación de embeddings de texto para búsqueda y recuperación de información.
+- Embeddings multimodales: las pasajes pueden ser imágenes (PNG o JPEG) o pares imagen-texto; las consultas son únicamente de texto.
+- Soporte de prefijo de rol automático en el servidor: `input_type` `query` para preguntas y `passage` (por defecto) para documentos, sin que el usuario deba prefijar el texto.
+- Ventana de 16.384 tokens por entrada, con opción de truncado por el final (`"truncate": "END"`).
+- Salida configurable: vector de 4096 floats de longitud unitaria o `encoding_format: "base64"` en little-endian f32.
+- API HTTP compatible con OpenAI (`POST /v1/embeddings`) más el parámetro `input_type` de NVIDIA NIM.
+- Hasta 128 imágenes por petición, una por pasaje.
+- Opción de desactivar la torre de visión (`--no-vision`).
+- No dispone de generación de texto, tool calling ni capacidades de agente: es un modelo de feature extraction.
 
 ## Casos de uso
 
-- RAG sobre documentacion tecnica: indexar manuales y fichas de producto como pasajes con `input_type: passage` y consultar con `input_type: query`; los 16.384 tokens de contexto permiten indexar secciones largas sin trocear en exceso.
-- Busqueda multimodal en catalogos: embeber imagenes de producto o figuras con su pie de texto como pasajes y recuperarlas con consultas de texto, usando la torre de vision incluida en el contenedor.
-- Busqueda semantica interna en bases de conocimiento corporativas: desplegar el servidor pulsar en una GPU Ampere (por ejemplo A100 o RTX 3090/4090) y servir `/v1/embeddings` a los pipelines de indexacion y consulta.
-- Deduplicacion y clustering de documentos: generar embeddings de 4096 dimensiones en BF16 y agrupar por similitud coseno para detectar duplicados en corpus grandes.
-- Recuperacion de evidencia en sistemas de soporte tecnico: consultas de usuarios contra una base de articulos y curvas de rendimiento (por ejemplo, curvas de derating de fuentes de alimentacion), aprovechando la entrada imagen-texto para figuras tecnicas.
-- Reordenacion y filtrado previo en pipelines de busqueda hibrida: usar los embeddings como primera etapa de recuperacion antes de un reranker, con latencia baja al ejecutarse en BF16 sobre tensor cores.
-- Evaluacion de calidad de recuperacion: comparar los vectores del contenedor BF16 con los del contenedor 4-bit para decidir el compromiso memoria/calidad antes de fijar un indice en produccion (el autor advierte de que los vectores de ambos contenedores son cercanos pero no identicos y deben usarse de forma consistente).
+- Búsqueda semántica en documentación técnica: indexar manuales, RFCs y guías como `passage` y consultar con `query`, aprovechando la ventana de 16.384 tokens para fragmentos extensos sin perder contexto.
+- RAG sobre bases de conocimiento corporativas: generar embeddings de chunks de documentos y almacenarlos en un índice vectorial para alimentar sistemas de preguntas y respuestas con recuperación previa.
+- Búsqueda multimodal de figuras y diagramas: indexar gráficos e imágenes técnicas (por ejemplo curvas de derating o esquemas) junto con su pie de texto y recuperarlos desde consultas textuales.
+- Deduplicación y agrupamiento de documentos: calcular embeddings de grandes corpus y detectar duplicados o clústeres temáticos por similitud coseno de vectores unitarios.
+- Clasificación y enrutado por similitud: usar los embeddings como características para clasificadores ligeros, moderación de contenido o enrutado de tickets hacia equipos especializados.
+- Sistemas de recomendación basados en contenido: representar ítems y consultas de usuario en el mismo espacio de 4096 dimensiones para ordenar resultados por afinidad.
+- Evaluación de calidad de recuperación: ejecutar experimentos con los prefijos `query` y `passage` para medir recall y precisión en pipelines de búsqueda antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor no reporta métricas de recuperación (MTEB, BEIR u otras) y advierte explícitamente de que, aunque la integridad de los tensores se ha verificado byte a byte, este contenedor todavía no se ha ejecutado en una GPU; la ruta de imagen se evaluó con un tronco en 4 bits sobre una tarjeta Turing frente al código de NVIDIA en fp32.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16,8 GB para los pesos en BF16, mas overhead de activaciones y del servidor; el contenedor 4-bit alternativo ocupa 4,5 GB.
-- GPUs recomendadas: tarjetas con tensor cores BF16, es decir, Ampere (sm_80) o posteriores; el autor cita A100 (sm_80), RTX con sm_86 y DGX Spark (sm_120f).
-- Cabe en GPU de consumo: si, en tarjetas Ampere o posteriores con al menos ~20 GB de VRAM (por ejemplo RTX 3090 o RTX 4090); en tarjetas Turing o con menos memoria debe usarse el contenedor 4-bit.
-- Opciones de despliegue: servidor pulsar (`pulsar-server`, version v0.5.9-beta.3 o posterior) con endpoint `/v1/embeddings`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este contenedor.
-- Latencia y throughput: no disponibles. El autor indica que el contenedor aun no se ha ejecutado en GPU; solo se valido la ruta de imagen con un tronco 4-bit en una tarjeta Turing frente al codigo de NVIDIA en fp32.
+- VRAM estimada: aproximadamente 16,8 GB para los pesos en BF16 (viajes no indicados); el repositorio en disco ocupa 32,7 GB.
+- GPU recomendadas: tarjetas con tensor cores BF16, es decir, Ampere (sm_80, como A100) o posteriores. El ejemplo de compilación del autor usa `CUDA_ARCH=sm_86` (por ejemplo RTX 3090/3080) y menciona `sm_120f` para DGX Spark.
+- GPUs de consumo: cabe en tarjetas Ampere en adelante con 24 GB o más (RTX 3090, RTX 4090). En tarjetas con menos memoria o arquitecturas anteriores el autor recomienda el contenedor 4-bit (5,7 GB, con torre de visión incluida).
+- Despliegue: motor pulsar v0.5.9-beta.3 o superior, compilado para la arquitectura CUDA destino; servidor HTTP con `pulsar-server -m /ruta/al/repo --host 0.0.0.0 --port 8400`. No se mencionan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Embed-pulsar-bf16 | 8,38 B | 16.384 tokens | Texto e imagen | OpenMDW-1.1 | Contenedor pulsar BF16 |
-| Nemotron-3.5-Embed-pulsar-k4 | no disponible (mismo modelo base) | 16.384 tokens | Solo texto | OpenMDW-1.1 | Contenedor pulsar 4-bit, 4,5 GB |
-| nvidia/Nemotron-3.5-Embed-8B-BF16 | 8,38 B | 16.384 tokens | Texto e imagen | OpenMDW-1.1 | Checkpoint original de NVIDIA |
+| ElytronSystems/Nemotron-3.5-Embed-pulsar-bf16 | 8,38B | 16.384 tokens | Texto e imagen | OpenMDW-1.1 | Hugging Face (contenedor pulsar) |
+| ElytronSystems/Nemotron-3.5-Embed-pulsar-k4 | no disponible (mismo modelo base, 4-bit) | 16.384 tokens | Texto e imagen | OpenMDW-1.1 | Hugging Face (contenedor pulsar) |
+| nvidia/Nemotron-3.5-Embed-8B-BF16 | 8B (nombre del repositorio) | no disponible | Texto e imagen | OpenMDW-1.1 | Hugging Face (modelo original) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+Otros modelos comparables de la misma categoría (embeddings de 8B) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El contenedor no se ha ejecutado en GPU segun el propio autor; la unica validacion es la comprobacion byte a byte de los tensores frente al checkpoint de NVIDIA y una prueba de la ruta de imagen con un tronco 4-bit en Turing.
-- Requiere pulsar v0.5.9-beta.3 o posterior; versiones anteriores rechazan el contenedor.
-- Los vectores del contenedor BF16 y del 4-bit son cercanos pero no identicos: hay que indexar y consultar con el mismo contenedor.
-- Las consultas son solo texto; solo los pasajes admiten imagen (PNG o JPEG inline, una por pasaje, maximo 128 por peticion).
-- No se deben anadir manualmente los prefijos de rol: el servidor los escribe a partir de `input_type`.
-- Entradas de mas de 16.384 tokens se rechazan salvo que se use `truncate: END`.
-- Licencia OpenMDW-1.1 con condiciones especificas; el modelo base Ministral-3-8B-Instruct-2512 es Apache-2.0 y el repo incluye un fichero NOTICE con los cambios realizados. Revisar ambas licencias antes de uso comercial.
-- No hay informacion sobre sesgos, idiomas soportados ni tasas de alucinacion; al ser un modelo de embeddings, el riesgo relevante es la recuperacion de pasajes poco relevantes, no la generacion de texto.
+- Estado de verificación: los tensores se han comprobado contra el checkpoint de NVIDIA, pero el contenedor no se ha probado aún en GPU; la ruta de imagen se validó con un tronco 4-bit en Turing frente a fp32.
+- Compatibilidad de versiones: requiere pulsar v0.5.9-beta.3 o superior; versiones anteriores rechazan el contenedor. La versión solo texto anterior corresponde a la revisión `6dba399e6e881f5d07a1e3066a36c23451de703c`.
+- Mezcla de vectores: los embeddings de este contenedor y los del 4-bit son parecidos pero no idénticos; hay que indexar y consultar con un único contenedor.
+- Prefijos de rol: el servidor añade el prefijo de rol según `input_type`; prefijar el texto manualmente produce resultados incorrectos.
+- Imágenes: una por pasaje, PNG o JPEG en línea, máximo 128 por petición; las consultas no admiten imagen.
+- Licencia: OpenMDW-1.1 para el modelo; el base Ministral-3-8B-Instruct-2512 es Apache-2.0, con avisos recogidos en `NOTICE`. Revisar los términos de OpenMDW-1.1 antes de uso comercial en producción.
+- Idioma: no hay información sobre idiomas soportados, por lo que el rendimiento multilingüe no está verificado.
+- Sesgos y alucinación: no se documentan sesgos conocidos; al ser un modelo de embeddings no genera texto, aunque los vectores pueden heredar sesgos del modelo base.
+- Requisito de hardware: sin soporte BF16 (tarjetas anteriores a Ampere) o con menos de ~17 GB de VRAM no es viable este contenedor; usar la variante 4-bit.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-bf16
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
 - Contenedor 4-bit: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4
-- Motor pulsar (GitHub): https://github.com/tylerwagler/pulsar
+- Motor pulsar: https://github.com/tylerwagler/pulsar
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Modelo base del tronco (Ministral-3-8B-Instruct-2512): https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Modelo instruct base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16

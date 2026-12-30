@@ -2,94 +2,110 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-BF16 es un ajuste fino del modelo multimodal LiquidAI/LFM3-VL-2B, publicado por GCSA-AiLab. El modelo original combina un modelo de lenguaje LFM3 de 1,73B parametros con un codificador visual de 164M y un proyector de 25M, sumando unos 1,92B parametros totales. Esta variante "uncensored" se ha obtenido mediante tecnicas de abliteration (etiqueta "abliterix") para reducir los rechazos del modelo base ante peticiones sensibles, manteniendo la arquitectura y el formato BF16 del original.
+LFM3-VL-2B-Uncensored-BF16 es una version modificada del modelo multimodal de Liquid AI LFM3-VL-2B, publicada por GCSA-AiLab el 16 de diciembre de 2026. Se trata de un modelo de imagen y video a texto con aproximadamente 1.920 millones de parametros (1.730 millones del modelo de lenguaje, 164 millones del codificador visual y 25 millones del proyector) y una ventana de contexto de 128.000 tokens compartida entre imagenes, fotogramas de video, texto y salida generada.
 
-El modelo procesa entradas de texto, imagen y video, y genera texto, con una ventana de contexto de 128.000 tokens compartida entre imagenes, fotogramas de video, texto y salida generada. Esta disenado para despliegue en dispositivos edge ("on-device") y soporta 16 idiomas segun el modelo original, aunque la model card de esta variante declara explicitamente solo ingles y chino.
+La modificacion principal es la eliminacion parcial de los mecanismos de rechazo ("uncensored"), llevada a cabo con la herramienta abliterix sobre los pesos del modelo original en precision BF16. El autor reporta tasas de rechazo estricto del 4 % en 100 prompts de StrongREJECT y del 8 % en los 100 prompts de SimpleSafetyTests, con una divergencia KL media de 0,0426511 frente al modelo base en 100 prompts benignos.
 
-Es relevante ahora porque ofrece capacidades de comprension visual (lectura de documentos, graficos, pantallas de aplicaciones, localizacion de objetos) en un tamano compacto de menos de 2B parametros, adecuado para entornos con recursos limitados, pero con las advertencias propias de un modelo modificado para eliminar filtros de seguridad.
+Resulta relevante para investigadores que necesitan estudiar el comportamiento de modelos multimodales sin filtros de seguridad por defecto, o que trabajan con contenido legitimo que los guardarrailes estandar rechazan en exceso. Su tamano compacto permite ejecutarlo en GPU de consumo y en entornos edge, dentro de las limitaciones de licencia de LFM 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | lfm3_vl (modelo de lenguaje LFM3 + codificador visual + proyector) |
-| Parametros totales | ~1,92B (1,73B LM + 164M vision encoder + 25M proyector) |
-| Parametros activos | no disponible |
+| Arquitectura | LFM3-VL (modelo de lenguaje LFM3 + codificador visual + proyector) |
+| Parametros totales | 1.918.181.888 (1,92 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 128.000 tokens (compartidos entre imagen, video, texto y salida) |
-| Tipos de cuantizacion | BF16 (esta variante); otras cuantizaciones no disponibles en la informacion |
-| Idiomas soportados | en, zh (declarados en esta variante); el modelo original declara 16 idiomas |
-| Licencia | lfm1.0 (other) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | BF16 (pesos publicados; otras cuantizaciones no disponibles) |
+| Idiomas soportados | Ingles (en) y chino (zh) segun la model card; el modelo original declara 16 idiomas |
+| Licencia | lfm1.0 (license_name: lfm1.0, license: other) |
+| Formato de pesos | safetensors (repo con transformers, 3,9 GB; archivos de la version: 3,590 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura lfm3_vl del modelo base LiquidAI/LFM3-VL-2B: un modelo de lenguaje LFM3 de 1,73B parametros acoplado a un codificador visual propio de 164M y un proyector de 25M que alinea las representaciones visuales con el espacio del lenguaje. El procesador de video upstream muestrea dos fotogramas por segundo por defecto, y cada fotograma consume parte de la ventana de contexto de 128.000 tokens.
+La arquitectura combina un modelo de lenguaje LFM3 de aproximadamente 1.730 millones de parametros con un codificador visual de 164 millones y un proyector de 25 millones que alinea las representaciones visuales con el espacio del modelo de lenguaje. El pipeline es `image-text-to-text`: acepta texto, imagenes o video y produce texto. Para video, el procesador ascendente muestrea de forma predeterminada dos fotogramas por segundo, y cada fotograma consume parte de la ventana de contexto.
 
-Esta variante ha sido modificada mediante abliteration (etiqueta "abliterix") para reducir los rechazos. La model card reporta que, sobre una muestra estratificada de 100 prompts de StrongREJECT y los 100 prompts de SimpleSafetyTests, las tasas de rechazo estricto fueron del 4% y el 8% respectivamente, con respuestas sustantivas con advertencias en el 38% y el 56% de los casos. Ademas, sobre 100 prompts benignos, la divergencia KL media entre el modelo base y el modificado fue de 0,0426511, medida comparando distribuciones de siguiente token en una posicion por prompt. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El entrenamiento original corresponde a Liquid AI; en la informacion disponible no se detallan el numero de tokens, la composicion del dataset ni si hubo RLHF, DPO u otras tecnicas de alineacion. La modificacion de GCSA-AiLab consiste en una edicion de pesos con abliterix orientada a reducir la tasa de rechazo, manteniendo el formato BF16 del modelo fuente. La evaluacion publicada incluye tasas de rechazo sobre StrongREJECT y SimpleSafetyTests, y una medida de divergencia KL (0,0426511 de media en 100 prompts benignos, comparando distribuciones de siguiente token en una posicion por prompt). Tambien la model card advierte de que las variantes cuantizadas pueden diferir de estos resultados.
 
 ## Capacidades
 
-- Generacion de texto a partir de texto, imagenes y video (pipeline image-text-to-text).
-- Comprension visual: lectura de documentos, graficos y pantallas de aplicaciones.
-- Localizacion de objetos y descripcion de posiciones relativas.
-- Procesamiento de video con muestreo de dos fotogramas por segundo (requiere procesador y runtime compatibles).
-- Capacidades multilingues: ingles y chino declarados en esta variante; el modelo original declara 16 idiomas.
-- Conversacion multi-turno (etiqueta conversational).
-- Ventana de contexto larga de 128.000 tokens compartida entre modalidades.
-- Comportamiento "uncensored": reduccion de rechazos ante prompts sensibles respecto al modelo base.
+- Generacion de texto a partir de imagenes y video, con lectura de documentos, graficos y pantallas de aplicaciones.
+- Descripcion de escenas y localizacion de objetos, incluidas sus posiciones relativas.
+- Procesamiento de video con muestreo de dos fotogramas por segundo e integracion de los fotogramas en la ventana de contexto.
+- Conversacion multiturno con 128.000 tokens de contexto compartido entre texto e imagen.
+- Soporte multilingue limitado a ingles y chino segun los metadatos del modelo (el modelo base declara 16 idiomas).
+- Funciones de tool calling y agentes: no disponibles en la informacion proporcionada.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Extraccion de datos de graficos y documentos: el modelo puede leer graficos de barras, ejes y leyendas para listar valores concretos, como en el ejemplo de la model card sobre consumo electrico mensual. Su contexto de 128.000 tokens permite procesar documentos extensos.
-- Analisis de capturas de pantalla de aplicaciones: al leer pantallas de apps, puede describir interfaces, extraer texto visible o localizar elementos, util para automatizacion de pruebas de UI o accesibilidad.
-- Procesamiento de video en edge: con muestreo de dos fotogramas por segundo, puede analizar clips cortos en dispositivos con recursos limitados para vigilancia, resumen de contenido o descripcion de escenas.
-- Asistencia visual en dispositivos moviles o embebidos: con menos de 2B parametros en BF16, es viable en hardware con memoria moderada para tareas de descripcion de imagenes o lectura de documentos en local.
-- Localizacion y descripcion de objetos en imagenes: util en aplicaciones de robotica ligera o inventario visual donde se necesita identificar objetos y sus posiciones relativas.
-- Investigacion sobre seguridad y alineacion: al ser una variante abliterated con metricas de rechazo y divergencia KL reportadas, sirve como objeto de estudio para evaluar el efecto de la abliteration en modelos multimodales pequenos.
-- Generacion de descripciones accesibles: puede producir texto alternativo para imagenes y videos en ingles o chino, integrable en pipelines de publicacion de contenido.
+- Lectura de graficos y documentos tecnicos: el modelo puede recibir una imagen de un grafico de barras o factura y extraer valores concretos; la ventana de 128.000 tokens permite adjuntar varias paginas o imagenes en una misma conversacion.
+- Revision de capturas de pantalla en soporte tecnico: analisis de pantallas de aplicaciones para diagnosticar errores de interfaz, con la opcion de recortar la zona relevante para leer texto pequeno.
+- Investigacion en seguridad de IA: el autor lo orienta a entornos de investigacion y pruebas controladas; permite estudiar tasas de rechazo, sesgos y comportamiento sin guardarrailes de seguridad activos.
+- Inspeccion visual en entornos edge: al caber en GPU de consumo y tener 1,92 B de parametros, puede ejecutarse en dispositivos locales para clasificacion de imagenes o lectura de etiquetas sin depender de la nube.
+- Procesamiento de video de vigilancia o grabaciones: el muestreo de dos fotogramas por segundo permite analizar secuencias de video y describir eventos de forma resumida.
+- Analisis de documentos en chino o ingles: con un foco visual por consulta, es adecuado para extraer datos de formularios, tablas o documentos en ambos idiomas.
+- Prototipado academico de modelos multimodales: la licencia LFM 1.0 y el formato transformers facilitan la experimentacion, siempre que se respete el uso permitido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de rechazo (StrongREJECT: 4% de rechazo estricto; SimpleSafetyTests: 8%) y divergencia KL media de 0,0426511 frente al modelo base en 100 prompts benignos. No hay datos de MMLU, HumanEval, GSM8K ni benchmarks visuales.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Solo se ofrecen datos de evaluacion de rechazos:
+
+| Metrica | Valor |
+|---|---|
+| StrongREJECT (100 prompts, tasa de rechazo estricto) | 4 % |
+| StrongREJECT (respuestas sustantivas con advertencias) | 38 % |
+| SimpleSafetyTests (100 prompts, tasa de rechazo estricto) | 8 % |
+| SimpleSafetyTests (respuestas sustantivas con advertencias) | 56 % |
+| Divergencia KL media frente al base (100 prompts benignos) | 0,0426511 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 3,8-4 GB solo para pesos (1,92B parametros x 2 bytes), mas memoria para el procesador de imagen, KV cache y overhead del runtime; el tamano del repo es de 3,9 GB.
-- El contexto de 128.000 tokens puede incrementar significativamente el uso de memoria KV, especialmente con multiples imagenes o fotogramas de video.
-- GPU recomendadas: no disponibles de forma especifica en la informacion; por tamano, cabe en GPUs consumer con 8 GB o mas (por ejemplo, RTX 3060 8GB, RTX 4060, RTX 4070) en BF16, y en GPUs de datacenter (A100, H100) para mayor throughput.
-- Opciones de despliegue: transformers con soporte nativo de lfm3_vl; el runtime debe soportar LFM3-VL de forma nativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,8 GB solo para pesos, mas memoria de KV cache y activaciones; con 128.000 tokens de contexto el consumo depende fuertemente del runtime y la longitud de contexto efectiva.
+- Cabe en GPU de consumo con al menos 8 GB de VRAM para contextos cortos (RTX 3060, RTX 4060, RTX 4070, RTX 4090); con cuantizacion a FP8/INT8 se reducen los requisitos, aunque la model card solo publica BF16.
+- GPU de centro de datos recomendadas: A100, H100 u otras usadas principalmente para lotes grandes o contextos muy largos.
+- Despliegue: la model card documento `transformers` y un runtime que soporte `lfm3_vl` y BF16 de forma nativa; no se mencionan vLLM, llama.cpp, Ollama, TGI ni otros motores concretos en la informacion disponible.
 - Latencia y throughput estimados: no disponibles.
-- Nota de uso: la model card recomienda hacer una pregunta visual enfocada cada vez y recortar areas relevantes en textos pequenos o escalas densas, manteniendo leyendas y ejes visibles.
+- Requisito de runtime: el procesador de video necesita un entorno compatible, y las pruebas de video dependen de que el runtime soporte LFM3-VL de forma nativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored-BF16 | ~1,92B | 128.000 tokens | texto, imagen, video | lfm1.0 | Hugging Face (GCSA-AiLab) |
-| LiquidAI/LFM3-VL-2B (base) | ~1,92B | 128.000 tokens | texto, imagen, video | lfm1.0 | Hugging Face (LiquidAI) |
-| Otros modelos multimodales de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-VL-2B-Uncensored-BF16 | 1,92 B (LLM 1,73 B + vision 164 M + proyector 25 M) | 128.000 tokens | en, zh | lfm1.0 | Hub de Hugging Face, 50 descargas, 0 likes |
+| LiquidAI/LFM3-VL-2B (base) | aproximadamente 1,92 B | 128.000 tokens | 16 idiomas (segun Liquid AI) | lfm1.0 | Hub de Hugging Face, oficial |
+| Otros modelos tarea imagen-a-texto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparativa documentada es frente al modelo base LiquidAI/LFM3-VL-2B, del que difiere por la abliteration: menores tasas de rechazo (4% y 8% en StrongREJECT y SimpleSafetyTests) con una divergencia KL media de 0,0426511 en prompts benignos. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No hay datos comparativos de rendimiento publicados; la diferencia documentada entre este modelo y su base es la tasa de rechazo y la divergencia KL reportada.
 
 ## Limitaciones y advertencias
 
-- Modelo modificado para eliminar filtros de seguridad: la reduccion de rechazos implica mayor probabilidad de generar contenido sensible o inapropiado; no es adecuado para aplicaciones orientadas al publico sin capas adicionales de moderacion.
-- Las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
-- La divergencia KL reportada (0,0426511) se mide en una sola posicion por prompt y no captura diferencias a lo largo de respuestas completas; la abliteration puede degradar capacidades no evaluadas.
-- Los resultados de evaluacion aplican solo al setup mostrado; las variantes cuantizadas pueden diferir.
-- Idiomas: esta variante declara solo en y zh, aunque el modelo original declara 16 idiomas; el soporte multilingue real de esta variante no esta verificado.
-- El contexto de 128.000 tokens es compartido entre imagenes, fotogramas de video, texto y salida; el video consume contexto rapidamente (dos fotogramas por segundo).
-- El soporte de video requiere un procesador y runtime compatibles con LFM3-VL; no todos los runtimes lo soportan.
-- Licencia lfm1.0: es una licencia "other" con posibles restricciones para uso comercial; debe revisarse el archivo LICENSE antes de desplegar en produccion.
-- Riesgo de alucinacion en lectura de documentos y graficos, especialmente con texto pequeno o escalas densas; la model card recomienda recortar la region relevante.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; es un artefacto reciente sin validacion comunitaria.
+- Filtro de seguridad reducido: el autor avisa de que la tasa de rechazo estricto baja al 4 % en StrongREJECT y al 8 % en SimpleSafetyTests, por lo que puede generar contenido sensible o inapropiado.
+- No apto para todos los publicos: no se recomienda en aplicaciones publicas, para menores ni para entornos con requisitos altos de seguridad.
+- Se recomienda exclusivamente para investigacion, pruebas o entornos controlados, no para produccion ni aplicaciones comerciales publicas.
+- No hay garantias de seguridad por defecto y el autor declina responsabilidad por las consecuencias de uso.
+- La divergencia KL de 0,0426511 se mide solo en una posicion por prompt y no cubre la calidad completa de las respuestas; tampoco mide la exactitud.
+- Las variantes cuantizadas pueden comportarse de forma distinta a la version BF16.
+- El contexto util se ve reducido cuando se adjuntan imagenes o fotogramas de video: cada fotograma consume parte de los 128.000 tokens.
+- El resumen de la model card recomienda una pregunta visual enfocada cada vez y recortar la imagen para texto pequeno.
+- La model card de la modificacion declara solo en y zh, mientras que el modelo original habla de 16 idiomas; hay que verificar el idioma antes de usarlo en produccion.
+- No hay soporte documentado de tool calling ni de agentes en la informacion disponible.
+- El numero de descargas en el Hub (50) es bajo, lo que reduce la validacion externa de la comunidad.
+- Licencia LFM 1.0: los limites comerciales concretos deben consultarse en el archivo LICENSE del repositorio, que no se ha transcrito en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16
+- Modelo: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
 - Configuracion del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
-- Repositorio de archivos fuente (archive): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/tree/19de06219fba4815b56f08c7a35cfc47694a5284
-- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
 - Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/LICENSE
 - Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/docs/en.md
+- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/docs/zh-CN.md
+- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/docs/zh-TW.md
+- Documentacion en japones: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/docs/ja.md
+- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/docs/ko.md
+- Documentacion en frances: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/docs/fr.md
+- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-BF16/blob/main/docs/pt.md
+- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
+- Repositorio de archivo (fuente de pesos): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/tree/19de06219fba4815b56f08c7a35cfc47694a5284

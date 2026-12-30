@@ -2,74 +2,86 @@
 
 ## Resumen
 
-FineLLM es un modelo publicado en Hugging Face bajo el identificador `Stibnut/FineLLM` por el usuario Stibnut. La model card asociada no contiene mas informacion que la declaracion de licencia Apache 2.0: no se documenta arquitectura, numero de parametros, datos de entrenamiento ni capacidades. Se trata, por tanto, de un repositorio sin documentacion tecnica publicada en el momento de redactar esta ficha.
+FineLLM es un modelo de lenguaje de 1.212 mil millones de parametros con arquitectura tipo GPT-2, publicado por el usuario Stibnut en Hugging Face bajo licencia Apache 2.0. Segun la model card, fue preentrenado sobre 40.000 millones de tokens de FineWeb-Edu y cuenta con una variante instructiva obtenida mediante fine-tuning supervisado completo (SFT) sobre el dataset smol-smoltalk.
 
-El modelo aparece registrado en la region `us` con fecha de creacion y actualizacion el 27 de diciembre de 2026, cero descargas y cero likes. No tiene pipeline declarado ni idiomas indicados en los metadatos de Hugging Face. Su relevancia actual es limitada: sin model card ni artefactos descritos, no es posible evaluar su calidad, su idoneidad para tareas concretas ni su encaje en un pipeline de produccion.
+El modelo fue construido originalmente en PyTorch y se distribuye en formato safetensors con un tamano de repositorio de 9,7 GB. Su ventana de contexto es de 1024 tokens, con un tokenizador GPT-2 de 50.257 entradas, 40 capas, 24 cabezas de atencion y una dimension de modelo (d_model) de 1536.
 
-Dado que la licencia declarada es Apache 2.0, el uso comercial estaria permitido en principio, pero la ausencia de informacion sobre los pesos, el entrenamiento y los datos de origen impide verificar procedencia, sesgos o restricciones adicionales. Cualquier evaluacion seria requeriria inspeccionar directamente el repositorio y los archivos de pesos.
+Se trata de un proyecto personal de aprendizaje a escala, segun declara el propio autor, cuyo objetivo era comprender el funcionamiento interno de los LLM. No dispone de benchmarks publicados ni de documentacion tecnica detallada mas alla de la model card, por lo que su relevancia practica para produccion es limitada y debe evaluarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer tipo GPT-2 (decoder-only) |
+| Parametros totales | 1.212 mil millones (1.212B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (tokenizador GPT-2, entrenado principalmente en ingles via FineWeb-Edu) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+
+Dimensiones adicionales declaradas por el autor: d_model de 1536, 40 capas, 24 cabezas de atencion y tokenizador GPT-2 con vocabulario de 50.257 tokens.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. No consta si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante.
+FineLLM es un transformer decoder-only de estilo GPT-2 con 1.212 mil millones de parametros, 40 capas, 24 cabezas de atencion y dimension de modelo de 1536. Emplea el tokenizador clasico de GPT-2 con 50.257 tokens y una ventana de contexto fija de 1024 tokens.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. Cualquier afirmacion al respecto seria especulativa.
+El preentrenamiento se realizo sobre 40.000 millones de tokens del corpus FineWeb-Edu. La variante instructiva se obtuvo mediante SFT completo sobre smol-smoltalk. La model card no detalla la composicion exacta del dataset, el regimen de entrenamiento (learning rate, batch size, hardware) ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El autor indica que el modelo se construyo originalmente en PyTorch y se importo a Hugging Face en safetensors, y reconoce que la mayor parte del codigo del proyecto fue generada con asistencia de modelos (Gemini y Astra).
 
 ## Capacidades
 
-- No hay capacidades documentadas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue.
-- No consta ninguna capacidad especial (modo de razonamiento, vision, audio, etc.).
+- Generacion de texto autoregresiva en el estilo de un LLM decoder-only de tamano pequeno.
+- Variante instructiva (FineLLM-instruct) ajustada por SFT para seguir instrucciones conversacionales basicas.
+- Capacidad multilingue: no disponible; el entrenamiento se basa en FineWeb-Edu, predominantemente en ingles.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de vision, audio o modo de pensamiento: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion exploratoria: clonar el repositorio y ejecutar una inspeccion basica de los archivos de pesos para determinar el formato y el tamano real del modelo antes de plantear cualquier uso.
-- Prototipado interno: si los pesos resultan ser de un modelo pequeno en formato estandar, podrian servir como base para experimentos de ajuste fino en entornos de desarrollo controlados, siempre tras verificar la procedencia.
-- Pruebas de carga de infraestructura: usar el repositorio como caso de prueba para validar pipelines de descarga, conversion de formatos y despliegue en servidores de inferencia.
-- Analisis de licencias y cumplimiento: revisar el repositorio para comprobar que la licencia Apache 2.0 se aplica de forma coherente a todos los artefactos publicados.
-- Documentacion de catalogo interno: registrar el modelo en un inventario de modelos open source con el estado "sin documentar" para su posterior revision.
-- Comparativa de repositorios: emplearlo como ejemplo de publicacion sin model card dentro de estudios sobre calidad de la documentacion en Hugging Face.
+- Prototipado educativo y aprendizaje: el modelo permite estudiar el ciclo completo de preentrenamiento y SFT en un tamano manejable (1.2B parametros), util como referencia didactica para quienes quieren entender el pipeline.
+- Experimentos academicos de bajo coste: por su tamano, se puede fine-tunear en una sola GPU consumer para estudiar tecnicas de SFT, LoRA o cuantizacion sobre un transformer estandar.
+- Generacion de texto corto en ingles: tareas de continuacion o resumen de fragmentos de hasta 1024 tokens, siempre con revision humana por la ausencia de benchmarks.
+- Base para ablations sobre datos de entrenamiento: al estar entrenado sobre FineWeb-Edu, permite comparar el efecto del dataset frente a otros modelos del mismo orden de parametros.
+- Evaluacion de tecnicas de decodificacion: su arquitectura GPT-2 estandar lo hace adecuado para probar estrategias de muestreo, beams o decodificacion especulativa en entornos de investigacion.
+- Demo local con llama.cpp u Ollama: puede servir para validar pipelines de despliegue en entornos sin GPU dedicada una vez convertido a GGUF, aunque no hay cuantizaciones oficiales publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los benchmarks y mas informacion se publicaran "en breve".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no consta que existan pesos en GGUF, safetensors ni otros formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en precision FP16/bf16, aproximadamente 2,4-2,6 GB solo de pesos; con overhead de activaciones y KV cache (contexto 1024) se recomienda al menos 4 GB. En cuantizacion int8 rondaria 1,3-1,5 GB; en int4, unos 0,8-1,0 GB (estimaciones basadas en el numero de parametros, no en datos oficiales).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (GTX 1650, RTX 3050, T4); A100/H100 no son necesarias y serian sobredimensionadas.
+- Cabe en GPU consumer: si, con holgura en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares.
+- Opciones de despliegue: al ser un transformer GPT-2 estandar en safetensors, es compatible con frameworks como Hugging Face Transformers; para cuantizacion y CPU, cabria conversion a GGUF para llama.cpp u Ollama (no hay conversiones oficiales publicadas). vLLM y TGI son compatibles en teoria con arquitecturas GPT-2, pero no hay configuracion verificada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamano, la arquitectura ni las capacidades del modelo, no es posible identificar alternativas comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Datos de entrenamiento | Licencia | Benchmarks publicados |
+|---|---|---|---|---|---|
+| FineLLM (Stibnut) | 1.212B | 1024 | 40B tokens FineWeb-Edu | Apache 2.0 | No |
+| SmolLM2-1.7B | 1,7B | 8192 | No disponible en esta ficha | Apache 2.0 | Si |
+| Qwen2.5-1.5B | 1,5B | 32768 | No disponible en esta ficha | Apache 2.0 (mayoria variantes) | Si |
+| TinyLlama-1.1B | 1,1B | 2048 | 3T tokens (declarado por sus autores) | Apache 2.0 | Si |
+
+Nota: los datos de los modelos comparables provienen de conocimiento general y no de la informacion proporcionada en esta busqueda; deben verificarse en sus respectivas fichas antes de citarlos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones.
-- Riesgo de alucinacion: no evaluable, pero inherente a cualquier modelo de lenguaje sin documentacion de alineacion.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, que permite uso comercial, pero la falta de trazabilidad sobre los datos de entrenamiento impide descartar problemas de procedencia.
-- Caveat para produccion: no se recomienda su uso en entornos productivos sin una inspeccion previa del repositorio y una evaluacion propia.
-- El repositorio presenta cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de su rendimiento en tareas estandar (MMLU, HumanEval, GSM8K, etc.).
+- Proyecto personal de aprendizaje: el autor reconoce que es un ejercicio de escala educativa y que su codigo fue en gran parte generado por otros modelos; no hay garantia de calidad de entrenamiento ni de reproducibilidad.
+- Ventana de contexto muy corta (1024 tokens), inferior a la de modelos comparables contemporaneos.
+- Entrenamiento centrado en FineWeb-Edu, un corpus educativo en ingles: es esperable un rendimiento pobre en castellano y otros idiomas.
+- Riesgo de alucinacion alto y sin mitigaciones documentadas (no se mencionan RLHF, DPO ni guardrails).
+- Sin informacion sobre sesgos, filtrado de datos o evaluacion de seguridad.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion y soporte hace desaconsejable su uso en produccion sin validacion exhaustiva.
+- No hay cuantizaciones oficiales ni configuraciones listas para vLLM, llama.cpp u Ollama.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Stibnut/FineLLM
+- Hugging Face: https://huggingface.co/Stibnut/FineLLM
+- No se encontraron otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

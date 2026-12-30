@@ -1,98 +1,92 @@
 # zouyee/Muse-Glimmer-1.5-30B-CUA-LoRA
 
 ## Resumen
+Muse-Glimmer-1.5-30B-CUA-LoRA es un adaptador LoRA PEFT en BF16 publicado por el usuario zouyee sobre el modelo base meta-models/Muse-Glimmer-1.5-30B. Su objetivo es especializar el modelo en tareas de Computer Use Agent (CUA) y GUI grounding de alta resolución, con enfasis en escritorios macOS y Linux, dentro del runtime de inferencia dmlx orientado a Apple Silicon.
 
-Muse-Glimmer-1.5-30B-CUA-LoRA es un adaptador LoRA de tipo PEFT (r=32, alpha=64, BF16) publicado por el usuario zouyee sobre el modelo base `meta-models/Muse-Glimmer-1.5-30B`. Su proposito es especializar un modelo de 30.000 millones de parametros en tareas de Computer Use Agent (CUA) y gui-grounding de alta resolucion sobre escritorios macOS y Linux, es decir, interpretar capturas de pantalla y emitir llamadas a herramientas con coordenadas normalizadas para controlar la interfaz grafica.
+El adaptador conserva el formato nativo de llamada a herramientas del modelo base (etiquetas sueltas de function_calls con la herramienta computer) y la convencion de coordenadas normalizadas en el rango [0, 1000), lo que permite integrarlo en pipelines existentes sin reescribir el protocolo de interaccion. El entrenamiento emplea un curriculo de multiples resoluciones (max_image_tokens de 1024, 1536 y 2048) y prompts de escritorio bilingues en ingles y chino, con el modo de razonamiento rapido (reasoning_effort="low").
 
-El adaptador se entrena en BF16 sobre las 52 capas del LLM, el `vision_adapter` y la `vision_projection`, manteniendo congelado el ViT de 50 capas, y emplea un currículo multirresolucion con `max_image_tokens` de 1024, 1536 y 2048, ademas de prompts de escritorio bilingues en ingles y chino con `reasoning_effort="low"`. Preserva la convencion nativa de llamada a herramientas del modelo base (`computer`) y la convencion de coordenadas normalizadas en el rango [0, 1000).
-
-Su relevancia inmediata radica en la mejora medida frente al modelo base en el benchmark ScreenSpot-Pro de macOS (de 40,59 % a 57,35 % de precision) y en la tasa de formato de herramienta valido, que pasa del 15,6 % al 100 %, con una reduccion sustancial de tokens de salida (de 157,7 a 84,2 de media). El repositorio ocupa 0,9 GB y se publica bajo licencia Apache-2.0.
+Es relevante porque eleva de forma sustancial la precision de localizacion de elementos de interfaz en escritorios macOS frente al modelo base (de 40,59 % a 57,65 % en ScreenSpot-Pro macOS) y normaliza al 100 % la validez del formato de llamada a herramientas, que en el base era solo del 15,6 %. El repositorio ocupa 1,7 GB y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible para el adaptador; el modelo base es de 30B con vision encoder (ViT de 50 capas) y 52 capas de LLM, segun la model card |
-| Parametros totales | no disponible para el adaptador; el modelo base se denomina Muse-Glimmer-1.5-30B (30.000 millones de parametros) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Arquitectura | Adaptador LoRA PEFT (r=32, alpha=64) sobre transformer de 52 capas con vision encoder ViT congelado de 50 capas y vision_adapter + vision_projection entrenables |
+| Parametros totales | No disponible (el adaptador se distribuye en safetensors, 1,7 GB; el modelo base tiene 30B segun su nombre) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | adaptador en BF16; no se listan cuantizaciones GGUF/AWQ/GPTQ |
-| Idiomas soportados | ingles y chino en los prompts de entrenamiento; no se declara una lista oficial de idiomas |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT, r=32, alpha=64) |
+| Tipos de cuantizacion | Adaptador en BF16; no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles y chino (prompts de escritorio bilingues EN + ZH) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre meta-models/Muse-Glimmer-1.5-30B, un modelo multimodal con 52 capas en el LLM y un vision encoder ViT de 50 capas. Durante el fine-tune se entrenaron las 52 capas del LLM junto con vision_adapter y vision_projection, mientras que el ViT de 50 capas permanecio congelado. El adaptador LoRA usa rango 32 y alpha 64 en precision BF16 pura.
 
-El adaptador es un fine-tune LoRA PEFT sobre el modelo base multimodal `meta-models/Muse-Glimmer-1.5-30B`, que combina un codificador de vision de tipo ViT de 50 capas con un LLM de 52 capas. El entrenamiento se realiza integramente en BF16 y actualiza las 52 capas del LLM, el `vision_adapter` y la `vision_projection`, dejando congelado el ViT. El rango y la escala del adaptador son r=32 y alpha=64.
-
-Se aplica un currículo multirresolucion con `max_image_tokens` en 1024, 1536 y 2048, pensado para capturas de escritorio de alta resolucion, y se entrena con prompts bilingues (ingles y chino) bajo un ajuste de razonamiento rapido (`reasoning_effort="low"`). Los datos proceden de subconjuntos curados de escritorio y macOS de `OS-Copilot/OS-Atlas-data`, `showlab/ShowUI-desktop` y `ServiceNow/GroundCUA`, con un solapamiento declarado nulo con ScreenSpot-v2 y ScreenSpot-Pro para que la evaluacion sea estrictamente fuera de dominio. El adaptador conserva la convencion nativa de llamada a herramientas del modelo base (herramienta `computer`, con etiquetas de funcionamiento de tipo think) y la convencion normalizada de coordenadas [0, 1000). No se informa del numero de tokens de entrenamiento ni de si hubo fases de RLHF o DPO.
+El entrenamiento emplea un curriculo multi-resolucion con max_image_tokens en {1024, 1536, 2048} y prompts de escritorio bilingues en ingles y chino bajo reasoning_effort="low". Los datos proceden de subconjuntos curados de escritorio y macOS de OS-Copilot/OS-Atlas-data, showlab/ShowUI-desktop y ServiceNow/GroundCUA, con solapamiento estrictamente nulo con ScreenSpot-v2 y ScreenSpot-Pro. No se documenta en la informacion disponible el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de comandos de control de escritorio: clic, escritura, desplazamiento y arrastre mediante la herramienta `computer`.
-- Gui-grounding a partir de capturas de pantalla, con coordenadas normalizadas en el rango [0, 1000).
-- Computer Use Agent de alta resolucion sobre macOS y Linux (superficies de escritorio, no solo movil).
-- Llamada a funciones con una tasa reportada del 100 % de formato de herramienta valido en los conjuntos evaluados.
-- Razonamiento rapido con `reasoning_effort="low"`, optimizado para respuestas cortas (media de 84,2 a 85,0 tokens de salida).
-- Multilingue limitado a ingles y chino en los datos de entrenamiento.
-- Capacidad integral de vision via el modelo base multimodal (ViT de 50 capas con adaptador y proyeccion entrenados).
+- GUI grounding de alta resolucion: localizacion de elementos de interfaz mediante la herramienta computer y coordenadas normalizadas en [0, 1000).
+- Computer Use Agent (CUA): generacion de llamadas a herramientas en el formato nativo del modelo base (etiquetas sueltas de function_calls) para automatizar interacciones de escritorio.
+- Flujos de escritorio en macOS y Linux (los datos de entrenamiento se centran en macOS y escritorio).
+- Razonamiento rapido configurable: el adaptador se entreno y evaluo con reasoning_effort="low", lo que reduce la longitud media de salida a unos 84 tokens.
+- Multilingue EN + ZH en prompts de escritorio.
+- Salida estructurada de llamadas a herramientas con validez del 100 % en los benchmarks evaluados.
+- Capacidad visual heredada del modelo base a traves del vision encoder ViT de 50 capas.
 
 ## Casos de uso
-
-- Automatizacion de tareas repetitivas de escritorio en macOS: el adaptador puede localizar elementos de la interfaz (botones, campos, menus) por descripcion textual y emitir la accion correspondiente, gracias a su gui-grounding de alta resolucion y a la tasa de formato valido del 100 %.
-- Agentes RPA multiplataforma: al entrenarse sobre datos de escritorio macOS y Linux, encaja en flujos de automatizacion de procesos que requieren interactuar con aplicaciones nativas de ambas plataformas.
-- Codigo de entorno de pruebas para aplicaciones GUI: puede generar coordenadas y acciones para scripts de test end-to-end que simulan la interaccion del usuario a partir de capturas.
-- Asistentes bilingues de soporte y guiado en escritorio: los prompts de entrenamiento en ingles y chino permiten atender usuarios en ambos idiomas en tareas como localizar una opcion de configuracion o una vista de una aplicacion.
-- Control derivado de aplicaciones en Apple Silicon: el adaptador esta pensado para ejecutarse con el runtime `dmlx`, orientado a inferencia en silicio de Apple, lo que habilita prototipos de agentes locales sin depender de la nube.
-- Optimizacion de coste y latencia en produccion: la reduccion de tokens de salida (de 157,7 a 84,2 en ScreenSpot-Pro de macOS) abarata y acelera los ciclos de paso de un agente.
-- Investigacion sobre cursosres GUI y evaluacion reproducibility: al estar entrenado sin solapamiento con ScreenSpot-v2 y ScreenSpot-Pro, sirve como punto de referencia para experimentos controlados con `reasoning_effort="low"`.
+- Automatizacion de tareas repetitivas en macOS: el adaptador recibe capturas de pantalla en alta resolucion (hasta 2048 image tokens) y emite clics y acciones sobre controles concretos, con coordenadas normalizadas en [0, 1000) que se traducen directamente a posiciones de pantalla.
+- RPA asistida por LLM en escritorios Linux: los datos de entrenamiento cubren escritorio, lo que permite integrar el adaptador en flujos de automatizacion de interfaz sin depender de selectores DOM o accesibilidad.
+- Agentes de soporte remoto: con un formato de llamada valido al 100 %, el adaptador puede encadenar pasos multi-turno (observar pantalla, decidir accion, ejecutar) con menos fallos de parseo que el modelo base.
+- Evaluacion de modelos de grounding: el adaptador sirve como referencia reproducible sobre ScreenSpot-Pro macOS y ScreenSpot-v2 desktop para comparar tecnicas de grounding.
+- Pipelines bilingues EN/ZH: la especializacion en prompts de escritorio en ambos idiomas permite desplegar agentes en entornos con interfaz en ingles o chino.
+- Prototipado en Apple Silicon: al estar disenado para dmlx, permite ejecutar un agente CUA local en un Mac con chip Apple Silicon sin infraestructura GPU dedicada.
+- Generacion de datos de entrenamiento para agentes CUA: las trayectorias de clic producidas por el adaptador pueden usarse para ampliar datasets de grounding.
 
 ## Benchmarks y rendimiento
+Evaluacion held-out con reasoning_effort="low":
 
-Evaluacion fuera de dominio con `reasoning_effort="low"` (o "bajo") segun la model card:
+| Benchmark | Variante | Precision | Formato valido | L2 medio | Tokens de salida medios |
+|---|---|---:|---:|---:|---:|
+| screenspot_pro_macos | Base Muse-Glimmer-1.5-30B | 40,59 % | 15,6 % | 0,0424 | 157,7 |
+| screenspot_pro_macos (EN / ZH) | Base Muse-Glimmer-1.5-30B | EN 36,47 % / ZH 44,71 % | - | - | - |
+| screenspot_pro_macos | CUA-LoRA (este adaptador) | 57,65 % | 100,0 % | 0,0801 | 84,3 |
+| screenspot_pro_macos (EN / ZH) | CUA-LoRA (este adaptador) | EN 59,41 % / ZH 55,88 % | - | - | - |
+| screenspot_v2_desktop | Base Muse-Glimmer-1.5-30B | 92,22 % | 70,7 % | 0,0278 | 145,7 |
+| screenspot_v2_desktop | CUA-LoRA (este adaptador) | 95,81 % | 100,0 % | 0,0241 | 84,0 |
 
-| Benchmark | Variante | Precision | Formato de herramienta valido | L2 medio | Tokens de salida medios |
-|---|---|---|---|---|---|
-| `screenspot_pro_macos` | Base Muse-Glimmer-1.5-30B | 40,59 % | 15,6 % | 0,0424 | 157,7 |
-| `screenspot_pro_macos` (EN / ZH) | Base Muse-Glimmer-1.5-30B | EN 36,47 % / ZH 44,71 % | - | - | - |
-| `screenspot_pro_macos` | CUA-LoRA (este) | 57,35 % | 100,0 % | 0,0923 | 84,2 |
-| `screenspot_pro_macos` (EN / ZH) | CUA-LoRA (este) | EN 59,41 % / ZH 55,29 % | - | - | - |
-| `screenspot_v2_desktop` | Base Muse-Glimmer-1.5-30B | 92,22 % | 70,7 % | 0,0278 | 145,7 |
-| `screenspot_v2_desktop` | CUA-LoRA (este) | 93,71 % | 100,0 % | 0,0294 | 85,0 |
-
-Diferencia notable: frente al modelo base, el adaptador gana precision en ambos benchmarks, eleva el formato de herramienta valido al 100 % y reduce los tokens de salida, al tiempo que el L2 medio empeora ligeramente en ScreenSpot-Pro (0,0424 a 0,0923) y en ScreenSpot-v2 (0,0278 a 0,0294).
+Observacion: el error L2 medio en ScreenSpot-Pro macOS es mayor en el adaptador (0,0801 frente a 0,0424), pero la validez del formato de llamada pasa de 15,6 % a 100 % y la longitud media de salida se reduce casi a la mitad.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. El modelo base se denomina 30B, lo que en BF16 implica del orden de 60 GB de pesos, y el adaptador solo ocupa la fraccion LoRA, pero la model card no publica cifras de VRAM.
-- GPU recomendadas: no disponibles; el proyecto apunta a Apple Silicon a traves de `dmlx` y a inferencia en BF16, sin lista de GPU especificas.
-- Cabida en GPU de consumo: no disponible; un modelo base de 30B en BF16 probablemente no cabe en tarjetas de consumo sin cuantizacion, pero no hay datos publicados.
-- Opciones de despliegue: runtime `dmlx` (repositorio del autor); otros motores (vLLM, llama.cpp, Ollama, TGI) no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles; solo se conocen los tokens de salida medios del benchmark (84,2 a 85,0) como referencia de concision, no de velocidad.
+- VRAM estimada: no disponible; el adaptador pesa 1,7 GB, pero la inferencia requiere cargar el modelo base de 30B.
+- GPU recomendadas: no disponibles; el autor indica un runtime especifico para Apple Silicon (dmlx), sin documentar hardware GPU NVIDIA.
+- Encaje en GPU de consumo: no disponible; con un modelo base de 30B en BF16 se requiere aproximadamente 60 GB de memoria, por lo que no encaja en GPU de consumo sin cuantizacion.
+- Opciones de despliegue: runtime dmlx para Apple Silicon segun el autor; vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible, y los frameworks estandar suelen requerir soporte para adaptadores PEFT sobre el modelo base.
+- Latencia y throughput: no disponibles; solo se publica la longitud media de salida (84,3 y 84,0 tokens) como indicador indirecto de coste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (ScreenSpot-Pro macOS) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-CUA-LoRA (este) | base 30B; adaptador LoRA r=32 | no disponible | 57,35 % (100 % formato valido) | Apache-2.0 | Hugging Face |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 30B | no disponible | 40,59 % (15,6 % formato valido) | no disponible | Hugging Face |
-| Cursosres CUA alternativos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento ScreenSpot-Pro macOS | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Muse-Glimmer-1.5-30B (base) | 30B | no disponible | 40,59 % | Apache 2.0 (segun este repo) | Disponible en Hugging Face |
+| Muse-Glimmer-1.5-30B-CUA-LoRA | 30B + adaptador (r=32) | no disponible | 57,65 % | Apache 2.0 | Disponible en Hugging Face |
+| Alternativas tercera parte | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos publicados de otros modelos comparables en la informacion proporcionada.
+No se han documentado comparativas frente a otros modelos CUA como ShowUI o similares dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El adaptador solo se ha evaluado en tareas de gui-grounding en escritorio (macOS y ScreenSpot-v2 desktop) y con `reasoning_effort="low"`; su comportamiento en otros regímenes de razonamiento o dominios no esta documentado.
-- El L2 medio empeora respecto al modelo base en ambos benchmarks (0,0424 a 0,0923 en ScreenSpot-Pro macOS), es decir, el adaptador acierta mas pero con errores de localizacion ligeramente mayores cuando falla; en produccion conviene validar umbrales de distancia.
-- El entrenamiento cubre prompts en ingles y chino; no hay datos sobre el comportamiento en otros idiomas, incluido el castellano.
-- Riesgo de alucinacion y de acciones erroneas en interfaces: como agente que ejecuta clics y entradas sobre un sistema real, requiere confirmacion humana o sandboxing en produccion.
-- Licencia Apache-2.0 para el adaptador; la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B` no se indica en la informacion disponible, por lo que conviene verificarla antes de uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y el modelo se creo y actualizo el 2026-12-27: es una publicacion muy reciente con escasa validacion comunitaria.
-- La model card no documenta la version exacta de la libreria PEFT ni los hiperparametros completos de entrenamiento (epocas, learning rate, composicion exacta de datos), lo que dificulta reproducir el ajuste.
+- El adaptador debe usarse con el modelo base exacto meta-models/Muse-Glimmer-1.5-30B; no es un modelo autonomo.
+- El error L2 medio en ScreenSpot-Pro macOS empeora respecto al base (0,0801 frente a 0,0424): la precision top-1 mejora, pero la dispersion de las coordenadas es mayor.
+- El modelo base tiene 30B, por lo que los requisitos de memoria son altos y el despliegue en entornos modestos es dificil.
+- La especializacion se limita a escritorio macOS/Linux con prompts EN y ZH; el rendimiento en moviles, web u otros idiomas no esta documentado.
+- El repo tiene 0 descargas y 0 likes en el momento de la ficha; no hay validacion externa ni soporte comunitario documentado.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones de seguridad.
+- El formato de llamada a herramientas es el nativo del modelo base (etiquetas sueltas de function_calls con la herramienta computer); cualquier cambio de esquema puede romper la integracion.
+- La licencia Apache 2.0 se declara en el repositorio, pero no se documenta la licencia del modelo base ni posibles restricciones adicionales de uso comercial.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/zouyee/Muse-Glimmer-1.5-30B-CUA-LoRA
-- Repositorio de scripts de entrenamiento y runtime de inferencia para Apple Silicon: https://github.com/zouyee/dmlx
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card; no se ha proporcionado URL directa)
-- Datasets referenciados en la model card: OS-Copilot/OS-Atlas-data, showlab/ShowUI-desktop, ServiceNow/GroundCUA (no se han proporcionado URL directas)
+- Repositorio de entrenamiento y runtime (dmlx): https://github.com/zouyee/dmlx
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card; no verificado en la busqueda)
+- Datasets de entrenamiento citados: OS-Copilot/OS-Atlas-data, showlab/ShowUI-desktop, ServiceNow/GroundCUA (referencias en la model card)
+- Benchmarks citados: ScreenSpot-v2 y ScreenSpot-Pro (referencias en la model card)

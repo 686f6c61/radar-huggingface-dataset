@@ -1,111 +1,95 @@
 # Lucasgitguy-co/Rumble-2.1
 
 ## Resumen
+Rumble-2.1 es un modelo de reconocimiento automatico del habla (ASR) publicado por el usuario Lucasgitguy-co sobre el modelo base Reson8/Rumble-2-Flash. El modelo añade dos adaptadores LoRA especificos de idioma, uno para gales (cy) y otro para suajili (sw), seleccionables por nombre o codigo ISO, mientras las demas lenguas se resuelven con los pesos originales. La arquitectura subyacente es un modelo de speech recognition de la familia qwen3-asr entrenado con PEFT/LoRA y empaquetado con la libreria `rumble`.
 
-Rumble-2.1 es un modelo de reconocimiento automático del habla (ASR) desarrollado por Lucasgitguy-co, consistente en el modelo base Reson8/Rumble-2-Flash (basado en la arquitectura Qwen3-ASR) más dos adaptadores LoRA de decodificador específicos para galés (cy) y suajili (sw). Su objetivo es reducir de forma sustancial el error de transcripción en idiomas de bajos recursos sin degradar el rendimiento en inglés y neerlandés.
+La aportacion principal es la mejora de la transcripcion en dos lenguas con recursos limitados: sobre FLEURS, el WER en gales baja del 44,66 % al 38,04 % y en suajili del 65,86 % al 26,65 %, manteniendo intactos los resultados en ingles (3,67 %) y neerlandes (4,89 %). El entrenamiento se realizo sobre los splits de FLEURS con dos epocas y seleccion de checkpoint por WER, con decodificacion voraz y pista de idioma explicita.
 
-El modelo resuelve principalemente el problema de la baja precisión de un ASR multilingüe en lenguas con pocos datos: los adaptadores LoRA se entrenan únicamente sobre el split de entrenamiento de FLEURS para cada idioma, lo que permite rebajar el WER de referencia del 44,66% al 38,04% en galés y del 65,86% al 26,65% en suajili, manteniendo los valores de inglés (3,67%) y neerlandés (4,89%) sin cambios. El repositorio ocupa solo 0,1 GB, lo que lo hace adecuado para despliegue ligero.
-
-Es relevante ahora porque los adaptadores se publican con resultados verificables (recuentos de clips, predicciones por enunciado y hashes), se distribuyen en formatos GGUF y MLX además del original, y su licencia Apache 2.0 permite uso comercial. El modelo se orienta a la transcripción de habla leída en grabaciones de longitud de enunciado.
+Es relevante como ejemplo de personalizacion ligera y reproducible de un modelo ASR abierto: adaptadores pequenos (repo de 0,1 GB), evaluacion held-out documentada con conteos y predicciones por enunciado, y la licencia Apache 2.0. La model card advierte de que Rumble-2.2, publicado posteriormente, es mejor en gales, pero Rumble-2.1 sigue siendo superior en suajili.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base Qwen3-ASR con adaptadores LoRA en el decodificador (PEFT) |
+| Arquitectura | Modelo de reconocimiento automatico del habla de tipo qwen3-asr con adaptadores LoRA acoplados en el decodificador; detalles arquitectonicos exactos no disponibles |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Versiones GGUF y MLX publicadas; el original en safetensors. No se especifican niveles concretos de cuantizacion |
-| Idiomas soportados | Galés (cy), suajili (sw), inglés (en), neerlandés (nl). Selección explícita de galés o suajili por nombre o código ISO; el resto de idiomas usa el modelo base |
+| Tipos de cuantizacion | No disponibles en el repo principal; existe un repo GGUF aparte (Rumble-2.1-GGUF) y un repo MLX (Rumble-2.1-MLX) |
+| Idiomas soportados | Gales (cy), suajili (sw), ingles (en) y neerlandes (nl); los adaptadores nuevos requieren seleccion explicita de idioma |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT); también GGUF (Rumble-2.1-GGUF) y MLX (Rumble-2.1-MLX) |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | automatic-speech-recognition |
-| Entrada de audio | Mono a 16 kHz, grabaciones de longitud de enunciado |
-| Precisión de inferencia | BF16 en CUDA, FP32 en CPU (fallback) |
-| Modelo base | Reson8/Rumble-2-Flash |
+| Formato de pesos | safetensors con adaptadores PEFT/LoRA sobre Reson8/Rumble-2-Flash; versiones GGUF y MLX en repos separados |
 
 ## Arquitectura y entrenamiento
+Rumble-2.1 parte de Reson8/Rumble-2-Flash y del modelo perteneciente a la familia qwen3-asr. Sobre el checkpoint base se añaden dos adaptadores LoRA especificos de idioma aplicados al decodificador: uno para gales y otro para suajili. La seleccion del adaptador se hace por nombre de idioma o codigo ISO; cualquier otra lengua o la deteccion automatica recae en los pesos originales. Cada nueva ruta exige una evaluacion held-out superada registrada en su fichero de metricas.
 
-Rumble-2.1 no es un modelo entrenado desde cero, sino un modelo base Qwen3-ASR (Reson8/Rumble-2-Flash) al que se añaden dos adaptadores LoRA aplicados al decodificador, uno por idioma (galés y suajili). La biblioteca de referencia es PEFT y los pesos se distribuyen en safetensors; el tamaño del repositorio (0,1 GB) es coherente con el almacenamiento de adaptadores y no de los pesos completos del modelo base.
-
-Cada adaptador se entrena durante dos épocas sobre el split de entrenamiento de FLEURS del idioma correspondiente. El checkpoint se selecciona con una muestra fija de 72 enunciados de validación, eligiendo el de menor WER. Después, tanto el modelo original como el checkpoint seleccionado transcriben el split de test completo con la misma indicación de idioma y decodificación greedy. El corpus WER se calcula como total de ediciones de palabra dividido entre el total de palabras de referencia; el scoring pliega mayúsculas y minúsculas en Unicode, normaliza apóstrofos, sustituye el resto de puntuación por espacios y tokeniza por espacios en blanco. El entrenamiento y la evaluación se reproducen en Modal (volumen `rumble-2-1-artifacts`) y los scripts están en el repositorio de GitHub. Para inglés y neerlandés se seleccionan 32 enunciados aleatorios de test para comprobar el enrutamiento.
+El entrenamiento de cada adaptador se realiza durante dos epocas sobre los splits de entrenamiento `train` de FLEURS en el idioma correspondiente. El checkpoint se selecciona con una muestra fija de 72 enunciados de validacion, eligiendo el de menor WER. Para evaluar, el modelo original y el checkpoint seleccionado transcriben el split `test` completo con la misma pista de idioma y decodificacion voraz. El WER de corpus se calcula como ediciones totales de palabras divididas por el total de palabras de referencia; la puntuacion aplica casefold Unicode, normaliza apostrofos, convierte otra puntuacion en espacios y tokeniza por espacios en blanco. Las predicciones de cada prueba se registran en JSONL.
 
 ## Capacidades
-
-- Reconocimiento automático del habla en galés, suajili, inglés y neerlandés; otros idiomas reciben el enrutamiento del modelo base.
-- Selección explícita de idioma mediante nombre ("Welsh") o código ISO ("sw"); si no se selecciona galés o suajili o se pide detección automática, se usa el modelo original.
-- Transcripción de grabaciones de habla leída de longitud de enunciado, decodificadas a mono 16 kHz.
-- No se describen capacidades de tool calling, agentes, razonamiento multimodal ni visión.
-- No se describe un modo de razonamiento ni etiquetas think.
-- Salida orientada a transcripción; no se documentan tareas de traducción ni corrección ortográfica.
+- Reconocimiento automatico del habla multilingue en gales, suajili, ingles y neerlandes.
+- Transcripcion de grabaciones de formato a mono a 16 kHz, pensada para clips de longitud de enunciado.
+- Seleccion explicita de idioma para activar los adaptadores de gales y suajili; el resto de combinaciones usa el modelo base.
+- Compatibilidad con sondas de ruteo en ingles y neerlandes (verificadas con 32 enunciados cada uno).
+- Ejecucion en GPU con BF16 y alternativa en CPU con FP32.
+- Reproducibilidad mediante scripts de entrenamiento y evaluacion, con revisiones fijadas de pesos y datos.
+- Formato alternativo GGUF para inferencia en llama.cpp y formato MLX para Apple Silicon (repos derivados).
+- No se declaran capacidades de tool calling, razonamiento multi-paso, agentes, vision ni generacion de texto no vocal.
 
 ## Casos de uso
-
-- Transcripción de habla suajili para servicios de atención pública: con un WER de 26,65% en FLEURS, el adaptador permite transcribir llamadas o grabaciones de habla leída con una precisión mucho mayor que el modelo base (65,86%), útil en centros de atención en Kenia o Tanzania donde este idioma es oficial.
-- Archivado y accesibilidad de contenido en galés: el adaptador reduce el WER de 44,66% a 38,04%, por lo que resulta adecuado para generar subtítulos y transcripciones de material educativo o administrativo grabado en galés, seleccionando `--language Welsh`.
-- Pruebas de conformidad de enrutamiento multilingüe: el modelo permite verificar que el enrutamiento por idioma devuelve transcripciones idénticas a las del modelo base en inglés y neerlandés, lo que sirve como prueba de regresión en pipelines de despliegue.
-- Evaluación de ASR en idiomas de bajos recursos: el modelo y sus scripts reproducen experimentos sobre FLEURS con métricas verificadas (recuentos, predicciones JSONL y hashes de adaptadores), útil para investigadores que desean comparar nuevas técnicas de adaptación LoRA frente a esta línea base.
-- Despliegue en dispositivos consumer mediante GGUF o MLX: al distribuirse versiones GGUF (llama.cpp) y MLX, puede integrarse en aplicaciones locales en macOS o en equipos con CPU/GPU modestas para transcripción de dictado o notas de voz.
-- Procesamiento por lotes de grabaciones en Modal: los scripts de preparación y ejecución (`cloud.py::prepare`, `cloud.py::run`) permiten ejecutar transcripciones masivas de habla leída en la nube con BF16 en CUDA.
-- Integración en asistentes de voz multilingües: al mantener el soporte de inglés y neerlandés sin regresión (3,67% y 4,89% de WER) y añadir rutas para galés y suajili, el modelo puede actuar como componente ASR en un sistema que cambia de idioma según la indicación del usuario.
+- Transcripcion de audio en suajili para servicios de informacion comunitaria: el adaptador de suajili reduce el WER al 26,65 % sobre FLEURS, aproximadamente la mitad del error del modelo base, lo que resulta adecuado para notas de voz, programas de radio o mensajes ciudadanos.
+- Procesado de contenidos en gales en administraciones y medios locales: con un WER del 38,04 % frente al 44,66 % del base, mejora la generacion de subtitulos preliminares que luego se revisan manualmente.
+- Pipelines de subtitulado en ingles y neerlandes sin cambios respecto al base: los resultados identicos (3,67 % y 4,89 %) permiten integrar el modelo como sustituto directo del checkpoint original.
+- Evaluacion reproducible de adaptadores en investigacion ASR: los scripts `modal run cloud.py::prepare` y `modal run cloud.py::run` permiten reproducir el entrenamiento y evaluacion en Modal y recuperar predicciones JSONL, util para comparar variantes.
+- Archivado y busqueda de voz en lenguas con pocos datos: al ser adaptadores ligeros (0,1 GB de repo) se pueden desplegar junto a otros adaptadores de idioma sin duplicar el modelo base.
+- Demos locales en Apple Silicon mediante el repo MLX, o en equipos de consumo con la version GGUF, para pruebas de transcripcion sin GPU dedicada.
+- Investigacion en fine-tuning de ASR: el directorio `training/` y la herramienta `lvw-calibrate` documentan el proceso para añadir nuevas lenguas con requisitos de evaluacion held-out.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor sobre FLEURS (no verificados):
 
-Resultados declarados por el autor en la model card (todos con `verified: false`):
+| Lengua | Enunciados test | WER Rumble-2-Flash | WER Rumble-2.1 |
+|---|---:|---:|---:|
+| Gales (cy_gb) | 1.021 | 44,66 % | 38,04 % |
+| Suajili (sw_ke) | 487 | 65,86 % | 26,65 % |
+| Ingles (en_us) | 32 | 3,67 % | 3,67 % |
+| Neerlandes (nl_nl) | 32 | 4,89 % | 4,89 % |
 
-| Idioma | Dataset (config) | Recortes de test | WER Rumble-2-Flash | WER Rumble-2.1 |
-|---|---|---:|---:|---:|
-| Galés | FLEURS (cy_gb) | 1.021 | 44,66% | 38,04% |
-| Suajili | FLEURS (sw_ke) | 487 | 65,86% | 26,65% |
-| Inglés | FLEURS (en_us) | 32 | 3,67% | 3,67% |
-| Neerlandés | FLEURS (nl_nl) | 32 | 4,89% | 4,89% |
-
-Notas del autor: en inglés y neerlandés las comprobaciones produjeron transcripciones idénticas para cada grabación. El resto de idiomas originales usa los pesos base y quedó fuera de esta evaluación. Los nuevos adaptadores requieren una selección explícita de idioma. Las mediciones cubren habla leída.
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Las pruebas de ingles y neerlandes produjeron transcripciones identicas en todos los enunciados; las demas lenguas originales no se evaluaron y usan los pesos base.
 
 ## Requisitos de hardware
-
-- No se especifica la VRAM necesaria para inferencia. El repositorio de adaptadores ocupa 0,1 GB, pero el modelo base Reson8/Rumble-2-Flash debe cargarse aparte y su tamaño no está disponible en la información proporcionada.
-- Se documenta el uso de BF16 en CUDA y un fallback a FP32 en CPU; no se indican GPU concretas (A100, H100, RTX 4090, etc.).
-- La existencia de versiones GGUF y MLX indica despliegue viable en CPUs y Apple Silicon, pero no se publican estimaciones de latencia ni throughput.
-- Opciones de despliegue documentadas: código Python propio (`rumble.py` con `--language`), entorno Python 3.11, y repositorios alternativos en GGUF y MLX. No se mencionan vLLM, Ollama ni TGI.
-- Ejecución en la nube mediante Modal para entrenamiento y evaluación.
+- VRAM estimada: no disponible; el repositorio ocupa 0,1 GB, lo que sugiere pesos y adaptadores ligeros, pero el tamaño exacto del modelo base determina la VRAM real.
+- GPU recomendadas: no disponible; el script indica uso de CUDA con BF16 para GPU y FP32 como alternativa en CPU.
+- Compatibilidad con GPU de consumo: probable dado el tamaño del repo, pero sin datos de VRAM publicados no se puede confirmar modelos concretos (RTX 4090, etc.).
+- Opciones de despliegue: script propio `rumble.py` con la libreria `rumble` en Python 3.11; versiones GGUF para llama.cpp; versiones MLX para Apple Silicon; entrenamiento/evaluacion en Modal mediante `cloud.py`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno base | Idiomas evaluados | WER galés | WER suajili | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Rumble-2.1 | Reson8/Rumble-2-Flash + LoRA galés/suajili | cy, sw, en, nl | 38,04% | 26,65% | Apache 2.0 | HF (safetensors, GGUF, MLX) |
-| Rumble-2-Flash | Modelo base Qwen3-ASR | cy, sw, en, nl | 44,66% | 65,86% | Apache 2.0 | HF (Reson8/Rumble-2-Flash) |
-| Rumble-2.2 | Modelo único fusionado con versiones GGUF, ONNX y OpenVINO | cy, sw, en, nl | Mejor que Rumble-2.1 en galés (según la model card) | Peor que Rumble-2.1 en suajili (según la model card) | No disponible en esta ficha | HF (Lucasgitguy-co/Rumble-2.2) |
-
-El autor indica que Rumble-2.2 es mejor para galés en la misma remedición y que Rumble-2.1 sigue siendo la mejor opción para suajili. No se dispone de otros modelos comparables dentro de la información proporcionada.
+| Modelo | Licencia | Idiomas | WER FLEURS | Formatos | Disponibilidad |
+|---|---|---|---|---|---|
+| Rumble-2.1 | Apache 2.0 | cy, sw, en, nl | cy 38,04; sw 26,65; en 3,67; nl 4,89 | safetensors/LoRA, GGUF, MLX | Hugging Face |
+| Reson8/Rumble-2-Flash | Apache 2.0 | no disponible (los evaluados: cy, sw, en, nl) | cy 44,66; sw 65,86; en 3,67; nl 4,89 | safetensors | Hugging Face |
+| Rumble-2.2 | no disponible | no disponible | Mejor que Rumble-2.1 en gales; peor en suajili segun la card | GGUF, ONNX, OpenVINO, safetensors | Hugging Face |
+| Qwen3-ASR generico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Rendimiento limitado en galés: un WER del 38,04% implica un error elevado para producción en ese idioma.
-- El suajili mejora sustancialmente, pero 26,65% de WER sigue siendo un error considerable para transcripción comercial sin revisión.
-- Las evaluaciones de inglés y neerlandés se basan en solo 32 enunciados cada una, muestra pequeña, por lo que los valores de 3,67% y 4,89% tienen alta incertidumbre.
-- Las métricas declaradas en la model card tienen `verified: false` (no verificadas de forma independiente).
-- Las mediciones corresponden a habla leída; no se documenta rendimiento en habla espontánea, ruido de fondo, acentos o audio telefónico.
-- Los adaptadores de galés y suajili requieren selección explícita de idioma; sin ella, o con detección automática, se decodifica con el modelo original.
-- Los resultados de inglés y neerlandés son idénticos al modelo base, por lo que no hay mejora adicional en esos idiomas.
-- Riesgo de alucinación o transcripciones incorrectas propio de ASR: no se documentan salvaguardas de contenido.
-- Sesgos no evaluados: no se publica análise de sesgos por género, dialecto o dominio.
-- La información sobre el modelo base (número de parámetros y contexto) no está disponible en esta ficha, lo que impide estimar con precisión los requisitos de cómputo.
-- El uso en producción debe contemplar la exposición de audio y datos de voz; no se detalla ningún procesamiento de datos en la model card.
-- La licencia Apache 2.0 cubre el modelo base según la card, pero conviene verificar que los adaptadores se mantienen bajo esa misma licencia en el repositorio de PEFT.
+- Los adaptadores de gales y suajili requieren seleccion explicita de idioma; la deteccion automatica no los activa y recurre al modelo base.
+- Los benchmarks son mediciones del autor no verificadas externamente (`verified: false`).
+- Los tamanos muestrales de ingles y neerlandes son muy pequenos (32 enunciados cada uno), por lo que esas cifras tienen poca potencia estadistica.
+- Solo cubre habla leida de FLEURS y clips de longitud de enunciado; no hay datos sobre habla espontanea, ruido o audio largo.
+- El WER en gales (38,04 %) sigue siendo alto para produccion; en suajili (26,65 %) tambien exige revision humana.
+- Otros idiomas del modelo base no fueron evaluados y usarian los pesos originales.
+- Textos con puntuacion y apostrofos se normalizan antes del scoring; la exactitud del texto literal no esta medida.
+- La model card remite a Rumble-2.2 como mejor opcion en gales.
+- Riesgo de alucinacion y sesgos linguisticos: no se aportan datos.
+- Uso comercial: permitido bajo Apache 2.0, sin condiciones adicionales documentadas; los datos FLEURS son CC BY 4.0.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Lucasgitguy-co/Rumble-2.1
-- Versión GGUF: https://huggingface.co/Lucasgitguy-co/Rumble-2.1-GGUF
-- Versión MLX: https://huggingface.co/Lucasgitguy-co/Rumble-2.1-MLX
-- Versión posterior Rumble-2.2: https://huggingface.co/Lucasgitguy-co/Rumble-2.2
+- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Rumble-2.1
 - Modelo base: https://huggingface.co/Reson8/Rumble-2-Flash
-- Repositorio de código y scripts: https://github.com/Gitguy268/rumble-2.1
-- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Version GGUF: https://huggingface.co/Lucasgitguy-co/Rumble-2.1-GGUF
+- Version MLX: https://huggingface.co/Lucasgitguy-co/Rumble-2.1-MLX
+- Version posterior Rumble-2.2: https://huggingface.co/Lucasgitguy-co/Rumble-2.2
+- Codigo, entrenamiento y evaluacion: https://github.com/Gitguy268/rumble-2.1
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs

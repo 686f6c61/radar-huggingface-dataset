@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Funcs v0.1.0 es un conjunto de modelos cuantizados, vocabularios y "cartuchos" de dominio (cartridges) publicado por funcs-com para el runtime Funcs v0.1.0, orientado a ejecutar extraccion estructurada y enrutado de intenciones (intent routing) de forma local en JavaScript y TypeScript. El problema que resuelve es la necesidad de procesar texto estructurado y clasificar intenciones sin salir del entorno JS/TS del desarrollador, apoyandose en WebGPU y WebAssembly como objetivos de ejecucion.
+Funcs v0.1 (identificador `funcs-com/funcs-v0.1`) es un conjunto de modelos base, vocabularios y cartuchos de demostración publicados por funcs-com para la librería Funcs, una herramienta en JavaScript y TypeScript que extrae campos estructurados y empareja comandos de aplicación de forma local. El repositorio de Hugging Face ocupa 0,1 GB y se distribuye con doble licencia MIT y Apache 2.0.
 
-El repositorio agrupa los modelos base cuantizados (variantes light, standard y pro), vocabularios y los cartuchos booking, invoice, support, editor y commerce. Las variantes light, standard y pro emplean el vocabulario de Ettin, mientras que el modelo de intencion usa MiniLM. El repo ocupa aproximadamente 0,1 GB y la distribucion se realiza mediante `npx funcs@0.1.0 pull light --out ./models`, con Node.js 24 o posterior.
+El proyecto está orientado a la ejecución en el navegador y en entornos Node.js mediante WebGPU y WebAssembly, lo que lo diferencia de los modelos generativos convencionales: no plantea una ventana de chat generalista, sino tareas cerradas de extracción de campos y clasificación de intenciones o comandos. La model card citada corresponde a la versión 0.2.1 del proyecto, que mantiene los pesos base sin cambios respecto a 0.1.0 y añade cartuchos entrenados para dominios como reservas, facturas, soporte, editores y comercio electrónico.
 
-La relevancia de este lanzamiento es practica: propone un flujo de inferencia en cliente (navegador o Node) empacado como artefactos cuantizados con checksums SHA-256 verificables y licencias declaradas por archivo en `models.manifest.json`, lo que facilita auditar procedencia y terminos de uso en despliegues que no pueden depender de APIs remotas.
+La relevancia actual reside en su enfoque de despliegue local sin servidor: los cartuchos se entrenan con definiciones de campo o identificadores de comando y se ejecutan en navegador, Node.js o aplicaciones móviles iOS y Android. No hay información pública sobre arquitectura interna, número de parámetros ni longitud de contexto en la documentación disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos base cuantizados para extraccion estructurada y enrutado de intenciones (variantes light, standard y pro; modelo de intencion basado en MiniLM). Detalle de arquitectura subyacente no disponible |
-| Parametros totales | No disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion indicada en el nombre del repositorio, sin detalle de niveles (Q4, Q8, etc.) no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT y Apache 2.0 (declaradas en el repo; MIT en metadata de Hugging Face y ambas en la model card, con detalle por archivo en NOTICES.txt) |
-| Formato de pesos | no disponible (el repositorio distribuye modelos cuantizados, vocabularios y cartuchos; formato concreto no especificado) |
+| Licencia | MIT y Apache 2.0 (doble licencia) |
+| Formato de pesos | no disponible (el proyecto distribuye modelos, vocabularios y cartuchos; se mencionan checksums SHA-256 en `models.manifest.json`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el repositorio contiene modelos base cuantizados junto con vocabularios y cartuchos de dominio. Las variantes light, standard y pro utilizan el vocabulario de Ettin, mientras que el modelo de intencion emplea MiniLM. Los cartuchos booking, invoice y support se apoyan en la variante light, y los cartuchos editor y commerce en el modelo de intencion. No se detalla el tipo de arquitectura interna (transformer total o parcial, MoE, SSM ni hibrida), ni el numero de parametros, ni la longitud de contexto.
+No se dispone de detalles sobre la arquitectura de los modelos base en la información proporcionada. La model card indica que el repositorio aloja pesos base, vocabularios y cartuchos de demostración, y que los pesos base no cambiaron en la versión 0.2.1. Se mencionan dos vocabularios: Ettin, asociado a los modelos Light, Standard y Pro, y MiniLM, asociado al modelo Intent.
 
-Tampoco se ha publicado informacion sobre el volumen de tokens de entrenamiento, la composicion de los datos, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Los objetivos de ejecucion declarados son JavaScript, TypeScript, WebGPU y WebAssembly, y la longitud minima del entorno de ejecucion es Node.js 24.
+El mecanismo de personalización se basa en cartuchos entrenados con el Trainer del proyecto o mediante la CLI: cada cartucho incorpora las definiciones de campo o los identificadores y etiquetas de comando de la tarea concreta. Los demos de extracción incluyen esquemas anidados entrenados por separado. No se documentan en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion estructurada de datos a partir de texto.
-- Enrutado de intenciones (intent routing), es decir, clasificar la intencion de una consulta para dirigirla a la accion o dominio correspondiente.
-- Ejecucion local en JavaScript y TypeScript, sin dependencia obligada de servicios remotos.
-- Soporte de aceleracion mediante WebGPU y empaquetado orientado a WebAssembly.
-- Cartuchos de dominio incluidos: booking, invoice, support, editor y commerce, cada uno con una variante de modelo asignada (light o intent).
-- Distribucion de artefactos con verificacion de integridad mediante checksums SHA-256 en `models.manifest.json`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision, audio o modo de razonamiento extendido: no disponible.
+- Extracción de campos estructurados a partir de texto, con soporte de esquemas anidados entrenados por separado.
+- Emparejamiento de comandos de aplicación (clasificación de intención) mediante el modelo Intent.
+- Ejecución local en JavaScript y TypeScript, con soporte de WebGPU y WebAssembly.
+- Despliegue en navegador, Node.js (versión 24 o superior) y aplicaciones móviles iOS y Android.
+- Entrenamiento de cartuchos personalizados para dominios concretos mediante el Trainer o la CLI.
+- Verificación de integridad de los modelos descargados mediante el subcomando `verify`.
+- No se documentan capacidades de generación libre de texto, razonamiento multi-paso, tool calling genérico, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Procesamiento de formularios y documentos en navegador: extraccion estructurada de campos (por ejemplo, facturas con el cartucho invoice) ejecutandose en el cliente con WebGPU, evitando enviar datos sensibles a un servidor externo.
-- Enrutado de intenciones en asistentes integrados en aplicaciones web: el modelo de intencion (MiniLM) clasifica la peticion del usuario y la deriva al flujo adecuado, reduciendo latencia al no requerir un salto de red.
-- Automatizacion de reservas (cartucho booking): extraccion de fechas, personas y servicios de mensajes o formularios y conversion a estructuras consumibles por el backend de reservas.
-- Triaje de tickets de soporte (cartucho support): clasificacion y extraccion de entidades como producto, version o severidad para encaminar incidencias antes de que un operador humano las revise.
-- Herramientas de edicion asistida (cartucho editor): extraccion de instrucciones estructuradas desde texto libre para transformaciones o ediciones controladas en editores integrados.
-- Flujos de comercio (cartucho commerce): identificacion de intenciones de compra, consulta de producto o postventa en interfaces de e-commerce, ejecutando la clasificacion en el propio cliente.
-- Pipelines de Node.js sin GPU dedicada: uso del paquete `npx funcs@0.1.0 pull` para descargar y desplegar los modelos ligeros en entornos de servidor o CI con requisitos de datos locales.
+- Extracción de datos de facturas: el cartucho `invoice` (en variantes Light, Standard y Pro) permite obtener campos estructurados de documentos de facturación en el navegador, sin enviar datos a un servidor externo.
+- Gestión de reservas: los cartuchos `booking` extraen los campos relevantes de solicitudes de reserva, lo que facilita formularios inteligentes en aplicaciones web con procesamiento local.
+- Clasificación de tickets de soporte: el cartucho `support` empareja la consulta del usuario con comandos o categorías predefinidas para enrutar incidencias.
+- Automatización de editores: el cartucho `intent-editor` identifica la intención del usuario sobre comandos de edición, útil para asistentes integrados en herramientas de edición.
+- Comercio electrónico: el cartucho `intent-commerce` clasifica intenciones de compra o consulta en catálogos, ejecutándose en el cliente.
+- Procesamiento en dispositivos móviles: los cartuchos pueden integrarse en aplicaciones iOS y Android para tareas de extracción y clasificación sin conexión.
+- Pipelines de datos en Node.js: la CLI permite descargar, verificar y ejecutar modelos en scripts del lado del servidor para preprocesar texto de forma determinista.
+- Prototipado de esquemas personalizados: el Trainer permite crear cartuchos con definiciones de campo propias y validarlos con ejemplos reservados antes de automatizar decisiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa aproximadamente 0,1 GB, lo que indica modelos cuantizados de tamano reducido.
-- GPU recomendadas: no disponible de forma especifica; la ejecucion declarada se apoya en WebGPU, por lo que se requiere una GPU compatible con WebGPU en navegador o en el entorno de ejecucion.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de los artefactos (0,1 GB), aunque no se publica el perfil de memoria exacto.
-- Opciones de despliegue: runtime Funcs v0.1.0 mediante `npx funcs@0.1.0 pull light --out ./models` con Node.js 24 o posterior. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput estimados: no disponible.
+- El repositorio completo ocupa 0,1 GB, por lo que el almacenamiento necesario es reducido; el tamaño por modelo individual no está disponible.
+- Ejecución prevista en navegador mediante WebGPU y WebAssembly, y en Node.js 24 o superior; no se especifican requisitos de VRAM.
+- No se indican GPU recomendadas ni si los modelos caben en GPU de consumo.
+- Opciones de despliegue documentadas: paquete npm `@rosswaycaster/funcs@0.2.1` con subcomandos `pull` y `verify`, ejecución en navegador, Node.js y aplicaciones móviles iOS y Android.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de ficha tecnica de los modelos base (variantes light, standard, pro y modelo de intencion MiniLM) como para establecer una comparativa cuantitativa con alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Funcs v0.1 (conjunto de modelos base y cartuchos) | no disponible | no disponible | no disponible | MIT y Apache 2.0 | Hugging Face (funcs-com/funcs-v0.1) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (extracción de campos y clasificación de comandos ejecutables en navegador con WebGPU/WASM).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta el dataset de entrenamiento ni su composicion.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de extraccion estructurada conviene validar los campos extraidos contra esquemas.
-- Limitaciones de contexto o idioma: longitud de contexto no disponible y lista de idiomas no declarada, por lo que el soporte multilingue no esta garantizado.
-- Restricciones de licencia: la metadata declara MIT, pero la model card indica MIT y Apache 2.0 conjuntamente; es necesario consultar `NOTICES.txt` y `models.manifest.json` para conocer la licencia efectiva de cada archivo.
-- Caveats de produccion: la version es v0.1.0 (estado inicial no consolidado), el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el runtime requiere Node.js 24 o superior. La ejecucion depende de soporte WebGPU del entorno, lo que puede limitar despliegues en clientes o servidores sin dicha capacidad.
-- La pipeline de Hugging Face no esta informada, por lo que no se integra directamente con inferencia gestionada del hub.
+- No se documentan sesgos conocidos, pero tampoco se ha publicado información sobre los datos de entrenamiento.
+- Riesgo de alucinación no evaluado; la model card recomienda comparar resultados en ejemplos reservados antes de usar un cartucho para decisiones automatizadas.
+- No se especifican idiomas soportados ni longitud de contexto.
+- La model card citada corresponde a la versión 0.2.1, mientras que el repositorio de Hugging Face está etiquetado como v0.1; conviene verificar la correspondencia exacta de pesos y cartuchos.
+- Es necesario emparejar cada cartucho con su modelo y vocabulario (Ettin para Light, Standard y Pro; MiniLM para Intent) y respetar el orden original de las definiciones de campo.
+- La doble licencia MIT y Apache 2.0 permite uso comercial, pero deben revisarse `NOTICES.txt` y las fuentes upstream listadas.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia pública de adopción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/funcs-com/funcs-v0.1
-- Web del proyecto: https://funcs.com
-- Repositorio del runtime v0.1.0: https://github.com/rosswaycaster/funcs/releases/tag/v0.1.0
+- Sitio del proyecto: https://funcs.com
+- Repositorio GitHub: https://github.com/rosswaycaster/funcs
+- Release v0.2.1: https://github.com/rosswaycaster/funcs/releases/tag/v0.2.1
+- Manifiesto de modelos: https://github.com/rosswaycaster/funcs/blob/v0.2.1/models.manifest.json
+- Avisos legales: https://github.com/rosswaycaster/funcs/blob/v0.2.1/NOTICES.txt
+- Definiciones de demos: https://github.com/rosswaycaster/funcs/blob/v0.2.1/site/data/demos.mjs
+- Trainer: https://funcs.com/trainer
+- Guía de cartuchos: https://funcs.com/docs/cartridges
+- Documentación móvil: https://funcs.com/docs/mobile#mobile-tasks

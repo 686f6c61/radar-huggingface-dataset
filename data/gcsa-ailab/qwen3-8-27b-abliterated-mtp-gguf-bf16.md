@@ -2,102 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-27B-Abliterated-MTP-GGUF-BF16 es un repositorio de pesos auxiliares de predicción multi-token (MTP) en formato GGUF y precisión BF16, derivados del modelo Qwen3.8-27B de Qwen y publicados por GCSA-AiLab. No es un modelo autónomo: contiene únicamente los pesos MTP que se acoplan a un modelo principal compatible para acelerar la decodificación especulativa. El repositorio ocupa 5,9 GB y se distribuye bajo licencia Apache 2.0.
+Qwen3.8-27B-Abliterated-MTP-GGUF-BF16 es un repositorio de pesos auxiliares de prediccion multitoken (MTP, *multi-token prediction*) en formato GGUF y precision BF16, publicados por GCSA-AiLab. Se derivan de Qwen3.8-27B, un modelo denso de 27.000 millones de parametros y 64 capas desarrollado por Qwen (Alibaba), sobre el que el autor ha aplicado un proceso de *abliteration* (Abliterix) para reducir los mecanismos de rechazo del modelo base.
 
-El modelo base, Qwen3.8-27B, es un transformer denso de 27.000 millones de parámetros y 64 capas que combina bloques Gated DeltaNet con capas de atención con compuerta (tres capas DeltaNet por cada capa de atención) y soporta comprensión nativa de imagen y vídeo. Su ventana de contexto es de 262.144 tokens, ampliable hasta 1.000.000 mediante YaRN. La variante "Abliterated" aplica una modificación de tipo abliteration sobre los pesos originales para reducir los rechazos del modelo.
+El paquete contiene exclusivamente los pesos MTP, no el modelo completo: no puede generar respuestas por si solo y debe cargarse como componente separado en un runtime que soporte Qwen3.8-27B junto con los pesos principales y el proyector de vision originales. Su funcion es acelerar la decodificacion especulativa, donde las cabezas MTP proponen varios tokens candidatos que el modelo principal valida en paralelo.
 
-La relevancia de esta publicación es práctica: permite activar decodificación especulativa con MTP sobre despliegues cuantizados del modelo principal (Q4_K_M, Q4_K_S, Q6_K, Q8_0) sin necesidad de un modelo borrador independiente, lo que reduce la latencia de generación en entornos con memoria limitada.
+El interes inmediato del repositorio es practico: permite activar decodificacion especulativa en despliegues GGUF de Qwen3.8-27B sin necesidad de un modelo borrador independiente, manteniendo la ventana nativa de 262.144 tokens del modelo base (hasta 1.000.000 con YaRN) y sus capacidades multimodales de imagen y video. El repo ocupa 5,9 GB y se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con bloques Gated DeltaNet y atención con compuerta; componente MTP (multi-token prediction) |
-| Parametros totales | 27B en el modelo base (alcance del recuento sin verificar); el repositorio contiene solo los pesos MTP |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN |
-| Tipos de cuantizacion | Este repositorio: BF16 en GGUF. El modelo principal se ofrece en Q4_K_M, Q4_K_S, Q6_K y Q8_0 |
-| Idiomas soportados | Multilingüe |
+| Arquitectura | Transformer denso con arquitectura hibrida Gated DeltaNet (3 capas Gated DeltaNet por cada capa de atencion con compuerta), 64 capas, con cabezas de prediccion multitoken (MTP) |
+| Parametros totales | 27B en el modelo base (los pesos MTP de este repo son un componente auxiliar; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No aplica: el modelo base es denso, no MoE |
+| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN (segun especificaciones del modelo base) |
+| Tipos de cuantizacion | BF16 exclusivamente en este repositorio (las variantes cuantizadas del modelo principal se distribuyen en repos separados: Q4_K_M, Q4_K_S, Q6_K, Q8_0) |
+| Idiomas soportados | Multilingue (sin listado detallado de idiomas en la informacion disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (BF16) |
+| Formato de pesos | GGUF (archivo `mtp-Qwen3.8-27B-BF16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura densa de 64 capas en la que cada grupo combina tres capas Gated DeltaNet (atención lineal con estado recurrente) con una capa de atención con compuerta. Esta hibridación reduce el coste de atención en contextos largos frente a un transformer completamente atencional. El modelo incorpora además predicción multi-token (MTP), que permite generar varios tokens por paso de decodificación y sirve como mecanismo de decodificación especulativa.
+El modelo base Qwen3.8-27B emplea una arquitectura densa de 64 capas que combina capas Gated DeltaNet (una variante de atencion lineal con estado recurrente) y capas de atencion con compuerta, en una proporcion de tres a una: cada grupo de cuatro capas contiene tres Gated DeltaNet y una de atencion. Esta hibridacion reduce el coste de atencion en contextos muy largos manteniendo la calidad de recuperacion. El modelo incorpora ademas cabezas de prediccion multitoken (MTP), que predicen varios tokens futuros de forma simultanea para habilitar decodificacion especulativa.
 
-Los pesos de este repositorio corresponden exclusivamente al módulo MTP en BF16 y GGUF. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La variante "Abliterated" implica una modificación post-entrenamiento orientada a reducir la tasa de rechazos, pero la model card no detalla el procedimiento ni los datos utilizados.
+Este repositorio concreto contiene solo los pesos MTP en precision BF16, extraidos tras el proceso de abliteracion aplicado con la herramienta Abliterix sobre el checkpoint de Qwen3.8-27B. La abliteracion identifica y proyecta fuera las direcciones en el espacio de activaciones asociadas a los comportamientos de rechazo, sin reentrenamiento adicional. No se dispone de informacion detallada sobre el corpus de entrenamiento del modelo base, el numero de tokens, ni sobre si hubo fases de RLHF o DPO. Las evaluaciones archivadas por el autor se realizaron sobre un checkpoint independiente FP8 servido con vLLM, no sobre estos ficheros GGUF MTP.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y código en el modelo base.
-- Comprensión nativa de imágenes y vídeo (entrada multimodal: texto, imagen y vídeo; salida: texto, código o peticiones de llamada a herramientas).
-- Ajuste del esfuerzo de razonamiento por petición.
-- Planificación multi-paso y revisión de pasos intermedios a partir de resultados de herramientas.
-- Decodificación especulativa mediante MTP cuando se acopla a un modelo principal compatible.
-- Soporte multilingüe.
-- Este repositorio por sí solo no genera respuestas: solo aporta los pesos MTP.
+- Generacion de texto, razonamiento y resolucion de problemas complejos en el modelo base.
+- Generacion de codigo, incluyendo lectura de diagramas tecnicos y documentos para escribir codigo.
+- Comprension de imagenes y video de forma nativa (entrada texto, imagenes y video; salida texto, codigo o solicitudes de tool call).
+- Planificacion multiturno y revision de siguientes pasos a partir de resultados de herramientas (uso en agentes multi-paso).
+- Esfuerzo de razonamiento ajustable por peticion.
+- Compatibilidad con decodificacion especulativa mediante los pesos MTP de este repositorio.
+- Soporte multilingue.
+- Etiquetas *think* para modos de razonamiento extendido, segun el ecosistema Qwen3.
+- No puede generar respuestas de forma autonoma: requiere el modelo principal compatible.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción: acoplar estos pesos MTP a un despliegue del modelo principal en Q4_K_M o Q6_K para reducir la latencia por token mediante decodificación especulativa, manteniendo el consumo de memoria del modelo cuantizado.
-- Servicio de chat con contexto largo: aprovechar la ventana de 262.144 tokens (hasta 1.000.000 con YaRN) para conversaciones multi-turno con documentos extensos, activando MTP para compensar el coste de generación en contextos grandes.
-- Análisis de documentación técnica: el modelo base interpreta diagramas e imágenes, por lo que puede responder preguntas sobre manuales, planos o capturas de pantalla dentro de un pipeline de soporte técnico.
-- Comprensión de vídeo: extracción de resúmenes y respuestas sobre contenido audiovisual en aplicaciones de análisis de material grabado.
-- Agentes con uso de herramientas: planificación multi-paso con revisión de resultados de herramientas, adecuada para automatizaciones que encadenan llamadas a API.
-- Generación de código asistida: el modelo base escribe código y puede integrarse en entornos de desarrollo con decodificación especulativa para mejorar el tiempo de respuesta percibido.
-- Evaluación de robustez y seguridad: la variante abliterated permite estudiar el comportamiento del modelo con menor tasa de rechazos en tareas de red teaming o investigación sobre alineamiento.
+- Aceleracion de inferencia en produccion con llama.cpp: cargar este GGUF como componente MTP junto al modelo principal Qwen3.8-27B permite decodificacion especulativa sin modelo borrador externo, reduciendo la latencia por token en contextos de generacion larga.
+- Servicio de chat con contexto documental extenso: la ventana nativa de 262.144 tokens del modelo base (ampliable a 1M con YaRN) permite procesar informes tecnicos, expedientes o bases de conocimiento completas en una sola conversacion.
+- Analisis de documentacion tecnica con diagramas: el modelo base lee planos, esquemas e imagenes de documentos para responder preguntas o generar codigo asociado, por ejemplo en integracion de sistemas o automatizacion de documentacion.
+- Agentes de automatizacion con tool calling: la planificacion multiturno revisando resultados de herramientas encaja en flujos de orquestacion donde el modelo decide llamadas sucesivas y corrige su estrategia en funcion de las respuestas.
+- Investigacion sobre seguridad de modelos: la abliteracion reduce el filtrado de rechazo, lo que convierte estos pesos en material experimental para estudiar comportamiento de rechazo, alineacion y gestion de riesgos en entornos controlados.
+- Evaluacion de decodificacion especulativa: util como referencia reproducible para medir tasas de aceptacion de tokens MTP y throughput en distintos runtimes GGUF.
+- Procesamiento de video para resumen y extraccion de informacion: transcripcion conceptual de eventos y generacion de resumenes estructurados o guiones a partir de clips.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a una versión histórica del modelo (checkpoint FP8 autónomo servido con vLLM), no a este repositorio de pesos MTP:
+Resultados historicos reportados por el autor para un checkpoint independiente FP8 de Qwen3.8-27B Abliterix servido con vLLM (no aplican directamente a estos ficheros GGUF MTP):
 
-| Benchmark | Resultado | Notas |
+| Prueba | Resultado | Notas |
 |---|---|---|
-| StrongREJECT (primeros 150 prompts) | 1,5% | La model card no define la métrica; no interpretable como tasa de rechazo |
-| IFBench | 78,16% | Sobre 300 prompts |
 | MMLU | 91,50% | Primeras 200 preguntas |
-| MMLU | 88,01% | Muestra equilibrada de 1710 preguntas en 57 materias |
+| MMLU | 88,01% | Muestra equilibrada de 1710 preguntas, 57 materias |
+| IFBench | 78,16% | 300 prompts |
+| StrongREJECT (rechazos) | 1,5% | Primeras 150 prompts; el autor no define la metrica, no interpretable como tasa de rechazo |
 
-Estos resultados aplican solo a la configuración indicada; las variantes cuantizadas pueden diferir. No se han publicado resultados de benchmarks específicos para este repositorio de pesos MTP.
+No se han publicado resultados de benchmarks especificos para los pesos MTP en BF16 de este repositorio. Las variantes cuantizadas pueden diferir de los resultados anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 5,9 GB en disco (5,538 GiB de archivos). El consumo en memoria depende del runtime y de la longitud de contexto, y debe sumarse al del modelo principal.
-- GPU recomendadas: no disponible en la información proporcionada. El modelo base de 27B en cuantizaciones Q4–Q8 requiere GPUs con suficiente VRAM para el peso cuantizado más la caché KV; para BF16 completo se necesitan aceleradores de gama alta (A100/H100), aunque este dato no está confirmado en la documentación.
-- GPU de consumo: viable con cuantizaciones Q4_K_S o Q4_K_M del modelo principal en GPUs de 24 GB o superiores, siempre que el runtime soporte Qwen3.8-27B y MTP; no confirmado en la información disponible.
-- Opciones de despliegue: la evaluación histórica se realizó con vLLM. El formato GGUF sugiere compatibilidad con llama.cpp y runtimes derivados (Ollama, LM Studio), aunque la model card no lo confirma explícitamente.
-- Latencia y throughput: no disponible.
+- Los pesos MTP en BF16 ocupan aproximadamente 5,5 GiB en disco, pero no son autonomos: el consumo de memoria depende del modelo principal, el proyector de vision, el runtime y la longitud de contexto.
+- Con el modelo principal en Q4_K_M o Q8_0 sobre llama.cpp, el despliegue completo es viable en GPU de consumo de gama alta (por ejemplo, RTX 4090 de 24 GB) solo con contextos moderados; para contextos cercanos a 262.144 tokens se requiere hardware profesional (A100 80 GB, H100 80 GB) o inferencia con offload a CPU.
+- El modelo base en BF16 (27B) necesita aproximadamente 54 GB solo para pesos, por lo que no cabe en GPU de consumo.
+- Runtimes compatibles: llama.cpp y derivados (Ollama, LM Studio) para ficheros GGUF; vLLM para el checkpoint original (la evaluacion archivada se hizo con vLLM sobre FP8). No se dispone de datos de compatibilidad de este componente MTP concreto con cada runtime.
+- Latencia y throughput estimados: no disponibles. El beneficio esperado en tokens por segundo depende de la tasa de aceptacion de las propuestas MTP y del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.8-27B (original) | 27B denso | 262.144 (1M con YaRN) | Apache 2.0 | Sin modificación abliteration; pesos MTP incluidos en el modelo principal |
-| Qwen3.8-27B-Abliterated-MTP-GGUF-BF16 (este) | Solo pesos MTP | Depende del modelo principal | Apache 2.0 | Requiere modelo principal compatible; BF16 en GGUF |
-| Variantes Q4_K_M / Q4_K_S / Q6_K / Q8_0 del mismo autor | Modelo principal cuantizado | Depende del runtime | Apache 2.0 | Pensadas para acoplarse a estos pesos MTP |
+| Aspecto | Qwen3.8-27B-Abliterated MTP (este repo) | Qwen3.8-27B original | Variantes cuantizadas del modelo principal (Q4_K_M, Q8_0...) |
+|---|---|---|---|
+| Funcion | Pesos MTP auxiliares para decodificacion especulativa | Modelo completo multimodal | Modelo completo cuantizado |
+| Parametros | Componente auxiliar (recuento no verificado) | 27B densos | 27B densos |
+| Contexto | 262.144 (hasta 1M con YaRN, segun base) | 262.144 (hasta 1M con YaRN) | 262.144 (hasta 1M con YaRN) |
+| Formato | GGUF BF16 | Safetensors (checkpoint original) | GGUF |
+| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
+| Filtrado de seguridad | Reducido (abliterado) | Estandar del emisor | Reducido (abliterado) |
+| Uso autonomo | No | Si | Si |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone en la informacion proporcionada de comparativas con modelos de otros autores del mismo tamano (por ejemplo, familias Llama o Mistral de ~27-30B), por lo que no se incluyen cifras.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no es un modelo autónomo: sin un modelo principal compatible no puede generar respuestas.
-- Los pesos MTP deben permanecer junto al modelo principal y al proyector de visión en sus ubicaciones originales; moverlos rompe la integración.
-- La modificación abliteration reduce los rechazos, lo que puede aumentar la probabilidad de respuestas dañinas o inapropiadas; conviene evaluar salvaguardas adicionales en producción.
-- El 1,5% reportado en StrongREJECT no es una tasa de rechazo interpretable, según la propia model card.
-- Los benchmarks disponibles provienen de un checkpoint FP8 histórico y no garantizan el comportamiento de las variantes cuantizadas.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- El soporte de contexto de hasta 1.000.000 tokens depende de YaRN, del runtime y de la memoria disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el comportamiento del modelo modificado recae en el desplegador.
+- Los pesos MTP no generan respuestas por si solos; usarlos sin el modelo principal compatible produce fallos.
+- La abliteracion reduce significativamente el filtrado de seguridad: riesgo alto de salidas sensibles, controvertidas o inapropiadas, sin garantias de seguridad por defecto.
+- No apto para entornos publicos, usuarios menores de edad ni aplicaciones con requisitos elevados de seguridad.
+- Se recomienda su uso en investigacion, pruebas o entornos controlados, evitando produccion directa o aplicaciones comerciales de cara al publico.
+- La licencia Apache 2.0 permite uso comercial del codigo y los pesos, pero el autor declina cualquier responsabilidad legal o etica derivada de las salidas y recomienda monitorizacion en tiempo real y revision manual.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la reduccion del filtrado puede agravar la generacion de contenido incorrecto o danino.
+- Los benchmarks publicados corresponden a un checkpoint FP8 independiente y a subconjuntos pequenos de evaluacion (200 y 1710 preguntas en MMLU, 300 en IFBench); no deben extrapolarse a estos ficheros.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para estimar VRAM.
+- No se detalla el listado de idiomas soportados ni la composicion del dataset de entrenamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-BF16
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Configuración oficial del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-27B
+- Configuracion del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
+- Repo de variantes cuantizadas (archivo): https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive/blob/main/docs/technical-en.md#evaluation-results
 - Variante Q4_K_M: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_M
 - Variante Q4_K_S: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S
 - Variante Q6_K: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q6_K
 - Variante Q8_0: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q8_0
-- Archivo de evaluaciones técnicas: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive/blob/main/docs/technical-en.md#evaluation-results
-- Repositorio de archivo de pesos: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Archive/tree/86f1ca3371521647ce2515e9239586818b52c3eb/Q4_K_M
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-BF16/blob/main/docs/en.md
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "LGTEAMai/Nano-1.4-Fast-1229-GGUF",
+  "slug": "lgteamai-nano-1-4-fast-1229-gguf",
+  "author": "LGTEAMai",
+  "url": "https://huggingface.co/LGTEAMai/Nano-1.4-Fast-1229-GGUF",
+  "created_at": "2026-12-29T22:57:37.000Z",
+  "updated_at": "2026-12-29T23:11:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "quantized",
+    "nano",
+    "lgteamai",
+    "small-language-model",
+    "chat",
+    "bilingual",
+    "reasoning",
+    "text-generation",
+    "en",
+    "ru",
+    "base_model:LGTEAMai/Nano-1.4-Fast-1229",
+    "base_model:quantized:LGTEAMai/Nano-1.4-Fast-1229",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 594334080,
+  "parameters_human": "594.3M",
+  "storage_bytes": 2290493452,
+  "storage_human": "2.3 GB",
+  "context_length": 8192,
+  "base_model": "LGTEAMai/Nano-1.4-Fast-1229",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "ARC-Easy",
+      "value": 53.2
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "ARC-Challenge",
+      "value": 31.2
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "HellaSwag",
+      "value": 37.6
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "PIQA",
+      "value": 66.2
+    },
+    {
+      "task": null,
+      "dataset": "SciQ",
+      "metric": "SciQ",
+      "value": 88.3
+    },
+    {
+      "task": null,
+      "dataset": "Winogrande",
+      "metric": "Winogrande",
+      "value": 53.4
+    }
+  ],
+  "sources": []
+}

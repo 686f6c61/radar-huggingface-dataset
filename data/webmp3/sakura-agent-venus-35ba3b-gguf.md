@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Sakura-Agent-Venus-35BA3B-GGUF es una conversión comunitaria a formato GGUF del modelo inclusionAI/Agent-Venus-35BA3B, un modelo multimodal de mezcla de expertos (MoE) desarrollado por el Venus Team de Ant Group. El modelo base, de 35.000 millones de parámetros totales y 3.000 millones activos, está ajustado a partir de Qwen4-35B-A3B y está orientado al uso de herramientas, ficheros, navegadores y aplicaciones de escritorio.
+Sakura-Agent-Venus-35BA3B-GGUF es una conversión comunitaria a formato GGUF del modelo Agent-Venus-35BA3B, un modelo multimodal de mezcla de expertos (MoE) desarrollado por el Venus Team de Ant Group (inclusionAI). El modelo original parte de Qwen4-35B-A3B y se ha ajustado específicamente para trabajar con herramientas, ficheros, navegadores y aplicaciones de escritorio, lo que lo orienta a casos de uso agénticos.
 
-La relevancia de esta conversión radica en que permite ejecutar el modelo en llama.cpp, con cuantizaciones que van de Q4_K_M (33,6 GB) a IQ2_XS (23,0 GB), e incluye un proyector de visión (mmproj) en F16 de 0,9 GB para entrada de imágenes. Además, incorpora una tabla de n-gramas por capa de 11,5 GB que llama.cpp puede leer desde disco en lugar de cargarla en memoria, lo que reduce de forma significativa la memoria RAM o VRAM necesaria.
+La conversión la firma el usuario webmp3 y está pensada para su uso con llama.cpp, incluyendo un proyector de visión separado (mmproj) para entrada de imágenes. Con 56.376.690.560 parámetros totales según los metadatos del Hub y aproximadamente 3B activos por token (arquitectura MoE), el modelo ofrece un equilibrio entre capacidad y coste de inferencia.
 
-El repo ha registrado 8.937 descargas en dos días desde su creación el 23 de diciembre de 2026, lo que refleja el interés por disponer de una versión ejecutable localmente de un modelo de agentes multimodal de tamaño medio. La licencia es Apache 2.0 y los idiomas declarados son inglés y chino.
+Su relevancia actual radica en que permite ejecutar localmente un modelo agéntico multimodal de 35B en GPUs de consumo (16-24 GB) gracias a cuantizaciones agresivas (IQ2_XS, IQ3_XXS, Q4_K_M), aunque con la advertencia de que la tabla n-gram de 11,5 GB puede residir en SSD y no en memoria.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (qwen4_moe) con bloque de predicción multi-token y tensores de hiper-conexión |
-| Parametros totales | 35.000 millones (56.376.690.560 según metadatos del Hub para los pesos completos) |
-| Parametros activos | 3.000 millones |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa 32.768 tokens) |
-| Tipos de cuantizacion | Q4_K_M, IQ3_XXS, IQ2_XS; proyector de visión en F16; tabla n-gramas en IQ4_NL |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); versión BF16 en repositorio separado |
+| Arquitectura | Mixture of Experts (MoE), basada en Qwen4-35B-A3B; incluye bloque de predicción multi-token y tabla n-gram por capa |
+| Parámetros totales | 56.376.690.560 (metadatos del Hub); el autor indica 35B totales y 3B activos |
+| Parámetros activos | ~3B |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de ejecución usa `-c 32768`) |
+| Tipos de cuantización | Q4_K_M, IQ3_XXS, IQ2_XS; proyector de visión en F16; tabla n-gram en IQ4_NL; tensores de hiperconexión en Q8_0 o superior; bloque MTP en Q4_K o superior |
+| Idiomas soportados | Inglés (en) y chino (zh) según la model card; los metadatos del Hub no listan idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (modelo principal + mmproj de visión); versión BF16 en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos multimodal con 35.000 millones de parámetros totales y 3.000 millones activos por token, clasificado con la etiqueta qwen4_moe. Incluye bloques específicos: una tabla de n-gramas por capa (11,5 GB en todos los ficheros), tensores de hiper-conexión y un bloque de predicción multi-token. Está ajustado a partir de Qwen4-35B-A3B para operar con herramientas, ficheros, navegadores y aplicaciones de escritorio, lo que implica datos de entrenamiento orientados a agentes y llamadas a herramientas.
+Agent-Venus-35BA3B es un modelo multimodal de arquitectura MoE derivado de Qwen4-35B-A3B, con 35B parámetros totales y aproximadamente 3B activos por token. El ajuste lo realizó el Venus Team de Ant Group para tareas agénticas: uso de herramientas (tool use), manipulación de ficheros, control de navegadores y aplicaciones de escritorio. La model card de la conversión no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La cuantización se realizó con `llama-quantize` sin modificar de llama.cpp b13642, partiendo de una conversión BF16 propia (repositorio Sakura-Agent-Venus-35BA3B-BF16-GGUF). La matriz de importancia (imatrix) proviene de unsloth/Qwen4-35B-A3B-GGUF, es decir, se calculó sobre el modelo base Qwen4-35B-A3B y no sobre Agent-Venus. La tabla de n-gramas se convirtió por separado con la librería ggml de la misma build y se unió con `llama-gguf-split`. El proyector de visión se convirtió directamente a F16 desde los pesos originales. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La conversión GGUF introduce elementos técnicos destacables: cada fichero incluye una tabla n-gram por capa de 11,5 GB que llama.cpp puede leer desde el SSD en lugar de cargarla en memoria; también hay un bloque de predicción multi-token (MTP) y tensores de hiperconexión que se mantienen en precisión Q8_0 o superior. La matriz de importancia (imatrix) empleada proviene del modelo base Qwen4-35B-A3B publicada por Unsloth, no de Agent-Venus, lo que el autor señala como limitación. La cuantización se realizó con `llama-quantize` de llama.cpp b13642 sin modificaciones, y el proyector de visión se convirtió a F16 directamente desde los pesos originales.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento y matemáticas básicas (el autor verificó 17 × 23 = 391 en los tres ficheros).
-- Generación de código (el autor verificó un prompt de Python).
-- Entrada de imagen mediante el proyector de visión mmproj (pipeline image-text-to-text); no se midió su funcionamiento.
-- Uso de herramientas (tool use / function calling), según las etiquetas y la descripción del modelo base; no verificado en esta conversión.
-- Operación sobre ficheros, navegadores y aplicaciones de escritorio, según la model card original.
-- Modo agente y razonamiento multi-paso, heredado del ajuste del modelo base.
-- Compatible con endpoints (etiqueta endpoints_compatible).
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj F16.
+- Uso de herramientas (tool calling) y function calling, orientado a agentes.
+- Razonamiento multi-paso para tareas agénticas: manejo de ficheros, navegadores y aplicaciones de escritorio.
+- Capacidad de predicción multi-token (bloque MTP) integrada en la arquitectura.
+- Ejecución local con llama.cpp desde la build b13642.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
 
-- Agentes de automatización de escritorio: el modelo está ajustado específicamente para operar aplicaciones y ficheros, por lo que puede integrarse en bucles agente que lean el estado de la interfaz y emitan acciones.
-- Automatización de navegador: tareas de navegación web multi-paso con selección de elementos y rellenado de formularios, aprovechando la ventana de contexto de al menos 32.768 tokens.
-- Atención al cliente multilingüe en inglés y chino: conversaciones multi-turno con contexto amplio, con la ventaja de poder ejecutarse localmente sin enviar datos a terceros.
-- Asistente de análisis de documentos con imágenes: combinación del proyector de visión con el modelo de texto para extraer información de capturas, diagramas o documentos escaneados.
-- Generación de código asistida por herramientas: pipelines de CI/CD donde el modelo invoca herramientas y valida resultados, beneficiándose de la cuantización Q4_K_M para despliegues con poca memoria.
-- Orquestación de agentes en local con llama.cpp: servidor `llama-server` con API compatible, útil en entornos aislados o sin acceso a la nube.
-- Extracción estructurada de información de interfaces: reconocimiento de elementos de UI mediante imagen y generación de comandos de acción.
+- Automatización de tareas de escritorio: el modelo puede controlar aplicaciones y manipular ficheros gracias a su ajuste específico para entornos agénticos, integrándose en scripts que orquestan acciones sobre el sistema operativo.
+- Asistentes de navegación web: con soporte de tool calling, puede interpretar instrucciones y ejecutar acciones sobre navegadores, útil para extracción de datos o rellenado de formularios en flujos supervisados.
+- Atención al cliente multimodal: al aceptar entrada de imagen y texto, puede gestionar consultas con capturas de pantalla o documentos escaneados en conversaciones multi-turno.
+- Generación y edición de código en pipelines locales: su capacidad de tool use permite integrarlo en flujos de CI/CD o entornos de desarrollo para tareas de análisis y modificación de ficheros.
+- Análisis de documentos con imágenes: el proyector de visión permite procesar capturas, diagramas o páginas escaneadas junto con texto, adecuado para extracción de información estructurada.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones IQ2_XS e IQ3_XXS permiten ejecutar el modelo en GPUs de 16 GB (RTX 4060 Ti, RX 7800 XT) para prototipado y pruebas locales sin infraestructura de servidor.
+- Investigación en agentes multimodales: al ser un GGUF ejecutable con llama.cpp, sirve para experimentar con razonamiento multi-paso y uso de herramientas en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible sobre esta conversión cuantizada. La model card incluye una figura con resultados de los modelos originales Agent-Venus (125BA6B y 35BA3B) en 8 de 20 benchmarks de capacidad y seguridad, pero explícitamente indica que no se midieron sobre estos ficheros cuantizados. Tampoco se midió la divergencia KL respecto al original, ni las llamadas a herramientas, ni la entrada de imagen, ni la velocidad.
+No se han publicado resultados de benchmarks en la información disponible para esta conversión GGUF. La model card incluye una figura con resultados del modelo original Agent-Venus (publicada por inclusionAI), pero el autor advierte explícitamente de que esos resultados corresponden a los modelos originales y no se midieron sobre estos ficheros cuantizados.
 
-La única verificación publicada por el autor es que los tres ficheros completaron correctamente tres prompts cortos (inglés, alemán y Python) en CPU y respondieron 391 a la pregunta «Was ist 17 mal 23?» con límite de 300 tokens.
+La única verificación reportada por el autor consiste en tres prompts cortos (inglés, alemán y Python) completados correctamente en CPU antes de la subida, y una pregunta de chat ("¿cuánto es 17 por 23?", respuesta 391) limitada a 300 tokens, que los tres ficheros respondieron correctamente. El autor indica que no se midieron la divergencia KL respecto al original, benchmarks, tool calls, entrada de imagen ni velocidad.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el autor indica que la memoria necesaria equivale aproximadamente al tamaño del fichero sin la tabla de n-gramas (columna «Without the n-gram table»), más el contexto, siempre que llama.cpp lea la tabla desde el SSD. Es decir: 22,1 GB para Q4_K_M, 14,6 GB para IQ3_XXS y 11,5 GB para IQ2_XS. No se han medido consumos reales.
-- GPU recomendadas: no disponibles en la información (no se especifican modelos concretos como A100, H100 o RTX 4090).
-- ¿Cabe en GPU consumer? Con 22,1 GB para Q4_K_M, no cabe en tarjetas de 16 GB cómodamente; IQ3_XXS (14,6 GB) e IQ2_XS (11,5 GB) sí podrían caber en tarjetas de 16 GB y 12 GB respectivamente, siempre añadiendo el contexto. No confirmado por el autor.
-- Opciones de despliegue: llama.cpp (requiere build b13642 o posterior), `llama-server` con `--jinja`; con `-hf` descarga el proyector de visión automáticamente. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Comando de referencia: `llama-server -hf webmp3/Sakura-Agent-Venus-35BA3B-GGUF:Q4_K_M --jinja -c 32768 --temp 1.0 --top-p 0.95 --top-k 20`.
+- VRAM estimada para pesos en tarjeta (calculada por el autor desde las cabeceras de los ficheros con `-ngl 99`, no medida):
+  - IQ2_XS: 10,5 GiB de pesos; tarjeta mínima de 16 GB (RTX 4060 Ti 16 GB, RX 7800 XT), con 5,5 GiB restantes para contexto.
+  - IQ3_XXS: 13,4 GiB de pesos; tarjeta mínima de 16 GB, con 2,6 GiB restantes para contexto.
+  - Q4_K_M: 20,3 GiB de pesos; tarjeta mínima de 24 GB (RTX 3090, RTX 4090, RX 7900 XTX), con 3,7 GiB restantes para contexto.
+- La tabla n-gram (11,5 GB) permanece en SSD y la tabla de tokens en RAM del sistema, por lo que no se contabilizan en la VRAM.
+- La entrada de imagen requiere aproximadamente 0,8 GiB adicionales.
+- En tarjetas más pequeñas puede usarse `--n-cpu-moe N` para mantener los expertos de N capas en RAM del sistema, a costa de menor velocidad.
+- Opciones de despliegue: llama.cpp b13642 o superior, mediante `llama-server` (ejemplo: `llama-server -hf webmp3/Sakura-Agent-Venus-35BA3B-GGUF:Q4_K_M --jinja -c 32768 --temp 1.0 --top-p 0.95 --top-k 20`). Con `-hf` se descarga también el proyector de visión; en carga local se añade `--mmproj mmproj-Sakura-Agent-Venus-35BA3B-F16.gguf`.
+- Latencia y throughput: no disponibles; el autor no midió velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Sakura-Agent-Venus-35BA3B-GGUF | 35B totales / 3B activos | no disponible (uso a 32.768) | Apache 2.0 | GGUF en Hub, llama.cpp | Conversión comunitaria de Agent-Venus |
-| inclusionAI/Agent-Venus-35BA3B | 35B totales / 3B activos | no disponible | Apache 2.0 | Pesos originales en Hub | Modelo base oficial |
-| Sakura-Agent-Venus-35BA3B-BF16-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF BF16 en Hub | Misma conversión sin cuantizar |
-| Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible en la información | Hub | Modelo base del que deriva Agent-Venus |
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| Sakura-Agent-Venus-35BA3B (GGUF) | ~35B totales, ~3B activos (MoE) | No disponible | Apache 2.0 | GGUF para llama.cpp |
+| inclusionAI/Agent-Venus-35BA3B (original) | ~35B totales, ~3B activos (MoE) | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| Qwen4-35B-A3B (base) | ~35B totales, ~3B activos (MoE) | No disponible | No disponible | Pesos originales y GGUF (p. ej. Unsloth) |
+| Agent-Venus-125BA6B (hermano mayor) | 125B totales, ~6B activos (MoE) | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
 
-No se dispone de comparativas de rendimiento con otros modelos de la misma categoría en la información proporcionada.
+La comparación se limita a los modelos mencionados en la información proporcionada; no hay datos de benchmarks ni de contexto para establecer diferencias de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La verificación del autor es básica (tres prompts y una pregunta aritmética en CPU); no mide calidad ni diferencia respecto al original (KL divergence).
-- La matriz de importancia procede de Qwen4-35B-A3B, no de Agent-Venus, por lo que la cuantización no está optimizada para las capas ajustadas del modelo final.
-- La tabla de n-gramas ocupa 11,5 GB en todos los ficheros; si llama.cpp no la lee desde disco, se carga íntegra en memoria.
-- IQ2_XS implica, según el autor, «una pérdida clara de calidad».
-- No verificado: tool calls, entrada de imagen y velocidad de inferencia.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación y sesgos no cuantificados en la información disponible.
-- Licencia Apache 2.0, permisiva para uso comercial; conservar atribuciones a Venus Team (Ant Group), Qwen y Unsloth.
-- Requiere llama.cpp b13642 o posterior; versiones anteriores pueden no soportar los tensores especiales (hiper-conexión, predicción multi-token, n-gramas).
+- La matriz de importancia usada en la cuantización proviene del modelo base Qwen4-35B-A3B, no de Agent-Venus, lo que puede afectar a la calidad de las cuantizaciones bajas.
+- El autor advierte de que IQ2_XS implica una pérdida clara de calidad; los ficheros cuantizados pueden obtener puntuaciones inferiores a los originales.
+- No se han medido divergencia KL, benchmarks, tool calling, entrada de imagen ni velocidad; la verificación realizada es básica (tres prompts cortos y una operación aritmética).
+- La tabla n-gram de 11,5 GB por fichero debe residir en SSD o RAM; ignorar este requisito puede provocar fallos de memoria.
+- Los idiomas soportados son inglés y chino; no hay evidencia de rendimiento en castellano.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- La conversión es comunitaria y no la ha realizado inclusionAI; para producción conviene validar frente al modelo original.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen4-35B-A3B no se detallan en la información proporcionada.
+- El contexto máximo no está documentado; el ejemplo usa 32768 tokens, pero no se confirma como límite del modelo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/webmp3/Sakura-Agent-Venus-35BA3B-GGUF
-- Versión BF16 GGUF: https://huggingface.co/webmp3/Sakura-Agent-Venus-35BA3B-BF16-GGUF
-- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de Qwen4-35B-A3B con imatrix (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo original: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Conversión BF16 GGUF: https://huggingface.co/webmp3/Sakura-Agent-Venus-35BA3B-BF16-GGUF
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Imatrix de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

@@ -2,102 +2,113 @@
 
 ## Resumen
 
-ETA0-27B-NVFP4 es una versión cuantizada en NVFP4 (formato de punto flotante de 4 bits de NVIDIA) del checkpoint OpenMOSS-Team/ETA0-27B, publicada por Xylolabs el 13 de diciembre de 2026. Se trata de un modelo multimodal de tipo image-text-to-text orientado a conversación y agentes, con 27B de parámetros según el nombre del checkpoint y 64 capas de decodificador.
+ETA0-27B-NVFP4 es la version cuantizada en NVFP4 de OpenMOSS-Team/ETA0-27B, un modelo multimodal de tipo image-text-to-text construido sobre la arquitectura qwen3_5 y empaquetado con `compressed-tensors`. La cuantizacion la ha realizado Xylolabs aplicando GPTQ/OBS en las 64 capas del decoder, manteniendo en BF16 los embeddings, el `lm_head`, las proyecciones `linear_attn.in_proj_a/b`, las normalizaciones y el codificador de vision (`model.visual.*`). El resultado ocupa 19,74 GB y esta pensado para servirse en vLLM con cuantizacion `compressed-tensors`.
 
-La ficha relevante está en que reduce el peso en disco a 19,74 GB (frente a lo esperado en BF16 para un modelo de ese tamaño) manteniendo una divergencia KL media de 0,03354 respecto al BF16 en modo W4A16 y de 0,06817 en modo W4A4, con un acuerdo top-1 del 93,92 % y del 90,42 % respectivamente. La cuantización se ha realizado con OBS/GPTQ sobre las 64 capas del decodificador, dejando en BF16 los embeddings, el `lm_head`, las proyecciones `linear_attn.in_proj_a/b`, las normas y todo el codificador visual (`model.visual.*`).
+El modelo base cuenta con aproximadamente 27.000 millones de parametros (segun el nombre del checkpoint) y su publicacion original se asocio a la familia ETA0 de OpenMOSS, orientada a conversacion multimodal de contexto medio. La relevancia de esta ficha radica en que reduce el peso de un modelo multimodal de 27B a menos de 20 GB, permitiendo su despliegue en una unica GPU de 32 GB (como una NVIDIA DGX Spark) y manteniendo una calidad medida contra BF16 con una divergencia KL media de 0,0335 (W4A16) y un 93,92 % de coincidencia top-1.
 
-El objetivo es desplegar una versión de ETA0-27B con requisitos de memoria reducidos en vLLM con soporte `compressed-tensors`, de forma que pueda ejecutarse en hardware con poca VRAM por GPU (el autor lo valida en un NVIDIA DGX Spark con `--gpu-memory-utilization 0.8` y `--max-model-len 32768`).
+El modelo se distribuye bajo licencia Apache-2.0, lo que facilita su uso comercial y su integracion en pipelines de produccion. Su perfil encaja con casos de atencion al cliente multimodal, analisis de imagenes con generacion de texto y agentes que requieren contexto largo (hasta 32.768 tokens segun la configuracion mostrada).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con 64 capas de decodificador (familia `qwen3_5` según tags; arquitectura base no detallada en la información disponible) |
-| Parametros totales | 27B (según nombre del checkpoint; recuento no verificado) |
-| Parametros activos | no disponible (no hay indicios de MoE en la información disponible) |
-| Longitud de contexto | 32 768 tokens en la configuración de arranque de vLLM recomendada por el autor; contexto máximo nativo no disponible |
-| Tipos de cuantizacion | NVFP4 (`compressed-tensors`, formato `nvfp4-pack-quantized`), modos W4A16 y W4A4; pesos en 4 bits con escalas, mezcla parcial en BF16 |
-| Idiomas soportados | no disponible (no se especifican en la ficha ni en los tags) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (dos shards, 19,74 GB en total), compatible con `transformers` y vLLM |
+| Arquitectura | Transformer multimodal qwen3_5 (image-text-to-text) con modulos de atencion linear (`linear_attn.in_proj_a/b`) |
+| Parametros totales | ~27B (segun nombre del checkpoint; dato de parametros no verificado) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en vLLM) |
+| Tipos de cuantizacion | NVFP4 W4A16 y NVFP4 W4A4 (`compressed-tensors`, `nvfp4-pack-quantized`); pesos en 8-bit segun tags |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 19,8 GB; pesos de 19,74 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del checkpoint OpenMOSS-Team/ETA0-27B (revisión `00420b36a47d131968c417be0df5f04728a23fd5`) realizada por Xylolabs mediante cuantización OBS/GPTQ aplicada sobre las 64 capas del decodificador. Los pesos se almacenan en NVFP4 con el formato `nvfp4-pack-quantized` de `compressed-tensors`, lo que permite dos modos de inferencia: W4A16 (activaciones en BF16) y W4A4 (activaciones en 4 bits). Para preservar la calidad se mantienen en BF16 los embeddings, la cabeza de salida `lm_head`, las proyecciones `linear_attn.in_proj_a` y `linear_attn.in_proj_b`, las capas de normalización y todo el codificador visual (`model.visual.*`).
+La arquitectura corresponde a la familia qwen3_5 en su variante multimodal: un decoder de 64 capas (segun la descripcion de la cuantizacion) al que se anade un codificador de vision (`model.visual.*`) encargado de proyectar imagenes hacia el espacio de embeddings del transformer. Los tensores `linear_attn.in_proj_a` y `linear_attn.in_proj_b` indican la presencia de capas de atencion linear hibridas, tipicas de las variantes qwen3_5 con eficiencia en contexto largo. La cuantizacion se aplico con GPTQ basado en OBS (Optimal Brain Surgeon) sobre las 64 capas del decoder, manteniendo en BF16 las piezas sensibles: embeddings, `lm_head`, proyecciones de atencion linear, normalizaciones y el codificador de vision.
 
-No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, técnicas de alineación como RLHF/DPO) ni innovaciones de arquitectura más allá de la propia cuantización. La ficha citada incluye la referencia al modelo original, donde presumiblemente se documentan estos extremos, pero su contenido no forma parte de la información proporcionada. El 23 de diciembre de 2026 se reemplazaron ambos shards para unificar las escalas de las capas que vLLM fusiona, de modo que descargas anteriores a esa fecha deben repetirse.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO en el modelo base. Tampoco se detallan innovaciones de entrenamiento especificas en la informacion proporcionada. Los detalles de entrenamiento del modelo original deben consultarse en la model card de OpenMOSS-Team/ETA0-27B.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con `pipeline_tag` de tipo image-text-to-text.
-- Procesamiento de imágenes junto con texto: el codificador visual se conserva en BF16, por lo que la entrada multimodal se mantiene operativa en la versión cuantizada.
-- Razonamiento y respuesta en modo chat/agente (validado con 39 ventanas de chat y 40 ventanas de evaluación en las pruebas de fidelidad del autor).
-- Compatible con `endpoints_compatible` y con el servidor vLLM, lo que habilita su uso como endpoint OpenAI-compatible.
-- Funciones de tool calling y multi-step reasoning: no disponibles de forma explícita en la documentación del checkpoint cuantizado; no se confirman en la información disponible.
-- Idiomas: no disponible.
-- Capacidades especiales (modo razonamiento explícito, audio, etc.): no disponibles.
+- Generacion de texto a partir de imagenes (pipeline `image-text-to-text`).
+- Razonamiento conversacional de multiples turnos con ventana de hasta 32.768 tokens.
+- Codificacion de imagenes mediante codificador de vision integrado en BF16.
+- Soporte de cuantizacion NVFP4 compatible con vLLM (`compressed-tensors`).
+- Despliegue compatible con endpoints mediante el tag `endpoints_compatible`.
+- Capacidades multilingues: no disponible.
+- Tool calling / function calling: no disponible.
+- Modo thinking o etiquetas think: no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en producción: servir el checkpoint con vLLM (`--quantization compressed-tensors --max-model-len 32768`) para atender conversaciones de chat con imagen y texto en una única GPU o nodo pequeño.
-- Análisis de documentos con imágenes: extraer información de capturas, diagramas o páginas escaneadas combinando texto e imagen, usando el codificador visual en BF16 para no perder calidad de percepción.
-- Despliegue en hardware de memoria limitada o unificado (por ejemplo, NVIDIA DGX Spark): el tamaño de 19,74 GB permite cargar el modelo con `--gpu-memory-utilization 0.8` dejando margen para KV cache, lo que hace viable ejecutar un 27B en un sistema con memoria compartida CPU/GPU.
-- Servidores de inferencia con throughput elevado: NVFP4 reduce el ancho de banda necesario frente a BF16, adecuado para servicios donde el coste por token y la memoria por instancia son críticos.
-- Evaluación y prototipado de pipelines de razonamiento multimodal: el acuerdo top-1 del 93,92 % (W4A16) frente a BF16 permite usarlo como sustituto práctico en prototipos sin alquilar GPUs con capacidad BF16 completa.
-- Integración en agentes con endpoints compatibles con OpenAI: el tag `endpoints_compatible` y el servidor de vLLM facilitan conectarlo a frameworks de agentes existentes que solo consumen la API HTTP.
-- Referencia para cuantización de otros modelos de la familia Qwen 3.5: el repositorio incluye `BENCHMARKS.md` y `accuracy-by-size.csv`, útiles como guía metodológica para calibrar y validar cuantizaciones propias.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones en las que el usuario adjunta capturas, fotos de producto o documentos escaneados, con una ventana de 32.768 tokens que permite mantener historial extenso y contexto de la empresa.
+- Analisis de imagenes en soporte tecnico: dado un codificador de vision integrado, se puede alimentar al modelo con fotografias de errores o equipos para generar diagnosticos textuales y pasos de resolucion.
+- Agentes conversacionales con contexto largo: la ventana de 32K y los modulos de atencion linear permiten mantener hilos de conversacion extensos sin truncado agresivo.
+- Despliegue en GPU unica de 32 GB: al ocupar 19,7 GB de pesos mas 2,1 GB de cache para 32K de contexto, es adecuado para entornos con una DGX Spark o una GPU de 32 GB dedicada.
+- Evaluacion comparativa de cuantizacion: el modelo sirve como referencia para medir la perdida de calidad (KL 0,0335 y top-1 93,92 % frente a BF16) al adoptar NVFP4 en modelos multimodales de 27B.
+- Generacion de descripciones y alt-text: para catalogos de producto o pipelines de accesibilidad donde se necesita convertir imagenes en texto descriptivo con calidad controlada.
+- Extraccion de informacion de documentos visuales: combinando vision y generacion de texto se pueden extraer campos estructurados de facturas o formularios.
+- Prototipado rapido en vLLM: el comando de arranque documentado permite levantar el endpoint con una sola linea, ideal para demos y pruebas internas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la fidelidad de la cuantización frente al modelo base en BF16, medidos sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas held-out de 512 tokens, usando las escalas que aplica vLLM.
+La model card del cuantizador publica metricas de fidelidad frente a BF16 (no benchmarks academicos tipo MMLU o HumanEval). Se muestran a continuacion tal cual se documentan.
 
-| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL held-out | KL media | Top-1 | Respuestas (sobre 7) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| NVFP4 (W4A16) | 19,74 GB | 0,01782 | 0,05266 | 0,03015 | 0,03354 | 93,92 % | 7/7 (BF16 7/7) |
-| NVFP4 (W4A4) | 19,74 GB | 0,04713 | 0,08973 | 0,06766 | 0,06817 | 90,42 % | 7/7 (BF16 7/7) |
+Fidelidad por ventanas de 512 tokens (80 de WikiText-2, 39 de chat, 40 held-out):
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 19,74 GB | 0,01782 | 0,05266 | 0,03015 | 0,03354 | 93,92 % |
+| Xylolabs NVFP4 (W4A4) | 19,74 GB | 0,04713 | 0,08973 | 0,06766 | 0,06817 | 90,42 % |
+
+Perplejidad servido en vLLM sobre NVIDIA DGX Spark:
+
+| Configuracion | Cuantizacion de pesos y activaciones | WikiText-2 perplexity | Held-out perplexity |
 |---|---|---:|---:|
-| NVFP4, NVIDIA DGX Spark | pesos y activaciones | 10,3 | 12,8 |
-| BF16, NVIDIA DGX Spark | — | 10,0 | 12,5 |
+| Xylolabs NVFP4 | pesos y activaciones | 10,3 | 12,8 |
+| BF16 | - | 10,0 | 12,5 |
 
-No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 19,74 GB de pesos en NVFP4, más la memoria de activaciones, escalas y KV cache. Con `--max-model-len 32768` y `--gpu-memory-utilization 0.8` el autor lo ejecuta en un NVIDIA DGX Spark (memoria unificada), lo que implica reservas en el entorno de 24-25 GB para el conjunto.
-- GPU recomendadas: NVIDIA DGX Spark (validado); cualquier GPU Blackwell o Hopper con soporte de NVFP4 en vLLM (vLLM 0.35.0rc1.dev1031 como versión mínima probada por el autor).
-- Cabe en consumer GPU: no disponible como validación; por tamaño de pesos en torno a 20 GB podría ajustarse en GPUs de 24 GB o más con cuantización parcial del KV cache, pero no se confirma en la información disponible.
-- Opciones de despliegue: vLLM con `--quantization compressed-tensors` (ruta probada); `transformers` como librería de carga; no se documentan soporte de llama.cpp, Ollama ni TGI para este formato NVFP4.
-- Latencia y throughput estimados: no disponibles; no se publican cifras de latencia ni de tokens por segundo.
+- VRAM estimada: 19,7 GB para pesos mas 2,1 GB de cache para 32K de contexto; contando los buffers de vLLM, la model card recomienda planificar 32 GB de GPU.
+- GPU recomendadas: NVIDIA DGX Spark (probada segun la model card); cualquier GPU con 32 GB o mas (A100 40GB, H100, L40S, RTX 5090 32GB) en principio seria suficiente, aunque solo DGX Spark se cita como verificada.
+- Consumer GPU: cabe previsiblemente en GPUs con 32 GB (por ejemplo, RTX 5090) segun el calculo de la model card; no se documentan pruebas en GPUs de 24 GB (RTX 4090) y probablemente no entren con un contexto de 32K.
+- Despliegue: vLLM (0.35.0rc1.dev1031o superior) con `--quantization compressed-tensors`; la model card muestra el comando `vllm serve Xylolabs/ETA0-27B-NVFP4 --quantization compressed-tensors --max-model-len 32768 --gpu-memory-utilization 0.8`.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/ETA0-27B-NVFP4 | 27B | 32 768 (config. vLLM) | safetensors, NVFP4 (W4A16/W4A4), 19,74 GB | Apache-2.0 | Hugging Face (275 descargas, 0 likes) |
-| OpenMOSS-Team/ETA0-27B | 27B | no disponible | BF16 (upstream) | Apache-2.0 | Hugging Face (modelo base) |
-| Otros modelos de 27B de la familia Qwen 3.5 | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+No se han facilitado datos de comparativas con modelos de la misma categoria. Se comparan a continuacion las variantes de cuantizacion del propio modelo, que son las unicas con numeros disponibles.
 
-Solo se dispone de comparación directa con el checkpoint BF16 del que deriva; no se han identificado alternativas equivalentes en cuantización NVFP4 en la información disponible.
+| Modelo | Parametros | Contexto | Calidad frente a BF16 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ETA0-27B-NVFP4 (W4A16) | ~27B | 32.768 | Mean KL 0,0335 / Top-1 93,92 % | Apache-2.0 | Hugging Face |
+| ETA0-27B-NVFP4 (W4A4) | ~27B | 32.768 | Mean KL 0,0682 / Top-1 90,42 % | Apache-2.0 | Hugging Face |
+| OpenMOSS-Team/ETA0-27B (BF16) | ~27B | no disponible | Referencia | Apache-2.0 | Hugging Face |
+
+Comparativa con modelos externos de categoria similar: no disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce divergencia respecto al BF16: KL media de 0,03354 en W4A16 y 0,06817 en W4A4, con perplejidad de 10,3 frente a 10,0 en WikiText-2. El modo W4A4 es sensiblemente menos fiel y no debería usarse si se necesita máxima precisión numérica.
-- Los pesos se reemplazaron el 23 de diciembre de 2026 para unificar escalas en capas que vLLM fusiona; descargas anteriores a esa fecha producen resultados distintos y deben repetirse.
-- La cuantización se aplica sobre el decodificador; las proyecciones `linear_attn.in_proj_a/b` y el codificador visual permanecen en BF16, por lo que las ganancias de memoria se limitan a los bloques cuantizados.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero es inherente a un modelo conversacional multimodal sin datos de alineación publicados en esta ficha.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingüe más allá de lo que ofrezca el modelo base.
-- La licencia Apache-2.0 permite uso comercial, pero debe respetarse el archivo NOTICE incluido en el repositorio.
-- El recuento de parámetros (27B) procede del nombre del checkpoint y no está verificado; no debe usarse para inferir VRAM adicional distinta de la apuntada por el tamaño real del repositorio (19,8 GB).
-- El soporte de tool calling, modos de razonamiento explícito y ventanas de contexto mayores de 32 768 tokens no están confirmados en la información disponible.
+- La model card indica que el recuento de parametros no esta verificado; el tamano de ~27B proviene del nombre del checkpoint, no de un conteo validado.
+- La cuantizacion NVFP4 introduce una perdida de calidad frente a BF16 medida en KL (0,0335 en W4A16 y 0,0682 en W4A4) y un descenso de la coincidencia top-1 de aproximadamente el 6 % y el 10 % respectivamente.
+- Los idiomas soportados no estan documentados; no se puede asumir cobertura multilingue sin verificar.
+- No hay informacion disponible sobre sesgos conocidos, tasas de alucinacion ni rendimiento en tareas de codigo o matematicas.
+- El codificador de vision permanece en BF16, por lo que el modelo consume memoria mixta y no es puramente 4 bits.
+- La model card documenta una actualizacion el 2026-12-23 en la que se reemplazaron los dos shards de pesos y se unificaron escalas en capas que vLLM fusiona; descargar versiones antiguas puede producir inconsistencias.
+- Requiere vLLM reciente (documentado en 0.35.0rc1.dev1031); versiones anteriores pueden no soportar `compressed-tensors` NVFP4.
+- El despliegue en una unica GPU de 32 GB deja poco margen para contextos superiores a 32K o para batching agresivo.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el archivo NOTICE del repositorio para cumplir las atribuciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/ETA0-27B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/ETA0-27B-NVFP4
 - Modelo base: https://huggingface.co/OpenMOSS-Team/ETA0-27B
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/eta0-27b-nvfp4/
-- vLLM: https://github.com/vllm-project/vllm
-- Repositorio de la herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks adicionales del propio repositorio: https://huggingface.co/Xylolabs/ETA0-27B-NVFP4/blob/main/BENCHMARKS.md
-- Datos de precisión por tamaño: https://huggingface.co/Xylolabs/ETA0-27B-NVFP4/blob/main/accuracy-by-size.csv
+- Guia de despliegue del autor: https://modelzoo.xylolabs.com/m/eta0-27b-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio del proyecto de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Detalles adicionales de cuantizacion: https://huggingface.co/Xylolabs/ETA0-27B-NVFP4/blob/main/BENCHMARKS.md
+- Grafica de KL por tamano: https://huggingface.co/Xylolabs/ETA0-27B-NVFP4/resolve/main/accuracy-mean-kl-dark.png
+- Grafica de top-1 por tamano: https://huggingface.co/Xylolabs/ETA0-27B-NVFP4/resolve/main/accuracy-top1-dark.png

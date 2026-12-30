@@ -2,115 +2,118 @@
 
 ## Resumen
 
-`sjettTT/qwen3.8-flash-next_p300x2` es un paquete de despliegue derivado de Qwen3.8-Flash-Next (Qwen team), un modelo de mezcla de expertos (MoE) de 125.000 millones de parametros totales con aproximadamente 6.000 millones activos por token. El paquete no redistribuye los pesos originales en formato estandar, sino que prepara el modelo para ejecutarse sobre dos chips Tenstorrent p300c (QuietBox 2) mediante un servidor HTTP propio compatible con la API de chat de OpenAI.
+sjettTT/qwen3.8-flash-next_p300x2 es un paquete de despliegue para hardware Tenstorrent p300x2 (QuietBox 2, dos p300c) derivado del modelo Qwen/Qwen3.8-Flash-Next del equipo Qwen. El modelo base es un Mixture-of-Experts de 125.000 millones de parámetros totales con unos 6.000 millones activos por token, y su tarea declarada es image-text-to-text: acepta texto e imagen como entrada y genera texto.
 
-Su relevancia practica es que permite inferir un MoE de 125B en hardware acelerador no-GPU con una ventana de contexto de 131.008 tokens, decodificacion especulativa por prediccion multi-token (MTP) con tres borradores y soporte de entrada de texto e imagen. El paquete incluye perfiles de servicio para 1, 2 o 4 usuarios concurrentes, con limites de contexto de 131.008 o 65.472 tokens segun el perfil.
+El paquete no entrena un modelo nuevo: convierte los expertos enrutados a block floating point de 4 bits en el primer arranque, ejecuta los pesos densos en block floating point de 8 bits, y expone el servidor HTTP propio del modelo en el puerto 20000 con API compatible con OpenAI. Incorpora decodificación especulativa mediante multi-token prediction con tres borradores, y ofrece perfiles de servicio que reparten la ventana de 131.008 tokens entre uno, dos o cuatro usuarios concurrentes.
 
-El modelo esta publicado bajo licencia `qwen-community-1.0` y se empaqueta con tt-model-manager 0.1.0 (esquema de manifiesto 5.1). El repositorio ocupa 1,0 GB, pero el despliegue real requiere descargar los pesos originales desde Hugging Face y unos 450 GB de disco libre.
+Su interés actual es que demuestra la ejecución de un MoE de 125B en aceleradores no-GPU de Tenstorrent con throughput de 317 tok/s por usuario en el perfil de un usuario, y con latencias de primer token inferiores a 0,2 s en prompts cortos con pensamiento activado. Está pensado para despliegues on-premise de chat, razonamiento, tool calling y comprensión de imágenes para grupos pequeños de usuarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer; pesos densos en 8-bit block floating point y expertos enrutados en 4-bit block floating point |
+| Arquitectura | MoE sobre transformer, con multi-token prediction (3 borradores) para decodificación especulativa; pesos en bloque BFP4 (expertos enrutados) y BFP8 (pesos densos) |
 | Parametros totales | 125.000 millones (125B) |
-| Parametros activos | ~6.000 millones por token (6B) |
-| Longitud de contexto | 131.008 tokens (perfiles `c128k` y `c128k-2users`); 65.472 tokens en `c64k-4users` |
-| Tipos de cuantizacion | Block floating point: 4-bit para expertos enrutados, 8-bit para pesos densos |
-| Idiomas soportados | No disponible en la model card |
-| Licencia | qwen-community-1.0 (licencia "other" en HF) |
-| Formato de pesos | Pesos base descargados desde Qwen/Qwen3.8-Flash-Next (commit f5d08274bafd880402bd16f5e3e6c514136ec06c); conversion de expertos realizada en el primer arranque; empaquetado con tt-model-manager 0.1.0, manifiesto 5.1 |
-
-Datos adicionales de despliegue: hardware objetivo p300x2 (QuietBox 2, 2x p300c), servidor HTTP en el puerto 20000, `max_model_len` de 131.008 o 65.472 segun perfil, disco requerido ~450 GB (360 GB de pesos, 65 GB de expertos convertidos, 5 GB de imagen Docker y ~10 GB por tamano de contexto), y RAM anfitriona suficiente para mantener en cache de paginas la tabla de embeddings n-gram de 104 GB.
+| Parametros activos | Aproximadamente 6.000 millones (6B) por token |
+| Longitud de contexto | 131.008 tokens en el perfil `c128k` (65.472 tokens en `c64k-4users`) |
+| Tipos de cuantizacion | Block floating point de 4 bits (expertos enrutados) y block floating point de 8 bits (pesos densos), conversión realizada en el primer arranque |
+| Idiomas soportados | No disponible (los idiomas del repo no están declarados) |
+| Licencia | qwen-community-1.0 (etiqueta `other`, licencia referida a Qwen/Qwen3.8-Flash-Next) |
+| Formato de pesos | Pesos originales de Qwen/Qwen3.8-Flash-Next descargados en el arranque (commit f5d08274bafd880402bd16f5e3e6c514136ec06c) más expertos convertidos a BFP4 generados localmente; empaquetado con tt-model-manager 0.1.0 (manifest schema 5.1) como contenedor Docker |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, un transformer de mezcla de expertos con 125B de parametros totales y ~6B activos por token. La model card original (no incluida en la informacion disponible) es la referencia para los datos de entrenamiento, composicion del dataset y metodos de alineacion; esta ficha no dispone de esos detalles.
+El modelo base es un Mixture-of-Experts de 125B con unos 6B de parámetros activos por token. El autor del paquete no aporta detalles de entrenamiento, dataset ni técnicas de alineación (RLHF, DPO); remite a la model card de Qwen/Qwen3.8-Flash-Next para la información de entrenamiento y evaluación. Lo que sí especifica el paquete es el esquema de precisión: en el primer arranque, los expertos enrutados se convierten a block floating point de 4 bits y los pesos densos se ejecutan en block floating point de 8 bits.
 
-La innovacion tecnica destacada en este paquete es el despliegue con decodificacion especulativa mediante prediccion multi-token (MTP) con tres borradores, que reduce el coste por token generado al aceptar varios tokens por paso. Para encajar en el hardware, los expertos enrutados se convierten en el primer arranque a block floating point de 4 bits y los pesos densos se ejecutan en block floating point de 8 bits. El primer arranque compila kernels para el dispositivo (varios minutos) y tarda 12 minutos adicionales en convertir expertos y construir caches; los arranques posteriores son mas rapidos. El servidor expone un agregado de rendimiento de 250-276 tok/s en un usuario y con cache de prompts, bajo a 52-97 tok/s con cuatro usuarios concurrentes segun el perfil.
+La innovación técnica del despliegue es la decodificación con multi-token prediction y tres borradores, que se traduce en velocidades de decodificación de 317 tok/s por usuario con un solo usuario en el perfil `c128k`. El servidor propio del modelo reutiliza el prefijo retenido en memoria en turnos de conversación sucesivos, de modo que el primer token de un turno de seguimiento llega antes que en un prompt nuevo de longitud equivalente. El paquete se empaqueta y publica con tt-model-manager 0.1.0 (esquema de manifest 5.1) y se desplega mediante la CLI de Tenstorrent.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso (modo "thinking" activado por defecto, desactivable con `chat_template_kwargs.enable_thinking: false`).
-- Comprension de imagen como entrada (pipeline `image-text-to-text`): imagenes enviadas como partes `image_url` con URLs `data:`; el texto es la unica salida.
-- Llamada a herramientas en estilo OpenAI (`tools`, `tool_choice`), con el razonamiento emitido en el campo `reasoning_content`.
-- API de chat compatible con OpenAI: `/v1/chat/completions` (con y sin streaming), `/v1/models` y `/health`, identificando el modelo como `"model": "Qwen/Qwen3.8-Flash-Next"`.
-- Decodificacion especulativa integrada (MTP, tres borradores) para acelerar la generacion en los perfiles configurados.
-- Atencion a conversaciones largas: hasta 131.008 tokens de entrada mas salida en los perfiles `c128k` y `c128k-2users`; 65.472 tokens en `c64k-4users`.
-- Multiusuario concurrente: 1, 2 o 4 usuarios simultaneos segun el perfil, con decodificacion greedy obligatoria en los perfiles de 2 y 4 usuarios.
-- Ajuste de muestreo configurable en el perfil `c128k`: thinking con `temperature 1.0, top_p 0.95, top_k 20`; no-thinking con `temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5`.
-- Rechazo explicito (HTTP 400) de parametros no soportados: `response_format` distinto de `text`, `logit_bias`, `parallel_tool_calls: false` y prompts que excedan el contexto sumado a `max_tokens`.
+- Generación de texto y razonamiento paso a paso mediante modo pensamiento (activado por defecto; se desactiva con `"chat_template_kwargs": {"enable_thinking": false}`).
+- Comprensión de imágenes: entradas `image_url` con URLs `data:` (no se realiza ninguna descarga externa) y salida de texto.
+- Tool calling y function calling con el esquema `tools` / `tool_choice` de OpenAI.
+- Streaming de razonamiento mediante el campo `reasoning_content`.
+- Decodificación especulativa por multi-token prediction con tres borradores, inherente al servidor.
+- Soporte multiusuario: un usuario con muestreo o greedy en `c128k`; dos usuarios simultáneos en `c128k-2users` y cuatro en `c64k-4users`, ambos solo greedy.
+- API compatible con OpenAI: `/v1/chat/completions` (con y sin streaming), `/v1/models` y `/health`, con `"model": "Qwen/Qwen3.8-Flash-Next"`.
+- Rechazo explícito con HTTP 400 en parámetros no soportados: `response_format` distinto de `text`, `logit_bias`, `parallel_tool_calls: false` y prompt más `max_tokens` superior al contexto.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo y analisis tecnico con contexto largo: en perfil `c128k` un usuario puede cargar repositorios completos o documentacion de hasta 131.008 tokens y obtener respuestas a ~230 tok/s en prompts cortos y ~143 tok/s con prompts de ~118k tokens (medido en ahorro de decodificacion).
-- Atencion al cliente automatizada multiusuario: el perfil `c64k-4users` atiende cuatro conversaciones concurrentes con 65.472 tokens de contexto cada una; es adecuado para boxes que atienden picos de carga sin granja de GPU.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text acepta imagenes via `data:` URL para extraer informacion de capturas, formularios o diagramas y combinarla con texto en la misma conversacion.
-- Pipelines de agentes con tool calling: el soporte de `tools`/`tool_choice` con razonamiento en `reasoning_content` permite encadenar llamadas a funciones (consultas a APIs, ejecucion de scripts) en un servidor compatible con OpenAI sin adaptadores propietarios.
-- Evaluacion de razonamiento matematico en modo thinking: los datos propios del paquete muestran 97,1 % en GSM8K (1.281 de 1.319) con un usuario y decodificacion greedy, lo que respalda su uso en demos de razonamiento escolar o academico; el mismo conjunto con cuatro usuarios concurrentes obtiene 96,9 % (1.278 de 1.319).
-- Prototipado en entornos sin GPU: es la opcion para equipos que disponen de un QuietBox 2 (2x p300c) y quieren servir un MoE de 125B en local sin depender de NVIDIA, con despliegue en un solo comando (`tt serve`).
+- Asistente de chat on-premise para un equipo pequeño: el servidor expone `/v1/chat/completions` compatible con OpenAI y gestiona hasta cuatro usuarios concurrentes con decodificación greedy en el perfil `c64k-4users`, lo que permite integrarlo como backend de una interfaz interna sin depender de la nube.
+- Razonamiento asistido sobre documentos extensos: con 131.008 tokens de contexto y 255 tok/s de decodificación con un prompt de 32.778 tokens, el modelo puede analizar contratos, informes o expedientes largos en una sola pasada con el perfil `c128k`.
+- Agente con tool calling: el soporte de `tools` y `tool_choice` permite construir flujos de varias etapas (consulta de bases de datos, envío de correos, acceso a APIs internas) donde el modelo decide las llamadas y consume los resultados.
+- Comprensión de imágenes para triaje: la entrada image-text-to-text con URLs `data:` sirve para clasificar y describir capturas de pantalla, etiquetas de producto o documentos escaneados en un flujo local sin salida de datos a servicios externos.
+- Generación de código con soporte de razonamiento: el modo pensamiento activo por defecto permite resolver tareas de programación con cadena de razonamiento, y `reasoning_content` separa el proceso del resultado final para auditoría.
+- Conversaciones multi-turno con baja latencia: el servidor reutiliza el prefijo retenido entre turnos, por lo que un chatbot de seguimiento en un entorno de atención interna obtiene el primer token mucho antes que con un prompt reconstruido desde cero.
+- Evaluación y benchmarking de hardware Tenstorrent: el paquete incluye perfiles y métricas reproducibles (SPEED-Bench, prompts de 1.005 a 32.750 tokens) útiles como referencia para comparar throughput de p300x2 frente a otras topologías.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | Resultado | Condiciones |
-|---|---|---|
-| GSM8K (1.319 preguntas) | 97,1 % (1.281/1.319) | Un usuario, thinking desactivado, greedy; medido con el paquete p150x4, mismo codigo de modelo |
-| GSM8K con 4 usuarios | 96,9 % (1.278/1.319) | Misma metodologia, concurrencia de 4 usuarios |
-| Concordancia de siguiente token con el modelo original | 96,2 % | 8.416 posiciones, un usuario, drafting activado; medido en 4 chips p150 |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son medidas de inferencia realizadas el 2026-12-27 en una QuietBox 2 (2x p300c), con respuestas greedy en streaming de hasta 500 tokens y pensamiento desactivado, medianas sobre 2 a 4 peticiones por fila:
 
-Rendimiento de servicio medido el 2026-12-26 en QuietBox 2 (2x p300c), respuestas greedy en streaming de hasta 500 tokens, thinking off, peticiones simultaneas (medianas de 2-4 peticiones):
-
-| Perfil | Usuarios | Tokens de prompt | Time to first token (s) | Decode tok/s por usuario |
+| Perfil | Usuarios | Tokens de prompt | Tiempo al primer token (s) | Decodificación (tok/s por usuario) |
 |---|---|---|---|---|
-| `c128k` (por defecto) | 1 | 28 | 0,10 | 230 |
-| `c128k` | 1 | 32.778 | 2,89 | 179 |
-| `c128k` | 1 | 117.864 | 12,18 | 143 |
-| `c128k-2users` | 2 | 28 | 1,73 | 198 |
-| `c128k-2users` | 2 | 32.778 | 5,98 | 134 |
-| `c128k-2users` | 2 | 117.864 | 20,21 | 106 |
-| `c64k-4users` | 4 | 28 | 1,61 | 97 |
-| `c64k-4users` | 4 | 32.778 | 8,58 | 52 |
+| `c128k` (por defecto) | 1 | 28 | 0,09 | 317 |
+| `c128k` (por defecto) | 1 | 32.778 | 2,25 | 255 |
+| `c128k` (por defecto) | 1 | 117.864 | 9,67 | 239 |
+| `c128k-2users` | 2 | 28 | 0,10 | 233 |
+| `c128k-2users` | 2 | 32.778 | 3,38 | 139 |
+| `c128k-2users` | 2 | 117.864 | 14,58 | 104 |
+| `c64k-4users` | 4 | 28 | 0,15 | 162 |
+| `c64k-4users` | 4 | 32.778 | 5,62 | 76 |
 
-Con muestreo (`temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5`) en el perfil `c128k` un usuario obtuvo 185 tok/s con prompts cortos. La velocidad de decodificacion depende de cuantos tokens borrador acepta el MTP, que varian con el texto generado.
+Medidas adicionales con prompts de SPEED-Bench, pensamiento activado y 512 tokens por respuesta (medianas sobre 8 respuestas por fila), en el perfil `c128k` con un usuario y decodificación greedy:
+
+| Tokens de prompt | Tiempo al primer token (s) | Decodificación (tok/s por usuario) |
+|---|---|---|
+| 1.005 | 0,19 | 319 |
+| 2.029 | 0,21 | 322 |
+| 8.173 | 0,53 | 315 |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p300x2, es decir, un QuietBox 2 con dos chips p300c. No hay soporte para GPU ni CPU.
-- Disco: aproximadamente 450 GB libres (360 GB de pesos, 65 GB de expertos convertidos, 5 GB de imagen Docker y ~10 GB por tamano de contexto utilizado).
-- RAM anfitriona: suficiente para mantener en cache de paginas la tabla de embeddings n-gram de 104 GB; sin ella el rendimiento de servidor se degrada por acceso a disco.
-- Software: CLI `tt` de Tenstorrent (`uv tool install tenstorrent`) o `tt-model` directamente, y Docker. Despliegue con `tt serve sjettTT/qwen3.8-flash-next_p300x2` o `tt-model serve ...`, expuesto en el puerto 20000.
-- Arranque: compilacion de kernels en el primer arranque (varios minutos) y conversion de expertos mas construccion de caches (unos 12 minutos en la caja de pruebas).
-- Latencia y throughput: tiempo hasta el primer token de 0,10 s (prompt de 28 tokens) a 12,18 s (prompt de 117.864 tokens) con un usuario; de 1,61 s a 20,21 s segun perfil y longitud en concurrencia. Decodificacion de 52 a 230 tok/s por usuario en funcion del perfil.
-- Perfiles disponibles: `c128k` (1 usuario, 131.008 tokens, muestreo o greedy), `c128k-2users` (2 usuarios, 131.008 tokens, greedy) y `c64k-4users` (4 usuarios, 65.472 tokens, greedy).
+- Hardware objetivo: Tenstorrent QuietBox 2 (dos p300c), topología p300x2. Existe una variante para TT-QuietBox (4x p150) en `sjettTT/qwen3.8-flash-next_p150x4`.
+- Almacenamiento: unos 450 GB de disco libre; 360 GB de pesos, 65 GB de expertos convertidos, 5 GB de imagen Docker y unos 10 GB por cada tamaño de contexto utilizado.
+- Memoria del host: RAM libre suficiente para mantener en caché de páginas la tabla de embeddings n-gram de 104 GB.
+- VRAM: no aplica; el despliegue no usa GPU sino aceleradores Tenstorrent. No hay requisitos de VRAM publicados.
+- Despliegue: Docker más la CLI de Tenstorrent (`uv tool install tenstorrent`, comando `tt serve sjettTT/qwen3.8-flash-next_p300x2`) o, sin la CLI, `tt-model serve sjettTT/qwen3.8-flash-next_p300x2`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Arranque: compilación de kernels para el dispositivo de varios minutos en el primer arranque; conversión de expertos y construcción de cachés de unos 12 minutos en el equipo de pruebas; arranques posteriores más cortos.
+- Latencia y throughput: ver la tabla de benchmarks y rendimiento; 317 tok/s por usuario con un usuario y prompts cortos, 76 tok/s por usuario con cuatro usuarios y prompts de 32.778 tokens.
+- Concurrencia: un perfil atiende su número de usuarios simultáneas; cuatro peticiones adicionales quedan en espera y las siguientes reciben HTTP 503 (`server_busy`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sjettTT/qwen3.8-flash-next_p300x2 | 125B totales / ~6B activos | 131.008 tokens (65.472 en perfil de 4 usuarios) | GSM8K 97,1 %; 230 tok/s (1 usuario, prompt corto) | qwen-community-1.0 | Hugging Face, ejecucion sobre Tenstorrent p300x2 |
-| sjettTT/qwen3.8-flash-next_p150x4 | 125B totales / ~6B activos (mismo modelo base) | No disponible en la informacion proporcionada (paquete para TT-QuietBox, 4x p150) | En este se midio el GSM8K del que se informa arriba | qwen-community-1.0 | Hugging Face, ejecucion sobre 4x p150 |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | 125B totales / ~6B activos | No disponible en la informacion proporcionada | Referencia de concordancia del 96,2 % frente al paquete | qwen-community-1.0 | Hugging Face |
+No hay información suficiente para comparar el rendimiento de calidad con alternativas del mismo tamaño o tarea. Alternativas del mismo ecosistema y familia:
 
-No se dispone de datos de benchmarks ni de comparativas con otros modelos de terceros en la informacion proporcionada.
+| Modelo | Hardware | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sjettTT/qwen3.8-flash-next_p300x2 | Tenstorrent p300x2 (2x p300c) | 131.008 tokens | qwen-community-1.0 | Publicado en Hugging Face; 2,0 GB de repo, 0 descargas |
+| sjettTT/qwen3.8-flash-next_p150x4 | Tenstorrent TT-QuietBox (4x p150) | No disponible | qwen-community-1.0 | Publicado en Hugging Face, referenciado desde la model card |
+| Qwen/Qwen3.8-Flash-Next | No especificado (modelo base) | No disponible en la información | qwen-community-1.0 | Modelo original en Hugging Face; pesos descargados por el paquete en el commit f5d08274bafd880402bd16f5e3e6c514136ec06c |
+
+No se dispone de datos de parámetros, contexto o rendimiento de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con dos o cuatro usuarios, enviar el mismo prompt dos veces puede generar textos diferentes: en estos perfiles el muestreo se desactiva y el servidor rechaza solicitudes con parametros de muestreo.
-- La decodificacion especulativa (MTP) acepta un numero variable de tokens borrador segun el texto, por lo que la velocidad no es constante y la concordancia con el modelo original es del 96,2 % en las posiciones medidas.
-- El paquete no incluye los pesos: el primer arranque los descarga del repositorio Qwen/Qwen3.8-Flash-Next en un commit concreto, con lo que se depende de la disponibilidad de ese repositorio y de su license.
-- Requiere hardware Tenstorrent p300x2; no es desplegable en GPU, CPU, vLLM, llama.cpp ni Ollama.
-- Consumo de recursos elevado: ~450 GB de disco, RAM anfitriona para 104 GB de tabla de embeddings y ~12 minutos de preparacion en el primer arranque.
-- Limites del servidor: solo URLs `data:` para imagenes (no descarga URLs remotas); se rechazan con HTTP 400 `response_format` distinto de `text`, `logit_bias`, `parallel_tool_calls: false` y prompts que sumen mas de la ventana de contexto con `max_tokens`.
-- El modelo no emite salida de audio ni voz; el pipeline es image-text-to-text con salida de texto.
-- Idiomas soportados no documentados en la model card del paquete; consultar la del modelo base antes de desplegar en entornos multilingues.
-- La licencia qwen-community-1.0 ("other") puede imponer condiciones adicionales al uso comercial; revisar el enlace de la licencia del modelo base antes de explotarlo en produccion.
-- Los benchmarks de GSM8K se midieron con el paquete p150x4 (mismo codigo de modelo) y la concordancia con el modelo original en cuatro chips p150 fuera del contenedor, no en la configuracion p300x2.
+- El modelo base es de terceros: el paquete solo cubre la conversión de precisión y el despliegue en Tenstorrent; la quality, sesgos y seguridad del modelo no se evalúan en esta model card.
+- 125B es un tamaño exigente: el despliegue requiere 450 GB de disco y más de 104 GB de RAM de host para la tabla de embeddings n-gram en caché de páginas.
+- El muestreo solo funciona en el perfil `c128k` de un usuario; los perfiles de dos y cuatro usuarios rechazan cualquier muestreo y fuerzan deepcodificación greedy, lo que limita la diversidad de las respuestas.
+- Con penalización de repetición, presencia o frecuencia, `logprobs`, `top_k` igual a 0 o `top_k` superior a 32 se decodifica más despacio.
+- Rechazos con HTTP 400: `response_format` distinto de `text`, `logit_bias`, `parallel_tool_calls: false` y prompts que excedan el contexto con `max_tokens`.
+- Las imágenes deben enviarse como `data:` URLs; el servidor no descarga recursos externos.
+- Cuando el perfil está saturado, cuatro peticiones esperan y las siguientes reciben HTTP 503 (`server_busy`), por lo que el servidor no es adecuado para picos de tráfico sin encolado previo.
+- La licencia `qwen-community-1.0` no es una licencia abierta estándar (MIT, Apache 2.0); hay que revisar sus términos antes de un uso comercial en producción.
+- No hay datos declarados sobre idiomas soportados ni sobre la calidad en castellano.
+- Repositorio con 0 descargas y 0 likes; no hay evidencia de adopción ni de soporte a la comunidad.
+- Riesgo de alucinación: no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sjettTT/qwen3.8-flash-next_p300x2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Paquete alternativo para TT-QuietBox (4x p150): https://huggingface.co/sjettTT/qwen3.8-flash-next_p150x4
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Variante para TT-QuietBox: https://huggingface.co/sjettTT/qwen3.8-flash-next_p150x4
+- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
+- Requisitos previos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

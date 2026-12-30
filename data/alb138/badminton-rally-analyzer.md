@@ -2,88 +2,97 @@
 
 ## Resumen
 
-Badminton Rally Analyzer es un paquete de pesos entrenados en PyTorch publicado por el usuario Alb138, vinculado al proyecto de código abierto del mismo nombre. No es un modelo de lenguaje, sino un conjunto de dos modelos de visión por computador especializados en análisis de vídeo de badminton: un detector de volante basado en TrackNetV2 y un clasificador de golpes basado en R(2+1)D-18. El problema que resuelve es la extracción automática de la trayectoria del volante y la identificación del tipo de golpe a partir de grabaciones de partidos individuales.
+Badminton Rally Analyzer es un conjunto de dos modelos de visión por computador en PyTorch publicados por Alb138 para el análisis automático de intercambios de bádminton. El primero, `tracknet_best.pt`, es un modelo de seguimiento del volante (estilo TrackNetV2, entrenado desde cero) que localiza la trayectoria del volante a partir de tres fotogramas consecutivos. El segundo, `shot_video_best.pt`, es un clasificador de acciones R(2+1)D-18 preentrenado en Kinetics-400 que identifica el tipo de golpe entre ocho categorías a partir de 16 recortes del jugador que golpea.
 
-La relevancia del proyecto reside en su enfoque acotado y reproducible: ambos modelos se entrenaron con conjuntos de datos públicos (NYCU Shuttlecock Trajectory Dataset y ShuttleSet) y el autor publica métricas sobre partidos no vistos. El detector de volante alcanza un F1 de 0,937 en retransmisiones profesionales y 0,917 en partidos amateur; el clasificador de golpes obtiene un macro-F1 de 0,746 y una precisión de 0,787 sobre ocho tipos de golpe.
+El objetivo es automatizar la extracción de eventos (impactos, trayectoria del volante, tipo de golpe) en partidos de bádminton grabados, una tarea habitualmente manual en análisis deportivo. Los pesos se distribuyen en un repositorio de 0,2 GB bajo licencia AGPL-3.0, con los entrenamientos realizados sobre el NYCU Shuttlecock Trajectory Dataset (20 partidos profesionales) y ShuttleSet (28 partidos profesionales de golpes anotados).
 
-El repositorio de pesos ocupa 0,2 GB y se distribuye bajo licencia AGPL-3.0, la misma que el código del proyecto. El pipeline completo y las instrucciones de ejecución se encuentran en el repositorio de GitHub del autor.
+La relevancia ahora es acotada: se trata de un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, orientado a reproducir el pipeline del proyecto de GitHub del autor. Según la propia model card, el modelo de clasificación de golpes ya no se utiliza en el pipeline actual, sustituido por un modelo de 1 MB que lee el movimiento rastreado y obtiene mejores métricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos modelos: detector de volante tipo TrackNetV2 (CNN) y clasificador de golpes R(2+1)D-18 preentrenado en Kinetics-400 |
+| Arquitectura | Dos modelos independientes: TrackNetV2-style (CNN multi-fotograma) para seguimiento del volante y R(2+1)D-18 (vídeo 3D) para reconocimiento de acciones |
 | Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de visión sobre vídeo; el detector trabaja con tres fotogramas simultáneos y el clasificador con 16 recortes) |
-| Tipos de cuantizacion | No disponible (pesos PyTorch en precisión original) |
-| Idiomas soportados | No aplica (entrada de vídeo; no hay datos de idiomas) |
+| Longitud de contexto | No disponible (modelos de visión; entrada basada en fotogramas: 3 para seguimiento, 16 recortes para el clasificador) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelos de visión, sin procesamiento de lenguaje natural) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (.pt): `tracknet_best.pt` y `shot_video_best.pt` |
+| Formato de pesos | PyTorch (`.pt`: `tracknet_best.pt`, `shot_video_best.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El componente de seguimiento de volante es un modelo estilo TrackNetV2 entrenado desde cero, que procesa tres fotogramas consecutivos para localizar el volante en cada uno. Se entrenó con el NYCU Shuttlecock Trajectory Dataset, formado por 20 partidos profesionales. El componente de clasificación de golpes emplea una red R(2+1)D-18 con inicialización Kinetics-400 y toma 16 recortes del jugador que golpea para asignar uno de ocho tipos de golpe; se entrenó con los golpes anotados de ShuttleSet, procedente de 28 partidos profesionales. El autor no documenta en la información disponible el número total de tokens (no aplica), detalles de aumento de datos ni procesos de ajuste fino adicionales.
+`tracknet_best.pt` sigue el esquema TrackNetV2: una red convolucional que recibe tres fotogramas consecutivos y produce un mapa de calor con la posición del volante. Se entrenó desde cero con el NYCU Shuttlecock Trajectory Dataset, compuesto por 20 partidos profesionales. Los datos de entrenamiento no se distribuyen con los pesos y mantienen sus propios términos de licencia.
+
+`shot_video_best.pt` es una R(2+1)D-18 preentrenada en Kinetics-400 y ajustada para clasificar 8 tipos de golpe a partir de 16 recortes del jugador que golpea. Se entrenó con las anotaciones de golpes de ShuttleSet (28 partidos profesionales). No se indica el número de tokens (no aplica), la composición exacta del dataset ni si hubo etapas de RLHF/DPO (tampoco aplica en visión). La model card señala que las métricas del clasificador se calcularon usando instantes de impacto etiquetados a mano, y que el pipeline actual del proyecto ya no emplea este modelo.
 
 ## Capacidades
 
-- Detección y seguimiento del volante en vídeo de badminton, procesando tres fotogramas a la vez.
-- Clasificación de golpes en ocho categorías a partir de recortes del jugador que realiza el golpe.
-- Extracción de trayectoria del volante sobre partidos grabados desde detrás de la pista.
-- Inferencia sobre vídeo de partidos individuales, tanto de nivel profesional como amateur.
-- Integración con el pipeline del repositorio de GitHub para localizar el momento del impacto y, a partir de él, nombrar el golpe.
-- No dispone de generación de texto, tool calling, capacidades de agente ni procesamiento de lenguaje natural.
+- Seguimiento del volante en vídeo mediante estimación de posición sobre ventanas de tres fotogramas.
+- Clasificación de golpes de bádminton en 8 categorías a partir de recortes de vídeo del jugador.
+- Procesamiento de vídeo grabado desde detrás de la pista, en modalidad de individuales.
+- Integrable en un pipeline de análisis de partidos (detección de impactos, trayectoria y tipos de golpe).
+- No incluye generación de texto, razonamiento lingüístico, tool calling, agentes ni capacidades multilingües.
+- No se documentan capacidades de audio ni de visión general fuera del dominio del bádminton.
 
 ## Casos de uso
 
-- Análisis táctico de partidos individuales: el detector de volante permite reconstruir la trayectoria completa a lo largo de un partido grabado desde detrás de la pista, lo que sirve de base para estudiar patrones de colocación del jugador.
-- Estadística automática de tipos de golpe: el clasificador R(2+1)D-18 etiqueta cada impacto en una de ocho categorías, permitiendo generar recuentos y distribuciones de golpes por jugador y por set.
-- Etiquetado semiautomático de vídeo para entrenamiento de modelos: los modelos pueden servir como preetiquetadores de volante y golpes sobre partidos nuevos, reduciendo el coste de anotación manual de futuros conjuntos de datos.
-- Investigación académica en visión deportiva: los pesos públicos con métricas sobre partidos no vistos permiten reproducir resultados y comparar variantes del pipeline sin reentrenar desde cero.
-- Evaluación de jugadores amateur: el detector mantiene un F1 de 0,917 en partidos amateur, lo que lo hace útil para analizar grabaciones no profesionales con el mismo pipeline que las retransmisiones.
-- Material de entrenamiento o análisis de rendimiento en clubes: con vídeo grabado desde detrás de la pista, el pipeline puede alimentar informes de distribución de golpes y zonas de impacto del volante.
-- Integración en proyectos de análisis de vídeo con PyTorch: los dos archivos .pt pueden cargarse en el pipeline del repositorio y usarse como bloque de detección y clasificación en una aplicación mayor de análisis deportivo.
+- Análisis táctico de individuales: extraer la trayectoria del volante y la secuencia de golpes de un partido para estudiar patrones de juego y zonas de impacto.
+- Etiquetado semi-automático de vídeo deportivo: usar las detecciones de impacto y trayectoria como preanotación para reducir el trabajo manual de analistas.
+- Estadísticas de rally: contar golpes por intercambio y clasificar su tipo para generar métricas agregadas por jugador o por set.
+- Investigación en visión deportiva: reproducir y comparar el esquema TrackNetV2 frente a otros métodos de seguimiento de objetos pequeños y rápidos.
+- Docencia y demostraciones: ejemplo reproducible de un pipeline completo de seguimiento y reconocimiento de acciones con pesos abiertos.
+- Control de calidad de grabaciones: detectar si la cámara está en la posición adecuada (detrás de la pista) y si el volante es rastreable a lo largo del vídeo.
+- Integración en aplicaciones de análisis amateur: procesar vídeos de jugadores individuales para obtener resúmenes de golpes y trayectorias, siempre que la grabación cumpla las condiciones soportadas.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Tarea | Metricas | Conjunto de evaluacion |
+| Modelo | Metrica | Valor | Conjunto |
 |---|---|---|---|
-| `tracknet_best.pt` | Deteccion de volante | F1 0,937 (profesional) / F1 0,917 (amateur) | Partidos no vistos |
-| `shot_video_best.pt` | Clasificacion de golpes (8 clases) | Macro-F1 0,746; accuracy 0,787 | Partidos no vistos de ShuttleSet |
+| `tracknet_best.pt` | F1 | 0,937 | Partidos de retransmisión (held-out) |
+| `tracknet_best.pt` | F1 | 0,917 | Partidos amateur (held-out) |
+| `shot_video_best.pt` | Macro-F1 | 0,746 | ShuttleSet (held-out) |
+| `shot_video_best.pt` | Accuracy | 0,787 | ShuttleSet (held-out) |
+| Modelo de movimiento (1 MB, incluido en el repositorio de código) | Macro-F1 | 0,850 | No especificado en la model card |
+| Modelo de movimiento (1 MB) | Accuracy | 0,872 | No especificado en la model card |
+| Detector de impactos (incluido en el repositorio de código) | F1 | 0,974 | No especificado en la model card |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+La model card indica que push/rush y drive son las clases más débiles del clasificador de golpes. Las tablas completas están en el repositorio de GitHub del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; los pesos ocupan 0,2 GB en total y ambos modelos son de tamaño reducido (R(2+1)D-18 y un detector estilo TrackNetV2), por lo que deberían ejecutarse en GPU de gama media y consumo.
-- GPU recomendadas: no se especifican; por el tamaño de los modelos, cualquier GPU compatible con PyTorch con al menos unos pocos GB de VRAM debería ser suficiente.
-- Cabida en GPU de consumo: previsiblemente sí en GPUs de consumo actuales (por ejemplo, series RTX), pero el autor no publica requisitos ni mediciones.
-- Opciones de despliegue: PyTorch directo mediante el pipeline del repositorio de GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio de pesos ocupa 0,2 GB, lo que sugiere que ambos modelos caben en GPU de consumo, pero no se confirma con cifras.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente; por tamaño de repositorio y arquitectura (TrackNetV2 y R(2+1)D-18) es plausible en GPUs de gama media, pero no hay datos publicados.
+- Opciones de despliegue: PyTorch (formato `.pt`); no se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama (no aplica a modelos de visión).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Badminton Rally Analyzer (este) | Deteccion de volante + clasificacion de golpes | 3 fotogramas (detector) y 16 recortes (clasificador) | F1 0,937/0,917 y macro-F1 0,746 | AGPL-3.0 | Pesos en Hugging Face |
-| TrackNetV2 original | Deteccion de volante en tennis y badminton | Multiples fotogramas | No disponible en esta informacion | No disponible | Codigo publico (no verificado) |
-| Alternativas comerciales de analisis de badminton | Sistemas propietarios de captura y analisis | Video completo | No disponible | Propietaria | Solo como servicio |
-| Modelos genericos de clasificacion de acciones (Kinetics) | Clasificacion de acciones en video | Clips de video | No disponible en esta informacion | Variable | Publicos, sin especializacion en badminton |
+| Modelo | Tipo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Badminton Rally Analyzer (`tracknet_best.pt` + `shot_video_best.pt`) | Seguimiento de volante + clasificación de golpes | No disponible | 3 fotogramas / 16 recortes | F1 0,937 (retransmisión); macro-F1 0,746 (golpes) | AGPL-3.0 | Hugging Face y GitHub (Alb138) |
+| Modelo de movimiento del mismo proyecto (1 MB) | Clasificación de golpes a partir del movimiento rastreado | No disponible | No disponible | Macro-F1 0,850; accuracy 0,872 | AGPL-3.0 | Incluido en el repositorio de código |
+| Detector de impactos del mismo proyecto | Detección de impactos | No disponible | No disponible | F1 0,974 | AGPL-3.0 | Incluido en el repositorio de código |
+| Otros modelos de seguimiento de volante (p. ej. variantes de TrackNet) | Seguimiento de objetos | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+
+No se dispone de datos de terceros comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta partidos individuales grabados desde detrás de la pista; los dobles y las perspectivas laterales no se probaron.
-- La métrica del clasificador de golpes se midió usando tiempos de impacto anotados manualmente; en el pipeline completo, un golpe solo se nombra si antes se detecta correctamente el impacto.
-- Los golpes de tipo push/rush y drive son los más débiles del clasificador.
-- Riesgo de fallos en la detección cuando el volante aparece pequeño, con mala iluminación o en vídeo amateur de baja calidad; las métricas publicadas son medias y no garantizan el rendimiento en todas las condiciones.
-- Sesgos no documentados: el entrenamiento se basa en partidos profesionales asiáticos (NYCU y ShuttleSet) y no hay información sobre sesgos por estilo de juego, género o cámara.
-- Licencia AGPL-3.0: se aplica al código y a los pesos; el uso en productos o servicios en red obliga a compartir el código fuente derivado. Los conjuntos de datos de entrenamiento mantienen sus propias condiciones y no se incluyen.
-- No se especifican requisitos de hardware, latencia ni throughput en la información disponible.
+- Solo admite individuales grabados desde detrás de la pista; dobles y vistas laterales no se han probado.
+- Las métricas del clasificador de golpes se calcularon con instantes de impacto etiquetados manualmente y el pipeline del proyecto ya no lo usa, por lo que su utilidad en producción es limitada.
+- Clases débiles documentadas: push/rush y drive.
+- No se documentan sesgos, riesgos de alucinación (no aplica a un modelo de visión cerrado) ni comportamiento en otros idiomas.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: si se distribuye el modelo o se ofrece como servicio en red, debe compartirse el código fuente correspondiente. Conviene revisar la compatibilidad con el uso comercial previsto.
+- Los datasets de entrenamiento (NYCU Shuttlecock Trajectory Dataset y ShuttleSet) no se incluyen y mantienen sus propios términos; su uso está sujeto a condiciones adicionales.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de soporte mantenido más allá del proyecto del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Alb138/badminton-rally-analyzer
-- Repositorio del proyecto: https://github.com/Alb138/badminton-rally-analyzer
+- Repositorio de código: https://github.com/Alb138/badminton-rally-analyzer
 - Tablas de resultados: https://github.com/Alb138/badminton-rally-analyzer/tree/main/docs/results
-- NYCU Shuttlecock Trajectory Dataset: no disponible
-- ShuttleSet: no disponible
+- Dataset NYCU Shuttlecock Trajectory Dataset: no disponible
+- Dataset ShuttleSet: no disponible

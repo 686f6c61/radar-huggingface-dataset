@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Unprinted GPT-2 card generator (English) es un ajuste fino de GPT-2 small (openai-community/gpt2) publicado por AlexDopico, especializado en generar cartas completas de *Magic: The Gathering* a partir del texto Oracle de Scryfall. El modelo produce todos los campos de una carta —nombre, coste de maná, línea de tipo, texto de reglas, fuerza/resistencia y rareza— serializados con marcadores de campo, lo que permite condicionar la generación desde el prompt.
+Unprinted · GPT-2 card generator (English) es un ajuste fino de GPT-2 small (124,4 millones de parametros) desarrollado por AlexDopico para generar cartas completas de Magic: The Gathering a partir de texto semilla. El modelo produce la estructura completa de una carta —nombre, coste de maná, linea de tipo, texto de reglas, fuerza/resistencia y rareza— en una serializacion con marcadores de campo, como `<START> <NAME> ... <COST> ... <TYPE> ... <TEXT> ... <RARITY> ... <END>`.
 
-El modelo tiene 124.448.256 parámetros totales (124,4 M) y una ventana de contexto heredada de GPT-2: 1.024 tokens. Se entrenó sobre 28.273 cartas de una cara (una por Oracle ID) y alcanza una pérdida de validación de 0,8421 por token en la versión v3 (2026-12-27). Los pesos están en float16 y se distribuyen en formato safetensors con licencia MIT.
+El proyecto parte del oracle text de Scryfall y se entreno sobre 28.273 cartas de una sola cara (una por Oracle ID). La version v4 (28 de diciembre de 2026) incorpora post-entrenamiento con DPO sobre la v3, con emparejamientos condicionados por color, y mejora la tasa de aceptacion N=1 del 66,8 % al 84,4 % reduciendo la copia literal de nombres del 20,0 % al 11,6 %.
 
-Su relevancia es acotada pero concreta: es un modelo pequeño, ejecutable en CPU o en GPU de gama de entrada, útil para prototipar generadores de cartas, estudiar ajuste fino de modelos de lenguaje sobre datos estructurados o alimentar herramientas de diseño de contenido para *Magic*. El proyecto es un trabajo de aficionado no afiliado a Wizards of the Coast.
+Es relevante como ejemplo de ajuste fino pequeno y de bajo coste orientado a un dominio muy concreto: con 124 millones de parametros cabe en cualquier GPU de consumo y demuestra que tecnicas de preferencia (DPO) sobre un modelo base de 2019 mejoran de forma medible la calidad de generacion estructurada en un dominio cerrado. La ventana de contexto es la nativa de GPT-2 small (1.024 tokens), suficiente para una carta individual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador GPT-2 (gpt2 small) |
-| Parámetros totales | 124.448.256 |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1.024 tokens (heredada de GPT-2; no se indica ampliación en la información disponible) |
-| Tipos de cuantización | No disponible (pesos publicados en float16; no se listan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT (cubre pesos y código; no el contenido de Wizards of the Coast) |
-| Formato de pesos | Safetensors (float16) |
-| Modelo base | openai-community/gpt2 |
-| Biblioteca | transformers |
-| Tarea | text-generation |
-| Tamaño del repositorio | 0,7 GB |
-| Descargas / likes | 80 descargas, 0 likes (a 2026-12-27) |
+| Arquitectura | Transformer decoder-only (GPT-2 small) |
+| Parametros totales | 124.448.256 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens (nativa de GPT-2) |
+| Tipos de cuantizacion | Los pesos se publican en float16; no se listan cuantizaciones precalculadas (compatible con cuantizacion posterior a 8/4 bits mediante llama.cpp, bitsandbytes o similares) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (sobre pesos y codigo; no cubre el contenido de Wizards of the Coast) |
+| Formato de pesos | safetensors (float16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo de GPT-2 small, un transformer decodificador autorregresivo con 124,4 M de parámetros y atención de contexto completo limitada a 1.024 tokens. No incorpora innovaciones arquitectónicas adicionales respecto al modelo base; la contribución está en la formulación del formato de serialización de cartas con marcadores de campo (`<START>`, `<NAME>`, `<COST>`, `<TYPE>`, `<TEXT>`, `<RARITY>`, `<END>` y, en v3, `<COLORS>`) y en el conjunto de datos.
+Se trata de un ajuste fino de `openai-community/gpt2` (GPT-2 small), un transformer decoder-only con 124,4 millones de parametros, atencion causal completamente densa y tokenizador BPE de GPT-2. No hay innovaciones arquitectonicas: el interes esta en la serializacion del dominio y en el procedimiento de entrenamiento.
 
-El entrenamiento se realizó sobre 28.273 cartas de una sola cara, una por Oracle ID, extraídas del texto Oracle de Scryfall. En la versión v2 se eliminaron 125 cartas de playtest y no jugables (Mystery Booster 2 playtests, Heroes of the Realm, adhesivos) y se tomó la rareza de la primera impresión de cada carta. La versión v3 añadió el prefijo `<COLORS>` para condicionar la generación por color. No se indica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO; los datos disponibles solo mencionan aprendizaje supervisado con pérdida de validación como métrica. El símbolo `~` representa el nombre de la propia carta en el texto de reglas.
+El corpus de entrenamiento son 28.273 cartas de Magic: The Gathering de una sola cara, una por Oracle ID, extraidas de Scryfall. La version v2 limpio el dataset eliminando 125 cartas de playtest y no pertenecientes al juego (Mystery Booster 2 playtests, Heroes of the Realm, stickers) y tomando la rareza de la primera impresion de cada carta. La version v3 anyadio un prefijo `<COLORS>` a la serializacion para permitir condicionamiento por color. La version v4 aplica DPO sobre la v3 con beta=0,1 y pares condicionados por color, alcanzando una perdida de validacion de 0,8544 (media por token). Los pesos se almacenan en float16.
 
 ## Capacidades
 
-- Generación de cartas completas de *Magic: The Gathering* en inglés: nombre, coste de maná, línea de tipo, texto de reglas, fuerza/resistencia y rareza.
-- Generación condicionada por prefijo: el prompt puede fijar el inicio de la carta (por ejemplo, nombre y coste) para guiar el resto.
-- Condicionamiento por color mediante el prefijo `<COLORS>` introducido en v3.
-- Serialización estructurada con marcadores de campo y terminación mediante el token `<END>`.
-- Generación de texto autorregresiva con muestreo configurable (temperatura, top-p, longitud máxima).
-- No dispone de soporte documentado de tool calling, function calling, modo agente, razonamiento multi-paso, visión, audio ni pensamiento estructurado.
-- Capacidad multilingüe limitada al inglés (etiqueta `en`).
+- Generacion de cartas completas de Magic: The Gathering con marca de campo: nombre, coste de maná, tipo, texto de reglas, fuerza/resistencia y rareza.
+- Generacion condicionada: la peticion puede fijar el comienzo de la carta, por ejemplo `<START> <NAME> Abyssal Dragon <COST> {4}{B}{R}`, y el modelo completa el resto.
+- Condicionamiento por color mediante el prefijo `<COLORS>` introducido en la v3.
+- Uso del simbolo `~` para referirse al nombre de la propia carta dentro del texto de reglas, convencion heredada del oracle text.
+- Generacion de texto en ingles exclusivamente.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de generadores de cartas: usar el modelo con muestreo (temperatura 0,8 y top-p 0,95, como sugiere la model card) para producir borradores de cartas nuevas a partir de un nombre o un coste fijado en el prompt.
-- Herramientas de diseño para creadores de contenido de *Magic* o de juegos de cartas coleccionables: generar variantes de cartas con restricciones de color y rareza para inspirar diseño.
-- Condicionamiento por atributos: fijar `<NAME>`, `<COST>` o `<COLORS>` en el prompt para explorar combinaciones coherentes de coste, texto y rareza.
-- Investigación sobre ajuste fino de modelos de lenguaje pequeños sobre datos estructurados: el proyecto sirve como caso de estudio reproducible por incluir código, versionado del dataset y métricas de validación.
-- Generación de datasets sintéticos de cartas para aumentar datos de entrenamiento de otros modelos o para pruebas de sistemas de análisis de cartas.
-- Despliegue ligero en entornos con recursos limitados: al ser un modelo de 124,4 M en float16, puede ejecutarse en CPU o en GPUs de gama de entrada para demos interactivas.
-- Evaluación de formatos de serialización: comparar el impacto de marcadores de campo y prefijos de condicionamiento (como `<COLORS>`) en la calidad de la generación.
+- Prototipado de diseno de cartas: un disenador escribe el nombre y el coste y el modelo propone tipo, texto de reglas y rareza coherentes, acelerando la generacion de borradores antes de la revision manual.
+- Generacion de conjuntos personalizados para Cube o formatos caseros: se fijan prefijos de color y coste para poblar un pool de cartas jugables con coherencia interna.
+- Creacion de contenido para juegos de cartas derivados o homenajes: el modelo produce textos con la sintaxis de Magic que sirven como punto de partida para un parser propio.
+- Datos sinteticos para entrenar o evaluar otros modelos: las cartas generadas pueden usarse como aumentacion de datos en tareas de extraccion de entidades o clasificacion de texto de reglas.
+- Educacion y divulgacion sobre diseno de juegos: permite generar ejemplos de coste, tipo y efecto para ilustrar principios de balance y economia de recursos.
+- Demo interactiva de bajo coste: al caber en cualquier GPU de consumo, se puede desplegar como endpoint de generacion de texto en una aplicacion web o en TGI sin infraestructura dedicada.
+- Exploracion de investigacion sobre DPO en dominios estructurados: sirve como caso reproducible de como el post-entrenamiento con preferencias mejora la tasa de aceptacion y reduce la copia literal de nombres.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la pérdida de validación del propio autor:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni metricas comparativas con otros modelos). Las unicas metricas reportadas son internas del entrenamiento:
 
-| Versión | Fecha | Pérdida de validación | Notas |
-|---|---|---|---|
-| v1 | 2026-12-12 | 0,8881 | Lanzamiento inicial |
-| v2 | 2026-12-12 | 0,8807 | Dataset más limpio (se eliminaron 125 cartas de playtest y no jugables); rareza de la primera impresión |
-| v3 | 2026-12-27 | 0,8421 | Prefijo `<COLORS>` para condicionamiento por color |
+| Metrica | v3 | v4 |
+|---|---|---|
+| Perdida de validacion (media por token) | 0,8421 | 0,8544 |
+| Aceptacion N=1 | 66,8 % | 84,4 % |
+| Nombres copiados | 20,0 % | 11,6 % |
+| Distinct-3 | 0,497 | 0,527 |
+| Recompensa media | 0,175 | 0,390 |
 
-Las pérdidas de v2 y v3 se miden en un nuevo split de validación, por lo que no son comparables con v1 según el propio autor (v1 obtiene 0,8806 en ese nuevo split).
+Nota: la perdida de validacion de la v4 no es directamente comparable con la de versiones anteriores porque cada version se evaluo sobre un split distinto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 124,4 M de parámetros en float16, los pesos ocupan aproximadamente 250 MB; en cuantización de 8 bits o 4 bits (no publicada por el autor, pero aplicable con herramientas estándar) bajaría a unos 125-65 MB.
-- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; tarjetas como RTX 3050, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo con holgura.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en CPU.
-- Opciones de despliegue: transformers (biblioteca indicada en la model card), text-generation-inference (etiqueta `text-generation-inference` en el Hub), endpoints compatibles; no se documentan variantes GGUF para llama.cpp ni para Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: unos 250 MB en float16 (124,4 millones de parametros); alrededor de 125-150 MB en cuantizacion de 8 bits y 70-80 MB en 4 bits.
+- GPU recomendadas: cualquier GPU consumer desde una GTX 1050 Ti o superior; tambien funciona en CPU con latencia aceptable para generacion de 256 tokens.
+- Cabe sin problema en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, Apple Silicon (M1 en adelante) y portatiles integrados con suficiente RAM.
+- Opciones de despliegue: `transformers` (uso documentado en la model card), Text Generation Inference (tag `text-generation-inference` y `endpoints_compatible`), llama.cpp u Ollama tras conversion a GGUF, y ONNX.
+- Latencia y throughput estimados: no disponible; no se publican mediciones. Con 124 millones de parametros se espera generacion en tiempo real en GPU consumer, pero no hay cifras oficiales.
+- Parametros de generacion recomendados por el autor: `do_sample=True`, `temperature=0.8`, `top_p=0.95`, `max_new_tokens=256`, con `eos_token_id` apuntando a `<END>`.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables específicos de generación de cartas de *Magic: The Gathering*. Como referencia de la categoría de modelos pequeños ajustados de propósito específico:
+No se han encontrado modelos comparables publicados en la informacion disponible. Como referencia estructural, cualquier ajuste fino de GPT-2 small comparte la misma arquitectura y requisitos, pero no hay datos de benchmarks ni de rendimiento de alternativas para comparar.
 
-| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AlexDopico/mtgforge-gpt2-cards-en | 124,4 M | 1.024 tokens | Generación de cartas MTG en inglés | MIT | Hugging Face |
-| GPT-2 small (base) | 124,4 M | 1.024 tokens | Generación de texto general en inglés | MIT | Hugging Face |
-| Alternativas específicas de generación de cartas MTG | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Uso |
+|---|---|---|---|---|
+| AlexDopico/mtgforge-gpt2-cards-en | 124,4 M | 1.024 | MIT | Generacion de cartas de Magic en ingles |
+| openai-community/gpt2 (base) | 124,4 M | 1.024 | MIT | Generacion de texto generico |
+| Alternativas especificas de generacion de cartas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Alucinación: el modelo puede generar textos de reglas o costes incohrentes con las reglas oficiales de *Magic*; no está alineado con verificación de legalidad ni de balance.
-- Sesgos: los sesgos del dataset de Scryfall y del modelo base GPT-2 se trasladan sin corrección documentada; puede reproducir sesgos de representación presentes en los textos de las cartas.
-- Idioma y contexto: solo inglés y ventana de 1.024 tokens, limitada para cartas largas o para generar varias cartas en una misma secuencia.
-- Restricciones de licencia: la licencia MIT cubre los pesos y el código, pero no el contenido de Wizards of the Coast; los nombres y textos de reglas de *Magic: The Gathering* son propiedad de Wizards of the Coast y el proyecto no está afiliado ni respaldado por la compañía.
-- Uso comercial: aunque la licencia del modelo es MIT, la reutilización de contenido de *Magic: The Gathering* puede tener restricciones legales independientes que deben evaluarse antes de un uso comercial.
-- Producción: no se han publicado benchmarks de calidad de generación ni evaluaciones humanas; la única métrica es la pérdida de validación. El autor advierte que las pérdidas entre versiones no son directamente comparables por cambios en el split.
-- Tamaño: un modelo de 124,4 M puede presentar coherencia limitada en generaciones largas y diversidad reducida con muestreo de baja temperatura.
+- Solo genera en ingles; no hay soporte multilingue.
+- La ventana de contexto de 1.024 tokens limita la generacion a una carta por peticion y no permite razonamiento sobre conjuntos o historiales largos.
+- Riesgo de alucinacion: el modelo puede producir mecanicas o combinaciones incoherentes con las reglas reales del juego; el propio autor reporta una tasa de copia literal de nombres del 11,6 % en la v4.
+- Sesgo de dominio: entrenado unicamente con oracle text de Scryfall, por lo que puede reproducir convenciones de texto de cartas existentes y no explorar mecanicas originales fuera de esa distribucion.
+- Licencia: la MIT cubre los pesos y el codigo del modelo, pero no el contenido de Wizards of the Coast; el proyecto es no oficial y no esta afiliado ni respaldado por Wizards.
+- Idoneidad para produccion: su uso como generador de contenido comercial debe revisarse frente a los derechos de propiedad intelectual del juego original.
+- No hay garantias de calidad fuera del formato serializado con marcadores; un parser o validador posterior es recomendable en cualquier pipeline.
+- No se documenta soporte de tool calling, agentes ni salidas estructuradas mas alla del esquema de marcadores propio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AlexDopico/mtgforge-gpt2-cards-en
-- Repositorio de código: https://github.com/AlejandroDopico2/unprinted
-- Scryfall (fuente de datos): https://scryfall.com
+- Repositorio de codigo: https://github.com/AlejandroDopico2/unprinted
+- Datos de cartas (Scryfall): https://scryfall.com
 - Modelo base: https://huggingface.co/openai-community/gpt2

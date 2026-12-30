@@ -2,106 +2,108 @@
 
 ## Resumen
 
-LingDT-Decision-Fast-1.1-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo LingDT-Decision-Fast-1.1 de antdigital-ai, publicada por Xylolabs. No es un modelo conversacional: es un modelo de decision especializado en elegir entre opciones (tareas "single" y "multi") y en extraer fragmentos nombrados de texto (tarea "extract"), con soporte para ingles y chino. El modelo original usa la arquitectura `bailing_moe_v3` (MoE), segun los tags del repositorio.
+LingDT-Decision-Fast-1.1-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo LingDT-Decision-Fast-1.1 de antdigital-ai, publicada por Xylolabs. No es un modelo generativo conversacional: es un modelo de decision disenado para dos tareas concretas, elegir entre un conjunto de opciones (seleccion simple o multiple) y extraer fragmentos nombrados (spans) de texto en ingles y chino. No dispone de modo chat.
 
-La relevancia de esta publicacion es practica: antdigital-ai cerro sus repositorios de la version 1.1, de modo que esta cuantizacion de Xylolabs, derivada de los pesos BF16 en GGUF del autor original, conserva una distribucion accesible bajo licencia Apache 2.0. El repositorio ocupa 8,9 GB e incluye un script (`lingdt_request.py`) con protocolo JSONL de una peticion por linea y una respuesta por linea, pensado para integrarse en pipelines de extraccion y clasificacion mas que para chat.
+El modelo trabaja con peticiones JSON por linea: recibe un estado o contenido, una lista de opciones o campos a extraer, y devuelve un JSON con el indice de la opcion elegida o los offsets de caracter del span. La arquitectura declarada en los tags es `bailing_moe_v3`, con codigo personalizado (`custom_code`). El repositorio pesa 8,9 GB y los pesos estan en formato safetensors.
 
-Segun los datos del autor de la cuantizacion, evaluados sobre 1.200 prompts (400 por tarea, mitad en ingles y mitad en chino) frente a los pesos BF16 originales en FP32, esta version MLX 8-bit obtiene una KL media de 0,0043 en tarea single y 0,0011 en multi, con una concordancia del 99,25 % y 93,50 % respectivamente, y un F1 de span exacto del 85,75 %.
+Su relevancia actual es practica: antdigital-ai cerro sus repositorios de la version 1.1, por lo que esta cuantizacion de terceros (junto con las variantes GGUF, MLX 4-bit y NVFP4 del mismo autor) constituye una via de acceso al modelo. La evaluacion publicada por Xylolabs compara la cuantizacion con los pesos BF16 del modelo original en FP32 sobre 1.200 prompts (400 por tarea, mitad ingles y mitad chino), con metricas de divergencia KL y acuerdo por tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_moe_v3 (MoE, segun tags del repositorio) |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Arquitectura | Transformer MoE (tag `bailing_moe_v3`, `custom_code`) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); el autor ofrece tambien GGUF Q8_0, Q5_K_M, Q4_K_M, MLX 4-bit y NVFP4 en repositorios separados |
-| Idiomas soportados | ingles y chino (en, zh) |
+| Tipos de cuantizacion | 8-bit (MLX); el autor publica tambien GGUF Q8_0, Q5_K_M, 5,18 GB y MLX 4-bit y NVFP4 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors para MLX (libreria `mlx`, codigo personalizado) |
+| Formato de pesos | safetensors (libreria MLX) |
+| Tamano del repositorio | 8,9 GB |
+| Modelo base | antdigital-ai/LingDT-Decision-Fast-1.1 |
+| Libreria | mlx |
+| Tareas | Decision (single/multi) y extraccion de spans |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los metadatos es `bailing_moe_v3`, un transformer de mezcla de expertos (MoE) con codigo personalizado (`custom_code`), lo que implica que la carga requiere confiar en el codigo incluido en el repositorio. No se dispone de informacion sobre el numero de parametros totales o activos, la longitud de contexto, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; todos esos datos figuran como no disponibles en la informacion proporcionada.
+La model card de esta cuantizacion no detalla el entrenamiento del modelo original. El tag de arquitectura `bailing_moe_v3` indica un transformer con mezcla de expertos, y el modelo requiere `custom_code`, lo que implica implementaciones especificas fuera de la arquitectura estandar de transformers. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
-La innovacion destacable de esta publicacion no esta en el entrenamiento, sino en la cuantizacion y el protocolo de uso. Los pesos se derivan de la version BF16 en GGUF de antdigital-ai y se convierten a 8 bits para MLX. El autor reporta que la cuantizacion se valido comparando la distribucion de salida frente a los pesos BF16 en FP32 mediante divergencia KL, con resultados de 0,0043 (single) y 0,0011 (multi), y con una concordancia de respuesta del 99,25 % y 93,50 %. El script `lingdt_request.py` define tres tareas (`single`, `multi`, `extract`) con opciones indexadas desde 0 y spans expresados como offsets de caracteres sobre el campo `content` (extremo final excluido), lo que convierte al modelo en una interfaz determinista de decision y extraccion en lugar de un generador libre.
+La informacion tecnica disponible se centra en el proceso de cuantizacion: los pesos se obtuvieron a partir del GGUF BF16 de antdigital-ai y se convirtieron a 8 bits para MLX. La evaluacion compara la salida del modelo cuantizado con la de los pesos BF16 en FP32 sobre 1.200 prompts (400 por tarea, mitad en ingles y mitad en chino), midiendo divergencia KL y tasas de acuerdo y F1. El modelo se ejecuto con un prompt por tarea sobre la build de MLX para Linux en CPU y no se ha probado aun en Mac.
 
 ## Capacidades
 
-- Seleccion de una opcion entre varias (`task: single`), devolviendo el indice de la opcion elegida.
-- Seleccion multiple de opciones (`task: multi`), devolviendo el conjunto de indices seleccionados.
-- Extraccion de spans nombrados (`task: extract`) sobre un campo `content`, con campos definidos por `name` y, opcionalmente, `description`; los spans se devuelven como offsets de caracteres.
-- Procesamiento bilingue de ingles y chino.
-- Interfaz JSONL: una peticion JSON por linea y una respuesta JSON por linea, adecuada para procesamiento por lotes.
-- No dispone de modo chat ni de generacion de texto libre; la model card indica explicitamente que no tiene chat mode.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Seleccion single: elige una opcion entre una lista numerada desde 0.
+- Seleccion multi: selecciona varias opciones de una lista.
+- Extraccion de spans: devuelve offsets de caracter (sin incluir el final) sobre el campo `content`, con soporte de campos con `description`.
+- Soporte bilingue: ingles y chino.
+- Interfaz JSONL: una peticion JSON por linea y una respuesta JSON por linea.
+- No dispone de modo chat ni de generacion de texto libre.
+- No se documenta soporte de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Clasificacion de tickets de soporte: enviar el texto del ticket como `state` con un conjunto cerrado de categorias en `options` y usar `task: single` para asignar la categoria; el formato JSONL permite procesar colas completas en lote sin parser de texto libre.
-- Enrutamiento de consultas en un sistema multiagente: usar `task: single` para decidir que agente o herramienta debe atender una peticion entre un conjunto fijo de opciones, aprovechando que la salida es un indice y no texto que haya que interpretar.
-- Extraccion de entidades en documentos: con `task: extract` y campos como `city`, `amount` o `date`, obtener offsets de caracteres directamente utilizables para resaltar o trocear el texto original en pipelines de procesamiento documental.
-- Moderacion y etiquetado multiple: con `task: multi`, marcar todas las categorias aplicables a un texto (por ejemplo, varios tipos de incidencia en un mismo mensaje), algo que una clasificacion de etiqueta unica no cubre.
-- Procesamiento de corpus bilingues ingles-chino: el soporte nativo de ambos idiomas permite aplicar el mismo pipeline de extraccion y decision a contenido en las dos lenguas sin modelos separados.
-- Evaluacion de opciones en cuestionarios o formularios: dado un enunciado y una lista de respuestas candidatas, seleccionar la correcta con `task: single`; util en generacion de datasets sinteticos o en validacion de preguntas.
-- Filtrado previo en pipelines de datos: decidir entre opciones como aceptar, revisar o descartar un registro antes de pasarlo a un modelo generativo mas costoso, reduciendo el coste total de inferencia.
+- Clasificacion de tickets de soporte: se pasa el texto del ticket como `state` y una lista de categorias como `options`; el modelo devuelve el indice de la categoria.
+- Enrutado de consultas en un pipeline: dado un mensaje de usuario y varias opciones de destinatario o departamento, el modelo selecciona la ruta sin necesidad de un LLM generativo.
+- Extraccion de entidades ligeras: con `task: "extract"` y campos como `city`, el modelo devuelve los offsets exactos del span, apto para resaltar o indexar entidades en buscadores.
+- Etiquetado de datos a gran escala: los 400 prompts por tarea de la evaluacion sugieren un uso de anotacion masiva de opciones y spans con un modelo dedicado y predecible.
+- Filtrado de contenido bilingue: sobre textos en ingles o chino, elegir entre opciones de clasificacion (por ejemplo, relevancia o categoria) en una etapa previa a un modelo mayor.
+- Procesamiento de formularios y documentos: extraccion de campos nombrados de texto estructurado en chino e ingles, con el control fino que dan los offsets de caracter.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa sobre 1.200 prompts (400 por tarea, mitad en ingles y mitad en chino) frente a los pesos BF16 de antdigital-ai en FP32. KL mas baja es mejor; la concordancia indica la frecuencia con la que el archivo da la misma respuesta que la referencia.
+Resultados comparados con los pesos BF16 en FP32 de antdigital-ai (KL y tasas de acuerdo; 1.200 prompts, 400 por tarea, mitad ingles y mitad chino):
 
 | Archivo | Tamano | Single KL | Multi KL | Single agreement | Multi agreement | Character F1 | Exact-span F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 8,64 GB | 0,0035 | 0,0016 | 99,00 % | 93,50 % | 97,95 % | 84,83 % |
-| antdigital-ai Q8_0 | 8,64 GB | 0,0042 | 0,0019 | 99,00 % | 94,75 % | 97,66 % | 83,96 % |
-| Xylolabs Q5_K_M | 5,96 GB | 0,0085 | 0,0032 | 97,75 % | 92,00 % | 97,06 % | 79,59 % |
-| antdigital-ai Q5_K_M | 5,96 GB | 0,0130 | 0,0055 | 98,25 % | 87,75 % | 96,29 % | 74,31 % |
-| Xylolabs 5.18GB | 5,18 GB | 0,0148 | 0,0053 | 98,00 % | 87,75 % | 95,97 % | 73,08 % |
-| antdigital-ai Q4_K_M | 5,18 GB | 0,0269 | 0,0108 | 96,00 % | 83,00 % | 94,80 % | 67,65 % |
-| Xylolabs MLX 8-bit | 8,89 GB | 0,0043 | 0,0011 | 99,25 % | 93,50 % | 97,95 % | 85,75 % |
+| Xylolabs Q8_0 | 8,64 GB | 0,0035 | 0,0016 | 99,00% | 93,50% | 97,95% | 84,83% |
+| antdigital-ai Q8_0 | 8,64 GB | 0,0042 | 0,0019 | 99,00% | 94,75% | 97,66% | 83,96% |
+| Xylolabs Q5_K_M | 5,96 GB | 0,0085 | 0,0032 | 97,75% | 92,00% | 97,06% | 79,59% |
+| antdigital-ai Q5_K_M | 5,96 GB | 0,0130 | 0,0055 | 98,25% | 87,75% | 96,29% | 74,31% |
+| Xylolabs 5,18 GB | 5,18 GB | 0,0148 | 0,0053 | 98,00% | 87,75% | 95,97% | 73,08% |
+| antdigital-ai Q4_K_M | 5,18 GB | 0,0269 | 0,0108 | 96,00% | 83,00% | 94,80% | 67,65% |
+| Xylolabs MLX 8-bit | 8,89 GB | 0,0043 | 0,0011 | 99,25% | 93,50% | 97,95% | 85,75% |
 
-Las filas GGUF proceden del repositorio GGUF de Xylolabs y de los archivos propios de antdigital-ai. El autor enlaza ademas `BENCHMARKS.md` con la tasa de acierto y dos graficos (KL media por tamano de archivo y F1 de span exacto por tamano de archivo). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Las filas GGUF corresponden al repositorio GGUF de Xylolabs y a los archivos propios de antdigital-ai. Los datos de acuerdo y F1 se presentan en BENCHMARKS.md del repositorio. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 8,9 GB, por lo que los pesos en 8 bits requieren del orden de 8,9 GB de memoria para cargarse; el autor no publica cifras de VRAM ni de memoria unificada necesaria en ejecucion.
-- El backend es MLX, orientado a Apple Silicon; la model card indica que se ejecuto con un prompt por tarea sobre la build de CPU de MLX para Linux y que todavia no se ha probado en un Mac.
-- No se documentan GPU recomendadas (A100, H100, RTX 4090 u otras) ni compatibilidad con CUDA; para CUDA existen las variantes GGUF y NVFP4 del mismo autor en repositorios separados.
-- No cabe en GPU consumer de 8 GB en esta cuantizacion de 8 bits; para equipos con menos memoria el autor ofrece MLX 4-bit y GGUF Q5_K_M (5,96 GB) y Q4_K_M (5,18 GB).
-- Opciones de despliegue: MLX con `mlx-lm==0.32.2` y `mlx==0.33.0` (versiones fijadas por el autor), mediante el script `lingdt_request.py` con `--backend mlx`; para GGUF, llama.cpp u otros runners compatibles con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo MLX 8-bit pesa 8,9 GB; los pesos en si ocupan ese orden de magnitud, por lo que se necesita al menos ~9-10 GB de memoria unificada o GPU dedicada para cargar el modelo completo.
+- El autor ejecuto el modelo con la build de MLX para Linux en CPU; no lo ha probado en Mac.
+- No cabe en consumer GPU de menos de 10 GB; seria necesario cuantizar a 4-bit (variante MLX 4-bit o ~5 GB en GGUF) para GPUs de 8 GB.
+- Opciones de despliegue: `mlx-lm` 0.32.2 y `mlx` 0.33.0 (requeridos por la guia), con el script `lingdt_request.py` incluido en el repositorio; para los formatos GGUF, llama.cpp o Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LingDT-Decision-Fast-1.1-MLX-8bit | no disponible | no disponible | Decision y extraccion de spans, en/zh, sin chat | Apache 2.0 | Hugging Face (Xylolabs) |
-| LingDT-Decision-Fast-1.1 (original, antdigital-ai) | no disponible | no disponible | Decision y extraccion de spans, en/zh | Apache 2.0 | Repositorios de la version 1.1 cerrados por el autor; pesos BF16 en GGUF citados como origen de esta cuantizacion |
-| LingDT-Decision-Fast-1.1-GGUF (Xylolabs) | no disponible | no disponible | Misma tarea, formatos Q8_0, Q5_K_M y Q4_K_M | Apache 2.0 | Hugging Face (Xylolabs) |
-| LingDT-Decision-Fast-1.1-MLX-4bit (Xylolabs) | no disponible | no disponible | Misma tarea, 4 bits para MLX | Apache 2.0 | Hugging Face (Xylolabs) |
+No se dispone de modelos comparables en la informacion proporcionada. como referencia funcional, la alternativa mas cercana son los demas formatos del mismo modelo:
 
-No se dispone de datos sobre modelos de terceros comparables en la misma categoria (modelos de decision y extraccion de spans bilingues) en la informacion proporcionada.
+| Variante | Tamano | Exact-span F1 | Single agreement | Licencia |
+|---|---:|---:|---:|---|
+| MLX 8-bit (esta) | 8,89 GB | 85,75% | 99,25% | Apache 2.0 |
+| Q8_0 GGUF | 8,64 GB | 84,83% | 99,00% | Apache 2.0 |
+| Q5_K_M GGUF | 5,96 GB | 79,59% | 97,75% | Apache 2.0 |
+| GGUF 5,18 GB | 5,18 GB | 73,08% | 98,00% | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: no genera texto libre ni mantiene conversaciones; solo responde a las tareas `single`, `multi` y `extract` con el protocolo JSONL documentado.
-- Solo soporta ingles y chino; no hay soporte declarado para castellano ni otros idiomas.
-- La arquitectura `bailing_moe_v3` requiere `custom_code`, por lo que la carga implica ejecutar codigo del repositorio y conviene revisarlo antes de usarlo en produccion.
-- Los repositorios de la version 1.1 del autor original (antdigital-ai) estan cerrados, lo que limita la trazabilidad y el soporte upstream; esta cuantizacion se deriva de los pesos BF16 en GGUF citados por Xylolabs.
-- El autor advierte de que la ejecucion se ha probado solo sobre la build de CPU de MLX para Linux y no en un Mac, por lo que el rendimiento en Apple Silicon no esta verificado.
-- La cuantizacion introduce desviaciones frente a los pesos BF16: en tarea multi la concordancia es del 93,50 % y el F1 de span exacto del 85,75 %, de modo que en extraccion hay una tasa no trivial de spans inexactos que conviene validar en el caso de uso concreto.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de los pesos ni los requisitos de memoria.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las obligaciones de atribucion y el archivo NOTICE incluido en el repositorio.
-- No se han publicado datos sobre sesgos, tasas de alucinacion en las tareas soportadas ni comportamiento fuera de dominio.
+- No tiene modo chat: cualquier intento de usarlo como modelo conversacional fallara.
+- Cubre unicamente dos tareas (seleccion de opciones y extraccion de spans) y solo en ingles y chino.
+- El modelo base de antdigital-ai (version 1.1) tiene sus repositorios cerrados; el mantenimiento depende de cuantizaciones de terceros como esta.
+- La cuantizacion a 8 bits introduce una divergencia medible respecto a FP32: KL de 0,0043 en seleccion simple y 0,0011 en multi, con una caida de acuerdo en multi (93,50% frente a 94,75% de la cuantizacion Q8_0 original).
+- No se ha probado en Mac a pesar de ser un formato MLX; solo se valido en Linux CPU.
+- La licencia Apache 2.0 permite uso comercial, pero el codigo personalizado (`custom_code`) debe revisarse y el NOTICE del repositorio ha de mantenerse.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible para este modelo; al ser un modelo de clasificacion y extraccion, los errores se manifiestan como eleccion de opcion incorrecta o spans mal delimitados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit
 - Modelo base: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.1
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/lingdt-decision-fast-1.1-mlx-8bit/
 - Variante GGUF: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-GGUF
 - Variante MLX 4-bit: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-4bit
 - Variante NVFP4: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-NVFP4
-- Benchmarks detallados: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit/blob/main/BENCHMARKS.md
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit/blob/main/BENCHMARKS.md
 - Licencia: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit/blob/main/LICENSE
-- Aviso de atribucion: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit/blob/main/NOTICE
+- NOTICE: https://huggingface.co/Xylolabs/LingDT-Decision-Fast-1.1-MLX-8bit/blob/main/NOTICE

@@ -2,84 +2,102 @@
 
 ## Resumen
 
-`hafeedtech/xor-pytorch` es un perceptron multicapa minimo entrenado en PyTorch para resolver la funcion logica XOR. Se trata de una red de nueve parametros: dos entradas, dos neuronas ocultas con activacion tanh y una neurona de salida con sigmoide. El autor lo publica como material didactico asociado a un articulo de su blog que explica el entrenamiento linea por linea.
+`hafeedtech/xor-pytorch` es un perceptron multicapa minimo de nueve parametros publicado por hafeedtech como material didactico para acompanar un articulo de su blog sobre la transicion del perceptron a la resolucion del problema XOR. No es un modelo de lenguaje: no genera texto, no procesa lenguaje natural y no tiene ventana de contexto. Su unica funcion es aproximar la tabla de verdad de la puerta logica XOR, un problema historicamente no separable linealmente y que sirve para ilustrar por que una capa oculta resulta imprescindible.
 
-No es un modelo de lenguaje ni un modelo fundacional: no tiene tokenizador, no procesa texto y su dominio se limita a las cuatro combinaciones binarias de la tabla de verdad de XOR. Su relevancia es pedagogica, ya que XOR es el ejemplo canonico de problema no separable linealmente que un perceptron simple no puede resolver y que una capa oculta de dos neuronas si puede aprenderse.
+La red tiene dos entradas, dos neuronas ocultas con activacion tanh y una neurona de salida con activacion sigmoide. Los pesos se distribuyen en un unico fichero `model.safetensors` con cuatro tensores (`hidden.weight`, `hidden.bias`, `output.weight`, `output.bias`), y el repositorio existe en dos variantes de framework, PyTorch y MLX, con nombres y formas de tensor identicos para que ambas librerias puedan leer el fichero de la otra.
 
-El repositorio ocupa 0,0 GB e incluye un unico archivo de pesos en formato safetensors con cuatro tensores. Existe una version equivalente entrenada con MLX (`hafeedtech/xor-mlx`) cuyos tensores comparten nombres y formas, de modo que ambos entornos de ejecucion pueden cargar el archivo del otro.
+Su relevancia es exclusivamente pedagogica y de utilidad practica muy acotada: sirve como ejemplo reproducible de entrenamiento completo, como banco de pruebas trivial de carga de ficheros safetensors desde el Hub y como caso de interoperabilidad entre frameworks. Con 37 descargas y 0 likes en el momento de la consulta, no existe evidencia de uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Perceptron multicapa (MLP): 2 entradas, 2 neuronas ocultas con tanh, 1 salida con sigmoide |
-| Parametros totales | 9 (segun la model card; el recuento del Hub figura como no verificado) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en float32 segun el ejemplo de uso |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | Perceptron multicapa (MLP) de 2 capas: 2 entradas, 2 neuronas ocultas con tanh, 1 salida con sigmoide |
+| Parametros totales | 9 (6 en `hidden`, 2 en `output`, 1 sesgo de salida; recuento segun la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica: no es un modelo de lenguaje ni procesa secuencias |
+| Tipos de cuantizacion | No disponible; los pesos se publican y consumen en float32 |
+| Idiomas soportados | No disponible (no gestiona lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (`model.safetensors`) |
+| Formato de pesos | safetensors (`model.safetensors`), con la libreria PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La red es un MLP de dos capas: `hidden.weight` (forma 2x2) y `hidden.bias` (2) para la capa oculta con tanh, y `output.weight` (1x2) y `output.bias` (1) para la salida con sigmoide. El total de parametros es 9, coherente con el titulo de la model card ("XOR, in nine parameters").
+La arquitectura es un MLP de dos capas sin normalizacion, dropout ni mecanismos de atencion: una proyeccion lineal de 2 a 2 dimensiones con sesgo, activacion tanh, y una proyeccion lineal de 2 a 1 con sesgo, activacion sigmoide. Con dos neuronas ocultas el modelo tiene capacidad suficiente para resolver XOR, aunque la model card advierte de que la inicializacion importa: con semilla 0, aproximadamente una de cada tres inicializaciones no aprende la funcion.
 
-El entrenamiento utilizo la tabla de verdad completa de XOR (4 ejemplos) en cada paso, durante 1000 epocas de descenso de gradiente con tasa de aprendizaje 0,5 y entropia cruzada binaria como funcion de perdida. La perdida paso de 0,695 a 0,008. Los pesos iniciales se generaron con semilla 0; el autor advierte de que aproximadamente uno de cada tres inicios aleatorios no aprende XOR con solo dos neuronas ocultas. No se mencionan tecnicas como RLHF, DPO ni decodificacion especulativa, que no aplican a este tipo de modelo. Las salidas documentadas sobre la tabla de verdad son 0,010 para (0,0), 0,994 para (0,1) y (1,0), y 0,011 para (1,1).
+El entrenamiento es puramente de gradiente descendente sobre la tabla de verdad completa (4 ejemplos, la misma en cada paso), durante 1000 epocas, con tasa de aprendizaje 0.5 y funcion de perdida de entropia cruzada binaria. La perdida pasa de 0.695 a 0.008. No hay datos masivos, ni dataset de lenguaje, ni fases de preentrenamiento, ajuste supervisado a gran escala, RLHF o DPO. No se menciona ningun mecanismo de decodificacion especulativa, atencion lineal ni innovacion tecnica al margen de la interoperabilidad de pesos entre PyTorch y MLX.
 
 ## Capacidades
 
-- Evaluacion de la funcion logica XOR sobre entradas binarias (0/1).
-- Clasificacion binaria con salida probabilistica en el rango (0,1) mediante sigmoide.
-- Inferencia en PyTorch y en MLX gracias a la compatibilidad de nombres y formas de los tensores.
-- No soporta generacion de texto, razonamiento, codigo, matematicas generales, vision, audio ni capacidades multilingues.
-- No soporta tool calling, function calling ni comportamiento de agente.
-- No dispone de modo de razonamiento ni de etiquetas think.
+- Aproximacion de la puerta logica XOR sobre entradas binarias: la model card reporta 0.010 para (0,0), 0.994 para (0,1), 0.994 para (1,0) y 0.011 para (1,1).
+- Inferencia numerica directa: dos operaciones matriciales con sesgo y dos activaciones, ejecutables en cualquier entorno con PyTorch.
+- Carga de pesos desde el Hub mediante `huggingface_hub` y `safetensors`, con nombres de tensor compartidos con la variante MLX (`hafeedtech/xor-mlx`).
+- Entrenamiento reproducible desde cero: la model card indica semilla 0, 1000 epocas, tasa 0.5 y entropia cruzada binaria.
+- Interoperabilidad de ficheros de pesos entre frameworks (PyTorch y MLX leen el mismo `model.safetensors`).
+- No dispone de generacion de texto, razonamiento simbolico general, codigo, matematicas, vision, audio, tool calling, function calling, capacidades de agente, modo de razonamiento extendido ni soporte multilingue. Cualquier capacidad distinta de aproximar XOR queda fuera del alcance del modelo.
 
 ## Casos de uso
 
-- Docencia de redes neuronales: ilustrar por que un perceptron simple no resuelve XOR y como una capa oculta de dos neuronas lo consigue. El modelo y su articulo asociado permiten reproducir el entrenamiento completo en pocas lineas.
-- Verificacion de un entorno de PyTorch o de un cargador de safetensors: con 9 parametros y un archivo diminuto, es una prueba rapida de que la descarga, la carga de tensores y las operaciones matriciales funcionan.
-- Prueba de interoperabilidad entre frameworks: al compartir nombres y formas con `hafeedtech/xor-mlx`, sirve para validar ida y vuelta de pesos entre PyTorch y MLX.
-- Ejemplo minimo en tutoriales de despliegue de modelos del Hub: descarga con `hf_hub_download`, carga con `safetensors.torch.load_file` y ejecucion en CPU sin dependencias de GPU.
-- Test unitario de pipelines de CI que verifican el acceso al Hub y la lectura de safetensors, usando un repositorio de tamano despreciable.
-- Demostracion de separabilidad lineal: comparar las cuatro salidas del modelo con las de un perceptron de una sola capa sobre la misma tabla de verdad.
+- Material didactico en cursos de redes neuronales: el modelo permite mostrar en clase por que un perceptron simple no puede resolver XOR y como dos neuronas ocultas con tanh si lo consiguen, cargando los pesos publicados y reproduciendo las predicciones de la tabla de forma inmediata.
+- Articulo tecnico paso a paso: sirve como acompanamiento ejecutable de la entrada del blog de hafeedtech sobre la transicion del perceptron a XOR, ya que la propia model card enlaza el codigo linea a linea publicado en GitHub.
+- Prueba de humo en pipelines de carga de safetensors: con cuatro tensores pequenos y nombres conocidos, es un candidato adecuado para verificar que un script descarga, valida y ejecuta ficheros safetensors antes de pasar a modelos de mayor tamano.
+- Demostracion de interoperabilidad entre frameworks: al compartir nombres y formas de tensor con `hafeedtech/xor-mlx`, permite comprobar que el mismo fichero de pesos produce las mismas salidas en PyTorch y en MLX.
+- Demo interactivo en navegador: la Spaces `hafeedtech/xor` permite cambiar entradas, leer los pesos y reiniciar el entrenamiento desde otra inicializacion, util como ejemplo de interfaz educativa de bajo coste.
+- Ejercicio de sensitividad a la inicializacion: reproducir el entrenamiento variando la semilla permite ilustrar el fenomeno que describe la model card, en la que una de cada tres inicializaciones no aprende XOR con solo dos neuronas ocultas.
+- Prueba de infraestructura de evaluacion: por su coste computacional practicamente nulo, puede usarse como modelo de referencia en tests unitarios de servidores de inferencia o de scripts de evaluacion que necesitan una salida determinista y verificable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la tabla de salidas del modelo sobre la tabla de verdad de XOR: 0,010, 0,994, 0,994 y 0,011 para (0,0), (0,1), (1,0) y (1,1) respectivamente, frente a los valores objetivo 0, 1, 1 y 0.
+No se han publicado resultados de benchmarks en la informacion disponible. No existen metricas tipo MMLU, HumanEval o GSM8K, que no aplican a este modelo. La unica medida publicada es la bondad de ajuste sobre la tabla de verdad XOR:
+
+| Entrada (x1, x2) | Objetivo XOR | Salida del modelo |
+|---|---|---|
+| (0, 0) | 0 | 0.010 |
+| (0, 1) | 1 | 0.994 |
+| (1, 0) | 1 | 0.994 |
+| (1, 1) | 0 | 0.011 |
+
+| Metrica de entrenamiento | Valor |
+|---|---|
+| Perdida inicial | 0.695 |
+| Perdida final | 0.008 |
+| Epocas | 1000 |
+| Tasa de aprendizaje | 0.5 |
+| Funcion de perdida | Entropia cruzada binaria |
+| Tasa de exito segun inicializacion | Aproximadamente 2 de cada 3 semillas (con dos neuronas ocultas) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula; 9 parametros en float32 ocupan 36 bytes, mas el espacio de trabajo de PyTorch.
-- GPU recomendadas: no se requiere GPU; es ejecutable en CPU en cualquier maquina.
-- Cabe en cualquier GPU de consumo y tambien en CPU sin aceleracion.
-- Opciones de despliegue: PyTorch (`torch`) y safetensors; MLX para Apple Silicon. No aplican vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponible; con 4 entradas el coste por inferencia es despreciable.
+- VRAM estimada para inferencia: inferior a 1 MB. Nueve parametros en float32 ocupan decenas de bytes; el consumo dominante es el propio runtime de PyTorch.
+- GPU recomendadas: ninguna en particular. El modelo cabe y se ejecuta de forma indistinta en CPU, en cualquier GPU consumer (por ejemplo, RTX 4090) o en GPU de centro de datos (A100, H100), sin que el hardware suponga diferencia apreciable.
+- Cabe en cualquier GPU consumer, incluidos portatiles con graficas integradas; el cuello de botella es la importacion de PyTorch, no el modelo.
+- Opciones de despliegue: ejecucion directa con PyTorch y safetensors, tal como muestra la model card. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a modelos de lenguaje y no aplicables a una red de este tipo.
+- Latencia y throughput: no disponibles de forma publicada. Cualquier medicion vendria dominada por el lanzamiento de las operaciones de PyTorch y no por el calculo del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hafeedtech/xor-pytorch | 9 (MLP 2-2-1) | no aplica | Resuelve XOR; perdida final 0,008 | AGPL-3.0 | Hugging Face |
-| hafeedtech/xor-mlx | 9 (mismos tensores) | no aplica | Misma red entrenada con MLX | no disponible | Hugging Face |
-| Perceptron simple de una capa | no disponible | no aplica | No resuelve XOR (no separable linealmente) | no disponible | no disponible |
-
-No hay datos de rendimiento comparables mas alla de la tabla de salidas sobre la tabla de verdad de XOR.
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento en XOR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `hafeedtech/xor-pytorch` | MLP 2-2-1 (tanh, sigmoide) | 9 | No aplica | Salidas 0.010 / 0.994 / 0.994 / 0.011 | AGPL-3.0 | Hugging Face, PyTorch safetensors |
+| `hafeedtech/xor-mlx` | MLP 2-2-1 equiva lente (mismos nombres de tensor) | 9 | No aplica | No disponible en la informacion proporcionada | No disponible | Hugging Face, variante MLX |
+| Perceptron simple | Una capa lineal | No disponible | No aplica | No puede resolver XOR | No aplica | Implementacion de referencia |
+| Redes de mas neuronas ocultas | MLP mayor | No disponible | No aplica | Resuelve XOR con mayor margen de inicializacion | No aplica | Implementacion de referencia |
 
 ## Limitaciones y advertencias
 
-- Modelo puramente didactico: solo conoce las cuatro entradas de la tabla de verdad y fue entrenado y comprobado sobre esos mismos datos, sin conjunto de validacion independiente.
-- Las respuestas a entradas fuera del dominio binario, como (0,5, 0,5), no tienen significado; el autor lo advierte explicamente.
-- Sesgos conocidos: no disponibles; el modelo no procesa datos del mundo real.
-- Riesgo de alucinacion en el sentido de generalizacion indebida: cualquier uso fuera de la tabla de verdad produce salidas sin garantia.
-- Entrenamiento no determinista en la practica: con dos neuronas ocultas, alrededor de uno de cada tres inicios nunca aprende XOR.
-- Licencia AGPL-3.0: es copyleft; su uso en obras derivadas o servicios en red puede obligar a liberar el codigo correspondiente. Conviene revisarlo antes de integrarlo en proyectos de produccion.
-- No apto para produccion como modelo de lenguaje, clasificador general ni componente de sistemas conversacionales.
+- Modelo exclusivamente didactico: la propia model card indica que conoce cuatro entradas y que se entreno y comprobo sobre la misma tabla de verdad, por lo que no hay evaluacion fuera de muestra.
+- Extrapolacion sin sentido: las respuestas a entradas fuera del dominio binario, como (0.5, 0.5), no tienen interpretacion.
+- Sensibilidad a la inicializacion: con dos neuronas ocultas, alrededor de una de cada tres inicializaciones no converge a la solucion XOR, segun la model card.
+- Alucinacion: no aplica en el sentido habitual, pero conviene advertir de que cualquier salida del modelo fuera de las cuatro combinaciones binarias es un artefacto de la interpolacion de una red de 9 parametros, no un resultado fiable.
+- Sin capacidades linguisticas ni de contexto: no dispone de ventana de contexto, tokenizador ni soporte multilingue.
+- Licencia AGPL-3.0: impone obligaciones de copyleft, incluido el deber de ofrecer el codigo fuente a los usuarios de servicios en red derivados. Conviene revisarla antes de reutilizar los pesos o el codigo en productos propietarios.
+- Uso en produccion: no recomendado para ninguna tarea de inferencia real. Su valor reside en la docencia, la demostracion y las pruebas de infraestructura.
+- Repositorio de tamano 0.0 GB y baja adopcion (37 descargas, 0 likes): no hay comunidad que valide mantenimiento o soporte.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hafeedtech/xor-pytorch
-- Version en MLX: https://huggingface.co/hafeedtech/xor-mlx
-- Articulo explicativo: https://hafeed.tech/writing/from-the-perceptron-to-xor/
-- Codigo en GitHub: https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor
+- Hugging Face: https://huggingface.co/hafeedtech/xor-pytorch
+- Variante en MLX: https://huggingface.co/hafeedtech/xor-mlx
+- Demo en el navegador: https://huggingface.co/spaces/hafeedtech/xor
+- Articulo asociado: https://hafeed.tech/writing/from-the-perceptron-to-xor/
+- Codigo fuente: https://github.com/hafeedtech/hafeed.tech/tree/main/packages/xor

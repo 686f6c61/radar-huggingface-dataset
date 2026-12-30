@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Raon-1-nano-tt-model es un paquete de despliegue, publicado por Xylolabs, que permite ejecutar el modelo base KRAFTON/Raon-1-nano sobre un acelerador Tenstorrent Blackhole en su variante P150. No se trata de una nueva generacion de modelos, sino de una distribucion de inferencia optimizada: incluye manifest, scripts y un servidor HTTP compatible con la API de OpenAI montado sobre `ttnn==0.83.0` y `tensix-runner`.
+Raon-1-nano-tt-model es un paquete de despliegue creado por Xylolabs que permite ejecutar el modelo de lenguaje KRAFTON/Raon-1-nano sobre un chip Blackhole P150 de Tenstorrent, mediante un servidor HTTP compatible con la API de OpenAI y el stack tensix-runner sobre ttnn 0.83.0. No se trata de un modelo entrenado desde cero, sino de un envoltorio de inferencia con pesos cuantizados en bfp8 y scripts de gestión (tt-model-manager) que simplifican la puesta en marcha.
 
-El paquete resuelve un problema concreto de infraestructura: llevar un modelo de generacion de texto a hardware Tenstorrent sin que el desarrollador tenga que compilar kernels ni gestionar la cache de TT-NN a mano. Los pesos se cargan cuantizados en bfp8 empaquetado (5,66 GB) desde el repositorio Xylolabs/Raon-1-nano-Tenstorrent-Tensix y se sirven a traves de `tt-model-manager`.
-
-Es relevante ahora porque amplia la disponibilidad de modelos abiertos en aceleradores alternativos a las GPU convencionales. La informacion publicada no detalla parametros totales, longitud de contexto nativa ni idiomas del modelo base; los unicos limites declarados son los del servidor (`max_num_seqs = 1`, `max_model_len = 4224`).
+El interés principal radica en su uso como puerta de entrada a inferencia de LLM en aceleradores no convencionales (Tensix/Blackhole) fuera del ecosistema CUDA. El bundle publica pesos empaquetados de 5,66 GB en bfp8, una plantilla de chat con modo de razonamiento desactivable mediante etiquetas think, y soporte de tool calling, todo bajo licencia apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base KRAFTON/Raon-1-nano; sin detalle arquitectonico en la informacion proporcionada) |
+| Arquitectura | Transformer (según el modelo base KRAFTON/Raon-1-nano; detalle no disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens en el servidor incluido (`max_model_len = 4224`) |
-| Tipos de cuantizacion | bfp8 empaquetado (`bfp8-packed/`) |
-| Idiomas soportados | no disponible (la ficha de Hugging Face indica "no disponibles") |
-| Licencia | Apache-2.0 (scripts y manifest); pesos bajo Apache-2.0 del modelo base |
-| Formato de pesos | bfp8 empaquetado para Tenstorrent; tamano de descarga 5,66 GB |
+| Longitud de contexto | 4224 tokens (max_model_len configurado en el servidor) |
+| Tipos de cuantizacion | bfp8 (bfp8-packed); cuantizacion GPTQ parcial según el repositorio tensix-bfp-gptq |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | bfp8-packed (5,66 GB); carga desde Xylolabs/Raon-1-nano-Tenstorrent-Tensix |
+| Modelo base | KRAFTON/Raon-1-nano (fine-tune) |
+| Motor de inferencia | tensix-runner sobre ttnn 0.83.0, servidor HTTP compatible OpenAI |
+| Hardware objetivo | Blackhole P150 (1 chip), TT-KMD >= 2.11, Linux x86_64 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna ni el proceso de entrenamiento del modelo base KRAFTON/Raon-1-nano. Lo que si se detalla es la capa de ejecucion: los pesos se almacenan en formato bfp8 empaquetado y se ejecutan con el runtime `ttnn` en version 0.83.0 sobre una unica chip Blackhole P150, mediante el proyecto `tensix-runner` de Xylolabs.
+El modelo subyacente es KRAFTON/Raon-1-nano, del que no se dispone en la información proporcionada de detalles sobre arquitectura interna, número de capas, dimensión de embeddings, número de parámetros ni composición del corpus de entrenamiento. Los tags del paquete sugieren un objetivo de cuantización en bfp8 junto con GPTQ (repo `tensix-bfp-gptq`), lo que implica un proceso de compresión de pesos destinado a ejecutarse sobre matrices Tensix de Blackhole.
 
-Un elemento tecnico destacable es la cache de kernels: en el primer arranque, TT-NN compila kernels por cada longitud de prompt y los guarda en `.tt-cache`, de modo que las ejecuciones posteriores con la misma longitud reutilizan esa compilacion. El despliegue se orquesta con `tt-model-manager`, que instala el bundle, provisiona SFPI 7.96.0 en el entorno virtual si es necesario y expone un servidor HTTP compatible con el cliente de OpenAI. No consta en la documentacion si el modelo base se entreno con RLHF, DPO o tecnicas equivalentes.
+El paquete de despliegue compila kernels TT-NN por cada longitud de prompt en un directorio `.tt-cache` en el primer arranque, lo que introduce una fase de calentamiento inicial proporcional al número de longitudes distintas de prompt que se vayan a servir. La plantilla de chat incorpora un modo de razonamiento desactivado por defecto que puede activarse enviando `"chat_template_kwargs": {"enable_thinking": true}` en la petición. No se documenta aquí si hubo RLHF, DPO o preentrenamiento con datos sintéticos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante un endpoint compatible con la API de OpenAI.
-- Soporte verificado de tool calling: el bundle incluye la comprobacion `tt-model check --tools`.
-- Descarga y arranque automatizados con `tt-model pull`, `tt-model serve`, `tt-model check` y `tt-model stop`.
-- Ejecucion sobre hardware Tenstorrent Blackhole P150 con una sola chip.
-- Provisionado automatico de dependencias (SFPI 7.96.0) en el entorno virtual del bundle.
-- Compatibilidad con agentes de programacion mediante un prompt de arranque predefinido.
-- Capacidades multimodales, de audio, de thinking mode o razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Generación de texto en formato chat, con plantilla conversacional multirronda.
+- Modo de razonamiento opcional mediante etiquetas think (desactivado por defecto, activable por petición).
+- Soporte de tool calling / function calling, con devolución de tipos de argumento según el changelog del 30 de diciembre de 2026.
+- Streaming de respuestas con soporte de listas y ocultación de cadenas de parada.
+- Servidor HTTP compatible con la API de OpenAI para integración directa en clientes existentes (vLLM-like).
+- Número de secuencias simultáneas limitado a 1 (`max_num_seqs = 1`), lo que implica procesamiento estrictamente secuencial.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent en laboratorio: un equipo que quiera medir el rendimiento real de una P150 puede levantar el servidor en minutos con `tt-model serve` y atacar el endpoint desde cualquier cliente compatible con OpenAI, sin escribir kernels TT-NN.
-- Prototipado con agentes de programacion: el prompt de arranque permite que un agente de codigo descargue, sirva y valide el modelo de forma autonoma, util para pruebas de integracion continua sobre hardware no NVIDIA.
-- Pruebas de tool calling en pipelines propios: la verificacion `tt-model check --tools` sirve como smoke test para confirmar que el servidor responde correctamente a llamadas de herramientas antes de integrarlo en una aplicacion.
-- Banco de pruebas para cuantizacion bfp8: al estar ya cuantizado en bfp8 empaquetado, el paquete permite comparar calidad de salida con otras variantes del mismo modelo base sin tener que reproducir el proceso de cuantizacion.
-- Entornos de desarrollo con acceso limitado a GPU: cualquier estacion Linux x86_64 con una P150 y TT-KMD 2.11 o superior puede sustituir una estacion NVIDIA para tareas de prueba de prompts y prompts largos de hasta 4.224 tokens.
-- Investigacion en inferencia de un solo flujo: por sus limites de un unico request concurrente, encaja en experimentos de latencia por peticion y en estudios de rendimiento de decodificacion secuencial sobre Blackhole.
-- Caché precompilada para cargas repetidas: en escenarios donde el mismo conjunto de longitudes de prompt se consulta muchas veces, el `.tt-cache` generado tras el primer arranque evita recompilaciones y reduce el tiempo de respuesta.
+- Servidor de perfil bajo en hardware Tenstorrent: despliegue de un asistente conversacional interno en un único chip Blackhole P150 sin GPU CUDA, con `tt-model serve` exponiendo un endpoint OpenAI que encaja con clientes como LangChain, Continue o SDK de OpenAI.
+- Prototipado de pipelines de agentes con tool calling: el paquete soporta verificación directa de funciones mediante `tt-model check --tools`, útil para testear integraciones de function calling antes de migrar a un servidor de producción.
+- Investigación en cuantización bfp8 sobre Tensix: al ser un bundle reproducible con pesos bfp8 packed y kernels compilados por longitud de prompt, sirve como base experimental para medir precisión y overhead de compilación frente a cuantizaciones fp16/bf16.
+- Evaluación de rendimiento en arquitecturas no CUDA: útil para equipos que comparan latencia y precisión de un LLM pequeño en Blackhole frente a A100/H100 o GPU de consumo, con el benchmark publicado en el repo Tenstorrent-Tensix.
+- Asistente personal offline con ventana de 4224 tokens: adecuado para consultas cortas, resumen de documentos breves o clasificación puntual en un entorno de laboratorio sin conexión a Internet.
+- Servicio de clasificación o extracción estructurada de baja concurrencia: con una sola secuencia activa y tool calling funcional, puede atender tareas de extracción de campos a partir de formularios cortos expedidos por lotes externos.
+- Test de integración de tt-model-manager: el paquete incluye manifiesto y scripts pull/serve/check/stop, por lo que puede servir como caso de referencia para validar despliegues en Blackhole P150 en CI o en entornos de evaluación de hardware Tenstorrent.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha de Xylolabs/Raon-1-nano-Tenstorrent-Tensix para las mediciones de rendimiento y los informes de precision, pero esos datos no se han facilitado en el material disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a Xylolabs/Raon-1-nano-Tenstorrent-Tensix para las mediciones de rendimiento y precisión, pero no las reproduce; no se han podido consultar desde esta ficha.
 
 ## Requisitos de hardware
 
-- Acelerador obligatorio: una chip Tenstorrent Blackhole P150. No se contemplan otras configuraciones en la informacion publicada.
-- Memoria: los pesos en bfp8 empaquetado ocupan 5,66 GB; no se ha publicado un desglose de VRAM adicional para la cache KV ni para los buffers del runtime.
-- GPU consumer: no aplicable. El paquete esta compilado para Tenstorrent y no se puede ejecutar en GPU NVIDIA o AMD convencionales.
-- Sistema operativo y software: Linux x86_64, TT-KMD >= 2.11, `ttnn==0.83.0`, `tt-model-manager` y SFPI 7.96.0 (provisionado automaticamente si falta).
-- Opciones de despliegue: `tt-model serve` sobre el puerto indicado (20000 en el quickstart) exponiendo un servidor HTTP compatible con OpenAI. No se mencionan vLLM en ejecucion local, llama.cpp, Ollama ni TGI (la etiqueta `vllm` aparece en los tags del repositorio, pero no se documenta su uso en la model card).
-- Latencia y throughput: no disponibles. Si se menciona el coste de la primera compilacion de kernels TT-NN por longitud de prompt.
+- VRAM/DRAM: no aplica en el sentido tradicional; el modelo se ejecuta sobre 1 chip Blackhole P150 con pesos bfp8 packed de 5,66 GB.
+- GPU recomendadas: no usa GPU; requiere chip Tenstorrent Blackhole P150. No es compatible con CUDA (A100, H100, RTX 4090).
+- Sistemas de consumo: no es desplegable en GPU de consumo; el hardware mínimo es un Blackhole P150 (producto QuietBox2 en los tags).
+- Sistema operativo y drivers: Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (provisionado por `install.sh` en el venv del bundle), ttnn 0.83.0.
+- Opciones de despliegue: `tt-model serve` con servidor HTTP compatible OpenAI, `max_num_seqs = 1`, `max_model_len = 4224`. No soporta vLLM, llama.cpp, Ollama ni TGI fuera del binario del bundle.
+- Latencia y throughput: no disponibles. La primera ejecución compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que añade latencia de arranque proporcional al número de longitudes de prompt distintas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Hardware objetivo | Contexto en servidor | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Raon-1-nano-tt-model | Tenstorrent Blackhole P150 | 4.224 tokens | bfp8 empaquetado | Apache-2.0 | Hugging Face |
-| KRAFTON/Raon-1-nano (modelo base) | No especificado en la informacion disponible | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Xylolabs/Raon-1-nano-Tenstorrent-Tensix (pesos) | Tenstorrent Blackhole P150 | No aplica (repositorio de pesos) | bfp8 empaquetado | Apache-2.0 | Hugging Face |
+| Xylolabs/Raon-1-nano-tt-model | no disponible | 4224 tokens | Blackhole P150 (1 chip) | Apache-2.0 | Hugging Face, bundle tt-model |
+| KRAFTON/Raon-1-nano (modelo base) | no disponible | no disponible | GPU estándar | Apache-2.0 | Hugging Face |
+| Xylolabs/Raon-1-nano-Tenstorrent-Tensix (pesos) | no disponible | no disponible | Blackhole P150 | Apache-2.0 (herencia del base) | Hugging Face |
 
-No se dispone de informacion sobre otros modelos de la misma categoria desplazados en hardware Tenstorrent ni sobre comparaciones de rendimiento con alternativas. No disponible.
+No se dispone de información sobre modelos de terceros comparables (mismo tamaño o misma tarea sobre hardware Tenstorrent) en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Servidor de un solo request: `max_num_seqs = 1`, por lo que no admite concurrencia y no es adecuado para produccion con trafico paralelo.
-- Ventana corta en el servidor: `max_model_len = 4224` tokens, inferior a la de muchos modelos de generacion actuales.
-- Latencia de arranque: el primer lanzamiento compila kernels TT-NN por longitud de prompt en `.tt-cache`; las primeras peticiones de longitudes nuevas son mas lentas.
-- Dependencia de hardware especifico: requiere una Blackhole P150 y TT-KMD >= 2.11; no hay ruta de ejecucion en GPU convencional.
-- Licencia: los scripts y el manifest son Apache-2.0 y los pesos heredan la licencia Apache-2.0 de KRAFTON/Raon-1-nano, que permite uso comercial con las obligaciones de atribucion habituales; conviene revisar el modelo base para condiciones adicionales no recogidas aqui.
-- Sesgos y riesgo de alucinacion: no hay documentacion publicada al respecto; al ser un derivado del modelo base, los sesgos y tasas de alucinacion dependen de este.
-- Idiomas: no se ha publicado la lista de idiomas soportados.
-- Marca: el proyecto es comunitario e independiente y no cuenta con afiliacion, respaldo ni patrocinio de Tenstorrent Inc.; "Tenstorrent", "Tensix", "Blackhole" y "Wormhole" son marcas de Tenstorrent Inc.
-- Metricas de rendimiento: no se han publicado tablas de benchmarks en la informacion disponible, por lo que no se debe asumir ninguna cifra de precision o velocidad.
+- Concurrencia limitada a 1 petición simultánea (`max_num_seqs = 1`), por lo que no es adecuado como backend multiusuario sin replicación.
+- Ventana de contexto reducida a 4224 tokens; descarta casos de uso con documentos largos o conversaciones extendidas.
+- El primer arranque compila kernels TT-NN específicos por longitud de prompt en `.tt-cache`, lo que produce latencia inicial y puede consumir espacio en disco de forma acumulativa.
+- Requiere Linux x86_64, driver TT-KMD >= 2.11 y el paquete SFPI 7.96.0; no funciona en macOS, Windows ni en entornos sin chip Tenstorrent.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingüe.
+- No afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent.
+- Riesgo de alucinación no evaluado en la información disponible; el modelo base y el proceso de cuantización bfp8 pueden degradar precisión frente al checkpoint original (no se publican cifras aquí).
+- Licencia Apache-2.0 en scripts y manifiesto; los pesos heredan la licencia de KRAFTON/Raon-1-nano (apache-2.0). Es responsabilidad del usuario verificar la licencia del modelo base antes de uso comercial.
+- No se han documentado sesgos ni evaluaciones de seguridad en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-tt-model
+- Pesos Tenstorrent-Tensix: https://huggingface.co/Xylolabs/Raon-1-nano-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Repositorio de pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Raon-1-nano-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/400dfc5584eef7a2ea84ad40adff19a0afa6d3b6
-- tensix-bfp-gptq (recursos graficos): https://github.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/raon-1-nano-tt-model/
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/5d1b86997567325370c8ed38b3a2eea6120818a8
+- Repositorio tensix-bfp-gptq (referenciado por las imágenes del banner): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AB1817/prguard-detector",
+  "slug": "ab1817-prguard-detector",
+  "author": "AB1817",
+  "url": "https://huggingface.co/AB1817/prguard-detector",
+  "created_at": "2026-12-29T12:39:34.000Z",
+  "updated_at": "2026-12-29T13:09:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "base_model:microsoft/unixcoder-base",
+    "base_model:quantized:microsoft/unixcoder-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 501632368,
+  "storage_human": "502 MB",
+  "context_length": null,
+  "base_model": "microsoft/unixcoder-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

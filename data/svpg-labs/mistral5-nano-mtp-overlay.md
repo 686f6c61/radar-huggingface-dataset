@@ -2,115 +2,99 @@
 
 ## Resumen
 
-SVPG-Labs/mistral5-nano-mtp-overlay es un conjunto de pesos auxiliares (overlay) para decodificacion especulativa sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, de arquitectura Mixture of Experts con 95.000 millones de parametros totales y 7.000 millones activos. El paquete lo publica el usuario SVPG-Labs y contiene un predictor MTP (multi-token prediction) afinado, una variante con fusion de trunk EAGLE-3 y una lista corta de vocabulario de borrador FR-Spec de 32.768 tokens.
+SVPG-Labs/mistral5-nano-mtp-overlay es un conjunto de pesos complementarios (overlays) para decodificación especulativa sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo MoE de 95 000 millones de parámetros totales y 7000 millones activos. El repositorio lo publica SVPG-Labs y se distribuye bajo la licencia Mistral 5 Ecosystem Open-Weight License.
 
-El problema que resuelve es acelerar la inferencia del modelo base sin alterar su distribucion de salida: los tokens propuestos por el predictor se verifican contra el modelo base mediante coincidencia greedy exacta o muestreo de rechazo sin perdida, de modo que la calidad se preserva con una deriva KL de 0. El repo ocupa solo 0,4 GB, frente a los cientos de gigabytes del modelo base.
+El paquete no es un modelo independiente: modifica únicamente el predictor de borrador (capas mtp_layers.0 y, opcionalmente, fusión de tronco EAGLE-3) del motor de inferencia chonkengine-dual-sparks. Cada token propuesto se verifica contra el modelo base sin cambios mediante coincidencia greedy exacta o muestreo de rechazo sin pérdida, de modo que la distribución de salida se preserva con una deriva KL declarada de 0.
 
-Es relevante ahora porque demuestra que, en hardware de memoria unificada como DGX Spark (GB10, 273 GB/s), un overlay Pure-MTP de 148 MB supera a la variante EAGLE-3 en aceptacion en vivo y en rendimiento agregado, con 137,06 tok/s a B=1 en TP=2, al eliminar el coste fijo de 0,24 ms por paso que introduce la fusion EAGLE-3.
+Su relevancia radica en que mejora el rendimiento de decodificación sin coste adicional de memoria ni latencia de tronco: el overlay principal ocupa 154 MB en safetensors e incluye un mapa de vocabulario de borrador ordenado por frecuencia de 32 768 tokens, lo que permite acelerar la generación en configuraciones de dos DGX Spark con tensor parallelism 2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Overlay de decodificacion especulativa (predictor MTP; fusion EAGLE-3 opcional) sobre modelo base MoE |
-| Parametros totales | No disponible para el overlay; modelo base: 95B (A7B, 7B activos) |
-| Parametros activos | 7B en el modelo base |
-| Longitud de contexto | Hasta 1M en el benchmark de produccion del autor (modelo base y 32K FR-Spec draft shortlist) |
-| Tipos de cuantizacion | NVFP4 QAT (block-16 straight-through); GDP Q5 para el modelo base en produccion |
-| Idiomas soportados | No disponibles oficialmente; el entrenamiento cubre ingles, aleman y frances |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia de pesos abiertos del ecosistema Mistral 5) |
-| Formato de pesos | safetensors (overlays); mapa FR-Spec en binario int32 little-endian |
+| Arquitectura | Overlay de decodificación especulativa (MTP + fusión opcional EAGLE-3) sobre modelo base MoE NemoChonk-Nano-95B-A7B-Preview |
+| Parametros totales | No disponible para el overlay; el modelo base declara 95B (nombre del checkpoint) |
+| Parametros activos | No disponible para el overlay; el modelo base declara A7B (aproximadamente 7B activos) |
+| Longitud de contexto | Hasta 1M en las pruebas descritas del motor (contexto del modelo base: no disponible) |
+| Tipos de cuantizacion | NVFP4 4/6 (QAT con bloques de 16), BF16 para el overlay; cuantizaciones del modelo base: no disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (license: other) |
+| Formato de pesos | safetensors (mtp_overlay.safetensors de 154 MB y eagle3_mtp_overlay.safetensors de 211 MB) y binario int32 little-endian (frspec_32k.bin de 128 KB) |
 
 ## Arquitectura y entrenamiento
 
-El overlay modifica unicamente el predictor de borrador (`mtp_layers.0`) y, en la variante EAGLE-3, la fusion de trunk. `mtp_overlay.safetensors` (148 MB) incluye 18 tensores `mtp_*` afinados mas un `mtp_id_map` embebido de tipo `I32[32768]` que actua como lista corta FR-Spec. `eagle3_mtp_overlay.safetensors` (201 MB) anade 4 tensores de fusion EAGLE-3 (`L12/L26/L39` hacia `eagle3_fc_fuse`). `frspec_32k.bin` (128 KB) es un mapa de vocabulario de borrador ordenado por frecuencia, utilizable con pesos MTP originales sin overlay afinado.
+El overlay actúa sobre el predictor de borrador multi-token (MTP), que propone tokens candidatos que luego valida el modelo base. Incluye 18 tensores mtp_* ajustados finamente y un mapa mtp_id_map de tipo I32 con 32 768 entradas que define una lista corta de vocabulario de borrador ordenada por frecuencia (FR-Spec). La variante EAGLE-3 añade 4 tensores de fusión (L12, L26 y L39 hacia eagle3_fc_fuse).
 
-El entrenamiento se realizo sobre volcados de caracteristicas del profesor Wave E Q5/Q6: 1.181 conversaciones on-policy de Mistral 5 Nano, 1,66 millones de tokens repartidos en 11 dominios (generacion de codigo, edicion de codigo, LiveCodeBench, HumanEval, llamadas a herramientas, revision de codigo, informes de incidentes, matematicas, prosa en ingles, aleman y frances). Se empleo destilacion KL top-K sobre el vocabulario completo de 262K tokens, desenrollado HASS de profundidad 3 y QAT NVFP4 con bloque de 16, siguiendo `quantize_bf16_to_nvfp4_auto`.
+El entrenamiento de la versión v3 (run_j_32k_v3) usa el objetivo ShortlistTop32MinPLossFunction, que combina aceptación de Leviathan sobre la lista corta Top-32 con min_p=0.005, aceptación esperada por fila (E_lev) para profundidades d=2 y d=4, decaimiento de pesos L2-SP hacia el MTP original, dropout residual, HSGD, desenrollado desacoplado de d=4, variación de fragmentos (chunk jitter) y QAT con NVFP4 4/6 en bloques de 16 con estimador directo, coherente con la función CUDA quantize_bf16_to_nvfp4_46. El checkpoint final es un model soup con pesos 0.40 exp2 + 0.40 exp4 + 0.20 v2.
 
 ## Capacidades
 
-- Decodificacion especulativa con verificacion exacta contra el modelo base: coincidencia greedy o rechazo sin perdida (0 KL).
-- Predictor MTP afinado de hasta profundidad 3 (desenrollado HASS), con aceptacion en `d0` de 0,6876 en evaluacion offline.
-- Lista corta de borrador FR-Spec de 32.768 tokens embebida en el overlay.
-- Variante EAGLE-3 con fusion de trunk a tres niveles (capas 12, 26 y 39) para hosts de un solo GPU con mayor ancho de banda.
-- Integracion nativa en chonkengine-serve mediante `--mtp-overlay` o la variable `CHONKENGINE_MTP_OVERLAY`, con verificacion por hash entre rangos TP.
-- Compatibilidad con despliegue distribuido TP=2 en doble DGX Spark (interfaz de red `tp-master`).
-- Cobertura de dominios: generacion y edicion de codigo, benches de codigo, llamadas a herramientas, prosa, matematicas y multilingue (ingles, aleman, frances).
-- No es un modelo generativo independiente: no aporta capacidades de vision, audio ni tool calling por si mismo, sino que acelera al modelo base.
+- Decodificación especulativa de múltiples tokens consecutivos (hasta profundidad 4 en las evaluaciones) con verificación exacta contra el modelo base.
+- Mapa de vocabulario de borrador FR-Spec de 32 768 tokens reutilizable de forma independiente con pesos MTP originales.
+- Fusión opcional de características del tronco EAGLE-3 (capas 12, 26 y 39) para hosts de mayor ancho de banda.
+- Integración con cuantización NVFP4 y tensor parallelism 2 en el motor chonkengine-dual-sparks.
+- Comprobación de integridad del overlay al arranque: el motor calcula el hash y rechaza la ejecución si los rangos no coinciden.
+- Capacidades del modelo base (generación de texto, razonamiento, código, tool calling o multilingüismo): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia LLM a baja concurrencia: en despliegues B=1 (como atencion o generacion interactiva) el overlay Pure-MTP eleva el rendimiento de 135,00 a 137,06 tok/s en doble DGX Spark frente a los pesos MTP originales.
-- Generacion de codigo en produccion: con mediana de 147,9 tok/s en `codegen` (frente a 140,1 tok/s del baseline), el overlay es adecuado para completado asistido en IDE y pipelines de revision automatizada.
-- Razonamiento matematico en lote pequeno: mediana de 158,6 tok/s en `math` frente a 147,5 tok/s, util para asistentes de resolucion paso a paso en contextos interactivos.
-- Agentes con llamadas a herramientas: mediana de 225,6 tok/s en tareas `tool` frente a 214,2 tok/s, lo que reduce la latencia percibida en bucles de multi-step reasoning.
-- Experimentacion con decodificacion especulativa en investigacion: el repo publica el codigo de entrenamiento (`scripts/train_eagle3_mtp.py`) y permite comparar Pure-MTP frente a EAGLE-3 bajo condiciones identicas.
-- Ajuste de aceptacion sin reentrenar el modelo base: con `frspec_32k.bin` se mejora la aceptacion del borrador (0,6762 a 0,6876 en `d0`, `lev15`) usando pesos MTP originales y un mapa de 32.768 tokens.
-- Despliegues con presupuesto de VRAM ajustado: `mtp_overlay.safetensors` no anade memoria densa extra frente al modelo base, mientras que EAGLE-3 consume 45 MB adicionales por rango y 0,24 ms/step de latencia.
+- Servicio de inferencia de baja latencia en dos DGX Spark: se instala el overlay con --tp-size 2 y se obtiene un incremento medido del 6,1 % en decodificación agregada a B=1 (de 154,25 a 163,72 tok/s), sin VRAM extra.
+- Despliegue a gran lote (B=8): el aumento de aceptación MTP (de 0,472 a 0,494) eleva el rendimiento total de 389,1 a 412,8 tok/s con la build Wave 2, y hasta 443 tok/s (448 de pico) con la build Wave 3.
+- Investigación comparativa de métodos especulativos: la variante eagle3_mtp_overlay.safetensors permite contrastar Pure-MTP frente a EAGLE-3 en hosts de GPU única con cableado hacia fusiones de tronco.
+- Generación de código y edición de código en producción: las pruebas reportan 174,0 tok/s en codegen y 208,1 tok/s en codeedit a B=1, con un 29,9 tok/s de mejora en edición de código.
+- Cargas de trabajo de razonamiento matemático y automatización de infraestructura: el overlay alcanza 188,1 tok/s en matemáticas y 150,1 tok/s en tareas de infraestructura a B=1 en la evaluación pareada.
+- Uso de lista corta de borrador independiente: cargando frspec_32k.bin mediante CHONKENGINE_MTP_ID_MAP se puede aplicar el mapa Top-32 a los pesos MTP stock sin desplegar el overlay completo.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos experimentos: evaluacion offline sobre `eval_v3` (107.894 tokens de asistente, 11 dominios, NVFP4 QAT y FR-Spec 32K) y benchmark en vivo con doble DGX Spark TP=2.
+Evaluación offline con datos retenidos (eval.eag, NVFP4 + TP=2 QAT, frspec_32k.bin v2):
 
-Evaluacion offline:
+| Variante | Greedy E_tok_d3 | Greedy E_tok_d4 | Aceptación T=1.0, sharp=1.5 (d0..d3) | E_lev_d2 | E_lev_d3 | B8 macro E_d3 |
+|---|---:|---:|---|---:|---:|---:|
+| v2 anterior (run_i_32k_v2) | 2,3740 | 2,5417 | 0,6973 / 0,5951 / 0,5365 / 0,4975 | 2,1123 | 2,3349 | 2,2276 |
+| mtp_overlay.safetensors (v3) | 2,3865 (+0,0125) | 2,5606 (+0,0189) | 0,6995 / 0,5996 / 0,5421 / 0,5042 | 2,1189 | 2,3463 (+0,0114) | 2,2345 |
 
-| Variante | Sobrecoste trunk | `d0` accept (`lev15`) | `kl_d0` | `E_lev_sharp15_d3` | `E_tok_d3` (greedy) |
-|---|---:|---:|---:|---:|---:|
-| Stock MTP + FR-Spec 32K | 0,00 ms/step | 0,6762 | 1,0252 | 2,2401 | 2,280 |
-| `eagle3_mtp_overlay` | +0,24 ms/step | 0,6863 | 0,8822 | 2,3120 | 2,357 |
-| `mtp_overlay` (recomendado) | 0,00 ms/step | 0,6876 | 0,8704 | 2,3054 | 2,351 |
+Prueba A/B en vivo con dos DGX Spark, TP=2, binario Wave 2, --spec auto, contexto de 1M y 3 repeticiones:
 
-Benchmark en vivo, TP=2, 3 repeticiones, `--spec auto`, contexto 1M, GDP Q5 con cabeza Q6:
-
-| Metrica | Stock + FR-Spec | `eagle3_mtp_overlay` | `mtp_overlay` |
+| Metrica | v2 anterior | v3 | Delta |
 |---|---:|---:|---:|
-| `B=1` decode agregado (7 tareas x 3 rep) | 135,00 tok/s | 133,48 tok/s | 137,06 tok/s |
-| `B=1` media de tokens/step | 2,161 | 2,229 | 2,258 |
-| `B=1` latencia media por step | 14,77 ms | 15,33 ms | 14,87 ms |
-| `B=1` aceptacion MTP en vivo | 0,4419 | 0,4272 | 0,4432 |
-| `B=1` mediana `codegen` | 140,1 tok/s | 140,4 tok/s | 147,9 tok/s |
-| `B=1` mediana `math` | 147,5 tok/s | 147,8 tok/s | 158,6 tok/s |
-| `B=1` mediana `tool` | 214,2 tok/s | 209,5 tok/s | 225,6 tok/s |
-| `B=2` throughput total (mediana / media) | 173,3 / 175,1 tok/s | 167,7 / 168,3 tok/s | 180,2 / 179,3 tok/s |
-| `B=4` throughput total (mediana / media) | 243,9 / 241,4 tok/s | 237,1 / 234,3 tok/s | 235,4 / 239,0 tok/s |
-| `B=8` throughput total (mediana / media) | 334,3 / 334,4 tok/s | 322,4 / 324,3 tok/s | 333,5 / 333,6 tok/s |
+| Decodificación agregada B=1 (7 tareas x 3 reps) | 154,25 tok/s | 163,72 tok/s | +9,47 tok/s (+6,1 %) |
+| prose / codegen / codeedit a B=1 | 115,9 / 165,2 / 178,2 | 129,8 / 174,0 / 208,1 | +13,9 / +8,8 / +29,9 |
+| infra / math a B=1 | 142,1 / 177,9 | 150,1 / 188,1 | +8,0 / +10,2 |
+| Rendimiento total B=8 (T=1.0, 3 reps) | 389,1 tok/s | 412,8 tok/s | +23,7 tok/s (+6,1 %) |
+| Media de tokens por paso / aceptación MTP a B=8 | 9,872 / 0,472 | 10,449 / 0,494 | +0,577 / +2,2 puntos |
 
-Por dominio, `mtp_overlay` mejora `E_lev_sharp15_d3` en 10 de 11 dominios: `infra` (+0,2465), `he` (+0,1782), `tool` (+0,1448), `edit` (+0,1267), `german` (+0,0766), `review` (+0,0475), `prose` (+0,0409), `french` (+0,0334), `codegen` (+0,0219), `lcb` (+0,0216), y `math` queda practicamente plano (-0,0020).
+Con la build Wave 3 del motor (blood-rewrite) y el mismo checkpoint v3 se reportan 166 tok/s a B=1, 214 tok/s a B=2, 307 tok/s a B=4 y 443 tok/s (448 de pico) a B=8 en dos DGX Spark con contexto de 1M, con 0 salidas inválidas en spec_check.py.
 
 ## Requisitos de hardware
 
-- El overlay anade 148 MB (`mtp_overlay.safetensors`) o 201 MB (`eagle3_mtp_overlay.safetensors`); la VRAM de inferencia la determina el modelo base de 95B, no disponible en detalle en la informacion proporcionada.
-- EAGLE-3 anade 45 MB de memoria densa por rango y 0,24 ms/step de latencia; Pure-MTP anade 0 MB y 0,00 ms/step.
-- Hardware de referencia del autor: doble DGX Spark (GB10, memoria unificada de 273 GB/s) con TP=2, y mencionados RTX PRO 6000 y hosts de un solo GPU de mayor ancho de banda para la variante EAGLE-3.
-- Engine de despliegue: `chonkengine-serve` con `--mtp-overlay` o `CHONKENGINE_MTP_OVERLAY`; tambien `CHONKENGINE_MTP_ID_MAP` para usar solo FR-Spec con pesos MTP originales.
-- Rendimiento en doble DGX Spark TP=2: 137,06 tok/s a B=1, 180,2 tok/s a B=2, 235,4 tok/s a B=4 y 333,5 tok/s a B=8 (medianas de 3 repeticiones).
-- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Overlay principal (154 MB): 0 MB adicionales de VRAM según la model card; 0,00 ms/paso de latencia extra de tronco.
+- Variante EAGLE-3 (211 MB): añade 45 MB de pesos densos replicados por rango y aproximadamente +0,24 ms por paso de verificación de tronco en memoria unificada GB10 (273 GB/s por Spark).
+- Hosts recomendados: dos DGX Spark para el overlay principal con TP=2; la variante EAGLE-3 se orienta a GPU única de mayor ancho de banda, como RTX PRO 6000.
+- GPU de consumo: no disponible.
+- Despliegue: servidor chonkengine-serve del repositorio totally-tim/chonkengine-dual-sparks, con variables CHONKENGINE_MTP_OVERLAY o CHONKENGINE_MTP_ID_MAP y carga automática del mtp_id_map integrado.
+- Alcance de rendimiento: 163,72 tok/s a B=1 y 412,8 tok/s a B=8 en dos DGX Spark (Wave 2); hasta 443 tok/s a B=8 con Wave 3.
 
 ## Comparativa con modelos similares
 
-| Variante | Sobrecoste trunk | `d0` accept (`lev15`) | `kl_d0` | `E_lev_sharp15_d3` | `B=1` en vivo | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| `mtp_overlay` | 0,00 ms/step | 0,6876 | 0,8704 | 2,3054 | 137,06 tok/s | mistral-5-ecosystem-open-weight-license |
-| `eagle3_mtp_overlay` | +0,24 ms/step | 0,6863 | 0,8822 | 2,3120 | 133,48 tok/s | mistral-5-ecosystem-open-weight-license |
-| Stock MTP + FR-Spec | 0,00 ms/step | 0,6762 | 1,0252 | 2,2401 | 135,00 tok/s | mistral-5-ecosystem-open-weight-license |
-
-Alternativas externas de decodificacion especulativa como EAGLE-3 generico o Medusa para Mistral 5 Nano no estan documentadas en la informacion proporcionada.
+| Alternativa | Relación con este overlay | Parametros | Contexto | Rendimiento comparado | Licencia |
+|---|---|---|---|---|---|
+| Modelo base NemoChonk-Nano-95B-A7B-Preview con pesos MTP stock | Mismo modelo sin overlay | 95B totales / A7B activos | No disponible | Inferior al overlay v3 en aceptación y tok/s según la tabla A/B | No disponible |
+| EAGLE-3 con eagle3_fc_fuse | Técnica de borrador alternativa | Overlay de 211 MB | Contexto del modelo base | En v1, sin eagle3_fc_fuse se retenía el 91 % de la ganancia de aceptación en profundidad 3; EAGLE-3 añade +0,24 ms/paso | No disponible |
+| Otros motores de inferencia con decodificación especulativa (vLLM, TGI) | Alternativas de despliegue | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview y el engine chonkengine-dual-sparks; descargarlo por separado no produce un modelo ejecutable.
-- La ventaja de Pure-MTP es especifica de Dual DGX Spark; en hosts de un solo GPU de mayor ancho de banda el autor sugiere EAGLE-3 como alternativa para comparativas de profundidad 3 a B=1.
-- El modelo no mejora la calidad de la salida del base (0 KL), por lo que las alucinaciones y sesgos heredados del modelo base no cambian.
-- La licencia mistral-5-ecosystem-open-weight-license (`license: other`) impone condiciones del ecosistema Mistral 5; conviene revisar `LICENSE.md` antes de uso comercial, aunque el fichero se distribuye con el repo.
-- El mapa FR-Spec de 32K limita el vocabulario de borrador y podria degradar la aceptacion en dominios altamente especializados fuera de los 11 dominios de entrenamiento (matematicas queda plano en la evaluacion).
-- El benchmark de produccion del autor usa contexto de 1M con GDP Q5 y cabeza Q6, condiciones concretas que pueden no reproducirse en otros entornos.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-26: se trata de un asset recien publicado sin adopcion verificable.
-- No se han publicado datos de idiomas soportados por parte del modelo base en esta ficha.
-- Los pesos de overlay estan disenados para verificarse por hash entre rangos TP; desplegar con rutas o versiones distintas aborta el arranque.
+- No es un modelo autónomo: requiere el modelo base NemoChonk-Nano-95B-A7B-Preview y el motor chonkengine-dual-sparks para ejecutarse.
+- La ganancia de rendimiento depende del motor y de la build: las cifras varían entre Wave 2 y Wave 3.
+- El soporte multilingüe, contexto y capacidades del modelo base no están documentados en la información disponible.
+- La licencia es la Mistral 5 Ecosystem Open-Weight License (categoría other); es necesario revisar LICENSE.md antes de cualquier uso comercial, ya que incluye requisitos de atribución.
+- El uso de la variante EAGLE-3 penaliza la latencia en hosts con memoria unificada (GB10), por lo que no es la opción recomendada en dos DGX Spark.
+- La evaluación se limita a 3 repeticiones y 7 tareas; la varianza entre ejecuciones no está reportada.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- https://huggingface.co/SVPG-Labs/mistral5-nano-mtp-overlay
-- https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- https://github.com/totally-tim/chonkengine-dual-sparks
-- https://github.com/totally-tim/chonkengine-dual-sparks/blob/main/scripts/train_eagle3_mtp.py
+- Modelo en Hugging Face: https://huggingface.co/SVPG-Labs/mistral5-nano-mtp-overlay
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Motor de inferencia: https://github.com/totally-tim/chonkengine-dual-sparks

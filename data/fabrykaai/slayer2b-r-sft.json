@@ -5,7 +5,7 @@
   "author": "FabrykaAI",
   "url": "https://huggingface.co/FabrykaAI/Slayer2B-R-SFT",
   "created_at": "2026-12-29T13:07:44.000Z",
-  "updated_at": "2026-12-29T13:59:26.000Z",
+  "updated_at": "2026-12-29T17:33:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,6 +26,8 @@
     "pl",
     "en",
     "arxiv:2401.02415",
+    "base_model:FabrykaAI/Slayer2B-R-CPT",
+    "base_model:finetune:FabrykaAI/Slayer2B-R-CPT",
     "license:apache-2.0",
     "region:us"
   ],
@@ -37,7 +39,7 @@
   "storage_bytes": 6963873772,
   "storage_human": "7.0 GB",
   "context_length": null,
-  "base_model": "SlayerLab/Slayer2B-R-CPT",
+  "base_model": "FabrykaAI/Slayer2B-R-CPT",
   "formats": [
     "safetensors"
   ],

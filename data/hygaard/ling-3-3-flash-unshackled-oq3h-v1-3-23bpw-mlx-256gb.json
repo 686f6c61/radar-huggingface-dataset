@@ -31,13 +31,13 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 156,
+  "likes": 17,
+  "downloads_30d": 185,
   "trending_score": 0,
   "parameters": 68427614000,
   "parameters_human": "68.43B",
-  "storage_bytes": 446815329649,
-  "storage_human": "446.8 GB",
+  "storage_bytes": 240500604801,
+  "storage_human": "240.5 GB",
   "context_length": null,
   "base_model": "OBLITERATUS/Ling-3.3-flash-OBLITERATED",
   "formats": [

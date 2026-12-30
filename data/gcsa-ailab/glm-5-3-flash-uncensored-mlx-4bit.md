@@ -2,108 +2,103 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Uncensored-MLX-4bit es una distribucion comunitaria derivada de zai-org/GLM-5.3-Flash, publicada por GCSA-AiLab. Se trata de una version cuantizada a 4 bits en formato MLX (pensada para Apple Silicon) que incorpora una LoRA v2 ya fusionada en los pesos y una modificacion experimental de "abliteration" orientada a reducir el comportamiento de rechazo del modelo base. El modelo original es el primer GLM-5 entrenado de forma nativa en multiples modalidades, con unos 30 billones de tokens multimodales de preentrenamiento.
+GLM-5.3-Flash-Uncensored-MLX-4bit es una derivación no oficial de GLM-5.3-Flash, el primer modelo de la familia GLM-5 de Z.ai entrenado de forma nativa sobre multiples modalidades (texto, imagen y video). El modelo base es un transformer disperso de tipo Mixture-of-Experts con 320.000 millones de parametros totales y 18.000 millones activos por token, distribuidos en 45 capas, y con una ventana de contexto original de hasta 1.048.576 tokens.
 
-La arquitectura es un transformer MoE de 320.000 millones de parametros totales y 18.000 millones activos por token, con 45 capas y 8 de 288 expertos enrutados por capa mas un experto compartido. El modelo base declara una ventana de contexto de hasta 1.048.576 tokens y tres niveles de esfuerzo de razonamiento. Esta version concreta pesa unos 160,848 GiB repartidos en 62 ficheros de pesos.
+Esta version, publicada por GCSA-AiLab el 15 de diciembre de 2026, aplica una cuantizacion a 4 bits en formato MLX para ejecucion en Apple Silicon, fusiona un adaptador LoRA v2 de abliteracion (reduccion experimental de los mecanismos de rechazo) y conserva la licencia MIT del modelo upstream. El repositorio ocupa 172,7 GB y consta de 62 archivos de pesos que deben descargarse conjuntamente.
 
-Su relevancia es acotada: es un derivado no oficial, con 105 descargas y sin likes en el momento de la consulta, orientado a investigacion de comportamiento del modelo y experimentos de despliegue en macOS, no a produccion general. La licencia declarada es MIT, heredada del modelo base.
+Su relevancia es triple: permite ejecutar un MoE de 320B en hardware Apple Silicon mediante MLX, documenta mediciones cuantitativas de rechazo (1,67 % en 180 prompts de StrongREJECT) y ofrece un caso practico de investigacion sobre comportamiento de modelos. No obstante, al tratarse de una derivacion no oficial orientada a investigacion, sus resultados no equivalen a los del modelo original ni garantizan ausencia de errores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (GLM5-Next); 45 capas, 8 de 288 expertos enrutados mas 1 experto compartido por capa |
-| Parametros totales | 320.000 millones (especificacion del modelo base) |
-| Parametros activos | 18.000 millones por token |
-| Longitud de contexto | Hasta 1.048.576 tokens en la configuracion original; el contexto usable depende de ficheros, runtime y memoria |
-| Tipos de cuantizacion | 4 bits (MLX); esta release solo incluye la variante 4bit |
-| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
-| Licencia | MIT (licencia upstream aplicable) |
-| Formato de pesos | MLX en safetensors, 62 ficheros, ~160,848 GiB |
-| Modalidades | Texto, imagen y video como entrada; texto como salida (en el modelo base) |
-| Libreria | mlx |
+| Arquitectura | Transformer MoE disperso con atencion dispersa y atencion lineal; 45 capas; cada capa MoE usa 8 de 288 expertos enrutados mas 1 experto compartido |
+| Parametros totales | 320.000.000.000 (320B, datos del modelo base) |
+| Parametros activos | 18.000.000.000 (18B por token) |
+| Longitud de contexto | Hasta 1.048.576 tokens en la configuracion original (sujeta a runtime y memoria) |
+| Tipos de cuantizacion | 4 bits (MLX); el repositorio solo incluye la version de 4 bits |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
+| Formato de pesos | Safetensors (MLX, libreria `mlx`); 62 archivos de pesos, ~160,848 GiB en disco |
+| Modalidad | image-text-to-text (texto, imagen y video a texto); la vision puede requerir proyector no incluido |
+| Ajuste adicional | Adaptador LoRA v2 de abliteracion ya fusionado; no aplicar de nuevo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash es un transformer con mezcla de expertos (MoE) de 320.000 millones de parametros totales y 18.000 millones activos por token, distribuidos en 45 capas. Cada capa MoE enruta 8 de 288 expertos mas un experto compartido, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. El preentrenamiento nativo multimodal uso aproximadamente 30 billones de tokens de texto, imagen y video. El modelo base incorpora atencion dispersa y atencion lineal para abaratar las entradas largas, y ofrece tres niveles de esfuerzo de razonamiento.
+El modelo base GLM-5.3-Flash emplea un transformer MoE de 45 capas en el que cada capa activa 8 de 288 expertos enrutados mas un experto compartido, lo que situa el coste computacional por token en 18B de parametros activos frente a los 320B totales. Para reducir el coste de entradas largas, incorpora mecanismos de atencion dispersa y atencion lineal, lo que permite operar sobre contextos de hasta 1.048.576 tokens. El pretraining se realizo sobre aproximadamente 30 billones de tokens multimodales (texto, imagen y video), segun datos de Z.ai.
 
-Esta distribucion concreta anade tres cambios respecto al base: cuantizacion a 4 bits en formato MLX, fusion (merge) de una LoRA v2 en los pesos, y una modificacion experimental de "abliteration" sobre el comportamiento de rechazo. La model card advierte explicitamente de que la LoRA v2 ya esta incorporada y no debe aplicarse de nuevo. La evaluacion historica publicada corresponde a una version NVFP4 con LoRA V2 cargada por separado; el modelo fusionado no fue probado. El repositorio no incluye proyector de vision separado, por lo que en la practica debe usarse para texto.
+Esta derivacion no modifica la arquitectura, sino que cuantiza a 4 bits el modelo para MLX y fusiona un adaptador LoRA v2 de abliteracion sobre una version NVFP4 de prueba. La evaluacion publicada se hizo sobre GLM-5.3-Flash NVFP4 con LoRA V2 cargado por separado; el modelo fusionado no fue evaluado. Las metricas de control son: tasa de rechazo del 1,67 % en 180 prompts de StrongREJECT, un 5 % de rechazos completos y un 14 % de rechazos parciales en 100 prompts de SimpleSafetyTests, y una divergencia KL media en next-token de 0,011077 frente al modelo base sobre 100 prompts benignos. No se documentan cifras de RLHF, DPO ni datos de entrenamiento especificos para la abliteracion mas alla de estos resultados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno.
-- Interpretacion de texto, imagenes y video en el modelo base (no garantizado en esta release MLX 4bit, que carece de proyector de vision).
-- Generacion de codigo y planificacion de secuencias de llamadas a herramientas ("tool calls") segun la descripcion del modelo original.
-- Tres niveles de esfuerzo de razonamiento en el modelo base.
-- Capacidades multilingues del modelo base: no detalladas en la informacion disponible.
-- Comportamiento de rechazo reducido de forma experimental (tasa de rechazo del 1,67% en 180 prompts StrongREJECT y 5% de rechazos completos en 100 prompts SimpleSafetyTests, medidos sobre la version NVFP4 con LoRA V2 separada).
-- No se documenta soporte explicito de function calling, modo agente o thinking mode en esta release concreta.
+- Generacion de texto conversacional en formato multi-turno (pipeline `conversational`).
+- Procesamiento de entradas multimodales: imagen y video a texto, segun la configuracion del modelo base; los archivos de esta version pueden carecer de proyector de vision separado, por lo que la vision no esta garantizada en la practica.
+- Razonamiento con tres niveles de esfuerzo de razonamiento disponibles en el modelo original.
+- Planificacion de secuencias de llamadas a herramientas (tool calling) para aplicaciones, segun la descripcion del modelo base.
+- Generacion de codigo, incluyendo trazas de depuracion y escritura de tests reproductores, como ilustra el ejemplo de la model card.
+- Contexto extenso de hasta 1.048.576 tokens en la configuracion original, util para documentos largos aunque dependiente de memoria y runtime.
+- Reduccion experimental de rechazos en contenido sensible (abliteration), orientada a estudios de comportamiento del modelo.
 
 ## Casos de uso
 
-- Investigacion de comportamiento del modelo: comparar respuestas del modelo base frente a la version con abliteration para estudiar como la modificacion de la LoRA afecta a la tasa de rechazo y a la fidelidad de las respuestas, usando las metricas de divergencia KL ya publicadas (0,011077 de media sobre 100 prompts benignos) como referencia.
-- Experimentos de despliegue en Apple Silicon: validar el flujo de carga de un MoE de 320.000 millones en formato MLX 4bit sobre hardware de Apple, midiendo memoria real y latencia con la ventana de contexto efectiva disponible.
-- Analisis de codigo y depuracion en local: el ejemplo de la model card plantea rastrear un bug de deduccion doble de stock a partir de un manejador de pedidos y un log de fallos, y proponer un test que lo reproduzca; es un escenario de uso de texto puro compatible con esta release.
-- Evaluacion de seguridad y red-teaming autorizado: la propia model card enmarca el modelo en "authorized evaluation", por lo que encaja en ejercicios controlados de medicion de rechazos y sesgos, no en despliegue de cara al publico.
-- Generacion de codigo asistida en entornos aislados: al soportar el modelo base la planificacion de llamadas a herramientas, puede probarse en pipelines internos de generacion de pruebas unitarias, siempre con ejecucion de los tests en un sandbox del proyecto.
-- Prototipado de asistentes conversacionales de contexto largo: la ventana declarada de hasta 1.048.576 tokens del modelo base permite experimentar con documentos extensos, aunque en la practica el contexto usable en 4bit MLX estara limitado por la memoria del equipo.
-- Estudio de cuantizacion: comparar la calidad de la variante 4bit MLX frente al modelo base en tareas de texto para medir la degradacion introducida por la cuantizacion.
+- Investigacion sobre comportamiento de modelos: medir como cambia la tasa de rechazo y la divergencia KL al fusionar un LoRA de abliteracion frente al modelo base, usando los datos publicados como referencia reproducible.
+- Depuracion asistida de codigo: el ejemplo de la model card pide trazar una doble deduccion de stock en un manejador de pedidos y escribir un test reproductor; el modelo genera el analisis y el test, que se ejecutarian en el CI del proyecto.
+- Analisis de documentos extensos: con 1.048.576 tokens de contexto, procesar repositorios completos o expedientes largos en una sola pasada, siempre que la memoria disponible lo permita.
+- Prototipado en Apple Silicon: desplegar un MoE de 320B en equipos con chip de Apple mediante MLX, sin GPU dedicada, para demos y pruebas locales.
+- Evaluacion de seguridad y red teaming: generar respuestas sin filtrado para auditar la robustez de sistemas de moderacion y documentar casos limite, revisando siempre el contenido producido.
+- Investigacion de multimodalidad: estudiar la interpretacion de imagenes o video cuando el proyector de vision se obtenga del modelo base y el runtime lo soporte.
+- Generacion de planes de llamadas a herramientas: diseñar flujos de agentes que consulten APIs internas, validando las herramientas ejecutadas antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo incluye metricas de rechazo y divergencia KL, recogidas a continuacion:
 
-Los unicos datos cuantitativos aportados son de comportamiento de rechazo y divergencia, medidos sobre la version NVFP4 con LoRA V2 cargada por separado (no sobre el modelo fusionado de esta release):
-
-| Metrica | Resultado | Conjunto |
+| Metrica | Resultado | Condiciones |
 |---|---|---|
-| Tasa de rechazo | 1,67% | 180 prompts StrongREJECT |
-| Rechazos completos | 5% | 100 prompts SimpleSafetyTests |
-| Rechazos parciales | 14% | 100 prompts SimpleSafetyTests |
-| Divergencia KL media (siguiente token) respecto al base | 0,011077 | 100 prompts benignos |
+| Tasa de rechazo (StrongREJECT) | 1,67 % | 180 prompts; modelo NVFP4 con LoRA V2 separado |
+| Rechazos completos (SimpleSafetyTests) | 5 % | 100 prompts; mismo setup |
+| Rechazos parciales (SimpleSafetyTests) | 14 % | 100 prompts; mismo setup |
+| Divergencia KL media (next-token) | 0,011077 | 100 prompts benignos, frente al modelo base |
+
+Estos valores aplican solo al setup evaluado y no al modelo fusionado en 4 bits; la tasa de rechazo no mide exactitud ni completitud de las respuestas.
 
 ## Requisitos de hardware
 
-- Almacenamiento: unos 160,848 GiB para los 62 ficheros de pesos mas ficheros auxiliares; es espacio en disco, no memoria de inferencia.
-- Memoria de inferencia: no disponible de forma exacta; depende del runtime MLX y de la longitud de contexto. Con 320.000 millones de parametros en 4 bits, el peso bruto ronda los 160 GiB, por lo que se necesita un equipo Apple Silicon con memoria unificada muy superior a la de un portatil convencional.
-- GPU recomendadas: el formato MLX esta orientado a Apple Silicon (series M con memoria unificada amplia). No se documenta soporte para A100, H100 ni RTX 4090 en esta release.
-- Cabida en GPU de consumo: no cabe en GPUs de consumo con 24 GB o menos; el peso en disco ya supera los 160 GiB.
-- Opciones de despliegue: runtime MLX (libreria declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta release.
+- VRAM/RAM estimada para inferencia: no disponible como cifra verificada. El repositorio ocupa 172,7 GB en disco (~160,848 GiB en 62 archivos de pesos) y el consumo de memoria depende del runtime y de la longitud de contexto.
+- GPU recomendadas: no se indican GPU concretas; al usar MLX, el destino natural son equipos Apple Silicon. No se documentan requisitos para A100, H100 o RTX 4090.
+- Uso en GPU consumer: no disponible; no hay informacion sobre encaje en RTX 4090 u otras tarjetas de gama domestic.
+- Opciones de despliegue: MLX (`library_name: mlx`) con carga de la carpeta que contiene `config.json`. La descarga se realiza con `hf download` y admite `--dry-run` para previsualizar archivos. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el texto de la model card alude a archivos GGUF, pero el repositorio contiene una version MLX de 4 bits.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored-MLX-4bit (esta ficha) | 320B totales / 18B activos | Hasta 1.048.576 tokens (base) | MLX safetensors 4bit | MIT | Derivado comunitario con LoRA v2 fusionada y abliteration; sin proyector de vision |
-| zai-org/GLM-5.3-Flash | 320B totales / 18B activos | Hasta 1.048.576 tokens | Pesos originales | MIT | Modelo base oficial, multimodal nativo, tres niveles de razonamiento |
-| GLM-5.3-Flash-Abliterated-LoRA (GCSA-AiLab) | Adaptador sobre el base | Depende del base | LoRA | No disponible en la informacion | Version previa con la LoRA V2 separada, sobre la que se midieron los rechazos |
-| GLM-5.3-Flash-Uncensored-MLX-Archive (GCSA-AiLab) | Depende del base | Depende del base | MLX | No disponible en la informacion | Archivo de la guia original del derivado |
+| GLM-5.3-Flash-Uncensored-MLX-4bit (esta version) | 320B totales / 18B activos | Hasta 1.048.576 tokens (original) | Sin benchmarks de tareas; rechazos 1,67 % en StrongREJECT | MIT (upstream) | Hugging Face, 62 archivos, MLX 4 bits |
+| zai-org/GLM-5.3-Flash (base oficial) | 320B totales / 18B activos | Hasta 1.048.576 tokens | No disponible en la informacion | MIT | Hugging Face, release oficial de Z.ai |
+| GLM-5.3-Flash-Abliterated-LoRA (GCSA-AiLab, adaptador) | Adaptador LoRA | No disponible | Tablas de evaluacion propias | No disponible | Hugging Face |
+| GLM-5.3-Flash-Uncensored-MLX-Archive (GCSA-AiLab) | 320B totales / 18B activos (base) | Hasta 1.048.576 tokens (base) | No disponible | No disponible | Hugging Face, archivo fuente |
+
+El resto de alternativas de la misma categoria (otras derivaciones o modelos comparables) no se documenta en la informacion disponible. No se han encontrado benchmarks que permitan comparar capacidades con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Es un derivado no oficial de la comunidad; no cuenta con el respaldo del proveedor del modelo base.
-- La modificacion de abliteration altera las salvaguardas del modelo base; la model card exige validar las salidas y las medidas de seguridad en el entorno de uso.
-- Reducir la tasa de rechazo no implica mayor precision ni capacidades equivalentes; los propios autores advierten de que las salidas pueden ser inexactas.
-- La evaluacion publicada corresponde a una version NVFP4 con LoRA V2 separada; el modelo fusionado de esta release no fue probado.
-- Esta release MLX 4bit no incluye proyector de vision, por lo que las capacidades de imagen y video del modelo base no estan disponibles en la practica.
-- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo base; no hay datos publicados que cuantifiquen esa perdida.
-- El contexto usable no equivale a los 1.048.576 tokens del modelo base: depende de la memoria del equipo y del runtime.
-- La lista de idiomas soportados no esta declarada.
-- La licencia MIT exige conservar los avisos de copyright y la atribucion al redistribuir; el software de inferencia y las dependencias tienen sus propios terminos.
-- Uso previsto segun el autor: investigacion de comportamiento, evaluacion autorizada y experimentos de despliegue; no se recomienda para actividades ilegales ni para danar a terceros.
-- El recuento de parametros del repositorio figura como no verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Derivacion no oficial: GCSA-AiLab no es el proveedor del modelo base ni cuenta con su respaldo.
+- Filtrado de seguridad reducido: la abliteracion puede generar contenido sensible, controvertido o inapropiado; los usuarios deben revisar rigurosamente las salidas.
+- Inadecuado para contextos publicos, menores o aplicaciones con requisitos altos de seguridad.
+- Sin benchmarks de tareas: no hay evidencia de que la reduccion de rechazos no afecte a la precision o a otras capacidades.
+- Evaluacion incompleta: las metricas publicadas corresponden a un setup distinto (NVFP4 con LoRA separado), no al modelo fusionado en 4 bits.
+- Vision no garantizada: la model card advierte que estos archivos pueden no incluir proyector de vision; para texto conviene usarlos como modelo textual.
+- Idiomas no disponibles en la ficha; el contexto practico depende de la memoria y del runtime, no solo del limite teorico de 1.048.576 tokens.
+- Responsabilidad legal: el uso debe cumplir la licencia MIT del upstream (conservar avisos de copyright y atribucion al redistribuir) y la legislacion aplicable.
+- Riesgo de alucinacion: probable en generacion de codigo y analisis; las pruebas generadas deben ejecutarse en el proyecto.
+- No aplicar el adaptador LoRA de nuevo: el modelo fusionado ya lo incorpora.
+- Uso recomendado: investigacion, evaluacion autorizada y experimentos de despliegue compatible; no uso ilegal ni dañino.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit
-- Modelo base oficial: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Configuracion oficial del modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json
-- Documentacion de Z.ai: https://docs.z.ai/guides/vlm/glm-5.3-flash
-- LoRA abliterada (evaluacion tecnica): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Abliterated-LoRA/blob/main/docs/technical-en.md#evaluation
-- Guia original del derivado: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-Archive/blob/7ef9d9a9cc313c57917a629f59d3d21cf6cd3366/README.md
-- Ficheros fuente del archivo: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-Archive/tree/7ef9d9a9cc313c57917a629f59d3d21cf6cd3366
-- Licencia MIT: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/LICENSE
+- Repositorio: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit
+- Licencia: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/LICENSE
 - Documentacion en ingles: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/docs/en.md
 - Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/docs/zh-CN.md
 - Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/docs/zh-TW.md
@@ -111,3 +106,9 @@ Los unicos datos cuantitativos aportados son de comportamiento de rechazo y dive
 - Documentacion en coreano: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/docs/ko.md
 - Documentacion en frances: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/docs/fr.md
 - Documentacion en portugues: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-4bit/blob/main/docs/pt.md
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Configuracion oficial: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json
+- Documentacion de Z.ai: https://docs.z.ai/guides/vlm/glm-5.3-flash
+- Tablas de evaluacion del adaptador: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Abliterated-LoRA/blob/main/docs/technical-en.md#evaluation
+- Guia original: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-Archive/blob/7ef9d9a9cc313c57917a629f59d3d21cf6cd3366/README.md
+- Archivos fuente (commit 7ef9d9a9): https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-MLX-Archive/tree/7ef9d9a9cc313c57917a629f59d3d21cf6cd3366

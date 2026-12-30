@@ -5,7 +5,7 @@
   "author": "Hazuk1",
   "url": "https://huggingface.co/Hazuk1/Neu",
   "created_at": "2026-12-24T11:07:20.000Z",
-  "updated_at": "2026-12-26T17:11:39.000Z",
+  "updated_at": "2026-12-29T15:33:24.000Z",
   "license": "bsd-3-clause",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",
@@ -14,7 +14,6 @@
   "tags": [
     "pytorch",
     "tabular",
-    "tabular-classification",
     "quantile-regression",
     "in-context-learning",
     "looped-transformer",
@@ -27,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 33371917,
-  "storage_human": "33 MB",
+  "storage_bytes": 34695208,
+  "storage_human": "35 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -38,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Hazuk1/Neu-Regression",
+  "renamed_at": "2026-12-30T04:00:00.031Z",
   "benchmarks": [],
   "sources": []
 }

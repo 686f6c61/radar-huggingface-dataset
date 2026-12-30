@@ -2,100 +2,102 @@
 
 ## Resumen
 
-SpinFieldZero es un motor de ajedrez neuronal de 2,01 millones de parametros publicado por el usuario burrowdweller en Hugging Face. Su particularidad es que sustituye una capa de geometria ajedrecistica por un sistema fisico interno: cada casilla mantiene 80 espines tridimensionales (vectores unitarios) que se rotan y relajan bajo un campo magnetico efectivo a lo largo de seis rondas de evolucion interna, en lugar de sumar vectores de caracteristicas como en un transformer convencional.
+SpinFieldZero es una red neuronal de ajedrez de 2,01 millones de parametros (4,01 MB en fp16, 9,42 MB en fp32 ONNX) desarrollada por el usuario burrowdweller y publicada en Hugging Face bajo licencia MIT. Su propuesta tecnica consiste en separar la geometria del ajedrez (ataques legales, defensas, rayos bloqueados, clavadas por rayos X) de los pesos aprendidos: esa capa geometrica no tiene parametros entrenables y la red solo aprende a valorar que ataques importan realmente. Ademas, sustituye el apilado de vectores de un transformer clasico por un sistema fisico de "agujas de brujula": 80 espines tridimensionales unitarios por casilla que se rotan y relajan bajo un campo efectivo durante seis rondas de evolucion interna.
 
-El modelo se distribuye como un ONNX de 9,42 MB en fp32 (4,01 MB en fp16) orientado a ejecucion en navegador, con un motor de busqueda `BFM-Turbo` que vive en `browser/entry.js`. Ha sido entrenado en tres fases: `v1` sobre 102,6 millones de posiciones de partidas humanas, `v2` con 27.731 partidas de self-play y `v3`/`v3.1` mediante destilacion suave de 2,0 millones de evaluaciones de Stockfish 19 con `MultiPV=5`.
+El modelo se entrenó en tres fases: partidas humanas (102,6 millones de posiciones, v1), autocontrats (27.731 partidas, v2) y destilacion suave desde Stockfish 19 con MultiPV=5 (v3 y v3.1). La version actual, v3.1.2, incorpora CUDA Graphs para acelerar la inferencia sobre GPU NVIDIA con BF16, alcanzando 13.814 evaluaciones por segundo en una RTX 4070 bajo WSL (frente a 6.880 en modo eager) tras una captura inicial de 4,38 segundos.
 
-La relevancia de esta version `v3.1` es que alcanza, segun el autor, unos 2975 Elo en la escala de Stockfish 16 con 10,45 CPL en el holdout de 100 FEN a 1,0 s por jugada, manteniendo exactamente la misma arquitectura y tamano de grafo que versiones anteriores. Es un experimento de investigacion sobre inductivos fisicos aplicados a ajedrez, no un motor de produccion.
+Su relevancia inmediata radica en el rendimiento obtenido con un presupuesto minimo de parametros: la version v3.1.1 con el acelerador nativo C++17 BFM-Turbo obtiene una estimacion MLE de 3013 ± 67 Elo frente a Stockfish 16 y 2925 ± 80 Elo frente a Stockfish 19 (unos 1,0 s por jugada contra 100 ms del rival, 1 hilo). Es un modelo orientado a motores de ajedrez en navegador y entornos de recursos limitados, no un modelo de lenguaje de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de ajedrez con capa de geometria exacta sin pesos y dinamica de espines 3D (80 espines unitarios por casilla, 6 rondas de evolucion tipo LLG); no es un transformer |
+| Arquitectura | Red neuronal de ajedrez con capa geometrica sin parametros y evolucion de espines 3D (80 espines unitarios por casilla, 6 rondas); no es un transformer clasico |
 | Parametros totales | 2,01 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada por posicion de tablero) |
-| Tipos de cuantizacion | no disponible; se publican pesos fp16 (4,01 MB) y fp32 ONNX (9,42 MB) |
-| Idiomas soportados | no disponible (dominio ajedrez, sin idioma natural) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp16 y fp32 (exportacion ONNX) |
+| Idiomas soportados | No disponible (modelo de ajedrez, sin capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`browser/spinfield_zero.onnx`, 9.416.794 bytes) y checkpoint PyTorch (`checkpoint_best.pt`, compatible `strict=True` con `spinfield_zero_geom.py`) |
+| Formato de pesos | ONNX (9,42 MB en fp32, 4,01 MB en fp16); archivos JS para navegador; checkpoint para PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos piezas. Por un lado, una capa de geometria ajedrecistica exacta y sin pesos que calcula ataques legales, defensas, rayos bloqueados y clavadas por rayos X directamente a partir del layout de piezas. Por otro, un nucleo recurrente en el que cada casilla aloja 80 espines unitarios tridimensionales independientes; durante seis rondas cada casilla agrega influencias procedentes de la atencion y del grafo exacto de ataques ajedrecisticos, forma un campo magnetico efectivo y rota y relaja sus espines bajo ese campo, con tasas fisicas (`gamma`, `alpha`, `dt`) entrenables con un LR 0,2x para proteger la estabilidad de los atractores. Las cabezas de politica y valor reciben LR 1,0x y el tronco 0,5x con un anclaje L2 suave hacia `v2`.
+La arquitectura se aparta del transformer estandar. En lugar de sumar vectores de caracteristicas en cada capa, cada casilla mantiene 80 espines tridimensionales unitarios independientes. A lo largo de seis rondas de evolucion interna, cada casilla agrega influencias procedentes de la atencion y del grafo exacto de ataques del ajedrez, forma un campo magnetico efectivo y rota y relaja sus espines bajo ese campo. La parte geometrica del modelo (ataques legales, defensas, rayos bloqueados, clavadas por rayos X) se calcula directamente a partir de la disposicion de las piezas sin pesos aprendidos, de modo que la red dedica su capacidad a aprender la relevancia estrategica de cada ataque.
 
-El entrenamiento se apoya en los 102,6 millones de posiciones de partidas humanas de `v1`, las 27.731 partidas de self-play de `v2` y, para `v3.1`, una destilacion suave sobre 2,0 millones de evaluaciones de Stockfish 19 con `MultiPV=5`. El optimizador `Muon` se sustituye por `MP-2S`, con precondicionamiento de gradiente de Kronecker bilateral a p = 1/4, amortiguacion automatica de Marchenko-Pastur y raices cuartas inversas de Newton-Schulz sin SVD en FP32 IEEE-754, amortiguadas por Frobenius RMS. El LR sigue un enfriamiento `WSD` con `1 - sqrt(q)` en el ultimo 20% del entrenamiento, temperatura Boltzmann decaida de 0,045 a 0,025, y ponderacion 1,5x en valor para posiciones `Q ≈ 0.5` y 1,5x en politica para huecos de solo-jugada (`top1_q - top2_q`). El autor reporta 45 minutos de entrenamiento en 1x RTX 4070 para la fase de destilacion.
+El entrenamiento combina tres fuentes de datos: 102,6 millones de posiciones procedentes de partidas humanas (v1), 27.731 partidas de autocontratamiento para pulir el modelo (v2) y destilacion suave desde Stockfish 19 con MultiPV=5 mediante los metodos MP-2S y WSD (v3 y v3.1). La version v3.1.1 anade un modulo opcional de busqueda en C++17 (BFM-Turbo, en el directorio native/) que integra generacion de jugadas con bitboards, hashing Zobrist de 128 bits, codificacion canonica del tablero para el lado en movimiento, seleccion del arbol, Policy-Mass-Weighted FPU Decay, respaldo minimax, cache de evaluacion en tabla de transposicion y reutilizacion de subarboles de 0, 1 y 2 plies. Con ello consigue 0,26 ms de trabajo en host por lote frente a 7,22 ms de paso por la GPU, lo que equivale a una saturacion del 96,6 % de la GPU. La version v3.1.2 anade CUDA Graphs para el evaluador sincrono en GPU BF16.
 
 ## Capacidades
 
-- Evaluacion de posiciones de ajedrez: politica sobre movimientos legales y estimacion de valor de la posicion.
-- Busqueda con mejor minimax primero (`BFM-Turbo`) con bandas de confianza (LCB) implementada en JavaScript (`browser/entry.js`).
-- Extraccion automatica de relaciones ajedrecisticas exactas (ataques, defensas, clavadas, rayos bloqueados) sin coste de parametros.
-- Ejecucion en navegador mediante ONNX (compatible con el flujo de `browser/manifest.json`).
-- Soporte de self-play y destilacion como parte del pipeline de entrenamiento publicado.
-- No se documentan capacidades de lenguaje natural, generacion de texto, vision, audio, tool calling ni agentes.
+- Evaluacion de posiciones de ajedrez y seleccion de jugada en un motor de busqueda (no genera texto ni codigo).
+- Codificacion exacta de la geometria ajedrecistica sin parametros entrenables: ataques legales, defensas, rayos bloqueados y clavadas por rayos X.
+- Prediccion de politica de movimientos y estimacion de WDL (victoria/derrota/tablas) con salidas verificadas como identicas entre CUDA Graphs y ejecucion eager BF16.
+- Busqueda con arbol de minimax, transposicion y poda mediante Policy-Mass-Weighted FPU Decay.
+- Ejecucion en navegador via ONNX y archivos JavaScript, compatible con arena web sin cambios de formato.
+- Aceleracion opcional con motor nativo C++17 BFM-Turbo y compilacion JIT automatica via pybind11 o cabeceras de PyTorch.
+- Inferencia reproducible con evaluador sincrono, CUDA Graphs o modo eager para CPU.
+- No dispone de capacidades de vision, audio, tool calling, agentes ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Motor de ajedrez en navegador: al distribuirse como un unico ONNX de 9,42 MB mas `browser/entry.js`, puede integrarse en una web ligera sin backend; adecuado para analisis interactivo de partidas y puzzles.
-- Analisis de huecos tacticos: el entrenamiento pondera 1,5x posiciones de solo-jugada, por lo que el modelo es util para localizar errores graves y unicas secuencias de movimientos en partidas humanas.
-- Reentrenamiento e investigacion sobre arquitecturas fisicas: el codigo y el pipeline (entrenamiento, self-play, destilacion de Stockfish) permiten estudiar inductivos alternativos a la atencion estandar.
-- Sistemas de evaluacion offline en el cliente: al no requerir GPU ni red, encaja en entornos con computo local (por ejemplo analizadores de partidas empaquetados en escritorio).
-- Benchmark de tecnicas de optimizacion de segundos orden: `MP-2S` y el enfriamiento `WSD` pueden reproducirse sobre el mismo dato para estudiar destilacion con modelos diminutos.
-- Integracion en pipelines de analisis de partidas: el valor de posicion y la politica pueden usarse para ranking de movimientos en herramientas educativas de ajedrez.
+- Motores de ajedrez en navegador: el modelo ocupa 4 MB en fp16 y se distribuye como ONNX y JavaScript, lo que permite cargarlo en una pagina web sin backend, con la capa geometrica calculando ataques legales y clavadas en el cliente y la red valorando solo las posiciones relevantes.
+- Analisis de partidas en dispositivos de recursos limitados: con 2,01 millones de parametros cabe holgadamente en cualquier CPU o GPU moderna, siendo adecuado para aplicaciones de analisis post-partida en movil, portatil o Raspberry Pi cuando no se requiere el nivel de Stockfish.
+- Entrenamiento de jugadores mediante puzzles y ejercicios: la salida WDL y la politica pueden usarse para clasificar posiciones en funcion de su evaluacion y generar sugerencias de jugada en tiempo real sobre una interfaz ligera.
+- Competiciones de ajedrez entre motores pequeños: la calibracion MLE de 3013 ± 67 Elo (SF16) y 2925 ± 80 Elo (SF19) con 1 hilo encaja en torneos de motores ligeros con limites estrictos de tamano de binario o de VRAM.
+- Investigacion sobre arquitecturas fisicas alternativas: la combinacion de espines 3D con grafo exacto de ataques permite estudiar como se comporta un sistema dinamico relajado frente a un transformer en una tarea con reglas formales perfectas.
+- Pipelines de inferencia con requisitos de reproducibilidad: la version v3.1.2 garantiza que CUDA Graphs y modo eager BF16 producen salidas identicas para lotes de 1 a 96, util en entornos de evaluacion que exigen repetibilidad bit a bit.
+- Benchmark de aceleracion en produccion con C++: el modulo BFM-Turbo permite pasar de busqueda Python con python-chess a una extension nativa con compilacion JIT automatica, reduciendo el cuello de botella de codificacion del tablero y de generacion de jugadas en ~7 ms por lote.
+- Estudio comparativo de destilacion suave: la combinacion de datos humanos, autocontratamiento y Stockfish MultiPV=5 ofrece un caso documentado de escalado por destilacion en un presupuesto de un solo digito de MB.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card para `v3.1` (no verificados de forma independiente):
-
-| Prueba | Resultado | Contexto |
+| Metrica | SpinFieldZero v3.1.1 (BFM-Turbo) | SpinFieldZero v3.1 (Python) |
 |---|---|---|
-| H2H vs `v3` (20 partidas, 0,50 s/mv) | `+2 =17 -1` (52,5%, +17 Elo) | Mismo motor `BFM-Turbo` |
-| Holdout 100 FEN, `BFM-Turbo` 1,0 s | 10,45 CPL | Mejor registro frente a 10,66 en `v3` |
-| Top-1 en validacion SF19 (10k posiciones) | 47,40% | Base 46,79% en `v3` |
-| vs Stockfish 16 (1,0 s vs 100 ms), Elo 2850 | `+5 =5 -0` (75,0%) | Sin derrotas |
-| vs Stockfish 16 (1,0 s vs 100 ms), Elo 3000 | `+0 =8 -2` (40,0%) | 8 tablas |
-| Elo estimado SF16 | ~2975 | +67 frente a `v3` |
-| vs Stockfish 19 (1,0 s vs 100 ms), Elo 2850 | `+1 =8 -1` (50,0%) |  |
-| vs Stockfish 19 (1,0 s vs 100 ms), Elo 3000 | `+0 =6 -4` (30,0%) | Elo estimado SF19 ~2852 |
-| Combinado SF16 + SF19 (40 partidas) | 19,5/40 | Empate exacto con `v3` |
+| Elo MLE vs Stockfish 16 (1 hilo, 1,0 s vs 100 ms) | 3013 ± 67 (IC 95 % [2881, 3145]) | No disponible en la informacion dada |
+| Elo MLE vs Stockfish 19 (1 hilo, 1,0 s vs 100 ms) | 2925 ± 80 (IC 95 % [2769, 3081]) | +73 Elo por debajo de BFM-Turbo |
+| Enfrentamiento directo H2H (20 partidas, 0,50 s/mov) | +7 =13 -0 (67,5 %, +127 Elo, invicto) | - |
+| Throughput en H2H | 6405 evals/s | 2585 evals/s |
+| Throughput con CUDA Graphs en RTX 4070 (WSL) | 13.814 evals/s | 6.880 evals/s (eager BF16) |
+| Escalera contra SF 16 (10 partidas por nivel) | +3 =7 -0 vs 2850; +1 =7 -2 vs 3000; +1 =7 -2 vs 3150 | - |
+| Escalera contra SF 19 (10 partidas por nivel) | +3 =7 -0 vs 2850; +0 =7 -3 vs 3000 | - |
+| Combinado SF19 2850/3000 (40 partidas) | 21,0/40 | 19,5/40 |
+| Captura inicial de CUDA Graphs | 4,38 s en RTX 4070 con PyTorch 2.16.0+cu132 | No aplica |
 
-La ablacion de busqueda documenta que el batch ramping dinamico al estilo Othello y el early-stopping inteligente fueron descartados por rendir `-108 Elo` (`+0 =14 -6` frente a `BFM-Turbo` plano).
+No se han publicado resultados de benchmarks de MMLU, HumanEval, GSM8K ni de conjuntos de lenguaje porque el modelo no es de lenguaje; las metricas anteriores son las unicas disponibles.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo es un ONNX de 9,42 MB en fp32 (4,01 MB fp16), ejecutable en navegador sin GPU.
-- VRAM para entrenamiento: la fase de destilacion de `v3.1` se realizo en 1x RTX 4070 durante 45 minutos.
-- GPU recomendadas: RTX 4070 o superior para reentrenamiento; no se documentan requisitos minimos.
-- Cabe en GPU consumer: si, con margen amplio (4,01 MB de pesos fp16).
-- Despliegue: ONNX en navegador via `browser/entry.js` + `browser/manifest.json`; `checkpoint_best.pt` para PyTorch; se desconoce soporte de vLLM, llama.cpp, Ollama o TGI (no son servidores de LLM, el pipeline es `other`).
-- Latencia y throughput: no disponibles; el entrenamiento reporta `537 ms` frente a `531 ms` por jugada en partidas de control `0.50s/mv` comparando `v3.1` y `v3`.
+- VRAM estimada: inferior a 1 GB para el modelo en fp16 (4,01 MB de pesos ONNX) y en torno a 9,42 MB en fp32; el consumo real vendra dominado por la cache de busqueda y los tensores de trabajo, no por los pesos.
+- GPU recomendadas: NVIDIA con soporte BF16 y CUDA Graphs (RTX 4070 bajo WSL ha sido el entorno de referencia en las mediciones); una A100 o H100 no aporta ventaja practica dado el tamano del modelo, salvo en despliegues paralelos.
+- Cabe en cualquier GPU de consumo: incluso GTX 10xx o tarjetas integradas pueden ejecutar el modo eager para sesiones cortas; se obtiene mejor rendimiento en RTX 30xx, 40xx y 50xx con BF16.
+- Opciones de despliegue: ONNX Runtime (navegador y escritorio), PyTorch con evaluador eager o sincrono, CUDA Graphs en GPU BF16 y extensión nativa BFM-Turbo compilada por JIT con pybind11 o cabeceras de PyTorch (directorio native/).
+- Latencia y throughput: 0,26 ms de trabajo en host por lote frente a 7,22 ms de paso por GPU, lo que da 96,6 % de saturacion de GPU; 13.814 evaluaciones/s en RTX 4070 con CUDA Graphs y 6.405-8.759 evaluaciones/s con BFM-Turbo en modo sincrono. La latencia efectiva por jugada depende de la profundidad y de la configuracion; el modelo usa 1,0 s por jugada en las escaleras contra Stockfish con 100 ms del rival.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Notas |
-|---|---|---|---|---|
-| SpinFieldZero `v3.1` | 2,01 M | Posicion de tablero | MIT | ONNX, ~2975 Elo SF16 (1,0 s vs 100 ms) |
-| `burrowdweller/spinfield-weightless` | 0 (capa geometrica sin entrenamiento) | Posicion de tablero | no disponible | Sibling sin pesos segun el autor |
-| Stockfish 16 / 19 | no aplica (alpha-beta clasico) | Posicion de tablero | GPLv3 (Stockfish) | Referencia contra la que se mide |
-| Modelos de ajedrez tipo Leela Chess Zero | decenas de millones | Posicion de tablero | GPL (proyecto Lc0) | No hay datos comparativos en esta ficha |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SpinFieldZero v3.1.2 | 2,01 M | No aplica | 3013 ± 67 Elo vs SF16 (1 hilo) | MIT | Hugging Face, ONNX y JS para navegador |
+| SpinFieldZero Weightless (burrowdweller/spinfield-weightless) | 0 (capa geometrica sin pesos, segun la model card) | No aplica | No disponible | MIT | Hugging Face (referenciado en la model card) |
+| Stockfish 16 | No aplica (motor alfabeta con NNUE) | No aplica | Referencia de las escaleras; Kick el nivel 2850-3150 con 1 hilo y 100 ms | GPL-3.0 | Binarios y codigo fuente publicos |
+| Stockfish 19 | No aplica (motor alfabeta con NNUE) | No aplica | Referencia de las escaleras; Kick el nivel 2850-3000 con 1 hilo y 100 ms | GPL-3.0 | Binarios y codigo fuente publicos |
 
-No hay benchmarks cruzados contra otros modelos neuronales de ajedrez en la informacion disponible; la comparativa se limita a las referencias contra Stockfish y a las versiones propias del autor.
+La comparativa con otros motores neuronales de ajedrez (como Leela Chess Zero) no se incluye porque no hay datos de benchmarks comunes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor aclara que pese al nombre "Zero" el modelo tiene 2,01 millones de parametros aprendidos; "Zero" se refiere solo a la capa geometrica sin pesos.
-- Los resultados Elo son autodeclarados y provienen de partidas cortas (20 a 40) contra Stockfish con control desbalanceado (1,0 s frente a 100 ms); la varianza es alta.
-- El rendimiento contra Stockfish 19 queda en ~2852 Elo, es decir, por debajo del estimado frente a Stockfish 16; la cifra de ~2975 Elo debe leerse como estimacion en la escala SF16.
-- No se documentan capacidades fuera del dominio ajedrez ni soporte multilingue.
-- El estado `Q ≈ 0.5` y los pesos de valor/politica estan ajustados a posiciones de juego; el comportamiento en posiciones artificiales o de composicion no esta documentado.
-- Licencia MIT, sin restricciones conocidas para uso comercial.
-- La verificacion del checkpoint `checkpoint_best.pt` depende de `spinfield_zero_geom.py` (compatibilidad `strict=True`).
-- Riesgo de alucinacion en el sentido clasico no aplica (no genera texto), pero la politica puede producir movimientos no optimos en posiciones fuera de la distribucion de entrenamiento.
+- Modelo especializado en ajedrez: no procesa lenguaje natural, no soporta tool calling, agentes ni generacion de texto, pese a estar etiquetado con el tag "other" y a usar una libreria ONNX.
+- Las cifras de Elo proceden de enfrentamientos con 10 partidas por nivel, lo que deja intervalos de confianza anchos (±67 a ±80 Elo) y no sustituye una calibracion con cientos de partidas.
+- Todos los resultados se obtuvieron con 1 hilo de Stockfish y limites de 1,0 s contra 100 ms; con otros controles de tiempo o mas hilos los numeros pueden variar.
+- La aceleracion con CUDA Graphs depende del hardware y de la version de PyTorch: las mediciones son de una RTX 4070 bajo WSL con PyTorch 2.16.0+cu132 y pueden cambiar en otros entornos.
+- El nombre "Zero" no implica ausencia de pesos: el modelo tiene 2,01 millones de parametros aprendidos; el hermano sin pesos es spinfield-weightless.
+- La republicacion de resultados sin informar de la configuracion (Python vs BFM-Turbo, eager vs CUDA Graphs, 1 vs varios hilos) puede inflar o degradar artificialmente el rendimiento reportado.
+- La licencia MIT permite uso comercial y modificacion siempre que se conserve el aviso de copyright, pero no hay garantia ni soporte del autor.
+- El repositorio esta practicamente sin actividad (0 descargas y 0 likes en el momento de la consulta) y no hay documentacion sobre sesgos, ya que no aplica a un motor de ajedrez; la calidad de las sugerencias depende del entrenamiento con partidas humanas y Stockfish, lo que puede reforzar el estilo de juego de esas fuentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/burrowdweller/spinfield-zero
-- Modelo hermano sin pesos: https://huggingface.co/burrowdweller/spinfield-weightless
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion disponible.
+- Modelo sin pesos relacionado: https://huggingface.co/burrowdweller/spinfield-weightless
+- Directorio native/ mencionado en la model card: no disponible como URL publica en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

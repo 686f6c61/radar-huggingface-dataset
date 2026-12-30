@@ -5,7 +5,7 @@
   "author": "IntrinsicBitsResearch",
   "url": "https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF",
   "created_at": "2026-12-28T12:54:21.000Z",
-  "updated_at": "2026-12-28T12:56:49.000Z",
+  "updated_at": "2026-12-29T09:22:49.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 911,
   "trending_score": 0,
   "parameters": 4116202816,
   "parameters_human": "4.12B",

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Kintu-4.0-Qwen2.5-0.5B-Instruct es un ajuste fino de Qwen/Qwen2.5-0.5B orientado a conversacion en luganda e ingles, con soporte explicito para code-switching luganda-ingles (conocido como Luglish). Lo desarrolla el usuario de Hugging Face henryhale y esta pensado para funcionar sin conexion en dispositivos de 2 GB de memoria, como telefonos Android economicos o Raspberry Pi. La ficha registra 494.032.768 parametros, formato safetensors y GGUF, y un tamano total de repositorio de 7,2 GB por las multiples variantes cuantizadas.
+Kintu-4.0-Qwen2.5-0.5B-Instruct es un modelo de chat de 0,5B de parametros desarrollado por henryhale, especializado en luganda e ingles con soporte explicito para code-switching luganda-ingles (luglish). Se construye como fine-tuning conversacional sobre Kintu-4.0-Qwen2.5-0.5B, que a su vez deriva de Qwen2.5-0.5B-Instruct mediante preentrenamiento continuado en corpus de luganda (noticias, Wikipedia, FineWeb-2 `lug_Latn`, cuentos e pares de traduccion) con replay de ingles.
 
-El problema que resuelve es la falta de modelos de chat ligeros con competencia real en luganda: la mayoria de los modelos pequenos disponibles estan entrenados predominantemente en ingles y degradan mucho en lenguas africanas de bajos recursos. Kintu-4.0 ataca ese hueco partiendo de una base de 0,5B parametros, con entrenamiento continuo sobre datos en luganda (noticias, Wikipedia, cuentos simples, FineWeb-2 en codigo `lug_Latn`) y posterior ajuste conversacional con datos traducidos y sinteticos.
+El objetivo es cubrir un nicho poco atendido: asistentes conversacionales en luganda que puedan ejecutarse sin conexion en dispositivos de 2 GB de memoria, como moviles Android economicos y Raspberry Pi. Con 494.032.768 parametros segun los metadatos del Hub y una ventana de contexto de 2048 tokens (segun la configuracion de Ollama en la model card), es un modelo disenado para despliegue en el borde, no para servidor.
 
-Es relevante ahora por su enfoque de despliegue local de bajo coste y por publicar variantes GGUF cuantizadas con una matriz de importancia bilingue, algo poco habitual en modelos de lenguas de bajos recursos. La longitud de contexto declarada en la configuracion de Ollama de la model card es de 2048 tokens.
+Su relevancia actual radica en que combina una licencia permisiva (Apache-2.0), publicacion de pesos en safetensors y GGUF cuantizados con una matriz de importancia bilingue, y un formato de prompt ChatML compatible con el ecosistema Qwen. Cuenta con 4383 descargas y 0 likes en el momento de la consulta, y fue creado el 26 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Qwen2 (base Qwen2.5-0.5B) |
-| Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2048 tokens (configuracion indicada en el Modelfile de Ollama) |
-| Tipos de cuantizacion | GGUF: F16, Q8_0, Q6_K, Q4_K_M, IQ4_XS (cuantizadas con matriz de importancia bilingue) |
-| Idiomas soportados | Luganda (`lg`) e ingles (`en`), incluido code-switching luganda-ingles |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer decoder-only (familia Qwen2.5, inferida de la model card y de los tags `qwen2`; no se detalla en la ficha) |
+| Parametros totales | 494.032.768 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (configuracion indicada en el Modelfile de Ollama de la model card) |
+| Tipos de cuantizacion | GGUF: F16, Q8_0, Q6_K, Q4_K_M, IQ4_XS (cuantizados con matriz de importancia bilingue) |
+| Idiomas soportados | Luganda (lg) e ingles (en), incluido luglish |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-0.5B, un transformer decoder-only denso de la familia Qwen2 con atencion causal estandar, y hereda la plantilla de chat ChatML de Qwen2.5-0.5B-Instruct (`<|im_start|>`, `<|im_end|>`). El autor describe dos etapas de entrenamiento, ambas con scheduler coseno, 500 pasos de warmup, AdamW en 8 bits y 64 secuencias por paso sobre 2x T4.
+La model card no describe en detalle la arquitectura interna; los metadatos y la herencia de Qwen2.5-0.5B-Instruct apuntan a un transformer causal estandar de la familia Qwen2.5, con tokenizador de Qwen y plantilla de chat ChatML (etiquetas `im_start` e `im_end`). El modelo base declarado es henryhale/Kintu-4.0-Qwen2.5-0.5B.
 
-La primera etapa es pretraining continuo con 1 epoca, bloques empaquetados de 1024 tokens y learning rate de 1e-4, sobre noticias en luganda, FineWeb-2 en `lug_Latn`, Luganda SimpleStories, Wikipedia en luganda, pares ingles-luganda y replay de Wikipedia en ingles. La segunda etapa es ajuste fino conversacional con 1 epoca, learning rate de 3e-5 y calculo de perdida solo en turnos del asistente, sobre Luganda LIMA, dialogos diarios, blended skill talk, tinychat-lug, conversaciones cotidianas de smoltalk y semillas curadas de Luglish. El ajuste parece ser de tipo SFT; la informacion disponible no menciona RLHF, DPO ni preferencias humanas.
+El entrenamiento consta de dos fases documentadas. La etapa 1 de preentrenamiento continuado usa noticias en luganda, FineWeb-2 `lug_Latn`, Luganda SimpleStories, Wikipedia en luganda, pares ingles-luganda y replay de Wikipedia en ingles, durante 1 epoca con bloques empaquetados de 1024 tokens y tasa de aprendizaje 1e-4. La etapa 2 de ajuste fino conversacional emplea Luganda LIMA, dialogos diarios, blended skill talk, tinychat-lug, conversaciones cotidianas de smoltalk y semillas de luglish seleccionadas, durante 1 epoca con perdida solo sobre turnos del asistente y tasa de aprendizaje 3e-5. Ambas etapas usan programacion coseno, 500 pasos de warmup, AdamW de 8 bits y 64 secuencias por paso sobre 2 GPU T4. No se indica el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla ChatML.
-- Razonamiento y respuestas en luganda, en ingles y en mezcla de ambos (Luglish) dentro del mismo turno.
-- Comprension y generacion en contextos de code-switching, con un prompt de sistema que pide responder en el idioma del usuario.
-- Ajuste fino conversacional con perdida solo en el asistente, orientado a seguir instrucciones breves.
-- Capacidad de ejecucion local en dispositivos limitados gracias a variantes GGUF de 4 a 16 bits.
-- No se declara soporte de tool calling, function calling, uso de agentes, vision, audio ni modo thinking en la informacion disponible.
+- Generacion de texto conversacional en luganda e ingles con plantilla ChatML.
+- Manejo de code-switching luganda-ingles (luglish) dentro de una misma conversacion.
+- Multi-turno con historial, limitado a la ventana de contexto de 2048 tokens.
+- Ejecucion offline en dispositivos con 2 GB de memoria mediante GGUF y llama.cpp u Ollama.
+- Instrucciones generales aparentemente heredadas de Qwen2.5-0.5B-Instruct, aunque sin garantia documentada de tool calling ni de function calling.
+- No se documentan capacidades de razonamiento explicito, modo thinking, vision, audio, agentes ni busqueda en la red.
 
 ## Casos de uso
 
-- Asistente de chat offline en telefono Android de 2 GB: usando `IQ4_XS` o `Q4_K_M` con llama.cpp, el modelo responde conversaciones breves en luganda o ingles sin red, adecuado para zonas con conectividad intermitente.
-- Atencion en luganda con mezcla de ingles en comercio local: con el prompt de sistema indicado en la model card, mantiene respuestas naturales ante usuarios que alternan idiomas dentro de una misma frase.
-- Demo educativa en Raspberry Pi: con `Q8_0` o `Q6_K` en modo headless y 2048 tokens de contexto, sirve como ejemplo reproducible de ajuste fino de un modelo de 0,5B para una lengua de bajos recursos.
-- Traduccion asistida ingles-luganda de frases cortas: aunque no es un modelo dedicado de traduccion, el entrenamiento con pares ingles-luganda y noticias permite usarlo para borradores y normalizacion de texto en contextos de pocas lineas.
-- Normalizacion y generacion de contenido en plataformas comunitarias: con el dataset de noticias en luganda como referencia, puede redactar respuestas o resumenes breves de titulares en luganda para foros y bots.
-- Prototipado de pipelines conversacionales desde el endpoint de Streamlit o desde `transformers`: al ser un modelo Apache 2.0 de 0,5B, sirve para iterar plantillas de chat, prompts y evaluaciones de calidad linguistica antes de escalar a modelos mayores.
-- Integracion como base para experimentos de code-switching: el inventario de datasets y la licencia permiten reutilizarlo como punto de partida para fine-tuning adicional en escenarios bilingues luganda-ingles.
+- Asistente conversacional offline en luganda: el modelo aplica una plantilla ChatML con etiquetas `im_start`/`im_end` y puede ejecutarse en llama.cpp con `llama-cli -m kintu-qwen2.5-0.5b-Q4_K_M.gguf -cnv` en dispositivos sin internet. Es adecuado por su huella de 0,5B y las variantes GGUF de baja precision.
+- Atencion ciudadana en moviles Android de gama baja: con IQ4_XS o Q4_K_M cabe en 2 GB y permite responder consultas sencillas en luganda en contextos de conectividad intermitente, siempre que no se deleguen decisiones a sus respuestas factuales.
+- Educacion y practica de idioma: el modelo responde en luganda a preguntas en luganga o en ingles, lo que permite montar ejercicios de traduccion y conversacion en el aula con hardware economico como Raspberry Pi.
+- Prototipado de luglish para investigadores: los datos de ajuste incluyen semillas de luglish, por lo que sirve para estudiar como un modelo de 0,5B gestiona mezcla de idiomas en un turno o entre turnos.
+- Chat de demostracion en Streamlit o servicios sin GPU: se puede exponer como endpoint de generacion de texto con `transformers` o mediante Ollama (`ollama create` con el Modelfile incluido), aprovechando la licencia Apache-2.0 para integraciones propias.
+- Base para fine-tuning especifico en luganda: al publicar el checkpoint base y el fine-tuning conversacional por separado, el modelo actua como punto de partida para tareas de noticias, clasificacion o resumen en luganda con pocos recursos de computo (2 T4 documentadas).
+- Generacion de respuestas de chat en entornos con restricciones de memoria: las variantes Q8_0 y Q6_K se recomiendan para Raspberry Pi headless, y Q4_K_M para portatiles y Raspberry Pi con escritorio, segun la tabla de la model card.
 
 ## Benchmarks y rendimiento
 
@@ -52,47 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1 GB en FP16 por los 494M de parametros; aproximadamente 0,3-0,6 GB en cuantizaciones de 4 a 8 bits.
-- GPU recomendadas: el autor no indica GPU concretas; el entrenamiento se realizo en 2x T4, lo que sugiere que la inferencia cabe con holgura en cualquier GPU de 4 GB o superior.
-- Cabe en GPU consumer: si, incluidas tarjetas de gama baja con 2-4 GB de VRAM; el objetivo declarado son dispositivos de 2 GB.
-- Opciones de despliegue: `transformers`, llama.cpp (`llama-cli -m ... -cnv`), Ollama (Modelfile incluido en la model card) y cualquier runtime que consuma GGUF; la model card no menciona vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles; la model card solo especifica variantes recomendadas por dispositivo (Q8_0 o Q6_K en Raspberry Pi 2 GB headless, Q4_K_M en Raspberry con escritorio o portatil, IQ4_XS o Q4_K_M en movil Android de 2 GB).
-- Uso en memoria: el repositorio completo ocupa 7,2 GB por la combinacion de safetensors y multiples GGUF; para desplegar conviene descargar solo el archivo GGUF necesario.
+- VRAM estimada: no se publican cifras. Por el tamano de 494 M de parametros, el peso en F16 ronda 1 GB y las variantes cuantizadas Q4_K_M o IQ4_XS alrededor de 300-400 MB mas overhead del runtime (estimacion derivada, no dato de la model card).
+- Dispositivos objetivo declarados: Raspberry Pi con 2 GB, moviles Android con 2 GB y portatiles.
+- GPU recomendadas: no se indican. El entrenamiento se realizo en 2 x NVIDIA T4; para inferencia no hay recomendacion de A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, pero no se especifica ninguna GPU concreta; el foco es CPU y movil.
+- Opciones de despliegue: transformers, llama.cpp (`llama-cli -m ... -cnv`), Ollama (Modelfile incluido en la model card) y subida a un endpoint Streamlit de demostracion.
+- Latencia y throughput: no disponibles. El Modelfile recomienda `num_ctx 2048`, `temperature 0.7`, `top_p 0.9` y `repeat_penalty 1.1`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque idiomatico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kintu-4.0-Qwen2.5-0.5B-Instruct | 494M | 2048 | lg, en (con Luglish) | Apache 2.0 | Ajuste conversacional en luganda, GGUF cuantizado con matriz de importancia bilingue |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | No disponible en la informacion | Multilingue, no luganda especifico | Apache 2.0 | Modelo base; mejor en ingles general, sin entrenamiento especifico en luganda |
-| Qwen/Qwen2.5-0.5B | 0,5B | No disponible en la informacion | Principalmente en | Apache 2.0 | Preentrenado sin instrucciones; peor para chat |
-| Alternativas especializadas en lenguas africanas de 0,5B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Kintu-4.0-Qwen2.5-0.5B-Instruct | 494.032.768 | 2048 tokens (config. Ollama) | Luganda e ingles con luglish | Apache-2.0 | Hugging Face, safetensors y GGUF |
+| Qwen2.5-0.5B-Instruct | 0,5B (aproximado segun nombre) | No disponible en la informacion | Multilingue general; luganda no documentado | No disponible en la informacion | Modelo del que deriva su ajuste |
+| Kintu-4.0-Qwen2.5-0.5B | No disponible en la informacion (referido como base) | No disponible | Luganda e ingles (fase de preentrenamiento) | No disponible en la informacion | Hugging Face, checkpoint base |
+| Otros modelos especializados en luganda de tamano comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Con 0,5B parametros son esperables errores factuales, repeticiones y faltas de ortografia en luganda, especialmente por debajo de 4 bits.
-- Buena parte de los datos de chat es sintetica o traducida, por lo que las respuestas pueden sonar poco naturales.
-- No apto para consejo medico, legal o financiero.
-- La ventana practica es de 2048 tokens; conversaciones largas exigen truncar o resumir contexto.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe evaluar la calidad del modelo en su dominio antes de ponerlo en produccion.
-- El modelo no declara soporte de tool calling ni agentes; intentar usarlo como orquestador de herramientas probablemente produzca salidas invalidas.
-- El repositorio no registra descargas ni likes en el momento de la consulta y fue creado el 26 de diciembre de 2026, por lo que no existe validacion comunitaria; el autor pide que las evaluaciones se hagan antes de depender en produccion.
-- No se han publicado benchmarks que respalden las afirmaciones de calidad; cualquier comparacion con otros modelos en luganda debe medirse con una evaluacion propia.
+- Con 0,5B de parametros pueden esperarse errores factuales, repeticiones y faltas de ortografia en luganda, especialmente por debajo de 4 bits, segun la propia model card.
+- Gran parte de los datos de chat son sinteticos o traducidos, por lo que las respuestas pueden sonar poco naturales.
+- El modelo no debe usarse para consejo medico, legal o financiero.
+- La ventana de contexto es de 2048 tokens, lo que limita conversaciones largas y tareas de documento extenso; no conviene asumir un contexto mayor aunque la arquitectura de base lo permita.
+- No se documenta rendimiento en tool calling, function calling ni razonamiento multi-paso, por lo que no es recomendable para agentes o pipelines automatizados con efectos externos.
+- No hay benchmarks publicados ni evaluacion cuantitativa de precision en luganda o luglish.
+- La licencia Apache-2.0 permite uso comercial, pero sin garantias; el modelo se ofrece tal cual y no se documenta soporte ni mantenimiento.
+- La model card no indica composicion exacta de los datasets ni numero de tokens, lo que dificulta auditar sesgos o cobertura de dominios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/henryhale/Kintu-4.0-Qwen2.5-0.5B-Instruct
+- Hugging Face: https://huggingface.co/henryhale/Kintu-4.0-Qwen2.5-0.5B-Instruct
+- Modelo base (preentrenamiento continuado): https://huggingface.co/henryhale/Kintu-4.0-Qwen2.5-0.5B
 - Repositorio de codigo: https://github.com/henryhale/kintu4-qwen
 - Licencia: https://github.com/henryhale/kintu4-qwen/blob/HEAD/LICENSE.txt
-- Demo: https://kintu4-qwen-ufhp6ghrfu9vmqzu3xjyed.streamlit.app/
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Dataset `henryhale/luganda-news`: https://huggingface.co/datasets/henryhale/luganda-news
-- Dataset `HuggingFaceFW/fineweb-2`: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset `henryhale/luganda-simplestories`: https://huggingface.co/datasets/henryhale/luganda-simplestories
-- Dataset `wikimedia/wikipedia`: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset `henryhale/english-luganda-translation`: https://huggingface.co/datasets/henryhale/english-luganda-translation
-- Dataset `henryhale/luganda-lima`: https://huggingface.co/datasets/henryhale/luganda-lima
-- Dataset `henryhale/english-daily-dialogues-10k-luganda`: https://huggingface.co/datasets/henryhale/english-daily-dialogues-10k-luganda
-- Dataset `henryhale/luganda-blended-skill-talk`: https://huggingface.co/datasets/henryhale/luganda-blended-skill-talk
-- Dataset `henryhale/tinychat-lug`: https://huggingface.co/datasets/henryhale/tinychat-lug
-- Dataset `HuggingFaceTB/smoltalk`: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Demo de chat: https://kintu4-qwen-ufhp6ghrfu9vmqzu3xjyed.streamlit.app/
+- Datasets citados en la model card: henryhale/luganda-news, HuggingFaceFW/fineweb-2, henryhale/luganda-simplestories, wikimedia/wikipedia, henryhale/english-luganda-translation, henryhale/luganda-lima, henryhale/english-daily-dialogues-10k-luganda, henryhale/luganda-blended-skill-talk, henryhale/tinychat-lug, HuggingFaceTB/smoltalk

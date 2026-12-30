@@ -1,101 +1,87 @@
 # CreeJee/Muse-Glimmer-1.5-30B-Unified-FITQ2
 
 ## Resumen
+Muse-Glimmer-1.5-30B-Unified-FITQ2 es un repositorio unificado publicado por el usuario CreeJee que contiene tres variantes cuantizadas con FITQ 2.0 (`fq6`, 6,00 bits por peso) de un modelo base de 30B llamado Muse-Glimmer-1.5-30B: las pistas `General`, `Heretic` y `Heretic-Cyber`. No es un modelo entrenado desde cero, sino una recodificación de pesos en BF16 continuo sobre checkpoints del autor wrldsuksgo2mars, con matrices reescritas a 6 bpw en formato `safetensors` y contenedor v2 alignment 256 B / 16 KiB (`input_major`).
 
-Muse-Glimmer-1.5-30B-Unified-FITQ2 es un repositorio unificado de checkpoints cuantizados del modelo Muse-Glimmer 1.5 30B, publicado por CreeJee el 26 de diciembre de 2026 y derivado de `wrldsuksgo2mars/Muse-Glimmer-1.5-30B-FITQ2-K6`. Utiliza el esquema de cuantizacion FITQ 2.0 (etiqueta `fq6`, 6.00 bits por peso) en formato `safetensors` y contenedor v2, con la libreria `trellis` indicada como dependencia. El repositorio agrupa tres variantes de comportamiento: General (alineamiento estandar), Heretic (refusals ortogonalizados) y Heretic-Cyber (orientado a ciberseguridad defensiva).
+La relevancia del artefacto es doble: por un lado, ofrece una cuantización de 6 bits de un modelo de 30B que ocupa 28,13 GB por pista, pensada para Apple Silicon y GPUs con 36-48 GB de VRAM o memoria unificada; por otro, el repositorio incluye tres direcciones conductuales distintas (alineamiento estándar, ortogonalización de rechazos y una variante orientada a ciberseguridad defensiva), lo que permite seleccionar el comportamiento sin cambiar de arquitectura.
 
-La relevancia del repositorio radica en que reempaqueta una unica base en tres perfiles de seguridad dentro de un mismo espacio Xet, compartiendo los shards no modificados mediante deduplicacion. El repo ocupa 65,9 GB en total, pero cada pista individual (carpeta de track) pesa 28,13 GB. El autor indica que la decodificacion FITQ 2.0 esta optimizada para memoria unificada de Apple Silicon mediante Metal.
+Falta información básica del modelo subyacente (arquitectura, contexto, idiomas, benchmarks) en la información proporcionada, por lo que esas filas se marcan como no disponibles.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer inferido por las dimensiones de capas `layers.12..47` y proyecciones `self_attn.o_proj` y `mlp.down_proj`, sin confirmacion en la informacion) |
-| Parametros totales | 30B (segun el nombre del modelo; no se detalla la cifra exacta) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 2.0 `fq6` (6.00 bpw); en repositorios hermanos: GGUF (IQ2_XXS a Q3_K_XL), MLX affine (oQ3e, oQ4e, oQ6e), NVFP4_PLANES |
-| Idiomas soportados | no disponible (la pista General menciona chat multilingue) |
-| Licencia | Apache-2.0 (con atribucion a FITQ de Morrowmake, Apache-2.0 / CC-BY-4.0) |
-| Formato de pesos | safetensors (7 shards por pista) |
+| Arquitectura | No disponible (modelo base Muse-Glimmer-1.5-30B; el repositorio solo documenta la cuantización FITQ 2.0) |
+| Parametros totales | No disponible (la nomenclatura indica 30B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FITQ 2.0 `fq6` (6,00 bpw, `input_major`, 256 B / 16 KiB alineado); en repositorios hermanos: GGUF GSQ-RCO (IQ2_XXS..Q3_K_XL) y MLX affine (oQ3e, oQ4e, oQ6e) |
+| Idiomas soportados | No disponible (la pista General menciona "multilingual chat") |
+| Licencia | Apache-2.0 (código y formato FITQ según Morrowmake: Apache-2.0 / CC-BY-4.0) |
+| Formato de pesos | safetensors (7 shards por pista, 28,13 GB por pista; repo total 65,9 GB) |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura del modelo base Muse-Glimmer-1.5-30B ni su proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO). Lo que sí documenta es el proceso de cuantización: 72 matrices escritoras (`layers.12..47.{self_attn.o_proj,mlp.down_proj}` en shards `00001..00004`) se recodificaron desde pesos BF16 continuos mediante un codificador `fq6` Metal threadgroup-SRAM para Apple Silicon, con `top2 K=128, starts=2`, manteniendo `sign_in` y `out_signs` existentes y sobreescribiendo `.s_row` y `.streams` in-place. Los shards `model-00005..00007-of-00007.safetensors` (9,22 GB) se copiaron sin modificar del checkpoint `wrldsuksgo2mars/Muse-Glimmer-1.5-30B-FITQ2-K6` y se deduplican por Xet.
 
-La informacion disponible no detalla la arquitectura interna, los datos de entrenamiento, el numero de tokens ni si hubo RLHF o DPO. La model card solo describe la manipulacion posterior de los pesos: los shards `model-00005` a `model-00007` (9,22 GB) se copian sin modificacion desde el modelo base y se deduplican por Xet, mientras que 72 matrices de escritura (`layers.12..47.{self_attn.o_proj, mlp.down_proj}`) en los shards `00001..00004` se recodifican desde pesos continuos BF16 con un codificador `fq6` para Apple Silicon (Metal threadgroup-SRAM, top2 K=128, starts=2), conservando los `sign_in` y `out_signs` existentes y sobrescribiendo `.s_row` y `.streams` in-place.
-
-Cada pista se valida mediante dos procesos: `fitq verify --write-sha256` de Morrowmake y el lector independiente pure-NumPy `reader2/fitq_read.py --sample 8`. Las tres pistas reportan `rel_err` medio ~0,018 y maximo ~0,019. La comprobacion round-trip sobre `L0 self_attn.o_proj` sin tocar arroja `cos=0.999999`, `rel_err=0.001583` y `gamma=1.000108`.
+La innovación destacable es la verificación dual: cada pista pasa `fitq verify --write-sha256` (exit 0) y un lector independiente en NumPy puro (`reader2/fitq_read.py --sample 8`, exit 0). Los errores relativos medios quedan en ~0,018076 con máximo 0,019284, y la comprobación round-trip de `L0 self_attn.o_proj` da `cos=0.999999`, `rel_err=0.001583`, `gamma=1.000108`. El repositorio también actualiza `cuteafd.json` `base.weights_sha256` con el hash invariante al layout de cada pista.
 
 ## Capacidades
-
-- Generacion de texto en chat multilingue y tareas generales (funcionamiento base inferido del modelo; no detallado).
-- Razonamiento con modo "thinking" controlado por etiquetas think, con una reduccion del 7,7% en tokens de razonamiento en la pista General segun el autor.
-- Programacion y tareas STEM (la pista General lo indica como uso previsto).
-- Escritura creativa y prompting sin restricciones en la pista Heretic (refusals ortogonalizados; 0/4 refusals de frontera en prueba con M5 Max).
-- Ciberseguridad defensiva y triage en la pista Heretic-Cyber (8/8 en pruebas de cyber defensivo y tool-call segun el autor).
-- Soporte de tool calling y function calling (mencionado en el perfil Heretic-Cyber).
-- Capacidades de agentes y razonamiento multietapa: no disponible explicitamente.
+- Generación de texto, código y chat multilingüe según la pista `General` (según la model card: "everyday coding, STEM, multilingual chat").
+- Modo de razonamiento con etiquetas think, con una reducción documentada del 7,7 % de tokens de pensamiento en la pista `General` respecto al stock.
+- Escritura creativa y prompting sin restricciones en la pista `Heretic` (ortogonalización de rechazos; 0/4 de rechazos de frontera en una prueba con M5 Max).
+- Ciberseguridad defensiva y tool calling en la pista `Heretic-Cyber` (dirección rank-1 defensiva; 8/8 en pruebas de cyber defensivo y tool-call).
+- Soporte de tool calling implícito en la variante `Heretic-Cyber` (mencionado en la evaluación 8/8).
+- Capacidades multimodales referenciadas indirectamente en el repo hermano GGUF (`mmproj`), no confirmadas en esta pista.
+- No se documentan capacidades de visión, audio ni agentes multi-paso para este repositorio FITQ2 en concreto.
 
 ## Casos de uso
-
-- Programacion asistida en entornos de Apple Silicon: el modelo al cuantizarse a 6.00 bpw ocupa 28,13 GB por pista, lo que permite cargarlo en equipos con memoria unificada de 36-48 GB o superior, como Mac con chip M5 Max citada en la model card.
-- Respuestas de chat multilingue sin thinking excesivo: la pista General reduce un 7,7% los tokens de razonamiento, lo que se traduce en menor latencia percibida y menor consumo de contexto por turno.
-- Escritura creativa sin refusals: la pista Heretic elimina rechazos de frontera (0/4 en pruebas del autor), util para novelas, guiones y research prompts que no deberian ser rechazados por sobrefiltrado.
-- Seguridad defensiva y triage: la pista Heretic-Cyber incorpora una direccion de rango 1 orientada a cyber defensivo, adecuada para clasificar alertas, analizar IOCs y generar tareas de detection engineering.
-- Pipelines con tool calling en agentes: la disponibilidad de GGUF y MLX en repositorios hermanos permite integrar el modelo en LM Studio, Ollama, llama.cpp y oMLX con formato compatible con llamadas a herramientas.
-- Despliegue en infraestructura Apple con Metal: el codificador y lector FITQ 2.0 estan optimizados para memoria unificada y shaders Metal, adecuado para desarrolladores que necesitan inferencia local sin GPU NVIDIA.
-- Distribucion reproducible en CI: los hashes `weights_sha256` por pista y las verificaciones duales (`fitq verify` y `reader2`) permiten auditar integridad en pipelines de despliegue.
+- Inferencia local en Apple Silicon: la cuantización `fq6` a 6,00 bpw con codificador Metal está diseñada para ejecutarse en memoria unificada de 36-48 GB (por ejemplo, Mac con chip M5 Max, hardware citado en la evaluación de `Heretic`), permitiendo correr un modelo de 30B sin GPU dedicada.
+- Despliegue en GPUs de gama alta con VRAM limitada: los 28,13 GB por pista caben en una RTX 4090 de 24 GB solo con offload parcial, o en una A100/H100 de 40/80 GB; útil cuando se necesita un checkpoint compacto sin recurrir a GGUF.
+- Escribir ficción o contenido creativo sin fricciones de rechazo: la pista `Heretic` ortogonaliza la dirección de rechazo, suitable para asistentes de escritura y generación de escenarios donde el modelo base stock bloquearía prompts legítimos.
+- Automatización de triage defensivo: la pista `Heretic-Cyber` incorpora una dirección rank-1 orientada a ciberseguridad defensiva y pasa 8/8 en pruebas de cyber defensivo acompañadas de tool-call, útil para asistentes de detección, análisis de alertas y respuesta inicial en SOC.
+- Razonamiento y código en flujos de desarrollo: la pista `General` mantiene alineamiento de seguridad y un modo razonamiento con menos tokens de pensamiento (-7,7 % mediano), lo que reduce coste de latencia en asistentes de código integrados en IDE.
+- Investigación sobre cuantización format-aware: el repositorio incluye tooling de verificación reproducible (`fitq verify`, `fitq_read.py --sample 8`) y una arquitectura de contenedor v2 alignment 256 B, lo que facilita estudios sobre la fidelidad numérica de cuantizaciones de 6 bpw frente a BF16.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni cifras comparativas de calidad frente a otros modelos). Los únicos datos numéricos son de fidelidad de cuantización:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los unicos datos numericos de evaluacion son errores de cuantizacion y pruebas de comportamiento internas:
-
-| Pista | Mean rel_err | Max rel_err | pg_stock | pg_orig |
+| Pista | Esfuerzo | rel_err medio / máximo | pg_stock | weights_sha256 (prefijo) |
 |---|---|---|---|---|
-| General | 0.018076 | 0.019284 | 0.9971..1.0033 | n/a |
-| Heretic | 0.018075 | 0.019266 | 0.9998..1.0005 | 0.9970..1.0000 |
-| Heretic-Cyber | 0.018075 | 0.019270 | 0.9997..1.0004 | 0.9992..1.0001 |
+| General | keep128-s2 | 0,018076 / 0,019284 | 0,9971..1,0033 | b72142d786137a18... |
+| Heretic | keep128-s2 | 0,018075 / 0,019266 | 0,9998..1,0005 | 9d4a87a559f5fdd0... |
+| Heretic-Cyber | keep128-s2 | 0,018075 / 0,019270 | 0,9997..1,0004 | 711ff9c03ebf2863... |
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: 36-48 GB o superior por pista (28,13 GB de pesos + margen para contexto y KV cache), segun la model card.
-- GPU recomendadas: Apple Silicon con memoria unificada (se menciona M5 Max en pruebas del autor) por el uso de shaders Metal; GPU NVIDIA/AMD compatibles no especificadas.
-- Cabe en GPU de consumo: si, en modelos con 48 GB o mas (por ejemplo RTX A6000 48 GB o RTX 6000 Ada), siempre que la cuantizacion FITQ 2.0 quede soportada por el runtime. Para GPUs de 24 GB no se indica compatibilidad directa; habria que recurrir a la variante GGUF (IQ2_XXS..Q3_K_XL) del repositorio hermano.
-- Motores de despliegue: libreria `trellis` para FITQ 2.0; GGUF via llama.cpp, LM Studio y Ollama; MLX via oMLX; Strata 0.2.42 (packed-int4); Basalt NVFP4_PLANES.
-- Latencia y throughput: no disponible.
+- Memoria por pista: 28,13 GB en disco (7 shards + manifiestos); el repo unificado completo es de 65,9 GB.
+- RAM / VRAM recomendadas en la model card: 36-48 GB+ en memoria unificada o VRAM.
+- GPU compatibles: no documentadas explícitamente; por tamaño, encajan en A100 40/80 GB, H100 80 GB, RTX 6000 Ada (48 GB) y en un Mac con Apple Silicon de 48 GB o más.
+- Consumer GPU: no cabe completo en una RTX 4090 (24 GB) sin offload; en Apple Silicon con memoria unificada de 48 GB o más sí.
+- Otros despliegues del mismo autor: GGUF para llama.cpp / LM Studio / Ollama (tiers IQ2_XXS..Q3_K_XL, DFlash-2, mmproj) y MLX affine para oMLX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No hay datos de benchmarks ni especificaciones del modelo base que permitan comparar. Se listan los propios repositorios hermanos publicados por el autor como alternativas al mismo peso:
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer 1.5 30B Unified FITQ2 | 30B | no disponible | FITQ 2.0 fq6 | Apache-2.0 | Hugging Face (Xet) |
-| Muse-Glimmer 1.5 30B Unified GSQ-RCO GGUF | 30B | no disponible | GGUF (IQ2_XXS..Q3_K_XL) | Apache-2.0 | Hugging Face |
-| Muse-Glimmer 1.5 30B Unified oMLX | 30B | no disponible | MLX affine oQ3e/oQ4e/oQ6e | Apache-2.0 | Hugging Face |
-| Muse-Glimmer 1.5 30B Unified Basalt | 30B | no disponible | NVFP4_PLANES | Apache-2.0 | Hugging Face |
+| Repositorio | Formato | Tamaño / tiers | Uso previsto | Licencia |
+|---|---|---|---|---|
+| CreeJee/Muse-Glimmer-1.5-30B-Unified-FITQ2 (este) | FITQ 2.0 `fq6` safetensors | 28,13 GB por pista, 3 pistas | Apple Silicon, GPUs 36-48 GB+ | Apache-2.0 |
+| CreeJee/Muse-Glimmer-1.5-30B-Unified-GSQ-RCO-GGUF | GGUF GSQ-RCO | 6 tiers (IQ2_XXS..Q3_K_XL), mmproj, DFlash-2 | llama.cpp / LM Studio / Ollama | Apache-2.0 |
+| CreeJee/Muse-Glimmer-1.5-30B-Unified-oMLX | MLX affine safetensors | oQ3e, oQ4e, oQ6e + DFlash2-MLX-4bit | oMLX / Apple Silicon | Apache-2.0 |
 
-No se dispone de modelos comparables fuera del ecosistema Muse-Glimmer 1.5 en la informacion proporcionada.
+Alternativas de terceros de la misma categoría y rango: no disponible.
 
 ## Limitaciones y advertencias
-
-- La model card advierte explicitamente de que no se debe ejecutar `git clone` ni `hf download` sin `--include`, porque el repositorio unificado contiene tres pistas y varias cuantizaciones (65,9 GB en total). Hay que seleccionar una pista y un tier.
-- La pista Heretic elimina refusals de frontera por diseno; no es adecuada para productos donde se espera rechazo ante prompts sensibles. La pista Heretic-Cyber esta orientada a defensa, pero su comportamiento fuera de ese dominio no esta verificado.
-- La cuantizacion a 6.00 bpw con un `rel_err` medio de ~0,018 introduce degradacion frente a BF16; la model card reporta solo el round-trip de una capa, no evaluaciones de calidad de generacion.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible (no hay evaluaciones).
-- Idiomas: no se declara lista oficial de idiomas; el autor menciona chat multilingue sin detallar cobertura.
-- Contexto: no disponible; no se puede planificar uso con ventanas largas sin verificacion.
-- Licencia Apache-2.0 en el repositorio, pero los pesos derivados citan FITQ con Apache-2.0 / CC-BY-4.0 de Morrowmake; es necesario mantener la atribucion.
-- La cuantizacion FITQ 2.0 depende de la libreria `trellis` y del codificador Metal para Apple Silicon; sin ese toolchain el modelo no se puede cargar en otros runtimes. La ruta recomendada para otros hardware es la variante GGUF u oMLX.
-- El pipeline Hugging Face no esta declarado, lo que puede dificultar la integracion automatica con librerias `transformers`.
-- La fecha de creacion (diciembre de 2026) y el bajo historial (0 descargas, 0 likes en el momento de redactar) implican que no hay validacion comunitaria independiente.
-- La advertencia del autor sobre la direccion "Hereetic-Cyber" y las pruebas de 8/8 son autoinformadas, no verificadas externamente.
+- El repositorio es un artefacto de cuantización: si el modelo base tiene sesgos, alucinaciones o problemas de contexto, estos se heredan y no se mitigan aquí.
+- Clonar sin `--include` descarga las tres pistas y los 65,9 GB completos; la propia model card advierte de no usar `git clone` ni `hf download` sin filtrado.
+- La cuantización `fq6` introduce un error relativo medio de ~0,018 sobre las matrices recodificadas; no es una copia exacta del BF16 original.
+- La pista `Heretic` ortogonaliza rechazos (0/4 rechazos de frontera en una prueba con M5 Max), lo cual reduce salvaguardas y debe evaluarse antes de uso en producción.
+- `Heretic-Cyber` está orientada a ciberseguridad defensiva; su uso ofensivo queda fuera del alcance previsto y las pruebas 8/8 se hicieron en defensa.
+- La licencia Apache-2.0 cubre el artefacto publicado, pero los datos y pesos subyacentes del modelo base (Muse-Glimmer-1.5-30B) no se documentan aquí; hay que revisar la licencia del upstream antes de uso comercial.
+- La librería indicada es `trellis` (custom), no `transformers`; el despliegue requiere el toolchain FITQ (`github.com/Morrowmake/fitq`) para verificación y lectura.
+- Datos ausentes críticos: contexto máximo, idiomas, arquitectura y benchmarks; sin ellos no es posible evaluar calidad frente a competidores.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-FITQ2
-- Modelo base: https://huggingface.co/wrldsuksgo2mars/Muse-Glimmer-1.5-30B-FITQ2-K6
-- Herramienta FITQ: https://github.com/Morrowmake/fitq
-- Repositorio GGUF hermano: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-GSQ-RCO-GGUF
-- Repositorio MLX hermano: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-oMLX
-- Repositorio Basalt hermano: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-Basalt
+- Hugging Face (este repo): https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-FITQ2
+- Repo base: https://huggingface.co/wrldsuksgo2mars/Muse-Glimmer-1.5-30B-FITQ2-K6
+- Repo hermano GGUF: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-GSQ-RCO-GGUF
+- Repo hermano MLX: https://huggingface.co/CreeJee/Muse-Glimmer-1.5-30B-Unified-oMLX
+- Toolchain FITQ: https://github.com/Morrowmake/fitq

@@ -1,87 +1,91 @@
 # Beer-Gut-Boomer/Qwen3.8-27B-Pascal-GP102-GGUF
 
 ## Resumen
+Qwen3.8-27B-Pascal-GP102-GGUF es una recuantización en formato GGUF del modelo base Qwen/Qwen3.8-27B, publicada por el usuario Beer-Gut-Boomer dentro de su iniciativa "Pascal Factory". No se trata de un modelo nuevo entrenado desde cero, sino de una conversión destinada a ejecutar el modelo en GPUs NVIDIA Pascal (arquitectura sm_61, como la GTX 1080 Ti, la Tesla P40 o la Quadro P6000) y en equipos con CPU de microarquitectura antigua, mediante cuantizaciones lineales K-quant y calibración con imatrix.
 
-Qwen3.8-27B-Pascal-GP102-GGUF es una coleccion de cuantizaciones GGUF del modelo base Qwen/Qwen3.8-27B, publicada por el usuario Beer-Gut-Boomer. El objetivo declarado, segun las etiquetas del repositorio, es ofrecer pesos optimizados para GPUs NVIDIA de arquitectura Pascal con compute capability sm61 y soporte de instrucciones dp4a, de modo que un modelo de 27.320.697.856 parametros pueda ejecutarse en hardware grafico antiguo mediante llama.cpp.
+El modelo base cuenta con 27.320.697.856 parámetros (unos 27,3 mil millones) y está orientado a generación de texto y conversación. La model card declara una ventana de contexto oficial de 131.072 tokens y un presupuesto de razonamiento de 32.768 tokens, con un interruptor `enable_thinking` que activa o desactiva el modo de razonamiento extendido. La relevancia de esta publicación radica en que ofrece una alternativa auditable para desplegar un modelo de 27B en hardware que no dispone de Tensor Cores ni de operaciones de precisión reducida nativas modernas, algo relevante para usuarios con GPUs de segunda mano ampliamente disponibles.
 
-El modelo base pertenece a la familia Qwen3.8 de 27B, con licencia Apache 2.0, y esta orientado a generacion de texto conversacional. El repositorio emplea cuantizaciones q4_k, q6_k y q8_0 generadas con imatrix, e incluye las etiquetas sfnx y polystrata, que apuntan a formatos o metodos de empaquetado especificos del autor. El modelo base figura como restringido (gated) en Hugging Face, por lo que el acceso requiere aceptar condiciones.
-
-Su relevancia radica en la combinacion de un modelo de ~27B con cuantizaciones de 4 a 8 bits disenadas para Pascal: permite desplegar inferencia local en tarjetas como la GTX 1080 Ti o la Tesla P40, que no disponen de tensor cores ni de las instrucciones de las generaciones posteriores. El repositorio ocupa 38,8 GB y acumula 4.470 descargas.
+El repositorio ocupa 85,8 GB e incluye cuatro variantes GGUF: dos recuantizadas con pipeline Tier-3 (Q4_K_M y Q8_0), dos con recuantización directa Tier-1 (Q4_K_M y Q6_K), y un sistema de auditoría que certifica la ausencia de tensores prohibidos (BF16, F16, IQ*, Q3_K, Q5_K, MXFP4) para asegurar compatibilidad total con sm_61.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada del modelo base Qwen/Qwen3.8-27B); detalles concretos no disponibles |
+| Arquitectura | No disponible en detalle (modelo base Qwen3.8-27B; metadatos GGUF sin ficha arkitectonica explicita) |
 | Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4_k, q6_k, q8_0 (generadas con imatrix) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf, compatible con llama.cpp) |
+| Parametros activos | No disponible (no se especifica si es MoE) |
+| Longitud de contexto | 131.072 tokens (32.768 tokens de presupuesto de razonamiento) |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (solo K-quants lineales de anchura par) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF v3 (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
+No se detalla en la información proporcionada la arquitectura interna del modelo base Qwen/Qwen3.8-27B (si es un transformer denso, MoE o híbrido). Los metadatos GGUF indican que se emplean tensores F32 para norms, routers y SSM, lo que sugiere, aunque no confirma, la presencia de componentes de tipo SSM o de enrutado. El número total de parámetros es de 27.320.697.856.
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Qwen3.8-27B en los datos proporcionados: no se especifica el tipo exacto de transformer, el numero de capas, la dimension del modelo ni si emplea atencion lineal, decodificacion especulativa u otras innovaciones. Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La parte diferencial de este repositorio no es el entrenamiento, sino el pipeline de cuantización en cuatro niveles (Tier-1 a Tier-4). Las variantes publicadas pertenecen a dos niveles:
 
-Lo que si documenta el repositorio es el proceso de cuantizacion: se han generado variantes q4_k, q6_k y q8_0 con imatrix, un metodo que calcula una matriz de importancia por capa para reducir la perdida de calidad en cuantizaciones de baja precision. Las etiquetas pascal, sm61 y dp4a indican que los pesos estan pensados para GPUs con compute capability 6.1, donde la instruccion dp4a acelera las operaciones de producto punto de 8 bits habituales en llama.cpp. Las etiquetas sfnx y polystrata no se explican en la informacion disponible.
+- Tier-1 (Pascal Requant Only): conversión lineal directa a formatos K-quant compatibles con sm_61, sin imatrix ni adaptadores. Aplicado a `qwen38_27b-pascal-Q4_K_M.gguf` (14,94 GiB) y `qwen38_27b-pascal-Q6_K.gguf` (21,18 GiB).
+- Tier-3 (FP64 I-Matrix + QDoRA -> Pascal Requant): calibración imatrix en FP64, entrenamiento de adaptador QDoRA de 250 pasos, fusión exacta en FP64 y recuantización en una sola pasada. Aplicado a `qwen3.8-27b-PF-Q4_K_M.gguf` (16,72 GiB) y `qwen3.8-27b-PF-Q8_0.gguf` (27,05 GiB).
+
+La calibración imatrix se realizó sobre un corpus de unos 630K tokens denominado `imatrix_pascal_coding.txt`, compuesto por un 40 % de código Python/C++17/CUDA sm_61, un 25 % de tool calls/JSON, un 20 % de matemáticas y razonamiento y un 15 % de prosa. La model card indica explícitamente que no se aplicó entrenamiento con gradientes al modelo base (`do_lora = False`), por lo que los pesos subyacentes no se modifican más allá del proceso de cuantización y fusión de los adaptadores QDoRA.
 
 ## Capacidades
-
-- Generacion de texto conversacional en un unico turno o multi-turno, segun el pipeline declarado (text-generation, etiqueta conversational).
-- Razonamiento y generacion de codigo: capacidades esperables en la familia Qwen3.8, aunque no se documentan explicitamente en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas del repositorio esta vacio).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Ejecucion en GPUs Pascal mediante llama.cpp con aceleracion dp4a.
+- Generación de texto conversacional, con dominio del razonamiento extendido cuando se activa el interruptor `enable_thinking`.
+- Razonamiento matemático y de varios pasos, según el presupuesto de 32.768 tokens declarado.
+- Generación de código, con calibración específica para Python, C++17 y CUDA sm_61.
+- Soporte de tool calling y emisión de JSON estructurado (el corpus de calibración incluye un 25 % de tool calls y JSON).
+- Compatible con endpoints estándar (`endpoints_compatible` en los tags del Hub), lo que facilita su integración en servidores tipo llama.cpp o vLLM con interfaz OpenAI.
+- Modo de razonamiento conmutable mediante `enable_thinking`.
+- Capacidades de idioma no documentadas en la información disponible.
+- No se documentan capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
-
-- Inferencia local en estaciones de trabajo con GPU Pascal: el modelo se carga con llama.cpp en tarjetas como GTX 1080 Ti (11 GB) o Tesla P40 (24 GB) usando las variantes q4_k o q6_k, aprovechando dp4a para acelerar las operaciones de bajo bit. Es el caso de uso principal declarado por el repositorio.
-- Servidores de bajo coste con Tesla P40: la variante q4_k permite cargar un modelo de ~27B en 24 GB de VRAM, habilitando asistencia conversacional en entornos donde no se justifica hardware mas moderno.
-- Prototipado de asistentes conversacionales: al estar etiquetado como conversational y text-generation, sirve para construir chat multi-turno en local antes de migrar a infraestructura mayor.
-- Evaluacion comparativa de cuantizaciones: disponer de q4_k, q6_k y q8_0 del mismo modelo permite medir el compromiso entre calidad y memoria en un entorno concreto, algo util para decidir que variante desplegar.
-- Generacion de texto en entornos sin conexion: al ser un GGUF ejecutable con llama.cpp, puede integrarse en aplicaciones de escritorio o embebidas que no dependen de APIs externas.
-- Investigacion sobre cuantizacion con imatrix en arquitecturas antiguas: el repositorio documenta el resultado de aplicar imatrix a un modelo de 27B para sm61, lo que lo convierte en una referencia practica para estudiar la perdida de calidad en Pascal.
-- Integracion en pipelines de generacion de codigo o documentacion: si el modelo base conserva las capacidades de la familia Qwen3.8, podria usarse como motor local de generacion de texto tecnico, aunque no hay datos que confirmen tool calling ni rendimiento en codigo.
+- Asistente de programación en equipos con GPU Pascal: ejecución local de Qwen3.8-27B en Q4_K_M sobre una GTX 1080 Ti o Tesla P40 usando llama.cpp con la recuantización Tier-3, aprovechando la calibración en código para mantener la precisión en tareas de autocompletado y refactorización.
+- Sustitución de servidores de inferencia obsoletos: emplazamiento en estaciones con drivers 580 LTS y CUDA 12.6-12.9 para servir un modelo de 27B sin necesidad de migrar a Ampere o Hopper.
+- Automatización de flujos con tool calling: la emisión de JSON y tool calls calibrada permite integrar el modelo en agentes locales que llaman a APIs o ejecutan herramientas, usando la variante Q8_0 cuando la VRAM lo permita (27,05 GiB).
+- Razonamiento multi-paso con modo thinking activado: el presupuesto de 32.768 tokens de razonamiento se adapta a análisis de problemas técnicos, depuración de errores complejos o resolución de ejercicios matemáticos.
+- Procesamiento de documentos extensos: la ventana de 131.072 tokens permite resumir o hacer preguntas sobre informes largos en un único contexto, en la variante Q4_K_M de 16,72 GiB para GPUs de 24 GB o en despliegue partido en dos GPU.
+- Investigación reproducible sobre cuantización: el repositorio cuenta con auditoría `pascal_gguf_audit.py` y checksums SHA256 que permiten validar la integridad de la cuantización, útil en laboratorios que estudian el impacto de imatrix y adaptadores DoRA/QDoRA en modelos grandes.
+- Despliegue en CPU con AVX1+F16C: la model card menciona soporte para estaciones con microarquitectura Ivy Bridge sin AVX2 ni BMI2, lo que abre la puerta a servidores antiguos con 24-48 GB de RAM para tareas de baja concurrencia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas numéricas contra otros modelos; únicamente aporta datos de tamaño de fichero y auditoría de tensores permitidos.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita. Como referencia basada en el tamano de pesos (27.320.697.856 parametros), q4_k rondaria los 14-16 GB, q6_k los 21-23 GB y q8_0 los 27-29 GB, sin contar el espacio para la cache KV, que depende de la longitud de contexto (no disponible).
-- GPU recomendadas: el repositorio esta orientado a arquitectura Pascal con compute capability sm61 y dp4a, lo que incluye GTX 1080 Ti, GTX 1070, Tesla P40 y Tesla P100. No se mencionan A100, H100 ni RTX 4090 en la informacion disponible.
-- Cabe en GPU de consumo: si, en tarjetas Pascal de gama alta; q4_k es la variante mas viable para 11 GB, y q6_k o q8_0 requieren 24 GB o mas.
-- Opciones de despliegue: llama.cpp (formato GGUF, etiqueta llama-cpp); el repositorio incluye la etiqueta endpoints_compatible, lo que sugiere compatibilidad con endpoints de inferencia. No se confirman vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: Q4_K_M de 14,94 GiB (Tier-1) o 16,72 GiB (Tier-3) permite ejecución en una GPU de 24 GB con margen para el contexto; Q6_K de 21,18 GiB requiere al menos 24 GB libres; Q8_0 de 27,05 GiB requiere GPUs de 32 GB o más, o reparto entre dos tarjetas.
+- GPUs recomendadas: Tesla P40 (24 GB), Quadro P6000 (24 GB), GTX 1080 Ti (11 GB, solo con Q4 de menor contexto o reparto), GTX 1070/1080 (8 GB, insuficiente para Q4 completo), Quadro P5000 (16 GB), Quadro P2000/P2200 y GT 1030 (solo para modelos muy pequeños o contexto reducido).
+- Uso en GPU de consumo: parcialmente compatible con GTX 1080 Ti mediante Q4_K_M con ventana reducida; no cabe un Q4_K_M completo en 11 GB.
+- Opciones de despliegue: llama.cpp (principal, por ser formato GGUF con tensores compatibles sm_61), servidores compatibles con endpoints OpenAI; no se menciona vLLM, Ollama, TGI ni TensorRT-LLM.
+- Requisitos de software: driver NVIDIA 580 LTS o `nvdriver` P2P, CUDA 12.6-12.9 (inferior a 13.0), GGUF v3 estándar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Pascal-GP102-GGUF | 27.320.697.856 | no disponible | apache-2.0 | GGUF (q4_k, q6_k, q8_0) | Cuantizacion para Pascal sm61 con dp4a e imatrix |
-| Qwen/Qwen3.8-27B (base) | 27B (aproximado) | no disponible | apache-2.0 | safetensors (presumible) | Modelo original; acceso restringido (gated) |
-| Otras cuantizaciones GGUF de Qwen3.8-27B | 27B (aproximado) | no disponible | apache-2.0 | GGUF | No disponibles en la informacion proporcionada |
+| Qwen3.8-27B-Pascal-GP102-GGUF | 27,3 B | 131.072 tokens | Apache 2.0 | GGUF en Hugging Face | Sin benchmarks publicados |
+| Qwen/Qwen3.8-27B (base) | 27,3 B | No disponible en la informacion | Apache 2.0 | Hugging Face | No disponible en la informacion |
+| Otras cuantizaciones GGUF del mismo tier (Ampere/Hopper) | 27,3 B | 131.072 tokens | Apache 2.0 | GGUF, tipicamente | No disponible en la informacion |
 
-No se dispone de datos de rendimiento comparado ni de contextos declarados para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de comparativas numéricas con modelos de 27B alternativos (Llama, Mistral, Gemma) en la información proporcionada; la ficha se limita a señalar que el modelo base es Qwen/Qwen3.8-27B y que la diferencia principal frente a otras cuantizaciones es el pipeline de recuantización orientado a sm_61 con auditoría de tensores prohibidos.
 
 ## Limitaciones y advertencias
-
-- Acceso restringido: el modelo base Qwen/Qwen3.8-27B es gated, por lo que es necesario aceptar condiciones en Hugging Face antes de usar el repositorio.
-- Idiomas no declarados: el campo de idiomas esta vacio, de modo que no hay garantia documentada de cobertura multilingue.
-- Contexto desconocido: no se indica la longitud de contexto, lo que impide planificar despliegues con ventanas largas.
-- Calidad de cuantizacion: las variantes q4_k y q6_k introducen perdida de precision frente a los pesos originales; no hay benchmarks que cuantifiquen esa perdida.
-- Compatibilidad limitada: las etiquetas sm61 y dp4a indican un enfoque especifico para Pascal; no se documenta el comportamiento en arquitecturas Ampere, Ada o Hopper.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no hay evaluaciones publicadas en la informacion disponible.
-- Etiquetas sfnx y polystrata sin documentar: su significado y posibles requisitos de compatibilidad no se explican en el repositorio.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base gated antes de desplegar en produccion.
-- Sin datos de throughput ni latencia: no se puede estimar el rendimiento en produccion a partir de la informacion disponible.
+- Riesgo de alucinación inherente a los modelos de lenguajes de 27B; no se han publicado evaluaciones de fidelidad.
+- Sesgos de idioma: no hay información sobre cobertura multilingüe ni de sesgos culturales o de dominio.
+- La model card declara que no se aplicó entrenamiento con gradientes al modelo base, pero los adaptadores QDoRA (250 pasos) sí introducen modificaciones; en Tier-3 existe el riesgo, aunque mitigado, de deriva de comportamiento frente al modelo original.
+- Restricción de software: funciona con CUDA 12.6-12.9 y driver 580 LTS; versiones más recientes de CUDA (13.0 o superiores) no están soportadas según la model card.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, pero debe verificarse la compatibilidad con el modelo base Qwen/Qwen3.8-27B (la model card declara Apache 2.0 tanto para el derivado como para el base).
+- Los formatos prohibidos en la auditoría (BF16, F16, IQ*, Q3_K, Q5_K, MXFP4) no se distribuyen; usuarios que necesiten mayor precisión que Q8_0 o formatos IQ no encontrarán esa variante en este repositorio.
+- Algunos archivos proceden de un pipeline Tier-1 (sin imatrix ni QDoRA) y otros Tier-3; la calidad de cuantización puede diferir y la model card no cuantifica esa diferencia.
+- El tamaño del repositorio (85,8 GB) implica una descarga considerable y espacio en disco más allá de la VRAM necesaria.
+- Compatibilidad P2P entre GPUs: requiere `nvdriver` P2P o driver 580 LTS con la configuración adecuada.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen3.8-27B-Pascal-GP102-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen3.8-27B-Pascal-GP102-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Guía y buscador de arquitectura sm_61: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/index.html
+- Pipeline FP64: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/training.html
+- Colección Pascal Factory GP102 Flagship Tier: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp102-flagship-tier-1148-gb-6b28a1b89c724b64abd44f31
+- Colección completa sm_61: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Espacio de auditoría `pascal_gguf_audit.py`: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide

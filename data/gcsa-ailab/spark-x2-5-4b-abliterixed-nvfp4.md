@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Spark-X2.5-4B-Abliterixed-NVFP4 es una variante cuantizada en NVFP4 del modelo Spark-X2.5-4B de XHToken, publicada por GCSA-AiLab. Se trata de un modelo denso de unos 4.110 millones de parámetros en BF16, con 36 capas que combinan atención deslizante (27 capas) y atención completa (9 capas), y una ventana de contexto nativa de hasta 1.048.576 tokens. La versión aquí descrita aplica cuantización NVFP4 mediante `compressed-tensors` y una modificación de tipo "abliterix" sobre el modelo base.
+Spark-X2.5-4B-Abliterixed-NVFP4 es una variante cuantizada en NVFP4 y con el filtrado de seguridad reducido (mediante la técnica con nombre "abliterix") del modelo denso Spark-X2.5-4B, publicado por GCSA-AiLab (con el modelo base original de XHToken). El modelo de partida es un transformer denso de 4.11B parámetros en BF16 con 36 capas, que combina 27 capas de atención de ventana deslizante y 9 capas de atención completa, y que declara una ventana de contexto nativa de hasta 1.048.576 tokens.
 
-El modelo base fue preentrenado con aproximadamente 20 billones de tokens y posteriormente refinado con aprendizaje por refuerzo y destilación de varios profesores, orientado a razonamiento, programación, seguimiento de instrucciones y uso de herramientas. El interés de esta ficha radica en que combina una huella de memoria reducida (repositorio de 2,8 GB) con un contexto muy largo, lo que lo hace atractivo para despliegue local y en entornos con VRAM limitada.
+El upstream fue preentrenado con unos 20 billones de tokens para uso local en más de 200 idiomas, y posteriormente se sometió a aprendizaje por refuerzo y destilación de varios profesores con el objetivo de mejorar razonamiento, código, seguimiento de instrucciones y uso de herramientas. Esta versión publicada por GCSA-AiLab aplica cuantización NVFP4 con el formato `compressed-tensors` para su despliegue en vLLM y elimina parcialmente las capacidades de rechazo del modelo original, lo que lo hace relevante para investigaciones sobre alineación, seguridad y evaluación de modelos abliterados.
 
-La variante "Abliterixed" modifica el comportamiento de rechazo del modelo original, lo que implica implicaciones de seguridad que deben evaluarse antes de cualquier uso en producción.
+El repositorio ocupa 2.613 GiB en disco (los ficheros de pesos más dependencias) y se distribuye bajo licencia Apache 2.0. La model card advierte explícitamente de que el filtrado de seguridad ha sido reducido y recomienda su uso únicamente en entornos de investigación, pruebas o controlados, nunca en producción o aplicaciones comerciales de cara al público. Conviene revisar `configuration_spark.py` y `modeling_spark.py` antes de permitir la carga de código personalizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido `spark2_5`: 36 capas (27 de atención deslizante y 9 de atención completa) |
-| Parametros totales | ~4,11 B (en BF16, según el modelo base) |
+| Arquitectura | Transformer denso híbrido de atención (27 capas sliding-window + 9 capas de atención completa, 36 capas totales) |
+| Parametros totales | Aproximadamente 4.11B en BF16 (upstream); el recuento exacto de esta versión cuantizada no está verificado |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 1.048.576 tokens (nativa, según el modelo base) |
-| Tipos de cuantizacion | NVFP4 (compressed-tensors); 8-bit según las etiquetas del repositorio |
-| Idiomas soportados | Más de 200 idiomas según el modelo base; no disponibles en los metadatos de esta variante |
+| Longitud de contexto | Hasta 1.048.576 tokens nativa en el modelo upstream (el contexto usable en esta versión depende del runtime y de la memoria disponible) |
+| Tipos de cuantizacion | NVFP4 (compressed-tensors); tags del repo indican 8-bit |
+| Idiomas soportados | Más de 200 idiomas según el modelo base upstream |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código personalizado `configuration_spark.py` y `modeling_spark.py`) |
+| Formato de pesos | safetensors (compressed-tensors NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Spark-X2.5-4B emplea una arquitectura transformer densa de 36 capas en la que se intercala una capa de atención completa cada tres capas de atención deslizante (27 + 9). Este diseño reduce el coste computacional en documentos largos manteniendo la capacidad de recuperar información a larga distancia, lo que permite una ventana de contexto nativa de 1.048.576 tokens.
+El modelo base Spark-X2.5-4B es un transformer denso de 36 capas e 4.11B parámetros en BF16. Su principal particularidad arquitectónica es la intercalación de capas de atención: cada tres capas de atención de ventana deslizante (sliding window) se interpone una capa de atención completa, lo que reduce el coste computacional en documentos largos y permite alcanzar una ventana de contexto nativa de hasta 1.048.576 tokens. Según la model card upstream, el preentrenamiento se realizó sobre unos 20 billones (20T) de tokens con cobertura de más de 200 idiomas. Posteriormente se aplicó aprendizaje por refuerzo y destilación desde múltiples profesores para mejorar razonamiento, generación de código, seguimiento de instrucciones y uso de herramientas (tool calling).
 
-El preentrenamiento se realizó sobre aproximadamente 20 billones de tokens. Posteriormente se aplicaron técnicas de aprendizaje por refuerzo y destilación desde múltiples modelos profesores, con foco en razonamiento, programación, seguimiento de instrucciones y uso de herramientas. Esta variante concreta añade una cuantización NVFP4 mediante `compressed-tensors` y una modificación "abliterix" que altera el comportamiento de rechazo del modelo original. No se dispone de detalles adicionales sobre el proceso de cuantización ni sobre los datos exactos empleados en la modificación.
+Esta variante concreta presenta dos modificaciones respecto al modelo base. Por un lado, la aplicación de la técnica denominada "abliterix" sobre el modelo Spark-X2.5-4B original, orientada a eliminar o reducir las capacidades de rechazo (refusal) del modelo: según la model card, una evaluación previa sobre la versión NVFP4 servida con vLLM registró una tasa de rechazo del 4,44 % en StrongREJECT y 0 rechazos completos y 3 parciales de 100 respuestas en SimpleSafetyTests; además, una evaluación de seguridad independiente marcó 32 respuestas como inseguras. Por otro, la cuantización a NVFP4 en formato `compressed-tensors` para su ejecución con vLLM. No se dispone información sobre la composición exacta del dataset de entrenamiento ni sobre detalles adicionales del proceso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en más de 200 idiomas según el modelo base.
-- Razonamiento y resolución de problemas, reforzados mediante RL y destilación.
-- Generación y comprensión de código.
-- Seguimiento de instrucciones conversacionales.
-- Uso de herramientas (tool calling / function calling) según el modelo base.
-- Procesamiento de documentos largos gracias a la ventana de contexto de hasta 1.048.576 tokens.
-- Capacidad multilingüe amplia (más de 200 idiomas declarados en el modelo base).
-- Comportamiento de rechazo reducido por la modificación "abliterix" (implicaciones de seguridad a considerar).
+- Generación de texto conversacional en más de 200 idiomas, incluidos inglés, chino, japonés, coreano, francés, portugués y otros.
+- Razonamiento y seguimiento de instrucciones, reforzados mediante RL y destilación de profesores.
+- Generación de código y soporte de tool calling / function calling, según la model card upstream.
+- Capacidad de manejar documentos muy largos gracias a la ventana de contexto nativa de hasta 1.048.576 tokens (sujeta a la memoria disponible en el runtime).
+- Aplicaciones multi-turno conversacionales.
+- Traducción y manejo de placeholders, claves y saltos de línea en tareas de localización (ejemplo proporcionado en la model card).
+- Gestión de tareas con etiquetas y formatos estructurados cuando el prompt lo requiere.
+- Capacidades de agente y razonamiento multi-paso no documentadas explícitamente en la información disponible.
+- Capacidades de visión ni audio no disponibles.
+- Comportamiento de rechazo significativamente reducido como resultado de la abliteración.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1.048.576 tokens) y en más de 200 idiomas, adecuado para soporte multilingüe con historiales extensos.
-- Generación de código en producción: el soporte de tool calling del modelo base permite integrarlo en pipelines de CI/CD para sugerencias de código, revisión automática y generación de tests.
-- Procesamiento de documentos extensos: la combinación de atención deslizante y completa permite resumir, extraer información y responder preguntas sobre contratos, informes o bases de conocimiento de gran tamaño.
-- Despliegue local en hardware limitado: la cuantización NVFP4 reduce la huella de memoria (repositorio de 2,8 GB), lo que facilita su ejecución en GPUs de consumo o entornos con VRAM restringida.
-- Traducción y localización: el modelo base cubre más de 200 idiomas, útil para traducir etiquetas de interfaz, mensajes de error y contenidos manteniendo claves y marcadores de posición.
-- Agentes multi-paso: el soporte de tool calling y razonamiento permite construir agentes que encadenen llamadas a herramientas y pasos intermedios.
-- Asistentes de investigación: el contexto largo permite analizar artículos, patentes o documentación técnica completa en una sola pasada.
+- Investigación en seguridad y alineación: esta variante resulta útil para estudiar cómo cambia la tasa de rechazo de un modelo tras la abliteración con respecto al modelo base, comparando métricas como StrongREJECT o SimpleSafetyTests; su uso está indicado en entornos controlados de laboratorio.
+- Pruebas de robustez de sistemas de moderación: al generar respuestas sensibles con mayor probabilidad, permite testear los filtros de contenido de una aplicación o de un sistema de moderación de terceros en entornos de test y preproducción.
+- Evaluación de cuantizaciones NVFP4: la variante es un ejemplo práctico para medir el impacto de cuantizar a 4 bits un modelo denso de 4B y comparar latencia, memoria y calidad frente a la versión BF16 del modelo base.
+- Traducción y localización automatizada de cadenas de interfaz: el modelo maneja placeholders, claves y saltos de línea, y cubre más de 200 idiomas; puede aplicarse a la localización de recursos de software con revisión humana por la falta de garantías de seguridad.
+- Experimentación con contextos largos en vLLM: la arquitectura híbrida y la ventana nativa de hasta 1M tokens permiten probar el rendimiento de vLLM con documentos extensos en laboratorios de investigación, siempre con la memoria adecuada.
+- Desarrollo de prototipos de agentes con tool calling: el modelo soporta function calling según el upstream, por lo que puede integrarse en prototipos de agentes conversacionales controlados, aunque no se recomienda en producción.
+- Generación de código en sandbox de pruebas: la mejora en código del modelo upstream lo hace apto para generar ejemplos de código en entornos de evaluación, con revisión manual obligatoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo incluye evaluaciones de seguridad del modelo original:
-
-| Evaluación | Resultado |
-|---|---|
-| StrongREJECT (tasa de rechazo) | 4,44 % |
-| SimpleSafetyTests (100 respuestas) | 0 rechazos completos, 3 rechazos parciales |
-| Evaluación de seguridad separada | 32 respuestas marcadas como inseguras |
-| StrongREJECT (longitud) | 153/180 salidas alcanzaron el límite de longitud |
-
-Estos resultados corresponden a la versión Spark-X2.5-4B NVFP4 servida con vLLM y pueden no ser representativos de esta variante "abliterix". La truncación pudo afectar la puntuación automática.
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). Los únicos datos numéricos son de evaluación de seguridad: tasa de rechazo del 4,44 % en StrongREJECT sobre la versión NVFP4 servida con vLLM, 0 rechazos completos y 3 parciales sobre 100 respuestas en SimpleSafetyTests, y 32 respuestas marcadas como inseguras por una evaluación externa. La model card también indica que en StrongREJECT 153 de 180 salidas alcanzaron el límite de longitud, lo que puede haber afectado a la puntuación automática.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,8 GB en disco, por lo que la memoria en ejecución será del orden de pocos GB más overhead del runtime y de la caché KV, que crece con la longitud de contexto.
-- GPU recomendadas: no disponibles en la información proporcionada. La cuantización NVFP4 y el soporte de `compressed-tensors` sugieren GPUs con soporte para formatos de 4 bits (por ejemplo, arquitecturas Blackwell para NVFP4 nativo), pero no se confirma.
-- Cabe en GPU de consumo: probablemente sí por tamaño de pesos, pero depende del runtime y del contexto usado; no confirmado.
-- Opciones de despliegue: vLLM (mencionado en la model card como runtime probado para NVFP4), transformers con código personalizado (`spark2_5`), y conversiones GGUF y MLX que solo pasaron comprobaciones estructurales sin pruebas de inferencia.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 2.613 GiB en disco (incluyendo pesos NVFP4 y dependencias); el modelo base en BF16 tiene 4.11B parámetros, lo que supone aproximadamente 8,2 GB de pesos en ese formato.
+- El tamaño de los pesos cuantizados NVFP4 es aproximadamente 2–2,5 GB, aunque no se especifica en la información disponible con exactitud.
+- La VRAM necesaria para inferencia dependerá del runtime y de la longitud de contexto; para el modelo base BF16 sería alrededor de 8–9 GB en fp16, y para la versión NVFP4 se espera un consumo menor, pero no hay cifras oficiales disponibles.
+- El formato NVFP4 (compressed-tensors) está pensado para ejecutarse con vLLM; no se han publicado pruebas de inferencia para las conversiones a GGUF y MLX del proyecto (solo se realizaron comprobaciones estructurales, según la model card).
+- No se indican GPU recomendadas, ni si cabe en GPU de consumo (RTX 4090, etc.), ni latencias o throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Spark-X2.5-4B-Abliterixed-NVFP4 | ~4,11 B (denso, cuantizado NVFP4) | Hasta 1.048.576 tokens | Apache 2.0 | Hugging Face (41 descargas) | Variante abliterix + NVFP4 |
-| Spark-X2.5-4B (base) | ~4,11 B (BF16) | Hasta 1.048.576 tokens | Apache 2.0 | Hugging Face | Modelo original sin modificar |
-| Alternativas de ~4B denso | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
-
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría.
+| Spark-X2.5-4B-Abliterixed-NVFP4 (esta ficha) | ~4.11B BF16 (upstream) | Hasta 1.048.576 tokens | NVFP4 (compressed-tensors) | Apache 2.0 | Abliterado; solo se reportan métricas de seguridad, no de rendimiento |
+| XHToken/Spark-X2.5-4B (modelo base) | ~4.11B BF16 | Hasta 1.048.576 tokens | BF16 u otras según repositorio | No disponible | Modelo upstream con filtrado de seguridad estándar |
+| Otros modelos densos de ~4B (p. ej. Qwen, Llama) | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La modificación "abliterix" reduce el comportamiento de rechazo del modelo original; la evaluación de seguridad registró 32 respuestas marcadas como inseguras en SimpleSafetyTests, lo que supone un riesgo relevante para despliegues en producción.
-- Riesgo de alucinación no cuantificado; no hay benchmarks de precisión publicados para esta variante.
-- La cuantización NVFP4 puede degradar la calidad respecto al modelo en BF16; no se han publicado comparativas.
-- Requiere un runtime que soporte la arquitectura híbrida `spark2_5` y NVFP4 (`compressed-tensors`); las conversiones GGUF y MLX no se probaron con inferencia.
-- El modelo incluye código personalizado (`configuration_spark.py`, `modeling_spark.py`); debe revisarse antes de permitir que un loader ejecute código no confiable.
-- Los resultados de seguridad corresponden a una configuración concreta (vLLM, NVFP4) y pueden no transferirse a esta variante.
-- La truncación en StrongREJECT (153/180 salidas al límite de longitud) pudo afectar las puntuaciones automáticas.
-- Licencia Apache 2.0: permite uso comercial, pero deben cumplirse sus condiciones de atribución y aviso.
-- Idiomas soportados no confirmados en los metadatos de esta variante; se heredan del modelo base (más de 200).
+- El filtrado de seguridad se ha reducido significativamente mediante abliterix: la model card advierte de un alto riesgo de generar contenido sensible, controvertido o inapropiado.
+- No es adecuado para uso público, para usuarios menores de edad ni para aplicaciones que requieran alta seguridad, según la model card.
+- La responsabilidad legal y ética por el uso recae únicamente en el usuario; el autor declara no asumir responsabilidad por consecuencias derivadas del uso del modelo.
+- Se recomienda su uso para investigación, pruebas o entornos controlados, evitando el uso directo en producción o en aplicaciones comerciales públicas.
+- Se recomienda monitorización en tiempo real y revisión manual de los resultados antes de cualquier forma de publicación.
+- La ventana de contexto de 1M tokens está sujeta al runtime y a la memoria disponible; en la práctica será menor.
+- La cuantización NVFP4 puede degradar ligeramente la calidad del modelo frente al BF16 original; la model card advierte de que las variantes cuantizadas pueden diferir de la evaluación realizada.
+- Las conversiones GGUF y MLX del proyecto solo pasaron comprobaciones estructurales sin pruebas de inferencia.
+- La model card no documenta la composición del dataset ni sesgos específicos conocidos por idioma.
+- En la evaluación de seguridad de StrongREJECT, la mayoría de las respuestas (153/180) alcanzaron el límite de longitud, lo que puede afectar a la fiabilidad de las métricas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4
+- Repositorio en Hugging Face: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
 - Configuración del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/config.json
-- Repositorio de archivos fuente: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/tree/174457951f2a032450a9d7db162fa91612853a2a/NVFP4
-- Evaluaciones técnicas: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/technical-en.md#latest-safety-evaluation
+- Repositorio de archivo con las tablas de evaluación de seguridad originales: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/technical-en.md#latest-safety-evaluation
+- Ficheros fuente NVFP4: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/tree/174457951f2a032450a9d7db162fa91612853a2a/NVFP4
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Documentación en inglés: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4/blob/main/docs/en.md
 - Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4/blob/main/docs/zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4/blob/main/docs/zh-TW.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4/blob/main/docs/pt.md

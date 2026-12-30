@@ -2,91 +2,79 @@
 
 ## Resumen
 
-NEXORA Next 80B es un modelo de lenguaje de tipo mixture-of-experts (MoE) empaquetado y distribuido por KKartikos AI (Kartik Kamboj) en formato GGUF cuantizado Q3_K_M. No es un modelo entrenado desde cero por el autor: se presenta como un derivado construido sobre la arquitectura Qwen3-Next, con 79.674.391.296 parámetros totales almacenados y una ventana de contexto declarada de 262.144 tokens leída directamente de la cabecera del GGUF.
+NEXORA Next 80B es un modelo de lenguaje de tipo mixture-of-experts (MoE) con 79.674.391.296 parámetros totales, publicado por el usuario de Hugging Face KKartikos y distribuido exclusivamente como un único archivo GGUF cuantizado. Según la model card, está construido sobre la arquitectura Qwen3-Next, identificada como `qwen3next` en el encabezado del propio GGUF, y declara una longitud de contexto de 262.144 tokens leída también de esos metadatos.
 
-El modelo se distribuye como un único fichero de 39,80 GB (`NEXORA-Coder-Q3_K_M.gguf`) pensado para ejecutarse con llama.cpp y llama-cpp-python, con soporte declarado para la arquitectura `qwen3next`. La relevancia actual del modelo es limitada: se trata de un empaquetado de inferencia más que de un desarrollo de investigación, y su utilidad depende de la verificación de la licencia upstream, que el autor deja explícitamente pendiente.
+El repositorio contiene un solo archivo de pesos, `NEXORA-Coder-Q3_K_M.gguf`, de 39,80 GB, orientado a inferencia local con llama.cpp. La nomenclatura interna del archivo ("Coder") y el tamaño del repositorio (39,8 GB) sugerían un enfoque a generación de código, pero la model card no describe ni confirma esa especialización más allá del nombre del archivo. El modelo se presenta como conversacional y compatible con endpoints.
 
-La ficha refleja únicamente los datos verificables de la model card y de la cabecera del repositorio. Cualquier dato no publicado (idiomas, número de parámetros activos, benchmarks, dataset de entrenamiento) se marca como no disponible en lugar de inferirse.
+Su relevancia es limitada y debe evaluarse con cautela: el repositorio tiene 282 descargas y 1 like, la licencia figura como "pending-upstream-verification" (licencia sin verificar respecto al modelo original), no se publican idiomas soportados, no se documenta el número de parámetros activos por token y no se aporta ningún benchmark. Todos los datos disponibles proceden del encabezado GGUF y de la propia model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `qwen3next` (transformer con mezcla de expertos, segun cabecera GGUF) |
-| Parametros totales | 79.674.391.296 (79,67 B) |
-| Parametros activos | no disponible (la model card indica "una fraccion del total" sin cifra) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q3_K_M (unico fichero publicado) |
+| Arquitectura | `qwen3next` (arquitectura Qwen3-Next, según el GGUF y la model card) |
+| Parámetros totales | 79.674.391.296 (≈79,67 B), según metadatos del Hub |
+| Parámetros activos | no disponible (la model card indica que es una fracción del total por enrutamiento MoE, sin cifra) |
+| Longitud de contexto | 262.144 tokens (según encabezado GGUF) |
+| Tipos de cuantización | Q3_K_M (único archivo publicado: `NEXORA-Coder-Q3_K_M.gguf`) |
 | Idiomas soportados | no disponible |
-| Licencia | `other` / `pending-upstream-verification` (pendiente de verificacion upstream) |
-| Formato de pesos | GGUF (`NEXORA-Coder-Q3_K_M.gguf`, 39,80 GB) |
+| Licencia | "other", con nombre `pending-upstream-verification` (pendiente de verificar frente al modelo original) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
+
+Otros metadatos del Hub: pipeline `text-generation`, librería `gguf`, etiquetas `llama-cpp`, `quantized`, `conversational`, `endpoints_compatible` y `arxiv:2310.06825`. Tamaño total del repositorio: 39,8 GB. Creado el 2026-12-05 y actualizado el 2026-12-29.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en la cabecera del GGUF es `qwen3next`, lo que sitúa al modelo en la familia Qwen3-Next. Se trata de un transformer con mezcla de expertos: el modelo almacena 79,67 B de parámetros totales, pero solo activa una fracción de ellos por token mediante enrutamiento MoE. La model card insiste explícitamente en que los parámetros totales y los activos "no son intercambiables" y que la cifra de 80B del nombre corresponde únicamente a los parámetros almacenados.
+La model card describe el modelo como un mixture-of-experts construido sobre la arquitectura Qwen3-Next, con el identificador `qwen3next` en el encabezado GGUF. El modelo almacena 79,67 B de parámetros totales y, en cada token, activa únicamente una fracción de ellos mediante enrutamiento MoE; la model card insiste explícitamente en que ambos números son reales y no intercambiables, pero no aporta el valor de parámetros activos. El contexto declarado es de 262.144 tokens, también procedente del encabezado GGUF.
 
-No se dispone de información sobre el proceso de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. Tampoco se documentan innovaciones técnicas propias del empaquetado más allá de la cuantización Q3_K_M y del soporte de contexto largo. El autor no publica pesos en safetensors ni el modelo base original, solo el GGUF cuantizado, lo que impide auditar el proceso de conversión.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se documenta el proceso de cuantización a Q3_K_M ni la procedencia de los pesos originales en precisión completa. La única referencia técnica externa es el paper `arxiv:2310.06825`, asociado en las etiquetas del Hub, que no se detalla en la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (`create_chat_completion` en llama-cpp-python).
-- Procesamiento de contexto largo: la cabecera declara 262.144 tokens, aunque el uso práctico depende de la memoria disponible y de la configuración de `n_ctx`.
-- Orientación a código: el nombre del fichero (`NEXORA-Coder`) sugiere especialización en programación, aunque no se documenta ningún benchmark que lo respalde.
-- Inferencia local vía llama.cpp y llama-cpp-python, con offload parcial o total a GPU (`-ngl`).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del repositorio).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional, con plantilla de chat compatible con `llama-cli -cnv` y `llama_cpp.Llama.create_chat_completion`.
+- Contexto largo de hasta 262.144 tokens según los metadatos, aunque la propia model card recomienda en sus ejemplos configuraciones mucho menores (`-c 8192`, `n_ctx=4096`) por motivos de memoria.
+- Enfoque declarado por el nombre del archivo hacia código ("NEXORA-Coder"), sin confirmación explícita en la documentación.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se listan idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Inferencia local con llama.cpp y soporte de descarga selectiva del archivo único mediante `hf download`.
 
 ## Casos de uso
 
-- Asistencia de código en local: el fichero GGUF único de 39,80 GB puede cargarse con llama.cpp en una máquina con suficiente memoria y usarse como asistente de programación sin depender de APIs externas, lo que encaja en entornos con requisitos de privacidad.
-- Procesamiento de documentos largos: la ventana declarada de 262.144 tokens permite ingerir repositorios completos o expedientes extensos en una sola pasada, siempre que la memoria y la configuración de `n_ctx` lo permitan.
-- Despliegue en estaciones de trabajo con GPU única: con offload completo (`-ngl 99`) y cuantización Q3_K_M, el modelo puede ejecutarse en un servidor con ~50 GB de memoria de planificación según la guía del autor.
-- Prototipado de chatbots conversacionales: el formato chat nativo de llama.cpp permite montar una interfaz conversacional multi-turno con el notebook incluido en el repositorio.
-- Evaluación de arquitecturas MoE: útil para investigadores que quieran experimentar con un modelo `qwen3next` cuantizado sin descargar los pesos originales en precisión completa.
-- Pruebas de contexto largo en local: permite medir degradación de calidad y consumo de memoria al aumentar `n_ctx` en un MoE de ~80 B, un escenario poco accesible con modelos densos equivalentes.
-- Integración en pipelines offline: al ser un GGUF autocontenido, puede empaquetarse en imágenes de contenedor para tareas batch de generación de texto sin conexión.
+- Inferencia local en un único archivo: el repositorio publica un solo GGUF de 39,80 GB que se descarga con un comando y se carga en llama.cpp con `llama-cli -m` o `llama_cpp.Llama`, lo que simplifica el despliegue en máquinas con GPU de gran memoria.
+- Procesamiento de documentos largos: con un contexto declarado de 262.144 tokens, el modelo puede encajar análisis de contratos, informes extensos o bases de código completas en una sola ventana, siempre que la memoria disponible permita sostener esa longitud.
+- Asistencia conversacional multi-turno: la etiqueta `conversational` y los ejemplos con `create_chat_completion` permiten montar un chat con historial en aplicaciones de soporte interno o prototipos de asistentes.
+- Experimentación con modelos MoE de gran tamaño: útil para investigadores que quieran probar el comportamiento de un MoE de ~80 B en cuantización Q3_K_M y comparar latencia y perplejidad frente a sus propias cuantizaciones.
+- Generación de código en prototipos: si se confirma la especialización del nombre del archivo, serviría para autocompletado y generación de fragmentos de código en entornos de desarrollo locales sin conexión a la nube.
+- Evaluación de compatibilidad de llama.cpp con la arquitectura `qwen3next`: el modelo sirve como caso de prueba para verificar que la build instalada soporta esta arquitectura antes de invertir en un despliegue mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el autor propone una regla de planificación de tamaño de fichero + ~25 %, es decir, ≈ 49,8 GB para el Q3_K_M de 39,80 GB. No son cifras medidas.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, requiere GPU con 48 GB o más (A6000, A100 80 GB, H100) para offload completo; con GPUs de 24 GB (RTX 4090) solo cabe offload parcial y el resto debe residir en RAM del sistema.
-- Cabe en consumer GPU: no de forma completa con una sola RTX 4090; sí con offload parcial combinando VRAM y RAM, a costa de latencia.
-- Opciones de despliegue: llama.cpp (`llama-cli`), llama-cpp-python, y el notebook incluido (Colab/Kaggle/local). No se documenta soporte para vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. El autor no publica mediciones.
+- VRAM estimada para inferencia: el archivo Q3_K_M ocupa 39,80 GB; la model card propone una planificación de memoria de aproximadamente 49,8 GB (tamaño del archivo más un 25 % de margen).
+- Memoria para contexto largo: a mayor longitud de contexto, mayor consumo de KV cache; la model card usa ejemplos con 4.096 y 8.192 tokens en lugar del máximo de 262.144, lo que sugiere que el contexto completo exige mucha más memoria no cuantificada.
+- GPU recomendadas: el detalle se remite a `docs/HARDWARE.md`, no incluido en la información disponible. Por tamaño de archivo, encaja en GPUs de 80 GB (A100, H100) y, con cuantizaciones menores, en GPUs de 48 GB.
+- ¿Cabe en consumer GPU? No con la cuantización publicada: el archivo de 39,80 GB más el margen de memoria supera cualquier GPU de consumo actual; la model card sugiere cuantizaciones más pequeñas sin detallarlas.
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-cpp-python`) es el runtime documentado. También se menciona un cuaderno (`notebook.ipynb`) ejecutable en Google Colab o Kaggle. No se documenta vLLM, Ollama ni TGI, y la model card indica que la Hosted Inference API no es aplicable a un repositorio solo GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| NEXORA Next 80B (Q3_K_M) | 79,67 B (MoE) | 262.144 | GGUF | pendiente de verificacion upstream | Empaquetado por KKartikos AI sobre `qwen3next` |
-| Qwen3-Next (upstream) | no disponible en esta ficha | no disponible en esta ficha | safetensors (upstream) | licencia upstream de Qwen | Modelo base sobre el que se declara construir NEXORA |
-| Alternativas MoE cuantizadas de ~80 B | no disponible | no disponible | GGUF | variable | No se dispone de datos verificables para comparar en la informacion proporcionada |
+| NEXORA Next 80B | 79,67 B totales (activos no disponibles) | 262.144 tokens | GGUF (Q3_K_M) | other, pendiente de verificar | no disponible |
+| Qwen3-Next (arquitectura base) | no disponible en la información | no disponible en la información | no disponible en la información | no disponible en la información | no disponible |
+| Alternativas MoE de ~80 B | no disponible en la información | no disponible en la información | no disponible en la información | no disponible en la información | no disponible |
 
-La comparativa con alternativas concretas se marca como no disponible: la información proporcionada no incluye métricas ni fichas de modelos competidores que permitan una comparación rigurosa.
+La información disponible solo permite situar este modelo como un derivado de la arquitectura Qwen3-Next. No se aportan datos de modelos comparables ni métricas propias, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia sin verificar: el autor declara `pending-upstream-verification`, por lo que el uso comercial no está garantizado y depende de la licencia del modelo Qwen3-Next subyacente.
-- Solo existe una cuantización Q3_K_M: la pérdida de calidad frente a los pesos originales en precisión completa no está documentada ni medida.
-- No se publican parámetros activos, dataset de entrenamiento ni proceso de alineamiento, lo que impide evaluar sesgos y calidad de forma rigurosa.
-- Riesgo de alucinación: no cuantificado por el autor; sin benchmarks no puede estimarse.
-- Idiomas soportados no declarados: no hay garantía de comportamiento correcto fuera de los idiomas del modelo upstream.
-- El contexto de 262.144 tokens es una cifra de cabecera; en la práctica la memoria necesaria para aprovecharla supera con creces la guía de ~50 GB, y la calidad en contextos muy largos no está verificada.
-- Dependencia de que la build de llama.cpp soporte la arquitectura `qwen3next`; versiones antiguas pueden fallar al cargar el fichero.
-- El repositorio tiene un volumen de descargas muy bajo (255) y un solo like, sin comunidad que valide el empaquetado.
-- No hay soporte de Hosted Inference API: el repositorio es solo GGUF y requiere ejecución local o notebook.
-- La model card incluye material promocional (banner, logo, identidad "JUPITER runtime") que no aporta información técnica verificable.
-
-## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/KKartikos/NEXORA-Next-80B
-- Fichero GGUF: https://huggingface.co/KKartikos/NEXORA-Next-80B/blob/main/NEXORA-Coder-Q3_K_M.gguf
-- Notebook: https://huggingface.co/KKartikos/NEXORA-Next-80B/blob/main/notebook.ipynb
-- Guía de hardware: https://huggingface.co/KKartikos/NEXORA-Next-80B/blob/main/docs/HARDWARE.md
-- Perfil del autor: https://huggingface.co/KKartikos
-- Paper referenciado en los tags (arXiv:2310.06825): https://arxiv.org/abs/2310.06825
+- Licencia sin verificar: aparece como `other` con el nombre `pending-upstream-verification`, lo que significa que la licencia del modelo original no está confirmada; no debe usarse en producción comercial sin aclarar antes los términos.
+- Origen de los pesos no documentado: no se explica si se trata de un fine-tuning, una conversión o una cuantización de un modelo existente; el nombre del archivo ("Coder") no está respaldado por documentación.
+- Parámetros activos desconocidos: al ser MoE, no saber cuántos parámetros se activan por token impide estimar coste computacional real y latencia.
+- Sin benchmarks: no exist

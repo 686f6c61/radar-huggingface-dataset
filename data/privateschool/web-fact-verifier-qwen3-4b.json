@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "PrivateSchool/web-fact-verifier-qwen3-4b",
+  "slug": "privateschool-web-fact-verifier-qwen3-4b",
+  "author": "PrivateSchool",
+  "url": "https://huggingface.co/PrivateSchool/web-fact-verifier-qwen3-4b",
+  "created_at": "2026-12-29T23:48:09.000Z",
+  "updated_at": "2026-12-30T03:24:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "lora",
+    "qlora",
+    "ollama",
+    "fact-verification",
+    "hallucination-detection",
+    "groundedness",
+    "web-extraction",
+    "rag",
+    "qwen3",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2707173996,
+  "storage_human": "2.7 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Structured Web-Fact Quote Verification",
+      "dataset": "PrivateSchool.org Unseen-School Blind Quote Benchmark (315 schools)",
+      "metric": "3-Way Verdict Accuracy",
+      "value": 74.04
+    },
+    {
+      "task": "Structured Web-Fact Quote Verification",
+      "dataset": "PrivateSchool.org Unseen-School Blind Quote Benchmark (315 schools)",
+      "metric": "3-Way Macro F1",
+      "value": 0.7422
+    },
+    {
+      "task": "Structured Web-Fact Quote Verification",
+      "dataset": "PrivateSchool.org Unseen-School Blind Quote Benchmark (315 schools)",
+      "metric": "Binary Bad-Fact F1",
+      "value": 0.8941
+    },
+    {
+      "task": "Structured Web-Fact Quote Verification",
+      "dataset": "PrivateSchool.org Unseen-School Blind Quote Benchmark (315 schools)",
+      "metric": "Binary Bad-Fact Recall",
+      "value": 93.44
+    },
+    {
+      "task": "Structured Web-Fact Quote Verification",
+      "dataset": "PrivateSchool.org Unseen-School Blind Quote Benchmark (315 schools)",
+      "metric": "Revise Exact Correction Match",
+      "value": 61.48
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "eng7mi/road-damage-model",
+  "slug": "eng7mi-road-damage-model",
+  "author": "eng7mi",
+  "url": "https://huggingface.co/eng7mi/road-damage-model",
+  "created_at": "2026-12-29T21:14:35.000Z",
+  "updated_at": "2026-12-29T21:14:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "road-damage-detection",
+    "pothole-detection",
+    "crack-segmentation",
+    "image-segmentation",
+    "u-net",
+    "smart-city",
+    "computer-vision",
+    "arabic",
+    "road-damage",
+    "unet",
+    "arabic-ui",
+    "ar",
+    "en",
+    "dataset:eng7mi/road-damage-dataset",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 7358533,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Road damage semantic segmentation (4 classes)",
+      "dataset": "road-damage-dataset",
+      "metric": "Test mIoU (390 images)",
+      "value": 0.8797
+    },
+    {
+      "task": "Road damage semantic segmentation (4 classes)",
+      "dataset": "road-damage-dataset",
+      "metric": "Test pixel accuracy",
+      "value": 0.9937
+    }
+  ],
+  "sources": []
+}

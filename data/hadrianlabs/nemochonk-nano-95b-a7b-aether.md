@@ -2,115 +2,104 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Aether es una version cuantizada y empaquetada del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por HadrianLabs. Se trata de un modelo de mezcla de expertos (MoE) de 95.000 millones de parametros totales con unos 7.000 millones activos por token, orientado a tareas de razonamiento, generacion de codigo, tool calling e imagen-texto. Su propuesta principal es ejecutar un modelo de ese tamano en una unica GPU de consumo Blackwell (RTX 50-series) con 16 GB de VRAM, apoyandose en memoria del sistema y en decodificacion especulativa integrada (MTP drafter).
+NemoChonk-Nano-95B-A7B-Aether es una cuantizacion del modelo Mixture-of-Experts NemoChonk-Nano-95B-A7B-Preview de Mistral, publicada por HadrianLabs el 26 de diciembre de 2026. Empaqueta en un unico fichero de 47,10 GB (43,87 GiB) el modelo, su drafter de decodificacion especulativa (MTP) y un codificador de imagenes, con el objetivo de ejecutar un MoE de 95.000 millones de parametros (7.000 millones activos) en una unica GPU Blackwell consumer de 16 GB mediante descarga de pesos a memoria del sistema.
 
-El modelo se distribuye en un unico archivo de 47,10 GB (43,87 GiB) con el formato propietario `.aether`, que incluye pesos, drafter y codificador de imagenes. Solo es compatible con el motor Aether (v1.1.0 o superior), un fork de Basalt desarrollado por Hadrian Labs, por lo que no puede abrirse con llama.cpp, Ollama ni LM Studio. El autor declara resultados de 82,8% en GPQA Diamond, 98,8% en MATH-500, 81,9% en MMLU-Pro y 92,6% en IFEval (strict) con `reasoning_effort=low`, y un rendimiento global del 89,5% (1.771/1.979) identico al del modelo original de Mistral en el mismo hardware.
-
-La relevancia de la ficha radica en que ejemplifica una nueva linea de despliegue de modelos MoE de gran escala en hardware de consumo mediante cuantizacion agresiva combinada con offload a RAM y decodificacion especulativa, un patron cada vez mas comun en 2026. No obstante, el model-index no incluye comparaciones formales con otros modelos y la disponibilidad publica es practicamente nula (0 descargas, 0 likes al momento de la ficha).
+La relevancia tecnica no esta tanto en la mejora de calidad respecto al original de Mistral, sino en la viabilidad del despliegue: el autor reporta unos 130 tokens por segundo con el drafter y unos 95 sin el, en una RTX 5060 Ti de 16 GB, con un total conjunto de 1771/1979 preguntas correctas (89,5%), identico al del modelo sin cuantizar en el mismo equipo. No obstante, depende por completo de un motor propietario del ecosistema (Aether v1.1.0 o superior) y no es compatible con llama.cpp, Ollama ni LM Studio, lo que condiciona su adopcion en entornos de produccion reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo transformer con decodificacion especulativa (MTP drafter) y codificador de imagenes |
-| Parametros totales | 95.000 millones (95B) |
-| Parametros activos | 7.000 millones (A7B) |
-| Longitud de contexto | Hasta 32.768 tokens (`--max-context 32768` en el ejemplo de despliegue); maximo nativo no disponible |
-| Tipos de cuantizacion | Formato propietario `.aether` cuantizado (archivo de 47,10 GB); esquema de bits no detallado en la informacion disponible |
-| Idiomas soportados | No disponible (la model card no detalla idiomas) |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia `other`, archivo `LICENSE.md`) |
-| Formato de pesos | `.aether` (propietario de Aether, no compatible con GGUF ni safetensors) |
-| Relacion con modelo base | Cuantizado a partir de mistralai/NemoChonk-Nano-95B-A7B-Preview |
-| Libreria / motor | aether-lib (motor Aether v1.1.0+) |
-| Pipeline declarado | image-text-to-text |
-| Tamano del repositorio | 47.1 GB |
+| Arquitectura | Transformer mixture-of-experts (MoE) con decodificacion especulativa MTP y codificador de vision |
+| Parametros totales | 95B segun denominacion del modelo (no se detalla recuento exacto en la informacion disponible) |
+| Parametros activos | A7B indica 7B activos por token |
+| Longitud de contexto | 32.768 tokens en el arranque de referencia (`--max-context 32768`) |
+| Tipos de cuantizacion | Cuantizacion propietaria integrada en un unico fichero `.aether` de 47,10 GB; no se publican esquemas (INT4/INT8/FP8) ni metodos estandar |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (identificador `license: other`, fichero `LICENSE.md`) |
+| Formato de pesos | `.aether` (formato propio de Aether); un unico fichero contiene modelo, drafter y codificador de imagenes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una mezcla de expertos (MoE) derivada del modelo de Mistral NemoChonk-Nano-95B-A7B-Preview, con 95B parametros totales y 7B activos por token, lo que permite un coste de inferencia comparable al de un modelo denso de 7B pese a la capacidad latente de 95B. El paquete `.aether` agrega dos componentes clave: un drafter de decodificacion especulativa basado en Multi-Token Prediction (MTP) integrado en el mismo archivo, y un codificador de imagenes habilitable via `--vision dynamic`. Segun el autor, el drafter eleva el throughput de ~95 a ~130 tokens/s en una RTX 5060 Ti de 16 GB.
-
-El modelo base emplea razonamiento obligatorio en la generacion: no existe un modo "sin pensar", y `reasoning_effort` admite tres niveles (`low`, `high` por defecto y `max`). La model card no detalla el corpus de entrenamiento, el numero de tokens vistos, ni si el modelo base paso por RLHF, DPO u otras fases de alineamiento. Tampoco documenta innovaciones de atencion ni mecanismos adicionales mas alla del drafter MTP. Los benchmarks publicados se ejecutaron con `reasoning_effort=low` y hasta 8.192 tokens de respuesta, con `temperature=0` y `seed=42` usando `hadrian-labs/evals v2.2`.
+El modelo base es un mixture-of-experts de 95B parametros totales y 7B activos por token, derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Sobre ese checkpoint, HadrianLabs aplica cuantizacion y consolida en un solo fichero tres componentes: el modelo principal, un drafter MTP para decodificacion especulativa y un codificador de imagenes, lo que habilita la modalidad `image-text-to-text`. El autor no detalla el numero de tokens de entrenamiento, la composicion del dataset preentrenado ni si hubo fases de RLHF o DPO; se remite al modelo de Mistral como origen. Si se documenta la configuracion de muestreo recomendada (temperatura 1.0, `top_p` 1.0, `min_p` 0.005) y un parametro `reasoning_effort` con tres niveles (`low`, `high` y `max`, por defecto `high`) que no puede desactivarse por completo. El modelo emplea etiquetas think de forma obligatoria antes de responder. La cuantizacion se apoya en el motor Aether, que descarga la mayor parte de los pesos a memoria del sistema y los va moviendo a la VRAM, y exige procesador con AVX2, FMA y F16C (AVX-512 con VBMI2 y GFNI acelera la ejecucion; con AVX-512 desactivado, el autor midio un 11% menos de velocidad con drafter y un 6% sin el). No hay soporte para ARM.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento obligatorio en tres niveles de esfuerzo (`low`, `high`, `max`).
-- Razonamiento cientifico avanzado (GPQA Diamond 82,8%) y resolucion de problemas matematicos (MATH-500 98,8%).
-- Conocimiento amplio y razonamiento multidisciplinar (MMLU-Pro 81,9%).
-- Seguimiento estricto de instrucciones (IFEval strict 92,6%).
-- Tool calling y function calling: 97,5% en la suite interna de 40 pruebas de JSON y tool calls del autor.
-- Entrada de imagenes (image-text-to-text) mediante `--vision dynamic`; el autor reporta 32/33 aciertos en pruebas propias (24/24 en dibujos simples, 8/9 en imagenes reales, con un fallo al leer un numero en una tabla pequena).
-- Decodificacion especulativa integrada (MTP drafter) para acelerar la generacion.
-- Compatibilidad con API OpenAI y Anthropic a traves del servidor integrado de Aether (`aether serve`).
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Soporte de agentes y multi-step reasoning: no se detalla explicitamente, aunque el tool calling y el modo de razonamiento son compatibles con flujos multi-paso.
+- Generacion de texto y razonamiento con modo de pensamiento obligatorio (etiquetas think) regulado por `reasoning_effort` (`low`, `high`, `max`).
+- Razonamiento matematico de alta precision: 98,8% en MATH-500 (494/500) en `effort=low`.
+- Razonamiento cientifico y conocimiento amplio: 82,8% en GPQA Diamond y 81,9% en MMLU-Pro.
+- Seguimiento de instrucciones estricto: 92,6% en IFEval en modo `strict`.
+- Tool calling y generacion de JSON: 97,5% (39/40) en la prueba interna del autor.
+- Capacidad de vision en modo `dynamic`: el autor probado 33 imagenes (24 de dibujo simple aciertos 24/24 y 9 reales aciertos 8/9).
+- Decodificacion especulativa integrada mediante drafter MTP incluido en el mismo fichero.
+- Despliegue servido con API compatible OpenAI y Anthropic desde el propio motor Aether.
+- Capacidades multilingues no declaradas en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido en local: investigadores que necesitan un asistente para revisar hipotesis, interpretar resultados o resolver preguntas de nivel doctoral en dominios de quimica, fisica y biologia, aprovechando el 82,8% en GPQA Diamond sin enviar datos a la nube.
-- Resolucion de problemas matematicos de competicion o nivel avanzado: el 98,8% en MATH-500 lo hace adecuado para tutoria y validacion de soluciones algebraicas o de calculo en entornos privados.
-- Automatizacion con tool calling en pipelines internos: su 97,5% en JSON y tool calls permite integrarlo como planificador que invoca APIs o funciones en flujos de datos personales y corporativos sensibles, siempre que no se requiera despliegue en cluster.
-- Asistente multimodal para lectura de tablas, diagramas y documentacion tecnica: con `--vision dynamic` puede extraer texto de imagenes y responder preguntas sobre esquemas sencillos o capturas, util en tareas de auditoria documental a pequena escala.
-- Desarrollo asistido en una estacion de trabajo individual: al caber en una RTX 5060 Ti de 16 GB con offload a RAM, permite a desarrolladores con una sola GPU de consumo disponer de un modelo de 95B para asistencia de codigo, revision y generacion de tests sin infraestructura en nube.
-- Laboratorio de investigacion sobre decodificacion especulativa y motores de inferencia: el paquete incluye el drafter MTP en el mismo archivo y es reproducible con `hadrian-labs/evals v2.2`, siendo un caso ideal para experimentar con tecnicas de aceleracion.
-- Evaluacion comparativa de cuantizacion en MoE: al distribuir el original de Mistral y esta version cuantizada, permite a investigadores medir perdida de calidad por cuantizacion sobre el mismo hardware (el autor reporta 89,5% identico en el total agregado).
+- Resolucion de problemas matematicos y cientificos asistidos: con 98,8% en MATH-500 y 82,8% en GPQA Diamond en modo `effort=low`, el modelo es adecuado para tutoria o generacion automatizada de soluciones en cuadernos de problemas, siempre que se acepte el coste de pensamiento obligatorio.
+- Agentes con tool calling y salida JSON: la tasa del 97,5% en llamadas a funcion permite integrarlo como planificador de agentes que emite acciones estructuradas, con la advertencia de que el servidor expone API compatible OpenAI y Anthropic pero solo bajo Aether.
+- Evaluacion y prototipado de un MoE de 95B en un unico equipo de 16 GB: encaja en laboratorios con una RTX 5060 Ti o similar que quieran validar calidad de modelos grandes sin cluster ni GPUs de datacenter, asumiendo 64-96 GB de memoria del sistema.
+- Analisis de documentos con imagenes simples (tablas, diagramas, capturas): habilitando `--vision dynamic`, sirve para extraer datos de tablas y figuras; el autor advierte de que se equivoco leyendo un numero en una tabla pequena, por lo que el uso debe ser asistido en casos criticos.
+- Generacion de codigo asistida en un fichero local: con 32.768 tokens de contexto y muy buena puntuacion en seguimiento de instrucciones, util para completar e integrar codigo en un flujo personal, aunque sin soporte oficial de integracion en IDEs mas alla de la API local.
+- Inferencia interactiva de baja latencia en escritorio: 130 tokens por segundo con drafter en RTX 5060 Ti 16 GB lo hace viable para chat en tiempo real en un solo usuario (`--max-running 1`).
+- Investigacion sobre cuantizacion y decodificacion especulativa: el fichero permite reproducir el trade-off entre velocidad con y sin drafter (130 frente a 95 tokens por segundo) y evaluar el impacto de la cuantizacion frente al original.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor, ejecutados con `hadrian-labs/evals v2.2`, `temperature=0`, `seed=42`, `reasoning_effort=low` y hasta 8.192 tokens de respuesta. Cada puntuacion procede de una unica ejecucion en una RTX 5060 Ti de 16 GB (Aether v1.1.0 para esta version, Basalt v0.11.0 para el original de Mistral).
+Datos declarados por el autor (los del model-index no figuran como verificados). Ejecutados con `hadrian-labs/evals` v2.2, `temperature=0`, `seed=42`, `reasoning_effort=low` y hasta 8192 tokens por respuesta, en una RTX 5060 Ti de 16 GB. La columna comparativa es el modelo original de Mistral ejecutado en Basalt v0.11.0 en el mismo equipo, por lo que la diferencia incluye variaciones entre motores.
 
-| Test | Esta version | Original de Mistral | p (McNemar) |
-|---|---:|---:|---:|
-| GPQA Diamond (n=198) | 82,8% (164) | 85,4% (169) | 0,359 |
-| MATH-500 (n=500) | 98,8% (494) | 98,8% (494) | 1,000 |
-| MMLU-Pro, 50 por materia (n=700) | 81,9% (573) | 81,9% (573) | 1,000 |
-| IFEval, strict (n=541) | 92,6% (501) | 91,7% (496) | 0,473 |
-| JSON y tool calls (n=40) | 97,5% (39) | 97,5% (39) | 1,000 |
-| **Total agregado (n=1.979)** | **89,5% (1.771)** | **89,5% (1.771)** | 1,000 |
+| Prueba | N | Este fichero | Original de Mistral | p |
+|---|---:|---:|---:|---:|
+| GPQA Diamond | 198 | 82,8% (164) | 85,4% (169) | 0,359 |
+| MATH-500 | 500 | 98,8% (494) | 98,8% (494) | 1,000 |
+| MMLU-Pro (50 por materia) | 700 | 81,9% (573) | 81,9% (573) | 1,000 |
+| IFEval (strict) | 541 | 92,6% (501) | 91,7% (496) | 0,473 |
+| JSON y tool calls | 40 | 97,5% (39) | 97,5% (39) | 1,000 |
+| Conjunto total | 1979 | 89,5% (1771) | 89,5% (1771) | 1,000 |
 
-Notas del autor: cada modelo acerto 53 preguntas que el otro fallo, por lo que la diferencia real se estima entre -1,0 y +1,0 puntos (rango del 95%); la brecha mayor es la de GPQA (2,5 puntos) y podria deberse al azar. No se han publicado resultados de benchmarks frente a otros modelos de la misma categoria en la informacion disponible.
+Nota del autor: cada puntuacion proviene de una unica ejecucion.
 
 ## Requisitos de hardware
 
-- GPU: RTX 50-series o RTX PRO Blackwell con al menos 16 GB de memoria. El autor ha probado en una RTX 5060 Ti 16 GB.
-- Memoria del sistema: alrededor de 47 GB libres para ejecucion en modo texto y 50 GB si se habilita vision. El autor recomienda equipos con al menos 64 GB de RAM; el resultado con esa configuracion no esta probado (su equipo de pruebas tiene 96 GB).
-- CPU: requiere AVX2, FMA y F16C. AVX-512 (con VBMI2 y GFNI) mejora el rendimiento (aprox. +11% con drafter, +6% sin el, segun medicion en Ryzen 9 9900X). No compatible con procesadores ARM.
-- VRAM estimada para inferencia: gran parte del modelo reside en memoria del sistema; el reparto exacto entre VRAM y RAM no esta disponible en la informacion.
-- Latencia y throughput: ~130 tokens/s con drafter y ~95 tokens/s sin drafter en una RTX 5060 Ti 16 GB (Ryzen 9 9900X, 96 GB RAM). No se reportan latencias p50/p95.
-- Motor de despliegue: unicamente Aether v1.1.0 o superior (servidor propio con interoperabilidad OpenAI y Anthropic). No compatible con vLLM, llama.cpp, Ollama ni LM Studio.
-- Configuracion recomendada: `--max-running 1` para maxima velocidad de escritura; `temperature=1.0`, `top_p=1.0`, `min_p=0.005` son los valores por defecto segun Mistral.
-- Opciones de despliegue: servidor local en `http://127.0.0.1:8090` accesible por apps via API OpenAI o Anthropic.
+- GPU: RTX 50-series o RTX PRO Blackwell con al menos 16 GB de VRAM (el autor valido en RTX 5060 Ti 16 GB). No se mencionan A100, H100 ni RTX 4090.
+- Memoria del sistema: alrededor de 47 GB libres (50 GB si se usa vision). El autor recomienda un equipo con 64 GB como minimo, aunque no lo ha probado (su equipo tiene 96 GB) y advierte de que puede ser mas lento.
+- CPU: obligatorio AVX2, FMA y F16C; AVX-512 con VBMI2 y GFNI acelera notablemente (hasta un 11% con drafter, 6% sin el, segun medicion del autor). ARM no funciona.
+- VRAM estimada: no se especifica una cifra propia; la mayor parte de los pesos reside en memoria del sistema, con 16 GB minimos en GPU.
+- Rendimiento: aproximadamente 130 tokens/s con drafter y 95 tokens/s sin el en RTX 5060 Ti 16 GB; el throughput se optimiza con `--max-running 1`.
+- Opciones de despliegue: exclusivamente el motor Aether (v1.1.0 o superior) en Windows o Linux, con servidor local compatible con las APIs OpenAI y Anthropic en `127.0.0.1:8090`. No funciona en llama.cpp, Ollama ni LM Studio ni TGI/vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Aether (esta ficha) | 95B totales / 7B activos | Hasta 32.768 tokens en la config de ejemplo | 89,5% agregado en suite hadrian-labs (1.979 pruebas) | mistral-5-ecosystem-open-weight-license | Solo via Aether, RTX 50-series / Blackwell 16 GB |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | 95B totales / 7B activos | No disponible | 89,5% agregado en la misma suite | Licencia de Mistral (no disponible en detalle) | Ejecutable en Basalt v0.11.0; otras distribuciones no disponibles |
-| Otros modelos de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NemoChonk-Nano-95B-A7B-Aether (esta ficha) | 95B totales / 7B activos (segun denominacion) | 32.768 tokens en el arranque de referencia | 89,5% en conjunto interno (n=1979); 82,8 GPQA Diamond, 98,8 MATH-500, 81,9 MMLU-Pro, 92,6 IFEval | mistral-5-ecosystem-open-weight-license | HF, un fichero `.aether` de 47,10 GB, solo motor Aether |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | No disponible | 89,5% en el mismo conjunto; GPQA 85,4, MATH-500 98,8, MMLU-Pro 81,9, IFEval 91,7 | Licencia de Mistral (no disponible detalle) | HF, ejecutado por el autor en Basalt v0.11.0 |
+| Otras alternativas MoE del mismo tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-El autor no publica comparaciones con otras familias de modelos (p. ej. Llama, Qwen, DeepSeek) en la informacion disponible.
+No se han identificado en la informacion proporcionada modelos comparables adicionales (por ejemplo, MoE de ~100B activables en una sola GPU). El unico punto de referencia real es el checkpoint base de Mistral.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de un unico motor: no se puede abrir con llama.cpp, Ollama, LM Studio ni vLLM; el despliegue en produccion exige mantener Aether v1.1.0 o superior.
-- Compatibilidad de hardware muy estrecha: solo RTX 50-series o RTX PRO Blackwell con 16 GB o mas; sin soporte para ARM; requiere AVX2, FMA y F16C en CPU.
-- Requisito elevado de RAM del sistema (47-50 GB); configuraciones con 64 GB no han sido probadas por el autor y podrian degradar el rendimiento.
-- Razonamiento siempre activo: el modelo piensa obligatoriamente antes de responder (no existe modo sin razonamiento). Con `reasoning_effort=low` y configuracion estricta el autor documenta casos de "pensar en circulos", con repeticiones hasta agotar el presupuesto de tokens.
-- Estadistica limitada: los benchmarks publicados se ejecutaron con una sola tirada por test y n relativamente bajo (198 en GPQA, 40 en tool calls). El propio autor advierte que diferencias de hasta 2,5 puntos pueden ser ruido.
-- Riesgo de alucinacion no documentado en la model card; al ser cuantizado, puede acumular perdidas de calidad no captadas por los tests publicados.
-- Vision poco testeada: solo 33 imagenes evaluadas por el autor, con un fallo en lectura de numeros en tablas pequenas.
-- Idiomas soportados: no disponibles en la informacion; no asumir multilingue sin verificar.
-- Licencia restrictiva: `mistral-5-ecosystem-open-weight-license`, con condiciones de uso comercial sujetas al `LICENSE.md` del autor. Revisar antes de uso en produccion.
-- Repositorio recien creado (26-12-2026) con 0 descargas y 0 likes; comunidad nula, sin verificación externa de los resultados.
-- Modelo con relacion `quantized` respecto a `mistralai/NemoChonk-Nano-95B-A7B-Preview`; el autor no detalla el esquema de cuantizacion (bits por peso, Calibracion, etc.).
+- Restriccion de motor: solo funciona con Aether v1.1.0 o superior; no es compatible con llama.cpp, Ollama, LM Studio, vLLM ni TGI. Esto implica dependencia de un proyecto fork de Basalt mantenido por un tercero.
+- Requisitos de memoria elevados: 47 GB de RAM libre (50 GB con vision), lo que excluye equipos domesticos de 32 GB. El autor no ha validado equipos de 64 GB.
+- Procesador x86 obligatorio con AVX2, FMA y F16C; sin soporte ARM.
+- Pensamiento obligatorio: no se puede desactivar; el modo `high` es el predeterminado y consume latencia y tokens antes de la respuesta.
+- Vision con cobertura escasa: 33 imagenes probadas, con un fallo de lectura de un numero en una tabla pequena. No es adecuada para extraccion critica de cifras sin revision.
+- Riesgo de alucinacion: no se reportan medidas de calibracion ni tasas de alucinacion fuera de los benchmarks; el comportamiento en dominios abiertos no esta documentado.
+- Idiomas soportados no declarados: la model card no lista idiomas, por lo que no hay garantia multilingue verificado.
+- Benchmark no verificado: las metricas del model-index tienen `verified: false` y proceden de ejecuciones unicas del autor, con comparativa parcial (modelo y original ejecutados en motores distintos).
+- Contexto no validado mas alla de 32.768 tokens en la configuracion de referencia.
+- Modelo recien publicado (26 de diciembre de 2026), con 0 descargas y 2 likes en el momento de la consulta: ecosistema y soporte comunitario sin contrastar.
+- Licencia `mistral-5-ecosystem-open-weight-license` (identificador `other`): es imprescindible revisar `LICENSE.md` antes de cualquier uso comercial o redistribucion; los terminos no estan recogidos en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HadrianLabs/NemoChonk-Nano-95B-A7B-Aether
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor Aether: https://github.com/hadrian-labs/aether
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview (referido en la model card)
+- Repositorio del motor Aether: https://github.com/hadrian-labs/aether
 - Releases de Aether: https://github.com/hadrian-labs/aether/releases
-- Basalt (fork origen): https://github.com/jesdga95/basalt
-- Suite de evaluacion: https://github.com/hadrian-labs/evals
-- Licencia: `LICENSE.md` dentro del repositorio de Hugging Face
-- Descarga directa (comando `hf download` documentado en la model card)
+- Repositorio de evaluaciones: https://github.com/hadrian-labs/evals
+- Motor Basalt (origen del fork): https://github.com/jesdga95/basalt
+- Script de instalacion Windows: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.ps1
+- Script de instalacion Linux: https://raw.githubusercontent.com/hadrian-labs/aether/main/install.sh

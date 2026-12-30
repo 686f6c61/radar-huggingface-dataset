@@ -2,50 +2,56 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored es una variante de la comunidad del modelo vision-language Inkling-2-Mini de Thinking Machines, publicada por GCSA-AiLab. Se trata de un derivado con pesos fusionados (merged) en formato safetensors pensado para cargarse en una build compatible de vLLM, con capacidad de recibir texto e imagenes y devolver texto, codigo o llamadas a herramientas. El modelo original esta disenado para chat multilingue, asistencia de codigo, respuestas basadas en recuperacion (RAG) y uso de herramientas.
+Inkling-2-Mini-Uncensored es una variante comunitaria del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines. Se trata de un modelo de vision-lenguaje de proposito general orientado a conversacion multilingue, asistencia en programacion, respuestas basadas en recuperacion y uso de herramientas. Procesa imagenes y texto de forma conjunta mediante una combinacion de atencion local y global.
 
-La arquitectura del modelo base es un transformer disperso de tipo MoE con 26,4B parametros totales y 128 expertos por capa, de los que se enrutan 8 por token, activando 3,4B parametros por token (equivalentes a 5,4B si se contabilizan los pasos repetidos). La innovacion estructural clave es que las 12 capas centrales de las 24 del decoder comparten pesos y se ejecutan tres veces, lo que da 48 aplicaciones de capa por token. El contexto declarado por el autor original llega hasta 1.048.576 tokens (1M).
+La arquitectura es un MoE disperso de 26,4B parametros totales que enruta cada token a 8 de 128 expertos por capa, activando 3,4B parametros por token (5,4B equivalentes al contar las pasadas repetidas). El bloque central de 12 capas de un total de 24 se ejecuta tres veces con pesos compartidos, de modo que cada token atraviesa 48 aplicaciones de capa. La ventana de contexto anunciada alcanza hasta 1.048.576 tokens.
 
-Esta variante concreta incorpora la etiqueta "abliterix" en su model card, lo que sugiere un proceso de eliminacion de rechazos (abliteration) sobre el modelo base, y se distribuye bajo licencia Apache-2.0. El repositorio ocupa 20,2 GB e incluye pesos cuantizados en 8 bits (modelopt) ademas de safetensors.
+La relevancia de esta variante radica en que es un derivado comunitario publicado por GCSA-AiLab que elimina o reduce significativamente el filtrado de seguridad (tecnica de abliteration mediante abliterix), ofreciendo un checkpoint en safetensors fusionado y compatible con compilaciones de vLLM que soporten la arquitectura Inkling. Incluye pesos en 8 bits con modelopt. Su uso esta pensado para investigacion y entornos controlados, no para produccion sin salvaguardas adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con MoE disperso y capas centrales recurrentes (12 de 24 capas compartidas, ejecutadas 3 veces) |
-| Parametros totales | 26,4B (segun model card del modelo base) |
-| Parametros activos | 3,4B por token (5,4B equivalentes contando los pasos repetidos) |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M), segun el modelo base |
-| Tipos de cuantizacion | 8-bit (modelopt); pesos safetensors fusionados |
-| Idiomas soportados | No disponible (la model card del modelo base menciona soporte multilingue sin listar idiomas) |
+| Arquitectura | Sparse MoE con capas recurrentes compartidas (inkling2_loop); atencion local y global; multimodal imagen-texto |
+| Parametros totales | 26,4B |
+| Parametros activos | 3,4B por token (5,4B equivalentes contando las pasadas repetidas) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M), segun especificacion del modelo original |
+| Tipos de cuantizacion | Pesos en 8 bits (modelopt); el checkpoint se distribuye como safetensors fusionado |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (merged), con variante cuantizada 8-bit |
+| Formato de pesos | Safetensors (checkpoint fusionado) |
+| Repo | GCSA-AiLab/Inkling-2-Mini-Uncensored |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Tamano del repositorio | 20,2 GB |
+| Libreria | transformers |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea un transformer decoder de 24 capas con atencion local y global combinadas, y un bloque MoE disperso en el que cada capa enruta cada token a 8 de 128 expertos. La particularidad arquitectonica es que las 12 capas centrales comparten pesos y se aplican tres veces por token, de modo que el computo efectivo por token corresponde a 48 aplicaciones de capa pese a tener solo 24 capas fisicas. Esto reduce el numero de parametros almacenados sin reducir la profundidad efectiva del calculo.
+El modelo hereda la arquitectura de Inkling-2-Mini de Thinking Machines: un Mixture-of-Experts disperso con 24 capas de decodificador, de las cuales las 12 centrales comparten pesos y se ejecutan tres veces, resultando en 48 aplicaciones de capa por token. Cada capa enruta a 8 de 128 expertos, con 3,4B parametros activos por token. El modelo procesa tanto imagenes como texto, integrando atencion local y global para manejar entradas visuales junto con texto.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO en el modelo base. Tampoco se detalla el procedimiento exacto de "abliteration" aplicado en esta variante de la comunidad. La model card indica que el checkpoint esta fusionado (merged) para ser cargado por una build de vLLM compatible con la arquitectura Inkling.
+Esta variante concreta es un derivado de la comunidad elaborado por GCSA-AiLab mediante tecnicas de abliteration (tag "abliterix"), que reduce el filtrado de seguridad del modelo original. El checkpoint se entrega como safetensors fusionado compatible con vLLM, con pesos en 8 bits generados con modelopt. No se dispone de informacion detallada sobre la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron fases de RLHF o DPO en el modelo original o en este derivado.
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas de texto e imagen (pipeline image-text-to-text).
-- Razonamiento y asistencia de codigo, con salida que puede incluir codigo o llamadas a herramientas.
-- Soporte de tool calling / function calling, segun el modelo base.
-- Capacidad de uso en agentes y razonamiento multi-paso (declarado para el modelo base).
-- Procesamiento multimodal: imagenes y texto combinados en la misma conversacion.
-- Soporte multilingue declarado por el modelo base, sin lista explicita de idiomas.
-- Variante "uncensored": la model card indica un proceso de abliteration que reduce los rechazos del modelo base.
+- Generacion de texto y razonamiento multimodal (imagen + texto como entrada, texto como salida).
+- Asistencia en programacion: generacion de codigo y soporte de llamadas a herramientas (tool/function calling).
+- Conversacion multilingue: modelo originalmente orientado a chat multilingue.
+- Respuestas basadas en recuperacion (retrieval-based answers).
+- Soporte para agentes y razonamiento de multiples pasos mediante tool use.
+- Procesamiento conjunto de imagenes y texto mediante atencion local y global.
+- Capacidad de contexto extenso (hasta 1M tokens segun especificaciones del modelo original).
+- Filtrado de seguridad reducido (abiliberation) que amplia el rango de respuestas en temas sensibles, a cambio de mayores riesgos.
 
 ## Casos de uso
 
-- Asistencia de codigo en IDE: el modelo puede recibir capturas de pantalla de errores o fragmentos de codigo y devolver correcciones o llamadas a herramientas, aprovechando la ventana de contexto de hasta 1M tokens para mantener el historial de un proyecto completo.
-- Atencion al cliente multimodal: gestion de conversaciones multi-turno donde el usuario adjunta imagenes (facturas, capturas, productos) y el modelo responde en texto, con contexto largo para mantener el hilo de la conversacion.
-- RAG sobre documentacion tecnica: ingestion de manuales y documentos extensos dentro del contexto de 1M tokens, con respuestas citando el contenido recuperado.
-- Automatizacion de agentes con tool calling: integracion en pipelines donde el modelo decide que herramienta invocar (busqueda, calculo, APIs) y encadena varios pasos de razonamiento.
-- Analisis de imagenes en flujos de trabajo: extraccion de informacion de capturas, diagramas o documentos escaneados y generacion de resumenes estructurados.
-- Prototipado de investigacion en alineacion: al ser una variante abliterated, resulta util para estudiar el efecto de eliminar rechazos en un modelo MoE multimodal de 26,4B parametros.
-- Despliegue en vLLM: el checkpoint fusionado esta pensado para cargarse directamente en una build de vLLM compatible, facilitando servir el modelo con batching continuo en produccion.
+- Atencion al cliente automatizada: gestion de conversaciones multi-turno con contexto largo gracias a la ventana de hasta 1M tokens, adecuada para historiales extensos de clientes y consultas en multiples idiomas.
+- Generacion de codigo en produccion: integracion en pipelines de CI/CD mediante tool calling para tareas de autocompletado, revision y generacion de tests asistida.
+- Analisis de documentos con imagenes: extraccion y razonamiento sobre capturas, diagramas y documentos escaneados gracias a la entrada imagen-texto.
+- Agentes autonomos con uso de herramientas: soporte de function calling y razonamiento multi-paso para automatizacion de tareas encadenadas.
+- Asistencia en investigacion sin filtros de contenido: analisis de textos y temas sensibles en entornos academicos controlados donde el modelo base aplicaria restricciones.
+- Sistemas de preguntas y respuestas sobre grandes corpus: uso de retrieval y contexto de 1M tokens para consultar bases documentales extensas.
+- Evaluacion de seguridad y red teaming: modelo util para investigar el comportamiento de modelos sin censura y calibrar salvaguardas en entornos de prueba.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +59,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 26,4B parametros totales, en BF16 se requeririan aproximadamente 53 GB solo para pesos; la variante cuantizada en 8 bits del repositorio reduce esta cifra a unos 26-27 GB, mas overhead de KV cache.
-- GPU recomendadas: A100 80GB o H100 para la version sin cuantizar; A100 40GB, L40S o RTX 6000 Ada para la version 8-bit con contexto moderado.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en 8 bits con contexto largo; podria caber en configuraciones con cuantizacion adicional no incluidas en el repositorio.
-- Opciones de despliegue: vLLM (build compatible con la arquitectura Inkling, segun la model card), transformers. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 20,2 GB en safetensors con pesos en 8 bits; el modelo completo en precision superior requiere aproximadamente 53 GB, aunque la cuantizacion en 8 bits reduce los requisitos de memoria. Conviene verificar la seleccion de ficheros y el runtime antes de planificar despliegues.
+- GPU recomendadas: para el checkpoint en 8 bits, GPU con al menos 24-32 GB de VRAM (A100 40GB, H100 80GB, L40S 48GB) para operar con margen; en configuraciones cuantizadas adicionales puede caber en RTX 4090 (24 GB) segun runtime y longitud de contexto.
+- Consumer GPUs: posible en RTX 4090 (24 GB) con cuantizacion adicional y contextos moderados; las GPU de 16 GB no son adecuadas para el conjunto completo.
+- Opciones de despliegue: checkpoint compatible con vLLM (segun indicaciones del autor); transformers; cuantizaciones GGUF/llama.cpp no disponibles en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored (este) | 26,4B | 3,4B (5,4B equiv.) | 1M | Apache-2.0 | Variante abliterated, multimodal, merged safetensors |
-| Inkling-2-Mini (base) | 26,4B | 3,4B (5,4B equiv.) | 1M | Apache-2.0 | Modelo original de Thinking Machines |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de otros modelos MoE multimodales de tamano similar en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GCSA-AiLab/Inkling-2-Mini-Uncensored | 26,4B totales / 3,4B activos | 1M | Apache-2.0 | Hugging Face |
+| thinkingmachines/Inkling-2-Mini | 26,4B totales / 3,4B activos | 1M | Apache-2.0 (segun modelo base) | Hugging Face |
+| Otras alternativas MoE multilingues (p. ej. Mistral Small, Qwen MoE) | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa con modelos de terceros no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser una variante "uncensored" obtenida por abliteration, el modelo puede generar contenido que el modelo base rechazaria; esto implica un mayor riesgo de salidas inapropiadas o daninas en produccion.
-- No se han publicado evaluaciones de calidad tras la abliteration, por lo que el impacto en tareas de razonamiento, codigo o seguridad es desconocido.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la ausencia de benchmarks publicados para esta variante.
-- La lista de idiomas soportados no esta disponible; el soporte multilingue se hereda del modelo base sin verificacion en esta variante.
-- El contexto de 1M tokens es una especificacion del modelo base; el contexto usable real depende de la memoria disponible y del runtime (vLLM).
-- La model card remite a una Acceptable Use Policy de Thinking Machines; conviene revisarla antes de uso comercial, aunque la licencia del checkpoint es Apache-2.0.
-- El checkpoint esta fusionado para una build concreta de vLLM; no se garantiza compatibilidad con otras herramientas de inferencia.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- Seguridad reducida: el filtrado de contenido se ha disminuido significativamente (abliteration), lo que aumenta el riesgo de generar contenido sensible, controvertido o inapropiado.
+- Alucinaciones: al igual que otros modelos de lenguaje, puede inventar informacion; se recomienda validacion humana en usos criticos.
+- No apto para todos los publicos: los outputs pueden ser inapropiados en entornos publicos, para menores o en aplicaciones de alta seguridad.
+- Recomendado para investigacion: el autor aconseja uso experimental y en entornos controlados, evitando produccion directa o aplicaciones comerciales orientadas al publico.
+- Sin garantias de seguridad: el modelo no ha recibido optimizacion de seguridad rigorosa; GCSA-AiLab declina responsabilidad sobre consecuencias de uso.
+- Vigilancia en tiempo real: se recomienda monitorizacion y revision manual de los outputs.
+- Contexto e idiomas: aunque se anuncia hasta 1M tokens, el contexto util efectivo depende de los ficheros, el runtime y la memoria; los idiomas soportados no estan documentados en la informacion disponible.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo original incluye una Acceptable Use Policy de Thinking Machines que conviene revisar.
+- Repositorio joven: 81 descargas y 0 likes; escasa validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Configuracion oficial: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json
-- Archivos del repositorio: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/tree/main
+- Configuracion oficial del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json
+- Ficheros del repositorio: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/tree/main
 - README en ingles: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/README.en.md
+- README en chino simplificado: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/README.zh-CN.md
+- README en chino tradicional: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/README.zh-Hant.md
+- Guias por idioma: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/ja.md, /ko.md, /fr.md, /pt.md
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Acceptable Use Policy de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/

@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Dory2.0-4B-Q1_0-Experimental es una cuantización extrema en formato GGUF (tipo Q1_0) del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B, publicado por el usuario ScAGI el 27 de diciembre de 2026. El modelo base lo desarrolla NVIDIA y tiene 4.116.202.816 parámetros. Esta variante reduce el archivo a 593.149.664 bytes (unos 566 MiB) mediante cuantización Q1_0 aplicada a 468 tensores, conservando 306 tensores en FP32 sin modificar, lo que da una media efectiva de 1,1528 bits por parámetro.
+Dory2.0-4B-Q1_0-Experimental es una cuantizacion extrema experimental del modelo NVIDIA Nemotron-Labs Dory2.0-4B (4.116.202.816 parametros), publicada por el usuario ScAGI el 27 de diciembre de 2026 en formato GGUF para llama.cpp. El objetivo del artefacto es reducir el peso del modelo original en BF16 (8,24 GB) hasta 593,1 MB aplicando cuantizacion Q1_0 a 468 tensores y manteniendo 306 tensores en FP32, lo que da una media efectiva de 1,153 bits por parametro en todo el fichero.
 
-El interés de esta publicación es fundamentalmente negativo y metodológico: el propio autor documenta que la cuantización **falla las tres pruebas básicas de comportamiento** (aritmética elemental, memoria conversacional y una instrucción de palabra exacta), obteniendo una puntuación combinada de 0/3 frente a 3/3 de un control Q4_K_M. El modelo pasa las comprobaciones estructurales del GGUF y de carga en CPU con `llama-server`, pero no está validado para chat general ni como sustituto del modelo original.
+La relevancia de esta ficha es principalmente negativa: el propio autor documenta que el candidato supera las comprobaciones estructurales y de carga en CPU, pero falla las tres pruebas basicas de comportamiento (aritmetica elemental, memoria conversacional y una instruccion de palabra exacta), con una puntuacion combinada de 0/3 frente a 3/3 del control Q4_K_M. El modelo no esta validado para chat general ni como sustituto del modelo original, y no se ha realizado ninguna recuperacion de calidad ni reentrenamiento.
 
-Se trata, por tanto, de un artefacto experimental útil para reproducir el experimento y estudiar los límites de la cuantización a 1 bit, no de un modelo desplegable en producción. Requiere además un runtime que implemente la arquitectura Dory y esta ruta de cuantización concreta (se usó un fork específico de llama.cpp), sin garantía de compatibilidad con llama.cpp estándar.
+Se trata, por tanto, de un artefacto de investigacion sobre los limites practicos de la cuantizacion a ~1 bit en modelos de 4B, no de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dory (modelo base NVIDIA-Nemotron-Labs-Dory2.0-4B); detalles internos no disponibles en la información proporcionada |
+| Arquitectura | no disponible (modelo base Transformer de NVIDIA Nemotron-Labs Dory2.0-4B; detalles de atencion y capas no disponibles) |
 | Parametros totales | 4.116.202.816 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No validada para esta cuantización; las pruebas se hicieron con contexto de 2.048 tokens |
-| Tipos de cuantizacion | Q1_0 (468 tensores) con 306 tensores retenidos en FP32; 1,1528 bits por parámetro efectivos en el archivo completo |
-| Idiomas soportados | Inglés (en) |
-| Licencia | OpenMDW-1.1 (etiquetada como "other" en el Hub, con enlace a openmdw.ai/license/1-1/) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la validacion se ejecuto con contexto 2.048, sin evaluacion de contexto largo) |
+| Tipos de cuantizacion | Q1_0 en 468 tensores; 306 tensores retenidos en FP32; 1,1528094033 bits efectivos por parametro en el fichero completo |
+| Idiomas soportados | en |
+| Licencia | openmdw-1.1 (etiquetada como "other" en el Hub) |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamaño del archivo | 593.149.664 bytes (SHA-256: b03c508286efd5320f759b9445bffe39c381ac46f994d4285940a17cd83effc2) |
-| Modelo base | nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF (revisión a08b6fd522cfca5b2a5d63cb075073da944125c9, archivo BF16 de 8.243.634.912 bytes) |
-| Librería / runtime | llama.cpp (fork shan18/llama.cpp, rama nemotron-academia) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base más allá de su nombre comercial (Dory, de NVIDIA Nemotron Labs) y del hecho de que el runtime empleado implementa una "arquitectura Dory" específica con su propia ruta de cuantización. No se proporcionan datos sobre tipo de transformer, mecanismo de atención, número de capas, dimensión oculta ni si incorpora componentes recurrentes o híbridos. Tampoco hay información sobre el dataset de entrenamiento, número de tokens, composición, ni sobre si se aplicaron técnicas de alineamiento como RLHF o DPO.
+No hay informacion disponible sobre la arquitectura interna del modelo base mas alla de su identificacion como NVIDIA Nemotron-Labs Dory2.0-4B, desarrollado por NVIDIA. La ficha del candidato no describe tipo de atencion, numero de capas, dimensiones de embedding ni mecanismos especiales (MoE, SSM, atencion lineal, decodificacion especulativa). Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO.
 
-Lo que sí está documentado es el proceso de cuantización: se partió del GGUF BF16 oficial de NVIDIA (8,24 GB) y se aplicó el cuantizador de llama.cpp con las opciones `--pure --max-buffer-size 128`, tipo de salida Q1_0 y dos hilos de CPU. Se cuantizaron 468 tensores a Q1_0 y se preservaron 306 tensores en FP32 sin cambios. Los valores de escala de cuantización (32.144.896 en total) se reportan como finitos y no negativos. No se realizó reentrenamiento ni recuperación de calidad, y el autor no reclama ninguna.
-
-La validación se ejecutó en Windows con dos hilos de CPU, cero capas en GPU, dos bucles recurrentes, contexto de 2.048, semilla 42, temperatura 0 y un límite de 16 tokens por respuesta. Las tres pruebas de comportamiento (aritmética esperando "42", memoria conversacional esperando "apricot", instrucción de palabra exacta esperando "amber") fallaron las tres, agotando el límite de 16 tokens con salida repetitiva sin sentido. El control Q4_K_M pasó las tres.
+El proceso de produccion de este artefacto es exclusivamente de cuantizacion: se parte del GGUF oficial en BF16 de `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF` (revision `a08b6fd522cfca5b2a5d63cb075073da944125c9`, fichero de 8.243.634.912 bytes) y se aplica el cuantizador de la rama `nemotron-academia` de `shan18/llama.cpp` (revision `c7a2009584dce855eb7dece379010e89f1ceb521`) con las opciones `--pure --max-buffer-size 128`, tipo de salida Q1_0 y dos hilos de CPU. No se realizo reentrenamiento ni calibracion para recuperar calidad. Los valores de escala de cuantizacion (32.144.896 entradas) se reportan finitos y no negativos.
 
 ## Capacidades
 
-- Generación de texto: nominalmente sí (pipeline text-generation, etiqueta conversational), pero **no demostrada** en esta cuantización; las pruebas básicas fallan.
-- Razonamiento y aritmética: falla la prueba básica de aritmética elemental (se esperaba 42).
-- Memoria conversacional: falla la prueba de recordar una palabra previa ("apricot").
-- Seguimiento de instrucciones exactas: falla la instrucción de emitir una palabra concreta ("amber").
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Agentes y razonamiento multi-paso: no disponible; no validado.
-- Multilingüe: solo inglés declarado; no hay evaluación de otros idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Carga estructural y en CPU: verificada (GGUF válido, `llama-server` arranca y responde `/health`).
+- Generacion de texto en ingles: el pipeline declarado es text-generation, pero el comportamiento generativo observado es repetitivo y sin sentido en las pruebas realizadas.
+- Razonamiento aritmetico basico: fallido (prueba con resultado esperado 42, respuesta incorrecta).
+- Memoria conversacional: fallida (prueba con resultado esperado "apricot", respuesta incorrecta).
+- Seguimiento de instrucciones de palabra exacta: fallido (prueba con resultado esperado "amber", respuesta incorrecta).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado; no hay evaluacion multilingue.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Reproducción del experimento de cuantización: el caso de uso principal y explícito es inspeccionar o replicar este fallo de cuantización Q1_0, verificando hashes, inventario de tensores y resultados de las pruebas con el runtime fijado.
-- Estudio de límites de compresión a ~1 bit por parámetro: sirve como evidencia empírica de que Q1_0 con 306 tensores en FP32 degrada gravemente el comportamiento en modelos de 4B, útil para investigar umbrales mínimos de bits por parámetro.
-- Validación de pipelines de cuantización: el manifiesto de origen (`source_manifest.json`), el recibo de validación (`validation_receipt.json`) y las identidades SHA-256 permiten auditar herramientas de cuantización y comparar variantes (Q1_0 frente a Q4_K_M) en un entorno controlado.
-- Pruebas de compatibilidad de runtimes: permite comprobar si un fork o implementación de llama.cpp soporta correctamente la arquitectura Dory y la ruta Q1_0, detectando si el runtime carga el archivo y responde sin errores estructurales.
-- Docencia y formación sobre cuantización: ejemplo documentado de por qué la validez del archivo y la carga correcta no implican calidad de generación, con una tabla de resultados reproducible.
-- Banco de pruebas de "sanity checks": las tres sondas sintéticas (aritmética, memoria, instrucción exacta) con límite de 16 tokens pueden reutilizarse como plantilla de verificación rápida antes de publicar cuantizaciones.
-- No es adecuado para chat general, atención al cliente, generación de código, agentes ni ninguna aplicación en producción, según el propio autor.
+- Estudio de los limites de la cuantizacion a ~1 bit: el artefacto sirve como evidencia empirica de que Q1_0 puro sobre un modelo de 4B destruye el comportamiento basico, y permite comparar frente al control Q4_K_M (3/3 frente a 0/3) en un entorno reproducible con semilla 42 y temperatura 0.
+- Validacion de cadenas de herramientas de cuantizacion: util para comprobar que un build concreto de llama.cpp (aqui la rama `nemotron-academia` de shan18) genera GGUF estructuralmente validos, con inventario de tensores correcto y escalas finitas, antes de aplicar el mismo pipeline a otros modelos.
+- Pruebas de carga en CPU con memoria muy restringida: con 593 MB de fichero y cero capas en GPU, permite verificar que llama-server arranca y responde a `/health` en entornos con RAM minima, aunque la salida no sea util semantica.
+- Reproduccion de artefactos y auditoria de procedencia: el repo incluye SHA-256, manifiesto de origen y recibo de validacion, lo que lo hace apto como caso de estudio de trazabilidad en publicacion de modelos cuantizados.
+- Benchmark de infraestructura de inferencia: util para medir tiempos de carga y throughput en CPU con dos hilos y contexto 2.048, sin pretender extraer conclusiones de calidad.
+- Docencia sobre evaluacion de modelos: las tres sondas de sanity check (aritmetica, memoria, instruccion exacta) son un ejemplo compacto de bateria minima de rechazo antes de publicar un modelo.
+
+No se recomienda ningun caso de uso en produccion, atencion al cliente, generacion de codigo ni aplicaciones conversacionales con este artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para esta cuantización. Los únicos datos disponibles son las tres sondas sintéticas de comportamiento:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion es una bateria de tres sanity checks con 16 tokens maximos de respuesta, contexto 2.048, dos hilos de CPU, cero capas en GPU, dos bucles recurrentes, semilla 42 y temperatura 0:
 
-| Prueba | Resultado Q1_0 | Resultado control Q4_K_M |
-|---|---|---|
-| Estructura GGUF e inventario de tensores | Pass | Pass |
-| Escalas de cuantización finitas y no negativas | Pass | Pass |
-| 306 tensores FP32 sin cambios | Pass | Pass |
-| Carga en CPU con `llama-server` y `/health` | Pass | Pass |
-| Aritmética básica (esperado: 42) | Fail | Pass |
-| Memoria conversacional (esperado: apricot) | Fail | Pass |
-| Instrucción de palabra exacta (esperado: amber) | Fail | Pass |
-| Puntuación combinada | 0/3 (índice 0) | 3/3 (índice 100) |
+| Prueba | Resultado esperado | Q1_0 experimental | Control Q4_K_M |
+|---|---|---|---|
+| Aritmetica basica | 42 | Fallo | Paso |
+| Memoria conversacional | apricot | Fallo | Paso |
+| Instruccion de palabra exacta | amber | Fallo | Paso |
+| Indice combinado (0-100) | — | 0 | 100 |
 
-El autor advierte explícitamente de que este ordenamiento se basa solo en tres comprobaciones sintéticas y no constituye una clasificación de calidad general, inteligencia ni rendimiento. No se realizó evaluación amplia de calidad, ni inferencia en GPU, ni evaluación de contexto largo. No se presentan resultados del checkpoint BF16 como si fueran de Q1_0.
+El autor advierte explicitamente de que este indice ordena solo tres comprobaciones sinteticas y no constituye una medida de calidad general ni de inteligencia del modelo. No se presentan resultados de BF16 como si fueran de Q1_0, y no se ha realizado evaluacion de calidad amplia ni de inferencia en GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo pesa unos 566 MiB (593.149.664 bytes), por lo que en teoría cabría en cualquier GPU con ~1 GB libre, aunque no se ha establecido la inferencia en GPU para esta variante.
-- GPU recomendadas: no disponibles; la validación se hizo íntegramente en CPU con dos hilos y cero capas descargadas a GPU.
-- Cabe en GPU de consumo: por tamaño de archivo sí (cualquier GPU moderna), pero la compatibilidad del runtime con la arquitectura Dory y la ruta Q1_0 no está garantizada en GPUs ni en motores estándar.
-- Opciones de despliegue: `llama-server` del fork shan18/llama.cpp (rama nemotron-academia, revisión c7a2009584dce855eb7dece379010e89f1ceb521). No se implica compatibilidad con llama.cpp estándar, LM Studio ni otras interfaces. No se incluye binario de runtime en el repositorio.
-- Latencia y throughput: no disponibles; el autor indica que las diferencias de tiempo y caché de tokens del recibo bruto no se usan para reclamar mejoras de velocidad.
+- VRAM estimada para inferencia: el fichero GGUF ocupa 593.149.664 bytes (0,6 GB), por lo que cabe holgadamente en cualquier GPU consumer; la validacion se hizo con cero capas en GPU y dos hilos de CPU.
+- GPU recomendadas: no hay datos de evaluacion en GPU; por tamano, cualquier GPU con al menos 1 GB de VRAM libre seria suficiente en teoria, pero no esta verificado.
+- GPU consumer: si, cabe en cualquier GPU consumer actual por tamano de pesos, aunque el rendimiento y la correccion no estan establecidos.
+- Opciones de despliegue: llama.cpp (libreria declarada), llama-server (usado en la validacion con endpoint `/health`), y cualquier runtime compatible con GGUF; vLLM, Ollama y TGI no estan verificados para este artefacto.
+- Latencia y throughput: no disponibles. El autor indica que las diferencias de tiempos y de cache de tokens del recibo no deben interpretarse como mejora de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Estado / notas |
-|---|---|---|---|---|---|
-| ScAGI/Dory2.0-4B-Q1_0-Experimental (este) | 4.116.202.816 | No validado (pruebas a 2.048) | GGUF Q1_0 + FP32 | OpenMDW-1.1 | Experimental; falla 3/3 sanity checks; ~566 MiB |
-| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF (BF16) | ~4,1B | No disponible | GGUF BF16 | OpenMDW-1.1 | Modelo base oficial; 8.243.634.912 bytes |
-| Control Q4_K_M del mismo modelo base | ~4,1B | No disponible | GGUF Q4_K_M | OpenMDW-1.1 | Pasa 3/3 sanity checks; referencia de calidad en la validación |
+| Modelo | Parametros | Contexto | Cuantizacion | Resultado sanity check | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ScAGI/Dory2.0-4B-Q1_0-Experimental | 4.116.202.816 | no disponible | Q1_0 + 306 tensores FP32 (1,15 bits/param efectivos) | 0/3 | openmdw-1.1 | Hugging Face y GitHub prerelease |
+| Control Q4_K_M del mismo modelo | 4.116.202.816 | no disponible | Q4_K_M | 3/3 | openmdw-1.1 (derivada) | Referenciado en el recibo de validacion |
+| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4.116.202.816 | no disponible | BF16 (8.243.634.912 bytes) | no evaluado en esta ficha | openmdw-1.1 | Hugging Face |
 
-No se dispone de datos comparativos con otros modelos de 4B de la misma categoría (contexto, benchmarks, licencia) en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización falla las tres pruebas básicas de comportamiento: salida repetitiva y sin sentido en aritmética, memoria conversacional e instrucción de palabra exacta. No debe usarse como modelo de chat general ni como sustituto del original.
-- No hay recuperación de calidad ni reentrenamiento; el autor no reclama que la compresión preserve calidad.
-- Los benchmarks, la validación de longitud de contexto y las capacidades del modelo original de NVIDIA no están establecidos para esta variante.
-- No se ha evaluado la inferencia en GPU ni el contexto largo.
-- Requiere un runtime que implemente la arquitectura Dory y la ruta Q1_0; la compatibilidad con llama.cpp estándar, LM Studio u otras interfaces no está garantizada.
-- El conjunto de pruebas es de solo tres sondas sintéticas con límite de 16 tokens; no es un benchmark ni una estimación de precisión amplia.
-- Solo inglés declarado; no hay evaluación multilingüe.
-- Riesgo de alucinación y sesgos: no evaluados; dado el fallo de las pruebas básicas, el riesgo de salidas incoherentes es alto.
-- Licencia OpenMDW-1.1 (etiquetada como "other" en el Hub): deben revisarse los términos en openmdw.ai/license/1-1/ antes de cualquier uso comercial.
-- El archivo validado localmente tenía sufijo `.part`; la identidad de contenido se define por el tamaño en bytes y el SHA-256 indicados.
-- No se incluye binario de runtime en el repositorio.
+- El artefacto falla las tres pruebas de comportamiento basicas (0/3): produce salida repetitiva y sin sentido en aritmetica elemental, memoria conversacional e instruccion de palabra exacta.
+- No esta validado para chat general ni como sustituto del modelo original de NVIDIA.
+- No se ha realizado recuperacion de calidad ni reentrenamiento tras la cuantizacion; los 306 tensores en FP32 se conservan sin cambios, pero los 468 tensores Q1_0 degradan gravemente la generacion.
+- Los benchmarks, la validacion de longitud de contexto y las capacidades del modelo original de NVIDIA no se han establecido para este candidato.
+- No hay evaluacion en GPU ni de contexto largo; toda la validacion se hizo en CPU con dos hilos y contexto 2.048.
+- Riesgo de alucinacion y de degeneracion de salida: alto, dado que la salida observada es repetitiva; no debe usarse en produccion.
+- Solo ingles declarado; no hay soporte multilingue verificado.
+- Licencia openmdw-1.1: es necesario revisar los terminos completos en el enlace de licencia antes de cualquier uso, incluido el comercial; el Hub la etiqueta como "other".
+- El nombre de fichero local validado incluia el sufijo `.part`; la identidad del contenido viene dada por el tamano (593.149.664 bytes) y el SHA-256 `b03c508286efd5320f759b9445bffe39c381ac46f994d4285940a17cd83effc2`.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/ScAGI/Dory2.0-4B-Q1_0-Experimental
-- Modelo base GGUF en el Hub: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF/tree/a08b6fd522cfca5b2a5d63cb075073da944125c9
-- Modelo base BF16 (referencia upstream): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/tree/d6a003a0790b0bf3b9b03a3b3f9e452b4b50d5be
-- Fork de llama.cpp usado: https://github.com/shan18/llama.cpp/tree/c7a2009584dce855eb7dece379010e89f1ceb521
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Modelo en Hugging Face: https://huggingface.co/ScAGI/Dory2.0-4B-Q1_0-Experimental
+- GGUF en commit inmutable: https://huggingface.co/ScAGI/Dory2.0-4B-Q1_0-Experimental/resolve/dd641a1c8f415895187211b10af21b3e2b5ebe69/NVIDIA-Nemotron-Labs-Dory2.0-4B-Q1_0.gguf
+- Prerelease en GitHub con GGUF, licencia y SHA256SUMS: https://github.com/Marxist-Leninist/Dory2.0-4B-Q1_0-Experimental/releases/tag/q1-0-experimental-20261227
+- Modelo base GGUF de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF/tree/a08b6fd522cfca5b2a5d63cb075073da944125c9
+- Checkpoint BF16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/tree/d6a003a0790b0bf3b9b03a3b3f9e452b4b50d5be
+- Build de llama.cpp utilizado: https://github.com/shan18/llama.cpp/tree/c7a2009584dce855eb7dece379010e89f1ceb521
+- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/

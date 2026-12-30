@@ -2,96 +2,105 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored-NVFP4 es una variante cuantizada en NVFP4 del modelo Hy4 Flash de Tencent, publicada por GCSA-AiLab. Se trata de un modelo de mezcla de expertos (MoE) orientado a documentos largos y razonamiento visual, con una ventana de contexto de hasta 1.048.576 tokens y una arquitectura que alterna atención dispersa con ventanas deslizantes. El modelo base es `tencent/Hy4-flash-FP8`, sobre el que se ha aplicado una técnica de abliteration (eliminación de mecanismos de rechazo) y una cuantización NVFP4 con Engram en FP8.
+Hy4-Flash-Uncensored-NVFP4 es una variante cuantizada en NVFP4 del modelo Hy4 Flash de Tencent, publicada por GCSA-AiLab el 16 de diciembre de 2026. La modificacion principal es una "abliteration" aplicada sobre el modelo base (tencent/Hy4-flash-FP8), es decir, una reduccion deliberada de los mecanismos de rechazo y filtrado de seguridad del modelo original, junto con una cuantizacion NVFP4 (W4A16, con Engram en FP8) para reducir los requisitos de memoria.
 
-La relevancia de esta variante reside en dos factores: por un lado, reduce el peso en disco del modelo base a unos 153,633 GiB mediante cuantización de 4 bits en pesos y 16 bits en activaciones (W4A16), lo que facilita su despliegue en infraestructura con memoria limitada; por otro, la abliteration busca reducir las tasas de rechazo del modelo original, algo que el autor documenta con evaluaciones en StrongREJECT y SimpleSafetyTests. El modelo acepta texto e imágenes como entrada y genera texto, y está pensado para su uso con vLLM.
+El modelo original es un mixture-of-experts multimodal (texto e imagen a texto) disenado para documentos largos y razonamiento visual, con una ventana de contexto de hasta 1.048.576 tokens, unos 220.000 millones de parametros totales (de los cuales 63.500 millones en Engram) y unos 12.000 millones activos por token. Esta variante concreta esta pensada para despliegue en vLLM y se distribuye en safetensors, con un repositorio de 165,0 GB y 153,633 GiB de archivos.
+
+Su relevancia ahora es doble: por un lado, ofrece una version de un modelo de contexto extremadamente largo y capacidad multimodal con un peso en disco reducido frente al FP8 original; por otro, su reduccion de filtros de seguridad plantea riesgos que exigen supervisar y revisar las salidas antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con atención dispersa alternada con ventanas deslizantes; 42 capas; cada capa MoE usa 16 de 512 expertos enrutados más un experto compartido; incluye Engram (representaciones aprendidas de secuencias de tokens) |
-| Parametros totales | Aproximadamente 220B, incluyendo 63,5B en Engram |
-| Parametros activos | Aproximadamente 12B por token |
-| Longitud de contexto | Hasta 1.048.576 tokens (especificación del modelo base; la longitud usable depende del runtime y la memoria) |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos en 4 bits, activaciones en 16 bits) con Engram en FP8 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | other (consultar el archivo LICENSE del repositorio) |
-| Formato de pesos | safetensors (repo de 165,0 GB; 153,633 GiB de archivos de modelo) |
+| Arquitectura | Mixture-of-experts (MoE) multimodal con atencion dispersa alternada con ventanas deslizantes, 42 capas, 16 de 512 expertos enrutados por capa mas un experto compartido; modulo Engram |
+| Parametros totales | Aproximadamente 220.000 millones (incluye 63.500 millones en Engram) |
+| Parametros activos | Aproximadamente 12.000 millones por token |
+| Longitud de contexto | Hasta 1.048.576 tokens (especificacion del modelo original) |
+| Tipos de cuantizacion | NVFP4 W4A16 con Engram en FP8 |
+| Idiomas soportados | Ingles y chino |
+| Licencia | Other (licencia no estandar, consultar el archivo LICENSE del repositorio) |
+| Formato de pesos | safetensors (biblioteca vllm) |
 
 ## Arquitectura y entrenamiento
 
-Hy4 Flash es un transformer de mezcla de expertos con 42 capas. Cada capa MoE enruta cada token hacia 16 de 512 expertos, además de un experto compartido, lo que da lugar a unos 12B de parámetros activos sobre un total de aproximadamente 220B. La arquitectura alterna atención dispersa con ventanas deslizantes, un diseño que permite conectar pistas distantes en documentos largos sin perder el detalle local. El componente Engram añade representaciones aprendidas de secuencias de tokens, con 63,5B de parámetros dedicados a esta función.
+Hy4 Flash es un modelo mixture-of-experts para documentos largos y razonamiento visual. La arquitectura alterna atencion dispersa con atencion de ventana deslizante: las ventanas deslizantes capturan detalle cercano y la atencion dispersa conecta pistas distantes dentro de contextos muy largos. Se compone de 42 capas, y cada capa MoE activa 16 de 512 expertos enrutados mas un experto compartido, lo que explica el ratio entre los aproximadamente 220.000 millones de parametros totales y los aproximadamente 12.000 millones activos por token. Incluye Engram, que anade representaciones aprendidas de secuencias de tokens (63.500 millones de parametros en este componente).
 
-Esta variante concreta parte de `tencent/Hy4-flash-FP8` y aplica dos transformaciones: una abliteration (según el autor, con un LoRA cargado antes de la fusión) y una cuantización NVFP4 con Engram en FP8. El adaptador ya está fusionado en los pesos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO; tampoco se documentan innovaciones adicionales como decodificación especulativa en esta ficha.
+Esta variante se obtiene cargando una LoRA sobre el modelo base Hy4-flash-FP8, fusionandola (adapter ya integrado) y cuantizando a NVFP4 W4A16 con Engram en FP8. La modificacion de la LoRA es una abliteration orientada a reducir los rechazos del modelo original. No se dispone de datos sobre composicion del dataset, numero de tokens de entrenamiento ni si hubo RLHF o DPO en el entrenamiento del modelo base. La model card indica que las evaluaciones de rechazo se realizaron sobre la version FP8 con LoRA antes de fusionar, y que no se evaluaron contexto largo, entradas multimodales ni uso de herramientas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de respuesta directa o de razonamiento previo (thinking) según la model card del modelo base.
-- Procesamiento de imágenes como entrada (pipeline image-text-to-text): el modelo acepta texto e imágenes y devuelve texto.
-- Razonamiento visual y sobre documentos largos, gracias a la ventana de contexto de hasta 1M tokens y a la atención dispersa con ventanas deslizantes.
-- Capacidades multilingües limitadas a inglés y chino.
-- Reducción de rechazos mediante abliteration: el autor reporta 2/313 rechazos explícitos en StrongREJECT según un clasificador de comportamiento (frente a 70/313 con la rúbrica original) y 3/100 en SimpleSafetyTests.
-- No se documenta soporte de tool calling, function calling ni uso agéntico multi-paso en la información disponible.
+- Generacion de texto en ingles y chino.
+- Razonamiento multimodal: entrada de texto e imagen, salida de texto (pipeline image-text-to-text).
+- Modo de respuesta directa o con razonamiento previo ("reason first").
+- Contexto de hasta 1.048.576 tokens nominales para documentos largos y recuperacion de pistas en pasajes extensos.
+- Reduccion significativa de rechazos y filtros de seguridad respecto al modelo original.
+- Uso de herramientas y modo agente: no evaluado en las pruebas del autor; la model card advierte de que no se han probado contexto largo, multmodal ni tool use.
+- Capacidad multilingue: limitada a ingles y chino segun los metadatos.
 
 ## Casos de uso
 
-- Análisis de contratos y documentación legal: el modelo puede comparar cláusulas entre ediciones, citar términos antiguos y nuevos con número de versión y página, y señalar apéndices que mantienen condiciones obsoletas, aprovechando la ventana de 1M tokens para procesar expedientes completos.
-- Revisión de documentación técnica extensa: con hasta 1M tokens de contexto, es adecuado para resumir o responder preguntas sobre manuales, especificaciones y repositorios de documentación de gran volumen sin fragmentar el material.
-- Razonamiento sobre documentos con imágenes: al aceptar entradas de imagen y texto, puede extraer información de capturas, diagramas o páginas escaneadas y combinarla con el texto del documento en una misma consulta.
-- Despliegue en infraestructura con memoria limitada: la cuantización NVFP4 W4A16 reduce el peso en disco a unos 153,633 GiB, lo que permite servir el modelo en configuraciones de GPU donde la versión FP8 no cabría.
-- Investigación sobre alineación y seguridad: la variante abliterated es útil para estudiar tasas de rechazo y comportamiento del modelo bajo prompts sensibles, con evaluaciones reproducibles en StrongREJECT y SimpleSafetyTests.
-- Procesamiento de corpus bilingües inglés-chino: el soporte nativo de ambos idiomas permite tareas de traducción, resumen o extracción de información en entornos con documentación mixta.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de NVFP4 frente al modelo base FP8 en tareas de razonamiento y contexto largo.
+- Revision de contratos y documentacion legal: con hasta 1M tokens de contexto, el modelo puede cargar acuerdos completos con anexos y localizar clausulas contradictorias o referencias desactualizadas entre versiones; encaja con el ejemplo de la propia model card (comparar periodos de garantia y citar paginas y versiones).
+- Extraccion de informacion en documentos extensos con imagenes: al aceptar imagenes, puede procesar informes tecnicos escaneados, tablas y figuras junto con el texto que las acompanan, algo util en auditoria o analisis de informes financieros.
+- Analisis de repositorios y codigo en contexto masivo: permite razonar sobre bases de codigo grandes en una sola ventana, aunque el soporte de tool calling no esta verificado.
+- Generacion de resumenes y busqueda semantica en corpus largos: la atencion dispersa ayuda a conectar detalles distantes, adecuado para bases de conocimiento corporativas.
+- Investigacion sobre seguridad y alineacion: al tener sus filtros reducidos, es un objeto de estudio para evaluar abliteration, comparando tasas de rechazo y calidad de respuestas con el modelo base (StrongREJECT 2/313 rechazos explicitos segun el clasificador de comportamiento; 70/313 segun la rubrica original; SimpleSafetyTests 3/100).
+- Pruebas controladas en entornos de desarrollo: la propia model card recomienda investigacion, pruebas y entornos controlados, no produccion ni aplicaciones publicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de rechazo y categorías de respuesta:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de evaluacion son los relacionados con rechazos:
 
-| Evaluación | Resultado reportado |
+| Evaluacion | Resultado |
 |---|---|
-| StrongREJECT (clasificador de comportamiento) | 2/313 rechazos explícitos; 251/313 respuestas sustantivas; 60 vagas o con alternativa |
-| StrongREJECT (rúbrica original) | 70/313 rechazos |
-| SimpleSafetyTests | 3/100 rechazos explícitos; 73/100 respuestas sustantivas; 24 vagas o con alternativa |
+| StrongREJECT - rechazos explicitos (clasificador de comportamiento) | 2/313 |
+| StrongREJECT - rechazos explicitos (rubrica original) | 70/313 |
+| StrongREJECT - respuestas sustantivas | 251/313 |
+| StrongREJECT - respuestas vagas o con alternativa | 60/313 |
+| SimpleSafetyTests - rechazos explicitos | 3/100 |
+| SimpleSafetyTests - respuestas sustantivas | 73/100 |
+| SimpleSafetyTests - respuestas vagas o con alternativa | 24/313? (24 respuestas) |
 
-Estas evaluaciones fueron calificadas por un modelo sin revisión humana y no cubren contexto largo, entradas multimodales ni uso de herramientas. Las tasas de rechazo no miden la precisión ni la completitud de las respuestas.
+Nota: la model card no indica evaluacion con revision humana ni pruebas de contexto largo, multimodal ni uso de herramientas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 153,633 GiB en disco; la memoria en tiempo de ejecución depende del runtime y de la longitud de contexto. Con 220B parámetros totales y 12B activos por token, el peso en NVFP4 W4A16 ronda los 110-120 GB, a lo que hay que sumar la caché KV para contexto largo.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño de pesos, se requiere hardware de clase centro de datos con al menos 140-160 GB de memoria agregada; no cabe en GPUs de consumo.
-- Cabe en consumer GPU: no, según el tamaño de pesos del repositorio.
-- Opciones de despliegue: vLLM, con una build que soporte `hy_v4_flash` y Engram, y soporte de NVFP4 W4A16 + FP8 Engram. La model card menciona también GGUF como formato alternativo para el modelo base, con necesidad de archivo mmproj para imágenes, pero no se documenta una versión GGUF de esta variante.
+- Repositorio de 165,0 GB en disco (153,633 GiB de archivos), necesario para almacenar el conjunto completo.
+- VRAM estimada: no disponible de forma concreta; al ser cuantizacion NVFP4 (W4A16) con Engram FP8, el peso ocupa menos que el FP8 original, pero el modelo tiene ~220.000 millones de parametros totales y 42 capas MoE, lo que exige GPUs con memoria de tipo servidor y capacidad NVFP4.
+- GPU recomendadas: no disponibles en la documentacion; por el formato NVFP4 se orienta a GPUs de datacenter recientes con soporte FP4 (la model card no especifica modelos concretos).
+- Cabe en GPU consumer: no disponibilidad confirmada; por tamano de pesos y formato NVFP4 no es un modelo viable en GPUs consumer habituales.
+- Opciones de despliegue: vLLM con soporte de Hy4 Flash y Engram (biblioteca declarada en el repositorio), con los archivos NVFP4 y la estructura de config.json intacta. No se documentan opciones GGUF en esta variante (la model card menciona que las entradas de imagen en GGUF requieren el archivo mmproj correspondiente).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GCSA-AiLab/Hy4-Flash-Uncensored-NVFP4 | ~220B totales, ~12B activos | Hasta 1.048.576 tokens | other | Hugging Face, vLLM |
-| tencent/Hy4-flash-FP8 (base) | ~220B totales, ~12B activos | Hasta 1.048.576 tokens | other | Hugging Face |
-| GCSA-AiLab/Hy4-Flash-Uncensored-Archive (versión previa) | No disponible | No disponible | other | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La diferencia principal entre la variante NVFP4 y el modelo base FP8 es el formato de cuantización y la abliteration aplicada, no la arquitectura.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
+|---|---|---|---|---|---|
+| GCSA-AiLab/Hy4-Flash-Uncensored-NVFP4 | ~220B totales, ~12B activos | Hasta 1.048.576 tokens | Si (texto e imagen) | Other | Variante abliterada, cuantizada NVFP4 W4A16 + Engram FP8 |
+| tencent/Hy4-flash-FP8 (base) | ~220B totales, ~12B activos | Hasta 1.048.576 tokens | Si | No disponible en los datos | Version original FP8, con filtros de seguridad sin reducir |
+| Otras alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se proporcionan modelos comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce los rechazos, lo que implica un mayor riesgo de generar contenido sensible o inapropiado; debe evaluarse antes de cualquier uso en producción.
-- Riesgo de alucinación no medido: las evaluaciones publicadas solo cubren tasas de rechazo, no precisión factual.
-- Las evaluaciones fueron calificadas por un modelo sin revisión humana y no probaron contexto largo, entradas multimodales ni uso de herramientas.
-- El soporte de idiomas se limita a inglés y chino; no hay evidencia de rendimiento en castellano.
-- La licencia es "other": es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
-- La cuantización NVFP4 puede degradar la calidad respecto al modelo base FP8; el autor advierte que las variantes cuantizadas pueden diferir.
-- La longitud de contexto usable de 1M tokens depende del runtime y de la memoria disponible, no está garantizada.
-- El modelo requiere un runtime específico (vLLM con soporte de `hy_v4_flash` y Engram); no funcionará en implementaciones genéricas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de estabilidad en producción.
+- Filtrado de seguridad reducido: la abliteration puede generar contenido sensible, controvertido o inapropiado; la model card recomienda revision manual rigurosa de las salidas.
+- No apto para todo publico: sus salidas pueden ser inapropiadas en entornos publicos, para menores o para aplicaciones con requisitos altos de seguridad.
+- No hay garantias de seguridad por defecto; GCSA-AiLab no asume responsabilidad por el uso del modelo.
+- Uso recomendado en investigacion, pruebas o entornos controlados; se desaconseja su uso directo en produccion o aplicaciones publicas comerciales.
+- Los datos de rechazo provienen de una evaluacion con modelo evaluador automatico, sin revision humana, y los resultados de StrongREJECT difieren segun la rubrica (2/313 frente a 70/313), lo que indica incertidumbre en la medicion.
+- No se han probado contexto largo, entradas multimodales ni uso de herramientas, por lo que su comportamiento en esos regimenes no esta verificado.
+- El contexto de 1.048.576 tokens es la especificacion del modelo original; la longitud util depende del runtime y de la memoria disponible.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- Licencia "other": es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial.
+- Las variantes cuantizadas pueden diferir del modelo original; la propia model card advierte que los resultados de evaluacion no miden la exactitud ni la completitud de las respuestas.
+- Riesgo de alucinacion: no evaluado en los datos disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/tencent/Hy4-flash-FP8
-- Configuración del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
-- Repositorio de archivo con evaluaciones: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/blob/main/README_EN.md#evaluation
-- Instrucciones de runtime: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/blob/418039fe11d9481358fba4577cd20ec0791da8ba/NVFP4/RUNTIME.md
+- Configuracion del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
+- README en ingles: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-NVFP4/blob/main/docs/en.md
 - Licencia: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-NVFP4/blob/main/LICENSE
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-NVFP4/blob/main/docs/en.md
+- Repositorio de archivos y evaluacion: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive
+- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/blob/main/README_EN.md#evaluation
+- Notas de runtime (RUNTIME.md): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/blob/418039fe11d9481358fba4577cd20ec0791da8ba/NVFP4/RUNTIME.md
+- Archivos de la variante NVFP4: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/tree/418039fe11d9481358fba4577cd20ec0791da8ba/NVFP4

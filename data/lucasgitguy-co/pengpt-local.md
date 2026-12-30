@@ -2,105 +2,105 @@
 
 ## Resumen
 
-PenGPT Local 2.1 es un modelo transformer de 2.001.164 parámetros especializado en generación de escritura manuscrita como trazos vectoriales de bolígrafo. Desarrollado por Lucasgitguy-co (Gitguy268) y entrenado en un Apple M4, el modelo recibe unas pocas palabras de la escritura de una persona (dibujadas en la app o trazadas desde una foto) y genera texto nuevo imitando esa caligrafía, muestreando cada movimiento del lápiz de forma estocástica para que cada letra varíe ligeramente.
+PenGPT Local 2.1 es un modelo generativo de escritura manual desarrollado por Lucasgitguy-co (usuario de Hugging Face y autor del repositorio GitHub Gitguy268). No genera texto en lenguaje natural: produce trazos vectoriales de bolígrafo (secuencias de coordenadas x, y) que reproducen el estilo caligráfico de un escritor a partir de unos pocos ejemplos, de modo que el resultado no es una copia literal de letras sino una síntesis muestreada trazo a trazo. El problema que resuelve es la clonación de estilo de escritura con recursos mínimos: el usuario aporta unas pocas palabras (dibujadas en la app o trazadas desde una foto) y el modelo escribe texto nuevo con esa mano.
 
-La versión 2.1 añade aprendizaje del estilo del usuario con doce o más palabras, soporte de acentos y textos más largos. Su relevancia radica en que se distribuye como un único HTML autoejecutable con inferencia offline en el navegador (WebGPU o WebAssembly), además de múltiples formatos de pesos (numpy, PyTorch, safetensors, GGUF, ONNX, OpenVINO, MLX) y una implementación de referencia en numpy puro. La licencia Apache 2.0 facilita su reutilización comercial.
+Técnicamente es un transformer de 2.001.164 parámetros entrenado por el autor en un Apple M4, pensado para ejecución completamente local y sin conexión. La versión 2.1 incorpora aprendizaje de estilo a partir de doce o más palabras (un vector de estilo de 128 números), soporte de acentos y textos más largos. Su relevancia actual reside en la distribución multiplataforma con pesos en numpy, PyTorch, safetensors, GGUF, ONNX, OpenVINO y MLX, además de una app web de un solo archivo HTML que ejecuta inferencia en el navegador y un lector de fotos basado en InkSight-Small-p cuantizado a 4 bits.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (generación secuencial de trazos de bolígrafo; detalles de capas y dimensiones no disponibles) |
-| Parámetros totales | 2.001.164 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (arquitectura propietaria `pengpt`) |
+| Parametros totales | 2.001.164 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | float32, 8-bit (clone.npz, GGUF q8_0, ONNX int8); lector de fotos InkSight-Small-p en 4 bits |
-| Idiomas soportados | no disponible (soporta acentos y textos largos según la model card; la lista de idiomas no se detalla) |
+| Tipos de cuantizacion | 8-bit (`clone.npz`, GGUF q8_0, ONNX int8), float32 (GGUF F32); el lector de fotos usa 4-bit |
+| Idiomas soportados | no disponible (el modelo genera escritura manual y soporta marcas diacriticas como la de la a anillada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | numpy (.npz), PyTorch (.pt), safetensors, GGUF (f32, q8_0), ONNX (f32, int8), OpenVINO, MLX |
-| Librería | pengpt |
-| Tamaño del repositorio | 0,4 GB |
-| Descargas | 109 |
-| Likes | 1 |
+| Formato de pesos | numpy (`.npz`), PyTorch (`.pt`), safetensors, GGUF, ONNX, OpenVINO, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 2,0 millones de parámetros que opera sobre trazos de bolígrafo como secuencia: cada movimiento del lápiz se modela de forma autoregresiva y se muestrea, de modo que el modelo no copia las letras leídas sino que las vuelve a trazar generando variación natural. El formato de entrada es un archivo de "mano" con la estructura `{"words": [{"text": ..., "strokes": [[[x, y], ...], ...]}]}`, con la línea base en y = 0 y una x-height de 0,123. No se detallan el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información disponible.
+Se trata de un transformer de 2,0 millones de parámetros que opera sobre secuencias de movimientos de bolígrafo (pen strokes) junto con los bytes del texto objetivo y, en la versión 2.1, un vector de estilo de 128 dimensiones. La salida del grafo ONNX son las log-probabilidades del siguiente trazo, por lo que la generación es autoregresiva y estocástica: cada letra se muestrea y difiere ligeramente en cada pasada. El modelo se distingue de otros enfoques de síntesis de escritura por su tamaño diminuto y por la cantidad de backends soportados (numpy puro, PyTorch, GGUF, ONNX, OpenVINO, MLX), lo que permite ejecutarlo desde un script de Python sin dependencias pesadas hasta en el navegador.
 
-El entrenamiento se realizó en un Apple M4 y se basa en destilación desde un modelo profesor (la evaluación G2 mide el error de caracteres de TrOCR-large sobre palabras generadas, con 0,042 de error para el profesor y 0,074 para el estudiante). La versión 2.1 introduce el aprendizaje de un vector de estilo de 128 números que se entrena en la propia página con doce o más palabras del usuario, y reordena los movimientos de los acentos y triplica la frecuencia de palabras acentuadas respecto al ajuste inicial. Los gates G1 a G7 se fijaron antes del entrenamiento y se publican con el modelo, pasando los siete en la versión 2.1.
+El entrenamiento se realizó en un Apple M4. La model card menciona destilación (tag `distillation`) y referencias a un modelo profesor evaluado con TrOCR-large, así como limitaciones de evaluación reconocidas por el autor: los estilos de prueba G1 y G3 proceden de un profesor que también generó parte de los estilos de entrenamiento, lo que hace las métricas más favorables que con escritura real. Para la evaluación G5 se usaron seis hojas manuscritas del conjunto de datos LvW-Handwriting-2026, no empleadas en entrenamiento. Tras una primera ejecución con 76 % de acierto en el marcado de acentos (G6), el autor reordenó el orden de dibujo de las marcas y triplicó la frecuencia de palabras acentuadas, de modo que esa métrica no procede de un conjunto de test intacto.
 
 ## Capacidades
 
-- Generación de escritura manuscrita como trazos vectoriales de bolígrafo, con muestreo estocástico que produce una versión distinta de cada letra en cada generación.
-- Clonación de caligrafía a partir de unas pocas palabras: la tasa de acierto identifica al escritor verdadero en primer lugar el 81 % de las veces entre 16 manos de hold-out (rango de estilo 1,35 frente a azar de 8,5).
-- Aprendizaje del estilo de la mano a partir de doce o más palabras (vector de estilo de 128 números, entrenado en el propio navegador).
-- Soporte de acentos: 97,5 % de marcas correctas sobre la letra correcta en 200 palabras; con el anillo de å contado como incorrecto, 90,5 %.
-- Mezcla de dos manos mediante el parámetro `--mix other.json:0.4`.
-- Lectura de palabras desde una fotografía mediante el lector InkSight-Small-p en 4 bits (ONNX, WebGPU o WebAssembly en el navegador).
-- Exportación en SVG, PNG, SVG animado que reproduce la escritura, G-code y SVG para plotter.
-- Modo de página rayada (`--page`) y animación (`--animate`).
-- Inferencia offline en navegador (app de un solo HTML) y por línea de comandos con numpy puro.
+- Generación de escritura manual vectorial a partir de texto y de un estilo de muestra (clonación de mano).
+- Muestreo estocástico de trazos: cada ejecución produce una variante distinta; no pega glifos leídos.
+- Aprendizaje de estilo a partir de doce o más palabras del usuario, almacenado como vector de 128 números.
+- Trazado automático de una mano desde una fotografía mediante el lector InkSight-Small-p en 4 bits (ONNX Runtime Web con WebGPU o WebAssembly).
+- Mezcla de dos estilos con proporción configurable (`--mix other.json:0.4`).
+- Soporte de acentos y marcas diacríticas (97,5 % de acierto en G6 sobre 200 palabras).
+- Exportación a SVG, PNG, SVG animado que reproduce la escritura, G-code y SVG para plotter.
+- Generación de páginas rayadas (`--page`).
+- Ejecución completamente offline, sin GPU obligatoria, con numpy como única dependencia en el camino mínimo.
 
 ## Casos de uso
 
-- Generación de notas manuscritas personalizadas: el usuario escribe unas palabras o sube una foto y el modelo produce cartas o mensajes en su propia caligrafía, exportables como SVG o PNG para impresión.
-- Creación de fuentes y tipografías manuscritas: a partir de muestras de una mano se generan trazos vectoriales reutilizables en diseños, con salida SVG animado y G-code.
-- Rotulación con plotter o máquina de escribir de punta: la exportación a G-code y SVG para plotter permite ejecutar el texto generado directamente en hardware de trazado.
--Investigación en síntesis de escritura manuscrita: el modelo ofrece pesos en siete formatos y una implementación numpy pura, lo que permite reproducir y comparar los gates G1-G7 (estilo, legibilidad, copia, formatos, aprendizaje, acentos, navegador) como referencia de línea base.
-- Aplicaciones educativas y de accesibilidad: la generación de texto manuscrito legible en distintas manos puede emplearse en materiales didácticos o para simular libros de caligrafía.
-- Generación de datos sintéticos de escritura: las trazas estocásticas permiten crear conjuntos de datos de escritura manuscrita con variación controlada para entrenar sistemas OCR o de reconocimiento de escritura.
-- Demostración interactiva en web offline: la app de un solo HTML con inferencia en WebGPU o WebAssembly permite desplegar la funcionalidad sin servidor ni conexión, útil en entornos con restricciones de red.
+- Aplicaciones de escritura personalizada en el navegador: la app es un único HTML autocontenido que ejecuta el modelo con numpy embebido, ideal para demos sin instalación ni servidor.
+- Plotter o máquina de escribir de precisión: la exportación nativa a G-code y a SVG para plotter permite enviar directamente el resultado a hardware CNC o plotters AxiDraw.
+- Documentación con aspecto manuscrito para materiales educativos: se puede entrenar un estilo con la letra de un docente y generar apuntes, fichas o enunciados con acentos correctos.
+- Simulación y prototipado de tipografías manuscritas: el muestreo de trazos sirve para generar variantes de un glifo antes de decidir una versión final, con exportación a SVG editable.
+- Investigación en reconocimiento de escritura: el modelo puede generar datos sintéticos etiquetados de una mano concreta para ampliar corpus de entrenamiento de OCR manuscrito.
+- Generación de cartas o notas personalizadas en local: el pipeline mínimo (`pen.py` con numpy) permite firmar notas con una caligrafía concreta desde la línea de comandos y sin conexión.
+- Comunicación aumentativa con estilo propio: personas que quieren conservar su caligrafía en comunicaciones digitales pueden entrenar un estilo de doce palabras y generar mensajes con su mano.
 
 ## Benchmarks y rendimiento
 
-Resultados de los gates publicados por el autor (versión 2.1 frente a versión 2):
+El autor publica siete puertas de calidad definidas antes del entrenamiento (G1-G4 heredadas de la versión 2):
 
-| Gate | Test | Umbral de paso | Versión 2 | Versión 2.1 |
+| Puerta | Prueba | Criterio | Version 2 | Version 2.1 |
 |---|---|---|---|---|
-| G1 clonación de mano | Rango de estilo del escritor real entre 16 manos de hold-out tras 3 palabras (azar 8,5) | ≤ 3,0 | 1,39 | 1,35; escritor real primero el 81 %: superado |
-| G2 legibilidad | Error de caracteres de palabras de hold-out leídas con TrOCR-large, estudiante frente a profesor | ≤ profesor + 0,05 | 0,074 (profesor 0,042) | 0,074 (profesor 0,042): superado |
-| G3 no es copia literal | Distancia de una palabra copiada respecto a la tinta leída frente a dos escrituras de una mano del profesor; 10 copias distintas | ≥ 50 %, 10 de 10 | 127 %, 10 de 10 | 113 %, 10 de 10: superado |
-| G4 formatos | Movimientos greedy de cada formato float frente a PyTorch, 20 prompts | Idénticos | 20 de 20 | 20 de 20 en PyTorch, safetensors, GGUF F32, ONNX, OpenVINO y MLX: superado |
-| G5 el aprendizaje ayuda | Error en palabras de hold-out de seis escritores reales, estilo aprendido frente a lectura de 3 palabras | Menor en al menos 5 de 6 | no aplica | Menor en 6 de 6 tras 12 palabras: superado |
-| G6 acentos | Marca correcta sobre la letra correcta, 200 palabras en manos de hold-out | 90 % | 3 % | 97,5 %: superado |
-| G7 navegador | Gradientes de estilo de la app frente a PyTorch | Dentro de 0,001 | no aplica | 0,000006: superado |
+| G1 | Rango de estilo del escritor real entre 16 manos reservadas tras 3 palabras (azar 8,5) | 3,0 o mejor | 1,39 | 1,35; escritor real en primera posición el 81 % |
+| G2 | Error de carácter con TrOCR-large (alumno frente a profesor) | <= profesor + 0,05 | 0,074 (profesor 0,042) | 0,074 (profesor 0,042): supera |
+| G3 | Distancia de una copia al trazo leído frente a la variabilidad del profesor | >= 50 %, 10 de 10 distintas | 127 %, 10 de 10 | 113 %, 10 de 10: supera |
+| G4 | Igualdad de trazos en modo greedy frente a PyTorch, 20 prompts | idénticos | 20 de 20 | 20 de 20 en PyTorch, safetensors, GGUF F32, ONNX, OpenVINO y MLX |
+| G5 | Error en palabras reservadas de seis escritores reales, estilo aprendido frente a 3 palabras | menor en al menos 5 de 6 | no incluida | menor en 6 de 6 con 12 palabras: supera |
+| G6 | Marca correcta sobre la letra correcta, 200 palabras en manos reservadas | >= 90 % | 3 % | 97,5 %: supera (90,5 % si se cuenta mal el anillo de la a anillada) |
+| G7 | Gradientes de estilo de la app frente a PyTorch | diferencia <= 0,001 | no incluida | 0,000006: supera |
 
-Datos adicionales: sobre las palabras de la versión 2, las 60 copias de G3 se leen con error de caracteres 0,040 frente a 0,074 de la versión 2; sobre palabras propias, con acentos, 0,125. En G6, 56 de las 71 palabras distintas no aparecen en entrenamiento; el primer entrenamiento obtenía 76 % y el anillo de å se confunde con un Tick en 18 de 21 casos.
+Notas del autor sobre las métricas: la lectura de las 60 copias de G3 da un error de carácter de 0,040, frente a 0,074 en la versión 2; en palabras propias del modelo, algunas con acentos, el error es 0,125. Los formatos de 8 bits (`clone.npz`, GGUF q8_0, ONNX int8) producen trazos ligeramente distintos de los pesos en coma flotante. La model card queda truncada en el párrafo sobre el error de carácter de estos formatos, por lo que no se dispone del valor exacto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy reducida por el tamaño de 2,0 M de parámetros; los pesos float32 ocupan en el orden de 8 MB y la versión 8-bit del orden de 2 MB, por lo que la inferencia cabe en cualquier CPU o GPU moderna.
-- GPU recomendadas: no se especifica ninguna; el entrenamiento se realizó en un Apple M4 y la inferencia de la app usa WebGPU cuando el navegador lo soporta y WebAssembly en caso contrario.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo e incluso en CPU, dado el tamaño de 2,0 M de parámetros; el cuello de botella es el lector de fotos InkSight-Small-p en 4 bits (274 MB), que también está pensado para ejecutarse en navegador.
-- Opciones de despliegue: app HTML autoejecutable en navegador (WebGPU/WebAssembly), `pen.py` con numpy puro para los formatos npz, safetensors y GGUF (con `pip install gguf`), `pengpt.py` para PyTorch, `backends.py` con runtimes ONNX, OpenVINO y MLX. Los GGUF usan arquitectura `pengpt` y no son ejecutables por llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo tiene 2.001.164 parámetros; en float32 ocupa unos 8 MB y en 8 bits alrededor de 2 MB, por lo que cabe holgadamente en tarjetas integradas y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; el autor lo entrenó y ejecutó en un Apple M4. Cualquier RTX o iGPU moderna es más que suficiente.
+- Ejecución en consumer GPU: sí, en prácticamente cualquier GPU; también en CPU con numpy.
+- Opciones de despliegue: `pen.py` con numpy (camino mínimo), PyTorch (`pengpt.py`), safetensors (clase `Pen`), GGUF mediante `pen.py` con `pip install gguf`, ONNX vía `backends.py --runtime onnx`, OpenVINO vía `--runtime openvino`, MLX vía `--runtime mlx` y navegador con el HTML autocontenido.
+- Aviso importante: llama.cpp y Ollama no pueden ejecutar los GGUF, porque usan la arquitectura `pengpt`; solo `pen.py` los lee.
+- Latencia y throughput: no disponibles en la información proporcionada. El lector de fotos (InkSight-Small-p a 4 bits, 274 MB) es la parte más pesada y puede ejecutarse en WebGPU o WebAssembly.
+- Almacenamiento: el repositorio completo ocupa 0,4 GB; `clone.npz` y `pen.py` son suficientes para el uso mínimo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PenGPT Local 2.1 | 2,0 M | no disponible | Apache 2.0 | Hugging Face (multiformato) + app offline | Clonación de caligrafía y generación de trazos; gates publicados G1-G7 |
-| InkSight-Small-p | no disponible | no disponible | no disponible | Empaquetado en el repo como lector de fotos en 4 bits | Tarea de lectura de escritura desde imagen, no de generación |
-| TrOCR-large | no disponible | no disponible | no disponible | Usado como evaluador externo (referenciado en la model card) | Reconocimiento de texto manuscrito desde imagen; error de caracteres 0,042 |
+| PenGPT Local 2.1 | 2.001.164 | no disponible | Generación de trazos de escritura manual | Apache 2.0 | Hugging Face, app web y repositorio GitHub |
+| InkSight-Small-p | no disponible (pesos de 274 MB en 4 bits) | no disponible | Lectura de escritura desde imagen | no disponible | Empaquetado dentro de PenGPT-Local (`photo/`) |
+| TrOCR-large | no disponible | no disponible | OCR de texto manuscrito (modelo profesor usado en G2) | no disponible | Modelo de terceros; el dato de licencia no consta en la información proporcionada |
 
-No se dispone de comparativas con otros generadores de trazos manuscritos en la información proporcionada.
+No se dispone de datos en la ficha sobre otros modelos de generación de escritura manuscrita directamente comparables; los dos anteriores se citan porque aparecen en la model card como componentes de evaluación o del propio paquete, no como alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- Sesgo de evaluación: G1 y G3 usan manos de hold-out escritas por el profesor, algunas mezclas de dos manos suyas, por lo que los resultados son más favorables que con escritura real.
-- El gate G6 no parte de un conjunto de test intacto: el autor cambió el orden de los acentos y triplicó su frecuencia tras un primer entrenamiento con 76 %; una palabra de 200 falla la marca y el anillo de å se confunde en 18 de 21 casos (90,5 % contando esos fallos).
-- Los archivos de 8 bits (clone.npz, GGUF q8_0 y ONNX int8) producen movimientos de lápiz ligeramente distintos a los pesos float, por lo que la equivalencia bit a bit de G4 no aplica a las versiones cuantizadas.
-- Los GGUF tienen arquitectura `pengpt` y no se pueden ejecutar con llama.cpp ni Ollama; requieren `pen.py`.
-- La lista de idiomas soportados no está disponible; el soporte multilingüe no está documentado.
-- El aprendizaje de la mano (G5) requiere PyTorch en línea de comandos y un mínimo de doce palabras; con menos palabras la mejora no está garantizada.
-- Riesgo de alucinación en el sentido de trazos ilegibles: legibilidad medida por error de caracteres 0,074 frente a 0,042 del profesor, es decir, la salida es menos legible que la escritura de referencia.
-- El repositorio tiene un tamaño de 0,4 GB por la inclusión del lector de fotos de 274 MB, aunque el modelo en sí ocupa pocos megabytes.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas; no se han documentado restricciones específicas más allá de la licencia estándar.
+- Sesgo de evaluación: los estilos de prueba G1 y G3 fueron escritos por el profesor que también generó estilos de entrenamiento, y algunos son mezclas de dos estilos propios; los números son más favorables que con escritura real.
+- Reajuste de evaluación en G6: la métrica de acentos se midió tras cambiar el orden de dibujo de las marcas y triplicar su aparición en entrenamiento, por lo que no procede de un test intacto. El anillo de la a anillada mide tan poco que 18 de 21 se ven como un trazo incorrecto; contándolos como fallo, la puntuación baja a 90,5 %.
+- En el texto propio del modelo con acentos el error de carácter sube a 0,125, frente a 0,040 en las copias de G3.
+- Los formatos de 8 bits y cuantizados no son numéricamente idénticos a los pesos en coma flotante: producen trazos ligeramente distintos.
+- Idiomas soportados no documentados; la model card no detalla el conjunto de lenguas cubierto más allá del soporte de acentos.
+- Los GGUF no son compatibles con llama.cpp ni Ollama, lo que limita los ecosistemas de despliegue habituales para modelos GGUF.
+- La model card está truncada en la sección de resultados, por lo que las métricas de los formatos cuantizados no están completas.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero debe conservarse el aviso de licencia y atribución; el lector de fotos derivado de InkSight-Small-p puede estar sujeto a condiciones propias no detalladas en la información disponible.
+- El modelo tiene 254 descargas y 1 like en el momento de la consulta; el mantenimiento depende de un único autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lucasgitguy-co/PenGPT-Local
-- App alojada: https://gitguy268.github.io/PenGPT-Local/
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/PenGPT-Local
+- App web alojada: https://gitguy268.github.io/PenGPT-Local/
 - Código fuente: https://github.com/Gitguy268/PenGPT-Local
-- Dataset de seis escritores reales (LvW-Handwriting-2026): https://huggingface.co/datasets/Lucasgitguy-co/LvW-Handwriting-2026
-- Script de ejemplo: https://raw.githubusercontent.com/Gitguy268/PenGPT-Local/main/static/sample_print_hand.json
+- Conjunto de datos de evaluación (seis hojas reales): https://huggingface.co/datasets/Lucasgitguy-co/LvW-Handwriting-2026
+- Pesos numpy 8-bit: https://huggingface.co/Lucasgitguy-co/PenGPT-Local/resolve/main/clone.npz
+- Script de inferencia mínimo: https://huggingface.co/Lucasgitguy-co/PenGPT-Local/resolve/main/pen.py
+- Mano de muestra para la línea de comandos: https://raw.githubusercontent.com/Gitguy268/PenGPT-Local/main/static/sample_print_hand.json

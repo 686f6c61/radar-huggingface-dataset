@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abalol/Salita-PLaMo-JA-TL-GGUF",
+  "slug": "abalol-salita-plamo-ja-tl-gguf",
+  "author": "abalol",
+  "url": "https://huggingface.co/abalol/Salita-PLaMo-JA-TL-GGUF",
+  "created_at": "2026-12-30T02:40:55.000Z",
+  "updated_at": "2026-12-30T02:41:22.000Z",
+  "license": "plamo-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "ja",
+    "tl"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "translation",
+    "ja",
+    "tl",
+    "base_model:pfnet/plamo-3-translate-0.8b-GGUF",
+    "base_model:quantized:pfnet/plamo-3-translate-0.8b-GGUF",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 890344960,
+  "parameters_human": "890.3M",
+  "storage_bytes": 2246120352,
+  "storage_human": "2.2 GB",
+  "context_length": 262144,
+  "base_model": "pfnet/plamo-3-translate-0.8b-GGUF, pfnet/plamo-3-translate-2b-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

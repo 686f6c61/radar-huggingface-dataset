@@ -1,104 +1,94 @@
 # GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF
 
 ## Resumen
-
-LFM3-VL-2B-Uncensored-GGUF es una derivación comunitaria del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por GCSA-AiLab. El modelo original combina el modelo de lenguaje LFM3 de Liquid AI (1.730M parámetros) con un codificador visual propio (164M) y un proyector (25M), sumando aproximadamente 1.920M parámetros totales. Está diseñado para comprensión de imagen y vídeo en dispositivos edge, con una ventana de contexto de 128.000 tokens compartida entre imágenes, fotogramas de vídeo, texto y salida generada.
-
-Este repositorio es un archivo de cuantizaciones GGUF disponibles en varios niveles (Q4_K_M, Q6_K, Q8_0, F16 y BF16) y aplica modificaciones Abliterix sobre las proyecciones de atención del modelo base, orientadas a reducir comportamientos de rechazo. El resultado es un modelo multimodal pequeño, ejecutable en hardware de consumo, orientado a tareas de visión y texto en inglés y chino, con la particularidad de que las salvaguardas del modelo original pueden verse alteradas.
-
-La relevancia actual reside en que ofrece capacidades de visión-lenguaje en un tamaño inferior a 2.000M de parámetros con contexto de 128.000 tokens, lo que permite despliegues locales en portátiles y dispositivos con GPU modesta, algo poco común en modelos multimodales de esta categoría.
+LFM3-VL-2B-Uncensored-GGUF es una recopilación de cuantizaciones GGUF de LFM3-VL-2B, el modelo vision-lenguaje de LiquidAI. La publica GCSA-AiLab y aplica una modificación abliterix sobre las proyecciones de atención para reducir el comportamiento de rechazo del modelo original. El formato está orientado a inferencia en el borde (edge) y consumo local con runtimes compatibles con GGUF y procesador multimodal.
+El modelo base combina un LM de 1,73B con un codificador visual de 164M y un proyector de 25M, con un total aproximado de 1,92B parámetros y una ventana de contexto de 128.000 tokens compartida entre texto, imágenes, fotogramas de vídeo y salida. Está diseñado para entender documentos, gráficos, capturas de aplicación y vídeo en 16 idiomas.
+Ahora bien, el repositorio publicado declara únicamente inglés y chino como idiomas disponibles, a diferencia de los 16 idiomas del modelo upstream. La relevancia actual radica en su despliegue local con cuantizaciones Q4_K_M, Q6_K, Q8_0, F16 y BF16, aunque el propósito uncensored implica riesgos legales y de seguridad que exigen evaluación propia before producción.
 
 ## Especificaciones técnicas
-
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Multimodal visión-lenguaje (modelo de lenguaje LFM3 + codificador visual + proyector); detalles internos de la arquitectura del LLM no disponibles |
-| Parámetros totales | ~1.920M (1.730M LM + 164M codificador visual + 25M proyector) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128.000 tokens (compartidos entre imagen, vídeo, texto y salida) |
-| Tipos de cuantización | GGUF: Q4_K_M, Q6_K, Q8_0, F16, BF16 |
-| Idiomas soportados | Inglés y chino (el modelo upstream declara 16 idiomas; este repositorio etiqueta en y zh) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | GGUF (con archivo `mmproj` separado para la entrada de imagen) |
+| Arquitectura | Vision-language: LM LFM3 + codificador visual + proyector multimodal |
+| Parámetros totales | ~1,92B en el modelo base (1,73B LM + 164M vision encoder + 25M projector) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128.000 tokens compartidos entre imagen, vídeo, texto y salida |
+| Tipos de cuantización | GGUF Q4_K_M (1,377 GiB), Q6_K (1,683 GiB), Q8_0 (2,072 GiB), F16 (3,582 GiB), BF16 (3,582 GiB) |
+| Idiomas soportados | Declarados en este repo: en, zh. El upstream declara 16 idiomas |
+| Licencia | LFM Open License v1.0 (licencia "other") |
+| Formato de pesos | GGUF, con archivo `mmproj` separado para entrada de imagen |
+| Pipeline | image-text-to-text |
+| Repositorio | 11,7 GB, multi-versión en colección |
 
 ## Arquitectura y entrenamiento
+Se trata de un modelo multimodal que acopla el LM LFM3 con un codificador visual propio de LiquidAI y un proyector de 25M que alinea ambos espacios. El modelo base está orientado a comprensión de documentos, gráficos, interfaces de aplicación y vídeo; el procesador de vídeo upstream muestrea dos fotogramas por segundo por defecto y cada fotograma consume parte de la ventana de 128.000 tokens. La entrada es texto, imagen o vídeo y la salida es texto.
 
-El modelo base LiquidAI/LFM3-VL-2B empareja el modelo de lenguaje LFM3 de Liquid AI con un codificador visual propio y un proyector que alinea las representaciones visuales con el espacio del LM. El conjunto suma unos 1.920M de parámetros: 1.730M del LM, 164M del codificador visual y 25M del proyector. La ventana de contexto de 128.000 tokens es compartida entre todas las modalidades de entrada y la salida generada, de modo que cada imagen o fotograma de vídeo consume parte de ese presupuesto. El procesador de vídeo upstream muestrea por defecto dos fotogramas por segundo.
-
-Esta versión comunitaria aplica cambios Abliterix sobre las proyecciones de atención, una técnica de edición de pesos orientada a atenuar la dirección de rechazo en el modelo. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La versión publicada por GCSA-AiLab es un derivado comunitario convertido a GGUF con modificaciones abliterix sobre las proyecciones de atención. Esto altera el comportamiento de rechazo del modelo original, pero no se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO. Tampoco se documenta el detalle exacto de las capas modificadas por Abliterix ni el proceso de cuantización.
 
 ## Capacidades
-
-- Comprensión de imagen y vídeo con salida en texto (pipeline image-text-to-text).
-- Lectura de documentos, gráficos y capturas de interfaz de aplicaciones.
-- Localización de objetos y descripción de posiciones relativas entre ellos.
-- Procesamiento de vídeo con muestreo de dos fotogramas por segundo por defecto (requiere procesador y runtime compatibles).
-- Conversación multi-turno con ventana de contexto de 128.000 tokens compartida entre modalidades.
-- Soporte multilingüe: el modelo upstream declara 16 idiomas; este repositorio etiqueta inglés y chino.
-- Comportamiento de rechazo atenuado respecto al modelo base debido a los cambios Abliterix.
-- No se documenta en la información disponible soporte de tool calling, function calling, modo de razonamiento explícito ni entrada de audio.
+- Generación de texto e inferencia multimodal de imagen a texto.
+- Comprensión de documentos, gráficos y capturas de interfaz de aplicación.
+- Localización de objetos y descripción de relaciones posicionales entre ellos.
+- Procesamiento de vídeo con procesador compatible y runtime que lo soporte (muestreo de 2 fps por defecto).
+- Conversación multi-turno con contexto muy largo (128.000 tokens compartidos).
+- Capacidades multilingües limitadas a en y zh según los metadatos del repo (el upstream declara 16).
+- Comportamiento de rechazo reducido por modificación abliterix (puede generar contenido sensible o controvertido).
+- No se documenta soporte explícito de tool calling, function calling ni modo thinking.
 
 ## Casos de uso
-
-- Análisis de documentos escaneados en local: el modelo puede extraer texto y estructura de facturas, formularios o informes en un portátil con GPU modesta, gracias a su tamaño inferior a 2.000M de parámetros y a la cuantización Q4_K_M de 1,377 GiB.
-- Accesibilidad para personas con discapacidad visual: descripción de escenas, localización de objetos y lectura de pantallas de aplicaciones en tiempo real sobre dispositivos edge.
-- Inspección visual en entornos industriales: detección de posición relativa de componentes y lectura de indicadores o etiquetas en imágenes capturadas por cámaras locales, sin enviar datos a la nube.
-- Moderación o análisis de contenido sin filtros restrictivos: el modelo, al tener atenuado el comportamiento de rechazo, puede emplearse en tareas de clasificación de contenido sensible donde el modelo base declinaría responder, siempre bajo responsabilidad del operador.
-- Procesamiento de vídeo de vigilancia o monitorización: con muestreo de dos fotogramas por segundo y contexto de 128.000 tokens, permite analizar secuencias cortas y responder preguntas sobre eventos en la escena.
-- Asistente de escritorio offline para usuarios en inglés o chino: integración en aplicaciones de escritorio con llama.cpp u Ollama para consultas sobre capturas de pantalla y documentos.
-- Prototipado de agentes multimodales en investigación: el tamaño reducido y el formato GGUF facilitan experimentación rápida en entornos con recursos limitados.
+- Análisis de documentos escaneados: extracción de texto y estructura de facturas o formularios con la ventana de 128.000 tokens para documentos largos.
+- Descripción de gráficos y diagramas: interpretar ejes, leyendas y tendencias en informes que requieran comprensión visual.
+- Automatización de pruebas de interfaz: procesar capturas de aplicación para localizar elementos y verificar estados de UI en pipelines de QA.
+- Análisis de vídeo de vigilancia o estudio: extraer descripciones de fotogramas a 2 fps para resúmenes de eventos, teniendo en cuenta el consumo de contexto por fotograma.
+- Asistencia en entornos sin conexión: inferencia local en dispositivos con 4-8 GB de RAM/VRAM gracias a cuantizaciones Q4_K_M de 1,377 GiB.
+- Generación de alt text y metadatos para bibliotecas de imágenes: descripciones automáticas de bajo coste en servidores modestos.
+- Investigación controlada en modelos sin refusals: experimentos sobre seguridad y robustez en entornos aislados y con revisión humana.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia (según tamaño de archivo GGUF):
-  - Q4_K_M: ~1,377 GiB de pesos; con overhead de contexto y KV cache, aproximadamente 2-3 GB de VRAM para contextos moderados.
-  - Q6_K: ~1,683 GiB de pesos; ~2,5-3,5 GB de VRAM estimada.
-  - Q8_0: ~2,072 GiB de pesos; ~3-4 GB de VRAM estimada.
-  - F16/BF16: ~3,582 GiB de pesos; ~4,5-6 GB de VRAM estimada.
-  - Nota: con contexto de 128.000 tokens la KV cache puede incrementar sustancialmente el consumo; los valores anteriores son estimaciones para contextos reducidos.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 o superiores funcionan sin problema. En entornos de servidor, A100 o H100 son innecesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer con 4 GB o más de VRAM usando Q4_K_M o Q6_K.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (si admite el modelo), servidores compatibles con GGUF; se requiere runtime que soporte entrada de imagen con el archivo `mmproj` correspondiente. vLLM y TGI no se mencionan en la información disponible para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: entre ~1,4 GB y ~2,5 GB con cuantizaciones Q4_K_M o Q6_K, incluyendo overhead de contexto; Q8_0 ~2,1 GB de pesos; F16/BF16 ~3,6 GB de pesos, más KV cache proporcional al contexto usado.
+- GPU recomendadas: cualquier GPU con 4-8 GB de VRAM (GTX 1660, RTX 3060, RTX 4060/4090); también CPU con AVX2 mediante llama.cpp para cuantizaciones bajas.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU modernas con ≥6 GB para la versión Q4_K_M y ≥8 GB para F16 con contexto moderado.
+- Despliegue: llama.cpp, Ollama, LM Studio y runtimes compatibles con GGUF y `mmproj`; no se menciona soporte específico de vLLM o TGI para este derivado.
+- Latencia y throughput: no disponible; depende del hardware y de la cuantización elegida.
+- Nota: la longitud de contexto real utilizable se reduce cuando se incluyen imágenes o fotogramas de vídeo.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored-GGUF (este) | ~1.920M | 128.000 tokens | Imagen, vídeo, texto | LFM Open License v1.0 | GGUF en Hugging Face |
-| LiquidAI/LFM3-VL-2B (base) | ~1.920M | 128.000 tokens | Imagen, vídeo, texto | LFM Open License v1.0 | Pesos originales en Hugging Face |
-| Otros modelos visión-lenguaje de ~2B | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la información proporcionada de datos sobre modelos comparables de la misma categoría (visión-lenguaje de ~2B parámetros) para establecer una comparativa cuantitativa.
+| LFM3-VL-2B-Uncensored-GGUF (este) | ~1,92B | 128.000 tokens | LFM Open License v1.0 | GGUF en HF | Derivado abliterix, safetis reducida |
+| LiquidAI/LFM3-VL-2B (original) | ~1,92B | 128.000 tokens | LFM Open License v1.0 | HF (pesos originales) | Con salvaguardas intactas y 16 idiomas declarados |
+| Modelos multimodal 2B de la competencia | no disponible en la información | no disponible | no disponible | no disponible | No se han aportado datos comparables |
 
 ## Limitaciones y advertencias
-
-- Las modificaciones Abliterix sobre las proyecciones de atención pueden alterar el comportamiento de rechazo y las salvaguardas del modelo original; el propio autor recomienda validar el formato exacto en la tarea antes de usarlo.
-- El modelo upstream declara 16 idiomas, pero este repositorio solo etiqueta inglés y chino; el rendimiento en otros idiomas no está verificado.
-- La ventana de contexto de 128.000 tokens es compartida entre imagen, vídeo, texto y salida; el procesamiento de vídeo con dos fotogramas por segundo consume rápidamente el presupuesto de contexto.
-- Riesgo de alucinación inherente a modelos de ~2B parámetros; no hay benchmarks publicados que cuantifiquen su fiabilidad.
-- La licencia LFM Open License v1.0 puede imponer restricciones para uso comercial; es necesario revisar el texto completo de la licencia antes de desplegar en producción.
-- El repositorio es un archivo de cuantizaciones; descargar el repositorio completo supone 11,7 GB, por lo que se recomienda seleccionar una única cuantización y su `mmproj` correspondiente.
-- Para entrada de imagen es obligatorio cargar el archivo `mmproj` del mismo repositorio GGUF; sin él, el modelo no procesa imágenes.
-- El soporte de vídeo requiere un procesador y runtime compatibles; no todos los runtimes GGUF lo soportan.
+- Riesgo de salidas sensibles o controvertidas: el filtrado de seguridad se ha reducido significativamente por la modificación abliterix.
+- No apto para audiencias generales supuestamente; el propio autor recomienda uso en investigación y entornos controlados.
+- Sin garantías de seguridad por defecto: no en producción ni en aplicaciones comerciales expuestas al público sin revisión humana.
+- Solo se declaran en y zh en este repo, pese a los 16 idiomas del upstream.
+- Riesgo de alucinación en OCR, gráficos y conteos visuales; sin benchmarks publicados que lo cuantifiquen.
+- La licencia LFM Open License v1.0 impone restricciones; revisar el fichero LICENSE antes de uso comercial.
+- Requiere runtime con soporte de `mmproj` y procesador de vídeo compatible para entrada visual.
+- El consumo de contexto de las imágenes y fotogramas de vídeo reduce la ventana útil para texto.
+- El repo agrega 11,7 GB; conviene descargar solo la cuantización y el `mmproj` deseados.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF
+- Repositorio principal: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF
+- Guía en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/en.md
+- Guía en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/README_zh-CN.md
+- Guía en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/README_zh-Hant.md
+- Guía en japonés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/ja.md
+- Guía en coreano: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/ko.md
+- Guía en francés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/fr.md
+- Guía en portugués: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/pt.md
+- Notas técnicas (inglés): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/technical-en.md
+- Notas técnicas (chino): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/technical-zh-CN.md
+- Lista de ficheros: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/tree/main
+- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/LICENSE
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Configuración oficial del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
-- Cuantización Q4_K_M: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q4_K_M
-- Cuantización Q6_K: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K
-- Cuantización Q8_0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q8_0
-- Cuantización F16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16
-- Cuantización BF16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-BF16
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/en.md
-- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/README_zh-CN.md
-- Notas técnicas en inglés: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/technical-en.md
-- Notas técnicas en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/docs/technical-zh-CN.md
-- Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/blob/main/LICENSE
-- Archivos del repositorio: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Archive/tree/main
+- Configuración oficial: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
+- GGUF Q4_K_M: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q4_K_M
+- GGUF Q6_K: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q6_K
+- GGUF Q8_0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-Q8_0
+- GGUF F16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-F16
+- GGUF BF16: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-GGUF-BF16

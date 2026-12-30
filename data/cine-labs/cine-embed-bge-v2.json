@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "cine-labs/cine-embed-bge-v2",
+  "slug": "cine-labs-cine-embed-bge-v2",
+  "author": "cine-labs",
+  "url": "https://huggingface.co/cine-labs/cine-embed-bge-v2",
+  "created_at": "2026-12-29T20:40:45.000Z",
+  "updated_at": "2026-12-29T20:58:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "he",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "xlm-roberta",
+    "feature-extraction",
+    "sentence-similarity",
+    "he",
+    "en",
+    "base_model:BAAI/bge-m3",
+    "base_model:finetune:BAAI/bge-m3",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 567754752,
+  "parameters_human": "567.8M",
+  "storage_bytes": 2288162794,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "BAAI/bge-m3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AlloCiné : Cinéma, Séries TV, BO de films et séries, Vidéos, DVD et …",
+      "url": "https://www.allocine.fr/",
+      "snippet": "AlloCiné, le site de référence du cinéma et des séries tv ! Découvrez notre recherche d'horaires de films, le programme tv de vos …"
+    },
+    {
+      "title": "Cinéma Saint-Paul - Rezé - Accueil",
+      "url": "https://www.cinemastpaul.fr/",
+      "snippet": "Cette jolie affiche qui annonce Noël, et vous rappelle que les fêtes et les vacances sont des moments idéaux pour aller au cinéma, …"
+    },
+    {
+      "title": "Cinéma Saint-Paul à Rezé (44400 ) - Achat ticket cinéma disponible ...",
+      "url": "https://www.allocine.fr/seance/salle_gen_csalle=P0403.html",
+      "snippet": "déc. jeu. déc. ven. janv. sam. janv. dim. janv. lun. janv. mar. janv. jeu. janv. ven. janv. sam. janv. dim. janv. lun. janv. mar. janv. jeu. …"
+    },
+    {
+      "title": "Actualité — Ciné Pôle Sud",
+      "url": "https://www.cinepolesud.fr/",
+      "snippet": "Nos héros pensaient avoir définitivement laissés derrière eux les jungles imprévisibles de Jumanji. Mais le jeu a évolué : il …"
+    },
+    {
+      "title": "Cineville.fr",
+      "url": "https://www.cineville.fr/",
+      "snippet": "La Roche-Sur-Yon Laval"
+    }
+  ]
+}

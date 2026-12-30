@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bitsbyteslab/AADD-UVDoc-CoreML",
+  "renamed_at": "2026-12-30T02:52:20.511Z",
   "benchmarks": [],
   "sources": []
 }

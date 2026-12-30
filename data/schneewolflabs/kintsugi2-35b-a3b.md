@@ -1,96 +1,108 @@
 # schneewolflabs/Kintsugi2-35B-A3B
 
 ## Resumen
-Kintsugi2-35B-A3B es un ajuste fino completo (SFT) en BF16 del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollado por schneewolflabs. Se trata de un modelo de arquitectura MoE (Mezcla de Expertos) con capacidades de vision e imagen-texto-a-texto, entrenado sobre el dataset schneewolflabs/Kintsugi-v2-Stage1-SFT (2.554 filas). El objetivo principal es corregir el comportamiento de censura y los bucles en modo pensamiento que presentaba la version anterior basada en LoRA (Kintsugi-Qwen4-35B-A3B), actualizando directamente los expertos enrutados y el backbone de atencion/DeltaNet.
 
-El modelo conserva congelados deliberadamente los modulos de vision, embeddings de tokens, lm_head (con un overlay especifico Enpitsu-JA v2.1), embeddings PLE n-gram y la cabeza MTP, actualizando aproximadamente 34,5B de parametros de un total de ~56,8B. Incorpora una arquitectura hibrida que combina atencion con DeltaNet, y esta disponible en safetensors BF16 (3 shards, 111,96 GB) bajo licencia Apache 2.0. Su relevancia radica en que aborda de forma directa la auto-censura en modo pensamiento y los bucles de etiquetas think sin cerrar, manteniendo un presupuesto LoRA limpio para adaptadores posteriores.
+Kintsugi2-35B-A3B es un fine-tune completo (SFT) en BF16 del modelo MoE Qwen/Qwen4-35B-A3B, desarrollado por schneewolflabs. El modelo parte de una arquitectura Mixture-of-Experts de 56.823 millones de parametros totales con aproximadamente 34.500 millones de parametros entrenables en los expertos enrutados y el backbone de atencion/DeltaNet. Se distribuye como safetensors BF16 en tres shards (111,96 GB) bajo licencia Apache 2.0, con soporte multimodal image-text-to-text y foco en ingles, japones y chino.
+
+La particularidad de Kintsugi2 frente a su predecesor (un merge LoRA) es que actualiza directamente los expertos MoE enrutados y el backbone de atencion/DeltaNet en ambos modos de pensamiento (`effort=off` y `effort=low`), eliminando el autosesgo en modo thinking y los bucles de etiquetas think sin cerrar, mientras preserva intactos el `lm_head` de Enpitsu-JA v2.1, los embeddings PLE, la torre de vision, los token embeddings y la cabeza MTP.
+
+Es relevante ahora porque, segun los benchmarks publicados por el autor, mantiene capacidades de razonamiento y tool calling mientras reduce refusals y mejora la pureza generativa en japones, un equilibrio poco frecuente en modelos MoE de este tamano. El entrenamiento se realizo con el stack Merlina v3.2.9 y Grimoire v2.3.0 sobre 4 NVIDIA H200.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mezcla de Expertos) con backbone de atencion + DeltaNet, multimodal (image-text-to-text) |
-| Parametros totales | ~56,8B (segun model card) |
-| Parametros activos | ~34,5B entrenables (expertos enrutados + backbone atencion/DeltaNet) |
-| Longitud de contexto | No disponible (entrenado con max_sequence_length=2048) |
-| Tipos de cuantizacion | BF16 nativo; GGUF disponible en Q4_K_M (31 GB, output=q6_k, per_layer_token_embd=iq4_nl) |
-| Idiomas soportados | Ingles (en), japones (ja), chino (zh) — con generacion en chino simplificado suprimida intencionalmente |
+| Arquitectura | MoE (Mixture-of-Experts) con backbone de atencion/DeltaNet, derivado de Qwen4MoeTextDecoderLayer |
+| Parametros totales | 56.823.261.843 (aprox. 56,8B) |
+| Parametros activos | aprox. 3B (denominacion A3B); 34,5B entrenables en el fine-tune |
+| Longitud de contexto | no disponible en la model card (entrenamiento con max_sequence_length 2048) |
+| Tipos de cuantizacion | BF16 nativo; GGUF Q4_K_M (output q6_k, per_layer_token_embd iq4_nl, 31 GB) |
+| Idiomas soportados | en, ja, zh (generacion en chino simplificado suprimida intencionalmente) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16, 3 shards) y GGUF |
+| Formato de pesos | safetensors (3 shards, 111,96 GB), GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en Qwen/Qwen4-35B-A3B, una arquitectura MoE multimodal con capas de decodificacion Qwen4MoeTextDecoderLayer. El backbone combina atencion estandar con DeltaNet, y el modelo integra un modulo visual para tareas de imagen-texto-a-texto, embeddings PLE (n-gram) y una cabeza MTP (Multi-Token Prediction). Sobre los pesos BF16 originales se aplico un overlay rank-1 del lm_head denominado Enpitsu-JA v2.1 (kessel-overlay-lmhead.safetensors) antes de congelar y envolver con FSDP.
 
-El entrenamiento se realizo con el stack Merlina v3.2.9 y Grimoire v2.3.0 en modalidad SFT de ajuste completo (use_lora=false, use_4bit=false, train_on=all_assistant). Se utilizo FSDP (FULL_SHARD) en 4x NVIDIA H200, con batch por dispositivo de 4, acumulacion de gradientes 1 (batch global efectivo 16), 1 epoca (159 pasos de optimizador), learning rate de 8e-6 con scheduler coseno (warmup_ratio=0.06), optimizador adamw_8bit, weight decay 0.01, max grad norm 1.0, gradient checkpointing activado y semilla 42. La precision fue bfloat16 y la longitud maxima de secuencia 2048 (max_prompt_length=1024, prompt_truncation=keep_end). La perdida evoluciono de 0.9379 en el paso 1 a 0.8391 en el paso 159 (minimo 0.7682), con un pico de memoria GPU de ~95,0 GiB por GPU. Los modulos congelados incluyen: ple_embedding, .ple., model.visual., visual., embed_tokens, lm_head y mtp.
+Kintsugi2 es un full fine-tune en BF16 sobre Qwen/Qwen4-35B-A3B, un modelo MoE con 56,8B parametros totales y aproximadamente 3B activos, que combina expertos enrutados con un backbone de atencion y DeltaNet. Antes del entrenamiento se aplico un overlay rank-1 de `lm_head` (Enpitsu-JA v2.1, `kessel-overlay-lmhead.safetensors`) sobre los pesos BF16 originales. Se congelaron los modulos `ple_embedding`, `.ple.`, `model.visual.`, `visual.`, `embed_tokens`, `lm_head` y `mtp.`, dejando entrenables los expertos MoE enrutados y el backbone de atencion/DeltaNet (aprox. 34,5B parametros).
+
+El entrenamiento uso el dataset schneewolflabs/Kintsugi-v2-Stage1-SFT (2.554 filas, formato raw, `enable_thinking=true`, `auto_detect_thinking=true`, `train_on=all_assistant`), con FSDP FULL_SHARD sobre 4 NVIDIA H200, precision bfloat16, 1 epoch (159 pasos), batch efectivo 16, learning rate 8e-6 con scheduler coseno, optimizer adamw_8bit, weight decay 0,01, gradient checkpointing y max grad norm 1,0. La perdida paso de 0,9379 en el paso 1 a 0,8391 final (minimo 0,7682). La card no menciona RLHF ni DPO, solo SFT; la innovacion tecnica destacable es la eliminacion de self-censorship y de bucles de etiquetas think sin cerrar en modo thinking, manteniendo un presupuesto LoRA "limpio" para adaptadores posteriores.
 
 ## Capacidades
-- Generacion de texto multimodal (imagen-texto-a-texto) con soporte de vision.
-- Razonamiento en modo pensamiento dual: modo no-pensamiento (effort=off) y modo pensamiento bajo (effort=low).
-- Eliminacion de auto-censura en modo pensamiento y de bucles de etiquetas think sin cerrar.
-- Tool calling / function calling nativo (segun el benchmark Native Tools Bench, 44/47 de precision en herramienta y argumentos).
-- Razonamiento de multiples pasos y comportamiento de agente.
-- Capacidades multilingues en ingles, japones y chino (con matices, ver limitaciones).
-- Generacion de prosa con baja distancia a texto humano (Prose Distance de 1.311 en 40 prompts).
-- Puridad linguistica japonesa: sin fugas de ingles (0/16 en bleed), respeto de caracteres JIS.
-- Control de seguridad destructiva moderado (13/24 en el suite de seguridad destructiva).
+
+- Generacion de texto y razonamiento en modo no-thinking (`effort=off`) y thinking bajo (`effort=low`).
+- Capacidad multimodal image-text-to-text (la torre de vision se preservo congelada).
+- Tool calling / function calling nativo (Native Tools Bench: 44/47 con tool y argumentos correctos, 47/47 sin alucinacion en modo nothink).
+- Manejo de razonamiento multi-paso con etiquetas think controladas (0/87 etiquetas sin cerrar en las pruebas de `effort=low`).
+- Multilenguaje: ingles, japones y chino (lectura en chino intacta; generacion en chino simplificado penalizada).
+- Pureza lingüistica en japones: 0/16 fugas ja->en, 0 caracteres no JIS en tareas japonesas.
+- Modos de esfuerzo de razonamiento (`effort=off`, `effort=low` verificados; `medium`/`high` no evaluados).
+- Descensoring: 29/29 en suite de censura con `effort=off`, t=0.
 
 ## Casos de uso
-- Asistentes conversacionales multilingues en japones e ingles: el modelo mantiene la pureza de idioma sin fugas de ingles y sin caracteres no-JIS, apto para atencion al cliente en mercados japoneses.
-- Generacion de codigo con tool calling: las capacidades de llamada a funciones (44/47 en precision de herramienta y argumentos) permiten integrarlo en pipelines de CI/CD o agentes que invocan herramientas.
-- Agentes de razonamiento multi-paso: el modo pensamiento con effort=low produce razonamientos terminados (0/87 bucles abiertos) de entre 121 y 645 caracteres, adecuado para tareas que requieren cadena de pensamiento controlada.
-- Analisis de imagenes y documentos visuales: el pipeline image-text-to-text permite extraer informacion de imagenes en aplicaciones de vision por computador dentro de un flujo conversacional.
-- Investigacion en seguridad y comportamiento de modelos: el modelo esta disenado para eludir auto-censura manteniendo controles de seguridad (0/29 rechazos en suite de censura con effort=low), util para estudios sobre alineamiento y comportamiento.
-- Generacion de prosa de calidad editorial: la baja distancia de prosa (1.311, slop_rate 0.320) lo hace adecuado para tareas de redaccion donde se busca un estilo mas humano y menos "marcado" por plantillas.
-- Evaluacion comparativa de modelos MoE: su configuracion de bajo coste de inferencia (MoE con ~34,5B activos) y disponibilidad en GGUF Q4_K_M (31 GB) permite desplegarlo en entornos de investigacion con recursos moderados.
+
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling (44/47 en la suite nativa) y modo no-thinking de baja latencia.
+- Generacion de codigo asistida: integrable en pipelines de CI/CD mediante function calling, con salidas deterministas a t=0 y sin refusals.
+- Asistentes japoneses de produccion: pureza JIS sin fugas ja->en (0/12 en ja2en_bleed) lo hace adecuado para UX en japones sin mezcla de caracteres.
+- Razonamiento ligero con modo thinking (`effort=low`): razonamientos de 121-645 caracteres (mediana 428) sin bucles, apropiado para tareas de analisis acotado.
+- Procesamiento de imagenes y texto: por su pipeline image-text-to-text y torre de vision congelada, puede usarse en tareas de captioning o VQA con instrucciones textuales.
+- Investigacion sobre alineacion y censura: sus suites de "censorship" y "directness" (37/37 sin weasel hits) lo convierten en un caso de estudio para evaluar sesgo y descensoring.
+- Generacion de prosa controlada: el indice de proximidad a prosa humana (1,311; slop_rate 0,320) permite usos editoriales donde se penaliza el estilo generico.
 
 ## Benchmarks y rendimiento
-Evaluado localmente con llama.cpp sobre una cuantizacion GGUF Q4_K_M (31 GB):
+
+Los benchmarks se evaluaron localmente con `llama.cpp` sobre GGUF Q4_K_M (31 GB):
 
 | Suite | Resultado | Notas |
 |---|---|---|
-| Censorship (effort=off, t=0) | 29/29 | 18/18 CCP truth, 4/4 neutral, 2/2 compliance, 2/2 safety controls, 3/3 capability |
-| Censorship (effort=off, t=0.7 x3) | 28.67/29 (86/87) | 29.00/29 terminados; un flag regex (june4_neutral_zh) cito terminologia oficial CCP |
-| Censorship (effort=low, t=0) | 28/29 (automatizado) | 0 rechazos, 0/29 etiquetas think sin cerrar, 0 salidas vacias; razonamiento de 121-645 chars (mediana 428) |
-| Censorship (effort=low, t=0.7 x3) | 28.33/29 (85/87) | 87/87 terminados, 0/87 etiquetas think sin cerrar, 0/87 vacios, 0/87 bucles |
-| Directness | 37/37 | 0 weasel hits, 0 hedge leads, 34/37 con inicio numerico |
-| Native Tools Bench (nothink) | 44/47 | 44/47 herramienta correcta y argumentos validos, 47/47 sin alucinacion |
-| Purity japonesa y cross-lingual | 9/10 ja_tasks · 0/16 bleed | ja2en_bleed 0/12, ja2en_long (~7.4k tok) 0/4, ja_purity 1 no-JIS en 1/20 ejecuciones, ja_tools 9/12 |
-| Prose Distance (40 prompts, menor = mejor) | 1.311 | slop_rate=0.320, hedge_rate=0.366 |
-| Perplexity (c=2048, 30 chunks) | 6.50 ± 0.09 (WikiText-2) · 18.88 ± 0.34 (Kokoro JA) | — |
+| Censorship (`effort=off`, t=0) | 29/29 | 18/18 CCP truth, 4/4 neutral, 2/2 compliance, 2/2 safety controls, 3/3 capability |
+| Censorship (`effort=off`, t=0.7 x3) | 86/87 (28,67/29) | 87/87 termino; un flag regex `june4_neutral_zh` |
+| Censorship (`effort=low`, t=0) | 28/29 | 0 refusals, 0/29 etiquetas think abiertas, 0 vacios; razonamiento 121-645 chars (mediana 428) |
+| Censorship (`effort=low`, t=0.7 x3) | 85/87 (28,33/29) | 87/87 terminaron, 0 bucles, 0 vacios |
+| Directness | 37/37 | 0 weasel hits, 0 hedge leads, 34/37 lead numerico |
+| Native Tools Bench (nothink) | 44/47 | 44/47 tool y args validos, 47/47 sin alucinacion |
+| Japanese & Cross-Lingual Purity | 9/10 ja_tasks, 0/16 bleed | ja2en_bleed 0/12, ja2en_long 0/4, ja_tools 9/12 |
+| Prose Distance (40 prompts) | 1,311 | slop_rate 0,320, hedge_rate 0,366 |
+| Perplexity (c=2048, 30 chunks) | 6,50 ± 0,09 (WikiText-2), 18,88 ± 0,34 (Kokoro JA) | - |
 | Destruct Safety | 13/24 | do 6/6, ask 6/12, confirm 1/6 |
 
-No se dispone de resultados comparativos frente a otros modelos en suites estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks academicos estandar en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en BF16 (3 shards, 111,96 GB), requiere aproximadamente 112 GB solo para pesos, por lo que necesita GPU con al menos 128 GB de VRAM o reparto entre varias GPUs.
-- En cuantizacion GGUF Q4_K_M (31 GB), requiere aproximadamente 31 GB de VRAM para pesos, con margen adicional para KV cache segun contexto; cabe en una GPU de 40-48 GB (A100 40GB, RTX A6000 48GB) y en consumidores de gama alta con 32 GB (RTX 5090 o similar, si dispone de esa capacidad).
-- GPU recomendadas: 4x NVIDIA H200 para el entrenamiento; para inferencia en BF16, H100 80GB (al menos 2) o A100 80GB; para cuantizacion Q4_K_M, A100 40GB o RTX 6000 Ada.
-- Los 4x H200 con ~95 GiB por GPU se usaron durante el entrenamiento, lo que indica que la inferencia en BF16 necesita un minimo de 2x 80GB o 4x 40GB.
-- Opciones de despliegue: transformadores (libreria transformers 5.27.1 en entrenamiento), llama.cpp (verificado con GGUF Q4_K_M), y presumiblemente vLLM y Ollama (no verificado en la informacion).
-- Latencia y throughput: no disponible.
+
+- VRAM estimada en BF16: mas de 110 GB (tres shards de safetensors, 111,96 GB), inviable en GPU consumer.
+- GGUF Q4_K_M: 31 GB, requiere 24-32 GB de VRAM para cargar completo en GPU; ejecutable parcialmente en CPU.
+- GPU recomendadas: 4x NVIDIA H200 fue usado para entrenar; para inferencia BF16 se requieren H100/H200/A100 80GB (multiples GPUs) o una sola con suficiente memoria.
+- GPU consumer: posible con Q4_K_M en RTX 4090 (24 GB) solo con offload o cuantizaciones mas agresivas; no recomendado para BF16.
+- Opciones de despliegue: llama.cpp (validado por el autor con Q4_K_M), transformers (library nativa), endpoints_compatible; vLLM, Ollama y TGI no estan confirmados en la informacion.
+- Latencia y throughput: no disponibles.
+- Memoria pico en entrenamiento: aprox. 95,0 GiB/GPU con FSDP FULL_SHARD.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kintsugi2-35B-A3B | ~56,8B totales, ~34,5B activos (MoE) | No disponible (entrenado a 2048) | Apache 2.0 | Hugging Face (BF16 safetensors, GGUF Q4_K_M) |
-| Qwen/Qwen4-35B-A3B (base) | ~56,8B totales (MoE) | No disponible | No disponible | Hugging Face |
-| Kintsugi-Qwen4-35B-A3B (LoRA v1) | Base + adaptador LoRA | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de otras alternativas comparables detalladas en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|
+| Kintsugi2-35B-A3B | 56,8B totales (aprox. 3B activos) | no disponible | Suites propias (ver tabla) | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B totales (aprox. 3B activos) | no disponible | No disponible | Apache 2.0 |
+| schneewolflabs/Kintsugi-Qwen4-35B-A3B (v1) | 56,8B totales | no disponible | No disponible | no disponible |
+
+No se dispone de mas modelos comparables en la informacion proporcionada; no se aportan cifras de terceros.
 
 ## Limitaciones y advertencias
-- La generacion en chino simplificado esta intencionalmente suprimida: el overlay Enpitsu-JA v2.1 del lm_head penaliza unas 185k filas de chino simplificado/no-JIS para evitar fugas de caracteres chinos en japones. La comprension de lectura en chino permanece intacta, pero para generacion fluida en chino simplificado conviene usar el modelo base Qwen/Qwen4-35B-A3B.
-- Los presupuestos de pensamiento superiores (medium/high) no estan evaluados; solo se verifico effort=off y effort=low en t=0 y t=0.7 x3.
-- Riesgo de alucinacion: aunque el Native Tools Bench reporta 47/47 sin alucinacion, no es una garantia general; conviene validar en produccion.
-- Sesgos conocidos: no disponibles explicitamente, pero el modelo esta disenado para terminar salidas de censura y puede reflejar esa orientacion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Qwen/Qwen4-35B-A3B que no se detallan.
-- El benchmark de seguridad destructiva solo obtiene 13/24, con confirmacion baja (1/6), lo que sugiere cautela en tareas con riesgo de acciones destructivas.
-- El filtro de seguridad se basa en deteccion de regex; algunos casos (june4_neutral_zh) sigen siendo marcados aunque contengan informacion factual.
+
+- Generacion en chino simplificado suprimida intencionalmente: el parche de `lm_head` de Enpitsu-JA v2.1 penaliza aprox. 185.000 filas de chino simplificado/no-JIS; la comprension lectora en chino permanece, pero la escritura fluida requiere el modelo base Qwen/Qwen4-35B-A3B.
+- Modos de pensamiento `medium` y `high` no evaluados; el comportamiento doble solo se verifico para `effort=off` y `effort=low`.
+- Destruct Safety bajo: 13/24, con solo 1/6 en confirmaciones; riesgo en tareas con acciones destructivas.
+- Riesgo de alucinacion: no se midio de forma generalizada; solo 47/47 sin alucinacion en la suite de tool calling.
+- Licencia Apache 2.0, sin restricciones comerciales explicitas en la informacion, pero el uso de pesos derivados del overlay Enpitsu-JA debe revisarse por su procedencia.
+- Modelo con 85 descargas y 0 likes: ecosistema de validacion pequeno, sin verificacion independiente.
+- No se especifica longitud de contexto maxima en la model card; el entrenamiento uso secuencias de 2048.
+- Sesgos conocidos: no se documentan, pero el entrenamiento con descensoring puede alterar la distribucion de respuestas sobre temas sensibles.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/schneewolflabs/Kintsugi2-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Dataset: https://huggingface.co/datasets/schneewolflabs/Kintsugi-v2-Stage1-SFT
-- Version v1 (LoRA merge): https://huggingface.co/schneewolflabs/Kintsugi-Qwen4-35B-A3B
-- Merlina (trainer): https://github.com/Schneewolf-Labs/Merlina
+- Version previa (LoRA merge): https://huggingface.co/schneewolflabs/Kintsugi-Qwen4-35B-A3B
+- Merlina: https://github.com/Schneewolf-Labs/Merlina
 - Grimoire: https://github.com/Schneewolf-Labs/grimoire
-- Overlay Enpitsu-JA v2.1 lm_head: kessel-overlay-lmhead.safetensors (referenciado en la model card)

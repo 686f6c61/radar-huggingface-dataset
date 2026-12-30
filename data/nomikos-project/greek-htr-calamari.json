@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "nomikos-project/greek-htr-calamari",
+  "slug": "nomikos-project-greek-htr-calamari",
+  "author": "nomikos-project",
+  "url": "https://huggingface.co/nomikos-project/greek-htr-calamari",
+  "created_at": "2026-09-04T17:14:56.000Z",
+  "updated_at": "2026-12-29T23:00:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-text",
+  "library": "calamari",
+  "languages": [
+    "grc"
+  ],
+  "tags": [
+    "calamari",
+    "onnx",
+    "handwritten-text-recognition",
+    "bibocr",
+    "ocr",
+    "byzantine-greek",
+    "image-to-text",
+    "grc",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 45,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 52786751,
+  "storage_human": "53 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test CER",
+      "value": 0.1578
+    },
+    {
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test WER",
+      "value": 0.5434
+    },
+    {
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test exact match",
+      "value": 0.0435
+    }
+  ],
+  "sources": []
+}

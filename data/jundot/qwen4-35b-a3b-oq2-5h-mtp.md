@@ -2,102 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ2.5h-mtp es una cuantizacion de precision mixta del modelo Qwen/Qwen4-35B-A3B, un modelo de lenguaje y vision de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen. Esta version concreta la publica el usuario Jundot dentro del ecosistema oMLX, una implementacion de MLX orientada a ejecucion local en hardware Apple Silicon. El checkpoint combina el modelo base con una tabla de embeddings n-gram de 20B parametros y un modulo de prediccion multi-token (MTP) de 2B, lo que eleva el total logico a 56.823B parametros aunque el modelo funcional siga siendo un MoE de 35B con 3B activos.
+Qwen4-35B-A3B-oQ2.5h-mtp es una cuantizacion mixta de Qwen/Qwen4-35B-A3B, un modelo vision-lenguaje de arquitectura MoE desarrollado por Qwen y cuantizado por el usuario Jundot con la herramienta oQ (oMLX). El checkpoint resultante combina el modelo de lenguaje (35B totales, 3B activos), el codificador de vision, una cabeza de prediccion multi-token (MTP) y una tabla de embeddings n-gram de 20B, empaquetados en el formato trellis oQh v2.
 
-La relevancia de esta ficha esta en el formato de cuantizacion: oQh trellis, un esquema de codificacion por trellis que sustituye los niveles equiespaciados de la cuantizacion afine clasica por codigos que conservan mas calidad por bit. Segun la model card, a nivel oQ2.5 reduce la divergencia KL respecto al modelo BF16 en un 60% en el conjunto Aya y un 64% en codigo Python frente al formato oQe equivalente, manteniendo un tamano practicamente identico (13.68 GB frente a 13.62 GB). El checkpoint completo ocupa 27.883 GB en disco, con un promedio efectivo de 3.926 bits por peso incluyendo la tabla n-gram, o 3.320 bits por peso excluyendola.
+El nivel de cuantizacion es oQ2.5h, con una media efectiva de 3,320 bits por peso (excluyendo la tabla n-gram) o 3,926 bits por peso para el checkpoint completo, y un tamano total de disco de 27,883 GB (25,968 GiB). Su relevancia actual radica en que permite ejecutar un modelo MoE de 35B con capacidad multimodal en entorno Apple Silicon mediante MLX, reduciendo la divergencia KL respecto al modelo BF16 un 60-64% en comparacion con el nivel oQe equivalente.
 
-El modelo esta pensado para inferencia local con oMLX 0.8.6rc2 o superior, requiere Trust Remote Code por el tokenizador y el renderizado de chat implementados en Python dentro del repositorio, y esta publicado bajo licencia Apache 2.0 heredada del modelo base.
+El modelo solo es cargable en oMLX 0.8.6rc2 o superior y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE vision-lenguaje con Gated DeltaNet, Qwen Sparse Attention (QSA) y Gated Residual streams; incluye codificador de vision y cabecera MTP |
-| Parametros totales | 35B en el modelo base (26.218.080.987 en safetensors del checkpoint); 56.823B logicos contando tabla n-gram (20.480B) y cabecera MTP (0.859B) |
-| Parametros activos | 3B |
+| Arquitectura | MoE vision-lenguaje (Gated DeltaNet + Qwen Sparse Attention, Gated Residual) con cabeza MTP |
+| Parametros totales | 35,038 B en el LM (56,823 B en el checkpoint completo, incluyendo n-gram y MTP) |
+| Parametros activos | 3 B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Trellis 2.5-bit, trellis 3-bit, trellis 6-bit, afine 4-bit grupo 64, afine 8-bit grupo 64 y 128, BF16; promedio efectivo 3.926 bits/peso (3.320 sin tabla n-gram) |
+| Tipos de cuantizacion | Trellis 2,5 bits, trellis 3 bits, trellis 6 bits, affine 4 bits (grupo 64), affine 8 bits (grupo 64 y 128), BF16; media efectiva 3,320 bits/peso (sin n-gram) o 3,926 bits/peso (total) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato oQh trellis v2 (MLX); libreria mlx |
+| Formato de pesos | safetensors (MLX), formato oQh trellis v2 |
+| Tamano del repositorio | 27,9 GB |
+| Peso en memoria (SSD N-gram Offload activado) | 15,1 GB / 14,0 GiB |
+| Tamano de la tabla n-gram | 12,8 GB |
+| Libreria | mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE de 35B parametros con 3B activos por token que combina atencion Gated DeltaNet con Qwen Sparse Attention (QSA) y flujos residuales con compuertas (Gated Residual streams). Es multimodal: incorpora un codificador de vision (0.447B parametros, 0.893 GB en este checkpoint) y una cabecera de prediccion multi-token (MTP) de 0.859B parametros que permite decodificacion especulativa. La model card no detalla el volumen de tokens de entrenamiento ni la composicion del dataset, ni si hubo fases de RLHF o DPO.
+El checkpoint deriva de Qwen/Qwen4-35B-A3B, un modelo MoE vision-lenguaje que combina Gated DeltaNet con Qwen Sparse Attention (QSA) y utiliza Gated Residual streams. El modelo base tiene 35B parametros totales con 3B activos, e incluye el modelo de lenguaje, una cabeza de prediccion multi-token (MTP) de 859M de pesos logicos, el codificador de vision (447M de pesos logicos) y una tabla de embeddings n-gram de 20,48B de pesos logicos.
 
-El checkpoint de Jundot no reentrena el modelo: aplica cuantizacion de precision mixta con el planificador oQ, que asigna bits por tensor segun su sensibilidad. La distribucion resultante reparte 17.717B pesos en trellis 2.5-bit, 14.496B en trellis 3-bit, 1.439B en trellis 6-bit, 1.413B en afine 8-bit grupo 64 y 0.805B en afine 4-bit grupo 64, dejando solo 0.470B en BF16. La tabla n-gram de 20.480B se almacena en afine 4-bit grupo 32. La innovacion principal es el formato trellis: codigos que retienen mas informacion por bit que los niveles afines, con una penalizacion de decodificacion de solo unos pocos por ciento frente al formato oQe.
+La cuantizacion se realizo con oQ (oMLX) en el formato oQh trellis v2, que almacena la mayoria de los pesos como codigos trellis en lugar de niveles equiespaciados para conservar mas calidad por bit. El planificador de oQ elige los bits a nivel de tensor. La distribucion de bits incluye 17,717B de pesos en trellis 2,5 bits (escala por fila), 14,496B en trellis 3 bits, 1,439B en trellis 6 bits, 1,413B en affine 8 bits (grupo 64), 805M en affine 4 bits (grupo 64) y 470M en BF16. La tabla n-gram se cuantiza a affine 4 bits con grupo 32 (11,921 GiB). No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni si el modelo base se alineo con RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline es image-text-to-text, por lo que acepta imagenes junto con texto.
-- Razonamiento multi-paso y modo de pensamiento: la model card menciona evaluaciones con thinking desactivado, lo que implica que el modelo soporta un modo de razonamiento extendido con etiquetas think.
-- Generacion de codigo: evaluado explicitamente sobre 64 documentos Python en la tabla de divergencia KL.
-- Decodificacion especulativa mediante la cabecera MTP incluida en el checkpoint.
-- Capacidades multilingues: el conjunto de evaluacion Aya cubre 304 documentos en 7 idiomas, aunque la lista concreta de idiomas no se detalla.
+- Generacion de texto y razonamiento, heredada del modelo base Qwen4-35B-A3B.
+- Capacidades multimodales de imagen a texto (pipeline_tag: image-text-to-text) gracias al codificador de vision incluido.
+- Prediccion multi-token (MTP) para decodificacion especulativa.
+- Ventaja adicional por la tabla de embeddings n-gram para revision de generacion en oMLX con SSD N-gram Offload.
+- Capacidades de generacion de codigo, matematicas y agentes: no disponibles explicitamente en la informacion proporcionada.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponibles en la informacion proporcionada.
-- Offload de la tabla n-gram a SSD mediante la opcion SSD N-gram Offload de oMLX, que lee solo las filas necesarias por token.
+- Idiomas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el checkpoint esta disenado para oMLX 0.8.6rc2 o superior y ocupa 15.1 GB en memoria con el offload N-gram activado, lo que permite ejecutar un MoE de 35B en equipos con memoria unificada de 24-32 GB.
-- Asistentes multimodales de escritorio: al ser image-text-to-text, puede procesar capturas, documentos escaneados o imagenes junto a instrucciones de texto en aplicaciones locales sin conexion.
-- Generacion de codigo en entornos sin GPU dedicada: la evaluacion sobre documentos Python y la calidad mantenida a 2.5 bits lo hacen viable para autocompletado y refactorizacion en portatiles Apple.
-- Prototipado de agentes con decodificacion especulativa: la cabecera MTP acelera la generacion en escenarios de multiples llamadas cortas, tipicos de pipelines de agentes.
-- Analisis de documentos multilingues: la evaluacion sobre el conjunto Aya en 7 idiomas sugiere utilidad para resumen y extraccion en contextos multilingues, aunque la lista exacta de idiomas no esta publicada.
-- Experimentacion en investigacion de cuantizacion: el checkpoint sirve como referencia reproducible para comparar formatos trellis frente a afines midiendo divergencia KL contra BF16.
-- Despliegue con memoria limitada: el offload de la tabla n-gram a SSD reduce la huella en RAM a cambio de latencia de lectura, util en equipos con 16 GB de memoria unificada.
+- Investigacion multimodal en Apple Silicon: el checkpoint permite ejecutar un modelo MoE de 35B con vision y texto en equipos Mac con MLX, con un consumo en memoria de 15,1 GB si se activa SSD N-gram Offload, lo que lo hace viable en Mac Studio y MacBook Pro de gama alta.
+- Evaluacion de tecnicas de cuantizacion: util como referencia para comparar el formato oQh trellis frente a oQe en terminos de divergencia KL y rendimiento en tareas Aya y codigo Python.
+- Prototipado de pipelines imagen-texto: el codificador de vision y la cabeza MTP lo habilitan para tareas de descripcion de imagenes y razonamiento multimodal en entornos de desarrollo MLX.
+- Generacion de codigo con decodificacion multi-token: la cabeza MTP puede acelerar la generacion especulativa en entornos MLX, util en tareas de autocompletado y generacion de scripts Python.
+- Revision de generacion en servidores con poca RAM: la tabla n-gram de 12,8 GB puede permanecer en SSD en oMLX, permitiendo servir el modelo sin cargarla en memoria.
+- Benchmarking de calidad de cuantizaciones low-bit: util para replicar las metricas KL del autor (Aya, 304 documentos en 7 idiomas; codigo, 64 documentos Python) y validar que el nivel oQ2.5h mantiene una divergencia de 0,186 en Aya y 0,0159 en codigo.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estandar como MMLU, HumanEval o GSM8K. Solo incluye divergencia KL frente al modelo BF16 en oMLX, que mide fidelidad de la cuantizacion, no capacidad absoluta:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye metricas de divergencia KL frente al modelo BF16 en oMLX:
 
-| Nivel | Tamano oQe / oQh | Aya KL, oQe -> oQh | Codigo KL, oQe -> oQh |
+| Nivel | Tamano oQe / oQh | Aya KL (oQe -> oQh) | Codigo KL (oQe -> oQh) |
 |---|---|---|---|
-| oQ2 | 13.09 GB / 13.18 GB | 0.525 -> 0.206 (-61%) | 0.0455 -> 0.0205 (-55%) |
-| oQ2.5 | 13.62 GB / 13.68 GB | 0.469 -> 0.186 (-60%) | 0.0438 -> 0.0159 (-64%) |
-| oQ3 | 16.68 GB / 16.77 GB | 0.182 -> 0.106 (-42%) | 0.0179 -> 0.00912 (-49%) |
-| oQ4 | 21.01 GB / 21.00 GB | 0.0869 -> 0.0672 (-23%) | 0.00963 -> 0.00673 (-30%) |
-| oQ6 | 29.19 GB / 29.02 GB | 0.0448 -> 0.0435 (-3%) | 0.0049 -> 0.0044 (-10%) |
+| oQ2 | 13,09 GB / 13,18 GB | 0,525 -> 0,206 (-61%) | 0,0455 -> 0,0205 (-55%) |
+| oQ2.5 | 13,62 GB / 13,68 GB | 0,469 -> 0,186 (-60%) | 0,0438 -> 0,0159 (-64%) |
+| oQ3 | 16,68 GB / 16,77 GB | 0,182 -> 0,106 (-42%) | 0,0179 -> 0,00912 (-49%) |
+| oQ4 | 21,01 GB / 21,00 GB | 0,0869 -> 0,0672 (-23%) | 0,00963 -> 0,00673 (-30%) |
+| oQ6 | 29,19 GB / 29,02 GB | 0,0448 -> 0,0435 (-3%) | 0,0049 -> 0,0044 (-10%) |
 
-No se han publicado resultados de benchmarks de capacidad en la informacion disponible.
+Los tamano excluyen la tabla n-gram y la cabeza MTP. Aya son 304 documentos en 7 idiomas y codigo son 64 documentos Python, con modo think desactivado. La decodificacion en oQh es unos pocos por ciento mas lenta que en oQe. La longitud de contexto no se especifica.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 15.1 GB / 14.0 GiB con los pesos en memoria y el offload N-gram en SSD; el cache KV y los buffers de ejecucion se suman a esa cifra.
-- Sin offload, el checkpoint completo ocupa 27.883 GB en disco, de los cuales 12.8 GB corresponden a la tabla n-gram.
-- Hardware objetivo: Apple Silicon con MLX; el checkpoint requiere oMLX 0.8.6rc2 o superior y no carga en versiones anteriores.
-- Cabe en equipos consumer Apple con 24-32 GB de memoria unificada; con 16 GB es necesario el offload N-gram y margen ajustado para el cache KV.
-- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este checkpoint al estar en formato oQh trellis para MLX.
-- Opciones de despliegue: exclusivamente oMLX con Trust Remote Code activado; no es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: la model card indica que la decodificacion es unos pocos por ciento mas lenta que el formato oQe; no se publican cifras absolutas de tokens por segundo.
+- Peso en memoria con SSD N-gram Offload activado: 15,1 GB / 14,0 GiB, sin contar KV cache ni buffers de ejecucion.
+- Tamano total del repositorio: 27,9 GB (25,968 GiB); la tabla n-gram ocupa 12,800 GB y el LM 13,679 GB.
+- Entorno de ejecucion: exclusivamente Apple Silicon con MLX; requiere oMLX 0.8.6rc2 o superior (las versiones anteriores no pueden cargarlo).
+- GPU recomendadas para Mac: equipos con al menos 16 GB de memoria unificada para el modo con N-gram Offload (14,0 GiB de pesos mas KV cache y buffers); Mac Studio y MacBook Pro de gama alta con 32-64 GB son el escenario esperado. No se especifican GPUs NVIDIA (A100, H100, RTX 4090): el formato oQh solo es cargable en oMLX, por lo que estas no aplican.
+- Opciones de despliegue: oMLX 0.8.6rc2+; otras engines MLX solo pueden cargar oQe, no oQh. vLLM, llama.cpp, Ollama y TGI no estan soportados.
+- Latencia y throughput: no disponibles numericamente. La decodificacion es unos pocos por ciento mas lenta que en oQe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ2.5h-mtp (este) | 35B MoE, 3B activos + 20B n-gram + 2B MTP | no disponible | oQh trellis v2, MLX | Apache 2.0 | Hugging Face, requiere oMLX 0.8.6rc2+ |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE, 3B activos | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
-| Mismo modelo en formato oQe oQ2.5 | 35B MoE, 3B activos | no disponible | MLX estandar (oQe) | Apache 2.0 | Hugging Face, compatible con cualquier motor MLX que soporte el modelo |
+| Jundot/Qwen4-35B-A3B-oQ2.5h-mtp | 35B totales / 3B activos (LM); 56,8B checkpoint | no disponible | Aya KL 0,186; codigo KL 0,0159 | Apache 2.0 | MLX (oMLX 0.8.6rc2+) |
+| Jundot Qwen4-35B-A3B oQ2.5e (oQe) | 35B / 3B | no disponible | Aya KL 0,469; codigo KL 0,0438 (mismo nivel oQ2.5) | Apache 2.0 | Cualquier engine MLX |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | BF16 de referencia | Apache 2.0 | Hugging Face |
+| Jundot Qwen4-35B-A3B oQ3h | 35B / 3B | no disponible | Aya KL 0,106; codigo KL 0,00912 | Apache 2.0 | MLX (oMLX) |
 
-La comparativa con alternativas de otros fabricantes no esta disponible en la informacion proporcionada. Frente al modelo base BF16, este checkpoint reduce el tamano de 35B a 13.68 GB en el modelo de lenguaje a costa de una divergencia KL de 0.186 en Aya y 0.0159 en codigo.
+Alternativas de otros autores en la misma categoria (MoE vision-lenguaje de 35B con cuantizacion low-bit): no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de oMLX 0.8.6rc2 o superior: versiones anteriores no pueden cargar el formato oQh trellis v2.
-- Requiere Trust Remote Code activado, ya que el tokenizador y el renderizado de chat ejecutan codigo Python incluido en el repositorio; esto implica un riesgo de seguridad que debe evaluarse antes de usarlo en produccion.
-- La cuantizacion a 2.5 bits introduce perdida de calidad medible: la divergencia KL de 0.186 en Aya es notablemente superior a la de oQ3 (0.106) u oQ4 (0.0672).
-- Sin offload N-gram, la tabla de 12.8 GB debe residir en memoria, lo que puede superar la capacidad de equipos con 16 GB.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base en la informacion disponible.
-- La lista de idiomas soportados no esta publicada; solo se sabe que la evaluacion cubre 7 idiomas sin especificarlos.
-- La longitud de contexto no esta documentada en la model card.
-- Uso comercial permitido por la licencia Apache 2.0, pero la dependencia de oMLX y del codigo Python remoto debe revisarse para cumplimiento en entornos corporativos.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria publica.
+- Restriccion de compatibilidad: solo se carga en oMLX 0.8.6rc2 o superior; las versiones anteriores de oMLX no pueden cargarlo y otros engines MLX no soportan el formato oQh trellis v2.
+- Seguridad: en oMLX 0.8.6rc2 es necesario activar Trust Remote Code, ya que el tokenizer y el chat rendering ejecutan codigo Python distribuido en el repositorio; oMLX 0.8.6 y posteriores cargan ese codigo sin esta opcion.
+- Divergencia respecto al BF16: la KL de 0,186 en Aya y 0,0159 en codigo implica una perdida medible de calidad frente al modelo original, aceptable en uso general pero no despreciable en tareas sensibles.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; no hay evaluaciones de exactitud en tareas factuales.
+- Sesgos: no disponibles; no se ha documentado evaluacion de sesgos del checkpoint ni del modelo base.
+- Idiomas: no disponibles en la informacion proporcionada; la evaluacion KL cubre 7 idiomas en el conjunto Aya, pero no se listan.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial con atribucion; el autor indica que sigue la del modelo base Qwen/Qwen4-35B-A3B, aunque no se han revisado las condiciones adicionales de ese modelo base.
+- Latencia: la decodificacion en oQh es unos pocos por ciento mas lenta que en oQe, lo que debe considerarse en despliegues de generacion especulativa con MTP.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jundot/Qwen4-35B-A3B-oQ2.5h-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio oMLX: https://github.com/jundot/omlx
+- oQ (oMLX, repositorio): https://github.com/jundot/omlx
+- Pull request de oQh trellis format v2: https://github.com/jundot/omlx/pull/6211
 - Ultima release de oMLX: https://github.com/jundot/omlx/releases/latest
-- Pull request del formato oQh trellis: https://github.com/jundot/omlx/pull/6211
+- :paper, blog y demos: no disponibles en la informacion proporcionada.

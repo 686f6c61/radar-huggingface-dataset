@@ -1,98 +1,95 @@
 # DALabCommunity/Haidass-Chat-2.0-146M
 
 ## Resumen
+Haidass-Chat-2.0-146M es un modelo de lenguaje conversacional especializado de 146 millones de parámetros (~282 MiB en BF16), desarrollado por DALabCommunity. Deriva de `DALabCommunity/Haidass-2.0-146M-Base`, un modelo preentrenado con 264B de tokens exclusivamente en inglés, y se ha post-entrenado para ofrecer conversación cotidiana en inglés natural, directa y concisa, evitando respuestas genéricas o listas innecesarias. Está orientado a despliegue en dispositivo (on-device) y entornos con recursos limitados.
 
-Haidass-Chat-2.0-146M es un modelo de lenguaje conversacional en inglés de 146M parámetros (~146.420.938 pesos según los metadatos del Hub) desarrollado por DALabCommunity. Se trata de un ajuste fino (post-training) del modelo base DALabCommunity/Haidass-2.0-146M-Base, entrenado originalmente con 264B tokens en inglés, y especializado en conversación cotidiana natural, directa y concisa, evitando respuestas genéricas con listas de viñetas o tono de asistente artificial.
+El modelo se entrenó con diálogos sintéticos generados por un profesor y afinado con GRPO iterativo on-policy sobre hardware Huawei Ascend (Atlas 800T A3, 16 dies). La actualización del 28 de diciembre de 2026 incorpora un task vector puro de aritmética con signo, podado al 35% de magnitud, más tres rondas de GRPO conservador, lo que eleva la aritmética con negativos al 91,7% y la aritmética positiva 1-100 al 96,0%.
 
-El modelo se ha post-entrenado mediante diálogos sintéticos generados por un profesor (dataset DALabCommunity/Haidass-Chat-2.0-146M-Data, ~69,8K diálogos) y GRPO iterativo on-policy sobre hardware Huawei Atlas 800T A3, con una actualización el 26 de diciembre de 2026 que aplica un parche de task-vector puro de matemáticas para eliminar rechazos falsos en aritmética básica de 1 a 100.
+Es relevante porque demuestra que un modelo de 146M puede superar con éxito ciertas tareas cotidianas (charla natural y aritmética básica con signo) sin los problemas típicos de los pequeños modelos de lenguaje: respuestas plantilla, listas forzadas o rechazos innecesarios. No está pensado para matemáticas de competición, programación ni razonamiento STEM complejo.
 
-Su relevancia actual radica en ser un modelo pequeño (SLM) orientado a despliegue on-device y entornos con recursos limitados, con licencia Apache 2.0, formato safetensors y un pipeline de generación de texto. No está diseñado para matemáticas de competición, programación, extracción estricta de JSON ni razonamiento STEM complejo, sino para conversación cotidiana concisa (~30 tokens de respuesta media, 0% de relleno en listas, 100% de parada limpia EOS) y aritmética básica sencilla.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura custom, tag `custom_code`; detalles internos no disponibles) |
-| Parametros totales | 146.420.938 (~146M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer especializada denominada "haidass" (según tags), con tabla N-gram congelada de capa 2 y buffers de búsqueda int64; detalles completos no disponibles |
+| Parámetros totales | 146.420.938 |
+| Parámetros activos | no disponible (no consta como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16, ~282 MiB; exportación BF16 de 295,69 MB) |
-| Idiomas soportados | inglés (`en`) |
+| Tipos de cuantización | no disponible oficialmente; compatible potencialmente con cuantización a FP16/BF16 e int8 vía herramientas estándar, no confirmado |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 0,6 GB) |
+| Formato de pesos | safetensors (custom_code), con versión BF16 de 295,69 MB |
 
 ## Arquitectura y entrenamiento
+La arquitectura se describe en las etiquetas del modelo como "haidass", una variante de transformer con componentes específicos: una tabla N-gram de capa 2 congelada y cuatro buffers de búsqueda int64. El modelo base se preentrenó con 264B de tokens sólo en inglés. El post-entrenamiento se realizó a partir de `Haidass-2.0-146M-Base` usando diálogos sintéticos generados por un profesor (dataset `DALabCommunity/Haidass-Chat-2.0-146M-Data`, 4,49M de diálogos bilingües según la insignia del README, aunque los idiomas soportados son únicamente inglés) más GRPO iterativo on-policy sobre 16 dies Ascend 910.
 
-La arquitectura es un transformer de 146M parámetros con código personalizado (`custom_code`), del que no se detallan capas, dimensiones ni mecanismo de atención en la información disponible. El modelo base se preentrenó con 264B tokens exclusivamente en inglés. El post-entrenamiento combina SFT sobre ~69,8K diálogos sintéticos generados por un profesor (dataset DALabCommunity/Haidass-Chat-2.0-146M-Data) y GRPO iterativo on-policy ejecutado sobre Huawei Atlas 800T A3.
-
-La actualización del 26 de diciembre de 2026 aplica una resta de task-vector pura de matemáticas: partiendo del checkpoint padre en FP32, se ejecutan dos pasadas emparejadas de 1 época con LR bajo (`peak_lr = 2e-5`, congelando la tabla N-gram de Layer-2 y los 4 buffers de lookup `int64`), una con replay más 4.500 diálogos deterministas de aritmética 1–100 y diálogos contrastivos de contexto ausente (5,09% de tokens de asistente, sin solapamiento con benchmarks), y otra de control solo con replay. Después se aplica el delta puro `θ_new = θ_parent + 1.0 · (θ_A − θ_B)` y se exporta en BF16 (295,69 MB, SHA256 `1937064c6fe388884029b71da58fdca7444164135b55224d2153589d3327db33`), manteniendo bit-exacta la tabla N-gram congelada y los buffers de lookup. Como innovación destacable, el modelo conserva una tabla N-gram de Layer-2 y buffers de lookup congelados durante el ajuste.
+La innovación principal del release del 28 de diciembre de 2026 es un task vector puro de aritmética con signo, podado al 35% de magnitud por tensor (lambda = 0,85), congelando la tabla N-gram y los buffers int64. Se entrenó en dos épocas incrementales con `peak_lr = 1.2e-5` sobre 6.100 documentos matemáticos y 8.800 de repetición de chat/técnica, frente a un control de repetición emparejado. Posteriormente se aplicaron tres rondas disjuntas de GRPO conservador on-policy con 4.608 prompts totales (3 × 1.536), `beta = 0.04-0.05`, `lr = 1.0e-6 → 8.0e-7`, `KL = 0.019`, evaluación con Qwen3.8-27B sin exposición al juez held-out de 35B MoE. El resultado se exportó a BF16 con SHA256 `c789e173fa542c3f2a370d2a0cd2c6f9d475c59eb490b57cf2fe346b1e3b18de`.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés con respuestas concisas (~30 tokens de media) y parada limpia EOS (100% según la model card).
-- Conversación cotidiana natural: humor seco, sarcasmo, empatía y subtexto.
-- Aritmética básica de 1 a 100 y cálculos sencillos de facturas y cambio (tras el parche del 26 de diciembre de 2026).
-- Gestión de contexto ausente: pide precios o datos faltantes en lugar de inventarlos (95,0% en el conjunto de rechazo genuino de 20 preguntas).
-- Triage práctico de tareas cotidianas (por ejemplo, planificar en 20 minutos antes de recibir visitas).
-- No soporta tool calling ni function calling según la información disponible.
-- No se documentan capacidades de agentes, razonamiento multi-paso complejo, visión, audio ni modo de pensamiento.
-- Capacidades multilingües limitadas al inglés.
+- Generación de texto en inglés con estilo conversacional cotidiano: directo, natural y conciso (~30 tokens de respuesta media, 0% de listas de viñetas de relleno, 100% de parada EOS limpia).
+- Manejo de humor seco, sarcasmo, subtexto y empatía en conversaciones informales.
+- Aritmética diaria con números enteros del 1 al 100, incluyendo aritmética con signo: restas pequeño-menor-mayor (`3 - 5`), temperaturas negativas, balances y cálculos de cambio en dos pasos.
+- Reconocimiento de contexto faltante: hace preguntas cuando no dispone de datos necesarios, sin rechazos excesivos por contexto.
+- Respuestas cortas y naturales que evitan plantillas rígidas y ensayos con viñetas.
+- Capacidad de conversación multi-turno en inglés (contexto exacto no disponible).
+- No soporta: tool calling, function calling, agentes, razonamiento multi-paso complejo, matemáticas de competición, programación ni extracción estricta de JSON/formatos. No consta soporte multimodal ni audio.
 
 ## Casos de uso
-
-- Asistente conversacional on-device: el modelo cabe en dispositivos con recursos limitados (BF16 de ~282 MiB) y ofrece respuestas breves y naturales, adecuado para apps de chat integradas en móviles o edge.
-- Atención al cliente en inglés de bajo coste: gestiona conversaciones cotidianas con respuestas concisas (~30 tokens), reduciendo latencia y coste de inferencia frente a modelos mayores.
-- Triage y planificación rápida de tareas domésticas: responde a peticiones como organizar una habitación en 20 minutos con planes directos, sin listas innecesarias.
-- Cálculos sencillos de facturas y cambio: resuelve operaciones aritméticas de 1 a 100 y sumas de precios cotidianos (5 manzanas a 3 dólares más un sándwich de 7 dólares) directamente, y pregunta por datos faltantes cuando corresponde.
-- Generación de respuestas con humor y empatía en chatbots sociales: el ajuste GRPO favorece tono natural, humor seco y sarcasmo, útil en productos de entretenimiento o compañía conversacional.
-- Evaluación y experimentación en investigación de SLM: sirve como referencia reproducible para estudiar SFT sintético, GRPO on-policy y task-vector arithmetic en modelos pequeños, con dataset y auditorías publicadas.
-- Filtro de rechazos en pipelines de datos: su comportamiento de pedir contexto ausente (95,0% en el conjunto de rechazo) puede usarse como componente de validación en flujos que requieran no fabricar información.
+- Chatbot conversacional en inglés en dispositivo: el modelo está optimizado para respuestas cortas (~30 tokens de media) y parada limpia, lo que permite desplegarlo en móviles o dispositivos empotrados con baja huella (~282 MiB en BF16).
+- Atención al cliente con tono natural: gestiona charla cotidiana con empatía y sin plantillas, útil para asistentes de primera línea en inglés que requieran un tono humano.
+- Asistente de cálculos cotidianos con signo: temperaturas bajo cero, balances negativos, cambio de billetes y restas pequeño-menor-mayor, con una precisión del 91,7% en aritmética con signo.
+- Prototipado de agentes conversacionales ligeros: por su tamaño y licencia Apache 2.0, sirve como punto de partida para experimentación en investigación sobre SLM sin coste de licencia.
+- Evaluación y comparación de técnicas de post-entrenamiento: el repositorio incluye el dataset sintético, el pipeline de la factoría y los scripts de auditoría (repro), por lo que es útil como referencia metodológica para GRPO y task vectors.
+- Educación y demostraciones interactivas: el Space ZeroGPU ofrece una demo en navegador sin configuración, útil para talleres y presentaciones sobre modelos pequeños.
+- Generación de respuestas breves en inglés para sistemas de bajo presupuesto: aplicable en entornos con poca VRAM donde un 7B no cabe y se necesita coherencia conversacional.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (auditoría emparejada del parche del 26 de diciembre de 2026, con 3 semillas 101/202/303, T=0.3, top_p=0.95, jueces con posiciones intercambiadas frente a Qwen3-0.6B greedy):
+| Métrica | Release 17 dic (e9d83ba0) | Release 26 dic (0e789f5b) | Release 28 dic (actual) |
+|---|---|---|---|
+| Aritmética positiva 1-100 | no disponible | no disponible | 96,0% (96/100), 0 rechazos falsos |
+| Aritmética con signo/negativos | no disponible | no disponible | 91,7% (55/60) |
+| H2H directo vs 26 dic · 27B denso (media 3 semillas) | no disponible | 50,00% | 53,00% ± 1,80% (gana 3/3 semillas) |
+| H2H directo vs 26 dic · 35B MoE held-out (media 3 semillas) | no disponible | 50,00% | dato truncado en la información disponible |
+| Blind head-to-head 3 semillas vs release 26 dic | no disponible | — | 9/9 frente a los tres jueces |
 
-| Metrica | Release previo (17 dic, FP32) | Parcheado (26 dic, delta puro) | Delta emparejado |
-|---|---:|---:|---:|
-| Sonda de aritmetica basica 1–100 (28 preguntas) | 78,6% (22/28, 5 rechazos falsos, 1 fallo) | 100,0% (28/28, 0 rechazos falsos, 0 fallos) | +21,4 pp |
-| Aritmetica held-out sin fuga (100 preguntas) | 65,0% (65/100, 10 rechazos falsos, 3 fallos) | 92,0% (92/100, 0 rechazos falsos, 0 fallos) | +27,0 pp |
-| Rechazo genuino por contexto ausente (20 preguntas) | 95,0% (19/20) | 95,0% (19/20) | 0,0 pp |
-| Juez denso de chat cotidiano (media 3 semillas) | 79,33% ± 0,76% | 79,83% ± 1,04% | +0,50 pp |
-| Juez MoE independiente de chat cotidiano (media 3 semillas) | 76,50% ± 1,32% | 79,00% ± 0,87% | +2,50 pp |
-
-La model card menciona además resultados de MT-Bench de terceros, pero no se incluyen cifras concretas en la información disponible. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Los datos de MT-Bench citados en el README como "third-party" no aparecen con valores numéricos en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: ~282 MiB en BF16 según la model card (pesos de 146M parámetros); en cuantizaciones menores el requisito sería inferior, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: el modelo se entrenó en Huawei Atlas 800T A3; la demo en vivo corre en ZeroGPU A10G, por lo que una A10G es suficiente para inferencia interactiva.
-- Cabe en GPU de consumo: por tamaño (~282 MiB en BF16), es compatible con cualquier GPU de consumo moderna con al menos ~1 GB de VRAM libre, aunque no se especifican modelos concretos en la información disponible.
-- Opciones de despliegue: la model card enlaza un motor propio "Ascend C Engine" (Haidass2.0-Ascend); no se documenta soporte oficial de vLLM, llama.cpp, Ollama ni TGI. El tag `custom_code` implica que se necesita código personalizado del repositorio para cargar el modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: ~282 MiB de pesos, lo que permite ejecución en GPU consumer muy modestas; el repo ocupa 0,9 GB en disco.
+- GPU recomendadas: cualquier GPU con ≥1 GB de VRAM es suficiente; no requiere A100 ni H100.
+- Cabe holgadamente en GPUs consumer: RTX 3060, 4060, 4070, 4090, así como en CPU y dispositivos móviles.
+- Hardware de entrenamiento usado: 16 dies de Huawei Ascend 910 (Atlas 800T A3), relevante para reproducir el post-entrenamiento, no para inferencia.
+- Opciones de despliegue: el modelo usa `custom_code` en Hugging Face, por lo que requiere `trust_remote_code=True` en `transformers`; no consta soporte confirmado en llama.cpp, Ollama, vLLM ni TGI. El Space de demo emplea ZeroGPU (A10G).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Haidass-Chat-2.0-146M | 146M | no disponible | Chat cotidiano conciso en inglés, aritmética 1–100 | Apache 2.0 | Hugging Face (226 descargas, 4 likes) |
-| Qwen3-0.6B | ~600M | no disponible en la informacion | Asistente generalista multilingüe | no disponible en la informacion | Hugging Face (usado como juez greedy en la auditoría) |
-| Haidass-2.0-146M-Base | 146M | no disponible | Modelo base preentrenado en inglés (264B tokens) | no disponible en la informacion | Hugging Face (modelo padre) |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque | Vanilla comparable |
+|---|---|---|---|---|---|---|
+| Haidass-Chat-2.0-146M | 146M | no disponible | en | Apache 2.0 | Chat cotidiano + aritmética con signo | — |
+| Qwen2.5-0.5B-Instruct | 500M | 32K (típico) | multilingüe | Apache 2.0 | Asistente generalista | Mayor tamaño, más capacidades generales |
+| SmolLM2-135M-Instruct | 135M | no disponible | en | Apache 2.0 | SLM conversacional | Tamaño casi idéntico |
+| Phi-3-mini (3.8B) | 3.8B | 4K-128K | multilingüe | MIT | Razonamiento y código | Mucho mayor, otra categoría |
 
-El único comparable directo documentado es Qwen3-0.6B, empleado como juez en las evaluaciones; es ~4 veces mayor en parámetros y de propósito general, frente al enfoque especializado en conversación cotidiana de Haidass. No se dispone de comparativas con otros SLM de tamaño similar (por ejemplo, modelos de 100–200M) en la información proporcionada.
+*Nota: los datos de modelos alternativos son de conocimiento general, no verificados en la información proporcionada; los detalles de contexto de los comparables no aparecen en la búsqueda.*
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al entrenarse solo en inglés, el comportamiento fuera de ese idioma no está caracterizado.
-- Riesgo de alucinación: el entrenamiento anti-fabricación sobre-disparaba rechazos en aritmética básica antes del parche; tras el parche, el rechazo genuino se mantiene en 95,0%, pero puede persistir algún fallo en casos límite.
-- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto no está publicada, lo que dificulta planificar despliegues con conversaciones largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el tag `custom_code` y la dependencia de un motor propio (Ascend C Engine) pueden complicar la integración en producción.
-- Caveats para producción: no es apto para matemáticas de competición, programación, extracción estricta de JSON/formato ni razonamiento STEM multi-paso complejo, según la propia model card; no se documenta soporte de tool calling ni de ecosistemas de inferencia estándar (vLLM, llama.cpp, Ollama, TGI), y el número de descargas (226) y likes (4) indica una adopción muy limitada.
+- No apto para matemáticas de competición, programación, extracción estricta de JSON/formatos ni razonamiento STEM multi-paso complejo, según el propio autor.
+- Solo inglés: no hay soporte multilingüe; cualquier uso en español u otros idiomas degradará la calidad.
+- Riesgo de alucinación inherente a un modelo de 146M, incluso en tareas de conocimiento factual.
+- Sin soporte documentado de tool calling, function calling ni ejecución de agentes.
+- Longitud de contexto no especificada: no está indicado el límite real, por lo que no debe asumirse ventanas amplias.
+- El modelo requiere `trust_remote_code=True` por el uso de código personalizado, lo que implica revisar el código antes de ejecutarlo en producción.
+- Licencia Apache 2.0: no impone restricciones de uso comercial, pero el usuario debe cumplir la atribución y las condiciones estándar.
+- En el README se reportan comparaciones H2H y evaluaciones con jueces automáticos (Qwen3.8-27B y un juez 35B MoE held-out); son evaluaciones del autor y deben interpretarse con cautela.
+- El dataset de entrenamiento tiene 4,49M de diálogos descritos como bilingües en la insignia, aunque el modelo declara soporte solo en inglés.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/DALabCommunity/Haidass-Chat-2.0-146M
+- Dataset de entrenamiento: https://huggingface.co/datasets/DALabCommunity/Haidass-Chat-2.0-146M-Data
 - Modelo base: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Base
-- Dataset SFT: https://huggingface.co/datasets/DALabCommunity/Haidass-Chat-2.0-146M-Data
-- Demo en vivo (ZeroGPU): https://huggingface.co/spaces/umeiko/Haidass-Chat-2.0-146M-demo
-- Motor Ascend C Engine: https://github.com/Haidass/Haidass2.0-Ascend
-- Auditorías de reproducción: directorio `repro/math_patch_20261226/` dentro del repositorio del modelo
+- Demo interactiva (ZeroGPU): https://huggingface.co/spaces/umeiko/Haidass-Chat-2.0-146M-demo
+- Repositorio del pipeline de datos y WebUI: https://github.com/Haidass/Haidass-Chat-Factory
+- Repositorio del motor Ascend: https://github.com/Haidass/Haidass2.0-Ascend
+- Auditoría de reproducción (JSON): `./repro/m19_20261228/m19_final_summary.json` en el repositorio del modelo

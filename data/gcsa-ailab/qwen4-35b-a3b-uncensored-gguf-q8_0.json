@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q8_0",
   "created_at": "2026-12-16T07:31:35.000Z",
-  "updated_at": "2026-12-16T12:04:30.000Z",
+  "updated_at": "2026-12-30T03:13:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 325,
+  "downloads_30d": 329,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

@@ -1,88 +1,88 @@
 # GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA
 
 ## Resumen
+Qwen3.8-27B-CyberSecurity-LoRA es un adaptador PEFT LoRA de rango 16 publicado por GCSA-AiLab sobre la base Qwen/Qwen3.8-27B y su derivado interno Qwen3.8-27B-Abliterated-MTP-Archive. El adaptador contiene 79.691.776 parametros entrenables y se distribuye en un repositorio de 0,3 GB en formato safetensors, sin pesos completos del modelo base.
 
-Qwen3.8-27B-CyberSecurity-LoRA es un adaptador PEFT LoRA de rango 16 entrenado por GCSA-AiLab sobre el modelo base Qwen/Qwen3.8-27B (y su variante GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive). El adaptador está orientado a tareas defensivas de ciberseguridad: análisis de logs redactados, construcción de cronologías de eventos, citación de evidencias y marcado de información ausente en auditorías. El paquete contiene únicamente los pesos del adaptador (79.691.776 parámetros, repositorio de 0,3 GB en safetensors), por lo que requiere descargar por separado un modelo base compatible.
+El proposito declarado es permitir una comparacion controlada en tareas defensivas de ciberseguridad: se entregan al modelo base registros redactados y reglas de auditoria, y se contrasta el resultado con y sin adaptador en aspectos como la reconstruccion de lineas temporales, la citacion de evidencias y el marcado de informacion ausente. El pipeline declarado es image-text-to-text, heredado del modelo base, que acepta texto, imagenes y video como entrada.
 
-El modelo base Qwen3.8-27B es un modelo denso de 27.000 millones de parámetros y 64 capas que combina bloques híbridos: tres capas Gated DeltaNet por cada capa de atención con compuerta, con soporte de predicción multi-token (MTP) y comprensión nativa de imagen y vídeo. Su ventana de contexto es de 262.144 tokens de forma nativa, ampliable hasta 1.000.000 con YaRN. El adaptador se distribuye como checkpoint interno de GCSA, con documentación multilingüe (inglés, chino simplificado y tradicional, japonés, coreano, francés y portugués) que describe configuración, estadísticas de entrenamiento y archivos archivados.
-
-La relevancia de esta ficha radica en que permite evaluar de forma controlada el efecto de un LoRA especializado en ciberseguridad defensiva: el autor propone comparar el modelo base con y sin adaptador usando los mismos logs redactados y reglas de auditoría, midiendo diferencias en cronologías, citas de evidencia y detección de información faltante.
+Es relevante ahora porque combina un adaptador ligero y auditable con un modelo de 27B denso de contexto nativo de 262.144 tokens (hasta 1.000.000 con YaRN) y prediccion multi-token, lo que encaja con analisis de registros y alertas de gran volumen. La model card advierte de que el filtrado de seguridad ha sido reducido de forma significativa, lo que limita su uso a entornos de investigacion y controlados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA sobre transformer denso híbrido (Gated DeltaNet + atención con compuerta, 64 capas, MTP) |
-| Parametros totales | 79.691.776 parámetros del adaptador (rango 16); el modelo base tiene 27B |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN (según el modelo base) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del despliegue del base) |
-| Idiomas soportados | No disponibles (la model card está traducida a 8 idiomas, pero no declara idiomas soportados por el modelo) |
+| Arquitectura | Adaptador PEFT LoRA sobre modelo base denso de 64 capas; cada grupo combina 3 capas Gated DeltaNet con 1 capa de atencion con compuerta; soporte de prediccion multi-token (MTP) |
+| Parametros totales | 79.691.776 parametros de adaptador (rango 16); parametros del modelo base: 27B |
+| Parametros activos | No aplica (modelo base denso, no MoE) |
+| Longitud de contexto | 262.144 tokens nativos en el base; hasta 1.000.000 con YaRN |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT LoRA, librería `peft`) |
+| Formato de pesos | safetensors (adaptador PEFT; los pesos base se suministran por separado) |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre Qwen3.8-27B, un modelo denso de 27.000 millones de parametros y 64 capas que combina en cada grupo tres capas Gated DeltaNet (atencion lineal recurrente) y una capa de atencion con compuerta, e incluye prediccion multi-token. La entrada admite texto, imagenes y video, y la salida puede ser texto, codigo o peticiones de llamada a herramientas. El esfuerzo de razonamiento es ajustable por peticion.
 
-El adaptador es un PEFT LoRA de rango 16 con 79.691.776 parámetros entrenables, aplicado sobre un modelo base denso de 27B y 64 capas. La arquitectura del base combina tres capas Gated DeltaNet por cada capa de atención con compuerta, e incorpora predicción multi-token (MTP), una técnica que permite predecir varios tokens por paso de decodificación y que suele asociarse a mejoras de throughput en inferencia. El base procesa entradas de texto, imagen y vídeo y produce texto, código o peticiones de llamada a herramientas.
-
-El adaptador se ha entrenado mediante aprendizaje por refuerzo (tag `reinforcement-learning`) sobre el modelo base Qwen3.8-27B y su variante GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles del algoritmo de RL o de posibles fases de SFT/DPO. El autor indica que los documentos por idioma del repositorio recogen la configuración, las estadísticas de entrenamiento y los archivos archivados, pero esos datos no están incluidos en la información proporcionada.
+El adaptador es un LoRA de rango 16 con 79.691.776 parametros. Las etiquetas del repositorio indican refuerzo (reinforcement-learning), ciberseguridad y la libreria peft, pero la model card no documenta el numero de tokens de entrenamiento, la composicion del conjunto de datos, la tecnica de alineacion concreta (RLHF, DPO u otra) ni la receta de entrenamiento. El modelo base declarado es Qwen/Qwen3.8-27B, y el adaptador se referencia asimismo frente a GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive, un checkpoint interno derivado cuyo detalle se remite a las guias de idioma del repositorio.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con esfuerzo de razonamiento ajustable por petición (según el modelo base).
-- Comprensión nativa de imagen y vídeo: lectura de diagramas técnicos, documentos y preguntas sobre vídeos.
-- Generación de código y peticiones de llamada a herramientas (tool calling / function calling).
-- Planificación de tareas multi-paso con revisión de pasos a partir de resultados de herramientas.
-- Especialización defensiva en ciberseguridad: análisis de logs redactados, construcción de cronologías de eventos, citación de evidencias y marcado de información ausente bajo reglas de auditoría.
-- Capacidades multilingües: no declaradas explícitamente en la información disponible.
-- Etiquetas think: no se mencionan en la información proporcionada.
+- Comprension de imagenes y video: lectura de diagramas tecnicos y documentos, y respuesta a preguntas sobre videos.
+- Generacion de texto y codigo, con planificacion de tareas multi-paso y revision de los pasos siguientes a partir de resultados de herramientas.
+- Peticiones de llamada a herramientas (tool calling) como tipo de salida.
+- Razonamiento con esfuerzo ajustable por peticion y prediccion multi-token para acelerar la generacion.
+- Analisis defensivo de ciberseguridad segun el caso de uso declarado: lineas temporales de eventos, citacion de evidencias y deteccion de informacion faltante sobre registros redactados y reglas de auditoria.
+- Capacidades multilingues: no documentadas en la informacion disponible.
 
 ## Casos de uso
-
-- Análisis de logs de seguridad: el adaptador puede procesar logs redactados y producir una cronología de eventos con citas de evidencia, lo que facilita la reconstrucción de incidentes en equipos SOC.
-- Auditoría de cumplimiento: con reglas de auditoría como entrada, el modelo puede señalar qué información falta en un conjunto de logs, ayudando a identificar registros incompletos antes de una revisión formal.
-- Comparación controlada de adaptadores: el caso de uso explícito del autor es evaluar el efecto del LoRA comparando el base con y sin adaptador sobre las mismas entradas, midiendo calidad de cronologías y citas.
-- Triaje de alertas: el modelo puede resumir y priorizar alertas a partir de registros técnicos, aprovechando la ventana de contexto de 262.144 tokens para incluir múltiples fuentes en una sola petición.
-- Asistencia en respuesta a incidentes: planificación multi-paso con tool calling para consultar sistemas internos y ajustar los siguientes pasos según los resultados devueltos.
-- Documentación técnica de seguridad: lectura de diagramas y documentos (capacidad de imagen del base) para generar explicaciones o resúmenes de arquitecturas y flujos de datos.
-- Análisis de vídeo de vigilancia o demostraciones: el base acepta vídeo como entrada, lo que permite preguntas sobre grabaciones o tutoriales técnicos en el contexto de formación en seguridad.
+- Triaje de alertas SIEM: el adaptador procesa registros redactados de gran volumen aprovechando la ventana de 262.144 tokens del base, reconstruye la linea temporal de un incidente y cita la evidencia correspondiente a cada afirmacion.
+- Auditoria de registros con reglas explicitas: se compara la salida con y sin adaptador para validar que la herramienta senala campos ausentes o truncados antes de emitir conclusiones, un requisito habitual en procesos de cumplimiento.
+- Revision de configuraciones y cambios de infraestructura: a partir de diagramas o documentos tecnicos entregados como imagen, el modelo puede senalar desviaciones respecto a una linea base de seguridad documentada.
+- Analisis de documentos y politicas: extraccion de requisitos desde PDF o imagenes escaneadas y mapeo frente a controles, usando la entrada multimodal del base.
+- Apoyo a respuesta a incidentes: generacion de borradores de cronologia y de preguntas de seguimiento cuando falta informacion en los registros aportados.
+- Evaluacion comparativa de adaptadores: uso del LoRA como referencia reproducible en experimentos internos de ajuste, dado su tamano reducido (0,3 GB) y su rango fijo (16).
+- Asistente de documentacion tecnica de seguridad: redaccion de informes y procedimientos con citas a las fuentes proporcionadas en el contexto.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base de 27B. Como referencia orientativa, un modelo denso de 27B en fp16 requiere del orden de 54 GB de VRAM solo para pesos, y en cuantizaciones de 4 bits del orden de 14-16 GB, aunque estos valores no están confirmados en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no disponible; el adaptador en sí ocupa 0,3 GB, pero el base de 27B condiciona el requisito.
-- Opciones de despliegue: el adaptador usa la librería `peft`, por lo que se carga sobre el base con PEFT/Hugging Face Transformers; no se especifican opciones de servidor (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- El adaptador no puede ejecutarse de forma autonoma: requiere cargar el modelo base Qwen/Qwen3.8-27B, por lo que el requisito de VRAM lo determina el base, no los 0,3 GB del LoRA.
+- Con 27B parametros densos, la inferencia en fp16/bf16 exige del orden de 54 GB de VRAM unicamente para pesos, mas margen para cache KV y activaciones; no disponible un dato oficial.
+- GPU recomendadas para el base en precision completa: A100 80 GB, H100 80 GB o varias GPU con reparto de tensor.
+- En GPU de consumo: el base completo no cabe en una RTX 4090 (24 GB) en 16 bits; cabria en configuraciones cuantizadas a 4 bits, no confirmadas en la informacion disponible.
+- Opciones de despliegue: no documentadas en el repositorio; PEFT permite cargar el adaptador sobre el base mediante la libreria peft. No hay informacion sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de alternativas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-CyberSecurity-LoRA | LoRA de 79.691.776 sobre base denso de 27B | 262.144 (1.000.000 con YaRN) en el base | Adaptador de ciberseguridad defensiva con entrada multimodal | No disponible | Hugging Face, 62 descargas |
+| Qwen/Qwen3.8-27B | 27B densos | 262.144 (1.000.000 con YaRN) | Modelo base multimodal | No disponible en la informacion proporcionada | Hugging Face |
+| GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive | Base Qwen3.8-27B | No disponible | Checkpoint interno derivado | No disponible | Hugging Face |
+
+No se dispone de datos de rendimiento que permitan comparar numericamente este adaptador con alternativas de la misma tarea.
 
 ## Limitaciones y advertencias
-
-- El repositorio contiene solo los pesos del adaptador; es imprescindible descargar un modelo base compatible (Qwen/Qwen3.8-27B o la variante GCSA), lo que multiplica los requisitos de hardware y almacenamiento.
-- La licencia no está declarada en la información disponible, por lo que no puede confirmarse el uso comercial sin consultar el repositorio del modelo base y del adaptador.
-- No se declaran idiomas soportados; el comportamiento multilingüe no está verificado.
-- No hay benchmarks publicados que cuantifiquen la mejora del adaptador frente al base.
-- Al ser un adaptador entrenado con RL sobre datos de ciberseguridad, existe riesgo de sobreajuste al formato de las tareas de entrenamiento y de alucinación en citas de evidencia si los logs de entrada son ambiguos.
-- El aviso del autor sobre comparar con y sin adaptador sugiere que el efecto del LoRA debe validarse empíricamente antes de usarlo en producción.
-- El modelo base es de 27B, lo que limita su despliegue en GPUs de consumo sin cuantización agresiva.
+- Filtrado de seguridad reducido de forma significativa: el autor advierte de riesgo de salidas sensibles, controvertidas o inapropiadas, y de que el modelo no es adecuado para todos los publicos ni para entornos publicos o con menores.
+- Ausencia de garantias de seguridad por defecto; el autor declina responsabilidad sobre las consecuencias de uso.
+- Uso recomendado en investigacion, pruebas o entornos controlados, evitando produccion directa o aplicaciones comerciales de cara al publico.
+- Se recomienda monitorizacion en tiempo real y revision humana de las salidas.
+- Licencia no disponible: no puede confirmarse si se permite el uso comercial del adaptador ni del modelo base.
+- El adaptador no incluye pesos base; es necesario descargar un modelo compatible de forma separada.
+- Idiomas soportados no documentados, por lo que no se garantiza cobertura multilingue.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; en tareas de auditoria conviene exigir citas verificables a los registros de entrada.
+- No hay datos publicos de benchmarks, latencia ni requisitos de hardware verificados por el autor.
 
 ## Enlaces
-
 - Repositorio del adaptador: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA
 - Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-27B
-- Configuración del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
-- Variante GCSA del base: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive
-- Guía en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.en.md
-- Guía en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.zh-CN.md
-- Guía en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.zh-TW.md
-- Guía en japonés: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.ja.md
-- Guía en coreano: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.ko.md
-- Guía en francés: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.fr.md
-- Guía en portugués: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.pt.md
+- Configuracion del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
+- Base derivado de GCSA: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive
+- Guia en ingles: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.en.md
+- Guia en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.zh-CN.md
+- Guia en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.zh-TW.md
+- Guia en japones: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.ja.md
+- Guia en coreano: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.ko.md
+- Guia en frances: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.fr.md
+- Guia en portugues: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-CyberSecurity-LoRA/blob/main/README.pt.md

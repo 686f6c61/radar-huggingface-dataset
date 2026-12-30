@@ -1,90 +1,97 @@
 # Gautam6/Video
 
 ## Resumen
-`Gautam6/Video` es un repositorio derivado de **Wan2.2-TI2V-5B-Diffusers**, el modelo generativo de vídeo de Wan-AI presentado el 28 de julio de 2025 y descrito en el informe técnico arXiv:2503.20314. Se trata de un modelo de difusión de vídeo de 5.000 millones de parámetros que admite generación texto-a-vídeo (T2V), imagen-a-vídeo (I2V) y, con el cargador incluido en este repo, imagen única a partir de texto. El autor del repositorio, Gautam6, añade un cargador adaptativo (`adaptive_video_loader.py`) que selecciona automáticamente el nivel de cuantización según la memoria disponible, evitando descargar pesos duplicados.
 
-La relevancia de este repositorio radica en que hace accesible el modelo Wan2.2-TI2V-5B en equipos de consumo: permite generar vídeo a 720P y 24 fps en una GPU de 12 GB mediante cuantización GGUF Q4_K_M con offload a CPU y tiling del VAE, frente a los 24 GB de VRAM o 30 GB de RAM necesarios para ejecutar los pesos BF16 originales. El repositorio ocupa 46,7 GB e incluye tanto los safetensors originales como los ficheros GGUF.
+Gautam6/Video es un repositorio derivado de Wan2.2-TI2V-5B-Diffusers, un modelo generativo de vídeo de tipo text-to-video e image-to-video desarrollado originalmente por Wan-AI (Alibaba) y redistribuido aquí por el usuario Gautam6 bajo licencia Apache 2.0. El repositorio no contiene un modelo nuevo, sino una extensión del modelo base de 5.000 millones de parámetros que añade una capa de gestión adaptativa de memoria y pesos cuantizados en GGUF para ejecutar el modelo en hardware doméstico.
+
+El modelo base destaca por combinar generación de vídeo a 720p y 24 fps con una arquitectura de autoencoder (Wan2.2-VAE) de compresión 16x16x4, y por incluir soporte de texto a imagen mediante generación de un único fotograma. El repositorio añade un script `server.py` que selecciona automáticamente el formato de pesos según la VRAM o RAM disponibles (BF16 original, GGUF Q8_0 o GGUF Q4_K_M con offload a CPU y VAE tiling), lo que reduce la barrera de entrada a GPUs consumer como la RTX 4090.
+
+Es relevante ahora porque la generación de vídeo de alta resolución con modelos abiertos suele requerir hardware de datacenter; esta distribución reduce los requisitos hasta 12 GB de VRAM mediante cuantización GGUF, manteniendo el pipeline de Diffusers y la compatibilidad con endpoints.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión de vídeo con VAE Wan2.2 (ratio de compresión 16x16x4); la familia Wan2.2 emplea arquitectura MoE en los modelos de mayor tamaño, no confirmado para esta variante de 5B |
-| Parametros totales | 5.000 millones (5B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo generativo de vídeo, no LLM) |
-| Tipos de cuantizacion | BF16 (original), GGUF Q8_0, GGUF Q4_K_M; el text encoder UMT5-XXL también en GGUF Q4_K_M |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Arquitectura | Modelo de difusión para vídeo (Wan2.2-TI2V-5B) con VAE de compresión 16x16x4; la familia Wan2.2 introduce MoE en los modelos A14B/14B, no documentado para la variante 5B |
+| Parametros totales | 5B (según nombre del modelo base TI2V-5B); recuento sin verificar |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (modelo de difusión, no de contexto textual) |
+| Tipos de cuantizacion | BF16 original, GGUF Q8_0 (transformer 5,03 GB), GGUF Q4_K_M (transformer 3,20 GB), GGUF Q4_K_M para el encoder de texto UMT5-XXL (3,40 GB) |
+| Idiomas soportados | Inglés (en), chino (zh); la etiqueta del repositorio indica también árabe (ar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | Safetensors (diffusers) y GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo base es Wan2.2-TI2V-5B, un modelo de difusión de vídeo que combina un VAE propio de Wan2.2 con una ratio de compresión espaciotemporal de 16x16x4 y un text encoder UMT5-XXL. Según la model card, la familia Wan2.2 introduce una arquitectura Mixture-of-Experts (MoE) en los modelos de difusión de vídeo, separando el proceso de denoising entre expertos especializados por timestep para aumentar la capacidad manteniendo el coste computacional; esta innovación se aplica a los modelos A14B y 14B, mientras que la variante TI2V-5B es un modelo denso de 5B orientado a eficiencia.
 
-El entrenamiento de Wan2.2 amplía los datos respecto a Wan2.1 con un +65,6 % más de imágenes y un +83,2 % más de vídeos, e incorpora datos estéticos etiquetados (iluminación, composición, contraste, tono de color) para permitir un control más preciso del estilo cinematográfico. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo base es Wan2.2-TI2V-5B, un modelo de difusión para generación de vídeo e imagen construido sobre un VAE propietario (Wan2.2-VAE) con ratio de compresión 16x16x4, que permite generar vídeo a 720p y 24 fps con un presupuesto de 5B parámetros. Soporta tres modos: text-to-video, image-to-video y texto a imagen de un único fotograma. La familia Wan2.2 introdujo una arquitectura Mixture-of-Experts en los modelos A14B/14B que separa el proceso de denoising por expertos especializados según el timestep, pero la model card no documenta que la variante 5B emplee MoE.
+
+El entrenamiento de la familia Wan2.2 amplió los datos respecto a Wan2.1 en un 65,6 % de imágenes y un 83,2 % de vídeos, e incorporó datos con anotaciones estéticas detalladas (iluminación, composición, contraste, tono de color). No se documentan en la información disponible el número exacto de tokens, la composición del dataset ni si se aplicó RLHF o DPO. El repositorio de Gautam6 añade sobre el modelo base un servidor de inferencia con selección adaptativa de cuantización y soporte GGUF vía Diffusers.
 
 ## Capacidades
-- Generación texto-a-vídeo (T2V) a 720P y 24 fps.
-- Generación imagen-a-vídeo (I2V) a partir de una imagen de entrada.
-- Generación de imagen única a partir de texto mediante el modo `image` del cargador adaptativo.
-- Generación de movimiento complejo, con mejor generalización en semántica, movimiento y estética respecto a Wan2.1.
-- Control de estética cinematográfica (iluminación, composición, contraste, tono de color) mediante etiquetas.
-- Soporte multilingüe de prompts en inglés y chino.
-- Carga adaptativa de pesos según la memoria disponible (BF16, GGUF Q8_0 o GGUF Q4_K_M).
-- Compatible con Diffusers (`WanPipeline`) y ComfyUI.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni modo thinking, al no ser un modelo de lenguaje.
+
+- Generación de vídeo a partir de texto (text-to-video) a 720p y 24 fps.
+- Generación de vídeo a partir de una imagen de entrada (image-to-video).
+- Generación de imagen única (single-frame, text-to-image) mediante el modo `image`.
+- Control estético cinematográfico gracias a datos de entrenamiento con etiquetas de iluminación, composición y tono de color.
+- Generación de movimiento complejo y generalización mejorada en semántica y estética respecto a Wan2.1.
+- Gestión adaptativa de memoria: selección automática de BF16, GGUF Q8_0 o GGUF Q4_K_M según VRAM/RAM disponibles.
+- Soporte de offload a CPU y VAE tiling en el tier de 8-15 GB.
+- Idiomas: inglés y chino (etiqueta adicional de árabe en el repositorio).
+- Compatibilidad con Diffusers (`WanPipeline`) y endpoints compatibles.
+- No se documentan capacidades de tool calling, agentes, audio ni visión multimodal en el sentido de comprensión de imagen.
 
 ## Casos de uso
-- Generación de vídeo publicitario en GPU de consumo: con una RTX 4090 (24 GB) se puede ejecutar la versión BF16 a 720P y 24 fps; con una GPU de 12 GB se usa GGUF Q4_K_M con offload a CPU y tiling del VAE para obtener clips de menor resolución o duración.
-- Prototipado de imagen-a-vídeo para animación: el modo I2V permite animar una imagen fija con un prompt de movimiento (por ejemplo, "camera slowly zooms in"), útil para previsualizar storyboards antes de una producción completa.
-- Creación de fondos y clips cortos para redes sociales: el modelo genera vídeo a 24 fps con control estético por etiquetas, adecuado para contenido de formato corto donde prima la velocidad de generación.
-- Investigación en generación de vídeo: el repositorio expone los pesos en safetensors y GGUF, lo que facilita la experimentación académica con cuantización y comparación de fidelidad entre niveles (BF16 frente a Q8_0, con un 99,4 % de fidelidad declarada).
-- Integración en pipelines de Diffusers: al ser compatible con `WanPipeline`, se puede invocar desde código Python en flujos automatizados de generación de contenido.
-- Generación de imágenes fijas desde texto: el modo `image` del cargador permite reutilizar el mismo modelo para text-to-image sin cargar un pipeline adicional.
-- Despliegue en entornos con VRAM limitada: la selección automática de tier (8-15 GB, 16-23 GB o más de 24 GB) simplifica el despliegue en máquinas heterogéneas sin duplicar descargas de pesos.
+
+- **Generación de vídeo publicitario rápido en GPU consumer**: con 12 GB de VRAM y el tier GGUF Q4_K_M con offload, un estudio pequeño puede generar clips a 720p/24fps sin infraestructura de datacenter, usando `--mode t2v`.
+- **Animación de fotografías fijas**: el modo image-to-video permite animar retratos, paisajes o productos con prompts como "Camera slowly zooms in", útil para marketing y redes sociales.
+- **Prototipado de storyboards y previsualización cinematográfica**: las etiquetas estéticas de entrenamiento permiten controlar iluminación y composición, adecuado para agencias que necesitan previsualizar escenas antes de rodar.
+- **Generación de imágenes fijas dentro del mismo pipeline de vídeo**: el modo `image` evita desplegar un modelo de difusión separado para thumbnails o keyframes.
+- **Investigación académica en difusión de vídeo**: al ser Apache 2.0 y compatible con Diffusers, sirve de base para fine-tuning o experimentos de research con presupuesto limitado.
+- **Producción de contenido bilingüe inglés/chino**: prompts en ambos idiomas, relevante para mercados asiáticos y equipos internacionales.
+- **Integración en pipelines automatizados de contenido**: el registro de endpoints compatibles y el script `server.py` facilitan servir el modelo como API interna para generación bajo demanda.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card únicamente indica que Wan2.2 alcanza "TOP performance among all open-sourced and closed-sourced models" y que el TI2V-5B es "one of the fastest 720P@24fps models currently available", sin cifras concretas de MMLU, FVD, VBench ni métricas comparables.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo afirma que el modelo es "TOP performance among all open-sourced and closed-sourced models" y "uno de los modelos 720P@24fps más rápidos disponibles", sin cifras concretas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia según el cargador adaptativo del repositorio:
-  - 24 GB de VRAM o 30 GB de RAM: pesos BF16 originales (calidad 100 %).
-  - 16-23 GB de VRAM o RAM: GGUF Q8_0 (transformer de 5,03 GB y text encoder UMT5-XXL Q4_K_M de 3,40 GB, 99,4 % de fidelidad).
-  - 8-15 GB de VRAM o RAM (referencia de 12 GB): GGUF Q4_K_M (transformer de 3,20 GB y text encoder de 3,40 GB) con offload a CPU y tiling del VAE.
-- GPU recomendadas: RTX 4090 (24 GB) para BF16 a 720P y 24 fps; GPUs de 12 GB para Q4_K_M; A100 y H100 no se mencionan explícitamente, pero por capacidad de VRAM soportarían el tier BF16.
-- Cabe en GPU de consumo: sí, la model card indica explícitamente que funciona en una RTX 4090 y el cargador adaptativo cubre GPUs de 12 GB.
-- Opciones de despliegue: Diffusers (`WanPipeline`), ComfyUI, script propio `adaptive_video_loader.py` con modos `t2v`, `i2v` e `image`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
-- Latencia y throughput estimados: no disponible, salvo la afirmación cualitativa de ser uno de los modelos 720P@24fps más rápidos.
+
+- **VRAM >= 24 GB o RAM >= 30 GB**: tier BF16 original con calidad 100 % (transformer y text encoder completos en safetensors).
+- **VRAM/RAM 16-23 GB**: tier GGUF Q8_0 (fidelidad declarada del 99,4 %), transformer de 5,03 GB y encoder UMT5-XXL Q4_K_M de 3,40 GB.
+- **VRAM/RAM 8-15 GB (recomendado 12 GB)**: tier GGUF Q4_K_M con transformer de 3,20 GB, encoder Q4_K_M de 3,40 GB, offload a CPU y VAE tiling.
+- **GPU recomendadas**: RTX 4090 (24 GB) para BF16; GPUs de 16 GB (RTX 4080, 4070 Ti Super) para Q8_0; GPUs de 12 GB (RTX 3060 12GB, 4070) para Q4_K_M con offload. No se indican A100 ni H100 explícitamente, pero caben en el tier BF16.
+- **Opciones de despliegue**: Diffusers (`WanPipeline`), script `server.py` del repositorio, integración documentada con ComfyUI; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo es de difusión, no un LLM).
+- **Latencia y throughput**: no disponibles. La model card solo indica que es de los modelos 720p/24fps más rápidos.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Resolucion / fps | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gautam6/Video (Wan2.2-TI2V-5B) | 5B | 720P @ 24 fps | Apache 2.0 | Hugging Face, Diffusers, ComfyUI |
-| Wan2.2-A14B | 14B (MoE) | no disponible en la informacion | Apache 2.0 (familia Wan2.2) | Hugging Face, Diffusers, ComfyUI |
-| Wan2.2-14B | 14B | no disponible en la informacion | Apache 2.0 (familia Wan2.2) | Hugging Face, Diffusers, ComfyUI |
-| Wan2.1 | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | GitHub Wan-Video/Wan2.1 |
 
-Los modelos A14B y 14B de la familia Wan2.2 están orientados a mayor capacidad mediante MoE y multi-GPU, mientras que el TI2V-5B prioriza eficiencia y ejecución en una sola GPU de consumo. No se dispone de datos de rendimiento comparativo entre ellos en la información proporcionada.
+| Modelo | Parámetros | Resolución/fps | Formatos | Licencia | Notas |
+|---|---|---|---|---|---|
+| Gautam6/Video (Wan2.2-TI2V-5B) | 5B | 720p, 24fps | Safetensors, GGUF | Apache 2.0 | T2V + I2V + imagen única; gestión adaptativa de memoria |
+| Wan2.2-T2V-A14B | 14B (MoE) | 720p | Safetensors | Apache 2.0 | Text-to-video, requiere más VRAM; MoE |
+| Wan2.2-I2V-A14B | 14B (MoE) | 720p | Safetensors | Apache 2.0 | Image-to-video; requiere más VRAM |
+| Wan2.1 | No disponible | No disponible | Safetensors | Apache 2.0 | Generación anterior, menos datos de entrenamiento |
+
+No se dispone de datos de benchmarks que permitan comparar rendimiento numérico con los modelos anteriores ni con alternativas de otros proveedores.
 
 ## Limitaciones y advertencias
-- El repositorio es una extensión de terceros (Gautam6) sobre Wan2.2-TI2V-5B; la calidad y el mantenimiento del cargador adaptativo no están avalados por Wan-AI.
-- Los datos de benchmarks y de rendimiento cuantitativo no están publicados en la información disponible, por lo que las afirmaciones de "TOP performance" y "99,4 % de fidelidad" proceden del autor y no están verificadas de forma independiente.
-- La cuantización Q4_K_M introduce pérdida de calidad frente a BF16; la model card no cuantifica esa pérdida.
-- El modelo solo soporta prompts en inglés y chino; no hay soporte declarado para castellano.
-- Riesgo de sesgos y alucinaciones visuales propio de los modelos de difusión: la información disponible no detalla sesgos conocidos ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el repositorio incluye pesos derivados de Wan2.2 y conviene verificar las condiciones de la licencia del modelo base antes de producción.
-- El repositorio ocupa 46,7 GB, lo que exige espacio en disco considerable aunque el cargador evite descargar pesos duplicados en tiempo de ejecución.
-- El recuento de parámetros no está verificado por la plataforma; el tamaño de 5B procede de la model card del modelo base.
-- No se especifican límites de duración del vídeo generado ni requisitos de VRAM para resoluciones superiores a 720P.
+
+- Es un repositorio de terceros (Gautam6) que redistribuye y envuelve el modelo original de Wan-AI; la calidad y el mantenimiento del script `server.py` dependen del autor individual.
+- El recuento de parámetros (5B) procede del nombre del modelo base y está marcado como "sin verificar"; no hay información detallada de la arquitectura de la variante 5B.
+- La cuantización Q4_K_M introduce pérdida de calidad no cuantificada en la model card (solo se da el 99,4 % de fidelidad para Q8_0).
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base original y de las dependencias (UMT5-XXL tiene su propia licencia).
+- No hay datos de sesgos, alucinación ni limitaciones idiomáticas más allá del soporte en inglés, chino y la etiqueta árabe.
+- El modelo es de generación de vídeo: riesgos de deepfakes, contenido sintético engañoso y uso indebido deben gestionarse con controles de contenido.
+- No se documentan restricciones específicas de contexto ni de longitud de vídeo generado.
+- El repositorio ocupa 46,7 GB al incluir múltiples formatos de pesos; la descarga selectiva de tiers requiere filtrar ficheros.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Gautam6/Video
-- Modelo base Wan-AI en Hugging Face: https://huggingface.co/Wan-AI/
-- Repositorio GitHub de Wan2.2: https://github.com/Wan-Video/Wan2.2
-- Repositorio GitHub de Wan2.1: https://github.com/Wan-Video/Wan2.1
+
+- Repositorio Hugging Face: https://huggingface.co/Gautam6/Video
+- Modelo original Wan2.2: https://huggingface.co/Wan-AI/
+- GitHub Wan2.2: https://github.com/Wan-Video/Wan2.2
 - Informe técnico (arXiv): https://arxiv.org/abs/2503.20314
 - Blog de Wan: https://wan.video/welcome
-- Sitio web de Wan: https://wan.video
-- Organización en ModelScope: https://modelscope.cn/organization/Wan-AI
-- Discord de la comunidad: https://discord.gg/AKNgpMK4Yj
+- Sitio web Wan: https://wan.video
+- ModelScope: https://modelscope.cn/organization/Wan-AI
+- Discord: https://discord.gg/AKNgpMK4Yj

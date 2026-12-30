@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "eng7mi/solar-soiling-model",
+  "slug": "eng7mi-solar-soiling-model",
+  "author": "eng7mi",
+  "url": "https://huggingface.co/eng7mi/solar-soiling-model",
+  "created_at": "2026-12-29T21:13:59.000Z",
+  "updated_at": "2026-12-29T21:14:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "solar-energy",
+    "photovoltaic",
+    "soiling-detection",
+    "defect-detection",
+    "image-classification",
+    "cnn",
+    "grad-cam",
+    "onnx",
+    "computer-vision",
+    "arabic",
+    "solar-panels",
+    "photovoltaics",
+    "soiling",
+    "defect-classification",
+    "ar",
+    "en",
+    "dataset:eng7mi/solar-soiling-dataset",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Solar panel state classification (3 classes)",
+      "dataset": "solar-soiling-dataset",
+      "metric": "Test accuracy — controlled benchmark",
+      "value": 0.9704
+    },
+    {
+      "task": "Solar panel state classification (3 classes)",
+      "dataset": "solar-soiling-dataset",
+      "metric": "Test macro-F1",
+      "value": 0.9704
+    },
+    {
+      "task": "Solar panel state classification (3 classes)",
+      "dataset": "solar-soiling-dataset",
+      "metric": "Damaged-class recall",
+      "value": 0.9722
+    }
+  ],
+  "sources": []
+}
